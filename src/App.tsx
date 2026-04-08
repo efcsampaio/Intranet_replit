@@ -4,7 +4,7 @@ import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom"
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -19,44 +19,29 @@ const PageLoader = () => (
   </div>
 );
 
-// Lazy wrapper with ProtectedRoute inline (avoids hook-outside-router issue)
-const ProtectedDashboard = lazy(() =>
-  import("./pages/Dashboard").then((mod) => ({
-    default: () => {
-      const { useAuth } = require("@/contexts/AuthContext");
-      const { Navigate: Nav } = require("react-router-dom");
-      const { isAuthenticated } = useAuth();
-      if (!isAuthenticated) return <Nav to="/login" replace />;
-      return <mod.default />;
-    },
-  }))
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+};
+
+const SuspenseWrap = ({ children }: { children: React.ReactNode }) => (
+  <Suspense fallback={<PageLoader />}>{children}</Suspense>
 );
 
 const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/login" replace /> },
   {
     path: "/login",
-    element: (
-      <Suspense fallback={<PageLoader />}>
-        <Login />
-      </Suspense>
-    ),
+    element: <SuspenseWrap><Login /></SuspenseWrap>,
   },
   {
     path: "/dashboard",
-    element: (
-      <Suspense fallback={<PageLoader />}>
-        <ProtectedDashboard />
-      </Suspense>
-    ),
+    element: <SuspenseWrap><ProtectedRoute><Dashboard /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "*",
-    element: (
-      <Suspense fallback={<PageLoader />}>
-        <NotFound />
-      </Suspense>
-    ),
+    element: <SuspenseWrap><NotFound /></SuspenseWrap>,
   },
 ]);
 
