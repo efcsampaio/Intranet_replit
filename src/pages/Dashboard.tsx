@@ -1,9 +1,23 @@
-import { TrendingUp, CheckCircle, Users } from "lucide-react";
-import newsTech from "@/assets/news-tech.jpg";
-import newsTraining from "@/assets/news-training.jpg";
-import newsCelebration from "@/assets/news-celebration.jpg";
+import { useState, useEffect } from "react";
+import { TrendingUp, CheckCircle, Users, X } from "lucide-react";
+import { Line, LineChart, ResponsiveContainer } from "recharts";
+import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
+import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
+import { useAuth } from "@/contexts/AuthContext";
+
+const sparkData = {
+  vendas: [
+    { v: 30 }, { v: 35 }, { v: 28 }, { v: 40 }, { v: 38 }, { v: 42 }, { v: 47 },
+  ],
+  instalacoes: [
+    { v: 18 }, { v: 20 }, { v: 15 }, { v: 22 }, { v: 19 }, { v: 25 }, { v: 23 },
+  ],
+  fila: [
+    { v: 22 }, { v: 18 }, { v: 25 }, { v: 12 }, { v: 20 }, { v: 16 }, { v: 15 },
+  ],
+};
 
 const metrics = [
   {
@@ -14,6 +28,8 @@ const metrics = [
     icon: TrendingUp,
     iconColor: "text-k2-cyan",
     iconBg: "bg-k2-cyan/10",
+    sparkColor: "#00D9A3",
+    sparkKey: "vendas" as const,
   },
   {
     title: "Instalações Realizadas",
@@ -23,6 +39,8 @@ const metrics = [
     icon: CheckCircle,
     iconColor: "text-k2-blue-accent",
     iconBg: "bg-k2-blue-accent/10",
+    sparkColor: "#0099CC",
+    sparkKey: "instalacoes" as const,
   },
   {
     title: "Fila de Atendimento",
@@ -32,6 +50,8 @@ const metrics = [
     icon: Users,
     iconColor: "text-k2-orange",
     iconBg: "bg-k2-orange/10",
+    sparkColor: "#FF9800",
+    sparkKey: "fila" as const,
   },
 ];
 
@@ -40,91 +60,157 @@ const news = [
     title: "Nova Funcionalidade no IXC",
     date: "Há 2 horas",
     description: "Confira as novidades da atualização do sistema IXC com melhorias de performance e novas funcionalidades.",
-    image: newsTech,
+    fullContent: "O sistema IXC recebeu uma grande atualização que inclui melhorias significativas de performance, nova interface de gerenciamento de clientes, relatórios avançados em tempo real e integração aprimorada com o módulo financeiro. A equipe de TI está disponível para auxiliar na transição.",
+    image: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&h=400&fit=crop",
   },
   {
     title: "Treinamento de Vendas",
     date: "Ontem",
     description: "Inscrições abertas para o próximo módulo de capacitação da equipe comercial.",
-    image: newsTraining,
+    fullContent: "O módulo 5 do programa de capacitação comercial terá início na próxima segunda-feira. Os tópicos incluem: técnicas avançadas de negociação, gestão de objeções, upselling e cross-selling. As vagas são limitadas a 30 participantes. Inscreva-se pelo portal de E-learning.",
+    image: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=600&h=400&fit=crop",
   },
   {
     title: "Meta Mensal Atingida!",
     date: "2 dias atrás",
     description: "Parabéns ao time de vendas pela conquista da meta mensal antes do prazo!",
-    image: newsCelebration,
+    fullContent: "A equipe comercial superou a meta mensal em 15%, atingindo 847 novas ativações contra a meta de 736. Destaque para as regionais Sul e Sudeste que tiveram crescimento de 23% e 18% respectivamente. Uma confraternização será organizada para celebrar a conquista.",
+    image: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&h=400&fit=crop",
   },
 ];
 
 const Dashboard = () => {
+  const { user } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const firstName = user?.name?.split(" ")[0] || "João";
+
   return (
     <div className="min-h-screen bg-background">
-      <DashboardHeader />
-      <DashboardSidebar />
+      <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+      <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
 
-      {/* Main content */}
-      <main className="ml-20 pt-16 min-h-screen">
-        <div className="p-6 space-y-8">
+      <main className="md:ml-20 pt-16 min-h-screen">
+        <div className="p-4 md:p-6 space-y-6 md:space-y-8">
           {/* Welcome */}
           <div className="animate-fade-in">
-            <h1 className="text-2xl font-bold text-foreground">Olá, João! 👋</h1>
+            <h1 className="text-xl md:text-2xl font-bold text-foreground">Olá, {firstName}! 👋</h1>
             <p className="text-sm text-muted-foreground mt-1">Confira o resumo do dia na K2 Network.</p>
           </div>
 
           {/* Metrics */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {metrics.map((metric, i) => {
-              const Icon = metric.icon;
-              return (
-                <div
-                  key={metric.title}
-                  className="rounded-xl bg-card border border-border p-6 shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in"
-                  style={{ animationDelay: `${i * 0.1}s` }}
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-sm font-medium text-muted-foreground">{metric.title}</span>
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${metric.iconBg}`}>
-                      <Icon className={`h-5 w-5 ${metric.iconColor}`} />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+            {loading
+              ? Array.from({ length: 3 }).map((_, i) => <MetricSkeleton key={i} />)
+              : metrics.map((metric, i) => {
+                  const Icon = metric.icon;
+                  return (
+                    <div
+                      key={metric.title}
+                      className="rounded-xl bg-card border border-border p-5 md:p-6 shadow-md hover:shadow-xl hover:scale-[1.03] transition-all duration-300 cursor-pointer animate-fade-in"
+                      style={{ animationDelay: `${i * 0.1}s` }}
+                    >
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-sm font-medium text-muted-foreground">{metric.title}</span>
+                        <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${metric.iconBg}`}>
+                          <Icon className={`h-5 w-5 ${metric.iconColor}`} />
+                        </div>
+                      </div>
+                      <div className="flex items-end justify-between">
+                        <div>
+                          <p className="text-3xl font-bold text-card-foreground">{metric.value}</p>
+                          <p className={`text-sm mt-1 ${metric.subtitleColor}`}>{metric.subtitle}</p>
+                        </div>
+                        <div className="h-10 w-20">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={sparkData[metric.sparkKey]}>
+                              <Line
+                                type="monotone"
+                                dataKey="v"
+                                stroke={metric.sparkColor}
+                                strokeWidth={2}
+                                dot={false}
+                              />
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <p className="text-3xl font-bold text-card-foreground">{metric.value}</p>
-                  <p className={`text-sm mt-1 ${metric.subtitleColor}`}>{metric.subtitle}</p>
-                </div>
-              );
-            })}
+                  );
+                })}
           </div>
 
           {/* News Section */}
           <div className="animate-fade-in" style={{ animationDelay: "0.3s" }}>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Últimas Notícias</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {news.map((item, i) => (
-                <div
-                  key={item.title}
-                  className="rounded-lg bg-card border border-border overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer group animate-fade-in"
-                  style={{ animationDelay: `${0.4 + i * 0.1}s` }}
-                >
-                  <div className="aspect-video overflow-hidden">
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                  <div className="p-4">
-                    <p className="text-xs text-muted-foreground mb-1">{item.date}</p>
-                    <h3 className="text-sm font-bold text-card-foreground group-hover:text-k2-blue-accent transition-colors">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{item.description}</p>
-                  </div>
-                </div>
-              ))}
+            <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4">Últimas Notícias</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+              {loading
+                ? Array.from({ length: 3 }).map((_, i) => <NewsSkeleton key={i} />)
+                : news.map((item, i) => (
+                    <div
+                      key={item.title}
+                      onClick={() => setSelectedNews(item)}
+                      className="rounded-lg bg-card border border-border overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer group animate-fade-in"
+                      style={{ animationDelay: `${0.4 + i * 0.1}s` }}
+                    >
+                      <div className="aspect-video overflow-hidden">
+                        <ImageWithFallback
+                          src={item.image}
+                          alt={item.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      </div>
+                      <div className="p-4">
+                        <p className="text-xs text-muted-foreground mb-1">{item.date}</p>
+                        <h3 className="text-sm font-bold text-card-foreground group-hover:text-k2-blue-accent transition-colors">
+                          {item.title}
+                        </h3>
+                        <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{item.description}</p>
+                      </div>
+                    </div>
+                  ))}
             </div>
           </div>
         </div>
       </main>
+
+      {/* News Modal */}
+      {selectedNews && (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-foreground/60 backdrop-blur-sm animate-fade-in"
+            onClick={() => setSelectedNews(null)}
+          />
+          <div className="fixed inset-4 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-lg z-50 rounded-xl bg-card border border-border shadow-2xl overflow-hidden animate-scale-in">
+            <div className="relative aspect-video">
+              <ImageWithFallback
+                src={selectedNews.image}
+                alt={selectedNews.title}
+                className="w-full h-full object-cover"
+              />
+              <button
+                onClick={() => setSelectedNews(null)}
+                className="absolute top-3 right-3 rounded-full bg-foreground/50 p-1.5 text-primary-foreground hover:bg-foreground/70 transition-colors active:scale-95"
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-6">
+              <p className="text-xs text-muted-foreground mb-2">{selectedNews.date}</p>
+              <h3 className="text-lg font-bold text-card-foreground mb-3">{selectedNews.title}</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">{selectedNews.fullContent}</p>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

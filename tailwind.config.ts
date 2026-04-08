@@ -99,6 +99,10 @@ export default {
           "0%": { transform: "translateX(100%)" },
           "100%": { transform: "translateX(0)" },
         },
+        "slide-in-left": {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(0)" },
+        },
         "glow-pulse": {
           "0%, 100%": { boxShadow: "0 0 10px rgba(0,217,163,0.3)" },
           "50%": { boxShadow: "0 0 20px rgba(0,217,163,0.6)" },
@@ -111,6 +115,7 @@ export default {
         "fade-out": "fade-out 0.3s ease-out",
         "scale-in": "scale-in 0.2s ease-out",
         "slide-in-right": "slide-in-right 0.3s ease-out",
+        "slide-in-left": "slide-in-left 0.3s ease-out",
         "glow-pulse": "glow-pulse 2s ease-in-out infinite",
       },
     },
