@@ -67,17 +67,12 @@ const atalhosComercial: Atalho[] = [
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
 ];
 
-const mockAnnouncement = {
-  message: "Fila de atendimentos acima do normal — rompimento nos bairros Centro e Vila Nova impactando aproximadamente 2.000 clientes. Equipe técnica acionada.",
-  level: "alto" as const,
-  active: true,
-};
-
 const Dashboard = () => {
   const { user } = useAuth();
   const isComercial = user?.role === "comercial";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
+  const { data: activeAnnouncement } = useActiveAnnouncement();
 
   // Fetch real data from DEVLEM1 API
   const { data: clientesData, isLoading: loadingClientes, error: errorClientes } = useDevlem1List(
