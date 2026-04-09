@@ -139,6 +139,9 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
               <div className="px-4 py-3 border-b border-border">
                 <p className="text-sm font-medium text-card-foreground">{user?.name}</p>
                 <p className="text-xs text-muted-foreground">{user?.email}</p>
+                {user?.role && (
+                  <p className="text-xs text-k2-cyan mt-1 capitalize">Perfil: {user.role}</p>
+                )}
               </div>
               <div className="py-1">
                 <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-card-foreground hover:bg-muted transition-colors">
