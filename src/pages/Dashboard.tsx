@@ -1,59 +1,24 @@
-import { useState, useEffect } from "react";
-import { TrendingUp, CheckCircle, Users, X } from "lucide-react";
+import { useState } from "react";
+import { TrendingUp, CheckCircle, Users, Building2, X, AlertCircle } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDevlem1List } from "@/hooks/useDevlem1";
 
 const sparkData = {
-  vendas: [
+  clientes: [
     { v: 30 }, { v: 35 }, { v: 28 }, { v: 40 }, { v: 38 }, { v: 42 }, { v: 47 },
   ],
-  instalacoes: [
+  contratos: [
     { v: 18 }, { v: 20 }, { v: 15 }, { v: 22 }, { v: 19 }, { v: 25 }, { v: 23 },
   ],
-  fila: [
-    { v: 22 }, { v: 18 }, { v: 25 }, { v: 12 }, { v: 20 }, { v: 16 }, { v: 15 },
+  filiais: [
+    { v: 8 }, { v: 9 }, { v: 10 }, { v: 10 }, { v: 11 }, { v: 12 }, { v: 12 },
   ],
 };
-
-const metrics = [
-  {
-    title: "Vendas do Dia",
-    value: "47",
-    subtitle: "+12% vs ontem",
-    subtitleColor: "text-k2-cyan",
-    icon: TrendingUp,
-    iconColor: "text-k2-cyan",
-    iconBg: "bg-k2-cyan/10",
-    sparkColor: "#00D9A3",
-    sparkKey: "vendas" as const,
-  },
-  {
-    title: "Instalações Realizadas",
-    value: "23",
-    subtitle: "8 pendentes",
-    subtitleColor: "text-muted-foreground",
-    icon: CheckCircle,
-    iconColor: "text-k2-blue-accent",
-    iconBg: "bg-k2-blue-accent/10",
-    sparkColor: "#0099CC",
-    sparkKey: "instalacoes" as const,
-  },
-  {
-    title: "Fila de Atendimento",
-    value: "15",
-    subtitle: "Tempo médio: 8min",
-    subtitleColor: "text-muted-foreground",
-    icon: Users,
-    iconColor: "text-k2-orange",
-    iconBg: "bg-k2-orange/10",
-    sparkColor: "#FF9800",
-    sparkKey: "fila" as const,
-  },
-];
 
 const news = [
   {
@@ -82,13 +47,57 @@ const news = [
 const Dashboard = () => {
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
+  // Fetch real data from DEVLEM1 API
+  const { data: clientesData, isLoading: loadingClientes, error: errorClientes } = useDevlem1List(
+    ["clientes-total"], "/cliente", { rp: 1 }
+  );
+  const { data: contratosData, isLoading: loadingContratos, error: errorContratos } = useDevlem1List(
+    ["contratos-total"], "/cliente_contrato", { rp: 1, qtype: "status", query: "A" }
+  );
+  const { data: filiaisData, isLoading: loadingFiliais, error: errorFiliais } = useDevlem1List(
+    ["filiais-total"], "/filial", { rp: 1 }
+  );
+
+  const loading = loadingClientes || loadingContratos || loadingFiliais;
+  const hasError = errorClientes || errorContratos || errorFiliais;
+
+  const metrics = [
+    {
+      title: "Clientes Cadastrados",
+      value: clientesData ? String(clientesData.total) : "—",
+      subtitle: "Total na base",
+      subtitleColor: "text-k2-cyan",
+      icon: Users,
+      iconColor: "text-k2-cyan",
+      iconBg: "bg-k2-cyan/10",
+      sparkColor: "#00D9A3",
+      sparkKey: "clientes" as const,
+    },
+    {
+      title: "Contratos Ativos",
+      value: contratosData ? String(contratosData.total) : "—",
+      subtitle: "Status ativo",
+      subtitleColor: "text-muted-foreground",
+      icon: CheckCircle,
+      iconColor: "text-k2-blue-accent",
+      iconBg: "bg-k2-blue-accent/10",
+      sparkColor: "#0099CC",
+      sparkKey: "contratos" as const,
+    },
+    {
+      title: "Filiais",
+      value: filiaisData ? String(filiaisData.total) : "—",
+      subtitle: "Unidades ativas",
+      subtitleColor: "text-muted-foreground",
+      icon: Building2,
+      iconColor: "text-k2-orange",
+      iconBg: "bg-k2-orange/10",
+      sparkColor: "#FF9800",
+      sparkKey: "filiais" as const,
+    },
+  ];
 
   const firstName = user?.name?.split(" ")[0] || "João";
 
@@ -104,6 +113,17 @@ const Dashboard = () => {
             <h1 className="text-xl md:text-2xl font-bold text-foreground">Olá, {firstName}! 👋</h1>
             <p className="text-sm text-muted-foreground mt-1">Confira o resumo do dia na K2 Network.</p>
           </div>
+
+          {/* API Error Banner */}
+          {hasError && (
+            <div className="flex items-center gap-3 rounded-lg bg-destructive/10 border border-destructive/20 p-4 animate-fade-in">
+              <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-destructive">Erro ao carregar dados da API</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Verifique sua conexão ou tente novamente mais tarde.</p>
+              </div>
+            </div>
+          )}
 
           {/* Metrics */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
