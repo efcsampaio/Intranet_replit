@@ -22,6 +22,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 const STORAGE_KEY = "k2_auth_user";
 
+// "ponto" está reservado para um futuro módulo de controle de ponto na intranet
 const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   admin: ["home", "ixc", "ponto", "elearning", "vendas", "historico", "settings"],
   comercial: ["home", "ixc", "vendas", "elearning", "historico"],
