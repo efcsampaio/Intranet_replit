@@ -8,6 +8,7 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import AnnouncementTicker from "@/components/AnnouncementTicker";
 import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/contexts/AuthContext";
+import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useDevlem1List } from "@/hooks/useDevlem1";
 
 const sparkData = {
@@ -66,17 +67,12 @@ const atalhosComercial: Atalho[] = [
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
 ];
 
-const mockAnnouncement = {
-  message: "Fila de atendimentos acima do normal — rompimento nos bairros Centro e Vila Nova impactando aproximadamente 2.000 clientes. Equipe técnica acionada.",
-  level: "alto" as const,
-  active: true,
-};
-
 const Dashboard = () => {
   const { user } = useAuth();
   const isComercial = user?.role === "comercial";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
+  const { data: activeAnnouncement } = useActiveAnnouncement();
 
   // Fetch real data from DEVLEM1 API
   const { data: clientesData, isLoading: loadingClientes, error: errorClientes } = useDevlem1List(
@@ -149,9 +145,9 @@ const Dashboard = () => {
     <div className="min-h-screen bg-background">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
-      <AnnouncementTicker announcement={mockAnnouncement} />
+      <AnnouncementTicker announcement={activeAnnouncement ?? null} />
 
-      <main className="md:ml-20 pt-[calc(4rem+2.25rem)] min-h-screen">
+      <main className={`md:ml-20 ${activeAnnouncement?.active ? "pt-[calc(4rem+2.25rem)]" : "pt-16"} min-h-screen`}>
         <div className="p-4 md:p-6 space-y-6 md:space-y-8">
           {/* Welcome */}
           <div className="animate-fade-in">

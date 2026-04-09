@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const AdminAnnouncements = lazy(() => import("./pages/AdminAnnouncements"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const PageLoader = () => (
@@ -38,6 +39,10 @@ const router = createBrowserRouter([
   {
     path: "/dashboard",
     element: <SuspenseWrap><ProtectedRoute><Dashboard /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/admin/announcements",
+    element: <SuspenseWrap><ProtectedRoute><AdminAnnouncements /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "*",
