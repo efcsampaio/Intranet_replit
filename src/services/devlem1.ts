@@ -1,9 +1,4 @@
-const BASE_URL = "https://sistemak2.com.br/webservice/v1";
-
-const API_TOKEN = import.meta.env.VITE_DEVLEM1_TOKEN ?? "";
-
-// IXC uses Basic Auth with "token_id:token_hash" base64-encoded
-const getAuthHeader = () => `Basic ${btoa(API_TOKEN)}`;
+import { supabase } from "@/integrations/supabase/client";
 
 interface ListParams {
   qtype?: string;
@@ -21,19 +16,12 @@ interface ListResponse<T = Record<string, unknown>> {
   registros: T[];
 }
 
-interface RequestOptions {
-  method?: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-  timeout?: number;
-}
-
-const log = (direction: "REQ" | "RES" | "ERR", url: string, data?: unknown) => {
+const log = (direction: "REQ" | "RES" | "ERR", endpoint: string, data?: unknown) => {
   const ts = new Date().toISOString();
   if (direction === "ERR") {
-    console.error(`[DEVLEM1 ${direction}] ${ts} ${url}`, data);
+    console.error(`[DEVLEM1 ${direction}] ${ts} ${endpoint}`, data);
   } else {
-    console.log(`[DEVLEM1 ${direction}] ${ts} ${url}`, data ?? "");
+    console.log(`[DEVLEM1 ${direction}] ${ts} ${endpoint}`, data ?? "");
   }
 };
 
@@ -46,58 +34,26 @@ export class Devlem1Error extends Error {
   }
 }
 
-async function request<T = unknown>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, headers = {}, timeout = 30000 } = options;
+async function proxyRequest<T = unknown>(
+  endpoint: string,
+  method: string = "GET",
+  body?: unknown,
+  extraHeaders?: Record<string, string>
+): Promise<T> {
+  log("REQ", `${method} ${endpoint}`, body);
 
-  const url = `${BASE_URL}${endpoint}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
+  const { data, error } = await supabase.functions.invoke("devlem1-proxy", {
+    body: { endpoint, method, body, headers: extraHeaders },
+  });
 
-  log("REQ", `${method} ${url}`, body);
-
-  try {
-    const res = await fetch(url, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: getAuthHeader(),
-        ...headers,
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-
-    clearTimeout(timer);
-
-    if (!res.ok) {
-      const errorBody = await res.text().catch(() => "");
-      log("ERR", `${method} ${url}`, { status: res.status, body: errorBody });
-
-      if (res.status === 401) {
-        throw new Devlem1Error("Autenticação falhou. Verifique o token da API DEVLEM1.", 401);
-      }
-      if (res.status >= 500) {
-        throw new Devlem1Error("Erro interno no servidor DEVLEM1.", res.status);
-      }
-      throw new Devlem1Error(`Erro na API DEVLEM1: ${res.status}`, res.status);
-    }
-
-    const data = (await res.json()) as T;
-    log("RES", `${method} ${url}`, data);
-    return data;
-  } catch (err) {
-    clearTimeout(timer);
-    if (err instanceof Devlem1Error) throw err;
-    if ((err as Error).name === "AbortError") {
-      log("ERR", `${method} ${url}`, "TIMEOUT");
-      throw new Devlem1Error("Timeout na requisição à API DEVLEM1.", 408);
-    }
-    log("ERR", `${method} ${url}`, err);
-    throw new Devlem1Error("Falha de conexão com a API DEVLEM1.", 0);
+  if (error) {
+    log("ERR", endpoint, error);
+    throw new Devlem1Error(error.message || "Erro na comunicação com proxy", 500);
   }
-}
 
-// ---- IXC-style list (POST with ixcsoft: listar header) ----
+  log("RES", endpoint, data);
+  return data as T;
+}
 
 function listar<T = Record<string, unknown>>(
   endpoint: string,
@@ -114,35 +70,15 @@ function listar<T = Record<string, unknown>>(
     grid_param: params.grid_param ?? "[]",
   };
 
-  return request<ListResponse<T>>(endpoint, {
-    method: "POST",
-    body,
-    headers: { ixcsoft: "listar" },
-  });
+  return proxyRequest<ListResponse<T>>(endpoint, "POST", body, { ixcsoft: "listar" });
 }
 
-// ---- Endpoints reutilizáveis ----
-
 export const devlem1 = {
-  /** Listar registros (padrão IXC) */
   listar,
-
-  /** GET genérico */
-  get: <T = unknown>(endpoint: string) => request<T>(endpoint),
-
-  /** POST genérico */
-  post: <T = unknown>(endpoint: string, body?: unknown) =>
-    request<T>(endpoint, { method: "POST", body }),
-
-  /** PUT genérico */
-  put: <T = unknown>(endpoint: string, body?: unknown) =>
-    request<T>(endpoint, { method: "PUT", body }),
-
-  /** DELETE genérico */
-  del: <T = unknown>(endpoint: string) =>
-    request<T>(endpoint, { method: "DELETE" }),
-
-  // ---- Atalhos para endpoints comuns ----
+  get: <T = unknown>(endpoint: string) => proxyRequest<T>(endpoint, "GET"),
+  post: <T = unknown>(endpoint: string, body?: unknown) => proxyRequest<T>(endpoint, "POST", body),
+  put: <T = unknown>(endpoint: string, body?: unknown) => proxyRequest<T>(endpoint, "PUT", body),
+  del: <T = unknown>(endpoint: string) => proxyRequest<T>(endpoint, "DELETE"),
 
   clientes: (params?: ListParams) => listar("/cliente", params),
   contratos: (params?: ListParams) => listar("/cliente_contrato", params),
