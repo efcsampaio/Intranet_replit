@@ -5,6 +5,7 @@ import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
+import AnnouncementTicker from "@/components/AnnouncementTicker";
 import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDevlem1List } from "@/hooks/useDevlem1";
@@ -48,12 +49,28 @@ const news = [
   },
 ];
 
-const atalhosComercial: { icon: LucideIcon; title: string; description: string; link: string | null; iconColor: string; iconBg: string }[] = [
-  { icon: Server, title: "IXC", description: "Acessar sistema ERP", link: "https://sistemak2.com.br/", iconColor: "text-k2-cyan", iconBg: "bg-k2-cyan/10" },
+interface Atalho {
+  title: string;
+  description: string;
+  link: string | null;
+  icon?: LucideIcon;
+  logoUrl?: string;
+  iconBg: string;
+  iconColor?: string;
+}
+
+const atalhosComercial: Atalho[] = [
+  { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: "https://sistemak2.com.br/adm.php", iconBg: "bg-k2-cyan/10" },
   { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
   { icon: GraduationCap, title: "Treinamentos", description: "Cursos online", link: "https://elearning.k2network.com.br", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
 ];
+
+const mockAnnouncement = {
+  message: "Fila de atendimentos acima do normal — rompimento nos bairros Centro e Vila Nova impactando aproximadamente 2.000 clientes. Equipe técnica acionada.",
+  level: "alto" as const,
+  active: true,
+};
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -132,8 +149,9 @@ const Dashboard = () => {
     <div className="min-h-screen bg-background">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
+      <AnnouncementTicker announcement={mockAnnouncement} />
 
-      <main className="md:ml-20 pt-16 min-h-screen">
+      <main className="md:ml-20 pt-[calc(4rem+2.25rem)] min-h-screen">
         <div className="p-4 md:p-6 space-y-6 md:space-y-8">
           {/* Welcome */}
           <div className="animate-fade-in">
@@ -194,31 +212,36 @@ const Dashboard = () => {
                 })}
           </div>
 
-
           {/* Atalhos Rápidos – perfil comercial */}
           {isComercial && (
             <div className="animate-fade-in" style={{ animationDelay: "0.2s" }}>
               <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4">Atalhos Rápidos</h2>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {atalhosComercial.map((atalho, i) => {
-                  const Icon = atalho.icon;
-                  return (
-                    <button
-                      key={atalho.title}
-                      onClick={() => atalho.link && window.open(atalho.link, "_blank", "noopener,noreferrer")}
-                      className="rounded-xl bg-card border border-border p-5 text-left hover:shadow-lg hover:scale-[1.02] transition-all duration-300 animate-fade-in"
-                      style={{ animationDelay: `${0.25 + i * 0.05}s` }}
-                    >
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className={`p-2 rounded-lg ${atalho.iconBg}`}>
-                          <Icon className={`h-5 w-5 ${atalho.iconColor}`} />
-                        </div>
-                        <h3 className="font-semibold text-card-foreground">{atalho.title}</h3>
+                {atalhosComercial.map((atalho, i) => (
+                  <button
+                    key={atalho.title}
+                    onClick={() => atalho.link && window.open(atalho.link, "_blank", "noopener,noreferrer")}
+                    className="rounded-xl bg-card border border-border p-5 text-left hover:shadow-lg hover:scale-[1.02] transition-all duration-300 animate-fade-in"
+                    style={{ animationDelay: `${0.25 + i * 0.05}s` }}
+                  >
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className={`p-2 rounded-lg ${atalho.iconBg}`}>
+                        {atalho.logoUrl ? (
+                          <img
+                            src={atalho.logoUrl}
+                            alt={atalho.title}
+                            className="h-5 w-5 object-contain"
+                            onError={(e) => { e.currentTarget.style.display = "none"; }}
+                          />
+                        ) : atalho.icon ? (
+                          <atalho.icon className={`h-5 w-5 ${atalho.iconColor}`} />
+                        ) : null}
                       </div>
-                      <p className="text-sm text-muted-foreground">{atalho.description}</p>
-                    </button>
-                  );
-                })}
+                      <h3 className="font-semibold text-card-foreground">{atalho.title}</h3>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{atalho.description}</p>
+                  </button>
+                ))}
               </div>
             </div>
           )}
