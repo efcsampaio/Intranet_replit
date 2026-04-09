@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TrendingUp, CheckCircle, Users, Building2, X, AlertCircle } from "lucide-react";
+import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -14,6 +14,9 @@ const sparkData = {
   ],
   contratos: [
     { v: 18 }, { v: 20 }, { v: 15 }, { v: 22 }, { v: 19 }, { v: 25 }, { v: 23 },
+  ],
+  vendas: [
+    { v: 50 }, { v: 55 }, { v: 48 }, { v: 60 }, { v: 58 }, { v: 65 }, { v: 70 },
   ],
   filiais: [
     { v: 8 }, { v: 9 }, { v: 10 }, { v: 10 }, { v: 11 }, { v: 12 }, { v: 12 },
@@ -59,9 +62,12 @@ const Dashboard = () => {
   const { data: filiaisData, isLoading: loadingFiliais, error: errorFiliais } = useDevlem1List(
     ["filiais-total"], "/filial", { rp: 1 }
   );
+  const { data: vendasData, isLoading: loadingVendas, error: errorVendas } = useDevlem1List(
+    ["vendas-total"], "/vd_contratos", { rp: 1 }
+  );
 
-  const loading = loadingClientes || loadingContratos || loadingFiliais;
-  const hasError = errorClientes || errorContratos || errorFiliais;
+  const loading = loadingClientes || loadingContratos || loadingFiliais || loadingVendas;
+  const hasError = errorClientes || errorContratos || errorFiliais || errorVendas;
 
   const metrics = [
     {
@@ -97,6 +103,17 @@ const Dashboard = () => {
       sparkColor: "#FF9800",
       sparkKey: "filiais" as const,
     },
+    {
+      title: "Planos de Venda",
+      value: vendasData ? String(vendasData.total) : "—",
+      subtitle: "Cadastrados",
+      subtitleColor: "text-muted-foreground",
+      icon: ShoppingCart,
+      iconColor: "text-emerald-500",
+      iconBg: "bg-emerald-500/10",
+      sparkColor: "#10B981",
+      sparkKey: "vendas" as const,
+    },
   ];
 
   const firstName = user?.name?.split(" ")[0] || "João";
@@ -126,9 +143,9 @@ const Dashboard = () => {
           )}
 
           {/* Metrics */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             {loading
-              ? Array.from({ length: 3 }).map((_, i) => <MetricSkeleton key={i} />)
+              ? Array.from({ length: 4 }).map((_, i) => <MetricSkeleton key={i} />)
               : metrics.map((metric, i) => {
                   const Icon = metric.icon;
                   return (
