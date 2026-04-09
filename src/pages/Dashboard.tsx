@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TrendingUp, CheckCircle, Users, Building2, X, AlertCircle } from "lucide-react";
+import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
