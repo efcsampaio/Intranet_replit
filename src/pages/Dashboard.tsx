@@ -62,9 +62,12 @@ const Dashboard = () => {
   const { data: filiaisData, isLoading: loadingFiliais, error: errorFiliais } = useDevlem1List(
     ["filiais-total"], "/filial", { rp: 1 }
   );
+  const { data: vendasData, isLoading: loadingVendas, error: errorVendas } = useDevlem1List(
+    ["vendas-total"], "/vd_contratos", { rp: 1 }
+  );
 
-  const loading = loadingClientes || loadingContratos || loadingFiliais;
-  const hasError = errorClientes || errorContratos || errorFiliais;
+  const loading = loadingClientes || loadingContratos || loadingFiliais || loadingVendas;
+  const hasError = errorClientes || errorContratos || errorFiliais || errorVendas;
 
   const metrics = [
     {
