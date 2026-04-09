@@ -1,59 +1,24 @@
-import { useState, useEffect } from "react";
-import { TrendingUp, CheckCircle, Users, X } from "lucide-react";
+import { useState } from "react";
+import { TrendingUp, CheckCircle, Users, Building2, X, AlertCircle } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDevlem1List } from "@/hooks/useDevlem1";
 
 const sparkData = {
-  vendas: [
+  clientes: [
     { v: 30 }, { v: 35 }, { v: 28 }, { v: 40 }, { v: 38 }, { v: 42 }, { v: 47 },
   ],
-  instalacoes: [
+  contratos: [
     { v: 18 }, { v: 20 }, { v: 15 }, { v: 22 }, { v: 19 }, { v: 25 }, { v: 23 },
   ],
-  fila: [
-    { v: 22 }, { v: 18 }, { v: 25 }, { v: 12 }, { v: 20 }, { v: 16 }, { v: 15 },
+  filiais: [
+    { v: 8 }, { v: 9 }, { v: 10 }, { v: 10 }, { v: 11 }, { v: 12 }, { v: 12 },
   ],
 };
-
-const metrics = [
-  {
-    title: "Vendas do Dia",
-    value: "47",
-    subtitle: "+12% vs ontem",
-    subtitleColor: "text-k2-cyan",
-    icon: TrendingUp,
-    iconColor: "text-k2-cyan",
-    iconBg: "bg-k2-cyan/10",
-    sparkColor: "#00D9A3",
-    sparkKey: "vendas" as const,
-  },
-  {
-    title: "Instalações Realizadas",
-    value: "23",
-    subtitle: "8 pendentes",
-    subtitleColor: "text-muted-foreground",
-    icon: CheckCircle,
-    iconColor: "text-k2-blue-accent",
-    iconBg: "bg-k2-blue-accent/10",
-    sparkColor: "#0099CC",
-    sparkKey: "instalacoes" as const,
-  },
-  {
-    title: "Fila de Atendimento",
-    value: "15",
-    subtitle: "Tempo médio: 8min",
-    subtitleColor: "text-muted-foreground",
-    icon: Users,
-    iconColor: "text-k2-orange",
-    iconBg: "bg-k2-orange/10",
-    sparkColor: "#FF9800",
-    sparkKey: "fila" as const,
-  },
-];
 
 const news = [
   {
