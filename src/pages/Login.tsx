@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import LogoK2 from "@/components/LogoK2";
 
 const Login = () => {
-  const navigate = useNavigate();
   const { login, isAuthenticated, loading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,7 +42,6 @@ const Login = () => {
       toast.success("Login realizado com sucesso!", {
         description: "Bem-vindo de volta à Intranet K2.",
       });
-      navigate("/dashboard");
     }
   };
 

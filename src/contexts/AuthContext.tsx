@@ -60,36 +60,36 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   async function fetchProfile(supabaseUser: SupabaseUser) {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("user_id", supabaseUser.id)
-      .maybeSingle();
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("user_id", supabaseUser.id)
+        .maybeSingle();
 
-    if (error || !data) {
-      console.error("Error fetching profile:", error);
-      setUser(null);
-      return;
+      if (error || !data) {
+        console.error("Error fetching profile:", error);
+        setUser(null);
+      } else {
+        setUser(buildUser(data));
+      }
+    } finally {
+      setLoading(false);
     }
-
-    setUser(buildUser(data));
   }
 
   useEffect(() => {
-    // Set up auth state listener BEFORE checking session
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (session?.user) {
-          // Use setTimeout to avoid Supabase deadlock
-          setTimeout(() => fetchProfile(session.user), 0);
-        } else {
-          setUser(null);
-        }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        setTimeout(() => fetchProfile(session.user), 0);
+      } else {
+        setUser(null);
         setLoading(false);
       }
-    );
+    });
 
-    // Check existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
         fetchProfile(session.user);
