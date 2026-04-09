@@ -145,9 +145,9 @@ const Dashboard = () => {
     <div className="min-h-screen bg-background">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
-      <AnnouncementTicker announcement={mockAnnouncement} />
+      <AnnouncementTicker announcement={activeAnnouncement ?? null} />
 
-      <main className="md:ml-20 pt-[calc(4rem+2.25rem)] min-h-screen">
+      <main className={`md:ml-20 ${activeAnnouncement?.active ? "pt-[calc(4rem+2.25rem)]" : "pt-16"} min-h-screen`}>
         <div className="p-4 md:p-6 space-y-6 md:space-y-8">
           {/* Welcome */}
           <div className="animate-fade-in">
