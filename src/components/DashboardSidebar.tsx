@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
   Server,
@@ -12,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings";
 
-const menuItems: { id: MenuId; icon: typeof LayoutDashboard; label: string; permission?: string }[] = [
+const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Home" },
   { id: "ixc", icon: Server, label: "IXC", permission: "ixc" },
   { id: "vendas", icon: ShoppingCart, label: "Controle de Vendas", permission: "vendas" },
@@ -38,10 +39,12 @@ const SidebarContent = ({
   active,
   setActive,
   items,
+  canSeeSettings,
 }: {
   active: MenuId;
   setActive: (id: MenuId) => void;
   items: typeof menuItems;
+  canSeeSettings: boolean;
 }) => (
   <>
     <div className="w-full h-px bg-gradient-to-r from-transparent via-k2-cyan/50 to-transparent" />
@@ -81,27 +84,29 @@ const SidebarContent = ({
       })}
     </nav>
 
-    <div className="pb-4 relative group">
-      <button
-        onClick={() => setActive("settings")}
-        className={`flex h-14 w-14 items-center justify-center rounded-xl transition-all duration-300 active:scale-95 ${
-          active === "settings"
-            ? "bg-k2-mid border-l-[3px] border-k2-cyan glow-cyan"
-            : "hover:bg-k2-mid/60 hover:scale-110"
-        }`}
-        aria-label="Configurações"
-      >
-        <Settings
-          className={`h-5 w-5 transition-colors ${
-            active === "settings" ? "text-k2-cyan" : "text-sidebar-foreground group-hover:text-primary-foreground"
+    {canSeeSettings && (
+      <div className="pb-4 relative group">
+        <button
+          onClick={() => setActive("settings")}
+          className={`flex h-14 w-14 items-center justify-center rounded-xl transition-all duration-300 active:scale-95 ${
+            active === "settings"
+              ? "bg-k2-mid border-l-[3px] border-k2-cyan glow-cyan"
+              : "hover:bg-k2-mid/60 hover:scale-110"
           }`}
-        />
-      </button>
-      <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-primary-foreground opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 shadow-lg">
-        Configurações
-        <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-foreground" />
+          aria-label="Configurações"
+        >
+          <Settings
+            className={`h-5 w-5 transition-colors ${
+              active === "settings" ? "text-k2-cyan" : "text-sidebar-foreground group-hover:text-primary-foreground"
+            }`}
+          />
+        </button>
+        <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-primary-foreground opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 shadow-lg">
+          Configurações
+          <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-foreground" />
+        </div>
       </div>
-    </div>
+    )}
     <div className="w-full h-px bg-gradient-to-r from-transparent via-k2-cyan/30 to-transparent" />
   </>
 );
@@ -116,11 +121,13 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose }: DashboardSideba
     return user.permissions.includes(item.permission);
   });
 
+  const canSeeSettings = !!user?.permissions?.includes("settings");
+
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden md:flex fixed left-0 top-16 z-30 h-[calc(100vh-4rem)] w-20 flex-col items-center bg-gradient-to-b from-[#001a33] via-[#003366] to-[#001a33] border-r border-k2-cyan/20 sidebar-glow">
-        <SidebarContent active={active} setActive={setActive} items={allowedMenuItems} />
+        <SidebarContent active={active} setActive={setActive} items={allowedMenuItems} canSeeSettings={canSeeSettings} />
       </aside>
 
       {/* Mobile overlay */}
@@ -144,10 +151,10 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose }: DashboardSideba
               active={active}
               setActive={(id) => {
                 setActive(id);
-                const link = menuLinks[id];
-                if (!link) onMobileClose?.();
+                onMobileClose?.();
               }}
               items={allowedMenuItems}
+              canSeeSettings={canSeeSettings}
             />
           </aside>
         </>
