@@ -23,16 +23,17 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: str
 
 const menuLinks: Record<MenuId, string | null> = {
   home: null,
-  ixc: "https://sistemak2.com.br/", // ajustar URL conforme necessário
+  ixc: "https://sistemak2.com.br/",
   vendas: null,
   historico: null,
-  elearning: "https://elearning.k2network.com.br", // ajustar URL conforme necessário
+  elearning: "https://elearning.k2network.com.br",
   settings: null,
 };
 
 interface DashboardSidebarProps {
   mobileOpen?: boolean;
   onMobileClose?: () => void;
+  onNavigate?: (url: string) => void;
 }
 
 const SidebarContent = ({
@@ -40,11 +41,13 @@ const SidebarContent = ({
   setActive,
   items,
   canSeeSettings,
+  onNavigate,
 }: {
   active: MenuId;
   setActive: (id: MenuId) => void;
   items: typeof menuItems;
   canSeeSettings: boolean;
+  onNavigate?: (url: string) => void;
 }) => (
   <>
     <div className="w-full h-px bg-gradient-to-r from-transparent via-k2-cyan/50 to-transparent" />
@@ -59,7 +62,11 @@ const SidebarContent = ({
                 setActive(item.id);
                 const link = menuLinks[item.id];
                 if (link) {
-                  window.open(link, "_blank", "noopener,noreferrer");
+                  if (onNavigate) {
+                    onNavigate(link);
+                  } else {
+                    window.open(link, "_blank", "noopener,noreferrer");
+                  }
                 }
               }}
               className={`relative flex h-14 w-14 items-center justify-center rounded-xl transition-all duration-300 active:scale-95 ${
@@ -111,8 +118,9 @@ const SidebarContent = ({
   </>
 );
 
-const DashboardSidebar = ({ mobileOpen = false, onMobileClose }: DashboardSidebarProps) => {
+const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: DashboardSidebarProps) => {
   const [active, setActive] = useState<MenuId>("home");
+  const [hovered, setHovered] = useState(false);
   const { user } = useAuth();
 
   const allowedMenuItems = menuItems.filter((item) => {
@@ -125,19 +133,36 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose }: DashboardSideba
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex fixed left-0 top-16 z-30 h-[calc(100vh-4rem)] w-20 flex-col items-center bg-gradient-to-b from-[#001a33] via-[#003366] to-[#001a33] border-r border-k2-cyan/20 sidebar-glow">
-        <SidebarContent active={active} setActive={setActive} items={allowedMenuItems} canSeeSettings={canSeeSettings} />
-      </aside>
+      {/* Desktop: hover-reveal dock */}
+      <div
+        className="hidden md:block fixed left-0 top-16 bottom-0 z-40"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {/* Collapsed rail indicator */}
+        <div
+          className={`h-full transition-all duration-300 ease-in-out overflow-hidden ${
+            hovered ? "w-20" : "w-1.5"
+          }`}
+        >
+          {hovered ? (
+            <aside className="h-full w-20 flex flex-col items-center bg-gradient-to-b from-[hsl(210,100%,8%)] via-[hsl(210,100%,20%)] to-[hsl(210,100%,8%)] border-r border-k2-cyan/20 sidebar-glow animate-fade-in">
+              <SidebarContent active={active} setActive={setActive} items={allowedMenuItems} canSeeSettings={canSeeSettings} onNavigate={onNavigate} />
+            </aside>
+          ) : (
+            <div className="h-full w-1.5 bg-gradient-to-b from-transparent via-k2-cyan/30 to-transparent" />
+          )}
+        </div>
+      </div>
 
-      {/* Mobile overlay */}
+      {/* Mobile overlay — unchanged */}
       {mobileOpen && (
         <>
           <div
             className="md:hidden fixed inset-0 z-40 bg-foreground/60 backdrop-blur-sm animate-fade-in"
             onClick={onMobileClose}
           />
-          <aside className="md:hidden fixed left-0 top-0 z-50 h-full w-20 flex flex-col items-center bg-gradient-to-b from-[#001a33] via-[#003366] to-[#001a33] border-r border-k2-cyan/20 sidebar-glow animate-slide-in-left">
+          <aside className="md:hidden fixed left-0 top-0 z-50 h-full w-20 flex flex-col items-center bg-gradient-to-b from-[hsl(210,100%,8%)] via-[hsl(210,100%,20%)] to-[hsl(210,100%,8%)] border-r border-k2-cyan/20 sidebar-glow animate-slide-in-left">
             <div className="flex h-16 w-full items-center justify-center">
               <button
                 onClick={onMobileClose}
@@ -155,6 +180,7 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose }: DashboardSideba
               }}
               items={allowedMenuItems}
               canSeeSettings={canSeeSettings}
+              onNavigate={onNavigate}
             />
           </aside>
         </>

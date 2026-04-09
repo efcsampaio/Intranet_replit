@@ -72,6 +72,7 @@ const Dashboard = () => {
   const isComercial = user?.role === "comercial";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
+  const [internalBrowserUrl, setInternalBrowserUrl] = useState<string | null>(null);
   const { data: activeAnnouncement } = useActiveAnnouncement();
 
   // Fetch real data from DEVLEM1 API
@@ -142,135 +143,143 @@ const Dashboard = () => {
   const firstName = user?.name?.split(" ")[0] || "João";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
-      <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
+      <DashboardSidebar
+        mobileOpen={sidebarOpen}
+        onMobileClose={() => setSidebarOpen(false)}
+        onNavigate={(url) => setInternalBrowserUrl(url)}
+      />
       <AnnouncementTicker announcement={activeAnnouncement ?? null} />
 
-      <main className={`md:ml-20 ${activeAnnouncement?.active ? "pt-[calc(4rem+2.25rem)]" : "pt-16"} min-h-screen`}>
-        <div className="p-4 md:p-6 space-y-6 md:space-y-8">
-          {/* Welcome */}
-          <div className="animate-fade-in">
-            <h1 className="text-xl md:text-2xl font-bold text-foreground">Olá, {firstName}! 👋</h1>
-            <p className="text-sm text-muted-foreground mt-1">Confira o resumo do dia na K2 Network.</p>
-          </div>
-
-          {/* API Error Banner */}
-          {hasError && (
-            <div className="flex items-center gap-3 rounded-lg bg-destructive/10 border border-destructive/20 p-4 animate-fade-in">
-              <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-destructive">Erro ao carregar dados da API</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Verifique sua conexão ou tente novamente mais tarde.</p>
-              </div>
+      <main className={`md:ml-2 ${activeAnnouncement?.active ? "pt-[calc(4rem+2.5rem)]" : "pt-16"} min-h-screen`}>
+        <div className="p-4 md:p-6">
+          <div className="max-w-6xl mx-auto space-y-6 md:space-y-8">
+            {/* Welcome */}
+            <div className="animate-fade-in">
+              <h1 className="text-xl md:text-2xl font-bold text-primary-foreground">
+                Olá, {firstName}! <span className="hidden md:inline">👋</span>
+              </h1>
+              <p className="text-sm text-muted-foreground mt-1">Confira o resumo do dia na K2 Network.</p>
             </div>
-          )}
 
-          {/* Metrics */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-            {loading
-              ? Array.from({ length: 4 }).map((_, i) => <MetricSkeleton key={i} />)
-              : metrics.map((metric, i) => {
-                  const Icon = metric.icon;
-                  return (
-                    <div
-                      key={metric.title}
-                      className="rounded-xl bg-card border border-border p-5 md:p-6 shadow-md hover:shadow-xl hover:scale-[1.03] transition-all duration-300 cursor-pointer animate-fade-in"
-                      style={{ animationDelay: `${i * 0.1}s` }}
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-medium text-muted-foreground">{metric.title}</span>
-                        <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${metric.iconBg}`}>
-                          <Icon className={`h-5 w-5 ${metric.iconColor}`} />
-                        </div>
-                      </div>
-                      <div className="flex items-end justify-between">
-                        <div>
-                          <p className="text-3xl font-bold text-card-foreground">{metric.value}</p>
-                          <p className={`text-sm mt-1 ${metric.subtitleColor}`}>{metric.subtitle}</p>
-                        </div>
-                        <div className="h-10 w-20">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={sparkData[metric.sparkKey]}>
-                              <Line
-                                type="monotone"
-                                dataKey="v"
-                                stroke={metric.sparkColor}
-                                strokeWidth={2}
-                                dot={false}
-                              />
-                            </LineChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-          </div>
-
-          {/* Atalhos Rápidos – perfil comercial */}
-          {isComercial && (
-            <div className="animate-fade-in" style={{ animationDelay: "0.2s" }}>
-              <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4">Atalhos Rápidos</h2>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {atalhosComercial.map((atalho, i) => (
-                  <button
-                    key={atalho.title}
-                    onClick={() => atalho.link && window.open(atalho.link, "_blank", "noopener,noreferrer")}
-                    className="rounded-xl bg-card border border-border p-5 text-left hover:shadow-lg hover:scale-[1.02] transition-all duration-300 animate-fade-in"
-                    style={{ animationDelay: `${0.25 + i * 0.05}s` }}
-                  >
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className={`p-2 rounded-lg ${atalho.iconBg}`}>
-                        {atalho.logoUrl ? (
-                          <img
-                            src={atalho.logoUrl}
-                            alt={atalho.title}
-                            className="h-5 w-5 object-contain"
-                            onError={(e) => { e.currentTarget.style.display = "none"; }}
-                          />
-                        ) : atalho.icon ? (
-                          <atalho.icon className={`h-5 w-5 ${atalho.iconColor}`} />
-                        ) : null}
-                      </div>
-                      <h3 className="font-semibold text-card-foreground">{atalho.title}</h3>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{atalho.description}</p>
-                  </button>
-                ))}
+            {/* API Error Banner */}
+            {hasError && (
+              <div className="flex items-center gap-3 rounded-lg bg-destructive/10 border border-destructive/20 p-4 animate-fade-in">
+                <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-destructive">Erro ao carregar dados da API</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Verifique sua conexão ou tente novamente mais tarde.</p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* News Section */}
-          <div className="animate-fade-in" style={{ animationDelay: "0.3s" }}>
-            <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4">Últimas Notícias</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+            {/* Metrics */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
               {loading
-                ? Array.from({ length: 3 }).map((_, i) => <NewsSkeleton key={i} />)
-                : news.map((item, i) => (
-                    <div
-                      key={item.title}
-                      onClick={() => setSelectedNews(item)}
-                      className="rounded-lg bg-card border border-border overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer group animate-fade-in"
-                      style={{ animationDelay: `${0.4 + i * 0.1}s` }}
+                ? Array.from({ length: 4 }).map((_, i) => <MetricSkeleton key={i} />)
+                : metrics.map((metric, i) => {
+                    const Icon = metric.icon;
+                    return (
+                      <div
+                        key={metric.title}
+                        className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 shadow-sm hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 hover:scale-[1.02] transition-all duration-300 cursor-pointer backdrop-blur animate-fade-in"
+                        style={{ animationDelay: `${i * 0.1}s` }}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-sm font-medium text-muted-foreground">{metric.title}</span>
+                          <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${metric.iconBg}`}>
+                            <Icon className={`h-5 w-5 ${metric.iconColor}`} />
+                          </div>
+                        </div>
+                        <div className="flex items-end justify-between">
+                          <div>
+                            <p className="text-3xl font-bold text-primary-foreground">{metric.value}</p>
+                            <p className={`text-sm mt-1 ${metric.subtitleColor}`}>{metric.subtitle}</p>
+                          </div>
+                          <div className="h-10 w-20">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={sparkData[metric.sparkKey]}>
+                                <Line
+                                  type="monotone"
+                                  dataKey="v"
+                                  stroke={metric.sparkColor}
+                                  strokeWidth={2}
+                                  dot={false}
+                                />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+            </div>
+
+            {/* Atalhos Rápidos – perfil comercial */}
+            {isComercial && (
+              <div className="animate-fade-in" style={{ animationDelay: "0.2s" }}>
+                <h2 className="text-xl md:text-2xl font-bold text-primary-foreground mb-4">Atalhos Rápidos</h2>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {atalhosComercial.map((atalho, i) => (
+                    <button
+                      key={atalho.title}
+                      onClick={() => atalho.link && setInternalBrowserUrl(atalho.link)}
+                      className="group rounded-xl bg-white/5 border border-white/10 p-5 text-left hover:bg-k2-cyan/5 hover:border-k2-cyan/60 hover:shadow-lg hover:translate-y-[-1px] transition-all duration-300 animate-fade-in backdrop-blur"
+                      style={{ animationDelay: `${0.25 + i * 0.05}s` }}
                     >
-                      <div className="aspect-video overflow-hidden">
-                        <ImageWithFallback
-                          src={item.image}
-                          alt={item.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className={`p-2 rounded-lg ${atalho.iconBg}`}>
+                          {atalho.logoUrl ? (
+                            <img
+                              src={atalho.logoUrl}
+                              alt={atalho.title}
+                              className="h-5 w-5 object-contain"
+                              onError={(e) => { e.currentTarget.style.display = "none"; }}
+                            />
+                          ) : atalho.icon ? (
+                            <atalho.icon className={`h-5 w-5 ${atalho.iconColor}`} />
+                          ) : null}
+                        </div>
+                        <h3 className="font-semibold text-card-foreground group-hover:text-k2-cyan transition-colors">{atalho.title}</h3>
                       </div>
-                      <div className="p-4">
-                        <p className="text-xs text-muted-foreground mb-1">{item.date}</p>
-                        <h3 className="text-sm font-bold text-card-foreground group-hover:text-k2-blue-accent transition-colors">
-                          {item.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{item.description}</p>
-                      </div>
-                    </div>
+                      <p className="text-sm text-muted-foreground">{atalho.description}</p>
+                    </button>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* News Section */}
+            <div className="animate-fade-in" style={{ animationDelay: "0.3s" }}>
+              <h2 className="text-xl md:text-2xl font-bold text-primary-foreground mb-4">Últimas Notícias</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+                {loading
+                  ? Array.from({ length: 3 }).map((_, i) => <NewsSkeleton key={i} />)
+                  : news.map((item, i) => (
+                      <div
+                        key={item.title}
+                        onClick={() => setSelectedNews(item)}
+                        className="rounded-xl bg-white/5 border border-white/10 overflow-hidden hover:shadow-xl hover:border-k2-blue-accent/60 transition-all duration-300 cursor-pointer group animate-fade-in backdrop-blur"
+                        style={{ animationDelay: `${0.4 + i * 0.1}s` }}
+                      >
+                        <div className="aspect-video overflow-hidden">
+                          <ImageWithFallback
+                            src={item.image}
+                            alt={item.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        </div>
+                        <div className="p-4">
+                          <p className="text-[11px] text-muted-foreground mb-1">{item.date}</p>
+                          <h3 className="text-sm font-semibold text-card-foreground group-hover:text-k2-blue-accent transition-colors">
+                            {item.title}
+                          </h3>
+                          <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{item.description}</p>
+                        </div>
+                      </div>
+                    ))}
+              </div>
             </div>
           </div>
         </div>
@@ -305,6 +314,36 @@ const Dashboard = () => {
             </div>
           </div>
         </>
+      )}
+
+      {/* Internal Browser Overlay */}
+      {internalBrowserUrl && (
+        <div className="fixed inset-0 z-50 bg-background/90 backdrop-blur-sm flex flex-col">
+          <div className="h-12 flex items-center justify-between px-4 border-b border-border bg-card">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-red-500" />
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="ml-4 text-xs md:text-sm text-muted-foreground truncate max-w-[220px] md:max-w-md">
+                {internalBrowserUrl}
+              </span>
+            </div>
+            <button
+              onClick={() => setInternalBrowserUrl(null)}
+              className="text-xs md:text-sm text-muted-foreground hover:text-foreground flex items-center gap-1"
+            >
+              <X className="h-4 w-4" />
+              Fechar
+            </button>
+          </div>
+          <div className="flex-1 bg-background">
+            <iframe
+              src={internalBrowserUrl}
+              className="w-full h-full border-0"
+              title="Navegador interno"
+            />
+          </div>
+        </div>
       )}
     </div>
   );
