@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle, Server, GraduationCap } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -47,8 +48,16 @@ const news = [
   },
 ];
 
+const atalhosComercial: { icon: LucideIcon; title: string; description: string; link: string | null; iconColor: string; iconBg: string }[] = [
+  { icon: Server, title: "IXC", description: "Acessar sistema ERP", link: "https://sistemak2.com.br/", iconColor: "text-k2-cyan", iconBg: "bg-k2-cyan/10" },
+  { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
+  { icon: GraduationCap, title: "Treinamentos", description: "Cursos online", link: "https://elearning.k2network.com.br", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
+  { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
+];
+
 const Dashboard = () => {
   const { user } = useAuth();
+  const isComercial = user?.role === "comercial";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
 
@@ -184,6 +193,35 @@ const Dashboard = () => {
                   );
                 })}
           </div>
+
+
+          {/* Atalhos Rápidos – perfil comercial */}
+          {isComercial && (
+            <div className="animate-fade-in" style={{ animationDelay: "0.2s" }}>
+              <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4">Atalhos Rápidos</h2>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {atalhosComercial.map((atalho, i) => {
+                  const Icon = atalho.icon;
+                  return (
+                    <button
+                      key={atalho.title}
+                      onClick={() => atalho.link && window.open(atalho.link, "_blank", "noopener,noreferrer")}
+                      className="rounded-xl bg-card border border-border p-5 text-left hover:shadow-lg hover:scale-[1.02] transition-all duration-300 animate-fade-in"
+                      style={{ animationDelay: `${0.25 + i * 0.05}s` }}
+                    >
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className={`p-2 rounded-lg ${atalho.iconBg}`}>
+                          <Icon className={`h-5 w-5 ${atalho.iconColor}`} />
+                        </div>
+                        <h3 className="font-semibold text-card-foreground">{atalho.title}</h3>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{atalho.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* News Section */}
           <div className="animate-fade-in" style={{ animationDelay: "0.3s" }}>
