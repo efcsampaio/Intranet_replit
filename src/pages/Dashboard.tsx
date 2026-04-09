@@ -48,8 +48,16 @@ const news = [
   },
 ];
 
+const atalhosComercial: { icon: LucideIcon; title: string; description: string; link: string | null; iconColor: string; iconBg: string }[] = [
+  { icon: Server, title: "IXC", description: "Acessar sistema ERP", link: "https://sistemak2.com.br/", iconColor: "text-k2-cyan", iconBg: "bg-k2-cyan/10" },
+  { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
+  { icon: GraduationCap, title: "Treinamentos", description: "Cursos online", link: "https://elearning.k2network.com.br", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
+  { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
+];
+
 const Dashboard = () => {
   const { user } = useAuth();
+  const isComercial = user?.role === "comercial";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
 
