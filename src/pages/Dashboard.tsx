@@ -62,8 +62,9 @@ const Dashboard = () => {
   const { data: filiaisData, isLoading: loadingFiliais, error: errorFiliais } = useDevlem1List(
     ["filiais-total"], "/filial", { rp: 1 }
   );
+  const today = new Date().toISOString().slice(0, 10);
   const { data: vendasData, isLoading: loadingVendas, error: errorVendas } = useDevlem1List(
-    ["vendas-total"], "/vd_contratos", { rp: 1 }
+    ["vendas-hoje", today], "/cliente_contrato", { rp: 1, qtype: "data_ativacao", query: today }
   );
 
   const loading = loadingClientes || loadingContratos || loadingFiliais || loadingVendas;
@@ -104,10 +105,10 @@ const Dashboard = () => {
       sparkKey: "filiais" as const,
     },
     {
-      title: "Planos de Venda",
+      title: "Vendas Hoje",
       value: vendasData ? String(vendasData.total) : "—",
-      subtitle: "Cadastrados",
-      subtitleColor: "text-muted-foreground",
+      subtitle: "Contratos ativados",
+      subtitleColor: "text-emerald-500",
       icon: ShoppingCart,
       iconColor: "text-emerald-500",
       iconBg: "bg-emerald-500/10",
