@@ -105,10 +105,10 @@ const Dashboard = () => {
       sparkKey: "filiais" as const,
     },
     {
-      title: "Planos de Venda",
+      title: "Vendas Hoje",
       value: vendasData ? String(vendasData.total) : "—",
-      subtitle: "Cadastrados",
-      subtitleColor: "text-muted-foreground",
+      subtitle: "Contratos ativados",
+      subtitleColor: "text-emerald-500",
       icon: ShoppingCart,
       iconColor: "text-emerald-500",
       iconBg: "bg-emerald-500/10",
