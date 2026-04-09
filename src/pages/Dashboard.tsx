@@ -47,13 +47,57 @@ const news = [
 const Dashboard = () => {
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
+  // Fetch real data from DEVLEM1 API
+  const { data: clientesData, isLoading: loadingClientes, error: errorClientes } = useDevlem1List(
+    ["clientes-total"], "/cliente", { rp: 1 }
+  );
+  const { data: contratosData, isLoading: loadingContratos, error: errorContratos } = useDevlem1List(
+    ["contratos-total"], "/cliente_contrato", { rp: 1, qtype: "status", query: "A" }
+  );
+  const { data: filiaisData, isLoading: loadingFiliais, error: errorFiliais } = useDevlem1List(
+    ["filiais-total"], "/filial", { rp: 1 }
+  );
+
+  const loading = loadingClientes || loadingContratos || loadingFiliais;
+  const hasError = errorClientes || errorContratos || errorFiliais;
+
+  const metrics = [
+    {
+      title: "Clientes Cadastrados",
+      value: clientesData ? String(clientesData.total) : "—",
+      subtitle: "Total na base",
+      subtitleColor: "text-k2-cyan",
+      icon: Users,
+      iconColor: "text-k2-cyan",
+      iconBg: "bg-k2-cyan/10",
+      sparkColor: "#00D9A3",
+      sparkKey: "clientes" as const,
+    },
+    {
+      title: "Contratos Ativos",
+      value: contratosData ? String(contratosData.total) : "—",
+      subtitle: "Status ativo",
+      subtitleColor: "text-muted-foreground",
+      icon: CheckCircle,
+      iconColor: "text-k2-blue-accent",
+      iconBg: "bg-k2-blue-accent/10",
+      sparkColor: "#0099CC",
+      sparkKey: "contratos" as const,
+    },
+    {
+      title: "Filiais",
+      value: filiaisData ? String(filiaisData.total) : "—",
+      subtitle: "Unidades ativas",
+      subtitleColor: "text-muted-foreground",
+      icon: Building2,
+      iconColor: "text-k2-orange",
+      iconBg: "bg-k2-orange/10",
+      sparkColor: "#FF9800",
+      sparkKey: "filiais" as const,
+    },
+  ];
 
   const firstName = user?.name?.split(" ")[0] || "João";
 
