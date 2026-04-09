@@ -103,6 +103,17 @@ const Dashboard = () => {
       sparkColor: "#FF9800",
       sparkKey: "filiais" as const,
     },
+    {
+      title: "Planos de Venda",
+      value: vendasData ? String(vendasData.total) : "—",
+      subtitle: "Cadastrados",
+      subtitleColor: "text-muted-foreground",
+      icon: ShoppingCart,
+      iconColor: "text-emerald-500",
+      iconBg: "bg-emerald-500/10",
+      sparkColor: "#10B981",
+      sparkKey: "vendas" as const,
+    },
   ];
 
   const firstName = user?.name?.split(" ")[0] || "João";
