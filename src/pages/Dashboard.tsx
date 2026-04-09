@@ -114,6 +114,17 @@ const Dashboard = () => {
             <p className="text-sm text-muted-foreground mt-1">Confira o resumo do dia na K2 Network.</p>
           </div>
 
+          {/* API Error Banner */}
+          {hasError && (
+            <div className="flex items-center gap-3 rounded-lg bg-destructive/10 border border-destructive/20 p-4 animate-fade-in">
+              <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-destructive">Erro ao carregar dados da API</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Verifique sua conexão ou tente novamente mais tarde.</p>
+              </div>
+            </div>
+          )}
+
           {/* Metrics */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
             {loading
