@@ -8,31 +8,57 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
-const menuItems = [
+type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings";
+
+const menuItems: { id: MenuId; icon: typeof LayoutDashboard; label: string; permission?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Home" },
-  { id: "ixc", icon: Server, label: "IXC" },
-  { id: "vendas", icon: ShoppingCart, label: "Controle de Vendas" },
-  { id: "historico", icon: Clock, label: "Histórico de Atividades" },
-  { id: "elearning", icon: GraduationCap, label: "E-learning" },
+  { id: "ixc", icon: Server, label: "IXC", permission: "ixc" },
+  { id: "vendas", icon: ShoppingCart, label: "Controle de Vendas", permission: "vendas" },
+  { id: "historico", icon: Clock, label: "Histórico de Atividades", permission: "historico" },
+  { id: "elearning", icon: GraduationCap, label: "E-learning", permission: "elearning" },
 ];
+
+const menuLinks: Record<MenuId, string | null> = {
+  home: null,
+  ixc: "https://sistemak2.com.br/", // ajustar URL conforme necessário
+  vendas: null,
+  historico: null,
+  elearning: "https://elearning.k2network.com.br", // ajustar URL conforme necessário
+  settings: null,
+};
 
 interface DashboardSidebarProps {
   mobileOpen?: boolean;
   onMobileClose?: () => void;
 }
 
-const SidebarContent = ({ active, setActive }: { active: string; setActive: (id: string) => void }) => (
+const SidebarContent = ({
+  active,
+  setActive,
+  items,
+}: {
+  active: MenuId;
+  setActive: (id: MenuId) => void;
+  items: typeof menuItems;
+}) => (
   <>
     <div className="w-full h-px bg-gradient-to-r from-transparent via-k2-cyan/50 to-transparent" />
     <nav className="flex flex-1 flex-col items-center pt-4 gap-1">
-      {menuItems.map((item) => {
+      {items.map((item) => {
         const Icon = item.icon;
         const isActive = active === item.id;
         return (
           <div key={item.id} className="relative group">
             <button
-              onClick={() => setActive(item.id)}
+              onClick={() => {
+                setActive(item.id);
+                const link = menuLinks[item.id];
+                if (link) {
+                  window.open(link, "_blank", "noopener,noreferrer");
+                }
+              }}
               className={`relative flex h-14 w-14 items-center justify-center rounded-xl transition-all duration-300 active:scale-95 ${
                 isActive
                   ? "bg-k2-mid border-l-[3px] border-k2-cyan glow-cyan animate-glow-pulse"
@@ -81,13 +107,20 @@ const SidebarContent = ({ active, setActive }: { active: string; setActive: (id:
 );
 
 const DashboardSidebar = ({ mobileOpen = false, onMobileClose }: DashboardSidebarProps) => {
-  const [active, setActive] = useState("home");
+  const [active, setActive] = useState<MenuId>("home");
+  const { user } = useAuth();
+
+  const allowedMenuItems = menuItems.filter((item) => {
+    if (!item.permission) return true;
+    if (!user?.permissions) return true;
+    return user.permissions.includes(item.permission);
+  });
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden md:flex fixed left-0 top-16 z-30 h-[calc(100vh-4rem)] w-20 flex-col items-center bg-gradient-to-b from-[#001a33] via-[#003366] to-[#001a33] border-r border-k2-cyan/20 sidebar-glow">
-        <SidebarContent active={active} setActive={setActive} />
+        <SidebarContent active={active} setActive={setActive} items={allowedMenuItems} />
       </aside>
 
       {/* Mobile overlay */}
@@ -107,7 +140,15 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose }: DashboardSideba
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <SidebarContent active={active} setActive={(id) => { setActive(id); onMobileClose?.(); }} />
+            <SidebarContent
+              active={active}
+              setActive={(id) => {
+                setActive(id);
+                const link = menuLinks[id];
+                if (!link) onMobileClose?.();
+              }}
+              items={allowedMenuItems}
+            />
           </aside>
         </>
       )}

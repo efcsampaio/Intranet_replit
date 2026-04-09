@@ -1,10 +1,14 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, ReactNode } from "react";
+
+export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh";
 
 interface User {
   name: string;
   email: string;
   initials: string;
   department: string;
+  role: UserRole;
+  permissions: string[];
 }
 
 interface AuthContextType {
@@ -18,6 +22,24 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 const STORAGE_KEY = "k2_auth_user";
 
+const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+  admin: ["home", "ixc", "ponto", "elearning", "vendas", "historico", "settings"],
+  comercial: ["home", "ixc", "vendas", "elearning", "historico"],
+  suporte: ["home", "ixc", "ponto", "elearning", "historico"],
+  financeiro: ["home", "ixc", "historico"],
+  rh: ["home", "ponto", "elearning", "historico"],
+};
+
+function resolveRoleFromEmail(email: string): UserRole {
+  const lower = email.toLowerCase();
+  if (lower.includes("admin")) return "admin";
+  if (lower.includes("comercial")) return "comercial";
+  if (lower.includes("suporte")) return "suporte";
+  if (lower.includes("financeiro")) return "financeiro";
+  if (lower.includes("rh")) return "rh";
+  return "comercial";
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(() => {
     try {
@@ -29,11 +51,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   });
 
   const login = (email: string, _password: string) => {
+    const role = resolveRoleFromEmail(email);
+    const permissions = ROLE_PERMISSIONS[role];
     const mockUser: User = {
       name: "João Silva",
       email: email || "joao@k2network.com.br",
       initials: "JS",
       department: "Comercial",
+      role,
+      permissions,
     };
     setUser(mockUser);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(mockUser));
