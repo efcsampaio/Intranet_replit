@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Search, Bell, ChevronDown, Menu, User, Settings, LogOut } from "lucide-react";
+import { Search, Bell, ChevronDown, Menu, User, Settings, LogOut, Megaphone } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import LogoK2 from "@/components/LogoK2";
@@ -25,6 +25,7 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const canManageAnnouncements = user?.permissions?.includes("announcements");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -152,6 +153,18 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
                   <Settings className="h-4 w-4" />
                   Configurações
                 </button>
+                {canManageAnnouncements && (
+                  <button
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      navigate("/admin/announcements");
+                    }}
+                    className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-card-foreground hover:bg-muted transition-colors"
+                  >
+                    <Megaphone className="h-4 w-4 text-k2-cyan" />
+                    Gerenciar Comunicados
+                  </button>
+                )}
               </div>
               <div className="border-t border-border py-1">
                 <button
