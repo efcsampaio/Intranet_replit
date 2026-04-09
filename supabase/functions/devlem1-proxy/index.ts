@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
       status: response.status,
       headers: {
         ...corsHeaders,
-        "Content-Type": response.headers.get("Content-Type") || "application/json",
+        "Content-Type": "application/json",
       },
     });
   } catch (error: unknown) {
