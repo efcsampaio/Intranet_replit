@@ -194,6 +194,35 @@ const Dashboard = () => {
                 })}
           </div>
 
+
+          {/* Atalhos Rápidos – perfil comercial */}
+          {isComercial && (
+            <div className="animate-fade-in" style={{ animationDelay: "0.2s" }}>
+              <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4">Atalhos Rápidos</h2>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {atalhosComercial.map((atalho, i) => {
+                  const Icon = atalho.icon;
+                  return (
+                    <button
+                      key={atalho.title}
+                      onClick={() => atalho.link && window.open(atalho.link, "_blank", "noopener,noreferrer")}
+                      className="rounded-xl bg-card border border-border p-5 text-left hover:shadow-lg hover:scale-[1.02] transition-all duration-300 animate-fade-in"
+                      style={{ animationDelay: `${0.25 + i * 0.05}s` }}
+                    >
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className={`p-2 rounded-lg ${atalho.iconBg}`}>
+                          <Icon className={`h-5 w-5 ${atalho.iconColor}`} />
+                        </div>
+                        <h3 className="font-semibold text-card-foreground">{atalho.title}</h3>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{atalho.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* News Section */}
           <div className="animate-fade-in" style={{ animationDelay: "0.3s" }}>
             <h2 className="text-xl md:text-2xl font-bold text-foreground mb-4">Últimas Notícias</h2>
