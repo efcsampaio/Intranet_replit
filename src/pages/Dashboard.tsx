@@ -8,6 +8,7 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import AnnouncementTicker from "@/components/AnnouncementTicker";
 import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/contexts/AuthContext";
+import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useDevlem1List } from "@/hooks/useDevlem1";
 
 const sparkData = {

@@ -9,6 +9,8 @@ interface Announcement {
 
 interface AnnouncementTickerProps {
   announcement: Announcement | null;
+  /** When true, renders inline (relative) instead of fixed for previews */
+  preview?: boolean;
 }
 
 const levelConfig: Record<
@@ -50,15 +52,19 @@ const levelConfig: Record<
   },
 };
 
-const AnnouncementTicker = ({ announcement }: AnnouncementTickerProps) => {
+const AnnouncementTicker = ({ announcement, preview }: AnnouncementTickerProps) => {
   if (!announcement || !announcement.active) return null;
 
   const c = levelConfig[announcement.level];
   const Icon = c.icon;
 
+  const positionClasses = preview
+    ? "relative"
+    : "fixed top-16 left-0 right-0 z-[39]";
+
   return (
     <div
-      className={`fixed top-16 left-0 right-0 z-[39] flex items-center h-9 ${c.bg} overflow-hidden`}
+      className={`${positionClasses} flex items-center h-9 ${c.bg} overflow-hidden`}
       style={c.style}
     >
       <div className="flex items-center gap-2 px-3 shrink-0">
