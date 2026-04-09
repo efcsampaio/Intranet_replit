@@ -1,26 +1,30 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import type { User as SupabaseUser, Session } from "@supabase/supabase-js";
 
 export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh";
 
 interface User {
+  id: string;
   name: string;
   email: string;
   initials: string;
   department: string;
   role: UserRole;
   permissions: string[];
+  mustChangePassword: boolean;
 }
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => void;
-  logout: () => void;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<{ error?: string }>;
+  logout: () => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<{ error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
-
-const STORAGE_KEY = "k2_auth_user";
 
 // "ponto" está reservado para um futuro módulo de controle de ponto na intranet
 const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
@@ -31,48 +35,103 @@ const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   rh: ["home", "ponto", "elearning", "historico"],
 };
 
-function resolveRoleFromEmail(email: string): UserRole {
-  const lower = email.toLowerCase();
-  if (lower.includes("admin")) return "admin";
-  if (lower.includes("comercial")) return "comercial";
-  if (lower.includes("suporte")) return "suporte";
-  if (lower.includes("financeiro")) return "financeiro";
-  if (lower.includes("rh")) return "rh";
-  return "comercial";
+function buildUser(profile: any): User {
+  const role = (profile.role as UserRole) || "comercial";
+  const name = profile.name || profile.email?.split("@")[0] || "Usuário";
+  const parts = name.split(" ");
+  const initials = parts.length >= 2
+    ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+    : name.slice(0, 2).toUpperCase();
+
+  return {
+    id: profile.user_id,
+    name,
+    email: profile.email || "",
+    initials,
+    department: profile.department || "",
+    role,
+    permissions: ROLE_PERMISSIONS[role] || [],
+    mustChangePassword: profile.must_change_password ?? false,
+  };
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const login = (email: string, _password: string) => {
-    const role = resolveRoleFromEmail(email);
-    const permissions = ROLE_PERMISSIONS[role];
-    const mockUser: User = {
-      name: "João Silva",
-      email: email || "joao@k2network.com.br",
-      initials: "JS",
-      department: "Comercial",
-      role,
-      permissions,
-    };
-    setUser(mockUser);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(mockUser));
+  async function fetchProfile(supabaseUser: SupabaseUser) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("user_id", supabaseUser.id)
+      .maybeSingle();
+
+    if (error || !data) {
+      console.error("Error fetching profile:", error);
+      setUser(null);
+      return;
+    }
+
+    setUser(buildUser(data));
+  }
+
+  useEffect(() => {
+    // Set up auth state listener BEFORE checking session
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (session?.user) {
+          // Use setTimeout to avoid Supabase deadlock
+          setTimeout(() => fetchProfile(session.user), 0);
+        } else {
+          setUser(null);
+        }
+        setLoading(false);
+      }
+    );
+
+    // Check existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        fetchProfile(session.user);
+      } else {
+        setLoading(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const login = async (email: string, password: string): Promise<{ error?: string }> => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      return { error: error.message };
+    }
+    return {};
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await supabase.auth.signOut();
     setUser(null);
-    localStorage.removeItem(STORAGE_KEY);
+  };
+
+  const updatePassword = async (newPassword: string): Promise<{ error?: string }> => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { error: error.message };
+
+    // Marcar must_change_password como false
+    if (user) {
+      await supabase
+        .from("profiles")
+        .update({ must_change_password: false } as any)
+        .eq("user_id", user.id);
+
+      setUser({ ...user, mustChangePassword: false });
+    }
+    return {};
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, logout, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );

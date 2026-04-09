@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const AdminAnnouncements = lazy(() => import("./pages/AdminAnnouncements"));
+const ChangePassword = lazy(() => import("./pages/ChangePassword"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const PageLoader = () => (
@@ -21,8 +22,20 @@ const PageLoader = () => (
 );
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
+  if (loading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  // Força troca de senha se necessário
+  if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
+  return <>{children}</>;
+};
+
+const ChangePasswordRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, loading, user } = useAuth();
+  if (loading) return <PageLoader />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  // Se não precisa trocar senha, redireciona pro dashboard
+  if (!user?.mustChangePassword) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 };
 
@@ -35,6 +48,10 @@ const router = createBrowserRouter([
   {
     path: "/login",
     element: <SuspenseWrap><Login /></SuspenseWrap>,
+  },
+  {
+    path: "/change-password",
+    element: <SuspenseWrap><ChangePasswordRoute><ChangePassword /></ChangePasswordRoute></SuspenseWrap>,
   },
   {
     path: "/dashboard",

@@ -7,25 +7,44 @@ import LogoK2 from "@/components/LogoK2";
 
 const Login = () => {
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, loading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 border-[3px] border-muted border-t-k2-cyan rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   if (isAuthenticated) return <Navigate to="/dashboard" replace />;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      toast.error("Preencha todos os campos.");
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      login(email, password);
+    const { error } = await login(email, password);
+    setLoading(false);
+
+    if (error) {
+      toast.error("Erro ao fazer login", {
+        description: error === "Invalid login credentials"
+          ? "E-mail ou senha incorretos."
+          : error,
+      });
+    } else {
       toast.success("Login realizado com sucesso!", {
         description: "Bem-vindo de volta à Intranet K2.",
       });
-      setLoading(false);
       navigate("/dashboard");
-    }, 600);
+    }
   };
 
   return (
@@ -74,12 +93,12 @@ const Login = () => {
               </label>
               <input
                 id="email"
-                type="text"
+                type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="usuario@k2network.com.br"
                 className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
-                aria-label="E-mail ou usuário"
+                aria-label="E-mail"
               />
             </div>
 
@@ -123,12 +142,6 @@ const Login = () => {
               )}
             </button>
           </form>
-
-          <div className="mt-4 text-center">
-            <button className="text-sm text-k2-blue-accent hover:underline transition-colors">
-              Esqueci minha senha
-            </button>
-          </div>
 
           <p className="mt-12 text-center text-xs text-muted-foreground">
             © 2026 K2 Network. Todos os direitos reservados.
