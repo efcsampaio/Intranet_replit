@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle, Server, GraduationCap } from "lucide-react";
+import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle, Server, GraduationCap, ExternalLink } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -9,6 +9,7 @@ import AnnouncementTicker from "@/components/AnnouncementTicker";
 import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
+import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useDevlem1List } from "@/hooks/useDevlem1";
 
 const sparkData = {
@@ -66,7 +67,7 @@ const IXC_URL = "https://sistemak2.com.br/adm.php";
 const atalhosComercial: Atalho[] = [
   { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: IXC_URL, iconBg: "bg-k2-cyan/10", openExternal: true },
   { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
-  { icon: GraduationCap, title: "Fiberschool", description: "Cursos online", link: "https://k2network.cademi.com.br/auth/login", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
+  { icon: GraduationCap, title: "Fiberschool", description: "Área de membros K2", link: "https://k2network.cademi.com.br/auth/login", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10", openExternal: true },
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
 ];
 
@@ -75,9 +76,8 @@ const Dashboard = () => {
   const isComercial = user?.role === "comercial";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
-  const [internalBrowserUrl, setInternalBrowserUrl] = useState<string | null>(null);
-  const [internalBrowserTitle, setInternalBrowserTitle] = useState<string>("");
   const { data: activeAnnouncement } = useActiveAnnouncement();
+  useAnnouncementTitle(activeAnnouncement ?? null);
 
   // Fetch real data from DEVLEM1 API
   const { data: clientesData, isLoading: loadingClientes, error: errorClientes } = useDevlem1List(
@@ -146,18 +146,13 @@ const Dashboard = () => {
 
   const firstName = user?.name?.split(" ")[0] || "João";
 
-  const handleShortcutNavigation = (link: string, title: string) => {
-    setInternalBrowserTitle(title);
-    setInternalBrowserUrl(link);
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar
         mobileOpen={sidebarOpen}
         onMobileClose={() => setSidebarOpen(false)}
-        onNavigate={(url) => handleShortcutNavigation(url, url.includes("elearning.k2network.com.br") ? "Treinamentos" : "IXC")}
+        onNavigate={(url) => window.open(url, "_blank", "noopener,noreferrer")}
       />
       <AnnouncementTicker announcement={activeAnnouncement ?? null} />
 
@@ -235,15 +230,7 @@ const Dashboard = () => {
                       key={atalho.title}
                       onClick={() => {
                         if (!atalho.link) return;
-
-                        if (atalho.openExternal) {
-                          // Ex.: IXC – abre em nova aba porque bloqueia iframe
-                          window.open(atalho.link, "_blank", "noopener,noreferrer");
-                        } else {
-                          // Demais atalhos – usam navegador interno
-                          setInternalBrowserTitle(atalho.title);
-                          setInternalBrowserUrl(atalho.link);
-                        }
+                        window.open(atalho.link, "_blank", "noopener,noreferrer");
                       }}
                       className="group rounded-xl bg-white/5 border border-white/10 p-5 text-left hover:bg-k2-cyan/5 hover:border-k2-cyan/60 hover:shadow-lg hover:translate-y-[-1px] transition-all duration-300 animate-fade-in backdrop-blur"
                       style={{ animationDelay: `${0.25 + i * 0.05}s` }}
@@ -274,9 +261,7 @@ const Dashboard = () => {
                         <h3 className="font-semibold text-card-foreground group-hover:text-k2-cyan transition-colors flex items-center gap-1">
                           {atalho.title}
                           {atalho.openExternal && (
-                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground border border-border rounded px-1">
-                              externo
-                            </span>
+                            <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                           )}
                         </h3>
                       </div>
@@ -351,63 +336,6 @@ const Dashboard = () => {
             </div>
           </div>
         </>
-      )}
-
-      {/* Internal Browser Overlay */}
-      {internalBrowserUrl && (
-        <div className="fixed inset-x-0 bottom-0 z-[60] flex flex-col bg-background">
-          {/* Barra superior — respeita header (4rem) + ticker (2.25rem) quando ativo */}
-          <div
-            className="flex items-center justify-between px-4 border-b border-border bg-card shrink-0"
-            style={{
-              height: "44px",
-              marginTop: activeAnnouncement?.active ? "calc(4rem + 2.25rem)" : "4rem",
-            }}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              {/* Bolinhas decorativas estilo navegador */}
-              <span className="h-2.5 w-2.5 rounded-full bg-red-500 shrink-0" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
-              <span className="ml-3 text-xs font-medium text-foreground shrink-0">
-                {internalBrowserTitle}
-              </span>
-              <span className="ml-2 text-xs text-muted-foreground truncate max-w-[180px] md:max-w-sm hidden sm:block">
-                {internalBrowserUrl}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Botão abrir em nova aba */}
-              <a
-                href={internalBrowserUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted hidden sm:block"
-              >
-                Abrir em nova aba
-              </a>
-              <button
-                onClick={() => {
-                  setInternalBrowserUrl(null);
-                  setInternalBrowserTitle("");
-                }}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted"
-              >
-                <X className="h-3.5 w-3.5" />
-                Fechar
-              </button>
-            </div>
-          </div>
-
-          {/* iframe ocupa o restante da tela */}
-          <div className="flex-1">
-            <iframe
-              src={internalBrowserUrl}
-              className="w-full h-full border-0"
-              title={internalBrowserTitle}
-            />
-          </div>
-        </div>
       )}
     </div>
   );
