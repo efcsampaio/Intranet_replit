@@ -146,13 +146,6 @@ const Dashboard = () => {
   const firstName = user?.name?.split(" ")[0] || "João";
 
   const handleShortcutNavigation = (link: string, title: string) => {
-    if (link.includes("sistemak2.com.br")) {
-      setInternalBrowserUrl(null);
-      setInternalBrowserTitle("");
-      window.open(IXC_URL, "_blank", "noopener,noreferrer");
-      return;
-    }
-
     setInternalBrowserTitle(title);
     setInternalBrowserUrl(link);
   };
