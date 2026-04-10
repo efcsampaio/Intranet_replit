@@ -146,18 +146,13 @@ const Dashboard = () => {
 
   const firstName = user?.name?.split(" ")[0] || "João";
 
-  const handleShortcutNavigation = (link: string, title: string) => {
-    setInternalBrowserTitle(title);
-    setInternalBrowserUrl(link);
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar
         mobileOpen={sidebarOpen}
         onMobileClose={() => setSidebarOpen(false)}
-        onNavigate={(url) => handleShortcutNavigation(url, url.includes("elearning.k2network.com.br") ? "Treinamentos" : "IXC")}
+        onNavigate={(url) => window.open(url, "_blank", "noopener,noreferrer")}
       />
       <AnnouncementTicker announcement={activeAnnouncement ?? null} />
 
@@ -235,15 +230,7 @@ const Dashboard = () => {
                       key={atalho.title}
                       onClick={() => {
                         if (!atalho.link) return;
-
-                        if (atalho.openExternal) {
-                          // Ex.: IXC – abre em nova aba porque bloqueia iframe
-                          window.open(atalho.link, "_blank", "noopener,noreferrer");
-                        } else {
-                          // Demais atalhos – usam navegador interno
-                          setInternalBrowserTitle(atalho.title);
-                          setInternalBrowserUrl(atalho.link);
-                        }
+                        window.open(atalho.link, "_blank", "noopener,noreferrer");
                       }}
                       className="group rounded-xl bg-white/5 border border-white/10 p-5 text-left hover:bg-k2-cyan/5 hover:border-k2-cyan/60 hover:shadow-lg hover:translate-y-[-1px] transition-all duration-300 animate-fade-in backdrop-blur"
                       style={{ animationDelay: `${0.25 + i * 0.05}s` }}
@@ -274,9 +261,7 @@ const Dashboard = () => {
                         <h3 className="font-semibold text-card-foreground group-hover:text-k2-cyan transition-colors flex items-center gap-1">
                           {atalho.title}
                           {atalho.openExternal && (
-                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground border border-border rounded px-1">
-                              externo
-                            </span>
+                            <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                           )}
                         </h3>
                       </div>
