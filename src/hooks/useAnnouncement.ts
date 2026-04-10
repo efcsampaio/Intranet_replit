@@ -8,9 +8,11 @@ export interface Announcement {
   active: boolean;
   created_at: string;
   updated_at: string;
+  created_by: string | null;
 }
 
 const ANNOUNCEMENT_QUERY_KEY = ["announcement", "active"];
+const ALL_ANNOUNCEMENTS_KEY = ["announcements", "all"];
 
 export function useActiveAnnouncement() {
   return useQuery<Announcement | null>({
@@ -34,6 +36,21 @@ export function useActiveAnnouncement() {
   });
 }
 
+export function useAllAnnouncements() {
+  return useQuery<Announcement[]>({
+    queryKey: ALL_ANNOUNCEMENTS_KEY,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("announcements")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      return (data as Announcement[]) ?? [];
+    },
+  });
+}
+
 interface UpsertAnnouncementInput {
   id?: string;
   message: string;
@@ -49,8 +66,10 @@ export function useUpsertAnnouncement() {
       const { id, message, level, active } = input;
       const now = new Date().toISOString();
 
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+
       if (active) {
-        // Desativar todos os outros antes de ativar este
         await supabase
           .from("announcements")
           .update({ active: false, updated_at: now } as any)
@@ -69,7 +88,7 @@ export function useUpsertAnnouncement() {
       } else {
         const { data, error } = await supabase
           .from("announcements")
-          .insert({ message, level, active } as any)
+          .insert({ message, level, active, created_by: user.id } as any)
           .select()
           .maybeSingle();
         if (error) throw error;
@@ -78,6 +97,29 @@ export function useUpsertAnnouncement() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ANNOUNCEMENT_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ALL_ANNOUNCEMENTS_KEY });
+    },
+  });
+}
+
+export function useDeactivateAnnouncement() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (announcementId: string) => {
+      const now = new Date().toISOString();
+      const { data, error } = await supabase
+        .from("announcements")
+        .update({ active: false, updated_at: now } as any)
+        .eq("id", announcementId)
+        .select()
+        .maybeSingle();
+      if (error) throw error;
+      return data as Announcement;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ANNOUNCEMENT_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ALL_ANNOUNCEMENTS_KEY });
     },
   });
 }
