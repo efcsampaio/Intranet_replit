@@ -336,64 +336,6 @@ const Dashboard = () => {
             </div>
           </div>
         </>
-      )}
-
-      {/* Internal Browser Overlay */}
-      {internalBrowserUrl && (
-        <div className="fixed inset-x-0 bottom-0 z-[60] flex flex-col bg-background">
-          {/* Barra superior — respeita header (4rem) + ticker (2.25rem) quando ativo */}
-          <div
-            className="flex items-center justify-between px-4 border-b border-border bg-card shrink-0"
-            style={{
-              height: "44px",
-              marginTop: activeAnnouncement?.active ? "calc(4rem + 2.25rem)" : "4rem",
-            }}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              {/* Bolinhas decorativas estilo navegador */}
-              <span className="h-2.5 w-2.5 rounded-full bg-red-500 shrink-0" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
-              <span className="ml-3 text-xs font-medium text-foreground shrink-0">
-                {internalBrowserTitle}
-              </span>
-              <span className="ml-2 text-xs text-muted-foreground truncate max-w-[180px] md:max-w-sm hidden sm:block">
-                {internalBrowserUrl}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Botão abrir em nova aba */}
-              <a
-                href={internalBrowserUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted hidden sm:block"
-              >
-                Abrir em nova aba
-              </a>
-              <button
-                onClick={() => {
-                  setInternalBrowserUrl(null);
-                  setInternalBrowserTitle("");
-                }}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted"
-              >
-                <X className="h-3.5 w-3.5" />
-                Fechar
-              </button>
-            </div>
-          </div>
-
-          {/* iframe ocupa o restante da tela */}
-          <div className="flex-1">
-            <iframe
-              src={internalBrowserUrl}
-              className="w-full h-full border-0"
-              title={internalBrowserTitle}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 };
