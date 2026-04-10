@@ -60,8 +60,10 @@ interface Atalho {
   iconColor?: string;
 }
 
+const IXC_URL = "https://sistemak2.com.br/adm.php";
+
 const atalhosComercial: Atalho[] = [
-  { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: "https://sistemak2.com.br/adm.php", iconBg: "bg-k2-cyan/10" },
+  { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: IXC_URL, iconBg: "bg-k2-cyan/10" },
   { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
   { icon: GraduationCap, title: "Treinamentos", description: "Cursos online", link: "https://elearning.k2network.com.br", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
@@ -143,13 +145,25 @@ const Dashboard = () => {
 
   const firstName = user?.name?.split(" ")[0] || "João";
 
+  const handleShortcutNavigation = (link: string, title: string) => {
+    if (link.includes("sistemak2.com.br")) {
+      setInternalBrowserUrl(null);
+      setInternalBrowserTitle("");
+      window.open(IXC_URL, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    setInternalBrowserTitle(title);
+    setInternalBrowserUrl(link);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar
         mobileOpen={sidebarOpen}
         onMobileClose={() => setSidebarOpen(false)}
-        onNavigate={(url) => setInternalBrowserUrl(url)}
+        onNavigate={(url) => handleShortcutNavigation(url, url.includes("elearning.k2network.com.br") ? "Treinamentos" : "IXC")}
       />
       <AnnouncementTicker announcement={activeAnnouncement ?? null} />
 
@@ -228,15 +242,7 @@ const Dashboard = () => {
                       onClick={() => {
                         if (!atalho.link) return;
 
-                        // IXC não permite iframe: abrir em nova aba
-                        if (atalho.title === "IXC") {
-                          window.open(atalho.link, "_blank", "noopener,noreferrer");
-                          return;
-                        }
-
-                        // Demais sistemas: abrir no navegador interno
-                        setInternalBrowserTitle(atalho.title);
-                        setInternalBrowserUrl(atalho.link);
+                        handleShortcutNavigation(atalho.link, atalho.title);
                       }}
                       className="group rounded-xl bg-white/5 border border-white/10 p-5 text-left hover:bg-k2-cyan/5 hover:border-k2-cyan/60 hover:shadow-lg hover:translate-y-[-1px] transition-all duration-300 animate-fade-in backdrop-blur"
                       style={{ animationDelay: `${0.25 + i * 0.05}s` }}
