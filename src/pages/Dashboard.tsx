@@ -58,12 +58,13 @@ interface Atalho {
   logoUrl?: string;
   iconBg: string;
   iconColor?: string;
+  openExternal?: boolean;
 }
 
 const IXC_URL = "https://sistemak2.com.br/adm.php";
 
 const atalhosComercial: Atalho[] = [
-  { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: IXC_URL, iconBg: "bg-k2-cyan/10" },
+  { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: IXC_URL, iconBg: "bg-k2-cyan/10", openExternal: true },
   { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
   { icon: GraduationCap, title: "Fiberschool", description: "Cursos online", link: "https://k2network.cademi.com.br/auth/login", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
@@ -235,7 +236,14 @@ const Dashboard = () => {
                       onClick={() => {
                         if (!atalho.link) return;
 
-                        handleShortcutNavigation(atalho.link, atalho.title);
+                        if (atalho.openExternal) {
+                          // Ex.: IXC – abre em nova aba porque bloqueia iframe
+                          window.open(atalho.link, "_blank", "noopener,noreferrer");
+                        } else {
+                          // Demais atalhos – usam navegador interno
+                          setInternalBrowserTitle(atalho.title);
+                          setInternalBrowserUrl(atalho.link);
+                        }
                       }}
                       className="group rounded-xl bg-white/5 border border-white/10 p-5 text-left hover:bg-k2-cyan/5 hover:border-k2-cyan/60 hover:shadow-lg hover:translate-y-[-1px] transition-all duration-300 animate-fade-in backdrop-blur"
                       style={{ animationDelay: `${0.25 + i * 0.05}s` }}
@@ -263,7 +271,14 @@ const Dashboard = () => {
                             <atalho.icon className={`h-5 w-5 ${atalho.iconColor}`} />
                           ) : null}
                         </div>
-                        <h3 className="font-semibold text-card-foreground group-hover:text-k2-cyan transition-colors">{atalho.title}</h3>
+                        <h3 className="font-semibold text-card-foreground group-hover:text-k2-cyan transition-colors flex items-center gap-1">
+                          {atalho.title}
+                          {atalho.openExternal && (
+                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground border border-border rounded px-1">
+                              externo
+                            </span>
+                          )}
+                        </h3>
                       </div>
                       <p className="text-sm text-muted-foreground">{atalho.description}</p>
                     </button>
