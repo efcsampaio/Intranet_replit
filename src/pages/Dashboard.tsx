@@ -73,6 +73,7 @@ const Dashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
   const [internalBrowserUrl, setInternalBrowserUrl] = useState<string | null>(null);
+  const [internalBrowserTitle, setInternalBrowserTitle] = useState<string>("");
   const { data: activeAnnouncement } = useActiveAnnouncement();
 
   // Fetch real data from DEVLEM1 API
@@ -224,7 +225,12 @@ const Dashboard = () => {
                   {atalhosComercial.map((atalho, i) => (
                     <button
                       key={atalho.title}
-                      onClick={() => atalho.link && setInternalBrowserUrl(atalho.link)}
+                      onClick={() => {
+                        if (atalho.link) {
+                          setInternalBrowserTitle(atalho.title);
+                          setInternalBrowserUrl(atalho.link);
+                        }
+                      }}
                       className="group rounded-xl bg-white/5 border border-white/10 p-5 text-left hover:bg-k2-cyan/5 hover:border-k2-cyan/60 hover:shadow-lg hover:translate-y-[-1px] transition-all duration-300 animate-fade-in backdrop-blur"
                       style={{ animationDelay: `${0.25 + i * 0.05}s` }}
                     >
@@ -235,7 +241,18 @@ const Dashboard = () => {
                               src={atalho.logoUrl}
                               alt={atalho.title}
                               className="h-5 w-5 object-contain"
-                              onError={(e) => { e.currentTarget.style.display = "none"; }}
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                                // mostra o ícone fallback ao lado
+                                const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                                if (fallback) fallback.style.display = "block";
+                              }}
+                            />
+                          ) : null}
+                          {atalho.logoUrl ? (
+                            <Server
+                              className={`h-5 w-5 text-k2-cyan`}
+                              style={{ display: "none" }}
                             />
                           ) : atalho.icon ? (
                             <atalho.icon className={`h-5 w-5 ${atalho.iconColor}`} />
@@ -318,31 +335,56 @@ const Dashboard = () => {
 
       {/* Internal Browser Overlay */}
       {internalBrowserUrl && (
-        <div className="fixed inset-0 z-50 bg-background/90 backdrop-blur-sm flex flex-col">
-          <div className="h-12 flex items-center justify-between px-4 border-b border-border bg-card">
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-red-500" />
-              <span className="h-2 w-2 rounded-full bg-amber-400" />
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="ml-4 text-xs md:text-sm text-muted-foreground truncate max-w-[220px] md:max-w-md">
+        <div className="fixed inset-0 z-[60] flex flex-col bg-background">
+          {/* Barra superior — respeita header (4rem) + ticker (2.25rem) quando ativo */}
+          <div
+            className="flex items-center justify-between px-4 border-b border-border bg-card shrink-0"
+            style={{
+              height: "44px",
+              marginTop: activeAnnouncement?.active ? "calc(4rem + 2.25rem)" : "4rem",
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {/* Bolinhas decorativas estilo navegador */}
+              <span className="h-2.5 w-2.5 rounded-full bg-red-500 shrink-0" />
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0" />
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="ml-3 text-xs font-medium text-foreground shrink-0">
+                {internalBrowserTitle}
+              </span>
+              <span className="ml-2 text-xs text-muted-foreground truncate max-w-[180px] md:max-w-sm hidden sm:block">
                 {internalBrowserUrl}
               </span>
             </div>
-            <button
-              onClick={() => setInternalBrowserUrl(null)}
-              className="text-xs md:text-sm text-muted-foreground hover:text-foreground flex items-center gap-1"
-            >
-              <X className="h-4 w-4" />
-              Fechar
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Botão abrir em nova aba */}
+              <a
+                href={internalBrowserUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted hidden sm:block"
+              >
+                Abrir em nova aba
+              </a>
+              <button
+                onClick={() => {
+                  setInternalBrowserUrl(null);
+                  setInternalBrowserTitle("");
+                }}
+                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted"
+              >
+                <X className="h-3.5 w-3.5" />
+                Fechar
+              </button>
+            </div>
           </div>
-          <div className="flex-1 bg-background">
-            <iframe
-              src={internalBrowserUrl}
-              className="w-full h-full border-0"
-              title="Navegador interno"
-            />
-          </div>
+
+          {/* iframe ocupa o resto da tela */}
+          <iframe
+            src={internalBrowserUrl}
+            className="flex-1 w-full border-0"
+            title={internalBrowserTitle}
+          />
         </div>
       )}
     </div>
