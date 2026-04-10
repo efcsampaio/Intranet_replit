@@ -226,10 +226,17 @@ const Dashboard = () => {
                     <button
                       key={atalho.title}
                       onClick={() => {
-                        if (atalho.link) {
-                          setInternalBrowserTitle(atalho.title);
-                          setInternalBrowserUrl(atalho.link);
+                        if (!atalho.link) return;
+
+                        // IXC não permite iframe: abrir em nova aba
+                        if (atalho.title === "IXC") {
+                          window.open(atalho.link, "_blank", "noopener,noreferrer");
+                          return;
                         }
+
+                        // Demais sistemas: abrir no navegador interno
+                        setInternalBrowserTitle(atalho.title);
+                        setInternalBrowserUrl(atalho.link);
                       }}
                       className="group rounded-xl bg-white/5 border border-white/10 p-5 text-left hover:bg-k2-cyan/5 hover:border-k2-cyan/60 hover:shadow-lg hover:translate-y-[-1px] transition-all duration-300 animate-fade-in backdrop-blur"
                       style={{ animationDelay: `${0.25 + i * 0.05}s` }}
@@ -237,23 +244,22 @@ const Dashboard = () => {
                       <div className="flex items-center gap-3 mb-3">
                         <div className={`p-2 rounded-lg ${atalho.iconBg}`}>
                           {atalho.logoUrl ? (
-                            <img
-                              src={atalho.logoUrl}
-                              alt={atalho.title}
-                              className="h-5 w-5 object-contain"
-                              onError={(e) => {
-                                e.currentTarget.style.display = "none";
-                                // mostra o ícone fallback ao lado
-                                const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
-                                if (fallback) fallback.style.display = "block";
-                              }}
-                            />
-                          ) : null}
-                          {atalho.logoUrl ? (
-                            <Server
-                              className={`h-5 w-5 text-k2-cyan`}
-                              style={{ display: "none" }}
-                            />
+                            <>
+                              <img
+                                src={atalho.logoUrl}
+                                alt={atalho.title}
+                                className="h-5 w-5 object-contain"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                  const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                                  if (fallback) fallback.style.display = "block";
+                                }}
+                              />
+                              <Server
+                                className={`h-5 w-5 text-k2-cyan`}
+                                style={{ display: "none" }}
+                              />
+                            </>
                           ) : atalho.icon ? (
                             <atalho.icon className={`h-5 w-5 ${atalho.iconColor}`} />
                           ) : null}
@@ -335,7 +341,7 @@ const Dashboard = () => {
 
       {/* Internal Browser Overlay */}
       {internalBrowserUrl && (
-        <div className="fixed inset-0 z-[60] flex flex-col bg-background">
+        <div className="fixed inset-x-0 bottom-0 z-[60] flex flex-col bg-background">
           {/* Barra superior — respeita header (4rem) + ticker (2.25rem) quando ativo */}
           <div
             className="flex items-center justify-between px-4 border-b border-border bg-card shrink-0"
@@ -379,12 +385,14 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* iframe ocupa o resto da tela */}
-          <iframe
-            src={internalBrowserUrl}
-            className="flex-1 w-full border-0"
-            title={internalBrowserTitle}
-          />
+          {/* iframe ocupa o restante da tela */}
+          <div className="flex-1">
+            <iframe
+              src={internalBrowserUrl}
+              className="w-full h-full border-0"
+              title={internalBrowserTitle}
+            />
+          </div>
         </div>
       )}
     </div>
