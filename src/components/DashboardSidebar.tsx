@@ -18,7 +18,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: str
   { id: "ixc", icon: Server, label: "IXC", permission: "ixc" },
   { id: "vendas", icon: ShoppingCart, label: "Controle de Vendas", permission: "vendas" },
   { id: "historico", icon: Clock, label: "Histórico de Atividades", permission: "historico" },
-  { id: "elearning", icon: GraduationCap, label: "E-learning", permission: "elearning" },
+  { id: "elearning", icon: GraduationCap, label: "Fiberschool", permission: "elearning" },
 ];
 
 const menuLinks: Record<MenuId, string | null> = {
@@ -26,7 +26,7 @@ const menuLinks: Record<MenuId, string | null> = {
   ixc: "https://sistemak2.com.br/",
   vendas: null,
   historico: null,
-  elearning: "https://elearning.k2network.com.br",
+  elearning: "https://k2network.cademi.com.br/auth/login",
   settings: null,
 };
 
