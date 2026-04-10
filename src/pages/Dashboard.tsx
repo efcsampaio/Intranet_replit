@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle, Server, GraduationCap } from "lucide-react";
+import { TrendingUp, CheckCircle, Users, Building2, ShoppingCart, X, AlertCircle, Server, GraduationCap, ExternalLink } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -9,6 +9,7 @@ import AnnouncementTicker from "@/components/AnnouncementTicker";
 import { MetricSkeleton, NewsSkeleton } from "@/components/Skeletons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
+import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useDevlem1List } from "@/hooks/useDevlem1";
 
 const sparkData = {
