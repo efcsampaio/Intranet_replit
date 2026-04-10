@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           active: boolean
           created_at: string
+          created_by: string | null
           id: string
           level: string
           message: string
@@ -26,6 +27,7 @@ export type Database = {
         Insert: {
           active?: boolean
           created_at?: string
+          created_by?: string | null
           id?: string
           level: string
           message: string
@@ -34,6 +36,7 @@ export type Database = {
         Update: {
           active?: boolean
           created_at?: string
+          created_by?: string | null
           id?: string
           level?: string
           message?: string
