@@ -67,7 +67,7 @@ const IXC_URL = "https://sistemak2.com.br/adm.php";
 const atalhosComercial: Atalho[] = [
   { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: IXC_URL, iconBg: "bg-k2-cyan/10", openExternal: true },
   { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
-  { icon: GraduationCap, title: "Fiberschool", description: "Cursos online", link: "https://k2network.cademi.com.br/auth/login", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
+  { icon: GraduationCap, title: "Fiberschool", description: "Área de membros K2", link: "https://k2network.cademi.com.br/auth/login", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10", openExternal: true },
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
 ];
 
@@ -76,9 +76,8 @@ const Dashboard = () => {
   const isComercial = user?.role === "comercial";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedNews, setSelectedNews] = useState<typeof news[0] | null>(null);
-  const [internalBrowserUrl, setInternalBrowserUrl] = useState<string | null>(null);
-  const [internalBrowserTitle, setInternalBrowserTitle] = useState<string>("");
   const { data: activeAnnouncement } = useActiveAnnouncement();
+  useAnnouncementTitle(activeAnnouncement ?? null);
 
   // Fetch real data from DEVLEM1 API
   const { data: clientesData, isLoading: loadingClientes, error: errorClientes } = useDevlem1List(
