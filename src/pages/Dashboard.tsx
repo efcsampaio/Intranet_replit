@@ -65,7 +65,7 @@ const IXC_URL = "https://sistemak2.com.br/adm.php";
 const atalhosComercial: Atalho[] = [
   { logoUrl: "https://sistemak2.com.br/favicon.ico", title: "IXC", description: "Acessar sistema ERP", link: IXC_URL, iconBg: "bg-k2-cyan/10" },
   { icon: ShoppingCart, title: "Vendas", description: "Gestão de vendas", link: null, iconColor: "text-k2-blue-accent", iconBg: "bg-k2-blue-accent/10" },
-  { icon: GraduationCap, title: "Treinamentos", description: "Cursos online", link: "https://elearning.k2network.com.br", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
+  { icon: GraduationCap, title: "Fiberschool", description: "Cursos online", link: "https://k2network.cademi.com.br/auth/login", iconColor: "text-k2-orange", iconBg: "bg-k2-orange/10" },
   { icon: Users, title: "Clientes", description: "Consulta rápida", link: null, iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
 ];
 
