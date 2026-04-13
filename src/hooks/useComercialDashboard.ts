@@ -9,6 +9,7 @@ export interface IxcContrato {
   id_vendedor: string | null;
   id_vendedor_ativ: string | null;
   status: string | null;
+  data: string | null;
   data_ativacao: string | null;
   data_cadastro_sistema: string | null;
   id_filial: string | null;
@@ -97,6 +98,16 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
     console.log("[Comercial] status encontrados:", [...new Set(contratosNoPeriodo.map((c) => c.status))]);
     console.log("[Comercial] com status A:", vendasEfetivadas.length);
 
+    // Vendas do dia: pré-contratos (status P) com data base = hoje
+    const hojeStr = new Date().toISOString().substring(0, 10);
+    const vendasDoDia = contratos.filter((c) => {
+      if (!c.data) return false;
+      const dataBase = c.data.substring(0, 10);
+      return c.status === "P" && dataBase === hojeStr;
+    });
+
+    console.log("[Comercial] vendasDoDia (pré-contrato hoje):", vendasDoDia.length);
+
     // Visibility rules
     const isSupervisor = role === "admin";
     const isBackoffice = role === "financeiro" || role === "rh";
@@ -154,6 +165,8 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
       isBackoffice,
       isVendedor,
       canEditGoal: isSupervisor,
+      vendasDoDiaCount: vendasDoDia.length,
+      vendasDoDia,
     };
   }, [contratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate]);
 
