@@ -82,8 +82,13 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
   const funcionariosQuery = useQuery({
     queryKey: ["ixc_funcionarios_comercial"],
     queryFn: async () => {
-      const { registros } = await devlem1.funcionarios({ rp: 1000 });
-      return registros;
+      try {
+        const { registros } = await devlem1.funcionarios({ rp: 1000 });
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar funcionários:", err);
+        return [];
+      }
     },
     staleTime: 5 * 60 * 1000,
   });
