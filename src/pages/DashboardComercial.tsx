@@ -13,7 +13,7 @@ import { toast } from "sonner";
 const DashboardComercial = () => {
   const { user } = useAuth();
   const role = user?.role ?? null;
-  const currentUserId: string | null = null; // TODO: mapear para ixc_funcionario_id quando disponível
+  const currentUserId = user?.ixcFuncionarioId ?? null;
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 

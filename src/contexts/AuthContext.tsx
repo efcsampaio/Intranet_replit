@@ -13,6 +13,7 @@ interface User {
   role: UserRole;
   permissions: string[];
   mustChangePassword: boolean;
+  ixcFuncionarioId: string | null;
 }
 
 interface AuthContextType {
@@ -52,6 +53,7 @@ function buildUser(profile: any): User {
     role,
     permissions: ROLE_PERMISSIONS[role] || [],
     mustChangePassword: profile.must_change_password ?? false,
+    ixcFuncionarioId: profile.ixc_funcionario_id ?? null,
   };
 }
 
