@@ -7,7 +7,6 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
-import { useClientesDoDia } from "@/hooks/useClientesDoDia";
 import { MetricSkeleton } from "@/components/Skeletons";
 import { toast } from "sonner";
 
@@ -32,14 +31,13 @@ const DashboardComercial = () => {
   });
 
   const upsertGoal = useUpsertSalesGoal();
-  const clientesDoDiaQuery = useClientesDoDia(todayStr);
 
   // Goal modal state
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputValue, setGoalInputValue] = useState("");
 
-  // Clientes do dia modal
-  const [showClientesDia, setShowClientesDia] = useState(false);
+  // Vendas do dia modal
+  const [showVendasDia, setShowVendasDia] = useState(false);
 
   const handleSaveGoal = async () => {
     const value = Number(goalInputValue);
@@ -195,11 +193,11 @@ const DashboardComercial = () => {
                     </p>
                   </button>
 
-                  {/* Vendas do dia (cadastros de hoje) */}
+                  {/* Vendas do dia (pré-contratos de hoje) */}
                   <button
                     onClick={() => {
-                      if ((clientesDoDiaQuery.data ?? []).length === 0) return;
-                      setShowClientesDia(true);
+                      if ((data?.vendasDoDiaCount ?? 0) === 0) return;
+                      setShowVendasDia(true);
                     }}
                     className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 text-left hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in"
                     style={{ animationDelay: "0.05s" }}
@@ -211,10 +209,10 @@ const DashboardComercial = () => {
                       </div>
                     </div>
                     <p className="text-3xl font-bold text-primary-foreground">
-                      {clientesDoDiaQuery.isLoading ? "…" : (clientesDoDiaQuery.data?.length ?? 0)}
+                      {loading ? "…" : (data?.vendasDoDiaCount ?? 0)}
                     </p>
                     <p className="text-sm mt-1 text-muted-foreground">
-                      Cadastros em {todayStr}
+                      Pré-contratos cadastrados hoje
                     </p>
                   </button>
 
@@ -343,8 +341,8 @@ const DashboardComercial = () => {
         </div>
       )}
 
-      {/* Clientes do dia modal */}
-      {showClientesDia && (
+      {/* Vendas do dia modal */}
+      {showVendasDia && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="bg-card border border-border rounded-xl p-6 w-full max-w-lg shadow-2xl max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
@@ -353,35 +351,31 @@ const DashboardComercial = () => {
                   Vendas do dia — {todayStr}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {clientesDoDiaQuery.data?.length ?? 0} cliente(s) cadastrado(s)
+                  {data?.vendasDoDiaCount ?? 0} pré-contrato(s) cadastrado(s)
                 </p>
               </div>
               <button
-                onClick={() => setShowClientesDia(false)}
+                onClick={() => setShowVendasDia(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-card-foreground hover:bg-white/5 transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {clientesDoDiaQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground py-4 text-center">Carregando clientes...</p>
-            ) : (clientesDoDiaQuery.data ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground py-4 text-center">Nenhum cliente cadastrado hoje.</p>
+            {(data?.vendasDoDia ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">Nenhum pré-contrato cadastrado hoje.</p>
             ) : (
               <div className="space-y-3">
-                {(clientesDoDiaQuery.data ?? []).map((cli) => (
-                  <div key={cli.id} className="rounded-lg bg-white/5 border border-white/10 p-3">
+                {(data?.vendasDoDia ?? []).map((c) => (
+                  <div key={c.id} className="rounded-lg bg-white/5 border border-white/10 p-3">
                     <p className="text-sm font-medium text-card-foreground">
-                      {cli.razao || cli.nome_fantasia || `Cliente #${cli.id}`}
+                      Contrato #{c.id} — {c.contrato || "Sem plano"}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {cli.cidade && cli.endereco
-                        ? `${cli.cidade} — ${cli.endereco}`
-                        : cli.cidade || cli.endereco || "Endereço não informado"}
+                      Cliente #{c.id_cliente} • Vendedor #{c.id_vendedor || c.id_vendedor_ativ || "—"}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {cli.celular || cli.fone || "Telefone não informado"}{cli.email ? ` • ${cli.email}` : ""}
+                      Data base: {c.data?.substring(0, 10) || "—"}
                     </p>
                   </div>
                 ))}
