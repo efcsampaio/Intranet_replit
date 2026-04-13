@@ -23,8 +23,10 @@ export interface IxcFuncionario {
 }
 
 interface ComercialDashboardFilters {
-  startDate: string; // YYYY-MM-DD
-  endDate: string;   // YYYY-MM-DD
+  startDate: string;
+  endDate: string;
+  currentUserId?: string | null;
+  role?: string | null;
 }
 
 export interface VendedorRanking {
@@ -33,15 +35,30 @@ export interface VendedorRanking {
   totalSales: number;
 }
 
-export function useComercialDashboard({ startDate, endDate }: ComercialDashboardFilters) {
+export function useComercialDashboard({ startDate, endDate, currentUserId, role }: ComercialDashboardFilters) {
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
-      // TODO: evoluir para grid_param com range de datas
+      const gridParam = JSON.stringify([
+        {
+          TB: "cliente_contrato",
+          OP: ">=",
+          NM: "data_ativacao",
+          VL: startDate,
+        },
+        {
+          TB: "cliente_contrato",
+          OP: "<=",
+          NM: "data_ativacao",
+          VL: endDate,
+        },
+      ]);
+
       const { registros } = await devlem1.contratos({
-        qtype: "data_ativacao",
-        query: endDate,
-        rp: 1000,
+        grid_param: gridParam,
+        rp: 2000,
+        sortname: "data_ativacao",
+        sortorder: "desc",
       });
       return registros;
     },
@@ -50,18 +67,15 @@ export function useComercialDashboard({ startDate, endDate }: ComercialDashboard
   const funcionariosQuery = useQuery({
     queryKey: ["ixc_funcionarios_comercial"],
     queryFn: async () => {
-      const { registros } = await devlem1.funcionarios({
-        rp: 1000,
-      });
+      const { registros } = await devlem1.funcionarios({ rp: 1000 });
       return registros;
     },
-    staleTime: 5 * 60 * 1000, // 5 min cache
+    staleTime: 5 * 60 * 1000,
   });
 
-  const today = new Date(endDate);
-  const year = today.getFullYear();
-  const month = today.getMonth() + 1;
-
+  const parsedEnd = new Date(endDate);
+  const year = parsedEnd.getFullYear();
+  const month = parsedEnd.getMonth() + 1;
   const salesGoalsQuery = useSalesGoals(year, month);
 
   const data = useMemo(() => {
@@ -69,21 +83,35 @@ export function useComercialDashboard({ startDate, endDate }: ComercialDashboard
     const funcionarios = (funcionariosQuery.data ?? []) as unknown as IxcFuncionario[];
     const goals = salesGoalsQuery.data ?? [];
 
-    // Map id_vendedor -> nome
     const vendedorMap = new Map<string, string>();
     for (const func of funcionarios) {
-      if (func.id) {
-        vendedorMap.set(String(func.id), func.nome ?? `Vendedor #${func.id}`);
-      }
+      if (func.id) vendedorMap.set(String(func.id), func.nome ?? `Vendedor #${func.id}`);
     }
 
-    // Filter "vendas efetivadas" (status A)
     const vendasEfetivadas = contratos.filter((c) => c.status === "A");
-    const totalVendas = vendasEfetivadas.length;
 
-    // Ranking por vendedor
+    // Visibility rules
+    const isSupervisor = role === "admin"; // admin acts as supervisor
+    const isBackoffice = role === "financeiro" || role === "rh";
+    const isVendedor = role === "comercial";
+
+    const isOwn = (c: IxcContrato) =>
+      String(c.id_vendedor) === currentUserId || String(c.id_vendedor_ativ) === currentUserId;
+
+    // Cards total: supervisor/backoffice see all; vendedor sees own only
+    const vendasParaTotal = (isSupervisor || isBackoffice)
+      ? vendasEfetivadas
+      : vendasEfetivadas.filter(isOwn);
+
+    const totalVendas = vendasParaTotal.length;
+
+    // Ranking: supervisor sees all; others see own only
+    const vendasParaRanking = isSupervisor
+      ? vendasEfetivadas
+      : vendasEfetivadas.filter(isOwn);
+
     const vendasPorVendedor = new Map<string, number>();
-    for (const venda of vendasEfetivadas) {
+    for (const venda of vendasParaRanking) {
       const vendedorId = venda.id_vendedor || venda.id_vendedor_ativ;
       if (!vendedorId) continue;
       const key = String(vendedorId);
@@ -98,7 +126,6 @@ export function useComercialDashboard({ startDate, endDate }: ComercialDashboard
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
 
-    // Meta global (seller_id == null)
     const metaGlobal = goals.find((g) => g.seller_id === null);
     const metaMes = metaGlobal?.goal_value ?? 0;
     const percentualMeta = metaMes > 0 ? Math.min(100, (totalVendas / metaMes) * 100) : 0;
@@ -108,10 +135,14 @@ export function useComercialDashboard({ startDate, endDate }: ComercialDashboard
       rankingVendedores,
       metaMes,
       percentualMeta,
-      vendasEfetivadas,
+      vendasEfetivadas: vendasParaTotal,
       goals,
+      isSupervisor,
+      isBackoffice,
+      isVendedor,
+      canEditGoal: isSupervisor,
     };
-  }, [contratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data]);
+  }, [contratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role]);
 
   return {
     data,
