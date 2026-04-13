@@ -39,28 +39,36 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
+      // Tentativa 1: grid_param com range de datas
       const gridParam = JSON.stringify([
-        {
-          TB: "cliente_contrato",
-          OP: ">=",
-          NM: "data_ativacao",
-          VL: startDate,
-        },
-        {
-          TB: "cliente_contrato",
-          OP: "<=",
-          NM: "data_ativacao",
-          VL: endDate,
-        },
+        { TB: "cliente_contrato", OP: ">=", NM: "data_ativacao", VL: startDate },
+        { TB: "cliente_contrato", OP: "<=", NM: "data_ativacao", VL: endDate },
       ]);
 
-      const { registros } = await devlem1.contratos({
+      const resultado = await devlem1.contratos({
         grid_param: gridParam,
         rp: 2000,
         sortname: "data_ativacao",
         sortorder: "desc",
       });
-      return registros;
+
+      console.log("[Comercial] contratos grid_param total:", resultado.total, "registros:", resultado.registros.length);
+      console.log("[Comercial] primeiro contrato:", resultado.registros[0]);
+
+      // Fallback: se grid_param não trouxe nada, buscar por data simples
+      if (resultado.registros.length === 0) {
+        console.warn("[Comercial] grid_param sem resultados, tentando filtro simples...");
+        const fallback = await devlem1.contratos({
+          qtype: "data_ativacao",
+          query: endDate,
+          rp: 2000,
+        });
+        console.log("[Comercial] fallback total:", fallback.total, "registros:", fallback.registros.length);
+        console.log("[Comercial] primeiro contrato fallback:", fallback.registros[0]);
+        return fallback.registros;
+      }
+
+      return resultado.registros;
     },
   });
 
@@ -90,25 +98,37 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
 
     const vendasEfetivadas = contratos.filter((c) => c.status === "A");
 
+    // Diagnóstico de status
+    const statusSet = new Set(contratos.map((c) => c.status));
+    console.log("[Comercial] status encontrados nos contratos:", [...statusSet]);
+    console.log("[Comercial] total contratos recebidos:", contratos.length);
+    console.log("[Comercial] total com status A:", vendasEfetivadas.length);
+
     // Visibility rules
-    const isSupervisor = role === "admin"; // admin acts as supervisor
+    const isSupervisor = role === "admin";
     const isBackoffice = role === "financeiro" || role === "rh";
     const isVendedor = role === "comercial";
 
-    const isOwn = (c: IxcContrato) =>
-      String(c.id_vendedor) === currentUserId || String(c.id_vendedor_ativ) === currentUserId;
+    // Se currentUserId não estiver vinculado, não filtrar por vendedor
+    const hasUserId = currentUserId !== null && currentUserId !== undefined && currentUserId !== "";
 
-    // Cards total: supervisor/backoffice see all; vendedor sees own only
-    const vendasParaTotal = (isSupervisor || isBackoffice)
-      ? vendasEfetivadas
-      : vendasEfetivadas.filter(isOwn);
+    const isOwn = (c: IxcContrato) =>
+      String(c.id_vendedor) === String(currentUserId) ||
+      String(c.id_vendedor_ativ) === String(currentUserId);
+
+    // Cards de total
+    const vendasParaTotal =
+      isSupervisor || isBackoffice || !hasUserId
+        ? vendasEfetivadas
+        : vendasEfetivadas.filter(isOwn);
 
     const totalVendas = vendasParaTotal.length;
 
-    // Ranking: supervisor sees all; others see own only
-    const vendasParaRanking = isSupervisor
-      ? vendasEfetivadas
-      : vendasEfetivadas.filter(isOwn);
+    // Ranking
+    const vendasParaRanking =
+      isSupervisor || !hasUserId
+        ? vendasEfetivadas
+        : vendasEfetivadas.filter(isOwn);
 
     const vendasPorVendedor = new Map<string, number>();
     for (const venda of vendasParaRanking) {
