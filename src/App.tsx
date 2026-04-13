@@ -10,6 +10,7 @@ const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const AdminAnnouncements = lazy(() => import("./pages/AdminAnnouncements"));
 const ChangePassword = lazy(() => import("./pages/ChangePassword"));
+const DashboardComercial = lazy(() => import("./pages/DashboardComercial"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const PageLoader = () => (
@@ -60,6 +61,10 @@ const router = createBrowserRouter([
   {
     path: "/admin/announcements",
     element: <SuspenseWrap><ProtectedRoute><AdminAnnouncements /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/comercial",
+    element: <SuspenseWrap><ProtectedRoute><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "*",
