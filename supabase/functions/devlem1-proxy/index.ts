@@ -36,6 +36,22 @@ Deno.serve(async (req) => {
     const url = `${DEVLEM1_BASE_URL}${endpoint}`;
     const authHeader = `Basic ${btoa(apiToken)}`;
 
+    // Build form-urlencoded body for IXC API
+    let fetchBody: string | undefined;
+    const contentType = body
+      ? "application/x-www-form-urlencoded"
+      : "application/json";
+
+    if (body && typeof body === "object") {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(body)) {
+        const strValue = typeof value === "string" ? value : JSON.stringify(value);
+        params.append(key, strValue);
+      }
+      fetchBody = params.toString();
+      console.log(`[DEVLEM1 Proxy] Body serializado: ${fetchBody.substring(0, 500)}`);
+    }
+
     console.log(`[DEVLEM1 Proxy] ${method} ${url}`);
     console.log(`[DEVLEM1 Proxy] Auth header: ${authHeader.substring(0, 20)}...`);
     console.log(`[DEVLEM1 Proxy] URL final: ${url}`);
@@ -70,6 +86,14 @@ Deno.serve(async (req) => {
       console.log(`[DEVLEM1 Proxy] GET simples status: ${testGet.status}`);
       console.log(`[DEVLEM1 Proxy] GET simples resposta: ${testData.substring(0, 300)}`);
     }
+
+    return new Response(data, {
+      status: response.status,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "application/json",
+      },
+    });
   } catch (error: unknown) {
     console.error("[DEVLEM1 Proxy] Error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
