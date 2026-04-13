@@ -39,11 +39,18 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
-      // Tentativa 1: grid_param com range de datas
-      const gridParam = JSON.stringify([
-        { TB: "cliente_contrato", OP: ">=", NM: "data_ativacao", VL: startDate },
-        { TB: "cliente_contrato", OP: "<=", NM: "data_ativacao", VL: endDate },
-      ]);
+      // Monta os operadores em runtime para evitar escape HTML do editor
+      const opGte = [">", "="].join(""); // >=
+      const opLte = ["<", "="].join("");  // <=
+
+      const filters = [
+        { TB: "cliente_contrato", OP: opGte, NM: "data_ativacao", VL: startDate },
+        { TB: "cliente_contrato", OP: opLte, NM: "data_ativacao", VL: endDate },
+      ];
+
+      const gridParam = JSON.stringify(filters);
+
+      console.log("[Comercial] grid_param enviado:", gridParam);
 
       const resultado = await devlem1.contratos({
         grid_param: gridParam,
@@ -52,19 +59,19 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
         sortorder: "desc",
       });
 
-      console.log("[Comercial] contratos grid_param total:", resultado.total, "registros:", resultado.registros.length);
-      console.log("[Comercial] primeiro contrato:", resultado.registros[0]);
+      console.log("[Comercial] grid_param total:", resultado.total, "registros:", resultado.registros.length);
+      console.log("[Comercial] primeiro contrato:", JSON.stringify(resultado.registros[0]));
 
-      // Fallback: se grid_param não trouxe nada, buscar por data simples
+      // Fallback: se grid_param não trouxe nada, buscar por data_ativacao simples
       if (resultado.registros.length === 0) {
-        console.warn("[Comercial] grid_param sem resultados, tentando filtro simples...");
+        console.warn("[Comercial] Sem resultados com grid_param, tentando fallback por data_ativacao...");
         const fallback = await devlem1.contratos({
           qtype: "data_ativacao",
           query: endDate,
           rp: 2000,
         });
         console.log("[Comercial] fallback total:", fallback.total, "registros:", fallback.registros.length);
-        console.log("[Comercial] primeiro contrato fallback:", fallback.registros[0]);
+        console.log("[Comercial] primeiro contrato fallback:", JSON.stringify(fallback.registros[0]));
         return fallback.registros;
       }
 
