@@ -11,6 +11,11 @@ Deno.serve(async (req) => {
   }
 
   const apiToken = Deno.env.get("DEVLEM1_API_TOKEN");
+  const tokenPreview = apiToken
+    ? `${apiToken.substring(0, 6)}...${apiToken.substring(apiToken.length - 4)}`
+    : "NÃO CONFIGURADO";
+  console.log(`[DEVLEM1 Proxy] Token: ${tokenPreview}`);
+
   if (!apiToken) {
     return new Response(
       JSON.stringify({ error: "DEVLEM1_API_TOKEN not configured" }),
@@ -32,23 +37,9 @@ Deno.serve(async (req) => {
     const authHeader = `Basic ${btoa(apiToken)}`;
 
     console.log(`[DEVLEM1 Proxy] ${method} ${url}`);
-
-    // Build form-urlencoded body for IXC API (it does NOT accept JSON)
-    let fetchBody: string | undefined;
-    const contentType = body
-      ? "application/x-www-form-urlencoded"
-      : "application/json";
-
-    if (body && typeof body === "object") {
-      const params = new URLSearchParams();
-      for (const [key, value] of Object.entries(body)) {
-        // Garantir que o valor seja string pura, sem re-escape
-        const strValue = typeof value === "string" ? value : JSON.stringify(value);
-        params.append(key, strValue);
-      }
-      fetchBody = params.toString();
-      console.log(`[DEVLEM1 Proxy] Body serializado: ${fetchBody.substring(0, 500)}`);
-    }
+    console.log(`[DEVLEM1 Proxy] Auth header: ${authHeader.substring(0, 20)}...`);
+    console.log(`[DEVLEM1 Proxy] URL final: ${url}`);
+    console.log(`[DEVLEM1 Proxy] Content-Type: ${contentType}`);
 
     const response = await fetch(url, {
       method,
@@ -62,15 +53,23 @@ Deno.serve(async (req) => {
 
     const data = await response.text();
     console.log(`[DEVLEM1 Proxy] Status: ${response.status}`);
-    console.log(`[DEVLEM1 Proxy] Resposta bruta (200 chars): ${data.substring(0, 200)}`);
+    if (response.status !== 200) {
+      console.error(`[DEVLEM1 Proxy] Resposta de erro COMPLETA: ${data.substring(0, 1000)}`);
+    } else {
+      console.log(`[DEVLEM1 Proxy] Resposta OK (200 chars): ${data.substring(0, 200)}`);
+    }
 
-    return new Response(data, {
-      status: response.status,
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "application/json",
-      },
-    });
+    // Se falhou, tentar GET simples para diagnóstico
+    if (response.status !== 200) {
+      console.warn(`[DEVLEM1 Proxy] Tentando GET simples no endpoint para diagnóstico...`);
+      const testGet = await fetch(url, {
+        method: "GET",
+        headers: { Authorization: authHeader },
+      });
+      const testData = await testGet.text();
+      console.log(`[DEVLEM1 Proxy] GET simples status: ${testGet.status}`);
+      console.log(`[DEVLEM1 Proxy] GET simples resposta: ${testData.substring(0, 300)}`);
+    }
   } catch (error: unknown) {
     console.error("[DEVLEM1 Proxy] Error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
