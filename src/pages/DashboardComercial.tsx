@@ -432,10 +432,10 @@ const DashboardComercial = () => {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-base font-semibold text-card-foreground">
-                  Vendas do dia — {todayStr}
+                  Vendas do período — {startDate} a {endDate}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {data?.vendasDoDiaCount ?? 0} pré-contrato(s) cadastrado(s)
+                  {data?.vendasDoDiaCount ?? 0} pré-contrato(s) no período
                 </p>
               </div>
               <button
