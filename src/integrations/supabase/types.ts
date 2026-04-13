@@ -50,6 +50,7 @@ export type Database = {
           department: string | null
           email: string | null
           id: string
+          ixc_funcionario_id: string | null
           must_change_password: boolean
           name: string | null
           role: Database["public"]["Enums"]["app_role"]
@@ -61,6 +62,7 @@ export type Database = {
           department?: string | null
           email?: string | null
           id?: string
+          ixc_funcionario_id?: string | null
           must_change_password?: boolean
           name?: string | null
           role?: Database["public"]["Enums"]["app_role"]
@@ -72,6 +74,7 @@ export type Database = {
           department?: string | null
           email?: string | null
           id?: string
+          ixc_funcionario_id?: string | null
           must_change_password?: boolean
           name?: string | null
           role?: Database["public"]["Enums"]["app_role"]
