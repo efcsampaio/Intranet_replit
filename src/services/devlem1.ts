@@ -84,7 +84,14 @@ export const devlem1 = {
   contratos: (params?: ListParams) => listar("/cliente_contrato", params),
   planosVenda: (params?: ListParams) => listar("/vd_contratos", params),
   filiais: (params?: ListParams) => listar("/filial", params),
-  funcionarios: (params?: ListParams) => listar("/funcionario", params),
+  funcionarios: async (params?: ListParams) => {
+    try {
+      return await listar("/funcionarios", params);
+    } catch {
+      console.warn("[devlem1] /funcionarios falhou, tentando /funcionario...");
+      return listar("/funcionario", params);
+    }
+  },
 };
 
 export type { ListParams, ListResponse };

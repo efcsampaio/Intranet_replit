@@ -42,10 +42,12 @@ Deno.serve(async (req) => {
     if (body && typeof body === "object") {
       const params = new URLSearchParams();
       for (const [key, value] of Object.entries(body)) {
-        params.append(key, String(value));
+        // Garantir que o valor seja string pura, sem re-escape
+        const strValue = typeof value === "string" ? value : JSON.stringify(value);
+        params.append(key, strValue);
       }
       fetchBody = params.toString();
-      console.log(`[DEVLEM1 Proxy] Body (form): ${fetchBody.substring(0, 300)}`);
+      console.log(`[DEVLEM1 Proxy] Body serializado: ${fetchBody.substring(0, 500)}`);
     }
 
     const response = await fetch(url, {
@@ -59,7 +61,8 @@ Deno.serve(async (req) => {
     });
 
     const data = await response.text();
-    console.log(`[DEVLEM1 Proxy] Response: ${response.status}`);
+    console.log(`[DEVLEM1 Proxy] Status: ${response.status}`);
+    console.log(`[DEVLEM1 Proxy] Resposta bruta (200 chars): ${data.substring(0, 200)}`);
 
     return new Response(data, {
       status: response.status,
