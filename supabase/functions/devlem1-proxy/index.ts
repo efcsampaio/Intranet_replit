@@ -33,14 +33,29 @@ Deno.serve(async (req) => {
 
     console.log(`[DEVLEM1 Proxy] ${method} ${url}`);
 
+    // Build form-urlencoded body for IXC API (it does NOT accept JSON)
+    let fetchBody: string | undefined;
+    const contentType = body
+      ? "application/x-www-form-urlencoded"
+      : "application/json";
+
+    if (body && typeof body === "object") {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(body)) {
+        params.append(key, String(value));
+      }
+      fetchBody = params.toString();
+      console.log(`[DEVLEM1 Proxy] Body (form): ${fetchBody.substring(0, 300)}`);
+    }
+
     const response = await fetch(url, {
       method,
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": contentType,
         Authorization: authHeader,
         ...extraHeaders,
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: fetchBody,
     });
 
     const data = await response.text();
