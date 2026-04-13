@@ -53,6 +53,7 @@ Deno.serve(async (req) => {
     }
 
     console.log(`[DEVLEM1 Proxy] ${method} ${url}`);
+    console.log(`[DEVLEM1 Proxy] Params enviados ao IXC: ${fetchBody}`);
     console.log(`[DEVLEM1 Proxy] Auth header: ${authHeader.substring(0, 20)}...`);
     console.log(`[DEVLEM1 Proxy] URL final: ${url}`);
     console.log(`[DEVLEM1 Proxy] Content-Type: ${contentType}`);

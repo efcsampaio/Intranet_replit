@@ -62,7 +62,7 @@ function listar<T = Record<string, unknown>>(
   const body = {
     qtype: params.qtype ?? "id",
     query: params.query ?? "",
-    ession: "1",
+    session: "1",
     sortname: params.sortname ?? "id",
     sortorder: params.sortorder ?? "asc",
     rp: String(params.rp ?? 20),
