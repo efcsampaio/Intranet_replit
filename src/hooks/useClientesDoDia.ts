@@ -37,7 +37,7 @@ export function useClientesDoDia(date: string) {
       });
 
       console.log("[Comercial] clientes do dia", date, ":", registros?.length ?? 0);
-      return (registros ?? []) as IxcCliente[];
+      return (registros ?? []) as unknown as IxcCliente[];
     },
   });
 }
