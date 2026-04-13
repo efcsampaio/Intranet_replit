@@ -38,7 +38,7 @@ export function useComercialDashboard({ startDate, endDate }: ComercialDashboard
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
       // TODO: evoluir para grid_param com range de datas
-      const { registros } = await devlem1.contratos<IxcContrato>({
+      const { registros } = await devlem1.contratos({
         qtype: "data_ativacao",
         query: endDate,
         rp: 1000,
@@ -50,7 +50,7 @@ export function useComercialDashboard({ startDate, endDate }: ComercialDashboard
   const funcionariosQuery = useQuery({
     queryKey: ["ixc_funcionarios_comercial"],
     queryFn: async () => {
-      const { registros } = await devlem1.funcionarios<IxcFuncionario>({
+      const { registros } = await devlem1.funcionarios({
         rp: 1000,
       });
       return registros;
@@ -65,8 +65,8 @@ export function useComercialDashboard({ startDate, endDate }: ComercialDashboard
   const salesGoalsQuery = useSalesGoals(year, month);
 
   const data = useMemo(() => {
-    const contratos = contratosQuery.data ?? [];
-    const funcionarios = funcionariosQuery.data ?? [];
+    const contratos = (contratosQuery.data ?? []) as unknown as IxcContrato[];
+    const funcionarios = (funcionariosQuery.data ?? []) as unknown as IxcFuncionario[];
     const goals = salesGoalsQuery.data ?? [];
 
     // Map id_vendedor -> nome
