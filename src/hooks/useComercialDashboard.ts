@@ -54,6 +54,25 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
     },
   });
 
+  const preContratosQuery = useQuery({
+    queryKey: ["ixc_precontratos_dia"],
+    queryFn: async () => {
+      const resultado = await devlem1.contratos({
+        rp: 1000,
+        sortname: "data_cadastro_sistema",
+        sortorder: "desc",
+      });
+
+      console.log("[Comercial] preContratos brutos recebidos:", resultado.registros.length);
+      if (resultado.registros[0]) {
+        console.log("[Comercial] preContrato exemplo:", JSON.stringify(resultado.registros[0]));
+      }
+
+      return resultado.registros;
+    },
+    staleTime: 2 * 60 * 1000,
+  });
+
   const funcionariosQuery = useQuery({
     queryKey: ["ixc_funcionarios_comercial"],
     queryFn: async () => {
@@ -98,15 +117,19 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
     console.log("[Comercial] status encontrados:", [...new Set(contratosNoPeriodo.map((c) => c.status))]);
     console.log("[Comercial] com status A:", vendasEfetivadas.length);
 
-    // Vendas do dia: pré-contratos (status P) com data base = hoje
+    // Vendas do dia: pré-contratos (status P) cadastrados hoje
+    const preContratos = (preContratosQuery.data ?? []) as unknown as IxcContrato[];
     const hojeStr = new Date().toISOString().substring(0, 10);
-    const vendasDoDia = contratos.filter((c) => {
-      if (!c.data) return false;
-      const dataBase = c.data.substring(0, 10);
-      return c.status === "P" && dataBase === hojeStr;
+
+    const vendasDoDia = preContratos.filter((c) => {
+      if (c.status !== "P") return false;
+      const dataCad = c.data_cadastro_sistema?.substring(0, 10);
+      return dataCad === hojeStr;
     });
 
     console.log("[Comercial] vendasDoDia (pré-contrato hoje):", vendasDoDia.length);
+    console.log("[Comercial] hojeStr:", hojeStr);
+    console.log("[Comercial] total preContratos com status P:", preContratos.filter(c => c.status === "P").length);
 
     // Visibility rules
     const isSupervisor = role === "admin";
@@ -168,11 +191,11 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
       vendasDoDiaCount: vendasDoDia.length,
       vendasDoDia,
     };
-  }, [contratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || funcionariosQuery.isLoading || salesGoalsQuery.isLoading,
-    error: contratosQuery.error || funcionariosQuery.error || salesGoalsQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || salesGoalsQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || salesGoalsQuery.error,
   };
 }
