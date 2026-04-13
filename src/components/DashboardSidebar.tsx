@@ -7,11 +7,12 @@ import {
   Clock,
   GraduationCap,
   Settings,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 
-type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings";
+type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings" | "usuarios";
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Home" },
@@ -19,6 +20,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: str
   { id: "vendas", icon: ShoppingCart, label: "Controle de Vendas", permission: "vendas" },
   { id: "historico", icon: Clock, label: "Histórico de Atividades", permission: "historico" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", permission: "elearning" },
+  { id: "usuarios", icon: Users, label: "Usuários", permission: "settings" },
 ];
 
 const menuLinks: Record<MenuId, string | null> = {
@@ -28,6 +30,7 @@ const menuLinks: Record<MenuId, string | null> = {
   historico: null,
   elearning: "https://k2network.cademi.com.br/auth/login",
   settings: null,
+  usuarios: "/usuarios",
 };
 
 interface DashboardSidebarProps {
@@ -62,7 +65,9 @@ const SidebarContent = ({
                 setActive(item.id);
                 const link = menuLinks[item.id];
                 if (link) {
-                  if (onNavigate) {
+                  if (link.startsWith("/")) {
+                    window.location.href = link;
+                  } else if (onNavigate) {
                     onNavigate(link);
                   } else {
                     window.open(link, "_blank", "noopener,noreferrer");
