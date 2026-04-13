@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Target, TrendingUp, Users, AlertCircle, Trophy } from "lucide-react";
+import { format, startOfMonth } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { Target, TrendingUp, Users, AlertCircle, Trophy, ExternalLink } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,50 +12,58 @@ import { toast } from "sonner";
 
 const DashboardComercial = () => {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const role = user?.role ?? null;
+  const currentUserId: string | null = null; // TODO: mapear para ixc_funcionario_id quando disponível
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [startDate, setStartDate] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
+  const [endDate, setEndDate] = useState(format(today, "yyyy-MM-dd"));
 
   const { data, loading, error } = useComercialDashboard({
-    startDate: selectedDate,
-    endDate: selectedDate,
+    startDate,
+    endDate,
+    currentUserId,
+    role,
   });
 
   const upsertGoal = useUpsertSalesGoal();
 
-  const parsedDate = new Date(selectedDate + "T12:00:00");
-  const year = parsedDate.getFullYear();
-  const month = parsedDate.getMonth() + 1;
+  // Goal modal state
+  const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [goalInputValue, setGoalInputValue] = useState("");
 
-  const handleUpdateGlobalGoal = async () => {
-    if (!isAdmin) {
-      toast.error("Apenas administradores podem editar metas.");
-      return;
-    }
-    const current = data?.metaMes ?? 0;
-    const input = window.prompt(
-      "Defina a meta global de vendas para este mês (quantidade):",
-      current ? String(current) : ""
-    );
-    if (!input) return;
-    const goal = Number(input);
-    if (Number.isNaN(goal) || goal < 0) {
+  const handleSaveGoal = async () => {
+    const value = Number(goalInputValue);
+    if (Number.isNaN(value) || value < 0) {
       toast.error("Valor inválido.");
       return;
     }
-
     try {
-      await upsertGoal.mutateAsync({ year, month, seller_id: null, goal_value: goal });
+      const d = new Date(endDate);
+      await upsertGoal.mutateAsync({
+        year: d.getFullYear(),
+        month: d.getMonth() + 1,
+        seller_id: null,
+        goal_value: value,
+      });
       toast.success("Meta atualizada com sucesso!");
-    } catch (err) {
+      setGoalModalOpen(false);
+    } catch {
       toast.error("Erro ao salvar meta.");
     }
   };
 
   const firstName = user?.name?.split(" ")[0] || "Usuário";
+
+  const roleLabel = role === "admin"
+    ? "Supervisor"
+    : role === "financeiro" || role === "rh"
+      ? "Backoffice"
+      : role === "comercial"
+        ? "Vendedor"
+        : role ?? "";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
@@ -73,17 +83,43 @@ const DashboardComercial = () => {
                 <h1 className="text-xl md:text-2xl font-bold text-primary-foreground">
                   Painel Comercial
                 </h1>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
                   Visão geral de metas e vendas — Olá, {firstName}!
+                  {roleLabel && (
+                    <span className="text-[10px] uppercase tracking-wide border border-white/10 rounded px-1.5 py-0.5 text-muted-foreground">
+                      {roleLabel}
+                    </span>
+                  )}
                 </p>
               </div>
-              <div>
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <label className="text-xs text-muted-foreground">De</label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="bg-white/5 border border-white/10 rounded-md px-3 py-1.5 text-sm text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label className="text-xs text-muted-foreground">Até</label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="bg-white/5 border border-white/10 rounded-md px-3 py-1.5 text-sm text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
+                  />
+                </div>
+                <button
+                  onClick={() => {
+                    setStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
+                    setEndDate(format(today, "yyyy-MM-dd"));
+                  }}
+                  className="text-xs text-muted-foreground hover:text-primary-foreground border border-white/10 rounded-md px-3 py-1.5 transition-colors hover:bg-white/5"
+                >
+                  Mês atual
+                </button>
               </div>
             </div>
 
@@ -98,6 +134,25 @@ const DashboardComercial = () => {
               </div>
             )}
 
+            {/* Quick links */}
+            <div className="flex gap-3 flex-wrap animate-fade-in">
+              {[
+                { title: "IXC", link: "https://sistemak2.com.br/adm.php" },
+                { title: "Fiberschool", link: "https://k2network.cademi.com.br/auth/login" },
+              ].map((atalho) => (
+                <a
+                  key={atalho.title}
+                  href={atalho.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary-foreground border border-white/10 rounded-md px-3 py-1.5 hover:bg-white/5 transition-colors"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  {atalho.title}
+                </a>
+              ))}
+            </div>
+
             {/* Metric cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
               {loading ? (
@@ -110,7 +165,14 @@ const DashboardComercial = () => {
                 <>
                   {/* Meta do mês */}
                   <button
-                    onClick={handleUpdateGlobalGoal}
+                    onClick={() => {
+                      if (!data?.canEditGoal) {
+                        toast.error("Apenas administradores podem editar metas.");
+                        return;
+                      }
+                      setGoalInputValue(String(data?.metaMes ?? ""));
+                      setGoalModalOpen(true);
+                    }}
                     className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 text-left hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in"
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -121,7 +183,7 @@ const DashboardComercial = () => {
                     </div>
                     <p className="text-3xl font-bold text-primary-foreground">{data?.metaMes ?? 0}</p>
                     <p className="text-sm mt-1 text-muted-foreground">
-                      {isAdmin ? "Clique para ajustar" : "Meta global do time"}
+                      {data?.canEditGoal ? "Clique para ajustar" : "Meta global do time"}
                     </p>
                   </button>
 
@@ -134,7 +196,9 @@ const DashboardComercial = () => {
                       </div>
                     </div>
                     <p className="text-3xl font-bold text-primary-foreground">{data?.totalVendas ?? 0}</p>
-                    <p className="text-sm mt-1 text-muted-foreground">Contratos ativados em {selectedDate}</p>
+                    <p className="text-sm mt-1 text-muted-foreground">
+                      {startDate} a {endDate}
+                    </p>
                   </div>
 
                   {/* % da meta */}
@@ -209,6 +273,44 @@ const DashboardComercial = () => {
           </div>
         </div>
       </main>
+
+      {/* Goal modal */}
+      {goalModalOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-card border border-border rounded-xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 className="text-base font-semibold text-card-foreground mb-1">
+              Meta de vendas — {format(new Date(endDate + "T12:00:00"), "MMMM yyyy", { locale: ptBR })}
+            </h2>
+            <p className="text-xs text-muted-foreground mb-4">
+              Defina a quantidade de contratos a ativar neste mês.
+            </p>
+            <input
+              type="number"
+              min={0}
+              value={goalInputValue}
+              onChange={(e) => setGoalInputValue(e.target.value)}
+              placeholder="Ex: 200"
+              className="w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-card-foreground mb-4 focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
+              autoFocus
+            />
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setGoalModalOpen(false)}
+                className="px-4 py-2 text-sm text-muted-foreground hover:text-card-foreground border border-border rounded-md hover:bg-white/5 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleSaveGoal}
+                disabled={upsertGoal.isPending}
+                className="px-4 py-2 text-sm font-medium bg-k2-cyan text-slate-950 rounded-md hover:bg-k2-cyan/90 transition-colors disabled:opacity-50"
+              >
+                {upsertGoal.isPending ? "Salvando..." : "Salvar meta"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
