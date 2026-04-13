@@ -39,41 +39,15 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
-      // Monta os operadores em runtime para evitar escape HTML do editor
-      const opGte = [">", "="].join(""); // >=
-      const opLte = ["<", "="].join("");  // <=
-
-      const filters = [
-        { TB: "cliente_contrato", OP: opGte, NM: "data_ativacao", VL: startDate },
-        { TB: "cliente_contrato", OP: opLte, NM: "data_ativacao", VL: endDate },
-      ];
-
-      const gridParam = JSON.stringify(filters);
-
-      console.log("[Comercial] grid_param enviado:", gridParam);
-
+      // IXC não aceita grid_param em /cliente_contrato — filtramos no cliente
       const resultado = await devlem1.contratos({
-        grid_param: gridParam,
-        rp: 2000,
+        rp: 5000,
         sortname: "data_ativacao",
         sortorder: "desc",
       });
 
-      console.log("[Comercial] grid_param total:", resultado.total, "registros:", resultado.registros.length);
+      console.log("[Comercial] total bruto recebido do IXC:", resultado.total, "| registros:", resultado.registros.length);
       console.log("[Comercial] primeiro contrato:", JSON.stringify(resultado.registros[0]));
-
-      // Fallback: se grid_param não trouxe nada, buscar por data_ativacao simples
-      if (resultado.registros.length === 0) {
-        console.warn("[Comercial] Sem resultados com grid_param, tentando fallback por data_ativacao...");
-        const fallback = await devlem1.contratos({
-          qtype: "data_ativacao",
-          query: endDate,
-          rp: 2000,
-        });
-        console.log("[Comercial] fallback total:", fallback.total, "registros:", fallback.registros.length);
-        console.log("[Comercial] primeiro contrato fallback:", JSON.stringify(fallback.registros[0]));
-        return fallback.registros;
-      }
 
       return resultado.registros;
     },
@@ -103,18 +77,25 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
     const funcionarios = (funcionariosQuery.data ?? []) as unknown as IxcFuncionario[];
     const goals = salesGoalsQuery.data ?? [];
 
+    // Filtrar por período no cliente (IXC não aceita grid_param em /cliente_contrato)
+    const contratosNoPeriodo = contratos.filter((c) => {
+      if (!c.data_ativacao) return false;
+      const dataAtivacao = c.data_ativacao.substring(0, 10);
+      return dataAtivacao >= startDate && dataAtivacao <= endDate;
+    });
+
+    console.log("[Comercial] contratos no período:", contratosNoPeriodo.length, "de", contratos.length);
+
     const vendedorMap = new Map<string, string>();
     for (const func of funcionarios) {
       if (func.id) vendedorMap.set(String(func.id), func.nome ?? `Vendedor #${func.id}`);
     }
 
-    const vendasEfetivadas = contratos.filter((c) => c.status === "A");
+    const vendasEfetivadas = contratosNoPeriodo.filter((c) => c.status === "A");
 
-    // Diagnóstico de status
-    const statusSet = new Set(contratos.map((c) => c.status));
-    console.log("[Comercial] status encontrados nos contratos:", [...statusSet]);
-    console.log("[Comercial] total contratos recebidos:", contratos.length);
-    console.log("[Comercial] total com status A:", vendasEfetivadas.length);
+    console.log("[Comercial] total contratos no período:", contratosNoPeriodo.length);
+    console.log("[Comercial] status encontrados:", [...new Set(contratosNoPeriodo.map((c) => c.status))]);
+    console.log("[Comercial] com status A:", vendasEfetivadas.length);
 
     // Visibility rules
     const isSupervisor = role === "admin";
@@ -174,7 +155,7 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
       isVendedor,
       canEditGoal: isSupervisor,
     };
-  }, [contratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role]);
+  }, [contratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate]);
 
   return {
     data,
