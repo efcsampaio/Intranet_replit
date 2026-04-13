@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -15,6 +16,27 @@ const ANNOUNCEMENT_QUERY_KEY = ["announcement", "active"];
 const ALL_ANNOUNCEMENTS_KEY = ["announcements", "all"];
 
 export function useActiveAnnouncement() {
+  const queryClient = useQueryClient();
+
+  // Realtime: invalidate queries whenever announcements table changes
+  useEffect(() => {
+    const channel = supabase
+      .channel("announcements-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "announcements" },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ANNOUNCEMENT_QUERY_KEY });
+          queryClient.invalidateQueries({ queryKey: ALL_ANNOUNCEMENTS_KEY });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
   return useQuery<Announcement | null>({
     queryKey: ANNOUNCEMENT_QUERY_KEY,
     queryFn: async () => {
@@ -31,8 +53,8 @@ export function useActiveAnnouncement() {
       }
       return (data as Announcement) ?? null;
     },
-    staleTime: 30_000,
-    refetchInterval: 60_000,
+    staleTime: 5_000,
+    refetchInterval: 30_000,
   });
 }
 
