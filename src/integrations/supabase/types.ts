@@ -80,12 +80,45 @@ export type Database = {
         }
         Relationships: []
       }
+      sales_goals: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          goal_value: number
+          id: string
+          month: number
+          seller_id: string | null
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          goal_value?: number
+          id?: string
+          month: number
+          seller_id?: string | null
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          goal_value?: number
+          id?: string
+          month?: number
+          seller_id?: string | null
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_admin: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "comercial" | "suporte" | "financeiro" | "rh"
