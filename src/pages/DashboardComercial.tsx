@@ -212,7 +212,7 @@ const DashboardComercial = () => {
                       {loading ? "…" : (data?.vendasDoDiaCount ?? 0)}
                     </p>
                     <p className="text-sm mt-1 text-muted-foreground">
-                      Pré-contratos cadastrados hoje
+                      Pré-contratos de {startDate} a {endDate}
                     </p>
                   </button>
 
@@ -299,6 +299,90 @@ const DashboardComercial = () => {
                 )}
               </div>
             </div>
+
+            {/* Ranking Backoffice — Vendas do dia */}
+            <div className="rounded-xl bg-white/5 border border-white/10 backdrop-blur animate-fade-in" style={{ animationDelay: "0.35s" }}>
+              <div className="p-5 md:p-6 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-k2-orange" />
+                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Backoffice — Vendas de {startDate} a {endDate}</h2>
+                </div>
+              </div>
+              <div className="divide-y divide-white/5">
+                {loading ? (
+                  <div className="p-5 md:p-6">
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="h-10 bg-white/5 rounded-lg animate-pulse" />
+                      ))}
+                    </div>
+                  </div>
+                ) : (data?.rankingBackofficeVendasDia ?? []).length > 0 ? (
+                  (data?.rankingBackofficeVendasDia ?? []).map((item, index) => (
+                    <div key={item.sellerId} className="flex items-center justify-between px-5 md:px-6 py-3 hover:bg-white/5 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                          index === 0 ? "bg-yellow-500/20 text-yellow-400" :
+                          index === 1 ? "bg-gray-400/20 text-gray-300" :
+                          index === 2 ? "bg-orange-500/20 text-orange-400" :
+                          "bg-white/10 text-muted-foreground"
+                        }`}>
+                          {index + 1}
+                        </span>
+                        <span className="text-sm font-medium text-primary-foreground">{item.sellerName}</span>
+                      </div>
+                      <span className="text-sm font-bold text-k2-orange">{item.totalSales} vendas</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-5 md:p-6 text-center">
+                    <p className="text-sm text-muted-foreground">Nenhuma venda de backoffice no período.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Ranking Vendedores de ativação — Vendas do dia */}
+            <div className="rounded-xl bg-white/5 border border-white/10 backdrop-blur animate-fade-in" style={{ animationDelay: "0.4s" }}>
+              <div className="p-5 md:p-6 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                  <Trophy className="h-5 w-5 text-emerald-500" />
+                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Vendedores de Ativação — Vendas de {startDate} a {endDate}</h2>
+                </div>
+              </div>
+              <div className="divide-y divide-white/5">
+                {loading ? (
+                  <div className="p-5 md:p-6">
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="h-10 bg-white/5 rounded-lg animate-pulse" />
+                      ))}
+                    </div>
+                  </div>
+                ) : (data?.rankingVendedoresAtivacaoVendasDia ?? []).length > 0 ? (
+                  (data?.rankingVendedoresAtivacaoVendasDia ?? []).map((item, index) => (
+                    <div key={item.sellerId} className="flex items-center justify-between px-5 md:px-6 py-3 hover:bg-white/5 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                          index === 0 ? "bg-yellow-500/20 text-yellow-400" :
+                          index === 1 ? "bg-gray-400/20 text-gray-300" :
+                          index === 2 ? "bg-orange-500/20 text-orange-400" :
+                          "bg-white/10 text-muted-foreground"
+                        }`}>
+                          {index + 1}
+                        </span>
+                        <span className="text-sm font-medium text-primary-foreground">{item.sellerName}</span>
+                      </div>
+                      <span className="text-sm font-bold text-emerald-500">{item.totalSales} vendas</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-5 md:p-6 text-center">
+                    <p className="text-sm text-muted-foreground">Nenhuma venda de ativação no período.</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </main>
@@ -348,10 +432,10 @@ const DashboardComercial = () => {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-base font-semibold text-card-foreground">
-                  Vendas do dia — {todayStr}
+                  Vendas do período — {startDate} a {endDate}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {data?.vendasDoDiaCount ?? 0} pré-contrato(s) cadastrado(s)
+                  {data?.vendasDoDiaCount ?? 0} pré-contrato(s) no período
                 </p>
               </div>
               <button

@@ -8,6 +8,7 @@ export interface IxcContrato {
   id_cliente: string;
   id_vendedor: string | null;
   id_vendedor_ativ: string | null;
+  id_responsavel: string | null;
   status: string | null;
   data: string | null;
   data_ativacao: string | null;
@@ -117,19 +118,44 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
     console.log("[Comercial] status encontrados:", [...new Set(contratosNoPeriodo.map((c) => c.status))]);
     console.log("[Comercial] com status A:", vendasEfetivadas.length);
 
-    // Vendas do dia: pré-contratos (status P) cadastrados hoje
+    // Vendas do dia: pré-contratos (status P) no período selecionado
     const preContratos = (preContratosQuery.data ?? []) as unknown as IxcContrato[];
-    const hojeStr = new Date().toISOString().substring(0, 10);
 
     const vendasDoDia = preContratos.filter((c) => {
       if (c.status !== "P") return false;
       const dataCad = c.data_cadastro_sistema?.substring(0, 10);
-      return dataCad === hojeStr;
+      if (!dataCad) return false;
+      return dataCad >= startDate && dataCad <= endDate;
     });
 
-    console.log("[Comercial] vendasDoDia (pré-contrato hoje):", vendasDoDia.length);
-    console.log("[Comercial] hojeStr:", hojeStr);
-    console.log("[Comercial] total preContratos com status P:", preContratos.filter(c => c.status === "P").length);
+    console.log("[Comercial] vendasDoDia (pré-contrato no período):", vendasDoDia.length);
+    console.log("[Comercial] período para vendasDoDia:", startDate, "a", endDate);
+
+    // Helper: montar ranking por campo
+    const funcPorId = (id: string) => vendedorMap.get(id) ?? `#${id}`;
+
+    const montarRankingPorCampo = (
+      lista: IxcContrato[],
+      campo: keyof IxcContrato
+    ): VendedorRanking[] => {
+      const mapa = new Map<string, number>();
+      for (const c of lista) {
+        const val = c[campo];
+        if (!val) continue;
+        const key = String(val);
+        mapa.set(key, (mapa.get(key) ?? 0) + 1);
+      }
+      return Array.from(mapa.entries())
+        .map(([id, count]) => ({
+          sellerId: id,
+          sellerName: funcPorId(id),
+          totalSales: count,
+        }))
+        .sort((a, b) => b.totalSales - a.totalSales);
+    };
+
+    const rankingBackofficeVendasDia = montarRankingPorCampo(vendasDoDia, "id_responsavel" as keyof IxcContrato);
+    const rankingVendedoresAtivacaoVendasDia = montarRankingPorCampo(vendasDoDia, "id_vendedor_ativ");
 
     // Visibility rules
     const isSupervisor = role === "admin";
@@ -190,6 +216,8 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
       canEditGoal: isSupervisor,
       vendasDoDiaCount: vendasDoDia.length,
       vendasDoDia,
+      rankingBackofficeVendasDia,
+      rankingVendedoresAtivacaoVendasDia,
     };
   }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate]);
 
