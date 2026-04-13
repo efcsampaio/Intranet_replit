@@ -65,7 +65,9 @@ const SidebarContent = ({
                 setActive(item.id);
                 const link = menuLinks[item.id];
                 if (link) {
-                  if (onNavigate) {
+                  if (link.startsWith("/")) {
+                    window.location.href = link;
+                  } else if (onNavigate) {
                     onNavigate(link);
                   } else {
                     window.open(link, "_blank", "noopener,noreferrer");
