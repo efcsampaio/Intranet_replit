@@ -27,6 +27,8 @@ export interface IxcFuncionario {
 interface ComercialDashboardFilters {
   startDate: string;
   endDate: string;
+  rankingStartDate: string;
+  rankingEndDate: string;
   currentUserId?: string | null;
   role?: string | null;
 }
@@ -37,7 +39,7 @@ export interface VendedorRanking {
   totalSales: number;
 }
 
-export function useComercialDashboard({ startDate, endDate, currentUserId, role }: ComercialDashboardFilters) {
+export function useComercialDashboard({ startDate, endDate, rankingStartDate, rankingEndDate, currentUserId, role }: ComercialDashboardFilters) {
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
@@ -175,8 +177,18 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
         .sort((a, b) => b.totalSales - a.totalSales);
     };
 
-    const rankingBackofficeVendasDia = montarRankingPorCampo(vendasDoDia, "id_responsavel" as keyof IxcContrato);
-    const rankingVendedoresAtivacaoVendasDia = montarRankingPorCampo(vendasDoDia, "id_vendedor_ativ");
+    // Rankings: filtrados pelo período próprio dos rankings
+    const vendasRankingPeriodo = preContratos.filter((c) => {
+      if (c.status !== "P") return false;
+      const dataCad = c.data_cadastro_sistema?.substring(0, 10);
+      if (!dataCad) return false;
+      return dataCad >= rankingStartDate && dataCad <= rankingEndDate;
+    });
+
+    console.log("[Comercial] vendasRankingPeriodo:", vendasRankingPeriodo.length, "de", rankingStartDate, "a", rankingEndDate);
+
+    const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
+    const rankingVendedoresAtivacaoVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_vendedor_ativ");
 
     // Visibility rules
     const isSupervisor = role === "admin";
@@ -237,14 +249,14 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
       canEditGoal: isSupervisor,
       vendasDoDiaCount: vendasDoDia.length,
       vendasDoDia,
-      rankingBackofficeVendasDia,
-      rankingVendedoresAtivacaoVendasDia,
+      rankingBackofficeVendasPeriodo,
+      rankingVendedoresAtivacaoVendasPeriodo,
       instalacoesDoDiaCount,
       instalacoesDoDia,
       vendasNoPeriodoCount,
       vendasNoPeriodo,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
