@@ -7,14 +7,7 @@ import type { ProfileRecord } from "@/services/profiles";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { toast } from "sonner";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
+import { glassCardClass, pageBgClass, filterInputClass, pillButtonClass } from "@/lib/theme";
 
 const ROLES: { value: UserRole; label: string }[] = [
   { value: "admin", label: "Admin" },
@@ -42,8 +35,8 @@ const GerenciamentoUsuarios = () => {
 
   if (user?.role !== "admin") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <p className="text-muted-foreground">Acesso restrito a administradores.</p>
+      <div className={pageBgClass + " flex items-center justify-center"}>
+        <p className="text-slate-400">Acesso restrito a administradores.</p>
       </div>
     );
   }
@@ -107,121 +100,131 @@ const GerenciamentoUsuarios = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className={pageBgClass + " flex flex-col"}>
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
 
       <main className="flex-1 pt-20 px-4 md:px-8 pb-8 max-w-7xl mx-auto w-full">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            Gerenciamento de Usuários
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Configure perfis, departamentos e vínculo com o IXC.
-          </p>
-        </div>
+        <header className="mb-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10">
+                <Users className="h-4 w-4 text-cyan-400" />
+              </div>
+              <div>
+                <h1 className="text-[20px] md:text-[22px] font-semibold tracking-tight text-slate-50">
+                  Gerenciamento de Usuários
+                </h1>
+                <p className="text-sm text-slate-400 mt-1">
+                  Configure perfis, departamentos e vínculo com o IXC.
+                </p>
+              </div>
+            </div>
+          </div>
+        </header>
 
         {/* Busca */}
         <div className="relative mb-4 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
           <input
             type="text"
             placeholder="Buscar por nome ou e-mail..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-4 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className={filterInputClass + " w-full pl-9 pr-4 py-2 text-sm"}
           />
         </div>
 
         {/* Tabela */}
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Carregando usuários...</p>
+          <p className="text-sm text-slate-400">Carregando usuários...</p>
         ) : (
-          <div className="border border-border rounded-xl overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>E-mail</TableHead>
-                  <TableHead>Perfil</TableHead>
-                  <TableHead>Departamento</TableHead>
-                  <TableHead>
-                    <span className="flex items-center gap-1">
-                      <LinkIcon className="h-3 w-3" />
-                      ID IXC
-                    </span>
-                  </TableHead>
-                  <TableHead>Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((profile) => {
-                  const edit = getEdit(profile);
-                  const dirty = isDirty(profile);
-                  const saving = savingId === profile.user_id;
+          <div className={glassCardClass + " mt-4 overflow-hidden !p-0"}>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left text-xs text-slate-200">
+                <thead className="bg-white/5">
+                  <tr>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Nome</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">E-mail</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Perfil</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Departamento</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <span className="flex items-center gap-1">
+                        <LinkIcon className="h-3 w-3" />
+                        ID IXC
+                      </span>
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((profile) => {
+                    const edit = getEdit(profile);
+                    const dirty = isDirty(profile);
+                    const saving = savingId === profile.user_id;
 
-                  return (
-                    <TableRow key={profile.user_id}>
-                      <TableCell className="font-medium">{profile.name}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{profile.email}</TableCell>
-                      <TableCell>
-                        <select
-                          value={edit.role}
-                          onChange={(e) =>
-                            setField(profile.user_id, "role", e.target.value as UserRole, profile)
-                          }
-                          className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r.value} value={r.value}>
-                              {r.label}
-                            </option>
-                          ))}
-                        </select>
-                      </TableCell>
-                      <TableCell>
-                        <input
-                          type="text"
-                          value={edit.department}
-                          onChange={(e) =>
-                            setField(profile.user_id, "department", e.target.value, profile)
-                          }
-                          placeholder="ex: Comercial"
-                          className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-xs text-foreground w-32 focus:outline-none focus:ring-1 focus:ring-primary/40"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <input
-                          type="text"
-                          value={edit.ixc_funcionario_id}
-                          onChange={(e) =>
-                            setField(profile.user_id, "ixc_funcionario_id", e.target.value, profile)
-                          }
-                          placeholder="ex: 42"
-                          className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-xs text-foreground w-24 focus:outline-none focus:ring-1 focus:ring-primary/40"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        {dirty ? (
-                          <button
-                            onClick={() => handleSave(profile)}
-                            disabled={saving}
-                            className="flex items-center gap-1.5 text-xs font-medium bg-primary text-primary-foreground rounded-md px-3 py-1.5 hover:bg-primary/90 transition-colors disabled:opacity-50"
+                    return (
+                      <tr key={profile.user_id} className="border-t border-white/5 hover:bg-white/5 transition-colors">
+                        <td className="px-4 py-3 text-sm font-medium text-slate-100">{profile.name}</td>
+                        <td className="px-4 py-3 text-xs text-slate-400">{profile.email}</td>
+                        <td className="px-4 py-3">
+                          <select
+                            value={edit.role}
+                            onChange={(e) =>
+                              setField(profile.user_id, "role", e.target.value as UserRole, profile)
+                            }
+                            className={filterInputClass}
                           >
-                            <Save className="h-3 w-3" />
-                            {saving ? "Salvando..." : "Salvar"}
-                          </button>
-                        ) : (
-                          <span className="text-muted-foreground text-xs">—</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                            {ROLES.map((r) => (
+                              <option key={r.value} value={r.value}>
+                                {r.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-4 py-3">
+                          <input
+                            type="text"
+                            value={edit.department}
+                            onChange={(e) =>
+                              setField(profile.user_id, "department", e.target.value, profile)
+                            }
+                            placeholder="ex: Comercial"
+                            className={filterInputClass + " w-32"}
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          <input
+                            type="text"
+                            value={edit.ixc_funcionario_id}
+                            onChange={(e) =>
+                              setField(profile.user_id, "ixc_funcionario_id", e.target.value, profile)
+                            }
+                            placeholder="ex: 42"
+                            className={filterInputClass + " w-24"}
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          {dirty ? (
+                            <button
+                              onClick={() => handleSave(profile)}
+                              disabled={saving}
+                              className={pillButtonClass + " flex items-center gap-1.5"}
+                            >
+                              <Save className="h-3 w-3" />
+                              {saving ? "Salvando..." : "Salvar"}
+                            </button>
+                          ) : (
+                            <span className="text-slate-600 text-xs">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </main>

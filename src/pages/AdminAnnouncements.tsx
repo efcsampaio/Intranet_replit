@@ -12,6 +12,7 @@ import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import AnnouncementTicker from "@/components/AnnouncementTicker";
 import { supabase } from "@/integrations/supabase/client";
+import { glassCardClass, pageBgClass, filterInputClass, pillButtonClass } from "@/lib/theme";
 
 const levelLabels: Record<string, string> = {
   baixo: "🔵 Baixo",
@@ -82,45 +83,45 @@ const AdminAnnouncements = () => {
     : null;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className={pageBgClass}>
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
 
       <main className="md:ml-20 pt-16 min-h-screen">
         <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-6">
           {/* Title */}
-          <div className="animate-fade-in">
+          <header className="mb-6 animate-fade-in">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-k2-cyan/10">
-                <Megaphone className="h-6 w-6 text-k2-cyan" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10">
+                <Megaphone className="h-4 w-4 text-cyan-400" />
               </div>
               <div>
-                <h1 className="text-xl md:text-2xl font-bold text-foreground">Gerenciar Comunicado</h1>
-                <p className="text-sm text-muted-foreground">Letreiro informativo exibido no topo do dashboard.</p>
+                <h1 className="text-[20px] md:text-[22px] font-semibold tracking-tight text-slate-50">Gerenciar Comunicado</h1>
+                <p className="text-sm text-slate-400 mt-1">Letreiro informativo exibido no topo do dashboard.</p>
               </div>
             </div>
-          </div>
+          </header>
 
           {!hasPermission ? (
-            <div className="rounded-xl bg-card border border-border p-8 text-center animate-fade-in">
-              <ShieldAlert className="h-12 w-12 text-destructive mx-auto mb-4" />
-              <h2 className="text-lg font-bold text-card-foreground mb-2">Acesso restrito</h2>
-              <p className="text-sm text-muted-foreground">
+            <div className={glassCardClass + " text-center animate-fade-in"}>
+              <ShieldAlert className="h-12 w-12 text-red-400 mx-auto mb-4" />
+              <h2 className="text-lg font-bold text-slate-100 mb-2">Acesso restrito</h2>
+              <p className="text-sm text-slate-400">
                 Você não tem permissão para gerenciar os comunicados do letreiro.
               </p>
             </div>
           ) : isLoading ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
             </div>
           ) : (
             <>
               <form onSubmit={handleSubmit} className="space-y-6 animate-fade-in" style={{ animationDelay: "0.1s" }}>
                 {/* Form Card */}
-                <div className="rounded-xl bg-card border border-border p-6 space-y-5">
+                <div className={glassCardClass + " space-y-5"}>
                   {/* Message */}
                   <div className="space-y-2">
-                    <label htmlFor="message" className="text-sm font-medium text-card-foreground">
+                    <label htmlFor="message" className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
                       Mensagem
                     </label>
                     <textarea
@@ -129,20 +130,20 @@ const AdminAnnouncements = () => {
                       onChange={(e) => setMessage(e.target.value)}
                       rows={4}
                       placeholder="Ex: Fila de atendimentos acima do normal..."
-                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+                      className="w-full rounded-lg bg-slate-900/80 border border-white/10 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-400 resize-y"
                     />
                   </div>
 
                   {/* Level */}
                   <div className="space-y-2">
-                    <label htmlFor="level" className="text-sm font-medium text-card-foreground">
+                    <label htmlFor="level" className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
                       Nível de impacto
                     </label>
                     <select
                       id="level"
                       value={level}
                       onChange={(e) => setLevel(e.target.value as "baixo" | "medio" | "alto")}
-                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                      className={filterInputClass + " w-full text-sm py-2"}
                     >
                       <option value="baixo">🔵 Baixo — Informativo</option>
                       <option value="medio">🟡 Médio — Atenção</option>
@@ -157,9 +158,9 @@ const AdminAnnouncements = () => {
                       type="checkbox"
                       checked={active}
                       onChange={(e) => setActive(e.target.checked)}
-                      className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
+                      className="h-4 w-4 rounded border-white/10 bg-slate-900 text-cyan-400 focus:ring-cyan-400"
                     />
-                    <label htmlFor="active" className="text-sm font-medium text-card-foreground">
+                    <label htmlFor="active" className="text-sm font-medium text-slate-200">
                       Este comunicado está ativo
                     </label>
                   </div>
@@ -168,8 +169,8 @@ const AdminAnnouncements = () => {
                 {/* Preview */}
                 {previewAnnouncement && (
                   <div className="space-y-2">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Pré-visualização</p>
-                    <div className="rounded-lg overflow-hidden border border-border">
+                    <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Pré-visualização</p>
+                    <div className="rounded-2xl overflow-hidden border border-white/10">
                       <div className="relative">
                         <AnnouncementTicker
                           announcement={previewAnnouncement}
@@ -184,7 +185,7 @@ const AdminAnnouncements = () => {
                 <button
                   type="submit"
                   disabled={upsert.isPending}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+                  className={pillButtonClass + " flex items-center gap-2 px-6 py-2 text-xs"}
                 >
                   {upsert.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -197,41 +198,41 @@ const AdminAnnouncements = () => {
 
               {/* Lista de comunicados */}
               <div className="animate-fade-in" style={{ animationDelay: "0.2s" }}>
-                <h2 className="text-lg font-bold text-foreground mb-3">Comunicados existentes</h2>
+                <h2 className="text-sm font-semibold text-slate-200 mb-3">Comunicados existentes</h2>
                 {loadingAll ? (
                   <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                    <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
                   </div>
                 ) : allAnnouncements.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-4">Nenhum comunicado cadastrado.</p>
+                  <p className="text-sm text-slate-400 py-4">Nenhum comunicado cadastrado.</p>
                 ) : (
                   <div className="space-y-3">
                     {allAnnouncements.map((ann) => (
                       <div
                         key={ann.id}
-                        className={`rounded-xl border p-4 flex items-start justify-between gap-3 transition-colors ${
+                        className={`rounded-2xl border px-4 py-3 flex items-start justify-between gap-3 transition-all duration-300 ${
                           ann.active
-                            ? "bg-card border-k2-cyan/30"
-                            : "bg-card/50 border-border opacity-70"
+                            ? "bg-white/5 border-cyan-400/30"
+                            : "bg-white/[0.02] border-white/5 opacity-70"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 mb-1">
-                            <span className="text-xs font-medium">
+                            <span className="text-xs font-medium text-slate-300">
                               {levelLabels[ann.level] ?? ann.level}
                             </span>
                             {ann.active ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-k2-cyan bg-k2-cyan/10 px-2 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-full">
                                 <Power className="h-3 w-3" /> Ativo
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">
                                 <PowerOff className="h-3 w-3" /> Inativo
                               </span>
                             )}
                           </div>
-                          <p className="text-sm text-card-foreground line-clamp-2">{ann.message}</p>
-                          <p className="text-[11px] text-muted-foreground mt-1">
+                          <p className="text-sm text-slate-200 line-clamp-2">{ann.message}</p>
+                          <p className="text-[11px] text-slate-500 mt-1">
                             Criado em {new Date(ann.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                           </p>
                         </div>
@@ -240,7 +241,7 @@ const AdminAnnouncements = () => {
                           <button
                             onClick={() => handleDeactivate(ann.id)}
                             disabled={deactivate.isPending}
-                            className="shrink-0 flex items-center gap-1.5 text-xs font-medium text-destructive hover:text-destructive/80 bg-destructive/10 hover:bg-destructive/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+                            className="shrink-0 flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 px-3 py-1.5 rounded-full transition-colors disabled:opacity-50"
                           >
                             {deactivate.isPending ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
