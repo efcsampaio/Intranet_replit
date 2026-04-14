@@ -212,7 +212,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     console.log("[Comercial] vendasRankingPeriodo:", vendasRankingPeriodo.length, "de", rankingStartDate, "a", rankingEndDate);
 
     const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
-    const rankingVendedoresAtivacaoVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_vendedor_ativ");
+    const rankingVendedoresAtivacaoVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
 
     // Visibility rules
     const isSupervisor = role === "admin";
