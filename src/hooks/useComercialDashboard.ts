@@ -111,7 +111,31 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
 
     const vendedorMap = new Map<string, string>();
     for (const func of funcionarios) {
-      if (func.id) vendedorMap.set(String(func.id), func.nome ?? `Vendedor #${func.id}`);
+      if (func.id) {
+        const f = func as unknown as Record<string, unknown>;
+        const nome = String(f.nome ?? f.razao ?? f.nome_fantasia ?? f.funcionario ?? `Vendedor #${func.id}`);
+        vendedorMap.set(String(func.id), nome);
+      }
+    }
+
+    // Debug: ver estrutura real do funcionário e sample do map
+    if (funcionarios.length > 0) {
+      console.log("[Comercial] funcionário exemplo (todos os campos):", JSON.stringify(funcionarios[0]));
+      console.log("[Comercial] vendedorMap tamanho:", vendedorMap.size, "| sample:", Array.from(vendedorMap.entries()).slice(0, 3));
+    }
+
+    // Debug: IDs usados nos contratos vs IDs no map
+    const idsNosContratos = new Set<string>();
+    for (const c of contratos.slice(0, 50)) {
+      if (c.id_vendedor) idsNosContratos.add(String(c.id_vendedor));
+      if (c.id_vendedor_ativ) idsNosContratos.add(String(c.id_vendedor_ativ));
+      if (c.id_responsavel) idsNosContratos.add(String(c.id_responsavel));
+    }
+    const idsEncontrados = Array.from(idsNosContratos).filter(id => vendedorMap.has(id));
+    const idsNaoEncontrados = Array.from(idsNosContratos).filter(id => !vendedorMap.has(id));
+    console.log("[Comercial] IDs nos contratos encontrados no map:", idsEncontrados.length, "de", idsNosContratos.size);
+    if (idsNaoEncontrados.length > 0) {
+      console.log("[Comercial] IDs NÃO encontrados no map (primeiros 5):", idsNaoEncontrados.slice(0, 5));
     }
 
     const vendasEfetivadas = contratosNoPeriodo.filter((c) => c.status === "A");
