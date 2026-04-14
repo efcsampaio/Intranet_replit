@@ -22,6 +22,9 @@ export interface IxcContrato {
 export interface IxcFuncionario {
   id: string;
   nome: string;
+  razao?: string;
+  nome_fantasia?: string;
+  funcionario?: string;
 }
 
 interface ComercialDashboardFilters {
