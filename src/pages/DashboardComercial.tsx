@@ -212,7 +212,7 @@ const DashboardComercial = () => {
                       {loading ? "…" : (data?.vendasDoDiaCount ?? 0)}
                     </p>
                     <p className="text-sm mt-1 text-muted-foreground">
-                      Pré-contratos de {startDate} a {endDate}
+                      Pré-contratos de hoje
                     </p>
                   </button>
 
@@ -305,7 +305,7 @@ const DashboardComercial = () => {
               <div className="p-5 md:p-6 border-b border-white/10">
                 <div className="flex items-center gap-2">
                   <Users className="h-5 w-5 text-k2-orange" />
-                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Backoffice — Vendas de {startDate} a {endDate}</h2>
+                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Backoffice — Vendas do dia</h2>
                 </div>
               </div>
               <div className="divide-y divide-white/5">
@@ -336,7 +336,7 @@ const DashboardComercial = () => {
                   ))
                 ) : (
                   <div className="p-5 md:p-6 text-center">
-                    <p className="text-sm text-muted-foreground">Nenhuma venda de backoffice no período.</p>
+                    <p className="text-sm text-muted-foreground">Nenhuma venda de backoffice hoje.</p>
                   </div>
                 )}
               </div>
@@ -347,7 +347,7 @@ const DashboardComercial = () => {
               <div className="p-5 md:p-6 border-b border-white/10">
                 <div className="flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-emerald-500" />
-                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Vendedores de Ativação — Vendas de {startDate} a {endDate}</h2>
+                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Vendedores de Ativação — Vendas do dia</h2>
                 </div>
               </div>
               <div className="divide-y divide-white/5">
@@ -378,7 +378,7 @@ const DashboardComercial = () => {
                   ))
                 ) : (
                   <div className="p-5 md:p-6 text-center">
-                    <p className="text-sm text-muted-foreground">Nenhuma venda de ativação no período.</p>
+                    <p className="text-sm text-muted-foreground">Nenhuma venda de ativação hoje.</p>
                   </div>
                 )}
               </div>
@@ -432,10 +432,10 @@ const DashboardComercial = () => {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-base font-semibold text-card-foreground">
-                  Vendas do período — {startDate} a {endDate}
+                  Vendas do dia — pré-contratos de hoje
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {data?.vendasDoDiaCount ?? 0} pré-contrato(s) no período
+                  {data?.vendasDoDiaCount ?? 0} pré-contrato(s) hoje
                 </p>
               </div>
               <button

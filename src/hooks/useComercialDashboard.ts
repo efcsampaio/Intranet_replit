@@ -121,15 +121,17 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
     // Vendas do dia: pré-contratos (status P) no período selecionado
     const preContratos = (preContratosQuery.data ?? []) as unknown as IxcContrato[];
 
+    const hojeStr = new Date().toISOString().substring(0, 10);
+
     const vendasDoDia = preContratos.filter((c) => {
       if (c.status !== "P") return false;
       const dataCad = c.data_cadastro_sistema?.substring(0, 10);
       if (!dataCad) return false;
-      return dataCad >= startDate && dataCad <= endDate;
+      return dataCad === hojeStr;
     });
 
-    console.log("[Comercial] vendasDoDia (pré-contrato no período):", vendasDoDia.length);
-    console.log("[Comercial] período para vendasDoDia:", startDate, "a", endDate);
+    console.log("[Comercial] vendasDoDia (pré-contrato hoje):", vendasDoDia.length);
+    console.log("[Comercial] hojeStr para vendasDoDia:", hojeStr);
 
     // Helper: montar ranking por campo
     const funcPorId = (id: string) => vendedorMap.get(id) ?? `#${id}`;
