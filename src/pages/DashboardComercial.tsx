@@ -102,35 +102,6 @@ const DashboardComercial = () => {
                   )}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5">
-                  <label className="text-xs text-muted-foreground">De</label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="bg-white/5 border border-white/10 rounded-md px-3 py-1.5 text-sm text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
-                  />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <label className="text-xs text-muted-foreground">Até</label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="bg-white/5 border border-white/10 rounded-md px-3 py-1.5 text-sm text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
-                  />
-                </div>
-                <button
-                  onClick={() => {
-                    setStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
-                    setEndDate(format(today, "yyyy-MM-dd"));
-                  }}
-                  className="text-xs text-muted-foreground hover:text-primary-foreground border border-white/10 rounded-md px-3 py-1.5 transition-colors hover:bg-white/5"
-                >
-                  Mês atual
-                </button>
-              </div>
             </div>
 
             {/* Error banner */}
