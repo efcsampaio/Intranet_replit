@@ -245,8 +245,40 @@ const DashboardComercial = () => {
               )}
             </div>
 
+            {/* Filtro de período geral */}
+            <div className="mt-8 mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-primary-foreground">
+                Desempenho no período
+              </h2>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Período:</span>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-xs text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
+                />
+                <span className="text-muted-foreground">até</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-xs text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
+                />
+                <button
+                  onClick={() => {
+                    setStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
+                    setEndDate(format(today, "yyyy-MM-dd"));
+                  }}
+                  className="text-xs text-muted-foreground hover:text-primary-foreground border border-white/10 rounded-md px-2 py-1 transition-colors hover:bg-white/5"
+                >
+                  Mês atual
+                </button>
+              </div>
+            </div>
+
             {/* 3ª fileira: Vendas no período e Instalações no período */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mt-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
               {loading ? (
                 <>
                   <MetricSkeleton />
@@ -254,7 +286,6 @@ const DashboardComercial = () => {
                 </>
               ) : (
                 <>
-                  {/* Vendas no período */}
                   <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in">
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-sm font-medium text-muted-foreground">Vendas no período</span>
@@ -269,8 +300,6 @@ const DashboardComercial = () => {
                       Pré-contratos de {startDate} a {endDate}
                     </p>
                   </div>
-
-                  {/* Instalações no período */}
                   <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in">
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-sm font-medium text-muted-foreground">Instalações no período</span>
@@ -289,129 +318,122 @@ const DashboardComercial = () => {
               )}
             </div>
 
-            {/* Ranking de vendedores */}
-            <div className="rounded-xl bg-white/5 border border-white/10 backdrop-blur animate-fade-in" style={{ animationDelay: "0.3s" }}>
-              <div className="p-5 md:p-6 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-k2-blue-accent" />
-                  <h2 className="text-lg font-bold text-primary-foreground">Ranking de Vendedores</h2>
-                </div>
-              </div>
-              <div className="divide-y divide-white/5">
-                {loading ? (
-                  <div className="p-5 md:p-6">
-                    <div className="space-y-3">
-                      {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-10 bg-white/5 rounded-lg animate-pulse" />
-                      ))}
-                    </div>
-                  </div>
-                ) : (data?.rankingVendedores ?? []).length > 0 ? (
-                  (data?.rankingVendedores ?? []).map((item, index) => (
-                    <div key={item.sellerId} className="flex items-center justify-between px-5 md:px-6 py-3 hover:bg-white/5 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                          index === 0 ? "bg-yellow-500/20 text-yellow-400" :
-                          index === 1 ? "bg-gray-400/20 text-gray-300" :
-                          index === 2 ? "bg-orange-500/20 text-orange-400" :
-                          "bg-white/10 text-muted-foreground"
-                        }`}>
-                          {index + 1}
-                        </span>
-                        <span className="text-sm font-medium text-primary-foreground">{item.sellerName}</span>
-                      </div>
-                      <span className="text-sm font-bold text-k2-cyan">{item.totalSales} vendas</span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="p-5 md:p-6 text-center">
-                    <p className="text-sm text-muted-foreground">Nenhuma venda encontrada no período selecionado.</p>
-                  </div>
-                )}
+            {/* Filtro de período dos rankings */}
+            <div className="mt-10 mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-primary-foreground">
+                Rankings de vendas no período
+              </h2>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Período:</span>
+                <input
+                  type="date"
+                  value={rankingStartDate}
+                  onChange={(e) => setRankingStartDate(e.target.value)}
+                  className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-xs text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
+                />
+                <span className="text-muted-foreground">até</span>
+                <input
+                  type="date"
+                  value={rankingEndDate}
+                  onChange={(e) => setRankingEndDate(e.target.value)}
+                  className="bg-white/5 border border-white/10 rounded-md px-2 py-1 text-xs text-primary-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50"
+                />
+                <button
+                  onClick={() => {
+                    setRankingStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
+                    setRankingEndDate(format(today, "yyyy-MM-dd"));
+                  }}
+                  className="text-xs text-muted-foreground hover:text-primary-foreground border border-white/10 rounded-md px-2 py-1 transition-colors hover:bg-white/5"
+                >
+                  Mês atual
+                </button>
               </div>
             </div>
 
-            {/* Ranking Backoffice — Vendas do dia */}
-            <div className="rounded-xl bg-white/5 border border-white/10 backdrop-blur animate-fade-in" style={{ animationDelay: "0.35s" }}>
-              <div className="p-5 md:p-6 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-k2-orange" />
-                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Backoffice — Vendas do dia</h2>
+            {/* Rankings lado a lado */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+              {/* Ranking Backoffice */}
+              <div className="rounded-xl bg-white/5 border border-white/10 backdrop-blur animate-fade-in">
+                <div className="p-5 md:p-6 border-b border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-5 w-5 text-k2-orange" />
+                    <h3 className="text-sm font-bold text-primary-foreground">Ranking Backoffice</h3>
+                  </div>
+                </div>
+                <div className="divide-y divide-white/5">
+                  {loading ? (
+                    <div className="p-5 md:p-6">
+                      <div className="space-y-3">
+                        {[1, 2, 3].map((i) => (
+                          <div key={i} className="h-10 bg-white/5 rounded-lg animate-pulse" />
+                        ))}
+                      </div>
+                    </div>
+                  ) : (data?.rankingBackofficeVendasPeriodo ?? []).length > 0 ? (
+                    (data?.rankingBackofficeVendasPeriodo ?? []).map((item, index) => (
+                      <div key={item.sellerId} className="flex items-center justify-between px-5 md:px-6 py-3 hover:bg-white/5 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                            index === 0 ? "bg-yellow-500/20 text-yellow-400" :
+                            index === 1 ? "bg-gray-400/20 text-gray-300" :
+                            index === 2 ? "bg-orange-500/20 text-orange-400" :
+                            "bg-white/10 text-muted-foreground"
+                          }`}>
+                            {index + 1}
+                          </span>
+                          <span className="text-sm font-medium text-primary-foreground">{item.sellerName}</span>
+                        </div>
+                        <span className="text-sm font-bold text-k2-orange">{item.totalSales} vendas</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-5 md:p-6 text-center">
+                      <p className="text-sm text-muted-foreground">Nenhuma venda de backoffice no período.</p>
+                    </div>
+                  )}
                 </div>
               </div>
-              <div className="divide-y divide-white/5">
-                {loading ? (
-                  <div className="p-5 md:p-6">
-                    <div className="space-y-3">
-                      {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-10 bg-white/5 rounded-lg animate-pulse" />
-                      ))}
-                    </div>
-                  </div>
-                ) : (data?.rankingBackofficeVendasDia ?? []).length > 0 ? (
-                  (data?.rankingBackofficeVendasDia ?? []).map((item, index) => (
-                    <div key={item.sellerId} className="flex items-center justify-between px-5 md:px-6 py-3 hover:bg-white/5 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                          index === 0 ? "bg-yellow-500/20 text-yellow-400" :
-                          index === 1 ? "bg-gray-400/20 text-gray-300" :
-                          index === 2 ? "bg-orange-500/20 text-orange-400" :
-                          "bg-white/10 text-muted-foreground"
-                        }`}>
-                          {index + 1}
-                        </span>
-                        <span className="text-sm font-medium text-primary-foreground">{item.sellerName}</span>
-                      </div>
-                      <span className="text-sm font-bold text-k2-orange">{item.totalSales} vendas</span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="p-5 md:p-6 text-center">
-                    <p className="text-sm text-muted-foreground">Nenhuma venda de backoffice hoje.</p>
-                  </div>
-                )}
-              </div>
-            </div>
 
-            {/* Ranking Vendedores de ativação — Vendas do dia */}
-            <div className="rounded-xl bg-white/5 border border-white/10 backdrop-blur animate-fade-in" style={{ animationDelay: "0.4s" }}>
-              <div className="p-5 md:p-6 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <Trophy className="h-5 w-5 text-emerald-500" />
-                  <h2 className="text-lg font-bold text-primary-foreground">Ranking Vendedores de Ativação — Vendas do dia</h2>
+              {/* Ranking Vendedores de Ativação */}
+              <div className="rounded-xl bg-white/5 border border-white/10 backdrop-blur animate-fade-in">
+                <div className="p-5 md:p-6 border-b border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="h-5 w-5 text-emerald-500" />
+                    <h3 className="text-sm font-bold text-primary-foreground">Ranking Vendedores de Ativação</h3>
+                  </div>
                 </div>
-              </div>
-              <div className="divide-y divide-white/5">
-                {loading ? (
-                  <div className="p-5 md:p-6">
-                    <div className="space-y-3">
-                      {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-10 bg-white/5 rounded-lg animate-pulse" />
-                      ))}
-                    </div>
-                  </div>
-                ) : (data?.rankingVendedoresAtivacaoVendasDia ?? []).length > 0 ? (
-                  (data?.rankingVendedoresAtivacaoVendasDia ?? []).map((item, index) => (
-                    <div key={item.sellerId} className="flex items-center justify-between px-5 md:px-6 py-3 hover:bg-white/5 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                          index === 0 ? "bg-yellow-500/20 text-yellow-400" :
-                          index === 1 ? "bg-gray-400/20 text-gray-300" :
-                          index === 2 ? "bg-orange-500/20 text-orange-400" :
-                          "bg-white/10 text-muted-foreground"
-                        }`}>
-                          {index + 1}
-                        </span>
-                        <span className="text-sm font-medium text-primary-foreground">{item.sellerName}</span>
+                <div className="divide-y divide-white/5">
+                  {loading ? (
+                    <div className="p-5 md:p-6">
+                      <div className="space-y-3">
+                        {[1, 2, 3].map((i) => (
+                          <div key={i} className="h-10 bg-white/5 rounded-lg animate-pulse" />
+                        ))}
                       </div>
-                      <span className="text-sm font-bold text-emerald-500">{item.totalSales} vendas</span>
                     </div>
-                  ))
-                ) : (
-                  <div className="p-5 md:p-6 text-center">
-                    <p className="text-sm text-muted-foreground">Nenhuma venda de ativação hoje.</p>
-                  </div>
-                )}
+                  ) : (data?.rankingVendedoresAtivacaoVendasPeriodo ?? []).length > 0 ? (
+                    (data?.rankingVendedoresAtivacaoVendasPeriodo ?? []).map((item, index) => (
+                      <div key={item.sellerId} className="flex items-center justify-between px-5 md:px-6 py-3 hover:bg-white/5 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                            index === 0 ? "bg-yellow-500/20 text-yellow-400" :
+                            index === 1 ? "bg-gray-400/20 text-gray-300" :
+                            index === 2 ? "bg-orange-500/20 text-orange-400" :
+                            "bg-white/10 text-muted-foreground"
+                          }`}>
+                            {index + 1}
+                          </span>
+                          <span className="text-sm font-medium text-primary-foreground">{item.sellerName}</span>
+                        </div>
+                        <span className="text-sm font-bold text-emerald-500">{item.totalSales} vendas</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-5 md:p-6 text-center">
+                      <p className="text-sm text-muted-foreground">Nenhuma venda de ativação no período.</p>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
