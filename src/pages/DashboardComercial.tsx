@@ -170,9 +170,14 @@ const DashboardComercial = () => {
                         <TrendingUp className="h-5 w-5 text-k2-cyan" />
                       </div>
                     </div>
-                    <p className="text-3xl font-bold text-card-foreground">
-                      {data?.percentualMeta ? `${data.percentualMeta.toFixed(1)}%` : "0%"}
-                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <p className="text-3xl font-bold text-card-foreground">
+                        {data?.percentualMeta ? `${data.percentualMeta.toFixed(1)}%` : "0%"}
+                      </p>
+                      <span className="text-sm font-medium text-muted-foreground">
+                        ({data?.totalVendas ?? 0} / {data?.metaMes ?? 0} vendas)
+                      </span>
+                    </div>
                     {data?.metaMes ? (
                       <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden">
                         <div
