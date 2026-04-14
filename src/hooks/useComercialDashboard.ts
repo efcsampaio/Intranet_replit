@@ -113,14 +113,14 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     console.log("[Comercial] contratos no período:", contratosNoPeriodo.length, "de", contratos.length);
 
     const vendedorMap = new Map<string, string>();
-    const funcPorId = new Map<string, IxcFuncionario>();
+    const funcionarioMap = new Map<string, IxcFuncionario>();
     for (const func of funcionarios) {
       if (func.id) {
         const idStr = String(func.id);
         const f = func as unknown as Record<string, unknown>;
         const nome = String(f.nome ?? f.razao ?? f.nome_fantasia ?? f.funcionario ?? `Vendedor #${func.id}`);
         vendedorMap.set(idStr, nome);
-        funcPorId.set(idStr, func);
+        funcionarioMap.set(idStr, func);
       }
     }
 
