@@ -158,12 +158,10 @@ const DashboardComercial = () => {
               ))}
             </div>
 
-            {/* Metric cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6">
+            {/* 1ª fileira: Meta do mês e % da meta atingida */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
               {loading ? (
                 <>
-                  <MetricSkeleton />
-                  <MetricSkeleton />
                   <MetricSkeleton />
                   <MetricSkeleton />
                 </>
@@ -193,45 +191,8 @@ const DashboardComercial = () => {
                     </p>
                   </button>
 
-                  {/* Vendas do dia (pré-contratos de hoje) */}
-                  <button
-                    onClick={() => {
-                      if ((data?.vendasDoDiaCount ?? 0) === 0) return;
-                      setShowVendasDia(true);
-                    }}
-                    className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 text-left hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in"
-                    style={{ animationDelay: "0.05s" }}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-sm font-medium text-muted-foreground">Vendas do dia</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-blue-accent/10">
-                        <ShoppingCart className="h-5 w-5 text-k2-blue-accent" />
-                      </div>
-                    </div>
-                    <p className="text-3xl font-bold text-primary-foreground">
-                      {loading ? "…" : (data?.vendasDoDiaCount ?? 0)}
-                    </p>
-                    <p className="text-sm mt-1 text-muted-foreground">
-                      Pré-contratos de hoje
-                    </p>
-                  </button>
-
-                  {/* Instalações realizadas */}
-                  <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in" style={{ animationDelay: "0.1s" }}>
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-sm font-medium text-muted-foreground">Instalações realizadas</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-cyan/10">
-                        <TrendingUp className="h-5 w-5 text-k2-cyan" />
-                      </div>
-                    </div>
-                    <p className="text-3xl font-bold text-primary-foreground">{data?.totalVendas ?? 0}</p>
-                    <p className="text-sm mt-1 text-muted-foreground">
-                      Contratos ativados de {startDate} a {endDate}
-                    </p>
-                  </div>
-
                   {/* % da meta */}
-                  <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in" style={{ animationDelay: "0.2s" }}>
+                  <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in">
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-sm font-medium text-muted-foreground">% da meta atingida</span>
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10">
@@ -253,6 +214,100 @@ const DashboardComercial = () => {
                         Defina uma meta para acompanhar o progresso.
                       </p>
                     )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 2ª fileira: Vendas do dia e Instalações do dia */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mt-4">
+              {loading ? (
+                <>
+                  <MetricSkeleton />
+                  <MetricSkeleton />
+                </>
+              ) : (
+                <>
+                  {/* Vendas do dia */}
+                  <button
+                    onClick={() => {
+                      if ((data?.vendasDoDiaCount ?? 0) === 0) return;
+                      setShowVendasDia(true);
+                    }}
+                    className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 text-left hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in"
+                  >
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-sm font-medium text-muted-foreground">Vendas do dia</span>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-blue-accent/10">
+                        <ShoppingCart className="h-5 w-5 text-k2-blue-accent" />
+                      </div>
+                    </div>
+                    <p className="text-3xl font-bold text-primary-foreground">
+                      {data?.vendasDoDiaCount ?? 0}
+                    </p>
+                    <p className="text-sm mt-1 text-muted-foreground">
+                      Pré-contratos de hoje
+                    </p>
+                  </button>
+
+                  {/* Instalações do dia */}
+                  <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-sm font-medium text-muted-foreground">Instalações do dia</span>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-cyan/10">
+                        <TrendingUp className="h-5 w-5 text-k2-cyan" />
+                      </div>
+                    </div>
+                    <p className="text-3xl font-bold text-primary-foreground">
+                      {data?.instalacoesDoDiaCount ?? 0}
+                    </p>
+                    <p className="text-sm mt-1 text-muted-foreground">
+                      Contratos ativados hoje
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 3ª fileira: Vendas no período e Instalações no período */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mt-4">
+              {loading ? (
+                <>
+                  <MetricSkeleton />
+                  <MetricSkeleton />
+                </>
+              ) : (
+                <>
+                  {/* Vendas no período */}
+                  <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-sm font-medium text-muted-foreground">Vendas no período</span>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-orange/10">
+                        <ShoppingCart className="h-5 w-5 text-k2-orange" />
+                      </div>
+                    </div>
+                    <p className="text-3xl font-bold text-primary-foreground">
+                      {data?.vendasNoPeriodoCount ?? 0}
+                    </p>
+                    <p className="text-sm mt-1 text-muted-foreground">
+                      Pré-contratos de {startDate} a {endDate}
+                    </p>
+                  </div>
+
+                  {/* Instalações no período */}
+                  <div className="rounded-xl bg-white/5 border border-white/10 p-5 md:p-6 hover:shadow-xl hover:border-k2-cyan/40 hover:bg-white/10 transition-all duration-300 backdrop-blur animate-fade-in">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-sm font-medium text-muted-foreground">Instalações no período</span>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-cyan/10">
+                        <TrendingUp className="h-5 w-5 text-k2-cyan" />
+                      </div>
+                    </div>
+                    <p className="text-3xl font-bold text-primary-foreground">
+                      {data?.totalVendas ?? 0}
+                    </p>
+                    <p className="text-sm mt-1 text-muted-foreground">
+                      Contratos ativados de {startDate} a {endDate}
+                    </p>
                   </div>
                 </>
               )}
