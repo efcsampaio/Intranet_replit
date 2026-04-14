@@ -291,7 +291,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       vendasDoDiaCount: vendasDoDia.length,
       vendasDoDia,
       rankingBackofficeVendasPeriodo,
-      rankingVendedoresAtivacaoVendasPeriodo,
+      rankingVendedoresPap,
       instalacoesDoDiaCount,
       instalacoesDoDia,
       vendasNoPeriodoCount,
