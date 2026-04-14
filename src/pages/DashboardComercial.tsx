@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, Users, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,6 +9,12 @@ import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { MetricSkeleton } from "@/components/Skeletons";
 import { toast } from "sonner";
+
+const cardClass =
+  "rounded-2xl bg-white/5 border border-white/10 px-5 py-4 md:px-6 md:py-5 shadow-[0_18px_45px_rgba(0,0,0,0.45)] backdrop-blur-md hover:bg-white/[0.07] hover:border-cyan-400/40 transition-all duration-300";
+
+const inputDateClass =
+  "rounded-lg bg-slate-900/80 border border-white/10 px-2 py-1 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-400";
 
 const DashboardComercial = () => {
   const { user } = useAuth();
@@ -71,7 +77,7 @@ const DashboardComercial = () => {
         : role ?? "";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+    <div className="min-h-screen bg-[#050916] text-slate-50">
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar
         mobileOpen={sidebarOpen}
@@ -80,58 +86,62 @@ const DashboardComercial = () => {
       />
 
       <main className="pt-16 min-h-screen">
-        <div className="p-6 space-y-8">
-          <div className="max-w-6xl mx-auto space-y-8">
-            {/* Header */}
-            <div className="animate-fade-in">
-              <h1 className="text-2xl font-bold text-foreground">Painel Comercial</h1>
-              <div className="flex items-center gap-2 mt-1">
-                <p className="text-sm text-muted-foreground">
-                  Olá, {firstName}! Confira suas metas e vendas
+        <div className="max-w-6xl mx-auto px-4 pb-12 pt-6 space-y-6">
+
+          {/* Header */}
+          <header className="mb-2 animate-fade-in">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                <h1 className="text-[22px] font-semibold tracking-tight text-slate-50">
+                  Painel Comercial
+                </h1>
+                <p className="text-sm text-slate-400 mt-1">
+                  Visão geral de metas e vendas — Olá, {firstName}!
+                  {roleLabel && (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-cyan-500/10 border border-cyan-500/30 px-2 py-0.5 text-[11px] font-medium text-cyan-300">
+                      {roleLabel}
+                    </span>
+                  )}
                 </p>
-                {roleLabel && (
-                  <span className="inline-flex items-center rounded-md bg-k2-cyan/10 px-2 py-1 text-xs font-medium text-k2-cyan border border-k2-cyan/20">
-                    {roleLabel}
-                  </span>
-                )}
+              </div>
+
+              {/* Quick links */}
+              <div className="flex gap-2">
+                {[
+                  { title: "IXC", link: "https://sistemak2.com.br/adm.php" },
+                  { title: "Fiberschool", link: "https://k2network.cademi.com.br/auth/login" },
+                ].map((atalho) => (
+                  <button
+                    key={atalho.title}
+                    onClick={() => window.open(atalho.link, "_blank", "noopener,noreferrer")}
+                    className="flex items-center gap-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/40 px-3 py-1.5 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-all duration-200"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    {atalho.title}
+                  </button>
+                ))}
               </div>
             </div>
+          </header>
 
-            {/* Error banner */}
-            {error && (
-              <div className="flex items-center gap-3 rounded-lg bg-destructive/10 border border-destructive/20 p-4 animate-fade-in">
-                <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0" />
-                <div>
-                  <p className="text-sm font-medium text-destructive">Erro ao carregar dados</p>
-                  <p className="text-xs text-destructive/80 mt-1">Verifique sua conexão ou tente novamente.</p>
-                </div>
+          {/* Error banner */}
+          {error && (
+            <div className="flex items-center gap-3 rounded-xl bg-red-500/10 border border-red-500/20 p-4 animate-fade-in">
+              <AlertCircle className="h-5 w-5 text-red-400 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-red-300">Erro ao carregar dados</p>
+                <p className="text-xs text-red-400/80 mt-1">Verifique sua conexão ou tente novamente.</p>
               </div>
-            )}
-
-            {/* Quick links */}
-            <div className="flex gap-3 flex-wrap animate-fade-in" style={{ animationDelay: "0.1s" }}>
-              {[
-                { title: "IXC", link: "https://sistemak2.com.br/adm.php" },
-                { title: "Fiberschool", link: "https://k2network.cademi.com.br/auth/login" },
-              ].map((atalho) => (
-                <button
-                  key={atalho.title}
-                  onClick={() => window.open(atalho.link, "_blank", "noopener,noreferrer")}
-                  className="flex items-center gap-2 rounded-lg bg-k2-mid hover:bg-k2-light px-4 py-2 text-sm font-medium text-primary-foreground transition-all duration-300 hover:scale-105 hover:shadow-lg"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  {atalho.title}
-                </button>
-              ))}
             </div>
+          )}
 
-            {/* 1ª fileira: Meta do mês e % da meta atingida */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+          {/* Section 1: Key Performance Metrics */}
+          <section className="space-y-4">
+            <h2 className="text-sm font-semibold text-slate-200">Key Performance Metrics</h2>
+
+            <div className="grid gap-4 md:grid-cols-2">
               {loading ? (
-                <>
-                  <MetricSkeleton />
-                  <MetricSkeleton />
-                </>
+                <><MetricSkeleton /><MetricSkeleton /></>
               ) : (
                 <>
                   {/* Meta do mês */}
@@ -144,49 +154,53 @@ const DashboardComercial = () => {
                       setGoalInputValue(String(data?.metaMes ?? ""));
                       setGoalModalOpen(true);
                     }}
-                    className="rounded-xl bg-card border border-border p-6 shadow-md text-left hover:shadow-xl hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in"
-                    style={{ animationDelay: "0.1s" }}
+                    className={cardClass + " text-left cursor-pointer animate-fade-in"}
+                    style={{ animationDelay: "0s" }}
                   >
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-sm font-medium text-muted-foreground">Meta do mês</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-blue-accent/10">
-                        <Target className="h-5 w-5 text-k2-blue-accent" />
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        Meta do mês
+                      </span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10">
+                        <Target className="h-4 w-4 text-amber-400" />
                       </div>
                     </div>
-                    <p className="text-3xl font-bold text-card-foreground">{data?.metaMes ?? 0}</p>
-                    <p className="text-sm mt-1 text-muted-foreground">
+                    <p className="text-3xl font-semibold leading-tight">{data?.metaMes ?? 0}</p>
+                    <p className="text-xs text-slate-400 mt-1">
                       {data?.canEditGoal ? "Clique para ajustar" : "Meta global do time"}
                     </p>
                   </button>
 
-                  {/* % da meta */}
+                  {/* % da meta atingida */}
                   <div
-                    className="rounded-xl bg-card border border-border p-6 shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 animate-fade-in"
-                    style={{ animationDelay: "0.2s" }}
+                    className={cardClass + " animate-fade-in"}
+                    style={{ animationDelay: "0.1s" }}
                   >
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-sm font-medium text-muted-foreground">% da meta atingida</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-cyan/10">
-                        <TrendingUp className="h-5 w-5 text-k2-cyan" />
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        % da Meta Atingida
+                      </span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                        <TrendingUp className="h-4 w-4 text-emerald-400" />
                       </div>
                     </div>
-                    <div className="flex items-baseline gap-2">
-                      <p className="text-3xl font-bold text-card-foreground">
+                    <div className="flex items-baseline gap-2 mb-2">
+                      <p className="text-3xl font-semibold leading-tight">
                         {data?.percentualMeta ? `${data.percentualMeta.toFixed(1)}%` : "0%"}
                       </p>
-                      <span className="text-sm font-medium text-muted-foreground">
+                      <span className="text-xs text-slate-400">
                         ({data?.totalVendas ?? 0} / {data?.metaMes ?? 0} vendas)
                       </span>
                     </div>
                     {data?.metaMes ? (
-                      <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-k2-cyan to-k2-teal transition-all duration-700"
+                          className="h-full rounded-full bg-emerald-400 transition-all duration-500"
                           style={{ width: `${Math.min(100, data.percentualMeta)}%` }}
                         />
                       </div>
                     ) : (
-                      <p className="text-sm mt-1 text-muted-foreground">
+                      <p className="text-xs text-slate-400 mt-1">
                         Defina uma meta para acompanhar o progresso.
                       </p>
                     )}
@@ -195,13 +209,9 @@ const DashboardComercial = () => {
               )}
             </div>
 
-            {/* 2ª fileira: Vendas do dia e Instalações do dia */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            <div className="grid gap-4 md:grid-cols-2">
               {loading ? (
-                <>
-                  <MetricSkeleton />
-                  <MetricSkeleton />
-                </>
+                <><MetricSkeleton /><MetricSkeleton /></>
               ) : (
                 <>
                   {/* Vendas do dia */}
@@ -210,234 +220,252 @@ const DashboardComercial = () => {
                       if ((data?.vendasDoDiaCount ?? 0) === 0) return;
                       setShowVendasDia(true);
                     }}
-                    className="rounded-xl bg-card border border-border p-6 shadow-md text-left hover:shadow-xl hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in"
-                    style={{ animationDelay: "0.3s" }}
+                    className={cardClass + " text-left cursor-pointer animate-fade-in"}
+                    style={{ animationDelay: "0.2s" }}
                   >
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-sm font-medium text-muted-foreground">Vendas do dia</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-orange/10">
-                        <ShoppingCart className="h-5 w-5 text-k2-orange" />
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        Vendas do dia
+                      </span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
+                        <ShoppingCart className="h-4 w-4 text-orange-400" />
                       </div>
                     </div>
-                    <p className="text-3xl font-bold text-card-foreground">
-                      {data?.vendasDoDiaCount ?? 0}
-                    </p>
-                    <p className="text-sm mt-1 text-muted-foreground">
-                      Pré-contratos de hoje
-                    </p>
+                    <p className="text-3xl font-semibold leading-tight">{data?.vendasDoDiaCount ?? 0}</p>
+                    <p className="text-xs text-slate-400 mt-1">Pré-contratos de hoje</p>
                   </button>
 
                   {/* Instalações do dia */}
                   <div
-                    className="rounded-xl bg-card border border-border p-6 shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 animate-fade-in"
-                    style={{ animationDelay: "0.4s" }}
+                    className={cardClass + " animate-fade-in"}
+                    style={{ animationDelay: "0.3s" }}
                   >
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-sm font-medium text-muted-foreground">Instalações do dia</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-teal/10">
-                        <CheckCircle className="h-5 w-5 text-k2-teal" />
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        Instalações do dia
+                      </span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
+                        <CheckCircle className="h-4 w-4 text-teal-400" />
                       </div>
                     </div>
-                    <p className="text-3xl font-bold text-card-foreground">
-                      {data?.instalacoesDoDiaCount ?? 0}
-                    </p>
-                    <p className="text-sm mt-1 text-muted-foreground">
-                      Contratos ativados hoje
-                    </p>
+                    <p className="text-3xl font-semibold leading-tight">{data?.instalacoesDoDiaCount ?? 0}</p>
+                    <p className="text-xs text-slate-400 mt-1">Contratos ativados hoje</p>
                   </div>
                 </>
               )}
             </div>
+          </section>
 
-            {/* Filtro de período geral */}
-            <div className="flex flex-wrap items-center gap-3 p-4 rounded-lg bg-card border border-border animate-fade-in" style={{ animationDelay: "0.5s" }}>
-              <h2 className="text-xl font-bold text-foreground mr-auto">Desempenho no período</h2>
-              <span className="text-sm font-medium text-card-foreground">Período:</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="rounded-lg bg-background border border-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50 transition-shadow"
-              />
-              <span className="text-sm text-muted-foreground">até</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="rounded-lg bg-background border border-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50 transition-shadow"
-              />
-              <button
-                onClick={() => {
-                  setStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
-                  setEndDate(format(today, "yyyy-MM-dd"));
-                }}
-                className="rounded-lg bg-k2-mid hover:bg-k2-light px-4 py-2 text-sm font-medium text-primary-foreground transition-colors"
-              >
-                Mês atual
-              </button>
+          {/* Section 2: Período Analytics */}
+          <section className="space-y-4 mt-7">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <h2 className="text-sm font-semibold text-slate-200">Período Analytics</h2>
+
+              <div className="flex items-center gap-2 text-xs flex-wrap">
+                <span className="text-slate-400">Período:</span>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className={inputDateClass}
+                />
+                <span className="text-slate-400">até</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className={inputDateClass}
+                />
+                <button
+                  onClick={() => {
+                    setStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
+                    setEndDate(format(today, "yyyy-MM-dd"));
+                  }}
+                  className="rounded-full bg-cyan-500/10 border border-cyan-500/40 px-3 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-colors"
+                >
+                  Mês atual
+                </button>
+              </div>
             </div>
 
-            {/* 3ª fileira: Vendas no período e Instalações no período */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            <div className="grid gap-4 md:grid-cols-2">
               {loading ? (
-                <>
-                  <MetricSkeleton />
-                  <MetricSkeleton />
-                </>
+                <><MetricSkeleton /><MetricSkeleton /></>
               ) : (
                 <>
-                  <div
-                    className="rounded-xl bg-card border border-border p-6 shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 animate-fade-in"
-                    style={{ animationDelay: "0.5s" }}
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-sm font-medium text-muted-foreground">Vendas no período</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-orange/10">
-                        <ShoppingCart className="h-5 w-5 text-k2-orange" />
+                  {/* Vendas no período */}
+                  <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.4s" }}>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        Vendas no período
+                      </span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
+                        <ShoppingCart className="h-4 w-4 text-orange-400" />
                       </div>
                     </div>
-                    <p className="text-3xl font-bold text-card-foreground">
-                      {data?.vendasNoPeriodoCount ?? 0}
-                    </p>
-                    <p className="text-sm mt-1 text-muted-foreground">
+                    <p className="text-3xl font-semibold leading-tight">{data?.vendasNoPeriodoCount ?? 0}</p>
+                    <p className="text-xs text-slate-400 mt-1">
                       Pré-contratos de {startDate} a {endDate}
                     </p>
                   </div>
-                  <div
-                    className="rounded-xl bg-card border border-border p-6 shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 animate-fade-in"
-                    style={{ animationDelay: "0.6s" }}
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-sm font-medium text-muted-foreground">Instalações no período</span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-k2-teal/10">
-                        <CheckCircle className="h-5 w-5 text-k2-teal" />
+
+                  {/* Instalações no período */}
+                  <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.5s" }}>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        Instalações no período
+                      </span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
+                        <CheckCircle className="h-4 w-4 text-teal-400" />
                       </div>
                     </div>
-                    <p className="text-3xl font-bold text-card-foreground">
-                      {data?.totalVendas ?? 0}
-                    </p>
-                    <p className="text-sm mt-1 text-muted-foreground">
+                    <p className="text-3xl font-semibold leading-tight">{data?.totalVendas ?? 0}</p>
+                    <p className="text-xs text-slate-400 mt-1">
                       Contratos ativados de {startDate} a {endDate}
                     </p>
                   </div>
                 </>
               )}
             </div>
+          </section>
 
-            {/* Filtro de período dos rankings */}
-            <div className="flex flex-wrap items-center gap-3 p-4 rounded-lg bg-card border border-border animate-fade-in" style={{ animationDelay: "0.7s" }}>
-              <h2 className="text-xl font-bold text-foreground mr-auto">Rankings de vendas no período</h2>
-              <span className="text-sm font-medium text-card-foreground">Período:</span>
-              <input
-                type="date"
-                value={rankingStartDate}
-                onChange={(e) => setRankingStartDate(e.target.value)}
-                className="rounded-lg bg-background border border-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50 transition-shadow"
-              />
-              <span className="text-sm text-muted-foreground">até</span>
-              <input
-                type="date"
-                value={rankingEndDate}
-                onChange={(e) => setRankingEndDate(e.target.value)}
-                className="rounded-lg bg-background border border-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-k2-cyan/50 transition-shadow"
-              />
-              <button
-                onClick={() => {
-                  setRankingStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
-                  setRankingEndDate(format(today, "yyyy-MM-dd"));
-                }}
-                className="rounded-lg bg-k2-mid hover:bg-k2-light px-4 py-2 text-sm font-medium text-primary-foreground transition-colors"
-              >
-                Mês atual
-              </button>
+          {/* Section 3: Rankings */}
+          <section className="mt-8">
+            <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
+              <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-[0.16em]">
+                Rankings de vendas no período
+              </h2>
+
+              <div className="flex items-center gap-2 text-xs flex-wrap">
+                <span className="text-slate-400">Período:</span>
+                <input
+                  type="date"
+                  value={rankingStartDate}
+                  onChange={(e) => setRankingStartDate(e.target.value)}
+                  className={inputDateClass}
+                />
+                <span className="text-slate-400">até</span>
+                <input
+                  type="date"
+                  value={rankingEndDate}
+                  onChange={(e) => setRankingEndDate(e.target.value)}
+                  className={inputDateClass}
+                />
+                <button
+                  onClick={() => {
+                    setRankingStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
+                    setRankingEndDate(format(today, "yyyy-MM-dd"));
+                  }}
+                  className="rounded-full bg-cyan-500/10 border border-cyan-500/40 px-3 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-colors"
+                >
+                  Mês atual
+                </button>
+              </div>
             </div>
 
-            {/* Rankings lado a lado */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-              {/* Ranking Backoffice */}
-              <div className="rounded-xl bg-card border border-border p-6 shadow-md animate-fade-in" style={{ animationDelay: "0.8s" }}>
-                <div className="flex items-center gap-2 mb-4">
-                  <Trophy className="h-5 w-5 text-k2-orange" />
-                  <h3 className="text-lg font-bold text-card-foreground">Ranking Backoffice</h3>
-                </div>
-                <div className="space-y-3">
+            <div className={cardClass + " mt-2"}>
+              <div className="grid gap-6 md:grid-cols-2">
+                {/* Ranking Backoffice */}
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-500/15">
+                      <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                    </span>
+                    <h3 className="text-sm font-semibold text-slate-200">Ranking Backoffice</h3>
+                  </div>
+
                   {loading ? (
-                    <>
+                    <div className="space-y-1.5">
                       {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-12 bg-muted/30 rounded-lg animate-pulse" />
+                        <div key={i} className="h-10 bg-slate-800/50 rounded-xl animate-pulse" />
                       ))}
-                    </>
+                    </div>
                   ) : (data?.rankingBackofficeVendasPeriodo ?? []).length > 0 ? (
-                    (data?.rankingBackofficeVendasPeriodo ?? []).map((item, index) => (
-                      <div key={item.sellerId} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-                        <div className={`flex h-8 w-8 items-center justify-center rounded-full font-bold text-sm ${
-                          index === 0 ? "bg-k2-orange/20 text-k2-orange" :
-                          index === 1 ? "bg-k2-cyan/20 text-k2-cyan" :
-                          index === 2 ? "bg-k2-teal/20 text-k2-teal" :
-                          "bg-muted text-muted-foreground"
-                        }`}>
-                          {index + 1}
-                        </div>
-                        <span className="flex-1 text-sm font-medium text-card-foreground">{item.sellerName}</span>
-                        <span className="text-sm font-bold text-k2-cyan">{item.totalSales} vendas</span>
-                      </div>
-                    ))
+                    <ul className="space-y-1.5">
+                      {(data?.rankingBackofficeVendasPeriodo ?? []).slice(0, 7).map((item, index) => (
+                        <li
+                          key={item.sellerId}
+                          className="flex items-center justify-between rounded-xl px-3 py-2 bg-slate-900/60 border border-white/5 hover:bg-slate-800/60 transition-colors"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+                              index === 0 ? "bg-amber-500/20 text-amber-400" :
+                              index === 1 ? "bg-cyan-500/20 text-cyan-400" :
+                              index === 2 ? "bg-teal-500/20 text-teal-400" :
+                              "bg-slate-800 text-slate-400"
+                            }`}>
+                              {index + 1}
+                            </span>
+                            <span className="text-sm font-medium text-slate-100">{item.sellerName}</span>
+                          </div>
+                          <span className="text-xs font-semibold text-emerald-300">
+                            {item.totalSales} venda{item.totalSales !== 1 ? "s" : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
-                    <div className="py-6 text-center">
-                      <p className="text-sm text-muted-foreground">Nenhuma venda de backoffice no período.</p>
-                    </div>
+                    <p className="text-xs text-slate-500 py-4 text-center">Nenhuma venda de backoffice no período.</p>
                   )}
                 </div>
-              </div>
 
-              {/* Ranking Vendedores de Ativação */}
-              <div className="rounded-xl bg-card border border-border p-6 shadow-md animate-fade-in" style={{ animationDelay: "0.9s" }}>
-                <div className="flex items-center gap-2 mb-4">
-                  <Trophy className="h-5 w-5 text-k2-cyan" />
-                  <h3 className="text-lg font-bold text-card-foreground">Ranking Vendedores de Ativação</h3>
-                </div>
-                <div className="space-y-3">
+                {/* Ranking Vendedores de Ativação */}
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/15">
+                      <Trophy className="h-3.5 w-3.5 text-cyan-400" />
+                    </span>
+                    <h3 className="text-sm font-semibold text-slate-200">Ranking Vendedores de Ativação</h3>
+                  </div>
+
                   {loading ? (
-                    <>
+                    <div className="space-y-1.5">
                       {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-12 bg-muted/30 rounded-lg animate-pulse" />
+                        <div key={i} className="h-10 bg-slate-800/50 rounded-xl animate-pulse" />
                       ))}
-                    </>
-                  ) : (data?.rankingVendedoresAtivacaoVendasPeriodo ?? []).length > 0 ? (
-                    (data?.rankingVendedoresAtivacaoVendasPeriodo ?? []).map((item, index) => (
-                      <div key={item.sellerId} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-                        <div className={`flex h-8 w-8 items-center justify-center rounded-full font-bold text-sm ${
-                          index === 0 ? "bg-k2-orange/20 text-k2-orange" :
-                          index === 1 ? "bg-k2-cyan/20 text-k2-cyan" :
-                          index === 2 ? "bg-k2-teal/20 text-k2-teal" :
-                          "bg-muted text-muted-foreground"
-                        }`}>
-                          {index + 1}
-                        </div>
-                        <span className="flex-1 text-sm font-medium text-card-foreground">{item.sellerName}</span>
-                        <span className="text-sm font-bold text-k2-cyan">{item.totalSales} vendas</span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="py-6 text-center">
-                      <p className="text-sm text-muted-foreground">Nenhuma venda de ativação no período.</p>
                     </div>
+                  ) : (data?.rankingVendedoresAtivacaoVendasPeriodo ?? []).length > 0 ? (
+                    <ul className="space-y-1.5">
+                      {(data?.rankingVendedoresAtivacaoVendasPeriodo ?? []).slice(0, 7).map((item, index) => (
+                        <li
+                          key={item.sellerId}
+                          className="flex items-center justify-between rounded-xl px-3 py-2 bg-slate-900/60 border border-white/5 hover:bg-slate-800/60 transition-colors"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+                              index === 0 ? "bg-amber-500/20 text-amber-400" :
+                              index === 1 ? "bg-cyan-500/20 text-cyan-400" :
+                              index === 2 ? "bg-teal-500/20 text-teal-400" :
+                              "bg-slate-800 text-slate-400"
+                            }`}>
+                              {index + 1}
+                            </span>
+                            <span className="text-sm font-medium text-slate-100">{item.sellerName}</span>
+                          </div>
+                          <span className="text-xs font-semibold text-emerald-300">
+                            {item.totalSales} venda{item.totalSales !== 1 ? "s" : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-slate-500 py-4 text-center">Nenhuma venda de ativação no período.</p>
                   )}
                 </div>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </main>
 
       {/* Goal modal */}
       {goalModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl bg-card border border-border p-6 shadow-2xl animate-fade-in">
-            <h3 className="text-lg font-bold text-card-foreground mb-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-white/10 p-6 shadow-2xl animate-fade-in">
+            <h3 className="text-lg font-semibold text-slate-100 mb-2">
               Meta de vendas — {format(new Date(endDate + "T12:00:00"), "MMMM yyyy", { locale: ptBR })}
             </h3>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-slate-400 mb-4">
               Defina a quantidade de contratos a ativar neste mês.
             </p>
             <input
@@ -446,20 +474,20 @@ const DashboardComercial = () => {
               value={goalInputValue}
               onChange={(e) => setGoalInputValue(e.target.value)}
               placeholder="Ex: 200"
-              className="w-full rounded-lg bg-background border border-input px-3 py-2 text-sm text-foreground mb-4 focus:outline-none focus:ring-2 focus:ring-k2-cyan/50 transition-shadow"
+              className="w-full rounded-lg bg-slate-800 border border-white/10 px-3 py-2 text-sm text-slate-100 mb-4 focus:outline-none focus:ring-1 focus:ring-cyan-400 transition-shadow"
               autoFocus
             />
-            <div className="flex gap-3 justify-end mt-6">
+            <div className="flex gap-3 justify-end mt-4">
               <button
                 onClick={() => setGoalModalOpen(false)}
-                className="px-4 py-2 text-sm rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors"
+                className="px-4 py-2 text-sm rounded-lg border border-white/10 text-slate-400 hover:bg-white/5 transition-colors"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleSaveGoal}
                 disabled={upsertGoal.isPending}
-                className="px-4 py-2 text-sm rounded-lg bg-k2-cyan hover:bg-k2-cyan/90 text-primary-foreground font-medium transition-colors disabled:opacity-50"
+                className="px-4 py-2 text-sm rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-900 font-medium transition-colors disabled:opacity-50"
               >
                 {upsertGoal.isPending ? "Salvando..." : "Salvar meta"}
               </button>
@@ -470,38 +498,38 @@ const DashboardComercial = () => {
 
       {/* Vendas do dia modal */}
       {showVendasDia && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-xl bg-card border border-border p-6 shadow-2xl max-h-[80vh] overflow-y-auto animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-white/10 p-6 shadow-2xl max-h-[80vh] overflow-y-auto animate-fade-in">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-lg font-bold text-card-foreground">
+                <h3 className="text-lg font-semibold text-slate-100">
                   Vendas do dia — pré-contratos de hoje
                 </h3>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-slate-400 mt-1">
                   {data?.vendasDoDiaCount ?? 0} pré-contrato(s) hoje
                 </p>
               </div>
               <button
                 onClick={() => setShowVendasDia(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-card-foreground hover:bg-muted transition-colors"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {(data?.vendasDoDia ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground py-4 text-center">Nenhum pré-contrato cadastrado hoje.</p>
+              <p className="text-xs text-slate-500 py-4 text-center">Nenhum pré-contrato cadastrado hoje.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {(data?.vendasDoDia ?? []).map((c) => (
-                  <div key={c.id} className="rounded-lg bg-muted/30 border border-border p-3 hover:bg-muted/50 transition-colors">
-                    <p className="text-sm font-medium text-card-foreground">
+                  <div key={c.id} className="rounded-xl bg-slate-800/60 border border-white/5 p-3 hover:bg-slate-800 transition-colors">
+                    <p className="text-sm font-medium text-slate-100">
                       Contrato #{c.id} — {c.contrato || "Sem plano"}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <p className="text-xs text-slate-400 mt-0.5">
                       Cliente #{c.id_cliente} • Vendedor #{c.id_vendedor || c.id_vendedor_ativ || "—"}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <p className="text-xs text-slate-400 mt-0.5">
                       Data base: {c.data?.substring(0, 10) || "—"}
                     </p>
                   </div>
