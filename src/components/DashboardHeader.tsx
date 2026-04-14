@@ -56,46 +56,49 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-40 flex h-16 items-center justify-between bg-k2-header px-4 md:px-6">
+    <header className="fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between bg-[#040c20] border-b border-white/5 px-4 md:px-6">
       {/* Left */}
       <div className="flex items-center gap-3">
         <button
           onClick={onMenuToggle}
-          className="md:hidden rounded-lg p-2 text-primary-foreground/70 hover:bg-k2-mid transition-colors active:scale-95"
+          className="md:hidden rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/5 transition-colors active:scale-95"
           aria-label="Menu"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <LogoK2 variant="light" className="h-8 md:h-10 w-auto" />
+        <div className="flex items-center gap-2">
+          <LogoK2 variant="light" className="h-7 md:h-8 w-auto" />
+          <span className="hidden md:inline text-sm font-semibold text-white tracking-wide">NETWORK</span>
+        </div>
       </div>
 
       {/* Center - Search */}
       <div className="hidden md:flex flex-1 max-w-md mx-8" ref={searchRef}>
         <div className="relative w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary-foreground/40" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
           <input
             type="text"
             placeholder="Buscar..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => setSearchFocused(true)}
-            className="w-full rounded-lg bg-k2-mid pl-10 pr-4 py-2 text-sm text-primary-foreground placeholder:text-primary-foreground/40 focus:outline-none focus:ring-1 focus:ring-k2-cyan/50 transition-shadow"
+            className="w-full rounded-lg bg-[#0a1832] border border-white/10 pl-9 pr-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-400 transition-shadow"
             aria-label="Buscar"
           />
           {/* Search results dropdown */}
           {searchFocused && filteredItems.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-1 rounded-lg bg-card border border-border shadow-xl overflow-hidden z-50 animate-fade-in">
+            <div className="absolute top-full left-0 right-0 mt-1 rounded-xl bg-[#0a1832] border border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)] overflow-hidden z-50 animate-fade-in">
               {filteredItems.map((item) => (
                 <button
                   key={item.label}
-                  className="flex w-full items-center justify-between px-4 py-2.5 text-sm text-card-foreground hover:bg-muted transition-colors"
+                  className="flex w-full items-center justify-between px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5 transition-colors"
                   onClick={() => {
                     setSearchQuery("");
                     setSearchFocused(false);
                   }}
                 >
                   <span>{item.label}</span>
-                  <span className="text-xs text-muted-foreground">{item.category}</span>
+                  <span className="text-[10px] text-slate-500">{item.category}</span>
                 </button>
               ))}
             </div>
@@ -104,14 +107,14 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
       </div>
 
       {/* Right */}
-      <div className="flex items-center gap-2 md:gap-4">
+      <div className="flex items-center gap-3 md:gap-4">
         {/* Notifications */}
         <button
-          className="relative rounded-lg p-2 text-primary-foreground/70 hover:bg-k2-mid transition-colors active:scale-95"
+          className="relative rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/5 transition-colors active:scale-95"
           aria-label="Notificações"
         >
           <Bell className="h-5 w-5" />
-          <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground animate-pulse">
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white">
             3
           </span>
         </button>
@@ -120,36 +123,36 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setDropdownOpen(!dropdownOpen)}
-            className="flex items-center gap-2 md:gap-3 rounded-lg px-2 md:px-3 py-1.5 hover:bg-k2-mid transition-colors active:scale-95"
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-slate-400 hover:text-white hover:bg-white/5 transition-colors active:scale-95"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-k2-cyan text-xs font-bold text-accent-foreground">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-600 text-xs font-bold text-white">
               {user?.initials || "JS"}
             </div>
-            <span className="hidden md:block text-sm font-medium text-primary-foreground">
+            <span className="hidden md:block text-sm font-medium text-slate-200">
               {user?.name || "João Silva"}
             </span>
             <ChevronDown
-              className={`hidden md:block h-4 w-4 text-primary-foreground/50 transition-transform duration-200 ${
+              className={`hidden md:block h-4 w-4 text-slate-500 transition-transform duration-200 ${
                 dropdownOpen ? "rotate-180" : ""
               }`}
             />
           </button>
 
           {dropdownOpen && (
-            <div className="absolute right-0 top-full mt-2 w-56 rounded-lg bg-card border border-border shadow-xl overflow-hidden z-50 animate-fade-in">
-              <div className="px-4 py-3 border-b border-border">
-                <p className="text-sm font-medium text-card-foreground">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.email}</p>
+            <div className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-[#0a1832] border border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)] overflow-hidden z-50 animate-fade-in">
+              <div className="px-4 py-3 border-b border-white/5">
+                <p className="text-sm font-medium text-slate-100">{user?.name}</p>
+                <p className="text-xs text-slate-500">{user?.email}</p>
                 {user?.role && (
-                  <p className="text-xs text-k2-cyan mt-1 capitalize">Perfil: {user.role}</p>
+                  <p className="text-xs text-cyan-400 mt-1 capitalize">Perfil: {user.role}</p>
                 )}
               </div>
               <div className="py-1">
-                <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-card-foreground hover:bg-muted transition-colors">
+                <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors">
                   <User className="h-4 w-4" />
                   Meu Perfil
                 </button>
-                <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-card-foreground hover:bg-muted transition-colors">
+                <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors">
                   <Settings className="h-4 w-4" />
                   Configurações
                 </button>
@@ -159,17 +162,17 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
                       setDropdownOpen(false);
                       navigate("/admin/announcements");
                     }}
-                    className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-card-foreground hover:bg-muted transition-colors"
+                    className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors"
                   >
-                    <Megaphone className="h-4 w-4 text-k2-cyan" />
+                    <Megaphone className="h-4 w-4 text-cyan-400" />
                     Gerenciar Comunicados
                   </button>
                 )}
               </div>
-              <div className="border-t border-border py-1">
+              <div className="border-t border-white/5 py-1">
                 <button
                   onClick={handleLogout}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-destructive hover:bg-destructive/10 transition-colors"
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
                 >
                   <LogOut className="h-4 w-4" />
                   Sair

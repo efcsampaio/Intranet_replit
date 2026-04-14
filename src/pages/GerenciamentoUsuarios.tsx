@@ -104,7 +104,7 @@ const GerenciamentoUsuarios = () => {
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
 
-      <main className="flex-1 pt-20 px-4 md:px-8 pb-8 max-w-7xl mx-auto w-full">
+      <main className="flex-1 md:ml-16 pt-14 px-4 md:px-8 pb-8 max-w-7xl mx-auto w-full">
         {/* Header */}
         <header className="mb-6">
           <div className="flex items-center justify-between gap-4">

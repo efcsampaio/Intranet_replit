@@ -85,7 +85,7 @@ const DashboardComercial = () => {
         onNavigate={(url) => window.open(url, "_blank", "noopener,noreferrer")}
       />
 
-      <main className="pt-16 min-h-screen">
+      <main className="md:ml-16 pt-14 min-h-screen">
         <div className="max-w-6xl mx-auto px-4 pb-12 pt-6 space-y-6">
 
           {/* Header */}
