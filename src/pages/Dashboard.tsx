@@ -156,7 +156,7 @@ const Dashboard = () => {
       />
       <AnnouncementTicker announcement={activeAnnouncement ?? null} />
 
-      <main className={`md:ml-2 ${activeAnnouncement?.active ? "pt-[calc(4rem+2.5rem)]" : "pt-16"} min-h-screen`}>
+      <main className={`md:ml-16 ${activeAnnouncement?.active ? "pt-[calc(3.5rem+2.5rem)]" : "pt-14"} min-h-screen`}>
         <div className="p-4 md:p-6">
           <div className="max-w-6xl mx-auto space-y-6 md:space-y-8">
             {/* Welcome */}

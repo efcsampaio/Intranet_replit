@@ -87,7 +87,7 @@ const AdminAnnouncements = () => {
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
 
-      <main className="md:ml-20 pt-16 min-h-screen">
+      <main className="md:ml-16 pt-14 min-h-screen">
         <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-6">
           {/* Title */}
           <header className="mb-6 animate-fade-in">
