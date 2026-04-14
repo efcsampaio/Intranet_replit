@@ -133,6 +133,25 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
     console.log("[Comercial] vendasDoDia (pré-contrato hoje):", vendasDoDia.length);
     console.log("[Comercial] hojeStr para vendasDoDia:", hojeStr);
 
+    // Instalações do dia: contratos ativados hoje
+    const instalacoesDoDia = contratos.filter((c) => {
+      const dataAtiv = c.data_ativacao?.substring(0, 10);
+      if (!dataAtiv) return false;
+      return dataAtiv === hojeStr;
+    });
+    const instalacoesDoDiaCount = instalacoesDoDia.length;
+    console.log("[Comercial] instalacoesDoDia:", instalacoesDoDiaCount);
+
+    // Vendas no período: pré-contratos dentro de startDate/endDate
+    const vendasNoPeriodo = preContratos.filter((c) => {
+      if (c.status !== "P") return false;
+      const dataCad = c.data_cadastro_sistema?.substring(0, 10);
+      if (!dataCad) return false;
+      return dataCad >= startDate && dataCad <= endDate;
+    });
+    const vendasNoPeriodoCount = vendasNoPeriodo.length;
+    console.log("[Comercial] vendasNoPeriodo:", vendasNoPeriodoCount, "de", startDate, "a", endDate);
+
     // Helper: montar ranking por campo
     const funcPorId = (id: string) => vendedorMap.get(id) ?? `#${id}`;
 
@@ -220,6 +239,10 @@ export function useComercialDashboard({ startDate, endDate, currentUserId, role 
       vendasDoDia,
       rankingBackofficeVendasDia,
       rankingVendedoresAtivacaoVendasDia,
+      instalacoesDoDiaCount,
+      instalacoesDoDia,
+      vendasNoPeriodoCount,
+      vendasNoPeriodo,
     };
   }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate]);
 
