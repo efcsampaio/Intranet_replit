@@ -212,7 +212,24 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     console.log("[Comercial] vendasRankingPeriodo:", vendasRankingPeriodo.length, "de", rankingStartDate, "a", rankingEndDate);
 
     const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
-    const rankingVendedoresAtivacaoVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
+
+    // Ranking Vendedores PAP: por id_vendedor_ativ, excluindo ID 1 (vendedor padrão / canais digitais)
+    const rankingVendedoresPap = (() => {
+      const contagem = new Map<string, number>();
+      for (const c of vendasRankingPeriodo) {
+        const raw = c.id_vendedor_ativ;
+        const id = raw ? String(raw) : "";
+        if (!id || id === "0" || id === "1") continue;
+        contagem.set(id, (contagem.get(id) ?? 0) + 1);
+      }
+      return Array.from(contagem.entries())
+        .map(([id, total]) => ({
+          sellerId: id,
+          sellerName: vendedorMap.get(id) ?? `Vendedor #${id}`,
+          totalSales: total,
+        }))
+        .sort((a, b) => b.totalSales - a.totalSales);
+    })();
 
     // Visibility rules
     const isSupervisor = role === "admin";
