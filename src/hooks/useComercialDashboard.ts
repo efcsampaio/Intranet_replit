@@ -22,6 +22,9 @@ export interface IxcContrato {
 export interface IxcFuncionario {
   id: string;
   nome: string;
+  razao?: string;
+  nome_fantasia?: string;
+  funcionario?: string;
 }
 
 interface ComercialDashboardFilters {
@@ -110,11 +113,14 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     console.log("[Comercial] contratos no período:", contratosNoPeriodo.length, "de", contratos.length);
 
     const vendedorMap = new Map<string, string>();
+    const funcionarioMap = new Map<string, IxcFuncionario>();
     for (const func of funcionarios) {
       if (func.id) {
+        const idStr = String(func.id);
         const f = func as unknown as Record<string, unknown>;
         const nome = String(f.nome ?? f.razao ?? f.nome_fantasia ?? f.funcionario ?? `Vendedor #${func.id}`);
-        vendedorMap.set(String(func.id), nome);
+        vendedorMap.set(idStr, nome);
+        funcionarioMap.set(idStr, func);
       }
     }
 
@@ -222,12 +228,29 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
         if (!id || id === "0" || id === "1") continue;
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
+
+      // Debug: IDs do ranking PAP vs funcionarioMap
+      const papIds = Array.from(contagem.keys());
+      const papIdsEncontrados = papIds.filter(id => funcionarioMap.has(id));
+      const papIdsNaoEncontrados = papIds.filter(id => !funcionarioMap.has(id));
+      console.log("[Comercial PAP] IDs no ranking:", papIds.length, "| encontrados no map:", papIdsEncontrados.length, "| NÃO encontrados:", papIdsNaoEncontrados);
+      if (papIdsNaoEncontrados.length > 0) {
+        console.log("[Comercial PAP] IDs sem nome:", papIdsNaoEncontrados);
+      }
+
       return Array.from(contagem.entries())
-        .map(([id, total]) => ({
-          sellerId: id,
-          sellerName: vendedorMap.get(id) ?? `Vendedor #${id}`,
-          totalSales: total,
-        }))
+        .map(([id, total]) => {
+          const func = funcionarioMap.get(id);
+          const f = func as unknown as Record<string, unknown> | undefined;
+          const nome = f
+            ? String(f.nome ?? f.razao ?? f.nome_fantasia ?? f.funcionario ?? `Vendedor #${id}`)
+            : `Vendedor #${id}`;
+          return {
+            sellerId: id,
+            sellerName: nome,
+            totalSales: total,
+          };
+        })
         .sort((a, b) => b.totalSales - a.totalSales);
     })();
 
