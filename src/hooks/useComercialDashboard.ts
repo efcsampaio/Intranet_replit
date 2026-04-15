@@ -269,7 +269,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       return Array.from(contagem.entries())
         .map(([id, total]) => {
           const vendedor = vendedorIxcMap.get(id);
-          const nome = vendedor?.vendedor || `Vendedor #${id}`;
+          const nome = vendedor?.nome || vendedor?.vendedor || `Vendedor #${id}`;
           return {
             sellerId: id,
             sellerName: nome,
