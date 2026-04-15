@@ -27,6 +27,12 @@ export interface IxcFuncionario {
   funcionario?: string;
 }
 
+export interface IxcVendedor {
+  id: string | number;
+  vendedor: string;
+  status?: string;
+}
+
 interface ComercialDashboardFilters {
   startDate: string;
   endDate: string;
