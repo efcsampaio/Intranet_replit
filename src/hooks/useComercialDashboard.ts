@@ -27,6 +27,12 @@ export interface IxcFuncionario {
   funcionario?: string;
 }
 
+export interface IxcVendedor {
+  id: string | number;
+  vendedor: string;
+  status?: string;
+}
+
 interface ComercialDashboardFilters {
   startDate: string;
   endDate: string;
@@ -93,6 +99,21 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     staleTime: 5 * 60 * 1000,
   });
 
+  const vendedoresQuery = useQuery({
+    queryKey: ["ixc_vendedores_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.vendedores({ rp: 1000 });
+        console.log("[Comercial] Vendedores IXC recebidos:", registros?.length, "| amostra:", JSON.stringify(registros?.[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar vendedores:", err);
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
@@ -101,7 +122,15 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
   const data = useMemo(() => {
     const contratos = (contratosQuery.data ?? []) as unknown as IxcContrato[];
     const funcionarios = (funcionariosQuery.data ?? []) as unknown as IxcFuncionario[];
+    const vendedoresIxc = (vendedoresQuery.data ?? []) as unknown as IxcVendedor[];
     const goals = salesGoalsQuery.data ?? [];
+
+    // Mapa de vendedores IXC (tabela /vendedor) para o ranking PAP
+    const vendedorIxcMap = new Map<string, IxcVendedor>();
+    for (const v of vendedoresIxc) {
+      if (v && v.id) vendedorIxcMap.set(String(v.id), v);
+    }
+    console.log("[Comercial] vendedorIxcMap (tabela Vendedor) tamanho:", vendedorIxcMap.size, "| amostra:", Array.from(vendedorIxcMap.entries()).slice(0, 5).map(([k, v]) => ({ id: k, vendedor: v.vendedor })));
 
     // Filtrar por período no cliente (IXC não aceita grid_param em /cliente_contrato)
     const contratosNoPeriodo = contratos.filter((c) => {
@@ -226,7 +255,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
 
     const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
 
-    // Ranking Vendedores PAP: por id_vendedor_ativ, excluindo ID 1 (vendedor padrão / canais digitais)
+    // Ranking Vendedores PAP: por id_vendedor_ativ, usando tabela Vendedor do IXC
     const rankingVendedoresPap = (() => {
       const contagem = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
@@ -236,34 +265,10 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
-      // Debug: IDs do ranking PAP vs funcionarioMap
-      const papIds = Array.from(contagem.keys());
-      const papIdsEncontrados = papIds.filter(id => funcionarioMap.has(id));
-      const papIdsNaoEncontrados = papIds.filter(id => !funcionarioMap.has(id));
-      console.log("[Comercial PAP] IDs no ranking:", papIds.length, "| encontrados no map:", papIdsEncontrados.length, "| NÃO encontrados:", papIdsNaoEncontrados);
-      if (papIdsNaoEncontrados.length > 0) {
-        console.log("[Comercial PAP] IDs sem nome:", papIdsNaoEncontrados);
-      }
-
       return Array.from(contagem.entries())
         .map(([id, total]) => {
-          const func = funcionarioMap.get(id);
-          const f = func as unknown as Record<string, unknown> | undefined;
-
-          // Debug: logar TODOS os campos do funcionário para identificar o campo correto
-          if (f) {
-            console.log(`[Comercial PAP Debug] Func ID ${id} - TODOS os campos:`, JSON.stringify(f));
-          } else {
-            console.warn(`[Comercial PAP Debug] Func ID ${id} - NÃO encontrado no map`);
-          }
-
-          // O campo principal do IXC é "funcionario", não "nome"
-          const nome = f
-            ? String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${id}`)
-            : `Vendedor #${id}`;
-          
-          console.log(`[Comercial PAP Debug] ID ${id} => nome resolvido: "${nome}"`);
-          
+          const vendedor = vendedorIxcMap.get(id);
+          const nome = vendedor?.vendedor || `Vendedor #${id}`;
           return {
             sellerId: id,
             sellerName: nome,
@@ -339,11 +344,11 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       vendasNoPeriodoCount,
       vendasNoPeriodo,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || salesGoalsQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || salesGoalsQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error,
   };
 }
