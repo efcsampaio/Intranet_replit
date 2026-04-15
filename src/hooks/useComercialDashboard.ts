@@ -255,7 +255,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
 
     const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
 
-    // Ranking Vendedores PAP: por id_vendedor_ativ, excluindo ID 1 (vendedor padrão / canais digitais)
+    // Ranking Vendedores PAP: por id_vendedor_ativ, usando tabela Vendedor do IXC
     const rankingVendedoresPap = (() => {
       const contagem = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
@@ -265,34 +265,10 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
-      // Debug: IDs do ranking PAP vs funcionarioMap
-      const papIds = Array.from(contagem.keys());
-      const papIdsEncontrados = papIds.filter(id => funcionarioMap.has(id));
-      const papIdsNaoEncontrados = papIds.filter(id => !funcionarioMap.has(id));
-      console.log("[Comercial PAP] IDs no ranking:", papIds.length, "| encontrados no map:", papIdsEncontrados.length, "| NÃO encontrados:", papIdsNaoEncontrados);
-      if (papIdsNaoEncontrados.length > 0) {
-        console.log("[Comercial PAP] IDs sem nome:", papIdsNaoEncontrados);
-      }
-
       return Array.from(contagem.entries())
         .map(([id, total]) => {
-          const func = funcionarioMap.get(id);
-          const f = func as unknown as Record<string, unknown> | undefined;
-
-          // Debug: logar TODOS os campos do funcionário para identificar o campo correto
-          if (f) {
-            console.log(`[Comercial PAP Debug] Func ID ${id} - TODOS os campos:`, JSON.stringify(f));
-          } else {
-            console.warn(`[Comercial PAP Debug] Func ID ${id} - NÃO encontrado no map`);
-          }
-
-          // O campo principal do IXC é "funcionario", não "nome"
-          const nome = f
-            ? String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${id}`)
-            : `Vendedor #${id}`;
-          
-          console.log(`[Comercial PAP Debug] ID ${id} => nome resolvido: "${nome}"`);
-          
+          const vendedor = vendedorIxcMap.get(id);
+          const nome = vendedor?.vendedor || `Vendedor #${id}`;
           return {
             sellerId: id,
             sellerName: nome,
