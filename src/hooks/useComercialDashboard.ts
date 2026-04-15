@@ -118,7 +118,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       if (func.id) {
         const idStr = String(func.id);
         const f = func as unknown as Record<string, unknown>;
-        const nome = String(f.nome ?? f.razao ?? f.nome_fantasia ?? f.funcionario ?? `Vendedor #${func.id}`);
+        const nome = String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${func.id}`);
         vendedorMap.set(idStr, nome);
         funcionarioMap.set(idStr, func);
       }
