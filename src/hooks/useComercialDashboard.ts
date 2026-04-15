@@ -153,6 +153,12 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     // Vendas do dia: pré-contratos (status P) no período selecionado
     const preContratos = (preContratosQuery.data ?? []) as unknown as IxcContrato[];
 
+    // Debug PAP: dados brutos
+    console.log("[Comercial PAP Debug] preContratos brutos (amostra):", preContratos.slice(0, 3).map(c => ({ id: c.id, status: c.status, id_vendedor_ativ: c.id_vendedor_ativ, data_cadastro_sistema: c.data_cadastro_sistema })));
+    console.log("[Comercial PAP Debug] Total preContratos:", preContratos.length);
+    console.log("[Comercial PAP Debug] Funcionários brutos (amostra):", funcionarios.slice(0, 3).map(f => JSON.stringify(f)));
+    console.log("[Comercial PAP Debug] funcionarioMap tamanho:", funcionarioMap.size, "| amostra:", Array.from(funcionarioMap.entries()).slice(0, 3).map(([k, v]) => ({ id: k, keys: Object.keys(v as unknown as Record<string, unknown>) })));
+
     const hoje = new Date();
     const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
 
@@ -243,10 +249,21 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
         .map(([id, total]) => {
           const func = funcionarioMap.get(id);
           const f = func as unknown as Record<string, unknown> | undefined;
+
+          // Debug: logar TODOS os campos do funcionário para identificar o campo correto
+          if (f) {
+            console.log(`[Comercial PAP Debug] Func ID ${id} - TODOS os campos:`, JSON.stringify(f));
+          } else {
+            console.warn(`[Comercial PAP Debug] Func ID ${id} - NÃO encontrado no map`);
+          }
+
           // O campo principal do IXC é "funcionario", não "nome"
           const nome = f
             ? String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${id}`)
             : `Vendedor #${id}`;
+          
+          console.log(`[Comercial PAP Debug] ID ${id} => nome resolvido: "${nome}"`);
+          
           return {
             sellerId: id,
             sellerName: nome,
