@@ -122,7 +122,15 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
   const data = useMemo(() => {
     const contratos = (contratosQuery.data ?? []) as unknown as IxcContrato[];
     const funcionarios = (funcionariosQuery.data ?? []) as unknown as IxcFuncionario[];
+    const vendedoresIxc = (vendedoresQuery.data ?? []) as unknown as IxcVendedor[];
     const goals = salesGoalsQuery.data ?? [];
+
+    // Mapa de vendedores IXC (tabela /vendedor) para o ranking PAP
+    const vendedorIxcMap = new Map<string, IxcVendedor>();
+    for (const v of vendedoresIxc) {
+      if (v && v.id) vendedorIxcMap.set(String(v.id), v);
+    }
+    console.log("[Comercial] vendedorIxcMap (tabela Vendedor) tamanho:", vendedorIxcMap.size, "| amostra:", Array.from(vendedorIxcMap.entries()).slice(0, 5).map(([k, v]) => ({ id: k, vendedor: v.vendedor })));
 
     // Filtrar por período no cliente (IXC não aceita grid_param em /cliente_contrato)
     const contratosNoPeriodo = contratos.filter((c) => {
