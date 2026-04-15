@@ -29,7 +29,8 @@ export interface IxcFuncionario {
 
 export interface IxcVendedor {
   id: string | number;
-  vendedor: string;
+  nome: string;
+  vendedor?: string;
   status?: string;
 }
 
