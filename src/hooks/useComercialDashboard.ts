@@ -249,10 +249,21 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
         .map(([id, total]) => {
           const func = funcionarioMap.get(id);
           const f = func as unknown as Record<string, unknown> | undefined;
+
+          // Debug: logar TODOS os campos do funcionário para identificar o campo correto
+          if (f) {
+            console.log(`[Comercial PAP Debug] Func ID ${id} - TODOS os campos:`, JSON.stringify(f));
+          } else {
+            console.warn(`[Comercial PAP Debug] Func ID ${id} - NÃO encontrado no map`);
+          }
+
           // O campo principal do IXC é "funcionario", não "nome"
           const nome = f
             ? String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${id}`)
             : `Vendedor #${id}`;
+          
+          console.log(`[Comercial PAP Debug] ID ${id} => nome resolvido: "${nome}"`);
+          
           return {
             sellerId: id,
             sellerName: nome,
