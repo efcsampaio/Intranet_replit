@@ -99,6 +99,21 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     staleTime: 5 * 60 * 1000,
   });
 
+  const vendedoresQuery = useQuery({
+    queryKey: ["ixc_vendedores_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.vendedores({ rp: 1000 });
+        console.log("[Comercial] Vendedores IXC recebidos:", registros?.length, "| amostra:", JSON.stringify(registros?.[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar vendedores:", err);
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
