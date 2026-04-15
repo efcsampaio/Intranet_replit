@@ -344,11 +344,11 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       vendasNoPeriodoCount,
       vendasNoPeriodo,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || salesGoalsQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || salesGoalsQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error,
   };
 }
