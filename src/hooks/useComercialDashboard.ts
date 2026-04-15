@@ -153,7 +153,8 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     // Vendas do dia: pré-contratos (status P) no período selecionado
     const preContratos = (preContratosQuery.data ?? []) as unknown as IxcContrato[];
 
-    const hojeStr = new Date().toISOString().substring(0, 10);
+    const hoje = new Date();
+    const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
 
     const vendasDoDia = preContratos.filter((c) => {
       if (c.status !== "P") return false;
