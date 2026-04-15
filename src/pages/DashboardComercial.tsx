@@ -305,7 +305,7 @@ const DashboardComercial = () => {
                     </div>
                     <p className="text-3xl font-semibold leading-tight">{data?.vendasNoPeriodoCount ?? 0}</p>
                     <p className="text-xs text-slate-400 mt-1">
-                      Pré-contratos de {startDate} a {endDate}
+                      Pré-contratos + ativados de {startDate} a {endDate}
                     </p>
                   </div>
 

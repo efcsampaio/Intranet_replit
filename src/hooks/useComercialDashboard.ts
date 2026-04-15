@@ -211,15 +211,19 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const instalacoesDoDiaCount = instalacoesDoDia.length;
     console.log("[Comercial] instalacoesDoDia:", instalacoesDoDiaCount);
 
-    // Vendas no período: pré-contratos dentro de startDate/endDate
-    const vendasNoPeriodo = preContratos.filter((c) => {
+    // Vendas no período: pré-contratos (status P) + contratos ativos (status A)
+    const vendasPreContratosPeriodo = preContratos.filter((c) => {
       if (c.status !== "P") return false;
       const dataCad = c.data_cadastro_sistema?.substring(0, 10);
       if (!dataCad) return false;
       return dataCad >= startDate && dataCad <= endDate;
     });
+
+    const vendasContratosAtivosPeriodo = contratosNoPeriodo.filter((c) => c.status === "A");
+
+    const vendasNoPeriodo = [...vendasPreContratosPeriodo, ...vendasContratosAtivosPeriodo];
     const vendasNoPeriodoCount = vendasNoPeriodo.length;
-    console.log("[Comercial] vendasNoPeriodo:", vendasNoPeriodoCount, "de", startDate, "a", endDate);
+    console.log("[Comercial] vendasNoPeriodo (P+A):", vendasNoPeriodoCount, "| pré:", vendasPreContratosPeriodo.length, "| ativos:", vendasContratosAtivosPeriodo.length);
 
     // Helper: montar ranking por campo
     const funcPorId = (id: string) => vendedorMap.get(id) ?? `#${id}`;
