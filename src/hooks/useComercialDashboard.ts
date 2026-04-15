@@ -243,8 +243,9 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
         .map(([id, total]) => {
           const func = funcionarioMap.get(id);
           const f = func as unknown as Record<string, unknown> | undefined;
+          // O campo principal do IXC é "funcionario", não "nome"
           const nome = f
-            ? String(f.nome ?? f.razao ?? f.nome_fantasia ?? f.funcionario ?? `Vendedor #${id}`)
+            ? String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${id}`)
             : `Vendedor #${id}`;
           return {
             sellerId: id,
