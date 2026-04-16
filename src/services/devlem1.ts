@@ -122,6 +122,7 @@ export const devlem1 = {
     return data;
   },
   assuntosAtendimento: (params?: ListParams) => listar("/su_ticket_assunto", params),
+  ticketAssuntos: (params?: ListParams) => listar("/su_ticket_assunto", params),
 };
 
 export type { ListParams, ListResponse };
