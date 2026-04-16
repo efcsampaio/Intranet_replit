@@ -267,8 +267,45 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
   });
 
   const assuntosQuery = useQuery({
-    queryKey: ["ixc_assuntos_atendimento"],
-    queryFn: async () => [],
+    queryKey: ["ixc_su_ticket_assunto_instalacao"],
+    queryFn: async () => {
+      try {
+        const data = await devlem1.ticketAssuntos({ rp: 1000, pagina: 1 });
+        const lista = Array.isArray(data?.registros)
+          ? data.registros
+          : Array.isArray(data)
+            ? (data as unknown as Array<Record<string, unknown>>)
+            : [];
+
+        const normalizar = (s: string) =>
+          String(s ?? "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase();
+
+        const assuntosInstalacao = (lista as Array<Record<string, unknown>>).filter((a) => {
+          const texto = normalizar(
+            String(a.descricao ?? "") + " " + String(a.assunto ?? "") + " " + String(a.titulo ?? "")
+          );
+          return texto.includes("instala");
+        });
+
+        const idsInstalacao = new Set<string>(
+          assuntosInstalacao
+            .map((a) => String(a.id ?? a.id_assunto ?? "").trim())
+            .filter((x) => x !== "")
+        );
+
+        console.log("[su_ticket_assunto] Total:", lista.length);
+        console.log("[su_ticket_assunto] Assuntos instalação:", assuntosInstalacao);
+        console.log("[su_ticket_assunto] IDs instalação:", [...idsInstalacao]);
+
+        return idsInstalacao;
+      } catch (err) {
+        console.error("[su_ticket_assunto] Erro:", err);
+        return new Set<string>();
+      }
+    },
     staleTime: 10 * 60 * 1000,
   });
 
