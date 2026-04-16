@@ -3,7 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import * as XLSX from "xlsx";
 import type { IxcAtendimento } from "@/hooks/useComercialDashboard";
 
 interface AtendimentosInstalacaoModalProps {
@@ -94,17 +95,55 @@ export default function AtendimentosInstalacaoModal({
     return atendimentosFiltrados.slice(inicio, inicio + PAGE_SIZE);
   }, [atendimentosFiltrados, paginaAtual]);
 
+  const handleExportExcel = () => {
+    const linhas = atendimentosFiltrados.map((a) => {
+      const rec = a as unknown as Record<string, unknown>;
+      const status = String(a.status ?? "");
+      return {
+        ID: String(a.id ?? ""),
+        Cliente: String(rec.cliente_nome ?? rec.cliente ?? rec.razao ?? ""),
+        Assunto: a.assunto || a.descricao_assunto || "",
+        Status: STATUS_LABEL[status] ?? status,
+        "Status (cód)": status,
+        Setor: a.setor ?? "",
+        Abertura: formatarData(getDataAbertura(a)),
+        Protocolo: String(rec.protocolo ?? ""),
+        "ID Cliente": String(rec.id_cliente ?? ""),
+        Origem: a.origem ?? a.origem_os_aberta ?? "",
+        Prioridade: a.prioridade ?? "",
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(linhas);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Atendimentos");
+    const nome = `atendimentos-instalacao_${startDate}_a_${endDate}.xlsx`;
+    XLSX.writeFile(wb, nome);
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-6xl bg-slate-900 border-white/10 text-slate-100 max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle className="text-slate-50">Atendimentos de Instalação</DialogTitle>
-          <DialogDescription className="text-slate-400">
-            Período: {formatarData(startDate)} a {formatarData(endDate)} ·{" "}
-            <span className="text-emerald-400 font-medium">
-              {atendimentosFiltrados.length} atendimento{atendimentosFiltrados.length !== 1 ? "s" : ""}
-            </span>
-          </DialogDescription>
+          <div className="flex items-start justify-between gap-4 pr-8">
+            <div>
+              <DialogTitle className="text-slate-50">Atendimentos de Instalação</DialogTitle>
+              <DialogDescription className="text-slate-400">
+                Período: {formatarData(startDate)} a {formatarData(endDate)} ·{" "}
+                <span className="text-emerald-400 font-medium">
+                  {atendimentosFiltrados.length} atendimento{atendimentosFiltrados.length !== 1 ? "s" : ""}
+                </span>
+              </DialogDescription>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleExportExcel}
+              disabled={atendimentosFiltrados.length === 0}
+              className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30"
+            >
+              <Download className="h-4 w-4" /> Exportar Excel
+            </Button>
+          </div>
         </DialogHeader>
 
         <div className="py-2">
