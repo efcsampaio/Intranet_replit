@@ -183,31 +183,48 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
   });
 
   const atendimentosQuery = useQuery({
-    queryKey: ["ixc_atendimentos_comercial_su_ticket"],
+    queryKey: ["ixc_atendimentos_su_ticket"],
     queryFn: async () => {
       try {
         const data = await devlem1.atendimentos({
           rp: 5000,
           pagina: 1,
+          sortname: "id",
+          sortorder: "desc",
         });
 
-        const lista = Array.isArray(data?.registros)
+        const listaBruta = Array.isArray(data?.registros)
           ? data.registros
           : Array.isArray(data)
             ? data
             : [];
 
-        console.log("[VendasPeriodoNovo] Atendimentos brutos recebidos:", lista.length);
+        const STATUS_LABELS: Record<string, string> = {
+          N: "Novo",
+          P: "Pendente",
+          EP: "Em progresso",
+          S: "Solucionado",
+        };
 
+        const lista = (listaBruta as Array<Record<string, unknown>>).map((item) => ({
+          ...item,
+          assunto: String(item.assunto ?? item.titulo ?? ""),
+          descricao_assunto: String(item.descricao_assunto ?? item.titulo ?? ""),
+          novo_status: String(item.novo_status ?? STATUS_LABELS[String(item.su_status ?? "")] ?? ""),
+          criado_em: String(item.criado_em ?? item.data_abertura ?? item.data_criacao ?? ""),
+          mensagem: String(item.mensagem ?? item.menssagem ?? ""),
+        }));
+
+        console.log("[su_ticket] Total bruto:", lista.length);
         if (lista[0]) {
           const first = lista[0] as Record<string, unknown>;
-          console.log("[VendasPeriodoNovo] Campos disponíveis:", Object.keys(first));
-          console.log("[VendasPeriodoNovo] Primeiro registro:", JSON.stringify(first, null, 2));
+          console.log("[su_ticket] Campos:", Object.keys(first));
+          console.log("[su_ticket] Primeiro registro:", JSON.stringify(first, null, 2));
         }
 
         return lista;
       } catch (err) {
-        console.error("[VendasPeriodoNovo] Erro ao buscar /su_ticket:", err);
+        console.error("[su_ticket] Erro:", err);
         return [];
       }
     },
@@ -216,17 +233,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
 
   const assuntosQuery = useQuery({
     queryKey: ["ixc_assuntos_atendimento"],
-    queryFn: async () => {
-      try {
-        const { registros } = await devlem1.assuntosAtendimento({ rp: 1000 });
-        console.log("[Comercial Assuntos] recebidos:", registros?.length);
-        if (registros?.[0]) console.log("[Comercial Assuntos] exemplo:", JSON.stringify(registros[0]));
-        return registros ?? [];
-      } catch (err) {
-        console.error("[Comercial] Erro ao buscar assuntos:", err);
-        return [];
-      }
-    },
+    queryFn: async () => [],
     staleTime: 10 * 60 * 1000,
   });
 
@@ -263,10 +270,8 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const vendedoresIxc = (vendedoresQuery.data ?? []) as unknown as IxcVendedor[];
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
-    const assuntos = (assuntosQuery.data ?? []) as unknown as IxcAssunto[];
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
 
-    // Mapa id_cliente -> nome (razao / fantasia / nome)
     const clienteNomeMap = new Map<string, string>();
     for (const c of clientes) {
       const id = c?.id != null ? String(c.id) : "";
@@ -278,151 +283,89 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     }
     console.log("[Comercial Clientes] map size:", clienteNomeMap.size);
 
-    // ====== Vendas no período (NOVO) — baseado em Atendimentos do IXC ======
-    // O IXC retorna apenas id_assunto (numérico) — precisamos resolver via tabela /su_oss_assunto
-    const assuntoMap = new Map<string, string>();
-    for (const a of assuntos) {
-      if (a?.id) {
-        const nome = String(a.assunto ?? a.descricao ?? "").toLowerCase();
-        assuntoMap.set(String(a.id), nome);
-      }
+    function getDataAbertura(a: IxcAtendimento): string | undefined {
+      const rec = a as Record<string, unknown>;
+      const raw =
+        a.data_abertura ??
+        a.criado_em ??
+        (rec.data_criacao as string | undefined);
+      if (!raw) return undefined;
+      const d = String(raw).substring(0, 10);
+      return d === "0000-00-00" ? undefined : d;
     }
 
-    // IDs de assuntos que contêm "instala" no nome
-    const idsAssuntoInstalacao = new Set<string>();
-    for (const [id, nome] of assuntoMap.entries()) {
-      if (nome.includes("instala")) idsAssuntoInstalacao.add(id);
-    }
-    console.log("[VendasPeriodoNovo] assuntos totais:", assuntoMap.size, "| assuntos de instalação:", idsAssuntoInstalacao.size, "| ids:", [...idsAssuntoInstalacao]);
+    const normalizarTexto = (s: string) =>
+      String(s)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
 
-    // Status visíveis na tela "Atendimentos" do IXC: Novo, Pendente, Em progresso, Solucionado
-    // A API pode retornar tanto labels (novo_status) quanto códigos (status)
-    const STATUS_VALIDOS_LABEL = new Set([
+    const STATUS_VALIDOS = new Set([
       "novo",
       "pendente",
       "em progresso",
       "solucionado",
-      "em andamento",
     ]);
-    const STATUS_VALIDOS_CODIGO = new Set([
-      "N", "P", "EP", "S", "A", "AN", "AS", "EN", "EX", "AG", "RAG",
-    ]);
-
-    const getDataAbertura = (a: IxcAtendimento): string | undefined => {
-      const rec = a as unknown as Record<string, string | undefined>;
-      const raw =
-        a.criado_em ??
-        a.data_abertura ??
-        rec.data_criacao ??
-        rec.data_cadastro ??
-        rec.data;
-      if (!raw) return undefined;
-      const d = String(raw).substring(0, 10);
-      return d === "0000-00-00" ? undefined : d;
-    };
-
-    // Helper: normalizar texto (remove acentos, lowercase) para busca livre
-    const normalizarTexto = (s: string) =>
-      s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-    const FILTRO_TEXTO_LIVRE = normalizarTexto("instala");
-
-    // Diagnóstico de filtros
-    let cntStatus = 0, cntPeriodo = 0, cntInstala = 0;
 
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
-      // 1) Status válido — aceita label OU código
-      const statusRaw = String(a.novo_status ?? a.status ?? "").trim();
-      const statusOk =
-        STATUS_VALIDOS_LABEL.has(normalizarTexto(statusRaw)) ||
-        STATUS_VALIDOS_CODIGO.has(statusRaw);
-      if (!statusOk) return false;
-      cntStatus++;
+      const textoAssunto = normalizarTexto(
+        `${a.assunto ?? ""} ${a.descricao_assunto ?? ""}`
+      );
+      if (!textoAssunto.includes("instala")) return false;
 
-      // 2) Data de abertura no período
+      const novoStatus = normalizarTexto(String(a.novo_status ?? a.status ?? ""));
+      if (!STATUS_VALIDOS.has(novoStatus)) return false;
+
       const dataAb = getDataAbertura(a);
       if (!dataAb) return false;
       if (dataAb < startDate || dataAb > endDate) return false;
-      cntPeriodo++;
 
-      // 3) Filtro "instala" — equivalente à caixa "Filtrar por" do IXC.
-      //    Aceita se: id_assunto pertence a um assunto de instalação
-      //    OU qualquer campo textual contém "instala" (sem acento).
-      const idAssunto = String(a.id_assunto ?? "").trim();
-      const matchPorIdAssunto = idAssunto && idsAssuntoInstalacao.has(idAssunto);
-
-      const rec = a as unknown as Record<string, unknown>;
-      const nomeAssuntoResolvido = assuntoMap.get(idAssunto) ?? "";
-      const textoGeral = normalizarTexto(
-        [
-          nomeAssuntoResolvido,
-          a.descricao_assunto ?? "",
-          a.assunto ?? "",
-          rec.cliente_nome ?? "",
-          rec.cliente ?? "",
-          rec.razao ?? "",
-          rec.nome_contato ?? "",
-          rec.contato ?? "",
-          rec.observacoes ?? "",
-          rec.observacao ?? "",
-          rec.diagnostico ?? "",
-          rec.mensagem ?? "",
-          rec.titulo ?? "",
-        ]
-          .map((v) => String(v ?? ""))
-          .join(" ")
-      );
-      const matchPorTexto = textoGeral.includes(FILTRO_TEXTO_LIVRE);
-
-      if (!matchPorIdAssunto && !matchPorTexto) return false;
-      cntInstala++;
-
-      // 4) Origem e Prioridade = Todas → não filtrar
       return true;
     });
 
-    console.log("[VendasPeriodoNovo] Diagnóstico filtros — passou status:", cntStatus, "| +período:", cntPeriodo, "| +instala:", cntInstala);
-
-    // Enriquecer cada atendimento com cliente_nome e assunto resolvidos
     const vendasPeriodoNovoListaEnriquecida = vendasPeriodoNovoLista.map((a) => {
-      const rec = a as unknown as Record<string, unknown>;
+      const rec = a as Record<string, unknown>;
       const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
-      const idAssunto = String(a.id_assunto ?? "").trim();
       const clienteNome =
         (rec.cliente_nome as string) ??
         (rec.cliente as string) ??
         (rec.razao as string) ??
         clienteNomeMap.get(idCliente) ??
         (idCliente ? `#${idCliente}` : "—");
-      const assuntoNome =
-        a.assunto ||
-        a.descricao_assunto ||
-        assuntoMap.get(idAssunto) ||
-        (idAssunto ? `#${idAssunto}` : "—");
+
       return {
         ...a,
         cliente_nome: clienteNome,
-        assunto: assuntoNome,
+        assunto: a.assunto || a.descricao_assunto || "—",
       } as IxcAtendimento;
     });
 
     const vendasPeriodoNovoCount = vendasPeriodoNovoListaEnriquecida.length;
 
-    console.log("[VendasPeriodoNovo] Período:", startDate, "→", endDate);
-    console.log("[VendasPeriodoNovo] Total atendimentos recebidos:", atendimentos.length);
-    console.log("[VendasPeriodoNovo] Status únicos:", [...new Set(atendimentos.map((a) => a.status))]);
-    console.log("[VendasPeriodoNovo] id_assunto únicos (top 20):", [...new Set(atendimentos.map((a) => a.id_assunto))].slice(0, 20));
-    console.log("[VendasPeriodoNovo] Total após filtros:", vendasPeriodoNovoCount);
+    console.log("[VendasPeriodoNovo] Total bruto:", atendimentos.length);
+    console.log(
+      "[VendasPeriodoNovo] Após filtro assunto:",
+      atendimentos.filter((a) =>
+        normalizarTexto(`${a.assunto ?? ""} ${a.descricao_assunto ?? ""}`).includes("instala")
+      ).length
+    );
+    console.log(
+      "[VendasPeriodoNovo] Após filtro status:",
+      atendimentos.filter((a) =>
+        STATUS_VALIDOS.has(normalizarTexto(String(a.novo_status ?? a.status ?? "")))
+      ).length
+    );
+    console.log("[VendasPeriodoNovo] Final:", vendasPeriodoNovoCount);
     console.log(
       "[VendasPeriodoNovo] Amostra:",
-      vendasPeriodoNovoLista.slice(0, 10).map((a) => ({
+      vendasPeriodoNovoListaEnriquecida.slice(0, 5).map((a) => ({
         id: a.id,
+        assunto: a.assunto,
+        descricao_assunto: a.descricao_assunto,
+        novo_status: a.novo_status,
         status: a.status,
-        id_assunto: a.id_assunto,
-        nome_assunto: assuntoMap.get(String(a.id_assunto)),
-        origem: a.origem ?? a.origem_os_aberta,
-        prioridade: a.prioridade,
-        data_abertura: getDataAbertura(a),
+        criado_em: a.criado_em,
+        data_abertura: a.data_abertura,
       }))
     );
 
@@ -698,11 +641,11 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       vendasPeriodoNovoCount,
       vendasPeriodoNovoLista: vendasPeriodoNovoListaEnriquecida,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, clientesQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || assuntosQuery.isLoading || clientesQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || assuntosQuery.error || clientesQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error,
   };
 }
