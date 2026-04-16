@@ -301,13 +301,27 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     }
     console.log("[VendasPeriodoNovo] assuntos totais:", assuntoMap.size, "| assuntos de instalação:", idsAssuntoInstalacao.size, "| ids:", [...idsAssuntoInstalacao]);
 
-    // Status do IXC (códigos): A=Aberto/Pendente, AN=Em análise, AS=Assumido, EN=Encaminhado,
-    // EX=Em execução, AG=Agendado, RAG=Reagendado, S=Solucionado, F=Finalizado, C=Cancelado
-    // Mapeando para os status visuais: Novo, Pendente, Em progresso, Solucionado
-    const STATUS_VALIDOS = new Set(["A", "AN", "AS", "EN", "EX", "AG", "RAG", "S"]);
+    // Status visíveis na tela "Atendimentos" do IXC: Novo, Pendente, Em progresso, Solucionado
+    // A API pode retornar tanto labels (novo_status) quanto códigos (status)
+    const STATUS_VALIDOS_LABEL = new Set([
+      "novo",
+      "pendente",
+      "em progresso",
+      "solucionado",
+      "em andamento",
+    ]);
+    const STATUS_VALIDOS_CODIGO = new Set([
+      "N", "P", "EP", "S", "A", "AN", "AS", "EN", "EX", "AG", "RAG",
+    ]);
 
     const getDataAbertura = (a: IxcAtendimento): string | undefined => {
-      const raw = a.data_abertura ?? (a as unknown as Record<string, string>).criado_em;
+      const rec = a as unknown as Record<string, string | undefined>;
+      const raw =
+        a.criado_em ??
+        a.data_abertura ??
+        rec.data_criacao ??
+        rec.data_cadastro ??
+        rec.data;
       if (!raw) return undefined;
       const d = String(raw).substring(0, 10);
       return d === "0000-00-00" ? undefined : d;
@@ -317,17 +331,25 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const normalizarTexto = (s: string) =>
       s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-    const FILTRO_TEXTO_LIVRE = normalizarTexto("instala"); // simula caixa "Filtrar por" do IXC
+    const FILTRO_TEXTO_LIVRE = normalizarTexto("instala");
+
+    // Diagnóstico de filtros
+    let cntStatus = 0, cntPeriodo = 0, cntInstala = 0;
 
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
-      // 1) Status válido (códigos do IXC)
-      const status = String(a.status ?? "").trim();
-      if (!STATUS_VALIDOS.has(status)) return false;
+      // 1) Status válido — aceita label OU código
+      const statusRaw = String(a.novo_status ?? a.status ?? "").trim();
+      const statusOk =
+        STATUS_VALIDOS_LABEL.has(normalizarTexto(statusRaw)) ||
+        STATUS_VALIDOS_CODIGO.has(statusRaw);
+      if (!statusOk) return false;
+      cntStatus++;
 
       // 2) Data de abertura no período
       const dataAb = getDataAbertura(a);
       if (!dataAb) return false;
       if (dataAb < startDate || dataAb > endDate) return false;
+      cntPeriodo++;
 
       // 3) Filtro "instala" — equivalente à caixa "Filtrar por" do IXC.
       //    Aceita se: id_assunto pertence a um assunto de instalação
