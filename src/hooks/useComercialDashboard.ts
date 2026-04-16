@@ -1,7 +1,59 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import devlem1 from "@/services/devlem1";
+import { supabase } from "@/integrations/supabase/client";
 import { useSalesGoals } from "./useSalesGoals";
+
+// ===== DIAGNÓSTICO ÚNICO: testa vários endpoints candidatos para "Atendimentos" =====
+let __ranEndpointDiag = false;
+async function rodarDiagnosticoEndpoints() {
+  if (__ranEndpointDiag) return;
+  __ranEndpointDiag = true;
+
+  const candidatos = [
+    "/su_ticket",
+    "/su_oss_chamado",
+    "/su_atendimento",
+    "/atendimento",
+    "/ticket",
+    "/su_ticket_assunto",
+    "/su_oss_assunto",
+  ];
+
+  console.log("====== [DIAG ENDPOINTS] início ======");
+
+  for (const endpoint of candidatos) {
+    // Tentativa 1: POST com ixcsoft: listar (padrão IXC para "listar")
+    try {
+      const body = {
+        qtype: "id", query: "", session: "1",
+        sortname: "id", sortorder: "desc",
+        rp: "5", page: "1", grid_param: "[]",
+      };
+      const { data, error } = await supabase.functions.invoke("devlem1-proxy", {
+        body: { endpoint, method: "POST", body, headers: { ixcsoft: "listar" } },
+      });
+      if (error) {
+        console.log(`[DIAG] POST listar ${endpoint} → ERRO invoke:`, error.message);
+      } else {
+        const isErr = (data as Record<string, unknown>)?.type === "error";
+        const total = (data as Record<string, unknown>)?.total;
+        const regs = (data as { registros?: unknown[] })?.registros;
+        console.log(
+          `[DIAG] POST listar ${endpoint} → ${isErr ? "ERRO IXC: " + ((data as Record<string, unknown>).message ?? "") : `OK total=${total} registros.length=${regs?.length}`}`
+        );
+        if (regs && regs[0]) {
+          console.log(`  campos:`, Object.keys(regs[0] as Record<string, unknown>).slice(0, 30));
+          console.log(`  primeiro:`, JSON.stringify(regs[0], null, 2).slice(0, 1500));
+        }
+      }
+    } catch (e) {
+      console.log(`[DIAG] POST listar ${endpoint} → EXCEPTION:`, (e as Error).message);
+    }
+  }
+
+  console.log("====== [DIAG ENDPOINTS] fim ======");
+}
 
 export interface IxcContrato {
   id: string;
