@@ -777,11 +777,21 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const totalVendasMesAtual = mapaMesAtual.size;
 
+    // Instalações do mês atual (mesma lógica do card "Instalações no período (novo)",
+    // mas sempre do 1º dia do mês até hoje, independente do filtro de período).
+    const instalacoesMesAtualCount = atendimentos.filter((a) => {
+      if (!matchInstalacao(a)) return false;
+      if (!isStatusValido(a)) return false;
+      const dataAb = getDataAbertura(a);
+      if (!dataAb) return false;
+      return dataAb >= primeiroDiaMesStr && dataAb <= hojeStr;
+    }).length;
+
     const metaGlobal = goals.find((g) => g.seller_id === null);
     const metaMes = metaGlobal?.goal_value ?? 0;
-    const percentualMeta = metaMes > 0 ? Math.min(100, (totalVendasMesAtual / metaMes) * 100) : 0;
+    const percentualMeta = metaMes > 0 ? Math.min(100, (instalacoesMesAtualCount / metaMes) * 100) : 0;
 
-    console.log("[Comercial Meta] Mês atual:", primeiroDiaMesStr, "a", hojeStr, "| total único:", totalVendasMesAtual, "| meta:", metaMes);
+    console.log("[Comercial Meta] Mês atual:", primeiroDiaMesStr, "a", hojeStr, "| instalações mês:", instalacoesMesAtualCount, "| meta:", metaMes);
 
     return {
       totalVendas,
@@ -803,6 +813,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       vendasNoPeriodoCount,
       vendasCombinadasPeriodo,
       totalVendasMesAtual,
+      instalacoesMesAtualCount,
       vendasPeriodoNovoCount,
       vendasPeriodoNovoLista: vendasPeriodoNovoListaEnriquecida,
     };
