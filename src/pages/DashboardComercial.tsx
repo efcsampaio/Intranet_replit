@@ -9,6 +9,7 @@ import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { MetricSkeleton } from "@/components/Skeletons";
 import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPeriodoDetalhesModal";
+import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
 import { toast } from "sonner";
 
 const cardClass =
@@ -46,6 +47,7 @@ const DashboardComercial = () => {
   const [goalInputValue, setGoalInputValue] = useState("");
   const [showVendasDia, setShowVendasDia] = useState(false);
   const [isVendasModalOpen, setIsVendasModalOpen] = useState(false);
+  const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
 
   const handleSaveGoal = async () => {
     const value = Number(goalInputValue);
@@ -340,7 +342,12 @@ const DashboardComercial = () => {
               {loading ? (
                 <MetricSkeleton />
               ) : (
-                <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.55s" }}>
+                <button
+                  type="button"
+                  onClick={() => setIsAtendimentosModalOpen(true)}
+                  className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                  style={{ animationDelay: "0.55s" }}
+                >
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
@@ -361,7 +368,8 @@ const DashboardComercial = () => {
                     Descrição assunto = "Instalação", status Novo/Pendente/Em progresso/Solucionado,
                     abertura de {startDate} a {endDate}
                   </p>
-                </div>
+                  <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
+                </button>
               )}
             </div>
           </section>
