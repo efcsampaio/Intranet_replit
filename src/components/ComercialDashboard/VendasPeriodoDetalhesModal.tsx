@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { X, BarChart3, PieChart as PieChartIcon, TrendingUp } from "lucide-react";
+import { X, BarChart3, MapPin, DollarSign } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -12,8 +12,6 @@ import {
   Pie,
   Cell,
   Legend,
-  LineChart,
-  Line,
 } from "recharts";
 import type { IxcContrato } from "@/hooks/useComercialDashboard";
 
@@ -37,7 +35,6 @@ const VendasPeriodoDetalhesModal = ({
   endDate,
   vendasData,
 }: VendasPeriodoDetalhesModalProps) => {
-  // Vendas por plano (campo "contrato")
   const vendasPorPlano = useMemo(() => {
     const mapa = new Map<string, number>();
     for (const c of vendasData) {
@@ -50,49 +47,27 @@ const VendasPeriodoDetalhesModal = ({
       .slice(0, 10);
   }, [vendasData]);
 
-  // Distribuição por status
-  const distribuicaoStatus = useMemo(() => {
+  const vendasPorBairro = useMemo(() => {
     const mapa = new Map<string, number>();
     for (const c of vendasData) {
-      const label = c.status === "P" ? "Pré-contrato" : c.status === "A" ? "Ativado" : `Status ${c.status}`;
-      mapa.set(label, (mapa.get(label) ?? 0) + 1);
-    }
-    return Array.from(mapa.entries()).map(([name, value]) => ({ name, value }));
-  }, [vendasData]);
-
-  // Evolução diária
-  const evolucaoDiaria = useMemo(() => {
-    const mapa = new Map<string, number>();
-    for (const c of vendasData) {
-      const raw = c.status === "P" ? c.data_cadastro_sistema : c.data_ativacao;
-      const dia = raw?.substring(0, 10);
-      if (!dia) continue;
-      mapa.set(dia, (mapa.get(dia) ?? 0) + 1);
+      const bairro = (c as any).bairro?.trim() || "Não Informado";
+      mapa.set(bairro, (mapa.get(bairro) ?? 0) + 1);
     }
     return Array.from(mapa.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([dia, vendas]) => ({ dia: dia.substring(5), vendas }));
-  }, [vendasData]);
-
-  // Comissão por plano (ticket médio usando campo comissao)
-  const ticketMedioPorPlano = useMemo(() => {
-    const mapa = new Map<string, { total: number; count: number }>();
-    for (const c of vendasData) {
-      const plano = c.contrato?.trim() || "Sem plano";
-      const val = parseFloat(c.comissao || "0");
-      if (!val) continue;
-      const entry = mapa.get(plano) ?? { total: 0, count: 0 };
-      entry.total += val;
-      entry.count += 1;
-      mapa.set(plano, entry);
-    }
-    return Array.from(mapa.entries())
-      .map(([plano, { total, count }]) => ({
-        plano,
-        ticketMedio: Math.round((total / count) * 100) / 100,
-      }))
-      .sort((a, b) => b.ticketMedio - a.ticketMedio)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
       .slice(0, 10);
+  }, [vendasData]);
+
+  const ticketMedioGeral = useMemo(() => {
+    if (vendasData.length === 0) return 0;
+    const total = vendasData.reduce((sum, c) => {
+      const valor = parseFloat(
+        (c as any).valor_contrato || (c as any).valor_plano || (c as any).comissao || "0"
+      );
+      return sum + valor;
+    }, 0);
+    return total / vendasData.length;
   }, [vendasData]);
 
   if (!isOpen) return null;
@@ -116,19 +91,27 @@ const VendasPeriodoDetalhesModal = ({
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-lg font-semibold text-slate-100">
-              Detalhes das Vendas no Período
-            </h3>
+            <h3 className="text-lg font-semibold text-slate-100">Detalhes das Vendas no Período</h3>
             <p className="text-sm text-slate-400 mt-1">
               Análise de {startDate} a {endDate} — {vendasData.length} venda{vendasData.length !== 1 ? "s" : ""}
             </p>
           </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
-          >
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors">
             <X className="h-4 w-4" />
           </button>
+        </div>
+
+        {/* Ticket Médio destaque */}
+        <div className="rounded-xl bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 border border-emerald-500/20 p-5 mb-6 flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/20">
+            <DollarSign className="h-6 w-6 text-emerald-400" />
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">Ticket Médio Geral</p>
+            <p className="text-3xl font-bold text-emerald-300">
+              R$ {ticketMedioGeral.toFixed(2).replace(".", ",")}
+            </p>
+          </div>
         </div>
 
         {/* Charts grid */}
@@ -144,12 +127,7 @@ const VendasPeriodoDetalhesModal = ({
                 <BarChart data={vendasPorPlano} layout="vertical" margin={{ left: 10, right: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                   <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                  <YAxis
-                    type="category"
-                    dataKey="plano"
-                    width={120}
-                    tick={{ fill: "#94a3b8", fontSize: 10 }}
-                  />
+                  <YAxis type="category" dataKey="plano" width={120} tick={{ fill: "#94a3b8", fontSize: 10 }} />
                   <Tooltip {...tooltipStyle} />
                   <Bar dataKey="vendas" fill="#06b6d4" radius={[0, 6, 6, 0]} />
                 </BarChart>
@@ -159,17 +137,17 @@ const VendasPeriodoDetalhesModal = ({
             )}
           </div>
 
-          {/* Distribuição por Status */}
+          {/* Vendas por Bairro */}
           <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
             <div className="flex items-center gap-2 mb-3">
-              <PieChartIcon className="h-4 w-4 text-amber-400" />
-              <h4 className="text-sm font-semibold text-slate-200">Distribuição por Status</h4>
+              <MapPin className="h-4 w-4 text-amber-400" />
+              <h4 className="text-sm font-semibold text-slate-200">Vendas por Bairro</h4>
             </div>
-            {distribuicaoStatus.length > 0 ? (
+            {vendasPorBairro.length > 0 ? (
               <ResponsiveContainer width="100%" height={250}>
                 <PieChart>
                   <Pie
-                    data={distribuicaoStatus}
+                    data={vendasPorBairro}
                     cx="50%"
                     cy="50%"
                     innerRadius={50}
@@ -178,74 +156,16 @@ const VendasPeriodoDetalhesModal = ({
                     label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                     labelLine={false}
                   >
-                    {distribuicaoStatus.map((_, i) => (
+                    {vendasPorBairro.map((_, i) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip {...tooltipStyle} />
-                  <Legend
-                    wrapperStyle={{ fontSize: "11px", color: "#94a3b8" }}
-                  />
+                  <Legend wrapperStyle={{ fontSize: "11px", color: "#94a3b8" }} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-xs text-slate-500 text-center py-8">Sem dados.</p>
-            )}
-          </div>
-
-          {/* Evolução Diária */}
-          <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <TrendingUp className="h-4 w-4 text-emerald-400" />
-              <h4 className="text-sm font-semibold text-slate-200">Evolução Diária</h4>
-            </div>
-            {evolucaoDiaria.length > 0 ? (
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={evolucaoDiaria} margin={{ left: 0, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="dia" tick={{ fill: "#94a3b8", fontSize: 10 }} />
-                  <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                  <Tooltip {...tooltipStyle} />
-                  <Line
-                    type="monotone"
-                    dataKey="vendas"
-                    stroke="#10b981"
-                    strokeWidth={2}
-                    dot={{ fill: "#10b981", r: 3 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-xs text-slate-500 text-center py-8">Sem dados diários.</p>
-            )}
-          </div>
-
-          {/* Comissão Média por Plano */}
-          <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <BarChart3 className="h-4 w-4 text-violet-400" />
-              <h4 className="text-sm font-semibold text-slate-200">Comissão Média por Plano</h4>
-            </div>
-            {ticketMedioPorPlano.length > 0 ? (
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={ticketMedioPorPlano} layout="vertical" margin={{ left: 10, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                  <YAxis
-                    type="category"
-                    dataKey="plano"
-                    width={120}
-                    tick={{ fill: "#94a3b8", fontSize: 10 }}
-                  />
-                  <Tooltip
-                    {...tooltipStyle}
-                    formatter={(value: number) => [`R$ ${value.toFixed(2)}`, "Comissão média"]}
-                  />
-                  <Bar dataKey="ticketMedio" fill="#8b5cf6" radius={[0, 6, 6, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-xs text-slate-500 text-center py-8">Sem dados de comissão.</p>
+              <p className="text-xs text-slate-500 text-center py-8">Sem dados de bairro.</p>
             )}
           </div>
         </div>
