@@ -552,6 +552,14 @@ const DashboardComercial = () => {
           </div>
         </div>
       )}
+      {/* Vendas no período modal */}
+      <VendasPeriodoDetalhesModal
+        isOpen={isVendasModalOpen}
+        onClose={() => setIsVendasModalOpen(false)}
+        startDate={startDate}
+        endDate={endDate}
+        vendasData={data?.vendasNoPeriodo ?? []}
+      />
     </div>
   );
 };
