@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { MetricSkeleton } from "@/components/Skeletons";
+import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPeriodoDetalhesModal";
 import { toast } from "sonner";
 
 const cardClass =
@@ -44,6 +45,7 @@ const DashboardComercial = () => {
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputValue, setGoalInputValue] = useState("");
   const [showVendasDia, setShowVendasDia] = useState(false);
+  const [isVendasModalOpen, setIsVendasModalOpen] = useState(false);
 
   const handleSaveGoal = async () => {
     const value = Number(goalInputValue);
@@ -294,7 +296,11 @@ const DashboardComercial = () => {
               ) : (
                 <>
                   {/* Vendas no período */}
-                  <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.4s" }}>
+                  <div
+                    className={cardClass + " cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                    style={{ animationDelay: "0.4s" }}
+                    onClick={() => setIsVendasModalOpen(true)}
+                  >
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
                         Vendas no período
@@ -307,6 +313,7 @@ const DashboardComercial = () => {
                     <p className="text-xs text-slate-400 mt-1">
                       Pré-contratos + ativados de {startDate} a {endDate}
                     </p>
+                    <p className="text-[10px] text-cyan-400/70 mt-1">Clique para detalhes</p>
                   </div>
 
                   {/* Instalações no período */}
