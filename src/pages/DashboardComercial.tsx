@@ -153,18 +153,51 @@ const DashboardComercial = () => {
                   try {
                     await shareKpiPdfWhatsApp({
                       title: "Painel Comercial — KPIs",
-                      subtitle: `K2 Network • ${firstName}`,
+                      subtitle: `Compartilhado por ${firstName}`,
                       periodo: `${startDate} a ${endDate}`,
                       kpis: [
-                        { label: "Meta do mês", value: String(data.metaMes ?? 0) },
+                        {
+                          label: "Meta do mês",
+                          value: String(data.metaMes ?? 0),
+                          hint: "Meta de instalações",
+                          accent: "#22d3ee",
+                          icon: "M",
+                        },
                         {
                           label: "% da meta atingida",
-                          value: `${(data.percentualMeta ?? 0).toFixed(1)}% (${data.instalacoesMesAtualCount ?? 0}/${data.metaMes ?? 0})`,
+                          value: `${(data.percentualMeta ?? 0).toFixed(1)}%`,
+                          hint: `${data.instalacoesMesAtualCount ?? 0} de ${data.metaMes ?? 0} instalações`,
+                          accent: "#10b981",
+                          icon: "%",
                         },
-                        { label: "Vendas do dia", value: String(data.vendasDoDiaCount ?? 0) },
-                        { label: "Instalações do dia", value: String(data.instalacoesDoDiaCount ?? 0) },
-                        { label: "Vendas no período", value: String(data.vendasNoPeriodoCount ?? 0) },
-                        { label: "Instalações no período", value: String(data.vendasPeriodoNovoCount ?? 0) },
+                        {
+                          label: "Vendas do dia",
+                          value: String(data.vendasDoDiaCount ?? 0),
+                          hint: "Contratos fechados hoje",
+                          accent: "#f59e0b",
+                          icon: "V",
+                        },
+                        {
+                          label: "Instalações do dia",
+                          value: String(data.instalacoesDoDiaCount ?? 0),
+                          hint: "Instalações concluídas hoje",
+                          accent: "#8b5cf6",
+                          icon: "I",
+                        },
+                        {
+                          label: "Vendas no período",
+                          value: String(data.vendasNoPeriodoCount ?? 0),
+                          hint: `De ${startDate} a ${endDate}`,
+                          accent: "#3b82f6",
+                          icon: "V",
+                        },
+                        {
+                          label: "Instalações no período",
+                          value: String(data.vendasPeriodoNovoCount ?? 0),
+                          hint: `De ${startDate} a ${endDate}`,
+                          accent: "#ec4899",
+                          icon: "I",
+                        },
                       ],
                     });
                   } catch {
