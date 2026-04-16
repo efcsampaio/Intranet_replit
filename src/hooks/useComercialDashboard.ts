@@ -169,6 +169,8 @@ function getChaveContrato(c: IxcContrato): string {
 }
 
 export function useComercialDashboard({ startDate, endDate, rankingStartDate, rankingEndDate, currentUserId, role }: ComercialDashboardFilters) {
+  useEffect(() => { rodarDiagnosticoEndpoints(); }, []);
+
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
