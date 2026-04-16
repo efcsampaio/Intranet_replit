@@ -255,24 +255,21 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const FILTRO_TEXTO_LIVRE = normalizarTexto("instala"); // simula caixa "Filtrar por" do IXC
 
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
-      // 1) Assunto contém "instala" (resolvido via id_assunto -> nome)
-      const idAssunto = String(a.id_assunto ?? "").trim();
-      if (!idAssunto || !idsAssuntoInstalacao.has(idAssunto)) return false;
-
-      // 2) Status válido (códigos do IXC)
+      // 1) Status válido (códigos do IXC)
       const status = String(a.status ?? "").trim();
       if (!STATUS_VALIDOS.has(status)) return false;
 
-      // 3) Origem = Todas → não filtrar
-      // 4) Prioridade = Todas → não filtrar
-
-      // 5) Data de abertura no período
+      // 2) Data de abertura no período
       const dataAb = getDataAbertura(a);
       if (!dataAb) return false;
       if (dataAb < startDate || dataAb > endDate) return false;
 
-      // 6) Filtro de texto livre "instala" (simula caixa "Filtrar por" do IXC)
-      // Junta vários campos textuais e normaliza (sem acentos, lowercase)
+      // 3) Filtro "instala" — equivalente à caixa "Filtrar por" do IXC.
+      //    Aceita se: id_assunto pertence a um assunto de instalação
+      //    OU qualquer campo textual contém "instala" (sem acento).
+      const idAssunto = String(a.id_assunto ?? "").trim();
+      const matchPorIdAssunto = idAssunto && idsAssuntoInstalacao.has(idAssunto);
+
       const rec = a as unknown as Record<string, unknown>;
       const nomeAssuntoResolvido = assuntoMap.get(idAssunto) ?? "";
       const textoGeral = normalizarTexto(
@@ -294,9 +291,11 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
           .map((v) => String(v ?? ""))
           .join(" ")
       );
+      const matchPorTexto = textoGeral.includes(FILTRO_TEXTO_LIVRE);
 
-      if (!textoGeral.includes(FILTRO_TEXTO_LIVRE)) return false;
+      if (!matchPorIdAssunto && !matchPorTexto) return false;
 
+      // 4) Origem e Prioridade = Todas → não filtrar
       return true;
     });
     const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
