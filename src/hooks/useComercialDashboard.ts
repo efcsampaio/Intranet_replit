@@ -217,40 +217,70 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const vendedoresIxc = (vendedoresQuery.data ?? []) as unknown as IxcVendedor[];
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
+    const assuntos = (assuntosQuery.data ?? []) as unknown as IxcAssunto[];
 
     // ====== Vendas no período (NOVO) — baseado em Atendimentos do IXC ======
-    const STATUS_VALIDOS_ATEND = new Set(["Novo", "Pendente", "Em progresso", "Solucionado"]);
+    // O IXC retorna apenas id_assunto (numérico) — precisamos resolver via tabela /su_oss_assunto
+    const assuntoMap = new Map<string, string>();
+    for (const a of assuntos) {
+      if (a?.id) {
+        const nome = String(a.assunto ?? a.descricao ?? "").toLowerCase();
+        assuntoMap.set(String(a.id), nome);
+      }
+    }
+
+    // IDs de assuntos que contêm "instala" no nome
+    const idsAssuntoInstalacao = new Set<string>();
+    for (const [id, nome] of assuntoMap.entries()) {
+      if (nome.includes("instala")) idsAssuntoInstalacao.add(id);
+    }
+    console.log("[VendasPeriodoNovo] assuntos totais:", assuntoMap.size, "| assuntos de instalação:", idsAssuntoInstalacao.size, "| ids:", [...idsAssuntoInstalacao]);
+
+    // Status do IXC (códigos): A=Aberto/Pendente, AN=Em análise, AS=Assumido, EN=Encaminhado,
+    // EX=Em execução, AG=Agendado, RAG=Reagendado, S=Solucionado, F=Finalizado, C=Cancelado
+    // Mapeando para os status visuais: Novo, Pendente, Em progresso, Solucionado
+    const STATUS_VALIDOS = new Set(["A", "AN", "AS", "EN", "EX", "AG", "RAG", "S"]);
 
     const getDataAbertura = (a: IxcAtendimento): string | undefined => {
-      const raw = a.data_abertura ?? (a as unknown as Record<string, string>).criado_em ?? (a as unknown as Record<string, string>).data_cadastro;
+      const raw = a.data_abertura ?? (a as unknown as Record<string, string>).criado_em;
       if (!raw) return undefined;
       const d = String(raw).substring(0, 10);
       return d === "0000-00-00" ? undefined : d;
     };
 
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
-      const desc = String(a.descricao_assunto ?? a.assunto ?? "").toLowerCase();
-      if (!desc.includes("instala")) return false; // cobre "instalação" e "instalacao"
+      // 1) Assunto contém "instala" (resolvido via id_assunto -> nome)
+      const idAssunto = String(a.id_assunto ?? "").trim();
+      if (!idAssunto || !idsAssuntoInstalacao.has(idAssunto)) return false;
+
+      // 2) Status válido (códigos do IXC)
       const status = String(a.status ?? "").trim();
-      if (!STATUS_VALIDOS_ATEND.has(status)) return false;
+      if (!STATUS_VALIDOS.has(status)) return false;
+
+      // 3) Origem = Todas → não filtrar
+      // 4) Prioridade = Todas → não filtrar
+
+      // 5) Data de abertura no período
       const dataAb = getDataAbertura(a);
       if (!dataAb) return false;
       return dataAb >= startDate && dataAb <= endDate;
     });
     const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
 
-    console.log("[Comercial VendasPeriodoNovo] Período:", startDate, "a", endDate);
-    console.log("[Comercial VendasPeriodoNovo] Total atendimentos instalação no período:", vendasPeriodoNovoCount);
+    console.log("[VendasPeriodoNovo] Período:", startDate, "→", endDate);
+    console.log("[VendasPeriodoNovo] Total atendimentos recebidos:", atendimentos.length);
+    console.log("[VendasPeriodoNovo] Status únicos:", [...new Set(atendimentos.map((a) => a.status))]);
+    console.log("[VendasPeriodoNovo] id_assunto únicos (top 20):", [...new Set(atendimentos.map((a) => a.id_assunto))].slice(0, 20));
+    console.log("[VendasPeriodoNovo] Total após filtros:", vendasPeriodoNovoCount);
     console.log(
-      "[Comercial VendasPeriodoNovo] Status únicos nos atendimentos:",
-      [...new Set(atendimentos.map((a) => a.status))]
-    );
-    console.log(
-      "[Comercial VendasPeriodoNovo] Amostra:",
+      "[VendasPeriodoNovo] Amostra:",
       vendasPeriodoNovoLista.slice(0, 10).map((a) => ({
         id: a.id,
         status: a.status,
-        descricao_assunto: a.descricao_assunto ?? a.assunto,
+        id_assunto: a.id_assunto,
+        nome_assunto: assuntoMap.get(String(a.id_assunto)),
+        origem: a.origem ?? a.origem_os_aberta,
+        prioridade: a.prioridade,
         data_abertura: getDataAbertura(a),
       }))
     );
