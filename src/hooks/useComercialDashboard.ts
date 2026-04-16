@@ -37,6 +37,18 @@ export interface IxcVendedor {
   status?: string;
 }
 
+export interface IxcAtendimento {
+  id: string | number;
+  assunto?: string | null;
+  descricao_assunto?: string | null;
+  status?: string | null;
+  origem?: string | null;
+  prioridade?: string | null;
+  data_abertura?: string | null;
+  data_ultima_atualizacao?: string | null;
+  setor?: string | null;
+}
+
 interface ComercialDashboardFilters {
   startDate: string;
   endDate: string;
