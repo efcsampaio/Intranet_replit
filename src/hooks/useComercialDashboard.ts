@@ -429,6 +429,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       instalacoesDoDia,
       vendasNoPeriodoCount,
       vendasCombinadasPeriodo,
+      totalVendasMesAtual,
     };
   }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
