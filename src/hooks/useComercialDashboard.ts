@@ -394,9 +394,17 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       return normalizarTexto(labelMap[raw] ?? raw);
     };
 
+    const matchInstalacao = (a: IxcAtendimento) => {
+      const rec = a as Record<string, unknown>;
+      const idAssunto = String(rec.id_assunto ?? "").trim();
+      const byId = idsAssuntoInstalacao.size > 0 && idAssunto !== "" && idsAssuntoInstalacao.has(idAssunto);
+      const byText = getAssuntoNormalizado(a) === "instalacao";
+      return byId || byText;
+    };
+
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
-      // 1) Assunto exatamente "Instalação" (sem busca livre em mensagem/diagnóstico/etc.)
-      if (getAssuntoNormalizado(a) !== "instalacao") return false;
+      // 1) Assunto = Instalação por id_assunto OU texto exato
+      if (!matchInstalacao(a)) return false;
 
       // 2) Status válidos
       if (!STATUS_VALIDOS.has(getStatusNormalizado(a))) return false;
@@ -408,6 +416,16 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
 
       return true;
     });
+
+    const onlyById = atendimentos.filter((a) => {
+      const rec = a as Record<string, unknown>;
+      const idAssunto = String(rec.id_assunto ?? "").trim();
+      const byId = idsAssuntoInstalacao.has(idAssunto);
+      const byText = getAssuntoNormalizado(a) === "instalacao";
+      return byId && !byText;
+    }).length;
+    console.log("[VendasPeriodoNovo] IDs assuntos instalação:", [...idsAssuntoInstalacao]);
+    console.log("[VendasPeriodoNovo] Atendimentos de instalação só por id_assunto (não texto):", onlyById);
 
     const vendasPeriodoNovoListaEnriquecida = vendasPeriodoNovoLista.map((a) => {
       const rec = a as Record<string, unknown>;
