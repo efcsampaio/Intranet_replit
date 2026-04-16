@@ -116,7 +116,11 @@ function getChaveContrato(c: IxcContrato): string {
   return String(c.id_contrato ?? c.id ?? "").trim();
 }
 
-export function useComercialDashboard({ startDate, endDate, rankingStartDate, rankingEndDate, currentUserId, role }: ComercialDashboardFilters) {
+export function useComercialDashboard({ startDate, endDate: endDateProp, rankingStartDate, rankingEndDate, currentUserId, role }: ComercialDashboardFilters) {
+  // Recalcula sempre o "hoje" para nunca ficar defasado em relação ao IXC
+  const hojeStr = new Date().toISOString().split("T")[0];
+  const endDate = endDateProp < hojeStr ? endDateProp : hojeStr;
+  console.log("[Comercial] Período usado na query → startDate:", startDate, "| endDate (prop):", endDateProp, "| endDate (efetivo):", endDate, "| hoje:", hojeStr);
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
