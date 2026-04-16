@@ -204,6 +204,26 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     staleTime: 10 * 60 * 1000,
   });
 
+  const clientesQuery = useQuery({
+    queryKey: ["ixc_clientes_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.clientes({
+          rp: 5000,
+          sortname: "id",
+          sortorder: "desc",
+        });
+        console.log("[Comercial Clientes] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Clientes] exemplo keys:", Object.keys(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar clientes:", err);
+        return [];
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
