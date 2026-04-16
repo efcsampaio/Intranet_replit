@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X, Wrench } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X, Wrench, Share2 } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,6 +10,7 @@ import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { MetricSkeleton } from "@/components/Skeletons";
 import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPeriodoDetalhesModal";
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
+import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
 
 const cardClass =
