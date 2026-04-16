@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X, Wrench } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -332,6 +332,36 @@ const DashboardComercial = () => {
                     </p>
                   </div>
                 </>
+              )}
+            </div>
+
+            {/* Vendas no período (NOVO) — Atendimentos de instalação */}
+            <div className="grid gap-4 md:grid-cols-2">
+              {loading ? (
+                <MetricSkeleton />
+              ) : (
+                <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.55s" }}>
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        Vendas no período (novo)
+                      </span>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Atendimentos de instalação (Abertura)
+                      </p>
+                    </div>
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                      <Wrench className="h-4 w-4 text-emerald-400" />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-semibold leading-tight">
+                    {data?.vendasPeriodoNovoCount ?? 0}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Descrição assunto = "Instalação", status Novo/Pendente/Em progresso/Solucionado,
+                    abertura de {startDate} a {endDate}
+                  </p>
+                </div>
               )}
             </div>
           </section>

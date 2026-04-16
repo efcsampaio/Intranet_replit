@@ -93,6 +93,7 @@ export const devlem1 = {
     }
   },
   vendedores: (params?: ListParams) => listar("/vendedor", params),
+  atendimentos: (params?: ListParams) => listar("/su_oss_chamado", params),
 };
 
 export type { ListParams, ListResponse };
