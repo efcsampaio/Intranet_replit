@@ -342,6 +342,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const vendedoresIxc = (vendedoresQuery.data ?? []) as unknown as IxcVendedor[];
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
+    const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
 
     const clienteNomeMap = new Map<string, string>();
