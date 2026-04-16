@@ -598,6 +598,14 @@ const DashboardComercial = () => {
         endDate={endDate}
         vendasData={data?.vendasCombinadasPeriodo ?? []}
       />
+      {/* Atendimentos de instalação modal */}
+      <AtendimentosInstalacaoModal
+        isOpen={isAtendimentosModalOpen}
+        onClose={() => setIsAtendimentosModalOpen(false)}
+        atendimentos={data?.vendasPeriodoNovoLista ?? []}
+        startDate={startDate}
+        endDate={endDate}
+      />
     </div>
   );
 };
