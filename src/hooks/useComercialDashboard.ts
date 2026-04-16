@@ -169,19 +169,37 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
   });
 
   const atendimentosQuery = useQuery({
-    queryKey: ["ixc_atendimentos_comercial"],
+    queryKey: ["ixc_atendimentos_comercial_su_ticket"],
     queryFn: async () => {
       try {
+        // /su_ticket não aceita sort por data_abertura — usar id desc
         const { registros } = await devlem1.atendimentos({
           rp: 5000,
-          sortname: "data_abertura",
+          sortname: "id",
           sortorder: "desc",
         });
-        console.log("[Comercial Atendimentos] brutos recebidos:", registros?.length);
-        if (registros?.[0]) console.log("[Comercial Atendimentos] exemplo:", JSON.stringify(registros[0]));
-        return registros ?? [];
+        const lista = registros ?? [];
+        console.log("[su_ticket] Total bruto recebido:", lista.length);
+        if (lista[0]) {
+          const first = lista[0] as Record<string, unknown>;
+          console.log("[su_ticket] Primeiro registro completo:", JSON.stringify(first, null, 2));
+          console.log("[su_ticket] Todos os campos disponíveis:", Object.keys(first));
+          console.log(
+            "[su_ticket] Campos de data:",
+            Object.keys(first).filter((k) =>
+              k.includes("data") || k.includes("criado") || k.includes("abertura")
+            )
+          );
+          const sample = lista.slice(0, 200) as Array<Record<string, unknown>>;
+          console.log("[su_ticket] 'status' únicos:", [...new Set(sample.map((a) => a.status))]);
+          console.log("[su_ticket] 'novo_status' únicos:", [...new Set(sample.map((a) => a.novo_status))]);
+          console.log("[su_ticket] 'situacao' únicos:", [...new Set(sample.map((a) => a.situacao))]);
+          console.log("[su_ticket] 'assunto' únicos (top 10):", [...new Set(sample.map((a) => a.assunto))].slice(0, 10));
+          console.log("[su_ticket] 'id_assunto' únicos (top 10):", [...new Set(sample.map((a) => a.id_assunto))].slice(0, 10));
+        }
+        return lista;
       } catch (err) {
-        console.error("[Comercial] Erro ao buscar atendimentos:", err);
+        console.error("[Comercial] Erro ao buscar atendimentos /su_ticket:", err);
         return [];
       }
     },
