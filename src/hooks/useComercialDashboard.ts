@@ -248,6 +248,12 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       return d === "0000-00-00" ? undefined : d;
     };
 
+    // Helper: normalizar texto (remove acentos, lowercase) para busca livre
+    const normalizarTexto = (s: string) =>
+      s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+    const FILTRO_TEXTO_LIVRE = normalizarTexto("instala"); // simula caixa "Filtrar por" do IXC
+
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
       // 1) Assunto contém "instala" (resolvido via id_assunto -> nome)
       const idAssunto = String(a.id_assunto ?? "").trim();
@@ -263,7 +269,35 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       // 5) Data de abertura no período
       const dataAb = getDataAbertura(a);
       if (!dataAb) return false;
-      return dataAb >= startDate && dataAb <= endDate;
+      if (dataAb < startDate || dataAb > endDate) return false;
+
+      // 6) Filtro de texto livre "instala" (simula caixa "Filtrar por" do IXC)
+      // Junta vários campos textuais e normaliza (sem acentos, lowercase)
+      const rec = a as unknown as Record<string, unknown>;
+      const nomeAssuntoResolvido = assuntoMap.get(idAssunto) ?? "";
+      const textoGeral = normalizarTexto(
+        [
+          nomeAssuntoResolvido,
+          a.descricao_assunto ?? "",
+          a.assunto ?? "",
+          rec.cliente_nome ?? "",
+          rec.cliente ?? "",
+          rec.razao ?? "",
+          rec.nome_contato ?? "",
+          rec.contato ?? "",
+          rec.observacoes ?? "",
+          rec.observacao ?? "",
+          rec.diagnostico ?? "",
+          rec.mensagem ?? "",
+          rec.titulo ?? "",
+        ]
+          .map((v) => String(v ?? ""))
+          .join(" ")
+      );
+
+      if (!textoGeral.includes(FILTRO_TEXTO_LIVRE)) return false;
+
+      return true;
     });
     const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
 
