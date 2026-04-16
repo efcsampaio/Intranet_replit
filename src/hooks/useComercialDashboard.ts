@@ -238,6 +238,19 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const assuntos = (assuntosQuery.data ?? []) as unknown as IxcAssunto[];
+    const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+
+    // Mapa id_cliente -> nome (razao / fantasia / nome)
+    const clienteNomeMap = new Map<string, string>();
+    for (const c of clientes) {
+      const id = c?.id != null ? String(c.id) : "";
+      if (!id) continue;
+      const nome = String(
+        c.razao ?? c.fantasia ?? c.nome ?? c.razao_social ?? c.cliente ?? `#${id}`
+      );
+      clienteNomeMap.set(id, nome);
+    }
+    console.log("[Comercial Clientes] map size:", clienteNomeMap.size);
 
     // ====== Vendas no período (NOVO) — baseado em Atendimentos do IXC ======
     // O IXC retorna apenas id_assunto (numérico) — precisamos resolver via tabela /su_oss_assunto
