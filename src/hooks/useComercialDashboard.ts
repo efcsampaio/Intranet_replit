@@ -192,6 +192,44 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const funcionarios = (funcionariosQuery.data ?? []) as unknown as IxcFuncionario[];
     const vendedoresIxc = (vendedoresQuery.data ?? []) as unknown as IxcVendedor[];
     const goals = salesGoalsQuery.data ?? [];
+    const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
+
+    // ====== Vendas no período (NOVO) — baseado em Atendimentos do IXC ======
+    const STATUS_VALIDOS_ATEND = new Set(["Novo", "Pendente", "Em progresso", "Solucionado"]);
+
+    const getDataAbertura = (a: IxcAtendimento): string | undefined => {
+      const raw = a.data_abertura ?? (a as unknown as Record<string, string>).criado_em ?? (a as unknown as Record<string, string>).data_cadastro;
+      if (!raw) return undefined;
+      const d = String(raw).substring(0, 10);
+      return d === "0000-00-00" ? undefined : d;
+    };
+
+    const vendasPeriodoNovoLista = atendimentos.filter((a) => {
+      const desc = String(a.descricao_assunto ?? a.assunto ?? "").toLowerCase();
+      if (!desc.includes("instala")) return false; // cobre "instalação" e "instalacao"
+      const status = String(a.status ?? "").trim();
+      if (!STATUS_VALIDOS_ATEND.has(status)) return false;
+      const dataAb = getDataAbertura(a);
+      if (!dataAb) return false;
+      return dataAb >= startDate && dataAb <= endDate;
+    });
+    const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
+
+    console.log("[Comercial VendasPeriodoNovo] Período:", startDate, "a", endDate);
+    console.log("[Comercial VendasPeriodoNovo] Total atendimentos instalação no período:", vendasPeriodoNovoCount);
+    console.log(
+      "[Comercial VendasPeriodoNovo] Status únicos nos atendimentos:",
+      [...new Set(atendimentos.map((a) => a.status))]
+    );
+    console.log(
+      "[Comercial VendasPeriodoNovo] Amostra:",
+      vendasPeriodoNovoLista.slice(0, 10).map((a) => ({
+        id: a.id,
+        status: a.status,
+        descricao_assunto: a.descricao_assunto ?? a.assunto,
+        data_abertura: getDataAbertura(a),
+      }))
+    );
 
     // Mapa de vendedores IXC (tabela /vendedor) para o ranking PAP
     const vendedorIxcMap = new Map<string, IxcVendedor>();
