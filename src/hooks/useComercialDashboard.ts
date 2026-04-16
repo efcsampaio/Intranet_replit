@@ -331,7 +331,31 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       // 4) Origem e Prioridade = Todas → não filtrar
       return true;
     });
-    const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
+
+    // Enriquecer cada atendimento com cliente_nome e assunto resolvidos
+    const vendasPeriodoNovoListaEnriquecida = vendasPeriodoNovoLista.map((a) => {
+      const rec = a as unknown as Record<string, unknown>;
+      const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
+      const idAssunto = String(a.id_assunto ?? "").trim();
+      const clienteNome =
+        (rec.cliente_nome as string) ??
+        (rec.cliente as string) ??
+        (rec.razao as string) ??
+        clienteNomeMap.get(idCliente) ??
+        (idCliente ? `#${idCliente}` : "—");
+      const assuntoNome =
+        a.assunto ||
+        a.descricao_assunto ||
+        assuntoMap.get(idAssunto) ||
+        (idAssunto ? `#${idAssunto}` : "—");
+      return {
+        ...a,
+        cliente_nome: clienteNome,
+        assunto: assuntoNome,
+      } as IxcAtendimento;
+    });
+
+    const vendasPeriodoNovoCount = vendasPeriodoNovoListaEnriquecida.length;
 
     console.log("[VendasPeriodoNovo] Período:", startDate, "→", endDate);
     console.log("[VendasPeriodoNovo] Total atendimentos recebidos:", atendimentos.length);
