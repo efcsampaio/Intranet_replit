@@ -160,6 +160,26 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     staleTime: 5 * 60 * 1000,
   });
 
+  const atendimentosQuery = useQuery({
+    queryKey: ["ixc_atendimentos_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.atendimentos({
+          rp: 5000,
+          sortname: "data_abertura",
+          sortorder: "desc",
+        });
+        console.log("[Comercial Atendimentos] brutos recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Atendimentos] exemplo:", JSON.stringify(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar atendimentos:", err);
+        return [];
+      }
+    },
+    staleTime: 2 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
