@@ -191,7 +191,7 @@ const DashboardComercial = () => {
                         {data?.percentualMeta ? `${data.percentualMeta.toFixed(1)}%` : "0%"}
                       </p>
                       <span className="text-xs text-slate-400">
-                        ({data?.totalVendas ?? 0} / {data?.metaMes ?? 0} vendas)
+                        ({data?.totalVendasMesAtual ?? 0} / {data?.metaMes ?? 0} vendas)
                       </span>
                     </div>
                     {data?.metaMes ? (
