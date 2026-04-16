@@ -221,9 +221,17 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
 
     const vendasContratosAtivosPeriodo = contratosNoPeriodo.filter((c) => c.status === "A");
 
-    const vendasNoPeriodo = [...vendasPreContratosPeriodo, ...vendasContratosAtivosPeriodo];
+    // Deduplicar por id: se a mesma venda aparece como pré (P) e como ativo (A), conta apenas uma vez (prioriza A)
+    const vendasMap = new Map<string, IxcContrato>();
+    for (const c of vendasPreContratosPeriodo) {
+      if (c.id) vendasMap.set(String(c.id), c);
+    }
+    for (const c of vendasContratosAtivosPeriodo) {
+      if (c.id) vendasMap.set(String(c.id), c);
+    }
+    const vendasNoPeriodo = Array.from(vendasMap.values());
     const vendasNoPeriodoCount = vendasNoPeriodo.length;
-    console.log("[Comercial] vendasNoPeriodo (P+A):", vendasNoPeriodoCount, "| pré:", vendasPreContratosPeriodo.length, "| ativos:", vendasContratosAtivosPeriodo.length);
+    console.log("[Comercial] vendasNoPeriodo (dedup P+A):", vendasNoPeriodoCount, "| pré:", vendasPreContratosPeriodo.length, "| ativos:", vendasContratosAtivosPeriodo.length);
 
     // Helper: montar ranking por campo
     const funcPorId = (id: string) => vendedorMap.get(id) ?? `#${id}`;
