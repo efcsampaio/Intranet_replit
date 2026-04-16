@@ -380,6 +380,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .trim();
 
     const STATUS_VALIDOS = new Set(["novo", "pendente", "em progresso", "solucionado"]);
+    // Códigos de OS / status que aparecem no XLS de instalações do IXC
+    const STATUS_COD_VALIDOS = new Set([
+      "osag", "osab", "osex", "osen", "osas", "osrag",
+      "n", "p", "ep", "s",
+      "f", "c", "t", "en", "as", "ag", "rag", "ex", "an",
+    ]);
 
     const getAssuntoNormalizado = (a: IxcAtendimento) => {
       const rec = a as Record<string, unknown>;
