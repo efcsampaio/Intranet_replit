@@ -645,13 +645,13 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       vendasCombinadasPeriodo,
       totalVendasMesAtual,
       vendasPeriodoNovoCount,
-      vendasPeriodoNovoLista,
+      vendasPeriodoNovoLista: vendasPeriodoNovoListaEnriquecida,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, clientesQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || assuntosQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || assuntosQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || assuntosQuery.isLoading || clientesQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || assuntosQuery.error || clientesQuery.error,
   };
 }
