@@ -183,21 +183,13 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
   });
 
   const atendimentosQuery = useQuery({
-    queryKey: ["ixc_atendimentos_su_ticket"],
+    queryKey: ["ixc_atendimentos_su_ticket", startDate, endDate],
     queryFn: async () => {
       try {
-        const data = await devlem1.atendimentos({
-          rp: 5000,
-          pagina: 1,
-          sortname: "id",
-          sortorder: "desc",
-        });
-
-        const listaBruta = Array.isArray(data?.registros)
-          ? data.registros
-          : Array.isArray(data)
-            ? data
-            : [];
+        let pagina = 1;
+        const rp = 10000;
+        let totalApi = Number.POSITIVE_INFINITY;
+        const todosList: Array<Record<string, unknown>> = [];
 
         const STATUS_LABELS: Record<string, string> = {
           N: "Novo",
@@ -206,23 +198,66 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
           S: "Solucionado",
         };
 
-        const lista = (listaBruta as Array<Record<string, unknown>>).map((item) => ({
+        const normalizarRegistro = (item: Record<string, unknown>) => ({
           ...item,
           assunto: String(item.assunto ?? item.titulo ?? ""),
-          descricao_assunto: String(item.descricao_assunto ?? item.titulo ?? ""),
-          novo_status: String(item.novo_status ?? STATUS_LABELS[String(item.su_status ?? "")] ?? ""),
-          criado_em: String(item.criado_em ?? item.data_abertura ?? item.data_criacao ?? ""),
+          descricao_assunto: String(item.descricao_assunto ?? item.descricao ?? item.titulo ?? ""),
+          novo_status: String(item.novo_status ?? STATUS_LABELS[String(item.su_status ?? "")] ?? item.su_status ?? ""),
+          criado_em: String(item.criado_em ?? item.data_abertura ?? item.data_criacao ?? item.data_cadastro ?? ""),
           mensagem: String(item.mensagem ?? item.menssagem ?? ""),
-        }));
+        });
 
-        console.log("[su_ticket] Total bruto:", lista.length);
-        if (lista[0]) {
-          const first = lista[0] as Record<string, unknown>;
-          console.log("[su_ticket] Campos:", Object.keys(first));
-          console.log("[su_ticket] Primeiro registro:", JSON.stringify(first, null, 2));
+        while (todosList.length < totalApi) {
+          const data = await devlem1.atendimentos({
+            rp,
+            pagina,
+            sortname: "id",
+            sortorder: "desc",
+          });
+
+          const registrosBrutos = Array.isArray(data?.registros)
+            ? data.registros
+            : Array.isArray(data)
+              ? data
+              : [];
+
+          const registros = (registrosBrutos as Array<Record<string, unknown>>).map(normalizarRegistro);
+
+          if (pagina === 1) {
+            totalApi = parseInt(String(data?.total ?? (data as { qnt_total?: string | number })?.qnt_total ?? registros.length), 10);
+            if (!Number.isFinite(totalApi) || totalApi <= 0) totalApi = registros.length;
+            console.log("[su_ticket] total informado pela API:", data?.total ?? (data as { qnt_total?: string | number })?.qnt_total);
+            console.log("[su_ticket] registros recebidos:", registros.length);
+            if (registros[0]) {
+              console.log("[su_ticket] Campos:", Object.keys(registros[0]));
+              console.log("[su_ticket] Primeiro registro:", JSON.stringify(registros[0], null, 2));
+            }
+            console.log("[su_ticket] Total real na API:", totalApi);
+          }
+
+          if (registros.length === 0) break;
+
+          todosList.push(...registros);
+          console.log(`[su_ticket] Página ${pagina}: +${registros.length} → total acumulado: ${todosList.length}`);
+
+          const datasPagina = registros
+            .map((item) => String(item.criado_em ?? item.data_abertura ?? item.data_criacao ?? item.data_cadastro ?? "").substring(0, 10))
+            .filter((d) => d && d !== "0000-00-00")
+            .sort();
+
+          const menorDataPagina = datasPagina[0];
+          const maiorDataPagina = datasPagina[datasPagina.length - 1];
+          if (menorDataPagina && maiorDataPagina && maiorDataPagina < startDate) {
+            console.log(`[su_ticket] Parando na página ${pagina} porque os registros já estão anteriores ao período (${menorDataPagina} → ${maiorDataPagina}).`);
+            break;
+          }
+
+          if (todosList.length >= totalApi || registros.length < rp) break;
+          pagina += 1;
         }
 
-        return lista;
+        console.log("[su_ticket] Total final recebido:", todosList.length);
+        return todosList;
       } catch (err) {
         console.error("[su_ticket] Erro:", err);
         return [];
@@ -288,7 +323,8 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       const raw =
         a.data_abertura ??
         a.criado_em ??
-        (rec.data_criacao as string | undefined);
+        (rec.data_criacao as string | undefined) ??
+        (rec.data_cadastro as string | undefined);
       if (!raw) return undefined;
       const d = String(raw).substring(0, 10);
       return d === "0000-00-00" ? undefined : d;
@@ -298,23 +334,46 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       String(s)
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
+        .toLowerCase()
+        .trim();
 
-    const STATUS_VALIDOS = new Set([
-      "novo",
-      "pendente",
-      "em progresso",
-      "solucionado",
-    ]);
+    const STATUS_VALIDOS = new Set(["novo", "pendente", "em progresso", "solucionado"]);
+
+    const getTextoBusca = (a: IxcAtendimento) => {
+      const rec = a as Record<string, unknown>;
+      return normalizarTexto(
+        [
+          rec.assunto,
+          rec.titulo,
+          rec.descricao_assunto,
+          rec.descricao,
+          rec.diagnostico,
+          rec.mensagem,
+          rec.observacao,
+          rec.observacoes,
+          rec.solucao,
+          rec.historico,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
+    };
+
+    const getStatusNormalizado = (a: IxcAtendimento) => {
+      const rec = a as Record<string, unknown>;
+      const raw = String(rec.novo_status ?? rec.su_status ?? rec.status ?? "");
+      const labelMap: Record<string, string> = {
+        N: "Novo",
+        P: "Pendente",
+        EP: "Em progresso",
+        S: "Solucionado",
+      };
+      return normalizarTexto(labelMap[raw] ?? raw);
+    };
 
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
-      const textoAssunto = normalizarTexto(
-        `${a.assunto ?? ""} ${a.descricao_assunto ?? ""}`
-      );
-      if (!textoAssunto.includes("instala")) return false;
-
-      const novoStatus = normalizarTexto(String(a.novo_status ?? a.status ?? ""));
-      if (!STATUS_VALIDOS.has(novoStatus)) return false;
+      if (!getTextoBusca(a).includes("instala")) return false;
+      if (!STATUS_VALIDOS.has(getStatusNormalizado(a))) return false;
 
       const dataAb = getDataAbertura(a);
       if (!dataAb) return false;
@@ -341,21 +400,27 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     });
 
     const vendasPeriodoNovoCount = vendasPeriodoNovoListaEnriquecida.length;
+    const total = atendimentos.length;
+    const aposTexto = atendimentos.filter((a) => getTextoBusca(a).includes("instala")).length;
+    const aposStatus = atendimentos.filter((a) => STATUS_VALIDOS.has(getStatusNormalizado(a))).length;
+    const aposPeriodo = atendimentos.filter((a) => {
+      const d = getDataAbertura(a);
+      return Boolean(d && d >= startDate && d <= endDate);
+    }).length;
 
-    console.log("[VendasPeriodoNovo] Total bruto:", atendimentos.length);
-    console.log(
-      "[VendasPeriodoNovo] Após filtro assunto:",
-      atendimentos.filter((a) =>
-        normalizarTexto(`${a.assunto ?? ""} ${a.descricao_assunto ?? ""}`).includes("instala")
-      ).length
-    );
-    console.log(
-      "[VendasPeriodoNovo] Após filtro status:",
-      atendimentos.filter((a) =>
-        STATUS_VALIDOS.has(normalizarTexto(String(a.novo_status ?? a.status ?? "")))
-      ).length
-    );
-    console.log("[VendasPeriodoNovo] Final:", vendasPeriodoNovoCount);
+    const distStatus = new Map<string, number>();
+    atendimentos.forEach((a) => {
+      const rec = a as Record<string, unknown>;
+      const s = String(rec.novo_status ?? rec.su_status ?? rec.status ?? "sem_status");
+      distStatus.set(s, (distStatus.get(s) ?? 0) + 1);
+    });
+
+    console.log("[VendasPeriodoNovo] Total bruto:", total);
+    console.log("[VendasPeriodoNovo] Após filtro texto 'instala':", aposTexto);
+    console.log("[VendasPeriodoNovo] Após filtro status:", aposStatus);
+    console.log("[VendasPeriodoNovo] Após filtro período:", aposPeriodo);
+    console.log("[VendasPeriodoNovo] Final (todos os filtros):", vendasPeriodoNovoCount);
+    console.log("[VendasPeriodoNovo] Distribuição status:", Object.fromEntries(distStatus));
     console.log(
       "[VendasPeriodoNovo] Amostra:",
       vendasPeriodoNovoListaEnriquecida.slice(0, 5).map((a) => ({
