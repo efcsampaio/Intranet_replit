@@ -381,10 +381,13 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       const matchPorTexto = textoGeral.includes(FILTRO_TEXTO_LIVRE);
 
       if (!matchPorIdAssunto && !matchPorTexto) return false;
+      cntInstala++;
 
       // 4) Origem e Prioridade = Todas → não filtrar
       return true;
     });
+
+    console.log("[VendasPeriodoNovo] Diagnóstico filtros — passou status:", cntStatus, "| +período:", cntPeriodo, "| +instala:", cntInstala);
 
     // Enriquecer cada atendimento com cliente_nome e assunto resolvidos
     const vendasPeriodoNovoListaEnriquecida = vendasPeriodoNovoLista.map((a) => {
