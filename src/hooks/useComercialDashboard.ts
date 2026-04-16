@@ -43,12 +43,26 @@ export interface IxcAtendimento {
   assunto?: string | null;
   descricao_assunto?: string | null;
   status?: string | null;
+  novo_status?: string | null;
+  situacao?: string | null;
   origem?: string | null;
   origem_os_aberta?: string | null;
   prioridade?: string | null;
   data_abertura?: string | null;
+  criado_em?: string | null;
+  data_criacao?: string | null;
+  data_cadastro?: string | null;
   data_ultima_atualizacao?: string | null;
+  ultima_alteracao?: string | null;
   setor?: string | null;
+  departamento?: string | null;
+  tipo?: string | null;
+  protocolo?: string | null;
+  cliente?: string | null;
+  cliente_nome?: string | null;
+  razao_social?: string | null;
+  diagnostico?: string | null;
+  mensagem?: string | null;
 }
 
 export interface IxcAssunto {
