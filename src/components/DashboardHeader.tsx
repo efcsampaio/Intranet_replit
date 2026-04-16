@@ -68,7 +68,6 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
         </button>
         <div className="flex items-center gap-2">
           <LogoK2 variant="light" className="h-7 md:h-8 w-auto" />
-          <span className="hidden md:inline text-sm font-semibold text-white tracking-wide">NETWORK</span>
         </div>
       </div>
 
