@@ -142,7 +142,42 @@ const DashboardComercial = () => {
 
           {/* Section 1: Key Performance Metrics */}
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold text-slate-200">Key Performance Metrics</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-slate-200">Key Performance Metrics</h2>
+              <button
+                onClick={async () => {
+                  if (loading || !data) {
+                    toast.error("Aguarde os dados carregarem.");
+                    return;
+                  }
+                  try {
+                    await shareKpiPdfWhatsApp({
+                      title: "Painel Comercial — KPIs",
+                      subtitle: `K2 Network • ${firstName}`,
+                      periodo: `${startDate} a ${endDate}`,
+                      kpis: [
+                        { label: "Meta do mês", value: String(data.metaMes ?? 0) },
+                        {
+                          label: "% da meta atingida",
+                          value: `${(data.percentualMeta ?? 0).toFixed(1)}% (${data.instalacoesMesAtualCount ?? 0}/${data.metaMes ?? 0})`,
+                        },
+                        { label: "Vendas do dia", value: String(data.vendasDoDiaCount ?? 0) },
+                        { label: "Instalações do dia", value: String(data.instalacoesDoDiaCount ?? 0) },
+                        { label: "Vendas no período", value: String(data.vendasNoPeriodoCount ?? 0) },
+                        { label: "Instalações no período", value: String(data.vendasPeriodoNovoCount ?? 0) },
+                      ],
+                    });
+                  } catch {
+                    toast.error("Erro ao gerar PDF.");
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/40 px-3 py-1.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 transition-all duration-200"
+                title="Compartilhar KPIs em PDF via WhatsApp"
+              >
+                <Share2 className="h-3 w-3" />
+                Compartilhar PDF no WhatsApp
+              </button>
+            </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               {loading ? (
