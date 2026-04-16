@@ -188,6 +188,22 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     staleTime: 2 * 60 * 1000,
   });
 
+  const assuntosQuery = useQuery({
+    queryKey: ["ixc_assuntos_atendimento"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.assuntosAtendimento({ rp: 1000 });
+        console.log("[Comercial Assuntos] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Assuntos] exemplo:", JSON.stringify(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar assuntos:", err);
+        return [];
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
