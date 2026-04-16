@@ -376,9 +376,39 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
 
+    // % da Meta Atingida: SEMPRE usa vendas do mês atual (1º do mês até hoje),
+    // independente do filtro de período (startDate/endDate)
+    const hojeDate = new Date();
+    const primeiroDiaMesStr = `${hojeDate.getFullYear()}-${String(hojeDate.getMonth() + 1).padStart(2, "0")}-01`;
+
+    const vendasMesAtualPre = preContratos.filter((c) => {
+      if (c.status !== "P") return false;
+      const dataBase = getDataBaseContrato(c);
+      return Boolean(dataBase && dataBase >= primeiroDiaMesStr && dataBase <= hojeStr);
+    });
+
+    const vendasMesAtualAtivos = contratosAtivos.filter((c) => {
+      if (c.status !== "A") return false;
+      const dataAtiv = getDataAtivacaoContrato(c);
+      return Boolean(dataAtiv && dataAtiv >= primeiroDiaMesStr && dataAtiv <= hojeStr);
+    });
+
+    const mapaMesAtual = new Map<string, IxcContrato>();
+    for (const c of vendasMesAtualPre) {
+      const chave = getChaveContrato(c);
+      if (chave) mapaMesAtual.set(chave, c);
+    }
+    for (const c of vendasMesAtualAtivos) {
+      const chave = getChaveContrato(c);
+      if (chave && !mapaMesAtual.has(chave)) mapaMesAtual.set(chave, c);
+    }
+    const totalVendasMesAtual = mapaMesAtual.size;
+
     const metaGlobal = goals.find((g) => g.seller_id === null);
     const metaMes = metaGlobal?.goal_value ?? 0;
-    const percentualMeta = metaMes > 0 ? Math.min(100, (totalVendas / metaMes) * 100) : 0;
+    const percentualMeta = metaMes > 0 ? Math.min(100, (totalVendasMesAtual / metaMes) * 100) : 0;
+
+    console.log("[Comercial Meta] Mês atual:", primeiroDiaMesStr, "a", hojeStr, "| total único:", totalVendasMesAtual, "| meta:", metaMes);
 
     return {
       totalVendas,
@@ -399,6 +429,7 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       instalacoesDoDia,
       vendasNoPeriodoCount,
       vendasCombinadasPeriodo,
+      totalVendasMesAtual,
     };
   }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
