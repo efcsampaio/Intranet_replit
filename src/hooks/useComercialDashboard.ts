@@ -339,24 +339,9 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
 
     const STATUS_VALIDOS = new Set(["novo", "pendente", "em progresso", "solucionado"]);
 
-    const getTextoBusca = (a: IxcAtendimento) => {
+    const getAssuntoNormalizado = (a: IxcAtendimento) => {
       const rec = a as Record<string, unknown>;
-      return normalizarTexto(
-        [
-          rec.assunto,
-          rec.titulo,
-          rec.descricao_assunto,
-          rec.descricao,
-          rec.diagnostico,
-          rec.mensagem,
-          rec.observacao,
-          rec.observacoes,
-          rec.solucao,
-          rec.historico,
-        ]
-          .filter(Boolean)
-          .join(" ")
-      );
+      return normalizarTexto(String(rec.assunto ?? rec.titulo ?? rec.descricao_assunto ?? ""));
     };
 
     const getStatusNormalizado = (a: IxcAtendimento) => {
@@ -372,9 +357,13 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     };
 
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
-      if (!getTextoBusca(a).includes("instala")) return false;
+      // 1) Assunto exatamente "Instalação" (sem busca livre em mensagem/diagnóstico/etc.)
+      if (getAssuntoNormalizado(a) !== "instalacao") return false;
+
+      // 2) Status válidos
       if (!STATUS_VALIDOS.has(getStatusNormalizado(a))) return false;
 
+      // 3) Data de abertura no período
       const dataAb = getDataAbertura(a);
       if (!dataAb) return false;
       if (dataAb < startDate || dataAb > endDate) return false;
@@ -400,13 +389,18 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     });
 
     const vendasPeriodoNovoCount = vendasPeriodoNovoListaEnriquecida.length;
-    const total = atendimentos.length;
-    const aposTexto = atendimentos.filter((a) => getTextoBusca(a).includes("instala")).length;
-    const aposStatus = atendimentos.filter((a) => STATUS_VALIDOS.has(getStatusNormalizado(a))).length;
-    const aposPeriodo = atendimentos.filter((a) => {
-      const d = getDataAbertura(a);
-      return Boolean(d && d >= startDate && d <= endDate);
-    }).length;
+    const totalAt = atendimentos.length;
+    const aposAssunto = atendimentos.filter((a) => getAssuntoNormalizado(a) === "instalacao").length;
+    const aposAssuntoStatus = atendimentos.filter(
+      (a) => getAssuntoNormalizado(a) === "instalacao" && STATUS_VALIDOS.has(getStatusNormalizado(a))
+    ).length;
+
+    const distAssunto = new Map<string, number>();
+    atendimentos.forEach((a) => {
+      const v = getAssuntoNormalizado(a) || "sem_assunto";
+      distAssunto.set(v, (distAssunto.get(v) ?? 0) + 1);
+    });
+    const topAssuntos = [...distAssunto.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 
     const distStatus = new Map<string, number>();
     atendimentos.forEach((a) => {
@@ -415,11 +409,11 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       distStatus.set(s, (distStatus.get(s) ?? 0) + 1);
     });
 
-    console.log("[VendasPeriodoNovo] Total bruto:", total);
-    console.log("[VendasPeriodoNovo] Após filtro texto 'instala':", aposTexto);
-    console.log("[VendasPeriodoNovo] Após filtro status:", aposStatus);
-    console.log("[VendasPeriodoNovo] Após filtro período:", aposPeriodo);
-    console.log("[VendasPeriodoNovo] Final (todos os filtros):", vendasPeriodoNovoCount);
+    console.log("[VendasPeriodoNovo] Total bruto:", totalAt);
+    console.log("[VendasPeriodoNovo] Após filtro assunto = 'instalacao':", aposAssunto);
+    console.log("[VendasPeriodoNovo] Após filtro assunto + status:", aposAssuntoStatus);
+    console.log("[VendasPeriodoNovo] Final (+ período):", vendasPeriodoNovoCount);
+    console.log("[VendasPeriodoNovo] Top assuntos:", topAssuntos);
     console.log("[VendasPeriodoNovo] Distribuição status:", Object.fromEntries(distStatus));
     console.log(
       "[VendasPeriodoNovo] Amostra:",
