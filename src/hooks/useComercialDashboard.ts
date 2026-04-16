@@ -412,12 +412,20 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return byId || byText;
     };
 
+    const getStatusCodNorm = (a: IxcAtendimento) => {
+      const rec = a as Record<string, unknown>;
+      return normalizarTexto(String(rec.status_os_cod ?? rec.status_os ?? rec.su_status ?? rec.status ?? ""));
+    };
+
+    const isStatusValido = (a: IxcAtendimento) =>
+      STATUS_VALIDOS.has(getStatusNormalizado(a)) || STATUS_COD_VALIDOS.has(getStatusCodNorm(a));
+
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
       // 1) Assunto = Instalação por id_assunto OU texto exato
       if (!matchInstalacao(a)) return false;
 
-      // 2) Status válidos
-      if (!STATUS_VALIDOS.has(getStatusNormalizado(a))) return false;
+      // 2) Status válidos (label OU código de OS)
+      if (!isStatusValido(a)) return false;
 
       // 3) Data de abertura no período
       const dataAb = getDataAbertura(a);
@@ -426,6 +434,38 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
       return true;
     });
+
+    // === Diagnóstico: instalação no período, mas REJEITADAS pelo filtro de status ===
+    const rejeitadasPorStatus = atendimentos.filter((a) => {
+      if (!matchInstalacao(a)) return false;
+      const dataAb = getDataAbertura(a);
+      if (!dataAb || dataAb < startDate || dataAb > endDate) return false;
+      return !isStatusValido(a);
+    });
+    console.log("[Diff Instalações] Rejeitadas pelo status (instalação no período):", rejeitadasPorStatus.length);
+    console.log(
+      "[Diff Instalações] Detalhes rejeitadas:",
+      rejeitadasPorStatus.slice(0, 20).map((a) => {
+        const rec = a as Record<string, unknown>;
+        return {
+          id: a.id,
+          assunto: a.assunto,
+          id_assunto: rec.id_assunto,
+          novo_status: rec.novo_status,
+          su_status: rec.su_status,
+          status: rec.status,
+          status_os: rec.status_os,
+          status_os_cod: rec.status_os_cod,
+          data_abertura: rec.data_abertura ?? rec.criado_em,
+        };
+      })
+    );
+
+    // === Diagnóstico: lista de IDs presentes no card (para diff com XLS) ===
+    console.log(
+      "[VendasPeriodoNovo] IDs no card:",
+      vendasPeriodoNovoLista.map((a) => String(a.id)).sort((x, y) => Number(x) - Number(y))
+    );
 
     const onlyById = atendimentos.filter((a) => {
       const rec = a as Record<string, unknown>;
