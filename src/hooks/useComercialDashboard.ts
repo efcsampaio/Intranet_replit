@@ -204,6 +204,26 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     staleTime: 10 * 60 * 1000,
   });
 
+  const clientesQuery = useQuery({
+    queryKey: ["ixc_clientes_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.clientes({
+          rp: 5000,
+          sortname: "id",
+          sortorder: "desc",
+        });
+        console.log("[Comercial Clientes] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Clientes] exemplo keys:", Object.keys(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar clientes:", err);
+        return [];
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
@@ -218,6 +238,19 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const assuntos = (assuntosQuery.data ?? []) as unknown as IxcAssunto[];
+    const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+
+    // Mapa id_cliente -> nome (razao / fantasia / nome)
+    const clienteNomeMap = new Map<string, string>();
+    for (const c of clientes) {
+      const id = c?.id != null ? String(c.id) : "";
+      if (!id) continue;
+      const nome = String(
+        c.razao ?? c.fantasia ?? c.nome ?? c.razao_social ?? c.cliente ?? `#${id}`
+      );
+      clienteNomeMap.set(id, nome);
+    }
+    console.log("[Comercial Clientes] map size:", clienteNomeMap.size);
 
     // ====== Vendas no período (NOVO) — baseado em Atendimentos do IXC ======
     // O IXC retorna apenas id_assunto (numérico) — precisamos resolver via tabela /su_oss_assunto
@@ -298,7 +331,31 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       // 4) Origem e Prioridade = Todas → não filtrar
       return true;
     });
-    const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
+
+    // Enriquecer cada atendimento com cliente_nome e assunto resolvidos
+    const vendasPeriodoNovoListaEnriquecida = vendasPeriodoNovoLista.map((a) => {
+      const rec = a as unknown as Record<string, unknown>;
+      const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
+      const idAssunto = String(a.id_assunto ?? "").trim();
+      const clienteNome =
+        (rec.cliente_nome as string) ??
+        (rec.cliente as string) ??
+        (rec.razao as string) ??
+        clienteNomeMap.get(idCliente) ??
+        (idCliente ? `#${idCliente}` : "—");
+      const assuntoNome =
+        a.assunto ||
+        a.descricao_assunto ||
+        assuntoMap.get(idAssunto) ||
+        (idAssunto ? `#${idAssunto}` : "—");
+      return {
+        ...a,
+        cliente_nome: clienteNome,
+        assunto: assuntoNome,
+      } as IxcAtendimento;
+    });
+
+    const vendasPeriodoNovoCount = vendasPeriodoNovoListaEnriquecida.length;
 
     console.log("[VendasPeriodoNovo] Período:", startDate, "→", endDate);
     console.log("[VendasPeriodoNovo] Total atendimentos recebidos:", atendimentos.length);
@@ -588,13 +645,13 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       vendasCombinadasPeriodo,
       totalVendasMesAtual,
       vendasPeriodoNovoCount,
-      vendasPeriodoNovoLista,
+      vendasPeriodoNovoLista: vendasPeriodoNovoListaEnriquecida,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, clientesQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || assuntosQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || assuntosQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || assuntosQuery.isLoading || clientesQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || assuntosQuery.error || clientesQuery.error,
   };
 }
