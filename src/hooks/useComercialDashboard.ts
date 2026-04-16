@@ -193,11 +193,27 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
           sortorder: "desc",
         });
 
-        const lista = Array.isArray(data?.registros)
+        const listaBruta = Array.isArray(data?.registros)
           ? data.registros
           : Array.isArray(data)
             ? data
             : [];
+
+        const STATUS_LABELS: Record<string, string> = {
+          N: "Novo",
+          P: "Pendente",
+          EP: "Em progresso",
+          S: "Solucionado",
+        };
+
+        const lista = (listaBruta as Array<Record<string, unknown>>).map((item) => ({
+          ...item,
+          assunto: String(item.assunto ?? item.titulo ?? ""),
+          descricao_assunto: String(item.descricao_assunto ?? item.titulo ?? ""),
+          novo_status: String(item.novo_status ?? STATUS_LABELS[String(item.su_status ?? "")] ?? ""),
+          criado_em: String(item.criado_em ?? item.data_abertura ?? item.data_criacao ?? ""),
+          mensagem: String(item.mensagem ?? item.menssagem ?? ""),
+        }));
 
         console.log("[su_ticket] Total bruto:", lista.length);
         if (lista[0]) {
@@ -256,7 +272,6 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
 
-    // Mapa id_cliente -> nome (razao / fantasia / nome)
     const clienteNomeMap = new Map<string, string>();
     for (const c of clientes) {
       const id = c?.id != null ? String(c.id) : "";
@@ -291,14 +306,6 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
       "em progresso",
       "solucionado",
     ]);
-
-    const totalAssunto = atendimentos.filter((a) =>
-      normalizarTexto(`${a.assunto ?? ""} ${a.descricao_assunto ?? ""}`).includes("instala")
-    ).length;
-
-    const totalStatus = atendimentos.filter((a) =>
-      STATUS_VALIDOS.has(normalizarTexto(String(a.novo_status ?? a.status ?? "")))
-    ).length;
 
     const vendasPeriodoNovoLista = atendimentos.filter((a) => {
       const textoAssunto = normalizarTexto(
@@ -336,8 +343,18 @@ export function useComercialDashboard({ startDate, endDate, rankingStartDate, ra
     const vendasPeriodoNovoCount = vendasPeriodoNovoListaEnriquecida.length;
 
     console.log("[VendasPeriodoNovo] Total bruto:", atendimentos.length);
-    console.log("[VendasPeriodoNovo] Após filtro assunto:", totalAssunto);
-    console.log("[VendasPeriodoNovo] Após filtro status:", totalStatus);
+    console.log(
+      "[VendasPeriodoNovo] Após filtro assunto:",
+      atendimentos.filter((a) =>
+        normalizarTexto(`${a.assunto ?? ""} ${a.descricao_assunto ?? ""}`).includes("instala")
+      ).length
+    );
+    console.log(
+      "[VendasPeriodoNovo] Após filtro status:",
+      atendimentos.filter((a) =>
+        STATUS_VALIDOS.has(normalizarTexto(String(a.novo_status ?? a.status ?? "")))
+      ).length
+    );
     console.log("[VendasPeriodoNovo] Final:", vendasPeriodoNovoCount);
     console.log(
       "[VendasPeriodoNovo] Amostra:",
