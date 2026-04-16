@@ -93,8 +93,10 @@ export const devlem1 = {
     }
   },
   vendedores: (params?: ListParams) => listar("/vendedor", params),
-  atendimentos: (params?: ListParams) => listar("/su_oss_chamado", params),
-  assuntosAtendimento: (params?: ListParams) => listar("/su_oss_assunto", params),
+  // Atendimentos (tickets de Suporte → Atendimentos no IXC) = /su_ticket
+  // (NÃO confundir com /su_oss_chamado, que é Ordens de Serviço)
+  atendimentos: (params?: ListParams) => listar("/su_ticket", params),
+  assuntosAtendimento: (params?: ListParams) => listar("/su_ticket_assunto", params),
 };
 
 export type { ListParams, ListResponse };
