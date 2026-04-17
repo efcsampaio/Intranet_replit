@@ -267,6 +267,7 @@ const DashboardComercial = () => {
                             title: "Instaladas + Aguardando — Clientes por plano",
                             data: buildTop("plano", "Sem plano"),
                             color: [6, 182, 212] as [number, number, number],
+                            pageBreakBefore: true,
                           },
                           {
                             title: "Instaladas + Aguardando — Clientes por condomínio",
