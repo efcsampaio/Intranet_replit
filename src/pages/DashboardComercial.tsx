@@ -158,42 +158,37 @@ const DashboardComercial = () => {
                       };
                       return `De ${fmt(startDate)} a ${fmt(endDate)}`;
                     })();
+                    const metaValor = data.metaMes ?? 0;
+                    const realizado = data.instalacoesMesAtualCount ?? 0;
+                    const pct = data.percentualMeta ?? 0;
+                    const pctTxt = pct.toFixed(1).replace(".", ",");
                     await shareKpiPdfWhatsApp({
-                      title: "Painel Comercial — KPIs",
-                      subtitle: `Compartilhado por ${firstName}`,
+                      title: "Painel Comercial – KPIs",
+                      subtitle: `Resultados consolidados • ${firstName}`,
                       periodo: `${startDate} a ${endDate}`,
                       meta: {
-                        metaValor: data.metaMes ?? 0,
-                        realizado: data.instalacoesMesAtualCount ?? 0,
-                        percentual: data.percentualMeta ?? 0,
+                        metaValor,
+                        realizado,
+                        percentual: pct,
                         unidade: "instalações",
                       },
-                      kpis: [
+                      rows: [
+                        { label: "Meta de instalações", value: String(metaValor) },
                         {
-                          label: "Vendas do dia",
-                          value: String(data.vendasDoDiaCount ?? 0),
-                          hint: "Contratos fechados hoje",
-                          accent: "#f59e0b",
+                          label: "Instalações no período",
+                          value: `${data.vendasPeriodoNovoCount ?? 0} (${pctTxt}% da meta)`,
                         },
+                        { label: "Vendas do dia", value: `${data.vendasDoDiaCount ?? 0} contratos` },
                         {
                           label: "Instalações do dia",
-                          value: String(data.instalacoesDoDiaCount ?? 0),
-                          hint: "Instalações concluídas hoje",
-                          accent: "#8b5cf6",
+                          value: `${data.instalacoesDoDiaCount ?? 0} instalações`,
                         },
                         {
                           label: "Vendas no período",
-                          value: String(data.vendasNoPeriodoCount ?? 0),
-                          hint: periodoLegivel,
-                          accent: "#3b82f6",
-                        },
-                        {
-                          label: "Instalações no período",
-                          value: String(data.vendasPeriodoNovoCount ?? 0),
-                          hint: periodoLegivel,
-                          accent: "#ec4899",
+                          value: `${data.vendasNoPeriodoCount ?? 0} contratos`,
                         },
                       ],
+                      shareNote: `Período: ${periodoLegivel}`,
                     });
                   } catch {
                     toast.error("Erro ao gerar PDF.");
