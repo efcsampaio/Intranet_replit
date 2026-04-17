@@ -814,7 +814,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       vendasNoPeriodoCount,
       vendasCombinadasPeriodo,
       totalVendasMesAtual,
-      instalacoesMesAtualCount,
       vendasPeriodoNovoCount,
       vendasPeriodoNovoLista: vendasPeriodoNovoListaEnriquecida,
     };
