@@ -848,14 +848,14 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       }),
     ];
 
-    const instaladasAguardandoCount =
-      contratosInstaladosMesAtual.length + preContratosMesAtualDedup.length;
+    const instaladasAguardandoCount = instaladasAguardandoLista.length;
 
     console.log("[InstAg DEBUG] Mês atual:", anoMesAtual);
     console.log("[InstAg DEBUG] Instaladas (contratos) no mês:", contratosInstaladosMesAtual.length);
     console.log("[InstAg DEBUG] Pré-contratos brutos no mês:", preContratosMesAtual.length);
     console.log("[InstAg DEBUG] Pré-contratos após dedup:", preContratosMesAtualDedup.length);
-    console.log("[InstAg DEBUG] Total card:", instaladasAguardandoCount);
+    console.log("[InstAg FINAL] lista.length:", instaladasAguardandoLista.length);
+    console.log("[InstAg FINAL] count usado no card:", instaladasAguardandoCount);
     console.log(
       "[InstAg DEBUG] Distribuição pré-contratos por data_base (mês):",
       (() => {
