@@ -939,6 +939,17 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         data_base: getDataAgendamentoPreContrato(pc),
       }));
 
+    const getValorPlanoContrato = (c: IxcContrato): number => {
+      const idVd = String(c.id_vd_contrato ?? "").trim();
+      if (idVd && idVd !== "0") {
+        const v = planoValorMap.get(idVd);
+        if (v && v > 0) return v;
+      }
+      const rec = c as unknown as Record<string, unknown>;
+      const fallback = parseFloat(String(rec.valor_contrato ?? rec.valor_plano ?? "0"));
+      return Number.isFinite(fallback) ? fallback : 0;
+    };
+
     const instaladasAguardandoLista: IxcAtendimento[] = [
       ...contratosInstaladosMesAtual.map((c) => {
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
@@ -946,6 +957,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
         const plano = String(c.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const valorPlano = getValorPlanoContrato(c);
         return {
           id: c.id,
           id_contrato: c.id_contrato,
@@ -957,6 +969,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dataAtivacao,
           plano,
           condominio,
+          valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
       ...preContratosMesAtualDedup.map((pc) => {
@@ -965,6 +978,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dAg = getDataAgendamentoPreContrato(pc) ?? "";
         const plano = String(pc.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const valorPlano = getValorPlanoContrato(pc);
         return {
           id: pc.id,
           id_contrato: pc.id_contrato,
@@ -976,11 +990,22 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dAg,
           plano,
           condominio,
+          valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
     ];
 
     const instaladasAguardandoCount = instaladasAguardandoLista.length;
+    const instaladasAguardandoTotalValor = instaladasAguardandoLista.reduce(
+      (sum, item) => sum + (Number((item as Record<string, unknown>).valor_plano) || 0),
+      0
+    );
+    const itensComValor = instaladasAguardandoLista.filter(
+      (item) => (Number((item as Record<string, unknown>).valor_plano) || 0) > 0
+    ).length;
+    const instaladasAguardandoTicketMedio =
+      itensComValor > 0 ? instaladasAguardandoTotalValor / itensComValor : 0;
+    console.log("[InstAg VALOR] total R$:", instaladasAguardandoTotalValor, "| ticket médio R$:", instaladasAguardandoTicketMedio, "| itens com valor:", itensComValor, "/", instaladasAguardandoCount);
 
     console.log("[InstAg DEBUG] Mês atual:", anoMesAtual);
     console.log("[InstAg DEBUG] Instaladas (contratos) no mês:", contratosInstaladosMesAtual.length);
