@@ -307,8 +307,74 @@ export async function buildKpiPdf({
     });
   }
 
+  /* ---------- CHARTS (horizontal bar charts) ---------- */
+  if (charts && charts.length > 0) {
+    for (const chart of charts) {
+      const chartData = chart.data.filter((d) => d.value > 0).slice(0, 8);
+      if (chartData.length === 0) continue;
+
+      const rowHeight = 18;
+      const titleH = 22;
+      const blockH = titleH + chartData.length * rowHeight + 10;
+
+      ensureSpace(blockH + 10);
+
+      // Title
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(31, 41, 55);
+      doc.text(chart.title, marginX, y);
+      y += titleH - 8;
+
+      const labelColW = 180;
+      const valueColW = 40;
+      const chartX = marginX + labelColW;
+      const chartW = pageWidth - marginX - chartX - valueColW - 6;
+      const maxValue = Math.max(...chartData.map((d) => d.value), 1);
+      const color = chart.color ?? [251, 146, 60];
+
+      chartData.forEach((d) => {
+        const barH = 10;
+        const rowY = y + (rowHeight - barH) / 2;
+
+        // Label (truncate if needed)
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.setTextColor(75, 85, 99);
+        let label = d.label;
+        while (doc.getTextWidth(label) > labelColW - 8 && label.length > 3) {
+          label = label.slice(0, -1);
+        }
+        if (label !== d.label) label = label.slice(0, -1) + "…";
+        doc.text(label, marginX, rowY + barH - 2);
+
+        // Track
+        doc.setFillColor(243, 244, 246);
+        doc.roundedRect(chartX, rowY, chartW, barH, 2, 2, "F");
+
+        // Bar
+        const w = (d.value / maxValue) * chartW;
+        if (w > 0) {
+          doc.setFillColor(color[0], color[1], color[2]);
+          doc.roundedRect(chartX, rowY, w, barH, 2, 2, "F");
+        }
+
+        // Value
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(31, 41, 55);
+        doc.text(String(d.value), chartX + chartW + 6, rowY + barH - 2);
+
+        y += rowHeight;
+      });
+
+      y += 14;
+    }
+  }
+
   /* ---------- SHARE NOTE (optional, discreet) ---------- */
   if (shareNote) {
+    ensureSpace(20);
     doc.setFont("helvetica", "italic");
     doc.setFontSize(8.5);
     doc.setTextColor(156, 163, 175); // gray-400
@@ -316,14 +382,7 @@ export async function buildKpiPdf({
   }
 
   /* ---------- FOOTER ---------- */
-  doc.setDrawColor(229, 231, 235);
-  doc.setLineWidth(0.5);
-  doc.line(marginX, pageHeight - 40, pageWidth - marginX, pageHeight - 40);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(156, 163, 175);
-  doc.text("K2 Network – Painel Comercial", marginX, pageHeight - 24);
+  drawFooter();
 
   return doc.output("blob");
 }
