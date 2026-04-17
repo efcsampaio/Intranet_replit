@@ -105,6 +105,7 @@ export async function buildKpiPdf({
   meta,
   extraProgress,
   rows,
+  charts,
   shareNote,
 }: BuildKpiPdfParams): Promise<Blob> {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -117,6 +118,30 @@ export async function buildKpiPdf({
 
   const marginX = 48;
   let y = 48;
+
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageHeight - 60) {
+      doc.addPage();
+      doc.setFillColor(255, 255, 255);
+      doc.rect(0, 0, pageWidth, pageHeight, "F");
+      y = 48;
+    }
+  };
+
+  const drawFooter = () => {
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(229, 231, 235);
+      doc.setLineWidth(0.5);
+      doc.line(marginX, pageHeight - 40, pageWidth - marginX, pageHeight - 40);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(156, 163, 175);
+      doc.text("K2 Network – Painel Comercial", marginX, pageHeight - 24);
+      doc.text(`Página ${i}/${pageCount}`, pageWidth - marginX - 50, pageHeight - 24);
+    }
+  };
 
   /* ---------- HEADER ---------- */
   const logo = await loadImage(logoK2);
