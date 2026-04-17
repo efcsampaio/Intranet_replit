@@ -755,13 +755,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     // Soma duas fontes:
     //  FONTE 1: atendimentos /su_ticket assunto Instalação,
     //           data_abertura no mês atual
-    //  FONTE 2: pré-contratos com data_reservada no mês atual
-    //           (qualquer status)
+    //  FONTE 2: contratos ativados no mês atual
+    //           (mesma base dos cards de instalações)
     // ============================================================
     const hojeRefMeta = new Date();
     const anoMesAtual = `${hojeRefMeta.getFullYear()}-${String(hojeRefMeta.getMonth() + 1).padStart(2, "0")}`;
 
-    // FONTE 1
     const atendimentosInstalacaoMesAtual = atendimentos.filter((a) => {
       if (!matchInstalacao(a)) return false;
       const dAb = getDataAbertura(a);
@@ -769,25 +768,15 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dAb.substring(0, 7) === anoMesAtual;
     });
 
-    // FONTE 2: pré-contratos com data_reservada no mês atual
-    const getDataReservadaPC = (c: IxcContrato): string | undefined => {
-      const rec = c as unknown as Record<string, unknown>;
-      const raw =
-        (rec.data_reservada as string | undefined) ??
-        (rec.data_agenda_final as string | undefined) ??
-        (rec.data_agenda as string | undefined);
-      if (!raw) return undefined;
-      const d = String(raw).substring(0, 10);
-      return !d || d === "0000-00-00" ? undefined : d;
-    };
+    const contratosInstaladosMesAtual = contratosAtivos.filter((c) => {
+      const dataAtivacao =
+        getDataAtivacaoContrato(c) ??
+        normalizeIxcDate((c as unknown as Record<string, unknown>).data_inicio as string | undefined) ??
+        normalizeIxcDate((c as unknown as Record<string, unknown>).data_instalacao as string | undefined);
 
-    const preContratosMesAtual = preContratos.filter((p) => {
-      const dr = getDataReservadaPC(p);
-      return Boolean(dr && dr.substring(0, 7) === anoMesAtual);
+      return Boolean(dataAtivacao && dataAtivacao.substring(0, 7) === anoMesAtual);
     });
 
-    // Deduplicação: evitar contar duas vezes se o mesmo id_cliente
-    // aparecer em atendimento e em pré-contrato
     const idsClientesAtendimentos = new Set<string>(
       atendimentosInstalacaoMesAtual
         .map((a) => {
@@ -797,12 +786,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .filter((x) => x !== "")
     );
 
-    const preContratosMesAtualDedup = preContratosMesAtual.filter((p) => {
-      const idCli = p.id_cliente != null ? String(p.id_cliente) : "";
+    const contratosInstaladosMesAtualDedup = contratosInstaladosMesAtual.filter((c) => {
+      const idCli = c.id_cliente != null ? String(c.id_cliente) : "";
       return idCli === "" || !idsClientesAtendimentos.has(idCli);
     });
 
-    // Lista combinada para o modal
     const instaladasAguardandoLista: IxcAtendimento[] = [
       ...atendimentosInstalacaoMesAtual.map((a) => {
         const rec = a as unknown as Record<string, unknown>;
@@ -819,35 +807,44 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           assunto: a.assunto || a.descricao_assunto || "—",
         } as IxcAtendimento;
       }),
-      ...preContratosMesAtualDedup.map((c) => {
+      ...contratosInstaladosMesAtualDedup.map((c) => {
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
+        const dataAtivacao =
+          getDataAtivacaoContrato(c) ??
+          normalizeIxcDate((c as unknown as Record<string, unknown>).data_inicio as string | undefined) ??
+          normalizeIxcDate((c as unknown as Record<string, unknown>).data_instalacao as string | undefined);
+
         return {
           id: c.id,
-          assunto: "Instalação (pré-contrato agendado)",
-          novo_status: c.status ?? "Pré-contrato",
+          id_contrato: c.id_contrato,
+          assunto: "Instalação (instalada)",
+          novo_status: c.status ?? "Instalada",
           cliente_nome: clienteNome,
-          data_reservada: getDataReservadaPC(c),
-          criado_em: getDataReservadaPC(c),
+          data_reservada: dataAtivacao,
+          criado_em: dataAtivacao,
         } as unknown as IxcAtendimento;
       }),
     ];
 
     const instaladasAguardandoCount =
-      atendimentosInstalacaoMesAtual.length + preContratosMesAtualDedup.length;
+      atendimentosInstalacaoMesAtual.length + contratosInstaladosMesAtualDedup.length;
 
     console.log("[InstAg] Mês atual:", anoMesAtual);
-    console.log("[InstAg] Atendimentos instalação no mês:", atendimentosInstalacaoMesAtual.length);
-    console.log("[InstAg] Pré-contratos com data_reservada no mês (bruto):", preContratosMesAtual.length);
-    console.log("[InstAg] Pré-contratos após dedup por id_cliente:", preContratosMesAtualDedup.length);
+    console.log("[InstAg] Atendimentos su_ticket no mês:", atendimentosInstalacaoMesAtual.length);
+    console.log("[InstAg] Contratos ativados no mês (bruto):", contratosInstaladosMesAtual.length);
+    console.log("[InstAg] Contratos após dedup por id_cliente:", contratosInstaladosMesAtualDedup.length);
     console.log("[InstAg] Total card:", instaladasAguardandoCount);
     console.log(
-      "[InstAg] Distribuição data_reservada pré-contratos:",
+      "[InstAg] Distribuição contratos por mês de ativação:",
       (() => {
         const dist = new Map<string, number>();
-        preContratos.forEach((p) => {
-          const dr = getDataReservadaPC(p);
-          const key = dr ? dr.substring(0, 7) : "sem_data";
+        contratosAtivos.forEach((c) => {
+          const dataAtivacao =
+            getDataAtivacaoContrato(c) ??
+            normalizeIxcDate((c as unknown as Record<string, unknown>).data_inicio as string | undefined) ??
+            normalizeIxcDate((c as unknown as Record<string, unknown>).data_instalacao as string | undefined);
+          const key = dataAtivacao ? dataAtivacao.substring(0, 7) : "sem_data";
           dist.set(key, (dist.get(key) ?? 0) + 1);
         });
         return Object.fromEntries(dist);
