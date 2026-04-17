@@ -369,6 +369,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+    const enderecos = (enderecosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
 
     const clienteNomeMap = new Map<string, string>();
     for (const c of clientes) {
@@ -380,6 +381,23 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       clienteNomeMap.set(id, nome);
     }
     console.log("[Comercial Clientes] map size:", clienteNomeMap.size);
+
+    // Mapa id_cliente -> condomínio (nome). Fallback: bairro.
+    const clienteCondominioMap = new Map<string, string>();
+    for (const e of enderecos) {
+      const idCli = e?.id_cliente != null ? String(e.id_cliente) : "";
+      if (!idCli) continue;
+      const condomNome = String(
+        e.condominio ?? e.condominio_nome ?? e.nome_condominio ?? ""
+      ).trim();
+      const bairro = String(e.bairro ?? "").trim();
+      const valor = condomNome || bairro;
+      if (!valor) continue;
+      if (!clienteCondominioMap.has(idCli)) {
+        clienteCondominioMap.set(idCli, valor);
+      }
+    }
+    console.log("[Comercial Endereços] condomínio map size:", clienteCondominioMap.size);
 
     function getDataAbertura(a: IxcAtendimento): string | undefined {
       const rec = a as Record<string, unknown>;
