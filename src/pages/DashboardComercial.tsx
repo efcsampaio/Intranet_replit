@@ -234,6 +234,35 @@ const DashboardComercial = () => {
                           value: `${data.vendasPeriodoNovoCount ?? 0} contratos`,
                         },
                       ],
+                      charts: (() => {
+                        const lista = data?.instaladasAguardandoLista ?? [];
+                        if (lista.length === 0) return undefined;
+
+                        const buildTop = (key: "plano" | "condominio", fallback: string) => {
+                          const m = new Map<string, number>();
+                          for (const item of lista) {
+                            const v = String((item as Record<string, unknown>)[key] ?? fallback);
+                            m.set(v, (m.get(v) ?? 0) + 1);
+                          }
+                          return Array.from(m.entries())
+                            .map(([label, value]) => ({ label, value }))
+                            .sort((a, b) => b.value - a.value)
+                            .slice(0, 8);
+                        };
+
+                        return [
+                          {
+                            title: "Instaladas + Aguardando — Clientes por plano",
+                            data: buildTop("plano", "Sem plano"),
+                            color: [6, 182, 212] as [number, number, number],
+                          },
+                          {
+                            title: "Instaladas + Aguardando — Clientes por condomínio",
+                            data: buildTop("condominio", "Não informado"),
+                            color: [245, 158, 11] as [number, number, number],
+                          },
+                        ];
+                      })(),
                       shareNote: `Período: ${periodoLegivel}`,
                     });
                   } catch {
