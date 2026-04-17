@@ -268,7 +268,9 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         return [];
       }
     },
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const assuntosQuery = useQuery({

@@ -603,7 +603,7 @@ const DashboardComercial = () => {
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
-                        Vendas no período (novo)
+                        Vendas no período
                       </span>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         Atendimentos de instalação (Abertura)
