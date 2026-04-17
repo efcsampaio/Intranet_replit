@@ -334,6 +334,26 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
+  const enderecosQuery = useQuery({
+    queryKey: ["ixc_enderecos_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.enderecos({
+          rp: 10000,
+          sortname: "id",
+          sortorder: "desc",
+        });
+        console.log("[Comercial Enderecos] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Enderecos] exemplo:", JSON.stringify(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar endereços:", err);
+        return [];
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
