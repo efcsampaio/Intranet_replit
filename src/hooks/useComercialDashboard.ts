@@ -752,108 +752,114 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
     // ============================================================
     // INSTALADAS + AGUARDANDO NO PERÍODO (MÊS ATUAL)
-    // Soma duas fontes:
-    //  FONTE 1: atendimentos /su_ticket assunto Instalação,
-    //           data_abertura no mês atual
-    //  FONTE 2: contratos ativados no mês atual
-    //           (mesma base dos cards de instalações)
-    //           usando EXCLUSIVAMENTE data_ativacao
+    // Soma duas fontes (regra de negócio):
+    //  FONTE 1 — INSTALADAS: contratos com data_ativacao no mês atual
+    //            (mesma base do card "INSTALAÇÕES NO PERÍODO")
+    //  FONTE 2 — AGUARDANDO: pré-contratos (status_contrato = "Pré-contrato"
+    //            ou registros sem data_ativacao) com data_base no mês atual
+    //  Dedup: se o cliente já está em INSTALADAS, remove de AGUARDANDO.
+    //  Atendimentos /su_ticket NÃO entram mais neste card.
     // ============================================================
     const hojeRefMeta = new Date();
     const anoMesAtual = `${hojeRefMeta.getFullYear()}-${String(hojeRefMeta.getMonth() + 1).padStart(2, "0")}`;
 
-    const atendimentosInstalacaoMesAtual = atendimentos.filter((a) => {
-      if (!matchInstalacao(a)) return false;
-      const dAb = getDataAbertura(a);
-      if (!dAb) return false;
-      return dAb.substring(0, 7) === anoMesAtual;
-    });
-
-    console.log(
-      "[InstAg DEBUG] Amostra de datas contratos (primeiros 10):",
-      contratosAtivos.slice(0, 10).map((c) => {
-        const rec = c as unknown as Record<string, unknown>;
-        return {
-          id: c.id,
-          data_ativacao: c.data_ativacao,
-          data_inicio: rec.data_inicio,
-          data_instalacao: rec.data_instalacao,
-          data_criacao: rec.data_criacao,
-          data_abertura: rec.data_abertura,
-          resultado_getDataAtivacao: getDataAtivacaoContrato(c),
-        };
-      })
-    );
-
+    // FONTE 1 — Instaladas (contratos ativados no mês atual)
     const contratosInstaladosMesAtual = contratosAtivos.filter((c) => {
-      if (c.status !== "A") return false;
       const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
       if (!dataAtivacao || dataAtivacao === "0000-00-00") return false;
       return dataAtivacao.substring(0, 7) === anoMesAtual;
     });
 
-    const idsClientesAtendimentos = new Set<string>(
-      atendimentosInstalacaoMesAtual
-        .map((a) => {
-          const rec = a as unknown as Record<string, unknown>;
-          return rec.id_cliente != null ? String(rec.id_cliente) : "";
-        })
+    // FONTE 2 — Aguardando (pré-contratos agendados no mês atual)
+    // Usa data_base do pré-contrato (mesmo campo das "Vendas do dia/período")
+    const getDataAgendamentoPreContrato = (pc: IxcContrato): string | undefined => {
+      const rec = pc as unknown as Record<string, unknown>;
+      const raw =
+        (rec.data_base as string | undefined) ??
+        (rec.data as string | undefined) ??
+        (rec.data_cadastro_sistema as string | undefined);
+      if (!raw) return undefined;
+      const d = String(raw).substring(0, 10);
+      return d === "0000-00-00" ? undefined : d;
+    };
+
+    // Considera "pré-contrato" qualquer registro que ainda não foi ativado
+    // (sem data_ativacao válida). Cobre os campos textuais e o critério prático.
+    const isPreContratoAguardando = (pc: IxcContrato): boolean => {
+      const rec = pc as unknown as Record<string, unknown>;
+      const statusContrato = String(rec.status_contrato ?? "").toLowerCase();
+      if (statusContrato.includes("pré-contrato") || statusContrato.includes("pre-contrato") || statusContrato.includes("pre_contrato")) {
+        return true;
+      }
+      // Fallback: sem data de ativação válida → ainda aguardando
+      const dAtiv = String(pc.data_ativacao ?? "").substring(0, 10);
+      return !dAtiv || dAtiv === "0000-00-00";
+    };
+
+    const preContratosMesAtual = preContratos.filter((pc) => {
+      if (!isPreContratoAguardando(pc)) return false;
+      const dAg = getDataAgendamentoPreContrato(pc);
+      return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual);
+    });
+
+    // Dedup por id_cliente: cliente já instalado não conta como aguardando
+    const idsClientesInstalados = new Set<string>(
+      contratosInstaladosMesAtual
+        .map((c) => (c.id_cliente != null ? String(c.id_cliente) : ""))
         .filter((x) => x !== "")
     );
 
-    const contratosInstaladosMesAtualDedup = contratosInstaladosMesAtual.filter((c) => {
-      const idCli = c.id_cliente != null ? String(c.id_cliente) : "";
-      return idCli === "" || !idsClientesAtendimentos.has(idCli);
+    const preContratosMesAtualDedup = preContratosMesAtual.filter((pc) => {
+      const idCli = pc.id_cliente != null ? String(pc.id_cliente) : "";
+      return idCli === "" || !idsClientesInstalados.has(idCli);
     });
 
     const instaladasAguardandoLista: IxcAtendimento[] = [
-      ...atendimentosInstalacaoMesAtual.map((a) => {
-        const rec = a as unknown as Record<string, unknown>;
-        const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
-        const clienteNome =
-          (rec.cliente_nome as string) ??
-          (rec.cliente as string) ??
-          (rec.razao as string) ??
-          clienteNomeMap.get(idCliente) ??
-          (idCliente ? `#${idCliente}` : "—");
-        return {
-          ...a,
-          cliente_nome: clienteNome,
-          assunto: a.assunto || a.descricao_assunto || "—",
-        } as IxcAtendimento;
-      }),
-      ...contratosInstaladosMesAtualDedup.map((c) => {
+      ...contratosInstaladosMesAtual.map((c) => {
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
-
         return {
           id: c.id,
           id_contrato: c.id_contrato,
           assunto: "Instalação (instalada)",
-          novo_status: c.status ?? "Instalada",
+          novo_status: "Instalada",
           cliente_nome: clienteNome,
           data_reservada: dataAtivacao,
           criado_em: dataAtivacao,
         } as unknown as IxcAtendimento;
       }),
+      ...preContratosMesAtualDedup.map((pc) => {
+        const idCliente = pc.id_cliente != null ? String(pc.id_cliente) : "";
+        const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
+        const dAg = getDataAgendamentoPreContrato(pc) ?? "";
+        return {
+          id: pc.id,
+          id_contrato: pc.id_contrato,
+          assunto: "Instalação (aguardando)",
+          novo_status: "Aguardando",
+          cliente_nome: clienteNome,
+          data_reservada: dAg,
+          criado_em: dAg,
+        } as unknown as IxcAtendimento;
+      }),
     ];
 
     const instaladasAguardandoCount =
-      atendimentosInstalacaoMesAtual.length + contratosInstaladosMesAtualDedup.length;
+      contratosInstaladosMesAtual.length + preContratosMesAtualDedup.length;
 
-    console.log("[InstAg] Mês atual:", anoMesAtual);
-    console.log("[InstAg] Atendimentos su_ticket no mês:", atendimentosInstalacaoMesAtual.length);
-    console.log("[InstAg] Contratos ativados no mês (bruto):", contratosInstaladosMesAtual.length);
-    console.log("[InstAg] Contratos após dedup por id_cliente:", contratosInstaladosMesAtualDedup.length);
-    console.log("[InstAg] Total card:", instaladasAguardandoCount);
+    console.log("[InstAg DEBUG] Mês atual:", anoMesAtual);
+    console.log("[InstAg DEBUG] Instaladas (contratos) no mês:", contratosInstaladosMesAtual.length);
+    console.log("[InstAg DEBUG] Pré-contratos brutos no mês:", preContratosMesAtual.length);
+    console.log("[InstAg DEBUG] Pré-contratos após dedup:", preContratosMesAtualDedup.length);
+    console.log("[InstAg DEBUG] Total card:", instaladasAguardandoCount);
     console.log(
-      "[InstAg] Distribuição contratos por data_ativacao (mês):",
+      "[InstAg DEBUG] Distribuição pré-contratos por data_base (mês):",
       (() => {
         const dist = new Map<string, number>();
-        contratosAtivos.forEach((c) => {
-          const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 7) || "sem_data";
-          dist.set(dataAtivacao, (dist.get(dataAtivacao) ?? 0) + 1);
+        preContratos.forEach((pc) => {
+          const d = (getDataAgendamentoPreContrato(pc) ?? "sem_data").substring(0, 7);
+          dist.set(d, (dist.get(d) ?? 0) + 1);
         });
         return Object.fromEntries(dist);
       })()
