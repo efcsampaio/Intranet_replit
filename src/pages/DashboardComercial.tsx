@@ -387,7 +387,7 @@ const DashboardComercial = () => {
                         <CheckCircle className="h-4 w-4 text-teal-400" />
                       </div>
                     </div>
-                    <p className="text-3xl font-semibold leading-tight">{data?.totalVendas ?? 0}</p>
+                    <p className="text-3xl font-semibold leading-tight">{data?.instalacoesNoPeriodoCount ?? 0}</p>
                     <p className="text-xs text-slate-400 mt-1">
                       Contratos ativados de {startDate} a {endDate}
                     </p>
