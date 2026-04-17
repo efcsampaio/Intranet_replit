@@ -15,12 +15,21 @@ export interface MetaSummary {
   label?: string;
 }
 
+export interface ExtraProgressExtraLine {
+  label: string;
+  value: string;
+  /** Cor do valor em RGB. Default: cinza escuro */
+  color?: [number, number, number];
+}
+
 export interface ExtraProgress {
   label: string;
   realizado: number;
   metaValor: number;
   percentual: number;
   unidade?: string;
+  /** Linhas adicionais exibidas logo abaixo da barra (ex: Total, Ticket Médio) */
+  extraLines?: ExtraProgressExtraLine[];
 }
 
 export interface ChartDataItem {
