@@ -352,6 +352,26 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
+  const planosVendaQuery = useQuery({
+    queryKey: ["ixc_planos_venda_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.planosVenda({
+          rp: 1000,
+          sortname: "id",
+          sortorder: "asc",
+        });
+        console.log("[Comercial PlanosVenda] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial PlanosVenda] exemplo:", JSON.stringify(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar planos de venda:", err);
+        return [];
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const condominiosQuery = useQuery({
     queryKey: ["ixc_condominios_comercial"],
     queryFn: async () => {
