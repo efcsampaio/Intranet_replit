@@ -50,6 +50,7 @@ const DashboardComercial = () => {
   const [showVendasDia, setShowVendasDia] = useState(false);
   const [isVendasModalOpen, setIsVendasModalOpen] = useState(false);
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
+  const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -382,7 +383,7 @@ const DashboardComercial = () => {
                   {/* Instaladas + Aguardando no período (substitui "Vendas no período") */}
                   <button
                     type="button"
-                    onClick={() => setIsAtendimentosModalOpen(true)}
+                    onClick={() => { setAtendimentosModalSource("instaladasAguardando"); setIsAtendimentosModalOpen(true); }}
                     className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                     style={{ animationDelay: "0.4s" }}
                   >
@@ -439,7 +440,7 @@ const DashboardComercial = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => setIsAtendimentosModalOpen(true)}
+                  onClick={() => { setAtendimentosModalSource("vendasPeriodoNovo"); setIsAtendimentosModalOpen(true); }}
                   className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                   style={{ animationDelay: "0.55s" }}
                 >
@@ -697,7 +698,7 @@ const DashboardComercial = () => {
       <AtendimentosInstalacaoModal
         isOpen={isAtendimentosModalOpen}
         onClose={() => setIsAtendimentosModalOpen(false)}
-        atendimentos={data?.instaladasAguardandoLista ?? []}
+        atendimentos={atendimentosModalSource === "vendasPeriodoNovo" ? (data?.vendasPeriodoNovoLista ?? []) : (data?.instaladasAguardandoLista ?? [])}
         startDate={startDate}
         endDate={endDate}
       />
