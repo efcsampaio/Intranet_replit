@@ -212,7 +212,7 @@ const DashboardComercial = () => {
                           metaValor,
                           percentual: percentualInstAgUi,
                           unidade: "instalações",
-                          extraLines: [
+                          highlightLines: [
                             {
                               label: "Total",
                               value: `R$ ${(data?.instaladasAguardandoTotalValor ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
