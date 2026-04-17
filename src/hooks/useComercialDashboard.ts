@@ -749,6 +749,73 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
 
+    // ============================================================
+    // INSTALADAS + AGUARDANDO NO PERÍODO
+    // Atendimentos /su_ticket com:
+    //   - Assunto = Instalação (id_assunto OU texto)
+    //   - data_reservada no mês atual (independente do filtro de período)
+    //   - Sem filtro de status
+    // ============================================================
+    const hojeRefMeta = new Date();
+    const anoMesAtual = `${hojeRefMeta.getFullYear()}-${String(hojeRefMeta.getMonth() + 1).padStart(2, "0")}`;
+
+    const getDataReservada = (a: IxcAtendimento): string | undefined => {
+      const rec = a as Record<string, unknown>;
+      const raw =
+        (rec.data_reservada as string | undefined) ??
+        (rec.data_agenda_final as string | undefined) ??
+        (rec.data_agenda as string | undefined);
+      if (!raw) return undefined;
+      const d = String(raw).substring(0, 10);
+      if (!d || d === "0000-00-00") return undefined;
+      return d;
+    };
+
+    const instaladasAguardandoListaBruta = atendimentos.filter((a) => {
+      // A) Assunto = Instalação
+      if (!matchInstalacao(a)) return false;
+      // B) data_reservada no mês atual
+      const dr = getDataReservada(a);
+      if (!dr) return false;
+      if (dr.substring(0, 7) !== anoMesAtual) return false;
+      // C) Sem filtro de status
+      return true;
+    });
+
+    const instaladasAguardandoLista = instaladasAguardandoListaBruta.map((a) => {
+      const rec = a as Record<string, unknown>;
+      const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
+      const clienteNome =
+        (rec.cliente_nome as string) ??
+        (rec.cliente as string) ??
+        (rec.razao as string) ??
+        clienteNomeMap.get(idCliente) ??
+        (idCliente ? `#${idCliente}` : "—");
+      return {
+        ...a,
+        cliente_nome: clienteNome,
+        assunto: a.assunto || a.descricao_assunto || "—",
+      } as IxcAtendimento;
+    });
+
+    const instaladasAguardandoCount = instaladasAguardandoLista.length;
+
+    console.log("[InstaladasAguardando] Mês de referência:", anoMesAtual);
+    console.log("[InstaladasAguardando] Total:", instaladasAguardandoCount);
+    console.log(
+      "[InstaladasAguardando] Distribuição data_reservada (mês):",
+      (() => {
+        const dist = new Map<string, number>();
+        (atendimentos as IxcAtendimento[]).forEach((a) => {
+          if (!matchInstalacao(a)) return;
+          const dr = getDataReservada(a);
+          const key = dr ? dr.substring(0, 7) : "sem_data";
+          dist.set(key, (dist.get(key) ?? 0) + 1);
+        });
+        return Object.fromEntries(dist);
+      })()
+    );
+
     // % da Meta Atingida: SEMPRE usa vendas do mês atual (1º do mês até hoje),
     // independente do filtro de período (startDate/endDate)
     const hojeDate = new Date();
