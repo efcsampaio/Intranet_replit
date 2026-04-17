@@ -334,6 +334,26 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
+  const enderecosQuery = useQuery({
+    queryKey: ["ixc_enderecos_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.enderecos({
+          rp: 10000,
+          sortname: "id",
+          sortorder: "desc",
+        });
+        console.log("[Comercial Enderecos] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Enderecos] exemplo:", JSON.stringify(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar endereços:", err);
+        return [];
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const parsedEnd = new Date(endDate);
   const year = parsedEnd.getFullYear();
   const month = parsedEnd.getMonth() + 1;
@@ -349,6 +369,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+    const enderecos = (enderecosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
 
     const clienteNomeMap = new Map<string, string>();
     for (const c of clientes) {
@@ -360,6 +381,23 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       clienteNomeMap.set(id, nome);
     }
     console.log("[Comercial Clientes] map size:", clienteNomeMap.size);
+
+    // Mapa id_cliente -> condomínio (nome). Fallback: bairro.
+    const clienteCondominioMap = new Map<string, string>();
+    for (const e of enderecos) {
+      const idCli = e?.id_cliente != null ? String(e.id_cliente) : "";
+      if (!idCli) continue;
+      const condomNome = String(
+        e.condominio ?? e.condominio_nome ?? e.nome_condominio ?? ""
+      ).trim();
+      const bairro = String(e.bairro ?? "").trim();
+      const valor = condomNome || bairro;
+      if (!valor) continue;
+      if (!clienteCondominioMap.has(idCli)) {
+        clienteCondominioMap.set(idCli, valor);
+      }
+    }
+    console.log("[Comercial Endereços] condomínio map size:", clienteCondominioMap.size);
 
     function getDataAbertura(a: IxcAtendimento): string | undefined {
       const rec = a as Record<string, unknown>;
@@ -842,28 +880,38 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
+        const plano = String(c.contrato ?? "").trim() || "Sem plano";
+        const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
         return {
           id: c.id,
           id_contrato: c.id_contrato,
+          id_cliente: idCliente,
           assunto: "Instalação (instalada)",
           novo_status: "Instalada",
           cliente_nome: clienteNome,
           data_reservada: dataAtivacao,
           criado_em: dataAtivacao,
+          plano,
+          condominio,
         } as unknown as IxcAtendimento;
       }),
       ...preContratosMesAtualDedup.map((pc) => {
         const idCliente = pc.id_cliente != null ? String(pc.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dAg = getDataAgendamentoPreContrato(pc) ?? "";
+        const plano = String(pc.contrato ?? "").trim() || "Sem plano";
+        const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
         return {
           id: pc.id,
           id_contrato: pc.id_contrato,
+          id_cliente: idCliente,
           assunto: "Instalação (aguardando)",
           novo_status: "Aguardando",
           cliente_nome: clienteNome,
           data_reservada: dAg,
           criado_em: dAg,
+          plano,
+          condominio,
         } as unknown as IxcAtendimento;
       }),
     ];
@@ -999,11 +1047,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoLista,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, enderecosQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || enderecosQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || enderecosQuery.error,
   };
 }

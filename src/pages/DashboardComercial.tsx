@@ -13,6 +13,7 @@ import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPe
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
 
 const cardClass =
   "rounded-2xl bg-white/5 border border-white/10 px-5 py-4 md:px-6 md:py-5 shadow-[0_18px_45px_rgba(0,0,0,0.45)] backdrop-blur-md hover:bg-white/[0.07] hover:border-cyan-400/40 transition-all duration-300";
@@ -400,11 +401,9 @@ const DashboardComercial = () => {
                 <><MetricSkeleton /><MetricSkeleton /></>
               ) : (
                 <>
-                  {/* Instaladas + Aguardando no período (substitui "Vendas no período") */}
-                  <button
-                    type="button"
-                    onClick={() => { setAtendimentosModalSource("instaladasAguardando"); setIsAtendimentosModalOpen(true); }}
-                    className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                  {/* Instaladas + Aguardando no período (expandido com gráficos) */}
+                  <div
+                    className={cardClass + " md:col-span-2 animate-fade-in"}
                     style={{ animationDelay: "0.4s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -447,11 +446,112 @@ const DashboardComercial = () => {
                         </div>
                       </div>
                     )}
-                    <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
-                  </button>
+
+                    {/* Gráficos */}
+                    {(() => {
+                      const lista = data?.instaladasAguardandoLista ?? [];
+                      const COLORS_PLANO = ["#06b6d4", "#22d3ee", "#67e8f9", "#0891b2", "#0e7490", "#155e75", "#164e63"];
+                      const COLORS_COND = ["#f59e0b", "#fbbf24", "#fcd34d", "#d97706", "#b45309", "#92400e", "#78350f"];
+
+                      const porPlano = (() => {
+                        const m = new Map<string, number>();
+                        for (const item of lista) {
+                          const p = String((item as Record<string, unknown>).plano ?? "Sem plano");
+                          m.set(p, (m.get(p) ?? 0) + 1);
+                        }
+                        return Array.from(m.entries())
+                          .map(([plano, qtd]) => ({ plano, qtd }))
+                          .sort((a, b) => b.qtd - a.qtd)
+                          .slice(0, 8);
+                      })();
+
+                      const porCondominio = (() => {
+                        const m = new Map<string, number>();
+                        for (const item of lista) {
+                          const c = String((item as Record<string, unknown>).condominio ?? "Não informado");
+                          m.set(c, (m.get(c) ?? 0) + 1);
+                        }
+                        return Array.from(m.entries())
+                          .map(([condominio, qtd]) => ({ condominio, qtd }))
+                          .sort((a, b) => b.qtd - a.qtd)
+                          .slice(0, 8);
+                      })();
+
+                      const tooltipStyle = {
+                        contentStyle: {
+                          backgroundColor: "rgba(15, 23, 42, 0.95)",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          borderRadius: "8px",
+                          fontSize: "11px",
+                          color: "#e2e8f0",
+                        },
+                        cursor: { fill: "rgba(255,255,255,0.04)" },
+                      };
+
+                      if (lista.length === 0) {
+                        return (
+                          <p className="mt-4 text-[11px] text-slate-500 text-center py-6">
+                            Sem dados para exibir nos gráficos.
+                          </p>
+                        );
+                      }
+
+                      return (
+                        <div className="mt-5 grid gap-4 md:grid-cols-2">
+                          {/* Por plano */}
+                          <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
+                            <h4 className="text-xs font-semibold text-slate-200 mb-2">
+                              Clientes por plano
+                            </h4>
+                            {porPlano.length > 0 ? (
+                              <ResponsiveContainer width="100%" height={220}>
+                                <BarChart data={porPlano} layout="vertical" margin={{ left: 10, right: 16, top: 4, bottom: 4 }}>
+                                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                                  <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 10 }} allowDecimals={false} />
+                                  <YAxis type="category" dataKey="plano" width={130} tick={{ fill: "#94a3b8", fontSize: 10 }} />
+                                  <Tooltip {...tooltipStyle} />
+                                  <Bar dataKey="qtd" radius={[0, 6, 6, 0]}>
+                                    {porPlano.map((_, i) => (
+                                      <Cell key={i} fill={COLORS_PLANO[i % COLORS_PLANO.length]} />
+                                    ))}
+                                  </Bar>
+                                </BarChart>
+                              </ResponsiveContainer>
+                            ) : (
+                              <p className="text-[11px] text-slate-500 text-center py-8">Sem dados.</p>
+                            )}
+                          </div>
+
+                          {/* Por condomínio */}
+                          <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
+                            <h4 className="text-xs font-semibold text-slate-200 mb-2">
+                              Clientes por condomínio
+                            </h4>
+                            {porCondominio.length > 0 ? (
+                              <ResponsiveContainer width="100%" height={220}>
+                                <BarChart data={porCondominio} layout="vertical" margin={{ left: 10, right: 16, top: 4, bottom: 4 }}>
+                                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                                  <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 10 }} allowDecimals={false} />
+                                  <YAxis type="category" dataKey="condominio" width={130} tick={{ fill: "#94a3b8", fontSize: 10 }} />
+                                  <Tooltip {...tooltipStyle} />
+                                  <Bar dataKey="qtd" radius={[0, 6, 6, 0]}>
+                                    {porCondominio.map((_, i) => (
+                                      <Cell key={i} fill={COLORS_COND[i % COLORS_COND.length]} />
+                                    ))}
+                                  </Bar>
+                                </BarChart>
+                              </ResponsiveContainer>
+                            ) : (
+                              <p className="text-[11px] text-slate-500 text-center py-8">Sem dados.</p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
 
                   {/* Instalações no período */}
-                  <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.5s" }}>
+                  <div className={cardClass + " md:col-span-2 animate-fade-in"} style={{ animationDelay: "0.5s" }}>
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
                         Instalações no período
