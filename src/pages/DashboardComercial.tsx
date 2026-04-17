@@ -50,6 +50,7 @@ const DashboardComercial = () => {
   const [showVendasDia, setShowVendasDia] = useState(false);
   const [isVendasModalOpen, setIsVendasModalOpen] = useState(false);
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
+  const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -382,7 +383,7 @@ const DashboardComercial = () => {
                   {/* Instaladas + Aguardando no período (substitui "Vendas no período") */}
                   <button
                     type="button"
-                    onClick={() => setIsAtendimentosModalOpen(true)}
+                    onClick={() => { setAtendimentosModalSource("instaladasAguardando"); setIsAtendimentosModalOpen(true); }}
                     className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                     style={{ animationDelay: "0.4s" }}
                   >
@@ -429,6 +430,42 @@ const DashboardComercial = () => {
                     </p>
                   </div>
                 </>
+              )}
+            </div>
+
+            {/* Vendas no período (NOVO) — Atendimentos de instalação por data de abertura no período */}
+            <div className="grid gap-4 md:grid-cols-2">
+              {loading ? (
+                <MetricSkeleton />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => { setAtendimentosModalSource("vendasPeriodoNovo"); setIsAtendimentosModalOpen(true); }}
+                  className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                  style={{ animationDelay: "0.55s" }}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                        Vendas no período (novo)
+                      </span>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Atendimentos de instalação (Abertura)
+                      </p>
+                    </div>
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                      <Wrench className="h-4 w-4 text-emerald-400" />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-semibold leading-tight">
+                    {data?.vendasPeriodoNovoCount ?? 0}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Descrição assunto = "Instalação", status Novo/Pendente/Em progresso/Solucionado,
+                    abertura de {startDate} a {endDate}
+                  </p>
+                  <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
+                </button>
               )}
             </div>
           </section>
@@ -661,7 +698,7 @@ const DashboardComercial = () => {
       <AtendimentosInstalacaoModal
         isOpen={isAtendimentosModalOpen}
         onClose={() => setIsAtendimentosModalOpen(false)}
-        atendimentos={data?.instaladasAguardandoLista ?? []}
+        atendimentos={atendimentosModalSource === "vendasPeriodoNovo" ? (data?.vendasPeriodoNovoLista ?? []) : (data?.instaladasAguardandoLista ?? [])}
         startDate={startDate}
         endDate={endDate}
       />
