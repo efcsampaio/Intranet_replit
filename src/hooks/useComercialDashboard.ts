@@ -867,6 +867,42 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         return Object.fromEntries(dist);
       })()
     );
+    console.log(
+      "[InstAg DEBUG] Pré-contratos COM data mas FORA do mês atual:",
+      preContratos
+        .filter((pc) => {
+          if (!isPreContratoAguardando(pc)) return false;
+          const dAg = getDataAgendamentoPreContrato(pc);
+          return Boolean(dAg && dAg.substring(0, 7) !== anoMesAtual);
+        })
+        .map((pc) => {
+          const rec = pc as unknown as Record<string, unknown>;
+          return {
+            id: pc.id,
+            id_cliente: pc.id_cliente,
+            data_base: rec.data_base,
+            data: rec.data,
+            data_cadastro_sistema: rec.data_cadastro_sistema,
+            status_contrato: rec.status_contrato,
+          };
+        })
+    );
+    console.log(
+      "[InstAg DEBUG] Pré-contratos SEM data reconhecida:",
+      preContratos
+        .filter((pc) => isPreContratoAguardando(pc) && !getDataAgendamentoPreContrato(pc))
+        .slice(0, 20)
+        .map((pc) => {
+          const rec = pc as unknown as Record<string, unknown>;
+          return {
+            id: pc.id,
+            id_cliente: pc.id_cliente,
+            data_base: rec.data_base,
+            data: rec.data,
+            data_cadastro_sistema: rec.data_cadastro_sistema,
+          };
+        })
+    );
 
     // % da Meta Atingida: SEMPRE usa vendas do mês atual (1º do mês até hoje),
     // independente do filtro de período (startDate/endDate)
