@@ -234,6 +234,18 @@ const DashboardComercial = () => {
                           value: `${data.vendasPeriodoNovoCount ?? 0} contratos`,
                         },
                       ],
+                      highlightCards: [
+                        {
+                          label: "Total",
+                          value: `R$ ${(data?.instaladasAguardandoTotalValor ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                          color: [16, 185, 129],
+                        },
+                        {
+                          label: "Ticket Médio",
+                          value: `R$ ${(data?.instaladasAguardandoTicketMedio ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                          color: [6, 182, 212],
+                        },
+                      ],
                       charts: (() => {
                         const lista = data?.instaladasAguardandoLista ?? [];
                         if (lista.length === 0) return undefined;
