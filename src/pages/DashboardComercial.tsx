@@ -201,7 +201,17 @@ const DashboardComercial = () => {
                         realizado: instalacoesPeriodo,
                         percentual: pct,
                         unidade: "instalações",
+                        label: "Progresso da meta (Instalações no período)",
                       },
+                      extraProgress: [
+                        {
+                          label: "Instaladas + Aguardando no período",
+                          realizado: instaladasAguardando,
+                          metaValor,
+                          percentual: percentualInstAgUi,
+                          unidade: "instalações",
+                        },
+                      ],
                       rows: [
                         { label: "Meta de instalações", value: String(metaValor) },
                         {
