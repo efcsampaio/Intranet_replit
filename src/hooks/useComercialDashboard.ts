@@ -408,6 +408,17 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+    const planosVenda = (planosVendaQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+
+    // Mapa id_vd_contrato -> valor do plano (R$)
+    const planoValorMap = new Map<string, number>();
+    for (const p of planosVenda) {
+      const id = p?.id != null ? String(p.id) : "";
+      if (!id) continue;
+      const valor = parseFloat(String(p.valor_contrato ?? p.valor ?? "0"));
+      if (Number.isFinite(valor) && valor > 0) planoValorMap.set(id, valor);
+    }
+    console.log("[Comercial PlanosVenda] map size:", planoValorMap.size);
 
     const clienteNomeMap = new Map<string, string>();
     const clienteIdCondominioMap = new Map<string, string>();
