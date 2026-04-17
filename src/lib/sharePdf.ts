@@ -23,6 +23,18 @@ export interface ExtraProgress {
   unidade?: string;
 }
 
+export interface ChartDataItem {
+  label: string;
+  value: number;
+}
+
+export interface ChartBlock {
+  title: string;
+  data: ChartDataItem[];
+  /** Cor da barra em RGB. Default: laranja K2 */
+  color?: [number, number, number];
+}
+
 interface BuildKpiPdfParams {
   title?: string;
   subtitle?: string;
@@ -33,6 +45,8 @@ interface BuildKpiPdfParams {
   extraProgress?: ExtraProgress[];
   /** Linhas da tabela de KPIs */
   rows: KpiRow[];
+  /** Gráficos de barras horizontais (renderizados após as barras de progresso) */
+  charts?: ChartBlock[];
   /** Texto opcional discreto no fim (ex: "Este relatório foi compartilhado via WhatsApp.") */
   shareNote?: string;
 }
