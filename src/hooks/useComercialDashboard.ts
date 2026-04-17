@@ -334,20 +334,20 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
-  const enderecosQuery = useQuery({
-    queryKey: ["ixc_enderecos_comercial"],
+  const condominiosQuery = useQuery({
+    queryKey: ["ixc_condominios_comercial"],
     queryFn: async () => {
       try {
-        const { registros } = await devlem1.enderecos({
-          rp: 10000,
+        const { registros } = await devlem1.condominios({
+          rp: 1000,
           sortname: "id",
-          sortorder: "desc",
+          sortorder: "asc",
         });
-        console.log("[Comercial Enderecos] recebidos:", registros?.length);
-        if (registros?.[0]) console.log("[Comercial Enderecos] exemplo:", JSON.stringify(registros[0]));
+        console.log("[Comercial Condomínios] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Condomínios] exemplo:", JSON.stringify(registros[0]));
         return registros ?? [];
       } catch (err) {
-        console.error("[Comercial] Erro ao buscar endereços:", err);
+        console.error("[Comercial] Erro ao buscar condomínios:", err);
         return [];
       }
     },
@@ -369,9 +369,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
-    const enderecos = (enderecosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+    const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
 
     const clienteNomeMap = new Map<string, string>();
+    const clienteIdCondominioMap = new Map<string, string>();
+    const clienteBairroMap = new Map<string, string>();
     for (const c of clientes) {
       const id = c?.id != null ? String(c.id) : "";
       if (!id) continue;
@@ -379,25 +381,35 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         c.razao ?? c.fantasia ?? c.nome ?? c.razao_social ?? c.cliente ?? `#${id}`
       );
       clienteNomeMap.set(id, nome);
-    }
-    console.log("[Comercial Clientes] map size:", clienteNomeMap.size);
 
-    // Mapa id_cliente -> condomínio (nome). Fallback: bairro.
-    const clienteCondominioMap = new Map<string, string>();
-    for (const e of enderecos) {
-      const idCli = e?.id_cliente != null ? String(e.id_cliente) : "";
-      if (!idCli) continue;
-      const condomNome = String(
-        e.condominio ?? e.condominio_nome ?? e.nome_condominio ?? ""
-      ).trim();
-      const bairro = String(e.bairro ?? "").trim();
-      const valor = condomNome || bairro;
-      if (!valor) continue;
-      if (!clienteCondominioMap.has(idCli)) {
-        clienteCondominioMap.set(idCli, valor);
-      }
+      const idCondom = String(c.id_condominio ?? "").trim();
+      if (idCondom && idCondom !== "0") clienteIdCondominioMap.set(id, idCondom);
+
+      const bairro = String(c.bairro ?? "").trim();
+      if (bairro) clienteBairroMap.set(id, bairro);
     }
-    console.log("[Comercial Endereços] condomínio map size:", clienteCondominioMap.size);
+    console.log("[Comercial Clientes] map size:", clienteNomeMap.size, "| com id_condominio:", clienteIdCondominioMap.size);
+
+    // Mapa id_condominio -> nome
+    const condominioNomeMap = new Map<string, string>();
+    for (const cond of condominios) {
+      const id = cond?.id != null ? String(cond.id) : "";
+      if (!id) continue;
+      const nome = String(cond.condominio ?? cond.nome ?? "").trim();
+      if (nome) condominioNomeMap.set(id, nome);
+    }
+    console.log("[Comercial Condomínios] map size:", condominioNomeMap.size);
+
+    // Mapa id_cliente -> nome condomínio (com fallback p/ bairro)
+    const clienteCondominioMap = new Map<string, string>();
+    for (const [idCli, idCondom] of clienteIdCondominioMap.entries()) {
+      const nome = condominioNomeMap.get(idCondom);
+      if (nome) clienteCondominioMap.set(idCli, nome);
+    }
+    for (const [idCli, bairro] of clienteBairroMap.entries()) {
+      if (!clienteCondominioMap.has(idCli)) clienteCondominioMap.set(idCli, bairro);
+    }
+    console.log("[Comercial] cliente->condomínio map size:", clienteCondominioMap.size);
 
     function getDataAbertura(a: IxcAtendimento): string | undefined {
       const rec = a as Record<string, unknown>;
@@ -1047,11 +1059,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoLista,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, enderecosQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || enderecosQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || enderecosQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error,
   };
 }
