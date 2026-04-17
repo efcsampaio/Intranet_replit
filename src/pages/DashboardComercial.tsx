@@ -212,6 +212,18 @@ const DashboardComercial = () => {
                           metaValor,
                           percentual: percentualInstAgUi,
                           unidade: "instalações",
+                          extraLines: [
+                            {
+                              label: "Total",
+                              value: `R$ ${(data?.instaladasAguardandoTotalValor ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                              color: [16, 185, 129],
+                            },
+                            {
+                              label: "Ticket Médio",
+                              value: `R$ ${(data?.instaladasAguardandoTicketMedio ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                              color: [6, 182, 212],
+                            },
+                          ],
                         },
                       ],
                       rows: [
@@ -255,6 +267,7 @@ const DashboardComercial = () => {
                             title: "Instaladas + Aguardando — Clientes por plano",
                             data: buildTop("plano", "Sem plano"),
                             color: [6, 182, 212] as [number, number, number],
+                            pageBreakBefore: true,
                           },
                           {
                             title: "Instaladas + Aguardando — Clientes por condomínio",
