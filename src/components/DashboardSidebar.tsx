@@ -17,7 +17,7 @@ type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings"
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: string; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Dashboard", route: "/dashboard" },
-  { id: "ixc", icon: Server, label: "IXC", permission: "ixc", external: "https://sistemak2.com.br/" },
+  { id: "ixc", icon: Server, label: "IXC", permission: "ixc", external: "https://sistemak2.com.br/adm.php" },
   { id: "vendas", icon: ShoppingCart, label: "Controle de Vendas", permission: "vendas", route: "/comercial" },
   { id: "historico", icon: Clock, label: "Histórico de Atividades", permission: "historico" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", permission: "elearning", external: "https://k2network.cademi.com.br/auth/login" },

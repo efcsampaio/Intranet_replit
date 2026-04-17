@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -143,19 +143,6 @@ const DashboardComercial = () => {
                   <RefreshCw className={`h-3 w-3 ${isRefreshing || loading ? "animate-spin" : ""}`} />
                   Atualizar
                 </button>
-                {[
-                  { title: "IXC", link: "https://sistemak2.com.br/adm.php" },
-                  { title: "Fiberschool", link: "https://k2network.cademi.com.br/auth/login" },
-                ].map((atalho) => (
-                  <button
-                    key={atalho.title}
-                    onClick={() => window.open(atalho.link, "_blank", "noopener,noreferrer")}
-                    className="flex items-center gap-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/40 px-3 py-1.5 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-all duration-200"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    {atalho.title}
-                  </button>
-                ))}
               </div>
             </div>
           </header>
