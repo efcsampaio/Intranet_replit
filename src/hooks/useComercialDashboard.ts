@@ -815,6 +815,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       vendasCombinadasPeriodo,
       totalVendasMesAtual,
       vendasPeriodoNovoCount,
+      // Alias semântico: este valor é, de fato, o total de INSTALAÇÕES no período selecionado.
+      instalacoesNoPeriodoCount: vendasPeriodoNovoCount,
       vendasPeriodoNovoLista: vendasPeriodoNovoListaEnriquecida,
     };
   }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
