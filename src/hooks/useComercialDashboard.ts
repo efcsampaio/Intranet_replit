@@ -845,11 +845,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const totalVendasMesAtual = mapaMesAtual.size;
 
-    // % da meta alinhado ao card "Instalações no período" (contratos ativados no período selecionado).
+    // % da meta agora usa "Instaladas + Aguardando no período" (data_reservada no mês atual).
     const instalacoesPeriodoCount = totalVendas;
     const metaGlobal = goals.find((g) => g.seller_id === null);
     const metaMes = metaGlobal?.goal_value ?? 0;
-    const percentualMeta = metaMes > 0 ? Math.min(100, (instalacoesPeriodoCount / metaMes) * 100) : 0;
+    const percentualMeta = metaMes > 0 ? Math.min(100, (instaladasAguardandoCount / metaMes) * 100) : 0;
 
     console.log(
       "[Comercial Meta] Período selecionado:",
@@ -886,6 +886,10 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       // Alias semântico usado no card de meta e no PDF: contratos ativados no período selecionado.
       instalacoesNoPeriodoCount: totalVendas,
       vendasPeriodoNovoLista: vendasPeriodoNovoListaEnriquecida,
+      // Novo card: Instaladas + Aguardando no período (data_reservada no mês atual)
+      instaladasAguardandoCount,
+      instaladasAguardandoLista,
+      anoMesReferenciaInstaladas: anoMesAtual,
     };
   }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
