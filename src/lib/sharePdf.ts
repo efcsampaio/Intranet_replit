@@ -11,6 +11,16 @@ export interface MetaSummary {
   realizado: number;
   percentual: number;
   unidade?: string;
+  /** Rótulo opcional para a barra principal */
+  label?: string;
+}
+
+export interface ExtraProgress {
+  label: string;
+  realizado: number;
+  metaValor: number;
+  percentual: number;
+  unidade?: string;
 }
 
 interface BuildKpiPdfParams {
@@ -19,6 +29,8 @@ interface BuildKpiPdfParams {
   /** "yyyy-mm-dd a yyyy-mm-dd" ou já formatado */
   periodo?: string;
   meta?: MetaSummary;
+  /** Barras de progresso adicionais (ex: Instaladas + Aguardando) */
+  extraProgress?: ExtraProgress[];
   /** Linhas da tabela de KPIs */
   rows: KpiRow[];
   /** Texto opcional discreto no fim (ex: "Este relatório foi compartilhado via WhatsApp.") */
@@ -77,6 +89,7 @@ export async function buildKpiPdf({
   subtitle = "Resultados consolidados",
   periodo,
   meta,
+  extraProgress,
   rows,
   shareNote,
 }: BuildKpiPdfParams): Promise<Blob> {
@@ -191,7 +204,7 @@ export async function buildKpiPdf({
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(75, 85, 99);
-    doc.text("Progresso da meta", marginX, y);
+    doc.text(meta.label ?? "Progresso da meta (Instalações no período)", marginX, y);
 
     doc.setFont("helvetica", "bold");
     doc.setTextColor(31, 41, 55);
@@ -215,6 +228,44 @@ export async function buildKpiPdf({
     }
 
     y += barH + 22;
+  }
+
+  /* ---------- EXTRA PROGRESS BARS ---------- */
+  if (extraProgress && extraProgress.length > 0) {
+    extraProgress.forEach((ep) => {
+      const pct = Math.max(0, Math.min(100, ep.percentual));
+      const labelText = `${ep.realizado}/${ep.metaValor}${
+        ep.unidade ? " " + ep.unidade : ""
+      } · ${pct.toFixed(1).replace(".", ",")}%`;
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+      doc.setTextColor(75, 85, 99);
+      doc.text(ep.label, marginX, y);
+
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(31, 41, 55);
+      const labelW = doc.getTextWidth(labelText);
+      doc.text(labelText, pageWidth - marginX - labelW, y);
+
+      y += 8;
+
+      const barX = marginX;
+      const barW = pageWidth - marginX * 2;
+      const barH = 6;
+
+      // Track
+      doc.setFillColor(229, 231, 235);
+      doc.roundedRect(barX, y, barW, barH, 3, 3, "F");
+      // Fill (orange para diferenciar da meta principal)
+      const fillW = (pct / 100) * barW;
+      if (fillW > 0) {
+        doc.setFillColor(251, 146, 60);
+        doc.roundedRect(barX, y, fillW, barH, 3, 3, "F");
+      }
+
+      y += barH + 22;
+    });
   }
 
   /* ---------- SHARE NOTE (optional, discreet) ---------- */
