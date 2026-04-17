@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw, ChevronDown } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -62,6 +62,7 @@ const DashboardComercial = () => {
   const [isVendasModalOpen, setIsVendasModalOpen] = useState(false);
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
+  const [showInstAgCharts, setShowInstAgCharts] = useState(false);
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -401,54 +402,69 @@ const DashboardComercial = () => {
                 <><MetricSkeleton /><MetricSkeleton /></>
               ) : (
                 <>
-                  {/* Instaladas + Aguardando no período (expandido com gráficos) */}
+                  {/* Instaladas + Aguardando no período (compacto, expande gráficos ao clicar) */}
                   <div
-                    className={cardClass + " md:col-span-2 animate-fade-in"}
+                    className={cardClass + (showInstAgCharts ? " md:col-span-2" : "") + " animate-fade-in"}
                     style={{ animationDelay: "0.4s" }}
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
-                          Instaladas + Aguardando no período
-                        </span>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Atendimentos de instalação com data reservada no mês atual
-                        </p>
-                      </div>
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
-                        <ShoppingCart className="h-4 w-4 text-orange-400" />
-                      </div>
-                    </div>
-                    <p className="text-3xl font-semibold leading-tight">
-                      {instaladasAguardandoCountUi}
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      {(() => {
-                        const ref = data?.anoMesReferenciaInstaladas;
-                        if (!ref) return "Atendimentos com data reservada no mês atual";
-                        const [y, m] = ref.split("-");
-                        return `Atendimentos com data reservada em ${m}/${y}`;
-                      })()}
-                    </p>
-                    {metaMesUi > 0 && (
-                      <div className="mt-2">
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
-                          <span>{percentualInstAgUi.toFixed(1)}% da meta</span>
-                          <span>
-                            {instaladasAguardandoCountUi} / {metaMesUi}
+                    <button
+                      type="button"
+                      onClick={() => setShowInstAgCharts((v) => !v)}
+                      className="w-full text-left cursor-pointer"
+                      aria-expanded={showInstAgCharts}
+                    >
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                            Instaladas + Aguardando no período
                           </span>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Atendimentos de instalação com data reservada no mês atual
+                          </p>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-orange-400 transition-all duration-500"
-                            style={{ width: `${percentualInstAgUi}%` }}
+                        <div className="flex items-center gap-2">
+                          <ChevronDown
+                            className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${showInstAgCharts ? "rotate-180" : ""}`}
                           />
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
+                            <ShoppingCart className="h-4 w-4 text-orange-400" />
+                          </div>
                         </div>
                       </div>
-                    )}
+                      <p className="text-3xl font-semibold leading-tight">
+                        {instaladasAguardandoCountUi}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        {(() => {
+                          const ref = data?.anoMesReferenciaInstaladas;
+                          if (!ref) return "Atendimentos com data reservada no mês atual";
+                          const [y, m] = ref.split("-");
+                          return `Atendimentos com data reservada em ${m}/${y}`;
+                        })()}
+                      </p>
+                      {metaMesUi > 0 && (
+                        <div className="mt-2">
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+                            <span>{percentualInstAgUi.toFixed(1)}% da meta</span>
+                            <span>
+                              {instaladasAguardandoCountUi} / {metaMesUi}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-orange-400 transition-all duration-500"
+                              style={{ width: `${percentualInstAgUi}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-[10px] text-cyan-400/70 mt-1">
+                        {showInstAgCharts ? "Clique para recolher" : "Clique para ver gráficos"}
+                      </p>
+                    </button>
 
-                    {/* Gráficos */}
-                    {(() => {
+                    {/* Gráficos (apenas quando expandido) */}
+                    {showInstAgCharts && (() => {
                       const lista = data?.instaladasAguardandoLista ?? [];
                       const COLORS_PLANO = ["#06b6d4", "#22d3ee", "#67e8f9", "#0891b2", "#0e7490", "#155e75", "#164e63"];
                       const COLORS_COND = ["#f59e0b", "#fbbf24", "#fcd34d", "#d97706", "#b45309", "#92400e", "#78350f"];
@@ -497,7 +513,7 @@ const DashboardComercial = () => {
                       }
 
                       return (
-                        <div className="mt-5 grid gap-4 md:grid-cols-2">
+                        <div className="mt-5 grid gap-4 md:grid-cols-2 animate-fade-in">
                           {/* Por plano */}
                           <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
                             <h4 className="text-xs font-semibold text-slate-200 mb-2">
@@ -551,7 +567,7 @@ const DashboardComercial = () => {
                   </div>
 
                   {/* Instalações no período */}
-                  <div className={cardClass + " md:col-span-2 animate-fade-in"} style={{ animationDelay: "0.5s" }}>
+                  <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.5s" }}>
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
                         Instalações no período
