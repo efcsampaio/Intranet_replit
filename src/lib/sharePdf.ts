@@ -30,6 +30,8 @@ export interface ExtraProgress {
   unidade?: string;
   /** Linhas adicionais exibidas logo abaixo da barra (ex: Total, Ticket Médio) */
   extraLines?: ExtraProgressExtraLine[];
+  /** Linhas em destaque exibidas ACIMA da barra, em cards sutis */
+  highlightLines?: ExtraProgressExtraLine[];
 }
 
 export interface ChartDataItem {
@@ -287,6 +289,40 @@ export async function buildKpiPdf({
       const labelText = `${ep.realizado}/${ep.metaValor}${
         ep.unidade ? " " + ep.unidade : ""
       } · ${pct.toFixed(1).replace(".", ",")}%`;
+
+      // Highlight cards (acima da barra)
+      if (ep.highlightLines && ep.highlightLines.length > 0) {
+        const totalW = pageWidth - marginX * 2;
+        const gap = 10;
+        const n = ep.highlightLines.length;
+        const cardW = (totalW - gap * (n - 1)) / n;
+        const cardH = 38;
+
+        ensureSpace(cardH + 16);
+
+        ep.highlightLines.forEach((hl, idx) => {
+          const cx = marginX + idx * (cardW + gap);
+          // Card background
+          doc.setFillColor(249, 250, 251);
+          doc.roundedRect(cx, y, cardW, cardH, 4, 4, "F");
+          // Left accent bar
+          const c = hl.color ?? [31, 41, 55];
+          doc.setFillColor(c[0], c[1], c[2]);
+          doc.roundedRect(cx, y, 3, cardH, 1.5, 1.5, "F");
+          // Label
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8.5);
+          doc.setTextColor(107, 114, 128);
+          doc.text(hl.label.toUpperCase(), cx + 10, y + 14);
+          // Value
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(13);
+          doc.setTextColor(c[0], c[1], c[2]);
+          doc.text(hl.value, cx + 10, y + 30);
+        });
+
+        y += cardH + 14;
+      }
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9.5);
