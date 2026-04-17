@@ -216,11 +216,11 @@ const DashboardComercial = () => {
                         { label: "Meta de instalações", value: String(metaValor) },
                         {
                           label: "Instaladas + Aguardando no período",
-                          value: `${instaladasAguardando} de ${metaValor} instalações → ${percentualInstAgUi.toFixed(1).replace(".", ",")}%`,
+                          value: `${instaladasAguardando} instalações`,
                         },
                         {
                           label: "Instalações no período",
-                          value: `${instalacoesPeriodo} de ${metaValor} instalações → ${pctTxt}%`,
+                          value: `${instalacoesPeriodo} instalações`,
                         },
                         { label: "Vendas do dia", value: `${data.vendasDoDiaCount ?? 0} contratos` },
                         {
