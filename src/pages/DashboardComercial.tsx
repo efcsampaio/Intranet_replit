@@ -177,6 +177,7 @@ const DashboardComercial = () => {
                       return `De ${fmt(startDate)} a ${fmt(endDate)}`;
                     })();
                     const metaValor = data.metaMes ?? 0;
+                    const instaladasAguardando = data.instaladasAguardandoCount ?? 0;
                     const instalacoesPeriodo = data.instalacoesNoPeriodoCount ?? 0;
                     const pct = data.percentualMeta ?? 0;
                     const pctTxt = pct.toFixed(1).replace(".", ",");
@@ -186,15 +187,19 @@ const DashboardComercial = () => {
                       periodo: `${startDate} a ${endDate}`,
                       meta: {
                         metaValor,
-                        realizado: instalacoesPeriodo,
+                        realizado: instaladasAguardando,
                         percentual: pct,
                         unidade: "instalações",
                       },
                       rows: [
                         { label: "Meta de instalações", value: String(metaValor) },
                         {
+                          label: "Instaladas + Aguardando no período",
+                          value: `${instaladasAguardando} de ${metaValor} instalações → ${pctTxt}%`,
+                        },
+                        {
                           label: "Instalações no período",
-                          value: `${instalacoesPeriodo} (${pctTxt}% da meta)`,
+                          value: `${instalacoesPeriodo} instalações`,
                         },
                         { label: "Vendas do dia", value: `${data.vendasDoDiaCount ?? 0} contratos` },
                         {
