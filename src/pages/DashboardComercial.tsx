@@ -270,7 +270,7 @@ const DashboardComercial = () => {
                         {data?.percentualMeta ? `${data.percentualMeta.toFixed(1)}%` : "0%"}
                       </p>
                       <span className="text-xs text-slate-400">
-                        ({data?.instalacoesNoPeriodoCount ?? 0} de {data?.metaMes ?? 0} instalações)
+                        ({data?.instaladasAguardandoCount ?? 0} de {data?.metaMes ?? 0} instalações)
                       </span>
                     </div>
                     {data?.metaMes ? (
@@ -414,7 +414,7 @@ const DashboardComercial = () => {
               )}
             </div>
 
-            {/* Vendas no período (NOVO) — Atendimentos de instalação */}
+            {/* Instaladas + Aguardando no período — Atendimentos de instalação com data reservada no mês atual */}
             <div className="grid gap-4 md:grid-cols-2">
               {loading ? (
                 <MetricSkeleton />
@@ -428,10 +428,10 @@ const DashboardComercial = () => {
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
-                        Vendas no período (novo)
+                        Instaladas + Aguardando no período
                       </span>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Atendimentos de instalação (Abertura)
+                        Atendimentos de instalação com data reservada no mês atual
                       </p>
                     </div>
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
@@ -439,11 +439,15 @@ const DashboardComercial = () => {
                     </div>
                   </div>
                   <p className="text-3xl font-semibold leading-tight">
-                    {data?.vendasPeriodoNovoCount ?? 0}
+                    {data?.instaladasAguardandoCount ?? 0}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Descrição assunto = "Instalação", status Novo/Pendente/Em progresso/Solucionado,
-                    abertura de {startDate} a {endDate}
+                    {(() => {
+                      const ref = data?.anoMesReferenciaInstaladas;
+                      if (!ref) return "Atendimentos com data reservada no mês atual";
+                      const [y, m] = ref.split("-");
+                      return `Atendimentos com data reservada em ${m}/${y}`;
+                    })()}
                   </p>
                   <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
                 </button>
@@ -679,7 +683,7 @@ const DashboardComercial = () => {
       <AtendimentosInstalacaoModal
         isOpen={isAtendimentosModalOpen}
         onClose={() => setIsAtendimentosModalOpen(false)}
-        atendimentos={data?.vendasPeriodoNovoLista ?? []}
+        atendimentos={data?.instaladasAguardandoLista ?? []}
         startDate={startDate}
         endDate={endDate}
       />
