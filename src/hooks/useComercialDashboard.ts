@@ -751,45 +751,24 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       .sort((a, b) => b.totalSales - a.totalSales);
 
     // ============================================================
-    // INSTALADAS + AGUARDANDO NO MÊS ATUAL
-    //   INSTALADAS = contratos ativados (data_ativacao no mês atual)
-    //   AGUARDANDO = atendimentos /su_ticket assunto Instalação
-    //                com data_reservada no mês atual
-    //   - Não respeita o filtro de período do painel
-    //   - Sem filtro de status nos atendimentos
+    // INSTALADAS + AGUARDANDO NO PERÍODO (MÊS ATUAL)
+    // Fonte ÚNICA: atendimentos /su_ticket
+    //   - Assunto = Instalação (matchInstalacao)
+    //   - data_abertura no mês atual
+    //   - SEM filtro de status
+    //   - NÃO usa data_reservada nem contratos ativados
     // ============================================================
     const hojeRefMeta = new Date();
     const anoMesAtual = `${hojeRefMeta.getFullYear()}-${String(hojeRefMeta.getMonth() + 1).padStart(2, "0")}`;
 
-    const getDataReservada = (a: IxcAtendimento): string | undefined => {
-      const rec = a as unknown as Record<string, unknown>;
-      const raw =
-        (rec.data_reservada as string | undefined) ??
-        (rec.data_agenda_final as string | undefined) ??
-        (rec.data_agenda as string | undefined);
-      if (!raw) return undefined;
-      const d = String(raw).substring(0, 10);
-      if (!d || d === "0000-00-00") return undefined;
-      return d;
-    };
-
-    // INSTALADAS: contratos ativados no mês atual
-    const instaladasMesAtualLista = contratosAtivos.filter((c) => {
-      const dAtiv = getDataAtivacaoContrato(c);
-      return Boolean(dAtiv && dAtiv.substring(0, 7) === anoMesAtual);
-    });
-    const instaladasNoMesAtual = instaladasMesAtualLista.length;
-
-    // AGUARDANDO: atendimentos de instalação com data_reservada no mês atual
-    const aguardandoMesAtualBruta = atendimentos.filter((a) => {
+    const instaladasAguardandoListaBruta = atendimentos.filter((a) => {
       if (!matchInstalacao(a)) return false;
-      const dr = getDataReservada(a);
-      if (!dr) return false;
-      return dr.substring(0, 7) === anoMesAtual;
+      const dAb = getDataAbertura(a);
+      if (!dAb) return false;
+      return dAb.substring(0, 7) === anoMesAtual;
     });
-    const aguardandoNoMesAtual = aguardandoMesAtualBruta.length;
 
-    const aguardandoMesAtualEnriquecida = aguardandoMesAtualBruta.map((a) => {
+    const instaladasAguardandoLista = instaladasAguardandoListaBruta.map((a) => {
       const rec = a as unknown as Record<string, unknown>;
       const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
       const clienteNome =
@@ -805,60 +784,20 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       } as IxcAtendimento;
     });
 
-    // Lista combinada para o modal: instaladas (contratos) + aguardando (atendimentos)
-    const instaladasAguardandoLista: IxcAtendimento[] = [
-      ...instaladasMesAtualLista.map((c) => {
-        const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
-        const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
-        return {
-          id: c.id,
-          assunto: "Instalação (instalada)",
-          novo_status: "Instalada",
-          cliente_nome: clienteNome,
-          data_reservada: c.data_ativacao ?? undefined,
-          criado_em: c.data_ativacao ?? undefined,
-        } as unknown as IxcAtendimento;
-      }),
-      ...aguardandoMesAtualEnriquecida,
-    ];
+    const instaladasAguardandoCount = instaladasAguardandoLista.length;
 
-    const instaladasAguardandoCount = instaladasNoMesAtual + aguardandoNoMesAtual;
-
-    console.log("[Inst+Ag] Mês atual:", anoMesAtual);
-    console.log("[Inst+Ag] instaladasNoMesAtual:", instaladasNoMesAtual);
-    console.log("[Inst+Ag] aguardandoNoMesAtual:", aguardandoNoMesAtual);
-    console.log("[Inst+Ag] total (card):", instaladasAguardandoCount);
+    console.log("[InstAg] Mês atual:", anoMesAtual);
+    console.log("[InstAg] Total:", instaladasAguardandoCount);
     console.log(
-      "[Inst+Ag] Distribuição data_reservada por mês:",
+      "[InstAg] Distribuição por mês de abertura:",
       (() => {
         const dist = new Map<string, number>();
-        (atendimentos as IxcAtendimento[]).forEach((a) => {
-          if (!matchInstalacao(a)) return;
-          const dr = getDataReservada(a);
-          const key = dr ? dr.substring(0, 7) : "sem_data";
-          dist.set(key, (dist.get(key) ?? 0) + 1);
+        instaladasAguardandoListaBruta.forEach((a) => {
+          const m = (getDataAbertura(a) ?? "").substring(0, 7) || "sem_data";
+          dist.set(m, (dist.get(m) ?? 0) + 1);
         });
         return Object.fromEntries(dist);
       })()
-    );
-    console.log(
-      "[Inst+Ag] Agendados fora do mês atual:",
-      (atendimentos as IxcAtendimento[])
-        .filter((a) => {
-          if (!matchInstalacao(a)) return false;
-          const dr = getDataReservada(a);
-          return Boolean(dr && dr.substring(0, 7) !== anoMesAtual);
-        })
-        .map((a) => {
-          const rec = a as unknown as Record<string, unknown>;
-          return {
-            id: a.id,
-            cliente: rec.cliente ?? rec.cliente_nome,
-            data_reservada: rec.data_reservada,
-            assunto: a.assunto,
-            novo_status: rec.novo_status,
-          };
-        })
     );
 
     // % da Meta Atingida: SEMPRE usa vendas do mês atual (1º do mês até hoje),
