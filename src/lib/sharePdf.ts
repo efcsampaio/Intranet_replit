@@ -126,6 +126,7 @@ export async function buildKpiPdf({
   meta,
   extraProgress,
   rows,
+  highlightCards,
   charts,
   shareNote,
 }: BuildKpiPdfParams): Promise<Blob> {
