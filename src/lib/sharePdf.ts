@@ -42,6 +42,8 @@ export interface ChartBlock {
   data: ChartDataItem[];
   /** Cor da barra em RGB. Default: laranja K2 */
   color?: [number, number, number];
+  /** Força quebra de página antes deste gráfico */
+  pageBreakBefore?: boolean;
 }
 
 interface BuildKpiPdfParams {
