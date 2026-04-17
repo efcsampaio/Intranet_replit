@@ -236,7 +236,7 @@ const DashboardComercial = () => {
                       ],
                       highlightCards: [
                         {
-                          label: "Total",
+                          label: `Total (${instaladasAguardando} vendas)`,
                           value: `R$ ${(data?.instaladasAguardandoTotalValor ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
                           color: [16, 185, 129],
                         },
