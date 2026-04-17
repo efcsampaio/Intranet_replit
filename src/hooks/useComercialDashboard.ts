@@ -880,28 +880,38 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
+        const plano = String(c.contrato ?? "").trim() || "Sem plano";
+        const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
         return {
           id: c.id,
           id_contrato: c.id_contrato,
+          id_cliente: idCliente,
           assunto: "Instalação (instalada)",
           novo_status: "Instalada",
           cliente_nome: clienteNome,
           data_reservada: dataAtivacao,
           criado_em: dataAtivacao,
+          plano,
+          condominio,
         } as unknown as IxcAtendimento;
       }),
       ...preContratosMesAtualDedup.map((pc) => {
         const idCliente = pc.id_cliente != null ? String(pc.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dAg = getDataAgendamentoPreContrato(pc) ?? "";
+        const plano = String(pc.contrato ?? "").trim() || "Sem plano";
+        const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
         return {
           id: pc.id,
           id_contrato: pc.id_contrato,
+          id_cliente: idCliente,
           assunto: "Instalação (aguardando)",
           novo_status: "Aguardando",
           cliente_nome: clienteNome,
           data_reservada: dAg,
           criado_em: dAg,
+          plano,
+          condominio,
         } as unknown as IxcAtendimento;
       }),
     ];
