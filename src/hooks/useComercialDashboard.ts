@@ -246,7 +246,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           console.log(`[su_ticket] Página ${pagina}: +${registros.length} → total acumulado: ${todosList.length}`);
 
           const datasPagina = registros
-            .map((item) => String(item.criado_em ?? item.data_abertura ?? item.data_criacao ?? item.data_cadastro ?? "").substring(0, 10))
+            .map((item) => String((item as Record<string, unknown>).criado_em ?? (item as Record<string, unknown>).data_abertura ?? (item as Record<string, unknown>).data_criacao ?? (item as Record<string, unknown>).data_cadastro ?? "").substring(0, 10))
             .filter((d) => d && d !== "0000-00-00")
             .sort();
 
