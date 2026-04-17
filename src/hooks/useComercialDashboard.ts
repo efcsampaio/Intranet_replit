@@ -320,14 +320,30 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     queryKey: ["ixc_clientes_comercial"],
     queryFn: async () => {
       try {
-        const { registros } = await devlem1.clientes({
-          rp: 5000,
-          sortname: "id",
-          sortorder: "desc",
-        });
-        console.log("[Comercial Clientes] recebidos:", registros?.length);
-        if (registros?.[0]) console.log("[Comercial Clientes] exemplo keys:", Object.keys(registros[0]));
-        return registros ?? [];
+        const PAGE_SIZE = 5000;
+        const MAX_PAGES = 20; // até 100k clientes
+        const acumulado: Array<Record<string, unknown>> = [];
+        let pagina = 1;
+        let total = Infinity;
+
+        while (pagina <= MAX_PAGES && acumulado.length < total) {
+          const resp = await devlem1.clientes({
+            rp: PAGE_SIZE,
+            pagina,
+            sortname: "id",
+            sortorder: "asc",
+          });
+          const registros = (resp?.registros ?? []) as Array<Record<string, unknown>>;
+          total = Number(resp?.total ?? 0) || registros.length;
+          acumulado.push(...registros);
+          console.log(`[Comercial Clientes] página ${pagina}: +${registros.length} (acumulado ${acumulado.length}/${total})`);
+          if (registros.length < PAGE_SIZE) break;
+          pagina += 1;
+        }
+
+        console.log("[Comercial Clientes] TOTAL carregado:", acumulado.length);
+        if (acumulado[0]) console.log("[Comercial Clientes] exemplo keys:", Object.keys(acumulado[0]));
+        return acumulado;
       } catch (err) {
         console.error("[Comercial] Erro ao buscar clientes:", err);
         return [];
