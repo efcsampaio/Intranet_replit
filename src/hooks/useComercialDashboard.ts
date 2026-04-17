@@ -648,14 +648,17 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const hoje = new Date();
     const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
 
-    const vendasDoDia = preContratos.filter((c) => {
-      if (c.status !== "P") return false;
-      const dataCad = c.data_cadastro_sistema?.substring(0, 10);
-      if (!dataCad) return false;
-      return dataCad === hojeStr;
+    // Vendas do dia: mesma lógica de "Vendas no período" (atendimentos de Instalação
+    // com status válido), porém fixando a data de abertura no dia atual.
+    const vendasDoDia = atendimentos.filter((a) => {
+      if (!matchInstalacao(a)) return false;
+      if (!isStatusValido(a)) return false;
+      const dataAb = getDataAbertura(a);
+      if (!dataAb) return false;
+      return dataAb === hojeStr;
     });
 
-    console.log("[Comercial] vendasDoDia (pré-contrato hoje):", vendasDoDia.length);
+    console.log("[Comercial] vendasDoDia (instalações abertas hoje):", vendasDoDia.length);
     console.log("[Comercial] hojeStr para vendasDoDia:", hojeStr);
 
     // Instalações do dia: contratos ativados hoje
