@@ -13,7 +13,7 @@ import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPe
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
 
 const cardClass =
   "rounded-2xl bg-white/5 border border-white/10 px-5 py-4 md:px-6 md:py-5 shadow-[0_18px_45px_rgba(0,0,0,0.45)] backdrop-blur-md hover:bg-white/[0.07] hover:border-cyan-400/40 transition-all duration-300";
@@ -501,6 +501,8 @@ const DashboardComercial = () => {
                           fontSize: "11px",
                           color: "#e2e8f0",
                         },
+                        labelStyle: { color: "#e2e8f0" },
+                        itemStyle: { color: "#e2e8f0" },
                         cursor: { fill: "rgba(255,255,255,0.04)" },
                       };
 
@@ -530,6 +532,7 @@ const DashboardComercial = () => {
                                     {porPlano.map((_, i) => (
                                       <Cell key={i} fill={COLORS_PLANO[i % COLORS_PLANO.length]} />
                                     ))}
+                                    <LabelList dataKey="qtd" position="right" fill="#e2e8f0" fontSize={11} fontWeight={600} />
                                   </Bar>
                                 </BarChart>
                               </ResponsiveContainer>
@@ -554,6 +557,7 @@ const DashboardComercial = () => {
                                     {porCondominio.map((_, i) => (
                                       <Cell key={i} fill={COLORS_COND[i % COLORS_COND.length]} />
                                     ))}
+                                    <LabelList dataKey="qtd" position="right" fill="#e2e8f0" fontSize={11} fontWeight={600} />
                                   </Bar>
                                 </BarChart>
                               </ResponsiveContainer>
