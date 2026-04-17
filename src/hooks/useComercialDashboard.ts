@@ -63,6 +63,7 @@ export interface IxcAtendimento {
   razao_social?: string | null;
   diagnostico?: string | null;
   mensagem?: string | null;
+  [key: string]: unknown;
 }
 
 export interface IxcAssunto {
