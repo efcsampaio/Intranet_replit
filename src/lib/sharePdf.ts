@@ -34,6 +34,12 @@ export interface ExtraProgress {
   highlightLines?: ExtraProgressExtraLine[];
 }
 
+export interface HighlightCard {
+  label: string;
+  value: string;
+  color?: [number, number, number];
+}
+
 export interface ChartDataItem {
   label: string;
   value: number;
@@ -58,6 +64,8 @@ interface BuildKpiPdfParams {
   extraProgress?: ExtraProgress[];
   /** Linhas da tabela de KPIs */
   rows: KpiRow[];
+  /** Cards de destaque exibidos logo após a tabela de KPIs */
+  highlightCards?: HighlightCard[];
   /** Gráficos de barras horizontais (renderizados após as barras de progresso) */
   charts?: ChartBlock[];
   /** Texto opcional discreto no fim (ex: "Este relatório foi compartilhado via WhatsApp.") */
@@ -118,6 +126,7 @@ export async function buildKpiPdf({
   meta,
   extraProgress,
   rows,
+  highlightCards,
   charts,
   shareNote,
 }: BuildKpiPdfParams): Promise<Blob> {
@@ -246,7 +255,37 @@ export async function buildKpiPdf({
   doc.setLineWidth(0.5);
   doc.line(tableX, y, tableX + tableW, y);
 
-  y += 28;
+  y += 22;
+
+  /* ---------- HIGHLIGHT CARDS (após a tabela KPIs) ---------- */
+  if (highlightCards && highlightCards.length > 0) {
+    const totalW = pageWidth - marginX * 2;
+    const gap = 10;
+    const n = highlightCards.length;
+    const cardW = (totalW - gap * (n - 1)) / n;
+    const cardH = 38;
+
+    ensureSpace(cardH + 16);
+
+    highlightCards.forEach((hl, idx) => {
+      const cx = marginX + idx * (cardW + gap);
+      doc.setFillColor(249, 250, 251);
+      doc.roundedRect(cx, y, cardW, cardH, 4, 4, "F");
+      const c = hl.color ?? [31, 41, 55];
+      doc.setFillColor(c[0], c[1], c[2]);
+      doc.roundedRect(cx, y, 3, cardH, 1.5, 1.5, "F");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(107, 114, 128);
+      doc.text(hl.label.toUpperCase(), cx + 10, y + 14);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.setTextColor(c[0], c[1], c[2]);
+      doc.text(hl.value, cx + 10, y + 30);
+    });
+
+    y += cardH + 20;
+  }
 
   /* ---------- META PROGRESS BAR ---------- */
   if (meta) {
@@ -290,39 +329,7 @@ export async function buildKpiPdf({
         ep.unidade ? " " + ep.unidade : ""
       } · ${pct.toFixed(1).replace(".", ",")}%`;
 
-      // Highlight cards (acima da barra)
-      if (ep.highlightLines && ep.highlightLines.length > 0) {
-        const totalW = pageWidth - marginX * 2;
-        const gap = 10;
-        const n = ep.highlightLines.length;
-        const cardW = (totalW - gap * (n - 1)) / n;
-        const cardH = 38;
-
-        ensureSpace(cardH + 16);
-
-        ep.highlightLines.forEach((hl, idx) => {
-          const cx = marginX + idx * (cardW + gap);
-          // Card background
-          doc.setFillColor(249, 250, 251);
-          doc.roundedRect(cx, y, cardW, cardH, 4, 4, "F");
-          // Left accent bar
-          const c = hl.color ?? [31, 41, 55];
-          doc.setFillColor(c[0], c[1], c[2]);
-          doc.roundedRect(cx, y, 3, cardH, 1.5, 1.5, "F");
-          // Label
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(8.5);
-          doc.setTextColor(107, 114, 128);
-          doc.text(hl.label.toUpperCase(), cx + 10, y + 14);
-          // Value
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(13);
-          doc.setTextColor(c[0], c[1], c[2]);
-          doc.text(hl.value, cx + 10, y + 30);
-        });
-
-        y += cardH + 14;
-      }
+      // (highlightLines removido — agora usar highlightCards após a tabela)
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9.5);

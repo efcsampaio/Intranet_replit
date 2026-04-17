@@ -212,18 +212,6 @@ const DashboardComercial = () => {
                           metaValor,
                           percentual: percentualInstAgUi,
                           unidade: "instalações",
-                          highlightLines: [
-                            {
-                              label: "Total",
-                              value: `R$ ${(data?.instaladasAguardandoTotalValor ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-                              color: [16, 185, 129],
-                            },
-                            {
-                              label: "Ticket Médio",
-                              value: `R$ ${(data?.instaladasAguardandoTicketMedio ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-                              color: [6, 182, 212],
-                            },
-                          ],
                         },
                       ],
                       rows: [
@@ -244,6 +232,18 @@ const DashboardComercial = () => {
                         {
                           label: "Vendas no período",
                           value: `${data.vendasPeriodoNovoCount ?? 0} contratos`,
+                        },
+                      ],
+                      highlightCards: [
+                        {
+                          label: "Total",
+                          value: `R$ ${(data?.instaladasAguardandoTotalValor ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                          color: [16, 185, 129],
+                        },
+                        {
+                          label: "Ticket Médio",
+                          value: `R$ ${(data?.instaladasAguardandoTicketMedio ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                          color: [6, 182, 212],
                         },
                       ],
                       charts: (() => {
