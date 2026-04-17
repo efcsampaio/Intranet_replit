@@ -83,6 +83,7 @@ export const devlem1 = {
 
   clientes: (params?: ListParams) => listar("/cliente", params),
   enderecos: (params?: ListParams) => listar("/cliente_endereco", params),
+  condominios: (params?: ListParams) => listar("/cliente_condominio", params),
   contratos: (params?: ListParams) => listar("/cliente_contrato", params),
   planosVenda: (params?: ListParams) => listar("/vd_contratos", params),
   filiais: (params?: ListParams) => listar("/filial", params),
