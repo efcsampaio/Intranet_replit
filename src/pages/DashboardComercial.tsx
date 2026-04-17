@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { format, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X, Wrench, Share2 } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ExternalLink, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -49,6 +50,27 @@ const DashboardComercial = () => {
   const [showVendasDia, setShowVendasDia] = useState(false);
   const [isVendasModalOpen, setIsVendasModalOpen] = useState(false);
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
+
+  const queryClient = useQueryClient();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await queryClient.invalidateQueries({
+        predicate: (q) => {
+          const k = q.queryKey?.[0];
+          return typeof k === "string" && (k.startsWith("ixc_") || k === "sales_goals");
+        },
+      });
+      toast.success("Dados atualizados.");
+    } catch {
+      toast.error("Erro ao atualizar dados.");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const handleSaveGoal = async () => {
     const value = Number(goalInputValue);
@@ -112,6 +134,15 @@ const DashboardComercial = () => {
 
               {/* Quick links */}
               <div className="flex gap-2">
+                <button
+                  onClick={handleRefresh}
+                  disabled={isRefreshing || loading}
+                  className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/40 px-3 py-1.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                  title="Atualizar dados do painel"
+                >
+                  <RefreshCw className={`h-3 w-3 ${isRefreshing || loading ? "animate-spin" : ""}`} />
+                  Atualizar
+                </button>
                 {[
                   { title: "IXC", link: "https://sistemak2.com.br/adm.php" },
                   { title: "Fiberschool", link: "https://k2network.cademi.com.br/auth/login" },
