@@ -352,6 +352,26 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
+  const planosVendaQuery = useQuery({
+    queryKey: ["ixc_planos_venda_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.planosVenda({
+          rp: 1000,
+          sortname: "id",
+          sortorder: "asc",
+        });
+        console.log("[Comercial PlanosVenda] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial PlanosVenda] exemplo:", JSON.stringify(registros[0]));
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar planos de venda:", err);
+        return [];
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const condominiosQuery = useQuery({
     queryKey: ["ixc_condominios_comercial"],
     queryFn: async () => {
@@ -388,6 +408,17 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+    const planosVenda = (planosVendaQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
+
+    // Mapa id_vd_contrato -> valor do plano (R$)
+    const planoValorMap = new Map<string, number>();
+    for (const p of planosVenda) {
+      const id = p?.id != null ? String(p.id) : "";
+      if (!id) continue;
+      const valor = parseFloat(String(p.valor_contrato ?? p.valor ?? "0"));
+      if (Number.isFinite(valor) && valor > 0) planoValorMap.set(id, valor);
+    }
+    console.log("[Comercial PlanosVenda] map size:", planoValorMap.size);
 
     const clienteNomeMap = new Map<string, string>();
     const clienteIdCondominioMap = new Map<string, string>();
@@ -908,6 +939,17 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         data_base: getDataAgendamentoPreContrato(pc),
       }));
 
+    const getValorPlanoContrato = (c: IxcContrato): number => {
+      const idVd = String(c.id_vd_contrato ?? "").trim();
+      if (idVd && idVd !== "0") {
+        const v = planoValorMap.get(idVd);
+        if (v && v > 0) return v;
+      }
+      const rec = c as unknown as Record<string, unknown>;
+      const fallback = parseFloat(String(rec.valor_contrato ?? rec.valor_plano ?? "0"));
+      return Number.isFinite(fallback) ? fallback : 0;
+    };
+
     const instaladasAguardandoLista: IxcAtendimento[] = [
       ...contratosInstaladosMesAtual.map((c) => {
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
@@ -915,6 +957,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
         const plano = String(c.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const valorPlano = getValorPlanoContrato(c);
         return {
           id: c.id,
           id_contrato: c.id_contrato,
@@ -926,6 +969,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dataAtivacao,
           plano,
           condominio,
+          valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
       ...preContratosMesAtualDedup.map((pc) => {
@@ -934,6 +978,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dAg = getDataAgendamentoPreContrato(pc) ?? "";
         const plano = String(pc.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const valorPlano = getValorPlanoContrato(pc);
         return {
           id: pc.id,
           id_contrato: pc.id_contrato,
@@ -945,11 +990,22 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dAg,
           plano,
           condominio,
+          valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
     ];
 
     const instaladasAguardandoCount = instaladasAguardandoLista.length;
+    const instaladasAguardandoTotalValor = instaladasAguardandoLista.reduce(
+      (sum, item) => sum + (Number((item as Record<string, unknown>).valor_plano) || 0),
+      0
+    );
+    const itensComValor = instaladasAguardandoLista.filter(
+      (item) => (Number((item as Record<string, unknown>).valor_plano) || 0) > 0
+    ).length;
+    const instaladasAguardandoTicketMedio =
+      itensComValor > 0 ? instaladasAguardandoTotalValor / itensComValor : 0;
+    console.log("[InstAg VALOR] total R$:", instaladasAguardandoTotalValor, "| ticket médio R$:", instaladasAguardandoTicketMedio, "| itens com valor:", itensComValor, "/", instaladasAguardandoCount);
 
     console.log("[InstAg DEBUG] Mês atual:", anoMesAtual);
     console.log("[InstAg DEBUG] Instaladas (contratos) no mês:", contratosInstaladosMesAtual.length);
@@ -1078,13 +1134,15 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       // Novo card: Instaladas + Aguardando no período (data_reservada no mês atual)
       instaladasAguardandoCount,
       instaladasAguardandoLista,
+      instaladasAguardandoTotalValor,
+      instaladasAguardandoTicketMedio,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
   };
 }

@@ -442,6 +442,20 @@ const DashboardComercial = () => {
                           return `Atendimentos com data reservada em ${m}/${y}`;
                         })()}
                       </p>
+                      <div className="mt-2 space-y-0.5">
+                        <p className="text-[11px] text-slate-300">
+                          <span className="text-slate-500">Total: </span>
+                          <span className="font-medium text-emerald-300">
+                            R$ {(data?.instaladasAguardandoTotalValor ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          <span className="text-slate-500">Ticket Médio: </span>
+                          <span className="font-medium text-cyan-300">
+                            R$ {(data?.instaladasAguardandoTicketMedio ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </p>
+                      </div>
                       {metaMesUi > 0 && (
                         <div className="mt-2">
                           <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
