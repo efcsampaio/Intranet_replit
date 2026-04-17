@@ -43,6 +43,14 @@ const DashboardComercial = () => {
     role,
   });
 
+  const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
+  const percentualMetaUi = (data?.metaMes ?? 0) > 0
+    ? Math.min(100, (instaladasAguardandoCountUi / (data?.metaMes ?? 0)) * 100)
+    : 0;
+
+  console.log("[InstAg UI] lista.length:", data?.instaladasAguardandoLista?.length ?? 0);
+  console.log("[InstAg UI] count exibido no card:", instaladasAguardandoCountUi);
+
   const upsertGoal = useUpsertSalesGoal();
 
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -178,9 +186,9 @@ const DashboardComercial = () => {
                       return `De ${fmt(startDate)} a ${fmt(endDate)}`;
                     })();
                     const metaValor = data.metaMes ?? 0;
-                    const instaladasAguardando = data.instaladasAguardandoCount ?? 0;
+                    const instaladasAguardando = instaladasAguardandoCountUi;
                     const instalacoesPeriodo = data.instalacoesNoPeriodoCount ?? 0;
-                    const pct = data.percentualMeta ?? 0;
+                    const pct = percentualMetaUi;
                     const pctTxt = pct.toFixed(1).replace(".", ",");
                     await shareKpiPdfWhatsApp({
                       title: "Painel Comercial – KPIs",
@@ -273,17 +281,17 @@ const DashboardComercial = () => {
                     </div>
                     <div className="flex items-baseline gap-2 mb-2">
                       <p className="text-3xl font-semibold leading-tight">
-                        {data?.percentualMeta ? `${data.percentualMeta.toFixed(1)}%` : "0%"}
+                        {percentualMetaUi ? `${percentualMetaUi.toFixed(1)}%` : "0%"}
                       </p>
                       <span className="text-xs text-slate-400">
-                        ({data?.instaladasAguardandoCount ?? 0} de {data?.metaMes ?? 0} instalações)
+                        ({instaladasAguardandoCountUi} de {data?.metaMes ?? 0} instalações)
                       </span>
                     </div>
                     {data?.metaMes ? (
                       <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
                         <div
                           className="h-full rounded-full bg-emerald-400 transition-all duration-500"
-                          style={{ width: `${Math.min(100, data.percentualMeta)}%` }}
+                          style={{ width: `${percentualMetaUi}%` }}
                         />
                       </div>
                     ) : (
@@ -401,7 +409,7 @@ const DashboardComercial = () => {
                       </div>
                     </div>
                     <p className="text-3xl font-semibold leading-tight">
-                      {data?.instaladasAguardandoCount ?? 0}
+                      {instaladasAguardandoCountUi}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1">
                       {(() => {
