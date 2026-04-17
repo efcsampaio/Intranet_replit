@@ -44,12 +44,14 @@ const DashboardComercial = () => {
   });
 
   const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
-  const percentualMetaUi = (data?.metaMes ?? 0) > 0
-    ? Math.min(100, (instaladasAguardandoCountUi / (data?.metaMes ?? 0)) * 100)
+  const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
+  const metaMesUi = data?.metaMes ?? 0;
+  const percentualMetaUi = metaMesUi > 0
+    ? Math.min(100, (instalacoesPeriodoUi / metaMesUi) * 100)
     : 0;
-
-  console.log("[InstAg UI] lista.length:", data?.instaladasAguardandoLista?.length ?? 0);
-  console.log("[InstAg UI] count exibido no card:", instaladasAguardandoCountUi);
+  const percentualInstAgUi = metaMesUi > 0
+    ? Math.min(100, (instaladasAguardandoCountUi / metaMesUi) * 100)
+    : 0;
 
   const upsertGoal = useUpsertSalesGoal();
 
@@ -284,7 +286,7 @@ const DashboardComercial = () => {
                         {percentualMetaUi ? `${percentualMetaUi.toFixed(1)}%` : "0%"}
                       </p>
                       <span className="text-xs text-slate-400">
-                        ({instaladasAguardandoCountUi} de {data?.metaMes ?? 0} instalações)
+                        ({instalacoesPeriodoUi} de {metaMesUi} instalações no período)
                       </span>
                     </div>
                     {data?.metaMes ? (
@@ -419,6 +421,22 @@ const DashboardComercial = () => {
                         return `Atendimentos com data reservada em ${m}/${y}`;
                       })()}
                     </p>
+                    {metaMesUi > 0 && (
+                      <div className="mt-2">
+                        <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+                          <span>{percentualInstAgUi.toFixed(1)}% da meta</span>
+                          <span>
+                            {instaladasAguardandoCountUi} / {metaMesUi}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-orange-400 transition-all duration-500"
+                            style={{ width: `${percentualInstAgUi}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
                     <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
                   </button>
 
