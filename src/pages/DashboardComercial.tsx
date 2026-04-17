@@ -231,7 +231,7 @@ const DashboardComercial = () => {
                         },
                         {
                           label: "Vendas no período",
-                          value: `${data.vendasNoPeriodoCount ?? 0} contratos`,
+                          value: `${data.vendasPeriodoNovoCount ?? 0} contratos`,
                         },
                       ],
                       shareNote: `Período: ${periodoLegivel}`,
