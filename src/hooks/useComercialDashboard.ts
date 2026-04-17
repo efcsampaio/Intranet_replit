@@ -760,7 +760,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const anoMesAtual = `${hojeRefMeta.getFullYear()}-${String(hojeRefMeta.getMonth() + 1).padStart(2, "0")}`;
 
     const getDataReservada = (a: IxcAtendimento): string | undefined => {
-      const rec = a as Record<string, unknown>;
+      const rec = a as unknown as Record<string, unknown>;
       const raw =
         (rec.data_reservada as string | undefined) ??
         (rec.data_agenda_final as string | undefined) ??
@@ -783,7 +783,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     });
 
     const instaladasAguardandoLista = instaladasAguardandoListaBruta.map((a) => {
-      const rec = a as Record<string, unknown>;
+      const rec = a as unknown as Record<string, unknown>;
       const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
       const clienteNome =
         (rec.cliente_nome as string) ??
