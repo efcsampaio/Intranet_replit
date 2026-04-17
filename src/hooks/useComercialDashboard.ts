@@ -779,8 +779,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         (rec.data as string | undefined) ??
         (rec.data_cadastro_sistema as string | undefined);
       if (!raw) return undefined;
-      const d = String(raw).substring(0, 10);
-      return d === "0000-00-00" ? undefined : d;
+      // Normaliza: extrai YYYY-MM-DD ignorando hora e timezone
+      const s = String(raw);
+      const match = s.match(/^(\d{4}-\d{2}-\d{2})/);
+      const d = match ? match[1] : s.replace("T", " ").substring(0, 10).trim();
+      return !d || d === "0000-00-00" ? undefined : d;
     };
 
     // Considera "pré-contrato" qualquer registro que ainda não foi ativado
@@ -863,6 +866,42 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         });
         return Object.fromEntries(dist);
       })()
+    );
+    console.log(
+      "[InstAg DEBUG] Pré-contratos COM data mas FORA do mês atual:",
+      preContratos
+        .filter((pc) => {
+          if (!isPreContratoAguardando(pc)) return false;
+          const dAg = getDataAgendamentoPreContrato(pc);
+          return Boolean(dAg && dAg.substring(0, 7) !== anoMesAtual);
+        })
+        .map((pc) => {
+          const rec = pc as unknown as Record<string, unknown>;
+          return {
+            id: pc.id,
+            id_cliente: pc.id_cliente,
+            data_base: rec.data_base,
+            data: rec.data,
+            data_cadastro_sistema: rec.data_cadastro_sistema,
+            status_contrato: rec.status_contrato,
+          };
+        })
+    );
+    console.log(
+      "[InstAg DEBUG] Pré-contratos SEM data reconhecida:",
+      preContratos
+        .filter((pc) => isPreContratoAguardando(pc) && !getDataAgendamentoPreContrato(pc))
+        .slice(0, 20)
+        .map((pc) => {
+          const rec = pc as unknown as Record<string, unknown>;
+          return {
+            id: pc.id,
+            id_cliente: pc.id_cliente,
+            data_base: rec.data_base,
+            data: rec.data,
+            data_cadastro_sistema: rec.data_cadastro_sistema,
+          };
+        })
     );
 
     // % da Meta Atingida: SEMPRE usa vendas do mês atual (1º do mês até hoje),
