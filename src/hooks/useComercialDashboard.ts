@@ -334,20 +334,20 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
-  const enderecosQuery = useQuery({
-    queryKey: ["ixc_enderecos_comercial"],
+  const condominiosQuery = useQuery({
+    queryKey: ["ixc_condominios_comercial"],
     queryFn: async () => {
       try {
-        const { registros } = await devlem1.enderecos({
-          rp: 10000,
+        const { registros } = await devlem1.condominios({
+          rp: 1000,
           sortname: "id",
-          sortorder: "desc",
+          sortorder: "asc",
         });
-        console.log("[Comercial Enderecos] recebidos:", registros?.length);
-        if (registros?.[0]) console.log("[Comercial Enderecos] exemplo:", JSON.stringify(registros[0]));
+        console.log("[Comercial Condomínios] recebidos:", registros?.length);
+        if (registros?.[0]) console.log("[Comercial Condomínios] exemplo:", JSON.stringify(registros[0]));
         return registros ?? [];
       } catch (err) {
-        console.error("[Comercial] Erro ao buscar endereços:", err);
+        console.error("[Comercial] Erro ao buscar condomínios:", err);
         return [];
       }
     },
