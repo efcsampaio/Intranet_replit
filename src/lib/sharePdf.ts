@@ -34,6 +34,12 @@ export interface ExtraProgress {
   highlightLines?: ExtraProgressExtraLine[];
 }
 
+export interface HighlightCard {
+  label: string;
+  value: string;
+  color?: [number, number, number];
+}
+
 export interface ChartDataItem {
   label: string;
   value: number;
@@ -58,6 +64,8 @@ interface BuildKpiPdfParams {
   extraProgress?: ExtraProgress[];
   /** Linhas da tabela de KPIs */
   rows: KpiRow[];
+  /** Cards de destaque exibidos logo após a tabela de KPIs */
+  highlightCards?: HighlightCard[];
   /** Gráficos de barras horizontais (renderizados após as barras de progresso) */
   charts?: ChartBlock[];
   /** Texto opcional discreto no fim (ex: "Este relatório foi compartilhado via WhatsApp.") */
