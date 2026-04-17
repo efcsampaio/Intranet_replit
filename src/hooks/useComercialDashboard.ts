@@ -805,17 +805,37 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual);
     });
 
-    // Dedup por id_cliente: cliente já instalado não conta como aguardando
+    // Dedup apenas por contrato/negócio exato.
+    // Não remover por cliente, pois os relatórios do IXC mostram negócios válidos
+    // do mesmo cliente em fontes diferentes no mesmo mês.
+    const preContratosMesAtualDedup = (() => {
+      const vistos = new Set<string>();
+      return preContratosMesAtual.filter((pc) => {
+        const chave = getChaveContrato(pc);
+        if (!chave) return true;
+        if (vistos.has(chave)) return false;
+        vistos.add(chave);
+        return true;
+      });
+    })();
+
     const idsClientesInstalados = new Set<string>(
       contratosInstaladosMesAtual
         .map((c) => (c.id_cliente != null ? String(c.id_cliente) : ""))
         .filter((x) => x !== "")
     );
 
-    const preContratosMesAtualDedup = preContratosMesAtual.filter((pc) => {
-      const idCli = pc.id_cliente != null ? String(pc.id_cliente) : "";
-      return idCli === "" || !idsClientesInstalados.has(idCli);
-    });
+    const preContratosMesmoClienteInstalado = preContratosMesAtualDedup
+      .filter((pc) => {
+        const idCli = pc.id_cliente != null ? String(pc.id_cliente) : "";
+        return idCli !== "" && idsClientesInstalados.has(idCli);
+      })
+      .map((pc) => ({
+        id: pc.id,
+        id_contrato: pc.id_contrato,
+        id_cliente: pc.id_cliente,
+        data_base: getDataAgendamentoPreContrato(pc),
+      }));
 
     const instaladasAguardandoLista: IxcAtendimento[] = [
       ...contratosInstaladosMesAtual.map((c) => {
@@ -854,6 +874,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     console.log("[InstAg DEBUG] Instaladas (contratos) no mês:", contratosInstaladosMesAtual.length);
     console.log("[InstAg DEBUG] Pré-contratos brutos no mês:", preContratosMesAtual.length);
     console.log("[InstAg DEBUG] Pré-contratos após dedup:", preContratosMesAtualDedup.length);
+    console.log("[InstAg DEBUG] Mesmo cliente em instalada + aguardando (mantidos):", preContratosMesmoClienteInstalado);
     console.log("[InstAg FINAL] lista.length:", instaladasAguardandoLista.length);
     console.log("[InstAg FINAL] count usado no card:", instaladasAguardandoCount);
     console.log(
