@@ -314,7 +314,26 @@ export async function buildKpiPdf({
         doc.roundedRect(barX, y, fillW, barH, 3, 3, "F");
       }
 
-      y += barH + 22;
+      y += barH + 10;
+
+      // Extra lines (Total, Ticket Médio, etc.)
+      if (ep.extraLines && ep.extraLines.length > 0) {
+        ep.extraLines.forEach((el) => {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9.5);
+          doc.setTextColor(107, 114, 128);
+          doc.text(el.label, marginX, y);
+
+          const c = el.color ?? [31, 41, 55];
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(c[0], c[1], c[2]);
+          const w = doc.getTextWidth(el.value);
+          doc.text(el.value, pageWidth - marginX - w, y);
+          y += 14;
+        });
+      }
+
+      y += 12;
     });
   }
 
@@ -323,6 +342,13 @@ export async function buildKpiPdf({
     for (const chart of charts) {
       const chartData = chart.data.filter((d) => d.value > 0).slice(0, 8);
       if (chartData.length === 0) continue;
+
+      if (chart.pageBreakBefore) {
+        doc.addPage();
+        doc.setFillColor(255, 255, 255);
+        doc.rect(0, 0, pageWidth, pageHeight, "F");
+        y = 48;
+      }
 
       const rowHeight = 18;
       const titleH = 22;
