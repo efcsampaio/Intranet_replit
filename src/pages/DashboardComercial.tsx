@@ -821,22 +821,31 @@ const DashboardComercial = () => {
             </div>
 
             {(data?.vendasDoDia ?? []).length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">Nenhum pré-contrato cadastrado hoje.</p>
+              <p className="text-xs text-slate-500 py-4 text-center">Nenhuma instalação aberta hoje.</p>
             ) : (
               <div className="space-y-2">
-                {(data?.vendasDoDia ?? []).map((c) => (
-                  <div key={c.id} className="rounded-xl bg-slate-800/60 border border-white/5 p-3 hover:bg-slate-800 transition-colors">
-                    <p className="text-sm font-medium text-slate-100">
-                      Contrato #{c.id} — {c.contrato || "Sem plano"}
-                    </p>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Cliente #{c.id_cliente} • Vendedor #{c.id_vendedor || c.id_vendedor_ativ || "—"}
-                    </p>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Data base: {c.data?.substring(0, 10) || "—"}
-                    </p>
-                  </div>
-                ))}
+                {(data?.vendasDoDia ?? []).map((a) => {
+                  const rec = a as unknown as Record<string, unknown>;
+                  const id = String(rec.id ?? "");
+                  const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "—";
+                  const clienteNome = (rec.cliente_nome as string) ?? (rec.cliente as string) ?? `#${idCliente}`;
+                  const assunto = (rec.assunto as string) ?? (rec.descricao_assunto as string) ?? "—";
+                  const status = String(rec.novo_status ?? rec.su_status ?? rec.status ?? "—");
+                  const dataAb = String(rec.data_abertura ?? rec.criado_em ?? "").substring(0, 10) || "—";
+                  return (
+                    <div key={id} className="rounded-xl bg-slate-800/60 border border-white/5 p-3 hover:bg-slate-800 transition-colors">
+                      <p className="text-sm font-medium text-slate-100">
+                        Atendimento #{id} — {assunto}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Cliente: {clienteNome} • Status: {status}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Abertura: {dataAb}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
