@@ -757,6 +757,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     //           data_abertura no mês atual
     //  FONTE 2: contratos ativados no mês atual
     //           (mesma base dos cards de instalações)
+    //           usando EXCLUSIVAMENTE data_ativacao
     // ============================================================
     const hojeRefMeta = new Date();
     const anoMesAtual = `${hojeRefMeta.getFullYear()}-${String(hojeRefMeta.getMonth() + 1).padStart(2, "0")}`;
@@ -768,13 +769,27 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dAb.substring(0, 7) === anoMesAtual;
     });
 
-    const contratosInstaladosMesAtual = contratosAtivos.filter((c) => {
-      const dataAtivacao =
-        getDataAtivacaoContrato(c) ??
-        normalizeIxcDate((c as unknown as Record<string, unknown>).data_inicio as string | undefined) ??
-        normalizeIxcDate((c as unknown as Record<string, unknown>).data_instalacao as string | undefined);
+    console.log(
+      "[InstAg DEBUG] Amostra de datas contratos (primeiros 10):",
+      contratosAtivos.slice(0, 10).map((c) => {
+        const rec = c as unknown as Record<string, unknown>;
+        return {
+          id: c.id,
+          data_ativacao: c.data_ativacao,
+          data_inicio: rec.data_inicio,
+          data_instalacao: rec.data_instalacao,
+          data_criacao: rec.data_criacao,
+          data_abertura: rec.data_abertura,
+          resultado_getDataAtivacao: getDataAtivacaoContrato(c),
+        };
+      })
+    );
 
-      return Boolean(dataAtivacao && dataAtivacao.substring(0, 7) === anoMesAtual);
+    const contratosInstaladosMesAtual = contratosAtivos.filter((c) => {
+      if (c.status !== "A") return false;
+      const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
+      if (!dataAtivacao || dataAtivacao === "0000-00-00") return false;
+      return dataAtivacao.substring(0, 7) === anoMesAtual;
     });
 
     const idsClientesAtendimentos = new Set<string>(
@@ -810,10 +825,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       ...contratosInstaladosMesAtualDedup.map((c) => {
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
-        const dataAtivacao =
-          getDataAtivacaoContrato(c) ??
-          normalizeIxcDate((c as unknown as Record<string, unknown>).data_inicio as string | undefined) ??
-          normalizeIxcDate((c as unknown as Record<string, unknown>).data_instalacao as string | undefined);
+        const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
 
         return {
           id: c.id,
@@ -836,16 +848,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     console.log("[InstAg] Contratos após dedup por id_cliente:", contratosInstaladosMesAtualDedup.length);
     console.log("[InstAg] Total card:", instaladasAguardandoCount);
     console.log(
-      "[InstAg] Distribuição contratos por mês de ativação:",
+      "[InstAg] Distribuição contratos por data_ativacao (mês):",
       (() => {
         const dist = new Map<string, number>();
         contratosAtivos.forEach((c) => {
-          const dataAtivacao =
-            getDataAtivacaoContrato(c) ??
-            normalizeIxcDate((c as unknown as Record<string, unknown>).data_inicio as string | undefined) ??
-            normalizeIxcDate((c as unknown as Record<string, unknown>).data_instalacao as string | undefined);
-          const key = dataAtivacao ? dataAtivacao.substring(0, 7) : "sem_data";
-          dist.set(key, (dist.get(key) ?? 0) + 1);
+          const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 7) || "sem_data";
+          dist.set(dataAtivacao, (dist.get(dataAtivacao) ?? 0) + 1);
         });
         return Object.fromEntries(dist);
       })()
