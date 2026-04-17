@@ -159,7 +159,7 @@ const DashboardComercial = () => {
                       return `De ${fmt(startDate)} a ${fmt(endDate)}`;
                     })();
                     const metaValor = data.metaMes ?? 0;
-                    const realizado = data.instalacoesMesAtualCount ?? 0;
+                    const realizado = data.vendasPeriodoNovoCount ?? 0;
                     const pct = data.percentualMeta ?? 0;
                     const pctTxt = pct.toFixed(1).replace(".", ",");
                     await shareKpiPdfWhatsApp({
@@ -252,7 +252,7 @@ const DashboardComercial = () => {
                         {data?.percentualMeta ? `${data.percentualMeta.toFixed(1)}%` : "0%"}
                       </p>
                       <span className="text-xs text-slate-400">
-                        ({data?.instalacoesMesAtualCount ?? 0} / {data?.metaMes ?? 0} instalações)
+                        ({data?.vendasPeriodoNovoCount ?? 0} / {data?.metaMes ?? 0} instalações)
                       </span>
                     </div>
                     {data?.metaMes ? (

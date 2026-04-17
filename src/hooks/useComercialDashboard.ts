@@ -777,21 +777,22 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const totalVendasMesAtual = mapaMesAtual.size;
 
-    // Instalações do mês atual (mesma lógica do card "Instalações no período (novo)",
-    // mas sempre do 1º dia do mês até hoje, independente do filtro de período).
-    const instalacoesMesAtualCount = atendimentos.filter((a) => {
-      if (!matchInstalacao(a)) return false;
-      if (!isStatusValido(a)) return false;
-      const dataAb = getDataAbertura(a);
-      if (!dataAb) return false;
-      return dataAb >= primeiroDiaMesStr && dataAb <= hojeStr;
-    }).length;
-
+    // % da meta alinhado ao card "Instalações no período" (respeita o filtro de período selecionado).
+    const instalacoesPeriodoCount = vendasPeriodoNovoCount;
     const metaGlobal = goals.find((g) => g.seller_id === null);
     const metaMes = metaGlobal?.goal_value ?? 0;
-    const percentualMeta = metaMes > 0 ? Math.min(100, (instalacoesMesAtualCount / metaMes) * 100) : 0;
+    const percentualMeta = metaMes > 0 ? Math.min(100, (instalacoesPeriodoCount / metaMes) * 100) : 0;
 
-    console.log("[Comercial Meta] Mês atual:", primeiroDiaMesStr, "a", hojeStr, "| instalações mês:", instalacoesMesAtualCount, "| meta:", metaMes);
+    console.log(
+      "[Comercial Meta] Período selecionado:",
+      startDate,
+      "a",
+      endDate,
+      "| instalações período:",
+      instalacoesPeriodoCount,
+      "| meta:",
+      metaMes,
+    );
 
     return {
       totalVendas,
