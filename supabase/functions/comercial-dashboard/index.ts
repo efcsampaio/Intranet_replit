@@ -146,26 +146,25 @@ async function fetchContratosComFiltro(
 async function fetchAtendimentosPeriodoComFiltro(
   apiToken: string,
   startDate: string,
-  endDate: string,
+  _endDate: string,
 ): Promise<Array<Record<string, unknown>>> {
-  const rp = 5000;
+  // IXC /su_ticket não aceita grid_param de data — paginamos por id desc
+  // e paramos quando ultrapassamos o startDate (ids maiores ≈ datas mais recentes).
+  const rp = 10000;
   const todos: Array<Record<string, unknown>> = [];
   let pagina = 1;
   let total = Number.POSITIVE_INFINITY;
 
-  while (todos.length < total && pagina <= 10) {
+  while (todos.length < total && pagina <= 20) {
     const data = await ixcListar(apiToken, "/su_ticket", {
-      qtype: "data_abertura",
+      qtype: "id",
       query: "",
       session: "1",
       sortname: "id",
       sortorder: "desc",
       rp: String(rp),
       page: String(pagina),
-      grid_param: gridParam([
-        { TB: "su_ticket.data_abertura", OP: ">=", P: startDate },
-        { TB: "su_ticket.data_abertura", OP: "<=", P: `${endDate} 23:59:59` },
-      ]),
+      grid_param: "[]",
     });
     const registros = Array.isArray(data?.registros) ? data.registros : [];
     if (pagina === 1) {
@@ -173,7 +172,33 @@ async function fetchAtendimentosPeriodoComFiltro(
       total = Number.isFinite(t) && t > 0 ? t : registros.length;
     }
     if (registros.length === 0) break;
-    todos.push(...registros);
+
+    const dentro = registros.filter((item) => {
+      const d = String(
+        (item as Record<string, unknown>).criado_em ??
+          (item as Record<string, unknown>).data_abertura ??
+          (item as Record<string, unknown>).data_criacao ??
+          (item as Record<string, unknown>).data_cadastro ??
+          "",
+      ).substring(0, 10);
+      return d && d !== "0000-00-00" && d >= startDate;
+    });
+    todos.push(...dentro);
+
+    const datas = registros
+      .map((item) =>
+        String(
+          (item as Record<string, unknown>).criado_em ??
+            (item as Record<string, unknown>).data_abertura ??
+            (item as Record<string, unknown>).data_criacao ??
+            (item as Record<string, unknown>).data_cadastro ??
+            "",
+        ).substring(0, 10),
+      )
+      .filter((d) => d && d !== "0000-00-00")
+      .sort();
+    const menor = datas[0];
+    if (menor && menor < startDate) break;
     if (registros.length < rp) break;
     pagina += 1;
   }
