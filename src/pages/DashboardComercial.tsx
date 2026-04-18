@@ -1119,6 +1119,7 @@ const DashboardComercial = () => {
         startDate={startDate}
         endDate={endDate}
         instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
+        meta={data?.metaMes ?? 0}
       />
     </div>
   );
