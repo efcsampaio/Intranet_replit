@@ -548,7 +548,6 @@ export async function buildKpiPdf({
             doc.text(topTxt, bx + barW / 2 - tw / 2, topY + offsetY);
           }
         });
-        });
 
         // X axis labels (skip some if too many)
         const labelStep = Math.max(1, Math.ceil(n / 15));
