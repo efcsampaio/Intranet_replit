@@ -1146,6 +1146,16 @@ const DashboardComercial = () => {
         instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
         meta={data?.metaMes ?? 0}
       />
+      {/* Vendas no período (gráfico diário com projeção e gap) */}
+      <VendasPeriodoModal
+        isOpen={isVendasPeriodoOpen}
+        onClose={() => setIsVendasPeriodoOpen(false)}
+        startDate={startDate}
+        endDate={endDate}
+        vendas={(data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>}
+        meta={data?.metaMes ?? 0}
+        jaContratado={instaladasAguardandoCountUi}
+      />
     </div>
   );
 };
