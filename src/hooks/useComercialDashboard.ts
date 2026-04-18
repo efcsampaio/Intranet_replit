@@ -239,7 +239,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
           const maiorDataPagina = datasPagina[datasPagina.length - 1];
           if (maiorDataPagina && maiorDataPagina < startDate) {
-            console.log(`[su_ticket] parando na página ${pagina} (período já anterior a ${startDate}).`);
             break;
           }
 
@@ -247,7 +246,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           pagina += 1;
         }
 
-        console.log("[su_ticket] tickets do período:", todosList.length);
         return todosList;
       } catch (err) {
         console.error("[su_ticket] Erro:", err);
@@ -288,7 +286,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
             .filter((x) => x !== "")
         );
 
-        console.log("[su_ticket_assunto] total:", lista.length, "| ids instalação:", idsInstalacao.size);
 
         return idsInstalacao;
       } catch (err) {
@@ -323,7 +320,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           pagina += 1;
         }
 
-        console.log("[Comercial Clientes] TOTAL:", acumulado.length);
         return acumulado;
       } catch (err) {
         console.error("[Comercial] Erro ao buscar clientes:", err);
@@ -342,8 +338,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           sortname: "id",
           sortorder: "asc",
         });
-        console.log("[Comercial PlanosVenda] recebidos:", registros?.length);
-        if (registros?.[0]) console.log("[Comercial PlanosVenda] exemplo:", JSON.stringify(registros[0]));
         return registros ?? [];
       } catch (err) {
         console.error("[Comercial] Erro ao buscar planos de venda:", err);
@@ -362,8 +356,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           sortname: "id",
           sortorder: "asc",
         });
-        console.log("[Comercial Condomínios] recebidos:", registros?.length);
-        if (registros?.[0]) console.log("[Comercial Condomínios] exemplo:", JSON.stringify(registros[0]));
         return registros ?? [];
       } catch (err) {
         console.error("[Comercial] Erro ao buscar condomínios:", err);
@@ -399,7 +391,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const valor = parseFloat(String(p.valor_contrato ?? p.valor ?? "0"));
       if (Number.isFinite(valor) && valor > 0) planoValorMap.set(id, valor);
     }
-    console.log("[Comercial PlanosVenda] map size:", planoValorMap.size);
 
     const clienteNomeMap = new Map<string, string>();
     const clienteIdCondominioMap = new Map<string, string>();
@@ -418,7 +409,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const bairro = String(c.bairro ?? "").trim();
       if (bairro) clienteBairroMap.set(id, bairro);
     }
-    console.log("[Comercial Clientes] map size:", clienteNomeMap.size, "| com id_condominio:", clienteIdCondominioMap.size);
 
     // Mapa id_condominio -> nome
     const condominioNomeMap = new Map<string, string>();
@@ -428,7 +418,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const nome = String(cond.condominio ?? cond.nome ?? "").trim();
       if (nome) condominioNomeMap.set(id, nome);
     }
-    console.log("[Comercial Condomínios] map size:", condominioNomeMap.size);
 
     // Mapa id_cliente -> nome condomínio (com fallback p/ bairro)
     const clienteCondominioMap = new Map<string, string>();
@@ -439,7 +428,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     for (const [idCli, bairro] of clienteBairroMap.entries()) {
       if (!clienteCondominioMap.has(idCli)) clienteCondominioMap.set(idCli, bairro);
     }
-    console.log("[Comercial] cliente->condomínio map size:", clienteCondominioMap.size);
 
     function getDataAbertura(a: IxcAtendimento): string | undefined {
       const rec = a as Record<string, unknown>;
@@ -523,30 +511,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       if (!dataAb || dataAb < startDate || dataAb > endDate) return false;
       return !isStatusValido(a);
     });
-    console.log("[Diff Instalações] Rejeitadas pelo status (instalação no período):", rejeitadasPorStatus.length);
-    console.log(
-      "[Diff Instalações] Detalhes rejeitadas:",
-      rejeitadasPorStatus.slice(0, 20).map((a) => {
-        const rec = a as Record<string, unknown>;
-        return {
-          id: a.id,
-          assunto: a.assunto,
-          id_assunto: rec.id_assunto,
-          novo_status: rec.novo_status,
-          su_status: rec.su_status,
-          status: rec.status,
-          status_os: rec.status_os,
-          status_os_cod: rec.status_os_cod,
-          data_abertura: rec.data_abertura ?? rec.criado_em,
-        };
-      })
-    );
 
     // === Diagnóstico: lista de IDs presentes no card (para diff com XLS) ===
-    console.log(
-      "[VendasPeriodoNovo] IDs no card:",
-      vendasPeriodoNovoLista.map((a) => String(a.id)).sort((x, y) => Number(x) - Number(y))
-    );
 
     const onlyById = atendimentos.filter((a) => {
       const rec = a as Record<string, unknown>;
@@ -555,8 +521,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const byText = getAssuntoNormalizado(a) === "instalacao";
       return byId && !byText;
     }).length;
-    console.log("[VendasPeriodoNovo] IDs assuntos instalação:", [...idsAssuntoInstalacao]);
-    console.log("[VendasPeriodoNovo] Atendimentos de instalação só por id_assunto (não texto):", onlyById);
 
     const vendasPeriodoNovoListaEnriquecida = vendasPeriodoNovoLista.map((a) => {
       const rec = a as Record<string, unknown>;
@@ -596,38 +560,18 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       distStatus.set(s, (distStatus.get(s) ?? 0) + 1);
     });
 
-    console.log("[VendasPeriodoNovo] Total bruto:", totalAt);
-    console.log("[VendasPeriodoNovo] Após filtro assunto = 'instalacao':", aposAssunto);
-    console.log("[VendasPeriodoNovo] Após filtro assunto + status:", aposAssuntoStatus);
-    console.log("[VendasPeriodoNovo] Final (+ período):", vendasPeriodoNovoCount);
-    console.log("[VendasPeriodoNovo] Top assuntos:", topAssuntos);
-    console.log("[VendasPeriodoNovo] Distribuição status:", Object.fromEntries(distStatus));
-    console.log(
-      "[VendasPeriodoNovo] Amostra:",
-      vendasPeriodoNovoListaEnriquecida.slice(0, 5).map((a) => ({
-        id: a.id,
-        assunto: a.assunto,
-        descricao_assunto: a.descricao_assunto,
-        novo_status: a.novo_status,
-        status: a.status,
-        criado_em: a.criado_em,
-        data_abertura: a.data_abertura,
-      }))
-    );
 
     // Mapa de vendedores IXC (tabela /vendedor) para o ranking PAP
     const vendedorIxcMap = new Map<string, IxcVendedor>();
     for (const v of vendedoresIxc) {
       if (v && v.id) vendedorIxcMap.set(String(v.id), v);
     }
-    console.log("[Comercial] vendedorIxcMap (tabela Vendedor) tamanho:", vendedorIxcMap.size, "| amostra:", Array.from(vendedorIxcMap.entries()).slice(0, 5).map(([k, v]) => ({ id: k, vendedor: v.vendedor })));
 
     // Filtrar por período no cliente (IXC não aceita grid_param em /cliente_contrato)
     const contratosNoPeriodo = contratosAtivos.filter((c) =>
       isDateWithinPeriod(getDataAtivacaoContrato(c), startDate, endDate)
     );
 
-    console.log("[Comercial] contratos no período:", contratosNoPeriodo.length, "de", contratosAtivos.length);
 
     const vendedorMap = new Map<string, string>();
     const funcionarioMap = new Map<string, IxcFuncionario>();
@@ -643,8 +587,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
     // Debug: ver estrutura real do funcionário e sample do map
     if (funcionarios.length > 0) {
-      console.log("[Comercial] funcionário exemplo (todos os campos):", JSON.stringify(funcionarios[0]));
-      console.log("[Comercial] vendedorMap tamanho:", vendedorMap.size, "| sample:", Array.from(vendedorMap.entries()).slice(0, 3));
     }
 
     // Debug: IDs usados nos contratos vs IDs no map
@@ -656,22 +598,13 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const idsEncontrados = Array.from(idsNosContratos).filter(id => vendedorMap.has(id));
     const idsNaoEncontrados = Array.from(idsNosContratos).filter(id => !vendedorMap.has(id));
-    console.log("[Comercial] IDs nos contratos encontrados no map:", idsEncontrados.length, "de", idsNosContratos.size);
     if (idsNaoEncontrados.length > 0) {
-      console.log("[Comercial] IDs NÃO encontrados no map (primeiros 5):", idsNaoEncontrados.slice(0, 5));
     }
 
     const vendasEfetivadas = contratosNoPeriodo.filter((c) => c.status === "A");
 
-    console.log("[Comercial] total contratos no período:", contratosNoPeriodo.length);
-    console.log("[Comercial] status encontrados:", [...new Set(contratosNoPeriodo.map((c) => c.status))]);
-    console.log("[Comercial] com status A:", vendasEfetivadas.length);
 
     // Debug PAP: dados brutos
-    console.log("[Comercial PAP Debug] preContratos brutos (amostra):", preContratos.slice(0, 3).map(c => ({ id: c.id, status: c.status, id_vendedor_ativ: c.id_vendedor_ativ, data_cadastro_sistema: c.data_cadastro_sistema })));
-    console.log("[Comercial PAP Debug] Total preContratos:", preContratos.length);
-    console.log("[Comercial PAP Debug] Funcionários brutos (amostra):", funcionarios.slice(0, 3).map(f => JSON.stringify(f)));
-    console.log("[Comercial PAP Debug] funcionarioMap tamanho:", funcionarioMap.size, "| amostra:", Array.from(funcionarioMap.entries()).slice(0, 3).map(([k, v]) => ({ id: k, keys: Object.keys(v as unknown as Record<string, unknown>) })));
 
     const hoje = new Date();
     const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
@@ -686,13 +619,10 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dataAb === hojeStr;
     });
 
-    console.log("[Comercial] vendasDoDia (instalações abertas hoje):", vendasDoDia.length);
-    console.log("[Comercial] hojeStr para vendasDoDia:", hojeStr);
 
     // Instalações do dia: contratos ativados hoje
     const instalacoesDoDia = contratosAtivos.filter((c) => getDataAtivacaoContrato(c) === hojeStr);
     const instalacoesDoDiaCount = instalacoesDoDia.length;
-    console.log("[Comercial] instalacoesDoDia:", instalacoesDoDiaCount);
 
     // Vendas no período: pré-contratos (status P pela data base) + contratos ativos (status A pela mesma regra de instalações)
     const vendasPreContratosPeriodo = preContratos.filter((c) => {
@@ -721,17 +651,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const vendasCombinadasPeriodo = Array.from(mapaContratosPeriodo.values());
     const vendasNoPeriodoCount = vendasCombinadasPeriodo.length;
 
-    console.log("[Comercial VendasPeriodo] P no período:", vendasPreContratosPeriodo.length);
-    console.log("[Comercial VendasPeriodo] Ativos no período:", vendasContratosAtivosPeriodo.length);
-    console.log("[Comercial VendasPeriodo] Contratos únicos no período:", vendasNoPeriodoCount);
-    console.log(
-      "[Comercial VendasPeriodo] IDs amostra:",
-      vendasCombinadasPeriodo.slice(0, 20).map((c) => ({
-        id: getChaveContrato(c),
-        status: c.status,
-        data_base: getDataBaseContrato(c),
-      }))
-    );
 
     // Helper: montar ranking por campo
     const funcPorId = (id: string) => vendedorMap.get(id) ?? `#${id}`;
@@ -764,7 +683,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dataCad >= rankingStartDate && dataCad <= rankingEndDate;
     });
 
-    console.log("[Comercial] vendasRankingPeriodo:", vendasRankingPeriodo.length, "de", rankingStartDate, "a", rankingEndDate);
 
     const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
 
@@ -986,62 +904,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     ).length;
     const instaladasAguardandoTicketMedio =
       itensComValor > 0 ? instaladasAguardandoTotalValor / itensComValor : 0;
-    console.log("[InstAg VALOR] total R$:", instaladasAguardandoTotalValor, "| ticket médio R$:", instaladasAguardandoTicketMedio, "| itens com valor:", itensComValor, "/", instaladasAguardandoCount);
 
-    console.log("[InstAg DEBUG] Mês atual:", anoMesAtual);
-    console.log("[InstAg DEBUG] Instaladas (contratos) no mês:", contratosInstaladosMesAtual.length);
-    console.log("[InstAg DEBUG] Pré-contratos brutos no mês:", preContratosMesAtual.length);
-    console.log("[InstAg DEBUG] Pré-contratos após dedup:", preContratosMesAtualDedup.length);
-    console.log("[InstAg DEBUG] Mesmo cliente em instalada + aguardando (mantidos):", preContratosMesmoClienteInstalado);
-    console.log("[InstAg FINAL] lista.length:", instaladasAguardandoLista.length);
-    console.log("[InstAg FINAL] count usado no card:", instaladasAguardandoCount);
-    console.log(
-      "[InstAg DEBUG] Distribuição pré-contratos por data_base (mês):",
-      (() => {
-        const dist = new Map<string, number>();
-        preContratos.forEach((pc) => {
-          const d = (getDataAgendamentoPreContrato(pc) ?? "sem_data").substring(0, 7);
-          dist.set(d, (dist.get(d) ?? 0) + 1);
-        });
-        return Object.fromEntries(dist);
-      })()
-    );
-    console.log(
-      "[InstAg DEBUG] Pré-contratos COM data mas FORA do mês atual:",
-      preContratos
-        .filter((pc) => {
-          if (!isPreContratoAguardando(pc)) return false;
-          const dAg = getDataAgendamentoPreContrato(pc);
-          return Boolean(dAg && dAg.substring(0, 7) !== anoMesAtual);
-        })
-        .map((pc) => {
-          const rec = pc as unknown as Record<string, unknown>;
-          return {
-            id: pc.id,
-            id_cliente: pc.id_cliente,
-            data_base: rec.data_base,
-            data: rec.data,
-            data_cadastro_sistema: rec.data_cadastro_sistema,
-            status_contrato: rec.status_contrato,
-          };
-        })
-    );
-    console.log(
-      "[InstAg DEBUG] Pré-contratos SEM data reconhecida:",
-      preContratos
-        .filter((pc) => isPreContratoAguardando(pc) && !getDataAgendamentoPreContrato(pc))
-        .slice(0, 20)
-        .map((pc) => {
-          const rec = pc as unknown as Record<string, unknown>;
-          return {
-            id: pc.id,
-            id_cliente: pc.id_cliente,
-            data_base: rec.data_base,
-            data: rec.data,
-            data_cadastro_sistema: rec.data_cadastro_sistema,
-          };
-        })
-    );
 
     // % da Meta Atingida: SEMPRE usa vendas do mês atual (1º do mês até hoje),
     // independente do filtro de período (startDate/endDate)
@@ -1077,16 +940,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const metaMes = metaGlobal?.goal_value ?? 0;
     const percentualMeta = metaMes > 0 ? Math.min(100, (instaladasAguardandoCount / metaMes) * 100) : 0;
 
-    console.log(
-      "[Comercial Meta] Período selecionado:",
-      startDate,
-      "a",
-      endDate,
-      "| instalações período:",
-      instalacoesPeriodoCount,
-      "| meta:",
-      metaMes,
-    );
 
     return {
       totalVendas,
