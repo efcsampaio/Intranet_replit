@@ -1,0 +1,106 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useSalesGoals } from "./useSalesGoals";
+import { useComercialDashboard } from "./useComercialDashboard";
+
+interface Filters {
+  startDate: string;
+  endDate: string;
+  rankingStartDate: string;
+  rankingEndDate: string;
+  currentUserId?: string | null;
+  role?: string | null;
+}
+
+interface AggregatedPayload {
+  totalVendas: number;
+  instalacoesNoPeriodoCount: number;
+  vendasNoPeriodoCount: number;
+  vendasDoDiaCount: number;
+  instalacoesDoDiaCount: number;
+  vendasPeriodoNovoCount: number;
+  instaladasAguardandoCount: number;
+  totalVendasMesAtual: number;
+  rankingVendedores: Array<{ sellerId: string; sellerName: string; totalSales: number }>;
+  rankingBackofficeVendasPeriodo: Array<{ sellerId: string; sellerName: string; totalSales: number }>;
+  rankingVendedoresPap: Array<{ sellerId: string; sellerName: string; totalSales: number }>;
+  anoMesReferenciaInstaladas: string;
+  cached?: boolean;
+}
+
+/**
+ * Hook "rápido": busca os números agregados via edge function (cache 2 min no backend)
+ * e mantém o hook antigo rodando em paralelo para fornecer listas detalhadas (modais)
+ * e demais campos não cobertos pelo agregador. O frontend continua compatível.
+ */
+export function useComercialDashboardFast(filters: Filters) {
+  const hojeStr = new Date().toISOString().substring(0, 10);
+  const endDate = filters.endDate < hojeStr ? filters.endDate : hojeStr;
+
+  const aggregateQuery = useQuery<AggregatedPayload>({
+    queryKey: ["comercial-dashboard-fast", filters.startDate, endDate, filters.rankingStartDate, filters.rankingEndDate],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+        body: {
+          startDate: filters.startDate,
+          endDate,
+          rankingStartDate: filters.rankingStartDate,
+          rankingEndDate: filters.rankingEndDate,
+        },
+      });
+      if (error) throw error;
+      return data as AggregatedPayload;
+    },
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  // Hook antigo só para listas/valores que o agregador não traz (modais, meta editável, etc.)
+  const legacy = useComercialDashboard(filters);
+
+  const parsedEnd = new Date(endDate);
+  const salesGoalsQuery = useSalesGoals(parsedEnd.getFullYear(), parsedEnd.getMonth() + 1);
+  const goals = salesGoalsQuery.data ?? [];
+  const metaGlobal = goals.find((g) => g.seller_id === null);
+  const metaMes = metaGlobal?.goal_value ?? 0;
+
+  const agg = aggregateQuery.data;
+  const isSupervisor = filters.role === "admin";
+  const isBackoffice = filters.role === "financeiro" || filters.role === "rh";
+  const isVendedor = filters.role === "comercial";
+
+  // Merge: números vêm do agregador (rápido); listas/extras vêm do hook antigo.
+  const data = agg
+    ? {
+        ...legacy.data,
+        totalVendas: agg.totalVendas,
+        instalacoesNoPeriodoCount: agg.instalacoesNoPeriodoCount,
+        vendasNoPeriodoCount: agg.vendasNoPeriodoCount,
+        vendasDoDiaCount: agg.vendasDoDiaCount,
+        instalacoesDoDiaCount: agg.instalacoesDoDiaCount,
+        vendasPeriodoNovoCount: agg.vendasPeriodoNovoCount,
+        instaladasAguardandoCount: agg.instaladasAguardandoCount,
+        totalVendasMesAtual: agg.totalVendasMesAtual,
+        rankingVendedores: agg.rankingVendedores,
+        rankingBackofficeVendasPeriodo: agg.rankingBackofficeVendasPeriodo,
+        rankingVendedoresPap: agg.rankingVendedoresPap,
+        anoMesReferenciaInstaladas: agg.anoMesReferenciaInstaladas,
+        metaMes,
+        percentualMeta: metaMes > 0 ? Math.min(100, (agg.instaladasAguardandoCount / metaMes) * 100) : 0,
+        goals,
+        isSupervisor,
+        isBackoffice,
+        isVendedor,
+        canEditGoal: isSupervisor,
+      }
+    : legacy.data;
+
+  return {
+    data,
+    // Loading só do agregador para os cards aparecerem rápido.
+    // O legacy carrega em background para liberar listas dos modais.
+    loading: aggregateQuery.isLoading,
+    error: aggregateQuery.error || legacy.error,
+    legacyLoading: legacy.loading,
+  };
+}
