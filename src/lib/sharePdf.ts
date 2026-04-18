@@ -501,6 +501,16 @@ export async function buildKpiPdf({
               } else {
                 doc.rect(bx, segY, barW, segH, "F");
               }
+              // Label DENTRO do segmento de gap (último segmento, índice 2): "+N"
+              const isGap = idx === 2;
+              if (isGap && segH >= 7) {
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(6.5);
+                doc.setTextColor(255, 255, 255);
+                const txt = `+${seg.value}`;
+                const tw = doc.getTextWidth(txt);
+                doc.text(txt, bx + barW / 2 - tw / 2, segY + segH / 2 + 2);
+              }
               cursorY = segY;
             });
           } else {
