@@ -805,16 +805,30 @@ const DashboardComercial = () => {
                   const [y, m, d] = iso.substring(0, 10).split("-");
                   return `${d}/${m}/${y}`;
                 };
-                const totalVendas = data?.vendasPeriodoNovoCount ?? 0;
+                // Card de Vendas no período: SEMPRE do 1º ao último dia do mês atual
+                const _now = new Date();
+                const _y = _now.getFullYear();
+                const _m = _now.getMonth();
+                const _pad = (n: number) => String(n).padStart(2, "0");
+                const vStart = `${_y}-${_pad(_m + 1)}-01`;
+                const _lastDate = new Date(_y, _m + 1, 0).getDate();
+                const vEnd = `${_y}-${_pad(_m + 1)}-${_pad(_lastDate)}`;
                 const lista = (data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>;
+                // Filtra a lista para o mês atual completo
+                const listaMes = lista.filter((a) => {
+                  const raw = (a.data_abertura ?? a.criado_em ?? a.data_criacao ?? a.data_cadastro ?? "") as string;
+                  const d = String(raw).substring(0, 10);
+                  if (!d || d === "0000-00-00") return false;
+                  return d >= vStart && d <= vEnd;
+                });
+                const totalVendas = listaMes.length;
                 // Média considera apenas dias úteis (seg-sáb) com vendas registradas
                 const diasComVenda = (() => {
                   const set = new Set<string>();
-                  for (const a of lista) {
+                  for (const a of listaMes) {
                     const raw = (a.data_abertura ?? a.criado_em ?? a.data_criacao ?? a.data_cadastro ?? "") as string;
                     const d = String(raw).substring(0, 10);
                     if (!d || d === "0000-00-00") continue;
-                    if (d < startDate || d > endDate) continue;
                     const dt = new Date(`${d}T00:00:00`);
                     if (dt.getDay() === 0) continue;
                     set.add(d);
@@ -824,8 +838,8 @@ const DashboardComercial = () => {
                 const mediaDiaVendas = diasComVenda > 0 ? totalVendas / diasComVenda : 0;
                 const hojeStr = format(today, "yyyy-MM-dd");
                 const diasUteisRestantesV = (() => {
-                  if (endDate <= hojeStr) return 0;
-                  const fim = new Date(`${endDate}T00:00:00`);
+                  if (vEnd <= hojeStr) return 0;
+                  const fim = new Date(`${vEnd}T00:00:00`);
                   const cursor = new Date(`${hojeStr}T00:00:00`);
                   cursor.setDate(cursor.getDate() + 1);
                   let n = 0;
@@ -850,7 +864,7 @@ const DashboardComercial = () => {
                           Vendas no período
                         </span>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          Atendimentos de instalação abertos de {fmtBr(startDate)} a {fmtBr(endDate)}
+                          Atendimentos de instalação abertos de {fmtBr(vStart)} a {fmtBr(vEnd)}
                         </p>
                       </div>
                       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
@@ -863,7 +877,7 @@ const DashboardComercial = () => {
                     </p>
                     {mostrarProjecaoVendas && (
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        Projeção até {fmtBr(endDate)}: <span className="font-medium text-amber-300">{projecaoVendas}</span> vendas
+                        Projeção até {fmtBr(vEnd)}: <span className="font-medium text-amber-300">{projecaoVendas}</span> vendas
                       </p>
                     )}
                     {(() => {
@@ -1146,16 +1160,27 @@ const DashboardComercial = () => {
         instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
         meta={data?.metaMes ?? 0}
       />
-      {/* Vendas no período (gráfico diário com projeção e gap) */}
-      <VendasPeriodoModal
-        isOpen={isVendasPeriodoOpen}
-        onClose={() => setIsVendasPeriodoOpen(false)}
-        startDate={startDate}
-        endDate={endDate}
-        vendas={(data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>}
-        meta={data?.metaMes ?? 0}
-        jaContratado={instaladasAguardandoCountUi}
-      />
+      {/* Vendas no período (gráfico diário com projeção e gap) — sempre mês atual completo */}
+      {(() => {
+        const _now = new Date();
+        const _y = _now.getFullYear();
+        const _m = _now.getMonth();
+        const _pad = (n: number) => String(n).padStart(2, "0");
+        const _firstDay = `${_y}-${_pad(_m + 1)}-01`;
+        const _lastDate = new Date(_y, _m + 1, 0).getDate();
+        const _lastDay = `${_y}-${_pad(_m + 1)}-${_pad(_lastDate)}`;
+        return (
+          <VendasPeriodoModal
+            isOpen={isVendasPeriodoOpen}
+            onClose={() => setIsVendasPeriodoOpen(false)}
+            startDate={_firstDay}
+            endDate={_lastDay}
+            vendas={(data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>}
+            meta={data?.metaMes ?? 0}
+            jaContratado={instaladasAguardandoCountUi}
+          />
+        );
+      })()}
     </div>
   );
 };
