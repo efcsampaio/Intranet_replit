@@ -488,6 +488,7 @@ export async function buildKpiPdf({
           const topY = chartBottom - totalH;
 
           let hasGap = false;
+          let gapOverflow = false;
           if (d.segments && d.segments.length > 0) {
             let cursorY = chartBottom;
             d.segments.forEach((seg, idx) => {
@@ -516,6 +517,7 @@ export async function buildKpiPdf({
                   doc.text(txt, bx + barW / 2 - tw / 2, segY + segH / 2 + 2);
                 } else {
                   // Não cabe: desenha acima do segmento na cor do gap (rosa)
+                  gapOverflow = true;
                   doc.setTextColor(seg.color[0], seg.color[1], seg.color[2]);
                   doc.text(txt, bx + barW / 2 - tw / 2, segY - 2);
                 }
@@ -541,8 +543,11 @@ export async function buildKpiPdf({
             doc.setFontSize(7);
             doc.setTextColor(31, 41, 55);
             const tw = doc.getTextWidth(topTxt);
-            doc.text(topTxt, bx + barW / 2 - tw / 2, topY - 2);
+            // Se o "+N" do gap foi pra cima, sobe o total mais para não sobrepor
+            const offsetY = gapOverflow ? -11 : -2;
+            doc.text(topTxt, bx + barW / 2 - tw / 2, topY + offsetY);
           }
+        });
         });
 
         // X axis labels (skip some if too many)
