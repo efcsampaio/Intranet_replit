@@ -1,9 +1,6 @@
 // Edge function: agrega métricas do Dashboard Comercial direto no backend.
-// - Busca em paralelo no IXC (contratos, pré-contratos, vendedores, funcionários,
-//   atendimentos por período, assuntos de instalação).
-// - Calcula apenas os números/rankings para os cards (sem listas grandes).
-// - Cache em memória por (startDate|endDate|rankingStartDate|rankingEndDate),
-//   TTL 2 minutos. Compartilhado entre invocações enquanto a instância viver.
+// - Filtra por data NO SERVIDOR IXC (grid_param) para evitar baixar histórico inteiro.
+// - Cache em memória de 2 min por (startDate|endDate|rankingStartDate|rankingEndDate).
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -84,6 +81,11 @@ async function ixcListar(
   }
 }
 
+// grid_param helper — IXC espera array JSON serializado
+function gridParam(filters: Array<{ TB: string; OP: string; P: string }>): string {
+  return JSON.stringify(filters);
+}
+
 function getDataBaseContrato(c: Record<string, unknown>): string | undefined {
   return (
     normalizeIxcDate(c.data_base) ??
@@ -102,14 +104,58 @@ function isDateWithin(date: string | undefined, start: string, end: string) {
   return Boolean(date && date >= start && date <= end);
 }
 
-async function fetchAtendimentosPeriodo(apiToken: string, startDate: string) {
-  // Mantém a estratégia do hook: paginar por id desc e parar quando passar do startDate.
-  const rp = 10000;
-  let pagina = 1;
-  let totalApi = Number.POSITIVE_INFINITY;
+// Pagina contratos com filtro de data NO SERVIDOR IXC
+async function fetchContratosComFiltro(
+  apiToken: string,
+  campo: "data_ativacao" | "data_cadastro_sistema",
+  startDate: string,
+  endDate: string,
+): Promise<Array<Record<string, unknown>>> {
+  const rp = 5000;
   const todos: Array<Record<string, unknown>> = [];
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
 
-  while (todos.length < totalApi) {
+  while (todos.length < total && pagina <= 10) {
+    const data = await ixcListar(apiToken, "/cliente_contrato", {
+      qtype: campo,
+      query: "",
+      session: "1",
+      sortname: campo,
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: gridParam([
+        { TB: `cliente_contrato.${campo}`, OP: ">=", P: startDate },
+        { TB: `cliente_contrato.${campo}`, OP: "<=", P: endDate },
+      ]),
+    });
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      total = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
+    if (registros.length === 0) break;
+    todos.push(...registros);
+    if (registros.length < rp) break;
+    pagina += 1;
+  }
+  return todos;
+}
+
+async function fetchAtendimentosPeriodoComFiltro(
+  apiToken: string,
+  startDate: string,
+  _endDate: string,
+): Promise<Array<Record<string, unknown>>> {
+  // IXC /su_ticket não aceita grid_param de data — paginamos por id desc
+  // e paramos quando ultrapassamos o startDate (ids maiores ≈ datas mais recentes).
+  const rp = 10000;
+  const todos: Array<Record<string, unknown>> = [];
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
+
+  while (todos.length < total && pagina <= 20) {
     const data = await ixcListar(apiToken, "/su_ticket", {
       qtype: "id",
       query: "",
@@ -120,15 +166,14 @@ async function fetchAtendimentosPeriodo(apiToken: string, startDate: string) {
       page: String(pagina),
       grid_param: "[]",
     });
-
     const registros = Array.isArray(data?.registros) ? data.registros : [];
     if (pagina === 1) {
       const t = parseInt(String(data?.total ?? registros.length), 10);
-      totalApi = Number.isFinite(t) && t > 0 ? t : registros.length;
+      total = Number.isFinite(t) && t > 0 ? t : registros.length;
     }
     if (registros.length === 0) break;
 
-    const dentroDoPeriodo = registros.filter((item) => {
+    const dentro = registros.filter((item) => {
       const d = String(
         (item as Record<string, unknown>).criado_em ??
           (item as Record<string, unknown>).data_abertura ??
@@ -138,9 +183,8 @@ async function fetchAtendimentosPeriodo(apiToken: string, startDate: string) {
       ).substring(0, 10);
       return d && d !== "0000-00-00" && d >= startDate;
     });
-    todos.push(...dentroDoPeriodo);
+    todos.push(...dentro);
 
-    // datas ordenadas — última é a menor (sortorder=desc por id ≈ data desc)
     const datas = registros
       .map((item) =>
         String(
@@ -155,36 +199,29 @@ async function fetchAtendimentosPeriodo(apiToken: string, startDate: string) {
       .sort();
     const menor = datas[0];
     if (menor && menor < startDate) break;
-
-    if (todos.length >= totalApi || registros.length < rp) break;
+    if (registros.length < rp) break;
     pagina += 1;
   }
-
   return todos;
 }
 
 async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
 
-  // Disparar tudo em paralelo
+  // Período expandido para cobrir tanto data_ativacao quanto data_cadastro_sistema/ranking
+  const minStart = [startDate, rankingStartDate].sort()[0];
+  const maxEnd = [endDate, rankingEndDate].sort().reverse()[0];
+
   const [
-    contratosResp,
-    preContratosResp,
+    contratosAtivacao,
+    contratosCadastro,
     vendedoresResp,
     funcionariosResp,
     assuntosResp,
     atendimentos,
   ] = await Promise.all([
-    ixcListar(apiToken, "/cliente_contrato", {
-      qtype: "id", query: "", session: "1",
-      sortname: "data_ativacao", sortorder: "desc",
-      rp: "5000", page: "1", grid_param: "[]",
-    }),
-    ixcListar(apiToken, "/cliente_contrato", {
-      qtype: "id", query: "", session: "1",
-      sortname: "data_cadastro_sistema", sortorder: "desc",
-      rp: "1000", page: "1", grid_param: "[]",
-    }),
+    fetchContratosComFiltro(apiToken, "data_ativacao", minStart, maxEnd),
+    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", minStart, maxEnd),
     ixcListar(apiToken, "/vendedor", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
@@ -206,16 +243,23 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }),
-    fetchAtendimentosPeriodo(apiToken, startDate),
+    fetchAtendimentosPeriodoComFiltro(apiToken, startDate, endDate),
   ]);
 
-  const contratos = contratosResp.registros ?? [];
-  const preContratos = preContratosResp.registros ?? [];
+  // Dedup contratos por id (mesmo registro pode vir nas duas buscas)
+  const contratoMap = new Map<string, Record<string, unknown>>();
+  for (const c of [...contratosAtivacao, ...contratosCadastro]) {
+    const id = String(c.id ?? "");
+    if (id) contratoMap.set(id, c);
+  }
+  const contratos = Array.from(contratoMap.values());
+  // Para esta agregação, o conjunto serve tanto como "contratos" (status A) quanto "preContratos" (status P)
+  const preContratos = contratos;
+
   const vendedoresIxc = vendedoresResp.registros ?? [];
   const funcionarios = funcionariosResp.registros ?? [];
   const assuntos = assuntosResp.registros ?? [];
 
-  // Mapas auxiliares
   const vendedorIxcMap = new Map<string, Record<string, unknown>>();
   for (const v of vendedoresIxc) {
     if (v?.id != null) vendedorIxcMap.set(String(v.id), v);
@@ -229,7 +273,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     vendedorMap.set(idStr, nome);
   }
 
-  // IDs de assuntos = "instalação"
   const idsAssuntoInstalacao = new Set<string>();
   for (const a of assuntos) {
     const texto = normalizarTexto(`${a.descricao ?? ""} ${a.assunto ?? ""} ${a.titulo ?? ""}`);
@@ -239,10 +282,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
   }
 
-  // ============ Agregações ============
   const hojeStr = new Date().toISOString().substring(0, 10);
 
-  // Contratos no período (instaladas no período)
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
   );
@@ -250,12 +291,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const totalVendas = vendasEfetivadas.length;
   const instalacoesNoPeriodoCount = totalVendas;
 
-  // Instalações do dia (ativadas hoje)
   const instalacoesDoDiaCount = contratos.filter(
     (c) => getDataAtivacaoContrato(c) === hojeStr,
   ).length;
 
-  // Vendas do dia (atendimentos de instalação abertos hoje)
   const matchInstalacao = (a: Record<string, unknown>) => {
     const idAssunto = String(a.id_assunto ?? "").trim();
     const byId = idsAssuntoInstalacao.size > 0 && idAssunto !== "" && idsAssuntoInstalacao.has(idAssunto);
@@ -263,9 +302,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     return byId || byText;
   };
   const isStatusValido = (a: Record<string, unknown>) => {
-    const labelMap: Record<string, string> = STATUS_LABELS;
     const raw = String(a.novo_status ?? a.su_status ?? a.status ?? "");
-    const label = normalizarTexto(labelMap[raw] ?? raw);
+    const label = normalizarTexto(STATUS_LABELS[raw] ?? raw);
     const cod = normalizarTexto(a.status_os_cod ?? a.status_os ?? a.su_status ?? a.status ?? "");
     return STATUS_VALIDOS.has(label) || STATUS_COD_VALIDOS.has(cod);
   };
@@ -287,7 +325,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     if (d >= startDate && d <= endDate) vendasPeriodoNovoCount += 1;
   }
 
-  // Vendas no período (pré P + ativos A, dedup por chave)
   const mapaPeriodo = new Map<string, Record<string, unknown>>();
   for (const c of preContratos) {
     if (c.status !== "P") continue;
@@ -303,7 +340,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
   const vendasNoPeriodoCount = mapaPeriodo.size;
 
-  // Total mês atual (1º do mês até hoje)
   const primeiroDiaMes = `${hojeStr.substring(0, 7)}-01`;
   const mapaMes = new Map<string, Record<string, unknown>>();
   for (const c of preContratos) {
@@ -322,7 +358,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
   const totalVendasMesAtual = mapaMes.size;
 
-  // Instaladas + Aguardando no MÊS ATUAL
   const anoMesAtual = hojeStr.substring(0, 7);
   const instaladasMes = contratos.filter((c) => {
     const d = String(c.data_ativacao ?? "").substring(0, 10);
@@ -357,7 +392,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   })();
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
-  // Rankings (período de ranking)
   const vendasRankingPeriodo = preContratos.filter((c) => {
     if (c.status !== "P") return false;
     const d = String(c.data_cadastro_sistema ?? "").substring(0, 10);
@@ -400,7 +434,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       .sort((a, b) => b.totalSales - a.totalSales);
   })();
 
-  // Ranking por id_vendedor (vendas efetivadas no período)
   const vendasPorVendedor = new Map<string, number>();
   for (const venda of vendasEfetivadas) {
     const id = (venda.id_vendedor || venda.id_vendedor_ativ);
