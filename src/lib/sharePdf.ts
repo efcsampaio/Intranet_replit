@@ -407,10 +407,10 @@ export async function buildKpiPdf({
 
       if (orientation === "vertical") {
         // ===== Vertical bars (séries temporais) =====
-        const chartH = 200;
-        const titleH = chart.subtitle ? 32 : 22;
-        const axisH = 24;
-        const blockH = titleH + chartH + axisH + 14;
+        const chartH = 140;
+        const titleH = chart.subtitle ? 28 : 18;
+        const axisH = 20;
+        const blockH = titleH + chartH + axisH + 10;
 
         ensureSpace(blockH + 10);
 
