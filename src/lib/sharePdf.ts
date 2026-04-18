@@ -487,6 +487,7 @@ export async function buildKpiPdf({
           const bx = chartX + i * slot + (slot - barW) / 2;
           const topY = chartBottom - totalH;
 
+          let hasGap = false;
           if (d.segments && d.segments.length > 0) {
             let cursorY = chartBottom;
             d.segments.forEach((seg, idx) => {
@@ -501,15 +502,23 @@ export async function buildKpiPdf({
               } else {
                 doc.rect(bx, segY, barW, segH, "F");
               }
-              // Label DENTRO do segmento de gap (último segmento, índice 2): "+N"
+              // Label do segmento de GAP (índice 2): "+N" sempre visível
               const isGap = idx === 2;
-              if (isGap && segH >= 7) {
+              if (isGap) {
+                hasGap = true;
                 doc.setFont("helvetica", "bold");
                 doc.setFontSize(6.5);
-                doc.setTextColor(255, 255, 255);
                 const txt = `+${seg.value}`;
                 const tw = doc.getTextWidth(txt);
-                doc.text(txt, bx + barW / 2 - tw / 2, segY + segH / 2 + 2);
+                if (segH >= 7) {
+                  // Cabe dentro: texto branco centralizado no segmento
+                  doc.setTextColor(255, 255, 255);
+                  doc.text(txt, bx + barW / 2 - tw / 2, segY + segH / 2 + 2);
+                } else {
+                  // Não cabe: desenha acima do segmento na cor do gap (rosa)
+                  doc.setTextColor(seg.color[0], seg.color[1], seg.color[2]);
+                  doc.text(txt, bx + barW / 2 - tw / 2, segY - 2);
+                }
               }
               cursorY = segY;
             });
@@ -518,8 +527,8 @@ export async function buildKpiPdf({
             doc.roundedRect(bx, topY, barW, totalH, 1.5, 1.5, "F");
           }
 
-          // Value label on top (only if bar large enough)
-          if (totalH > 8) {
+          // Value label on top (suprime quando há gap p/ não sobrepor o "+N")
+          if (totalH > 8 && !hasGap) {
             doc.setFont("helvetica", "bold");
             doc.setFontSize(7);
             doc.setTextColor(31, 41, 55);
