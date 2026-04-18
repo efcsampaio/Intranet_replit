@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSalesGoals } from "./useSalesGoals";
-import { useComercialDashboard } from "./useComercialDashboard";
 
 interface Filters {
   startDate: string;
@@ -29,16 +28,25 @@ interface AggregatedPayload {
 }
 
 /**
- * Hook "rápido": busca os números agregados via edge function (cache 2 min no backend)
- * e mantém o hook antigo rodando em paralelo para fornecer listas detalhadas (modais)
- * e demais campos não cobertos pelo agregador. O frontend continua compatível.
+ * Hook "rápido": busca apenas os números agregados via edge function (cache 2 min no backend).
+ * Recebe opcionalmente o `legacyData` (do hook antigo) para preencher campos
+ * que o agregador não calcula (listas dos modais, valores totais etc.).
  */
-export function useComercialDashboardFast(filters: Filters) {
+export function useComercialDashboardFast(
+  filters: Filters,
+  legacyData?: Record<string, unknown>,
+) {
   const hojeStr = new Date().toISOString().substring(0, 10);
   const endDate = filters.endDate < hojeStr ? filters.endDate : hojeStr;
 
   const aggregateQuery = useQuery<AggregatedPayload>({
-    queryKey: ["comercial-dashboard-fast", filters.startDate, endDate, filters.rankingStartDate, filters.rankingEndDate],
+    queryKey: [
+      "comercial-dashboard-fast",
+      filters.startDate,
+      endDate,
+      filters.rankingStartDate,
+      filters.rankingEndDate,
+    ],
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
         body: {
@@ -55,9 +63,6 @@ export function useComercialDashboardFast(filters: Filters) {
     refetchOnWindowFocus: false,
   });
 
-  // Hook antigo só para listas/valores que o agregador não traz (modais, meta editável, etc.)
-  const legacy = useComercialDashboard(filters);
-
   const parsedEnd = new Date(endDate);
   const salesGoalsQuery = useSalesGoals(parsedEnd.getFullYear(), parsedEnd.getMonth() + 1);
   const goals = salesGoalsQuery.data ?? [];
@@ -69,10 +74,9 @@ export function useComercialDashboardFast(filters: Filters) {
   const isBackoffice = filters.role === "financeiro" || filters.role === "rh";
   const isVendedor = filters.role === "comercial";
 
-  // Merge: números vêm do agregador (rápido); listas/extras vêm do hook antigo.
   const data = agg
     ? {
-        ...legacy.data,
+        ...(legacyData ?? {}),
         totalVendas: agg.totalVendas,
         instalacoesNoPeriodoCount: agg.instalacoesNoPeriodoCount,
         vendasNoPeriodoCount: agg.vendasNoPeriodoCount,
@@ -93,14 +97,12 @@ export function useComercialDashboardFast(filters: Filters) {
         isVendedor,
         canEditGoal: isSupervisor,
       }
-    : legacy.data;
+    : (legacyData as Record<string, unknown> | undefined);
 
   return {
     data,
-    // Loading só do agregador para os cards aparecerem rápido.
-    // O legacy carrega em background para liberar listas dos modais.
     loading: aggregateQuery.isLoading,
-    error: aggregateQuery.error || legacy.error,
-    legacyLoading: legacy.loading,
+    error: aggregateQuery.error,
   };
 }
+
