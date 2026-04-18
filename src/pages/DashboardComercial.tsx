@@ -415,7 +415,7 @@ const DashboardComercial = () => {
                             subtitle,
                             data: dataV,
                             orientation: "vertical",
-                            pageBreakBefore: true,
+                            // Sem pageBreakBefore: cabe na mesma página do gráfico de Instalações
                             legend: [
                               { label: "Realizado", color: [16, 185, 129] },
                               { label: "Projeção", color: [245, 158, 11] },
