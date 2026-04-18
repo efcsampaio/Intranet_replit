@@ -527,14 +527,21 @@ export async function buildKpiPdf({
             doc.roundedRect(bx, topY, barW, totalH, 1.5, 1.5, "F");
           }
 
-          // Value label on top (suprime quando há gap p/ não sobrepor o "+N")
-          if (totalH > 8 && !hasGap) {
+          // Label no topo: se há gap, mostra (projeção + gap); senão valor total
+          if (totalH > 8) {
+            let topTxt: string;
+            if (hasGap && d.segments) {
+              const proj = d.segments[1]?.value ?? 0;
+              const gap = d.segments[2]?.value ?? 0;
+              topTxt = `+${proj + gap}`;
+            } else {
+              topTxt = String(d.value);
+            }
             doc.setFont("helvetica", "bold");
             doc.setFontSize(7);
             doc.setTextColor(31, 41, 55);
-            const txt = String(d.value);
-            const tw = doc.getTextWidth(txt);
-            doc.text(txt, bx + barW / 2 - tw / 2, topY - 2);
+            const tw = doc.getTextWidth(topTxt);
+            doc.text(topTxt, bx + barW / 2 - tw / 2, topY - 2);
           }
         });
 
