@@ -29,6 +29,19 @@ const DashboardComercial = () => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // Modo rápido: usa edge function agregada (cache 2 min). Persiste em localStorage.
+  const [fastMode, setFastMode] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("comercial_fast") === "1";
+  });
+  const toggleFastMode = () => {
+    setFastMode((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("comercial_fast", next ? "1" : "0"); } catch { /* noop */ }
+      return next;
+    });
+  };
+
   const today = new Date();
   const [startDate, setStartDate] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(format(today, "yyyy-MM-dd"));
@@ -36,7 +49,8 @@ const DashboardComercial = () => {
   const [rankingStartDate, setRankingStartDate] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
   const [rankingEndDate, setRankingEndDate] = useState(format(today, "yyyy-MM-dd"));
 
-  const { data, loading, error } = useComercialDashboard({
+  const useDashboardHook = fastMode ? useComercialDashboardFast : useComercialDashboard;
+  const { data, loading, error } = useDashboardHook({
     startDate,
     endDate,
     rankingStartDate,
