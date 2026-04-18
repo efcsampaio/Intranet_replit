@@ -856,6 +856,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
         const plano = String(c.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const idCondReal = clienteIdCondominioMap.get(idCliente);
+        const condominioReal = idCondReal ? (condominioNomeMap.get(idCondReal) ?? "") : "";
         const valorPlano = getValorPlanoContrato(c);
         return {
           id: c.id,
