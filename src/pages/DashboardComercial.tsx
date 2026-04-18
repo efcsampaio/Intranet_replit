@@ -749,29 +749,45 @@ const DashboardComercial = () => {
                       const COLORS_PLANO = ["#06b6d4", "#22d3ee", "#67e8f9", "#0891b2", "#0e7490", "#155e75", "#164e63"];
                       const COLORS_COND = ["#f59e0b", "#fbbf24", "#fcd34d", "#d97706", "#b45309", "#92400e", "#78350f"];
 
-                      const porPlano = (() => {
+                      const porPlanoFull = (() => {
                         const m = new Map<string, number>();
                         for (const item of lista) {
-                          const p = String((item as Record<string, unknown>).plano ?? "Sem plano");
+                          const p = String((item as Record<string, unknown>).plano ?? "Sem plano").trim() || "Sem plano";
                           m.set(p, (m.get(p) ?? 0) + 1);
                         }
                         return Array.from(m.entries())
                           .map(([plano, qtd]) => ({ plano, qtd }))
-                          .sort((a, b) => b.qtd - a.qtd)
-                          .slice(0, 8);
+                          .sort((a, b) => b.qtd - a.qtd);
                       })();
+                      const porPlano = porPlanoFull.slice(0, 8);
+                      const totalPlano = porPlanoFull.reduce((s, x) => s + x.qtd, 0);
+                      const top8Plano = porPlano.reduce((s, x) => s + x.qtd, 0);
 
-                      const porCondominio = (() => {
+                      const porCondominioFull = (() => {
                         const m = new Map<string, number>();
+                        let semCond = 0;
                         for (const item of lista) {
-                          const c = String((item as Record<string, unknown>).condominio ?? "Não informado");
-                          m.set(c, (m.get(c) ?? 0) + 1);
+                          const raw = String((item as Record<string, unknown>).condominio ?? "").trim();
+                          const idCond = String((item as Record<string, unknown>).id_condominio ?? "").trim();
+                          const semCondominio =
+                            !raw || raw === "0" || idCond === "0" || /^n[ãa]o\s*informado$/i.test(raw);
+                          if (semCondominio) {
+                            semCond++;
+                            continue;
+                          }
+                          m.set(raw, (m.get(raw) ?? 0) + 1);
                         }
-                        return Array.from(m.entries())
-                          .map(([condominio, qtd]) => ({ condominio, qtd }))
-                          .sort((a, b) => b.qtd - a.qtd)
-                          .slice(0, 8);
+                        return {
+                          lista: Array.from(m.entries())
+                            .map(([condominio, qtd]) => ({ condominio, qtd }))
+                            .sort((a, b) => b.qtd - a.qtd),
+                          semCond,
+                        };
                       })();
+                      const porCondominio = porCondominioFull.lista.slice(0, 8);
+                      const totalEmCondominio = porCondominioFull.lista.reduce((s, x) => s + x.qtd, 0);
+                      const top8Cond = porCondominio.reduce((s, x) => s + x.qtd, 0);
+                      const semCondCount = porCondominioFull.semCond;
 
                       const tooltipStyle = {
                         contentStyle: {
@@ -798,8 +814,9 @@ const DashboardComercial = () => {
                         <div className="mt-5 grid gap-4 md:grid-cols-2 animate-fade-in">
                           {/* Por plano */}
                           <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
-                             <h4 className="text-xs font-semibold text-slate-200 mb-2">
-                              Clientes por plano <span className="text-slate-500 font-normal">(Top 8)</span>
+                             <h4 className="text-xs font-semibold text-slate-200 mb-2 flex items-center justify-between gap-2">
+                              <span>Clientes por plano <span className="text-slate-500 font-normal">(Top 8)</span></span>
+                              <span className="text-[10px] font-normal text-slate-400">{top8Plano} de {totalPlano}</span>
                             </h4>
                             {porPlano.length > 0 ? (
                               <ResponsiveContainer width="100%" height={220}>
@@ -823,8 +840,12 @@ const DashboardComercial = () => {
 
                           {/* Por condomínio */}
                           <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
-                             <h4 className="text-xs font-semibold text-slate-200 mb-2">
-                              Clientes por condomínio <span className="text-slate-500 font-normal">(Top 8)</span>
+                             <h4 className="text-xs font-semibold text-slate-200 mb-2 flex items-center justify-between gap-2">
+                              <span>Clientes por condomínio <span className="text-slate-500 font-normal">(Top 8)</span></span>
+                              <span className="text-[10px] font-normal text-slate-400">
+                                {top8Cond} de {totalEmCondominio} em condomínios
+                                {semCondCount > 0 ? ` · ${semCondCount} sem cond.` : ""}
+                              </span>
                             </h4>
                             {porCondominio.length > 0 ? (
                               <ResponsiveContainer width="100%" height={220}>
