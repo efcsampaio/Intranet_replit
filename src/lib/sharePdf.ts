@@ -453,13 +453,14 @@ export async function buildKpiPdf({
         const n = filtered.length;
         const slot = chartW / n;
         const barW = Math.min(slot * 0.7, 22);
-        doc.setFillColor(color[0], color[1], color[2]);
 
         filtered.forEach((d, i) => {
           if (d.value <= 0) return;
           const h = (d.value / maxValue) * chartH;
           const bx = chartX + i * slot + (slot - barW) / 2;
           const by = chartBottom - h;
+          // Garante a mesma cor em todas as barras (jsPDF pode resetar entre chamadas)
+          doc.setFillColor(color[0], color[1], color[2]);
           doc.roundedRect(bx, by, barW, h, 1.5, 1.5, "F");
 
           // Value label on top (only if bar large enough)
