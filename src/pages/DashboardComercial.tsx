@@ -294,7 +294,8 @@ const DashboardComercial = () => {
                             return { label: `${d}/${m}`, value: qtd };
                           });
                         const totalInstChart = diasArr.reduce((s, x) => s + x.value, 0);
-                        const mediaDiaChart = diasArr.length > 0 ? totalInstChart / diasArr.length : 0;
+                        const diasComInstChart = diasArr.filter((x) => x.value > 0).length;
+                        const mediaDiaChart = diasComInstChart > 0 ? totalInstChart / diasComInstChart : 0;
 
                         const chartsArr: Array<{
                           title: string;
@@ -308,7 +309,7 @@ const DashboardComercial = () => {
                         if (diasArr.length > 0 && totalInstChart > 0) {
                           chartsArr.push({
                             title: "Instalações no período — Volume diário",
-                            subtitle: `Média de ${mediaDiaChart.toFixed(1).replace(".", ",")} instalações/dia · ${totalInstChart} instalaç${totalInstChart !== 1 ? "ões" : "ão"} em ${diasArr.length} dia${diasArr.length !== 1 ? "s" : ""}`,
+                            subtitle: `Média de ${mediaDiaChart.toFixed(1).replace(".", ",")} instalações/dia · ${totalInstChart} instalaç${totalInstChart !== 1 ? "ões" : "ão"} em ${diasComInstChart} dia${diasComInstChart !== 1 ? "s" : ""} com instalação`,
                             data: diasArr,
                             color: [20, 184, 166],
                             orientation: "vertical",
@@ -701,15 +702,20 @@ const DashboardComercial = () => {
                       const [y, m, d] = iso.substring(0, 10).split("-");
                       return `${d}/${m}/${y}`;
                     };
-                    // Média = total / nº de dias do período (inclusive)
-                    const diffDias = (() => {
-                      const s = new Date(`${startDate}T00:00:00`);
-                      const e = new Date(`${endDate}T00:00:00`);
-                      const ms = e.getTime() - s.getTime();
-                      return Math.max(1, Math.round(ms / 86400000) + 1);
-                    })();
+                    // Média considera apenas dias que tiveram instalações registradas
                     const totalInst = data?.instalacoesNoPeriodoCount ?? 0;
-                    const mediaDia = totalInst / diffDias;
+                    const diasComInst = (() => {
+                      const lista = (data?.vendasEfetivadas ?? []) as IxcContrato[];
+                      const set = new Set<string>();
+                      for (const c of lista) {
+                        const d = String(c.data_ativacao ?? "").substring(0, 10);
+                        if (!d || d === "0000-00-00") continue;
+                        if (d < startDate || d > endDate) continue;
+                        set.add(d);
+                      }
+                      return set.size;
+                    })();
+                    const mediaDia = diasComInst > 0 ? totalInst / diasComInst : 0;
                     return (
                       <button
                         type="button"
