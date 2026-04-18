@@ -83,6 +83,7 @@ const DashboardComercial = () => {
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
   const [showInstAgCharts, setShowInstAgCharts] = useState(false);
   const [isInstalacoesPeriodoOpen, setIsInstalacoesPeriodoOpen] = useState(false);
+  const [isVendasPeriodoOpen, setIsVendasPeriodoOpen] = useState(false);
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -839,7 +840,7 @@ const DashboardComercial = () => {
                 return (
                   <button
                     type="button"
-                    onClick={() => { setAtendimentosModalSource("vendasPeriodoNovo"); setIsAtendimentosModalOpen(true); }}
+                    onClick={() => setIsVendasPeriodoOpen(true)}
                     className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                     style={{ animationDelay: "0.55s" }}
                   >
@@ -865,7 +866,30 @@ const DashboardComercial = () => {
                         Projeção até {fmtBr(endDate)}: <span className="font-medium text-amber-300">{projecaoVendas}</span> vendas
                       </p>
                     )}
-                    <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
+                    {(() => {
+                      const meta = data?.metaMes ?? 0;
+                      if (meta <= 0) return null;
+                      const jaContratado = instaladasAguardandoCountUi;
+                      const restanteParaMeta = Math.max(0, meta - jaContratado);
+                      const projRestante = Math.max(0, projecaoVendas - totalVendas);
+                      const gap = Math.max(0, restanteParaMeta - projRestante);
+                      return (
+                        <div className="mt-2 flex items-center gap-3 flex-wrap text-[11px]">
+                          <span className="text-slate-400">
+                            Realizado: <span className="font-semibold text-emerald-300">{totalVendas}</span>
+                          </span>
+                          <span className="text-slate-600">·</span>
+                          <span className="text-slate-400">
+                            Projetado: <span className="font-semibold text-amber-300">+{projRestante}</span>
+                          </span>
+                          <span className="text-slate-600">·</span>
+                          <span className="text-slate-400">
+                            Gap (Inst+Aguard {jaContratado}/{meta}): <span className={`font-semibold ${gap === 0 ? "text-emerald-300" : "text-rose-300"}`}>{gap === 0 ? "✓ atinge" : `+${gap}`}</span>
+                          </span>
+                        </div>
+                      );
+                    })()}
+                    <p className="text-[10px] text-cyan-400/70 mt-2">Clique para ver gráfico diário</p>
                   </button>
                 );
               })()}
