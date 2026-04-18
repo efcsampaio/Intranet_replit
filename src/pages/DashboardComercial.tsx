@@ -33,7 +33,7 @@ const DashboardComercial = () => {
 
   const today = new Date();
   const [startDate, setStartDate] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
-  const [endDate, setEndDate] = useState(format(today, "yyyy-MM-dd"));
+  const [endDate, setEndDate] = useState(format(endOfMonth(today), "yyyy-MM-dd"));
 
   const [rankingStartDate, setRankingStartDate] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
   const [rankingEndDate, setRankingEndDate] = useState(format(today, "yyyy-MM-dd"));
