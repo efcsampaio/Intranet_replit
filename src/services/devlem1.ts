@@ -22,7 +22,6 @@ const log = (direction: "REQ" | "RES" | "ERR", endpoint: string, data?: unknown)
   if (direction === "ERR") {
     console.error(`[DEVLEM1 ${direction}] ${ts} ${endpoint}`, data);
   } else {
-    console.log(`[DEVLEM1 ${direction}] ${ts} ${endpoint}`, data ?? "");
   }
 };
 
@@ -105,20 +104,9 @@ export const devlem1 = {
       sortorder: params?.sortorder ?? "desc",
     };
 
-    console.log("[devlem1.atendimentos] → chamando /su_ticket com params:", normalizedParams);
     const data = await listar("/su_ticket", normalizedParams);
-    console.log("[devlem1.atendimentos] ← total:", data?.total);
-    console.log("[devlem1.atendimentos] ← registros.length:", data?.registros?.length ?? 0);
 
     if (data?.registros?.[0]) {
-      console.log(
-        "[devlem1.atendimentos] ← campos do primeiro registro:",
-        Object.keys(data.registros[0] as Record<string, unknown>)
-      );
-      console.log(
-        "[devlem1.atendimentos] ← primeiro registro completo:",
-        JSON.stringify(data.registros[0], null, 2)
-      );
     }
 
     return data;
