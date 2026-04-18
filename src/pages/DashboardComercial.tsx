@@ -769,66 +769,20 @@ const DashboardComercial = () => {
                           if (meta <= 0 || mediaDia <= 0) return null;
                           const realizado = totalInst;
                           const projRestante = Math.max(0, projecao - realizado);
-                          const projTotal = realizado + projRestante;
-                          const gap = Math.max(0, meta - projTotal);
-                          const chartData = [{
-                            name: "Projeção vs Meta",
-                            realizado,
-                            projecao: projRestante,
-                            gap,
-                          }];
-                          const atinge = gap === 0 && projTotal >= meta;
+                          const gap = Math.max(0, meta - (realizado + projRestante));
                           return (
-                            <div className="mt-3 rounded-lg bg-slate-900/40 border border-white/5 p-2.5" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-between mb-1.5">
-                                <span className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
-                                  Projeção vs Meta ({meta})
-                                </span>
-                                <span className={`text-[10px] font-semibold ${atinge ? "text-emerald-300" : "text-rose-300"}`}>
-                                  {atinge ? "✓ Atinge meta" : `Faltam ${gap} pelo ritmo atual`}
-                                </span>
-                              </div>
-                              <ResponsiveContainer width="100%" height={48}>
-                                <BarChart data={chartData} layout="vertical" margin={{ top: 0, right: 4, left: 0, bottom: 0 }} barCategoryGap={0}>
-                                  <XAxis type="number" hide domain={[0, Math.max(meta, projTotal)]} />
-                                  <YAxis type="category" dataKey="name" hide />
-                                  <Tooltip
-                                    cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                                    contentStyle={{
-                                      backgroundColor: "#0f172a",
-                                      border: "1px solid rgba(255,255,255,0.1)",
-                                      borderRadius: "8px",
-                                      fontSize: "11px",
-                                      color: "#e2e8f0",
-                                      padding: "6px 10px",
-                                    }}
-                                    formatter={(v: number, n: string) => {
-                                      const labels: Record<string, string> = {
-                                        realizado: "Realizado",
-                                        projecao: "Projeção (média)",
-                                        gap: "Falta para meta",
-                                      };
-                                      return [`${v} instalações`, labels[n] ?? n];
-                                    }}
-                                  />
-                                  <Bar dataKey="realizado" stackId="a" fill="#14b8a6" radius={[4, 0, 0, 4]} />
-                                  <Bar dataKey="projecao" stackId="a" fill="#f59e0b" />
-                                  <Bar dataKey="gap" stackId="a" fill="#f43f5e" radius={[0, 4, 4, 0]} />
-                                </BarChart>
-                              </ResponsiveContainer>
-                              <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                                <span className="flex items-center gap-1 text-[9px] text-slate-400">
-                                  <span className="h-2 w-2 rounded-sm bg-teal-500" /> Realizado ({realizado})
-                                </span>
-                                <span className="flex items-center gap-1 text-[9px] text-slate-400">
-                                  <span className="h-2 w-2 rounded-sm bg-amber-500" /> Projeção (+{projRestante})
-                                </span>
-                                {gap > 0 && (
-                                  <span className="flex items-center gap-1 text-[9px] text-slate-400">
-                                    <span className="h-2 w-2 rounded-sm bg-rose-500" /> Falta (+{gap})
-                                  </span>
-                                )}
-                              </div>
+                            <div className="mt-2 flex items-center gap-3 flex-wrap text-[11px]">
+                              <span className="text-slate-400">
+                                Realizado: <span className="font-semibold text-teal-300">{realizado}</span>
+                              </span>
+                              <span className="text-slate-600">·</span>
+                              <span className="text-slate-400">
+                                Projetado: <span className="font-semibold text-amber-300">+{projRestante}</span>
+                              </span>
+                              <span className="text-slate-600">·</span>
+                              <span className="text-slate-400">
+                                Gap meta ({meta}): <span className={`font-semibold ${gap === 0 ? "text-emerald-300" : "text-rose-300"}`}>{gap === 0 ? "✓ atinge" : `+${gap}`}</span>
+                              </span>
                             </div>
                           );
                         })()}
@@ -1165,6 +1119,7 @@ const DashboardComercial = () => {
         startDate={startDate}
         endDate={endDate}
         instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
+        meta={data?.metaMes ?? 0}
       />
     </div>
   );
