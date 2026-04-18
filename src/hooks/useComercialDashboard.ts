@@ -880,6 +880,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dAg = getDataAgendamentoPreContrato(pc) ?? "";
         const plano = String(pc.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const idCondRealPc = clienteIdCondominioMap.get(idCliente);
+        const condominioRealPc = idCondRealPc ? (condominioNomeMap.get(idCondRealPc) ?? "") : "";
         const valorPlano = getValorPlanoContrato(pc);
         return {
           id: pc.id,
@@ -892,6 +894,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dAg,
           plano,
           condominio,
+          condominio_real: condominioRealPc,
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
