@@ -414,17 +414,38 @@ export async function buildKpiPdf({
         // ===== Vertical bars (séries temporais) =====
         const chartH = 140;
         const titleH = chart.subtitle ? 28 : 18;
-        const legendH = chart.legend && chart.legend.length > 0 ? 12 : 0;
+        // Legenda fica na MESMA linha do título (à direita), então não consome altura extra
         const axisH = 20;
-        const blockH = titleH + legendH + chartH + axisH + 10;
+        const blockH = titleH + chartH + axisH + 10;
 
         ensureSpace(blockH + 10);
 
-        // Title
+        // Title (à esquerda) + Legend (à direita, mesma linha) — estilo do print
         doc.setFont("helvetica", "bold");
         doc.setFontSize(11);
         doc.setTextColor(31, 41, 55);
         doc.text(chart.title, marginX, y);
+
+        if (chart.legend && chart.legend.length > 0) {
+          // Calcula largura total da legenda para alinhar à direita
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          const items = chart.legend.map((it) => ({
+            ...it,
+            tw: doc.getTextWidth(it.label),
+          }));
+          const totalW = items.reduce((s, it) => s + 8 + 3 + it.tw + 10, 0) - 10;
+          let lx = pageWidth - marginX - totalW;
+          for (const item of items) {
+            doc.setFillColor(item.color[0], item.color[1], item.color[2]);
+            doc.roundedRect(lx, y - 6, 8, 8, 1, 1, "F");
+            doc.setTextColor(75, 85, 99);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8);
+            doc.text(item.label, lx + 11, y);
+            lx += 8 + 3 + item.tw + 10;
+          }
+        }
         y += 14;
 
         if (chart.subtitle) {
@@ -432,21 +453,6 @@ export async function buildKpiPdf({
           doc.setFontSize(9);
           doc.setTextColor(107, 114, 128);
           doc.text(chart.subtitle, marginX, y);
-          y += 10;
-        }
-
-        // Legend (vertical chart only)
-        if (chart.legend && chart.legend.length > 0) {
-          let lx = marginX;
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(8);
-          for (const item of chart.legend) {
-            doc.setFillColor(item.color[0], item.color[1], item.color[2]);
-            doc.roundedRect(lx, y - 6, 8, 8, 1, 1, "F");
-            doc.setTextColor(75, 85, 99);
-            doc.text(item.label, lx + 11, y);
-            lx += 11 + doc.getTextWidth(item.label) + 12;
-          }
           y += 10;
         }
 
