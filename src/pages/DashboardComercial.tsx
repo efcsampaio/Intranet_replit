@@ -970,6 +970,14 @@ const DashboardComercial = () => {
         startDate={startDate}
         endDate={endDate}
       />
+      {/* Instalações no período (gráfico diário) */}
+      <InstalacoesPeriodoModal
+        isOpen={isInstalacoesPeriodoOpen}
+        onClose={() => setIsInstalacoesPeriodoOpen(false)}
+        startDate={startDate}
+        endDate={endDate}
+        instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
+      />
     </div>
   );
 };
