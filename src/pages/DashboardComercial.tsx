@@ -757,8 +757,13 @@ const DashboardComercial = () => {
                         </div>
                         <p className="text-3xl font-semibold leading-tight">{totalInst}</p>
                         <p className="text-[11px] text-slate-400 mt-1">
-                          Média de <span className="font-medium text-teal-300">{mediaDia.toFixed(1).replace(".", ",")}</span> instalações/dia
+                          Média de <span className="font-medium text-teal-300">{mediaDia.toFixed(1).replace(".", ",")}</span> instalações/dia útil (seg-sáb)
                         </p>
+                        {mostrarProjecao && (
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            Projeção até {fmtBr(endDate)}: <span className="font-medium text-amber-300">{projecao}</span> instalações
+                          </p>
+                        )}
                         <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver gráfico diário</p>
                       </button>
                     );
