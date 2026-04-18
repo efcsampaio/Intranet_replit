@@ -267,33 +267,78 @@ const DashboardComercial = () => {
                       ],
                       charts: (() => {
                         const lista = data?.instaladasAguardandoLista ?? [];
-                        if (lista.length === 0) return undefined;
+                        const instalacoesLista = (data?.vendasEfetivadas ?? []) as IxcContrato[];
 
-                        const buildTop = (key: "plano" | "condominio", fallback: string) => {
-                          const m = new Map<string, number>();
-                          for (const item of lista) {
-                            const v = String((item as Record<string, unknown>)[key] ?? fallback);
-                            m.set(v, (m.get(v) ?? 0) + 1);
-                          }
-                          return Array.from(m.entries())
-                            .map(([label, value]) => ({ label, value }))
-                            .sort((a, b) => b.value - a.value)
-                            .slice(0, 8);
-                        };
+                        // === Gráfico diário de instalações no período ===
+                        const mapaDia = new Map<string, number>();
+                        const sDate = new Date(`${startDate}T00:00:00`);
+                        const eDate = new Date(`${endDate}T00:00:00`);
+                        for (let dt = new Date(sDate); dt <= eDate; dt.setDate(dt.getDate() + 1)) {
+                          const iso = dt.toISOString().substring(0, 10);
+                          mapaDia.set(iso, 0);
+                        }
+                        for (const c of instalacoesLista) {
+                          const dataAtiv = String(c.data_ativacao ?? "").substring(0, 10);
+                          if (!dataAtiv || dataAtiv === "0000-00-00") continue;
+                          if (dataAtiv < startDate || dataAtiv > endDate) continue;
+                          mapaDia.set(dataAtiv, (mapaDia.get(dataAtiv) ?? 0) + 1);
+                        }
+                        const diasArr = Array.from(mapaDia.entries())
+                          .sort(([a], [b]) => a.localeCompare(b))
+                          .map(([iso, qtd]) => {
+                            const [, m, d] = iso.split("-");
+                            return { label: `${d}/${m}`, value: qtd };
+                          });
+                        const totalInstChart = diasArr.reduce((s, x) => s + x.value, 0);
+                        const mediaDiaChart = diasArr.length > 0 ? totalInstChart / diasArr.length : 0;
 
-                        return [
-                          {
+                        const chartsArr: Array<{
+                          title: string;
+                          data: { label: string; value: number }[];
+                          color?: [number, number, number];
+                          pageBreakBefore?: boolean;
+                          orientation?: "horizontal" | "vertical";
+                          subtitle?: string;
+                        }> = [];
+
+                        if (diasArr.length > 0 && totalInstChart > 0) {
+                          chartsArr.push({
+                            title: "Instalações no período — Volume diário",
+                            subtitle: `Média de ${mediaDiaChart.toFixed(1).replace(".", ",")} instalações/dia · ${totalInstChart} instalaç${totalInstChart !== 1 ? "ões" : "ão"} em ${diasArr.length} dia${diasArr.length !== 1 ? "s" : ""}`,
+                            data: diasArr,
+                            color: [20, 184, 166],
+                            orientation: "vertical",
+                            pageBreakBefore: true,
+                          });
+                        }
+
+                        if (lista.length > 0) {
+                          const buildTop = (key: "plano" | "condominio", fallback: string) => {
+                            const m = new Map<string, number>();
+                            for (const item of lista) {
+                              const v = String((item as Record<string, unknown>)[key] ?? fallback);
+                              m.set(v, (m.get(v) ?? 0) + 1);
+                            }
+                            return Array.from(m.entries())
+                              .map(([label, value]) => ({ label, value }))
+                              .sort((a, b) => b.value - a.value)
+                              .slice(0, 8);
+                          };
+
+                          chartsArr.push({
                             title: "Instaladas + Aguardando — Clientes por plano",
                             data: buildTop("plano", "Sem plano"),
-                            color: [6, 182, 212] as [number, number, number],
+                            color: [6, 182, 212],
                             pageBreakBefore: true,
-                          },
-                          {
+                          });
+                          chartsArr.push({
                             title: "Instaladas + Aguardando — Clientes por condomínio",
                             data: buildTop("condominio", "Não informado"),
-                            color: [245, 158, 11] as [number, number, number],
-                          },
-                        ];
+                            color: [245, 158, 11],
+                          });
+                        }
+
+                        return chartsArr.length > 0 ? chartsArr : undefined;
                       })(),
                       shareNote: `Período: ${periodoLegivel}`,
                     });

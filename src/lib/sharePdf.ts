@@ -52,6 +52,12 @@ export interface ChartBlock {
   color?: [number, number, number];
   /** Força quebra de página antes deste gráfico */
   pageBreakBefore?: boolean;
+  /** "horizontal" (default) ou "vertical" (barras verticais p/ séries temporais) */
+  orientation?: "horizontal" | "vertical";
+  /** Limite máximo de itens exibidos. Default: 8 (horizontal) / 31 (vertical) */
+  maxItems?: number;
+  /** Linha de subtítulo opcional (ex: "Média: 2,3/dia") */
+  subtitle?: string;
 }
 
 interface BuildKpiPdfParams {
@@ -380,11 +386,15 @@ export async function buildKpiPdf({
     });
   }
 
-  /* ---------- CHARTS (horizontal bar charts) ---------- */
+  /* ---------- CHARTS ---------- */
   if (charts && charts.length > 0) {
     for (const chart of charts) {
-      const chartData = chart.data.filter((d) => d.value > 0).slice(0, 8);
-      if (chartData.length === 0) continue;
+      const orientation = chart.orientation ?? "horizontal";
+      const limit = chart.maxItems ?? (orientation === "vertical" ? 62 : 8);
+      const filtered = orientation === "vertical"
+        ? chart.data.slice(0, limit) // mantém zeros para gráficos temporais
+        : chart.data.filter((d) => d.value > 0).slice(0, limit);
+      if (filtered.length === 0) continue;
 
       if (chart.pageBreakBefore) {
         doc.addPage();
@@ -393,62 +403,142 @@ export async function buildKpiPdf({
         y = 48;
       }
 
-      const rowHeight = 18;
-      const titleH = 22;
-      const blockH = titleH + chartData.length * rowHeight + 10;
-
-      ensureSpace(blockH + 10);
-
-      // Title
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.setTextColor(31, 41, 55);
-      doc.text(chart.title, marginX, y);
-      y += titleH - 8;
-
-      const labelColW = 180;
-      const valueColW = 40;
-      const chartX = marginX + labelColW;
-      const chartW = pageWidth - marginX - chartX - valueColW - 6;
-      const maxValue = Math.max(...chartData.map((d) => d.value), 1);
       const color = chart.color ?? [251, 146, 60];
 
-      chartData.forEach((d) => {
-        const barH = 10;
-        const rowY = y + (rowHeight - barH) / 2;
+      if (orientation === "vertical") {
+        // ===== Vertical bars (séries temporais) =====
+        const chartH = 200;
+        const titleH = chart.subtitle ? 32 : 22;
+        const axisH = 24;
+        const blockH = titleH + chartH + axisH + 14;
 
-        // Label (truncate if needed)
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9);
-        doc.setTextColor(75, 85, 99);
-        let label = d.label;
-        while (doc.getTextWidth(label) > labelColW - 8 && label.length > 3) {
-          label = label.slice(0, -1);
-        }
-        if (label !== d.label) label = label.slice(0, -1) + "…";
-        doc.text(label, marginX, rowY + barH - 2);
+        ensureSpace(blockH + 10);
 
-        // Track
-        doc.setFillColor(243, 244, 246);
-        doc.roundedRect(chartX, rowY, chartW, barH, 2, 2, "F");
-
-        // Bar
-        const w = (d.value / maxValue) * chartW;
-        if (w > 0) {
-          doc.setFillColor(color[0], color[1], color[2]);
-          doc.roundedRect(chartX, rowY, w, barH, 2, 2, "F");
-        }
-
-        // Value
+        // Title
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(9);
+        doc.setFontSize(11);
         doc.setTextColor(31, 41, 55);
-        doc.text(String(d.value), chartX + chartW + 6, rowY + barH - 2);
+        doc.text(chart.title, marginX, y);
+        y += 14;
 
-        y += rowHeight;
-      });
+        if (chart.subtitle) {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9);
+          doc.setTextColor(107, 114, 128);
+          doc.text(chart.subtitle, marginX, y);
+          y += 10;
+        }
 
-      y += 14;
+        const yAxisW = 24;
+        const chartX = marginX + yAxisW;
+        const chartW = pageWidth - marginX * 2 - yAxisW;
+        const chartTop = y;
+        const chartBottom = y + chartH;
+        const maxValue = Math.max(...filtered.map((d) => d.value), 1);
+
+        // Y axis grid (4 lines)
+        doc.setDrawColor(229, 231, 235);
+        doc.setLineWidth(0.4);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(156, 163, 175);
+        for (let i = 0; i <= 4; i++) {
+          const gy = chartTop + (chartH * i) / 4;
+          doc.line(chartX, gy, chartX + chartW, gy);
+          const val = Math.round(maxValue - (maxValue * i) / 4);
+          doc.text(String(val), marginX, gy + 2.5);
+        }
+
+        // Bars
+        const n = filtered.length;
+        const slot = chartW / n;
+        const barW = Math.min(slot * 0.7, 22);
+        doc.setFillColor(color[0], color[1], color[2]);
+
+        filtered.forEach((d, i) => {
+          if (d.value <= 0) return;
+          const h = (d.value / maxValue) * chartH;
+          const bx = chartX + i * slot + (slot - barW) / 2;
+          const by = chartBottom - h;
+          doc.roundedRect(bx, by, barW, h, 1.5, 1.5, "F");
+
+          // Value label on top (only if bar large enough)
+          if (h > 8) {
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7);
+            doc.setTextColor(31, 41, 55);
+            const txt = String(d.value);
+            const tw = doc.getTextWidth(txt);
+            doc.text(txt, bx + barW / 2 - tw / 2, by - 2);
+          }
+        });
+
+        // X axis labels (skip some if too many)
+        const labelStep = Math.max(1, Math.ceil(n / 15));
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(107, 114, 128);
+        filtered.forEach((d, i) => {
+          if (i % labelStep !== 0 && i !== n - 1) return;
+          const bx = chartX + i * slot + slot / 2;
+          const tw = doc.getTextWidth(d.label);
+          doc.text(d.label, bx - tw / 2, chartBottom + 10);
+        });
+
+        y = chartBottom + axisH + 8;
+      } else {
+        // ===== Horizontal bars (default) =====
+        const rowHeight = 18;
+        const titleH = 22;
+        const blockH = titleH + filtered.length * rowHeight + 10;
+
+        ensureSpace(blockH + 10);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.setTextColor(31, 41, 55);
+        doc.text(chart.title, marginX, y);
+        y += titleH - 8;
+
+        const labelColW = 180;
+        const valueColW = 40;
+        const chartX = marginX + labelColW;
+        const chartW = pageWidth - marginX - chartX - valueColW - 6;
+        const maxValue = Math.max(...filtered.map((d) => d.value), 1);
+
+        filtered.forEach((d) => {
+          const barH = 10;
+          const rowY = y + (rowHeight - barH) / 2;
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9);
+          doc.setTextColor(75, 85, 99);
+          let label = d.label;
+          while (doc.getTextWidth(label) > labelColW - 8 && label.length > 3) {
+            label = label.slice(0, -1);
+          }
+          if (label !== d.label) label = label.slice(0, -1) + "…";
+          doc.text(label, marginX, rowY + barH - 2);
+
+          doc.setFillColor(243, 244, 246);
+          doc.roundedRect(chartX, rowY, chartW, barH, 2, 2, "F");
+
+          const w = (d.value / maxValue) * chartW;
+          if (w > 0) {
+            doc.setFillColor(color[0], color[1], color[2]);
+            doc.roundedRect(chartX, rowY, w, barH, 2, 2, "F");
+          }
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9);
+          doc.setTextColor(31, 41, 55);
+          doc.text(String(d.value), chartX + chartW + 6, rowY + barH - 2);
+
+          y += rowHeight;
+        });
+
+        y += 14;
+      }
     }
   }
 
