@@ -32,7 +32,7 @@ const InstalacoesPeriodoModal = ({
   endDate,
   instalacoes,
 }: InstalacoesPeriodoModalProps) => {
-  const { porDia, mediaDia, totalDias } = useMemo(() => {
+  const { porDia, mediaDia, totalDias, diasComInst } = useMemo(() => {
     // Inicializa todos os dias do período com 0
     const mapa = new Map<string, number>();
     const start = new Date(`${startDate}T00:00:00`);
@@ -56,12 +56,14 @@ const InstalacoesPeriodoModal = ({
         return { dia: `${d}/${m}`, qtd, iso };
       });
 
-    const dias = lista.length || 1;
     const total = lista.reduce((s, x) => s + x.qtd, 0);
+    // Média considera apenas dias com instalações
+    const diasAtivos = lista.filter((x) => x.qtd > 0).length;
     return {
       porDia: lista,
-      mediaDia: total / dias,
-      totalDias: dias,
+      mediaDia: diasAtivos > 0 ? total / diasAtivos : 0,
+      totalDias: lista.length,
+      diasComInst: diasAtivos,
     };
   }, [instalacoes, startDate, endDate]);
 
