@@ -121,7 +121,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
   // Recalcula sempre o "hoje" para nunca ficar defasado em relação ao IXC
   const hojeStr = new Date().toISOString().split("T")[0];
   const endDate = endDateProp < hojeStr ? endDateProp : hojeStr;
-  console.log("[Comercial] Período usado na query → startDate:", startDate, "| endDate (prop):", endDateProp, "| endDate (efetivo):", endDate, "| hoje:", hojeStr);
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
     queryFn: async () => {
