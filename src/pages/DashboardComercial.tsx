@@ -57,15 +57,20 @@ const DashboardComercial = () => {
     currentUserId,
     role,
   });
-  const fastResult = useComercialDashboardFast({
-    startDate,
-    endDate,
-    rankingStartDate,
-    rankingEndDate,
-    currentUserId,
-    role,
-  });
-  const { data, loading, error } = fastMode ? fastResult : legacyResult;
+  const fastResult = useComercialDashboardFast(
+    {
+      startDate,
+      endDate,
+      rankingStartDate,
+      rankingEndDate,
+      currentUserId,
+      role,
+    },
+    legacyResult.data as Record<string, unknown> | undefined,
+  );
+  const data = (fastMode ? (fastResult.data as typeof legacyResult.data) : legacyResult.data);
+  const loading = fastMode ? fastResult.loading : legacyResult.loading;
+  const error = fastMode ? fastResult.error : legacyResult.error;
 
   const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
   const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
