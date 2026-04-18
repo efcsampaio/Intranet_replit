@@ -502,7 +502,7 @@ const DashboardComercial = () => {
                 <button
                   onClick={() => {
                     setStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
-                    setEndDate(format(today, "yyyy-MM-dd"));
+                    setEndDate(format(endOfMonth(today), "yyyy-MM-dd"));
                   }}
                   className="rounded-full bg-cyan-500/10 border border-cyan-500/40 px-3 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-colors"
                 >
