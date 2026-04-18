@@ -1,0 +1,495 @@
+// Edge function: agrega métricas do Dashboard Comercial direto no backend.
+// - Busca em paralelo no IXC (contratos, pré-contratos, vendedores, funcionários,
+//   atendimentos por período, assuntos de instalação).
+// - Calcula apenas os números/rankings para os cards (sem listas grandes).
+// - Cache em memória por (startDate|endDate|rankingStartDate|rankingEndDate),
+//   TTL 2 minutos. Compartilhado entre invocações enquanto a instância viver.
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+const CACHE_TTL_MS = 2 * 60 * 1000;
+
+interface CacheEntry {
+  expiresAt: number;
+  payload: unknown;
+}
+const cache = new Map<string, CacheEntry>();
+
+interface AggregateInput {
+  startDate: string;
+  endDate: string;
+  rankingStartDate: string;
+  rankingEndDate: string;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  N: "Novo",
+  P: "Pendente",
+  EP: "Em progresso",
+  S: "Solucionado",
+};
+
+const STATUS_VALIDOS = new Set(["novo", "pendente", "em progresso", "solucionado"]);
+const STATUS_COD_VALIDOS = new Set([
+  "osag", "osab", "osex", "osen", "osas", "osrag",
+  "n", "p", "ep", "s",
+  "f", "c", "t", "en", "as", "ag", "rag", "ex", "an",
+]);
+
+const normalizarTexto = (s: unknown) =>
+  String(s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+const normalizeIxcDate = (value: unknown): string | undefined => {
+  if (!value) return undefined;
+  const s = String(value).substring(0, 10);
+  if (!s || s === "0000-00-00") return undefined;
+  return s;
+};
+
+async function ixcListar(
+  apiToken: string,
+  endpoint: string,
+  body: Record<string, string>,
+): Promise<{ total: string | number; registros: Array<Record<string, unknown>> }> {
+  const url = `${DEVLEM1_BASE_URL}${endpoint}`;
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(body)) params.append(k, v);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: `Basic ${btoa(apiToken)}`,
+      ixcsoft: "listar",
+    },
+    body: params.toString(),
+  });
+
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`IXC ${endpoint} ${res.status}: ${text.substring(0, 200)}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`IXC ${endpoint} resposta inválida`);
+  }
+}
+
+function getDataBaseContrato(c: Record<string, unknown>): string | undefined {
+  return (
+    normalizeIxcDate(c.data_base) ??
+    normalizeIxcDate(c.data) ??
+    normalizeIxcDate(c.data_cadastro_sistema) ??
+    normalizeIxcDate(c.data_primeira_assinatura)
+  );
+}
+function getDataAtivacaoContrato(c: Record<string, unknown>): string | undefined {
+  return normalizeIxcDate(c.data_ativacao);
+}
+function getChaveContrato(c: Record<string, unknown>): string {
+  return String(c.id_contrato ?? c.id ?? "").trim();
+}
+function isDateWithin(date: string | undefined, start: string, end: string) {
+  return Boolean(date && date >= start && date <= end);
+}
+
+async function fetchAtendimentosPeriodo(apiToken: string, startDate: string) {
+  // Mantém a estratégia do hook: paginar por id desc e parar quando passar do startDate.
+  const rp = 10000;
+  let pagina = 1;
+  let totalApi = Number.POSITIVE_INFINITY;
+  const todos: Array<Record<string, unknown>> = [];
+
+  while (todos.length < totalApi) {
+    const data = await ixcListar(apiToken, "/su_ticket", {
+      qtype: "id",
+      query: "",
+      session: "1",
+      sortname: "id",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: "[]",
+    });
+
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      totalApi = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
+    if (registros.length === 0) break;
+
+    const dentroDoPeriodo = registros.filter((item) => {
+      const d = String(
+        (item as Record<string, unknown>).criado_em ??
+          (item as Record<string, unknown>).data_abertura ??
+          (item as Record<string, unknown>).data_criacao ??
+          (item as Record<string, unknown>).data_cadastro ??
+          "",
+      ).substring(0, 10);
+      return d && d !== "0000-00-00" && d >= startDate;
+    });
+    todos.push(...dentroDoPeriodo);
+
+    // datas ordenadas — última é a menor (sortorder=desc por id ≈ data desc)
+    const datas = registros
+      .map((item) =>
+        String(
+          (item as Record<string, unknown>).criado_em ??
+            (item as Record<string, unknown>).data_abertura ??
+            (item as Record<string, unknown>).data_criacao ??
+            (item as Record<string, unknown>).data_cadastro ??
+            "",
+        ).substring(0, 10),
+      )
+      .filter((d) => d && d !== "0000-00-00")
+      .sort();
+    const menor = datas[0];
+    if (menor && menor < startDate) break;
+
+    if (todos.length >= totalApi || registros.length < rp) break;
+    pagina += 1;
+  }
+
+  return todos;
+}
+
+async function aggregate(apiToken: string, input: AggregateInput) {
+  const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
+
+  // Disparar tudo em paralelo
+  const [
+    contratosResp,
+    preContratosResp,
+    vendedoresResp,
+    funcionariosResp,
+    assuntosResp,
+    atendimentos,
+  ] = await Promise.all([
+    ixcListar(apiToken, "/cliente_contrato", {
+      qtype: "id", query: "", session: "1",
+      sortname: "data_ativacao", sortorder: "desc",
+      rp: "5000", page: "1", grid_param: "[]",
+    }),
+    ixcListar(apiToken, "/cliente_contrato", {
+      qtype: "id", query: "", session: "1",
+      sortname: "data_cadastro_sistema", sortorder: "desc",
+      rp: "1000", page: "1", grid_param: "[]",
+    }),
+    ixcListar(apiToken, "/vendedor", {
+      qtype: "id", query: "", session: "1",
+      sortname: "id", sortorder: "asc",
+      rp: "1000", page: "1", grid_param: "[]",
+    }),
+    ixcListar(apiToken, "/funcionarios", {
+      qtype: "id", query: "", session: "1",
+      sortname: "id", sortorder: "asc",
+      rp: "1000", page: "1", grid_param: "[]",
+    }).catch(() =>
+      ixcListar(apiToken, "/funcionario", {
+        qtype: "id", query: "", session: "1",
+        sortname: "id", sortorder: "asc",
+        rp: "1000", page: "1", grid_param: "[]",
+      }),
+    ),
+    ixcListar(apiToken, "/su_ticket_assunto", {
+      qtype: "id", query: "", session: "1",
+      sortname: "id", sortorder: "asc",
+      rp: "1000", page: "1", grid_param: "[]",
+    }),
+    fetchAtendimentosPeriodo(apiToken, startDate),
+  ]);
+
+  const contratos = contratosResp.registros ?? [];
+  const preContratos = preContratosResp.registros ?? [];
+  const vendedoresIxc = vendedoresResp.registros ?? [];
+  const funcionarios = funcionariosResp.registros ?? [];
+  const assuntos = assuntosResp.registros ?? [];
+
+  // Mapas auxiliares
+  const vendedorIxcMap = new Map<string, Record<string, unknown>>();
+  for (const v of vendedoresIxc) {
+    if (v?.id != null) vendedorIxcMap.set(String(v.id), v);
+  }
+
+  const vendedorMap = new Map<string, string>();
+  for (const f of funcionarios) {
+    if (f?.id == null) continue;
+    const idStr = String(f.id);
+    const nome = String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${idStr}`);
+    vendedorMap.set(idStr, nome);
+  }
+
+  // IDs de assuntos = "instalação"
+  const idsAssuntoInstalacao = new Set<string>();
+  for (const a of assuntos) {
+    const texto = normalizarTexto(`${a.descricao ?? ""} ${a.assunto ?? ""} ${a.titulo ?? ""}`);
+    if (texto.includes("instala")) {
+      const id = String(a.id ?? a.id_assunto ?? "").trim();
+      if (id) idsAssuntoInstalacao.add(id);
+    }
+  }
+
+  // ============ Agregações ============
+  const hojeStr = new Date().toISOString().substring(0, 10);
+
+  // Contratos no período (instaladas no período)
+  const contratosNoPeriodo = contratos.filter((c) =>
+    isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
+  );
+  const vendasEfetivadas = contratosNoPeriodo.filter((c) => c.status === "A");
+  const totalVendas = vendasEfetivadas.length;
+  const instalacoesNoPeriodoCount = totalVendas;
+
+  // Instalações do dia (ativadas hoje)
+  const instalacoesDoDiaCount = contratos.filter(
+    (c) => getDataAtivacaoContrato(c) === hojeStr,
+  ).length;
+
+  // Vendas do dia (atendimentos de instalação abertos hoje)
+  const matchInstalacao = (a: Record<string, unknown>) => {
+    const idAssunto = String(a.id_assunto ?? "").trim();
+    const byId = idsAssuntoInstalacao.size > 0 && idAssunto !== "" && idsAssuntoInstalacao.has(idAssunto);
+    const byText = normalizarTexto(a.assunto ?? a.titulo ?? a.descricao_assunto ?? "") === "instalacao";
+    return byId || byText;
+  };
+  const isStatusValido = (a: Record<string, unknown>) => {
+    const labelMap: Record<string, string> = STATUS_LABELS;
+    const raw = String(a.novo_status ?? a.su_status ?? a.status ?? "");
+    const label = normalizarTexto(labelMap[raw] ?? raw);
+    const cod = normalizarTexto(a.status_os_cod ?? a.status_os ?? a.su_status ?? a.status ?? "");
+    return STATUS_VALIDOS.has(label) || STATUS_COD_VALIDOS.has(cod);
+  };
+  const getDataAbertura = (a: Record<string, unknown>) => {
+    const raw = a.data_abertura ?? a.criado_em ?? a.data_criacao ?? a.data_cadastro;
+    if (!raw) return undefined;
+    const d = String(raw).substring(0, 10);
+    return d === "0000-00-00" ? undefined : d;
+  };
+
+  let vendasDoDiaCount = 0;
+  let vendasPeriodoNovoCount = 0;
+  for (const a of atendimentos) {
+    if (!matchInstalacao(a)) continue;
+    if (!isStatusValido(a)) continue;
+    const d = getDataAbertura(a);
+    if (!d) continue;
+    if (d === hojeStr) vendasDoDiaCount += 1;
+    if (d >= startDate && d <= endDate) vendasPeriodoNovoCount += 1;
+  }
+
+  // Vendas no período (pré P + ativos A, dedup por chave)
+  const mapaPeriodo = new Map<string, Record<string, unknown>>();
+  for (const c of preContratos) {
+    if (c.status !== "P") continue;
+    if (!isDateWithin(getDataBaseContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k) mapaPeriodo.set(k, c);
+  }
+  for (const c of contratos) {
+    if (c.status !== "A") continue;
+    if (!isDateWithin(getDataAtivacaoContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k && !mapaPeriodo.has(k)) mapaPeriodo.set(k, c);
+  }
+  const vendasNoPeriodoCount = mapaPeriodo.size;
+
+  // Total mês atual (1º do mês até hoje)
+  const primeiroDiaMes = `${hojeStr.substring(0, 7)}-01`;
+  const mapaMes = new Map<string, Record<string, unknown>>();
+  for (const c of preContratos) {
+    if (c.status !== "P") continue;
+    const d = getDataBaseContrato(c);
+    if (!d || d < primeiroDiaMes || d > hojeStr) continue;
+    const k = getChaveContrato(c);
+    if (k) mapaMes.set(k, c);
+  }
+  for (const c of contratos) {
+    if (c.status !== "A") continue;
+    const d = getDataAtivacaoContrato(c);
+    if (!d || d < primeiroDiaMes || d > hojeStr) continue;
+    const k = getChaveContrato(c);
+    if (k && !mapaMes.has(k)) mapaMes.set(k, c);
+  }
+  const totalVendasMesAtual = mapaMes.size;
+
+  // Instaladas + Aguardando no MÊS ATUAL
+  const anoMesAtual = hojeStr.substring(0, 7);
+  const instaladasMes = contratos.filter((c) => {
+    const d = String(c.data_ativacao ?? "").substring(0, 10);
+    return d && d !== "0000-00-00" && d.substring(0, 7) === anoMesAtual;
+  });
+  const getDataAgPre = (pc: Record<string, unknown>) => {
+    const raw = pc.data_base ?? pc.data ?? pc.data_cadastro_sistema;
+    if (!raw) return undefined;
+    const m = String(raw).match(/^(\d{4}-\d{2}-\d{2})/);
+    const d = m ? m[1] : String(raw).replace("T", " ").substring(0, 10).trim();
+    return !d || d === "0000-00-00" ? undefined : d;
+  };
+  const isPreAguardando = (pc: Record<string, unknown>) => {
+    const sc = String(pc.status_contrato ?? "").toLowerCase();
+    if (sc.includes("pré-contrato") || sc.includes("pre-contrato") || sc.includes("pre_contrato")) return true;
+    const d = String(pc.data_ativacao ?? "").substring(0, 10);
+    return !d || d === "0000-00-00";
+  };
+  const preMesDedup = (() => {
+    const vistos = new Set<string>();
+    const out: Array<Record<string, unknown>> = [];
+    for (const pc of preContratos) {
+      if (!isPreAguardando(pc)) continue;
+      const d = getDataAgPre(pc);
+      if (!d || d.substring(0, 7) !== anoMesAtual) continue;
+      const k = getChaveContrato(pc);
+      if (k && vistos.has(k)) continue;
+      if (k) vistos.add(k);
+      out.push(pc);
+    }
+    return out;
+  })();
+  const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
+
+  // Rankings (período de ranking)
+  const vendasRankingPeriodo = preContratos.filter((c) => {
+    if (c.status !== "P") return false;
+    const d = String(c.data_cadastro_sistema ?? "").substring(0, 10);
+    if (!d) return false;
+    return d >= rankingStartDate && d <= rankingEndDate;
+  });
+
+  const montarRankingPorCampo = (lista: Array<Record<string, unknown>>, campo: string) => {
+    const m = new Map<string, number>();
+    for (const c of lista) {
+      const v = c[campo];
+      if (!v) continue;
+      const k = String(v);
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return Array.from(m.entries())
+      .map(([id, count]) => ({
+        sellerId: id,
+        sellerName: vendedorMap.get(id) ?? `#${id}`,
+        totalSales: count,
+      }))
+      .sort((a, b) => b.totalSales - a.totalSales);
+  };
+
+  const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel");
+
+  const rankingVendedoresPap = (() => {
+    const contagem = new Map<string, number>();
+    for (const c of vendasRankingPeriodo) {
+      const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+      if (!id || id === "0" || id === "1") continue;
+      contagem.set(id, (contagem.get(id) ?? 0) + 1);
+    }
+    return Array.from(contagem.entries())
+      .map(([id, total]) => {
+        const v = vendedorIxcMap.get(id);
+        const nome = (v?.nome as string) || (v?.vendedor as string) || `Vendedor #${id}`;
+        return { sellerId: id, sellerName: nome, totalSales: total };
+      })
+      .sort((a, b) => b.totalSales - a.totalSales);
+  })();
+
+  // Ranking por id_vendedor (vendas efetivadas no período)
+  const vendasPorVendedor = new Map<string, number>();
+  for (const venda of vendasEfetivadas) {
+    const id = (venda.id_vendedor || venda.id_vendedor_ativ);
+    if (!id) continue;
+    const k = String(id);
+    vendasPorVendedor.set(k, (vendasPorVendedor.get(k) ?? 0) + 1);
+  }
+  const rankingVendedores = Array.from(vendasPorVendedor.entries())
+    .map(([id, count]) => ({
+      sellerId: id,
+      sellerName: vendedorMap.get(id) ?? `Vendedor #${id}`,
+      totalSales: count,
+    }))
+    .sort((a, b) => b.totalSales - a.totalSales);
+
+  return {
+    totalVendas,
+    instalacoesNoPeriodoCount,
+    vendasNoPeriodoCount,
+    vendasDoDiaCount,
+    instalacoesDoDiaCount,
+    vendasPeriodoNovoCount,
+    instaladasAguardandoCount,
+    totalVendasMesAtual,
+    rankingVendedores,
+    rankingBackofficeVendasPeriodo,
+    rankingVendedoresPap,
+    anoMesReferenciaInstaladas: anoMesAtual,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  const apiToken = Deno.env.get("DEVLEM1_API_TOKEN");
+  if (!apiToken) {
+    return new Response(
+      JSON.stringify({ error: "DEVLEM1_API_TOKEN not configured" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  try {
+    let input: AggregateInput;
+    if (req.method === "GET") {
+      const u = new URL(req.url);
+      input = {
+        startDate: u.searchParams.get("startDate") ?? "",
+        endDate: u.searchParams.get("endDate") ?? "",
+        rankingStartDate: u.searchParams.get("rankingStartDate") ?? "",
+        rankingEndDate: u.searchParams.get("rankingEndDate") ?? "",
+      };
+    } else {
+      input = await req.json();
+    }
+
+    if (!input.startDate || !input.endDate || !input.rankingStartDate || !input.rankingEndDate) {
+      return new Response(
+        JSON.stringify({ error: "startDate, endDate, rankingStartDate, rankingEndDate são obrigatórios (YYYY-MM-DD)" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const cacheKey = `${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}`;
+    const now = Date.now();
+    const cached = cache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return new Response(
+        JSON.stringify({ ...cached.payload as object, cached: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const payload = await aggregate(apiToken, input);
+    cache.set(cacheKey, { payload, expiresAt: now + CACHE_TTL_MS });
+
+    return new Response(
+      JSON.stringify({ ...payload, cached: false }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[comercial-dashboard] error:", message);
+    return new Response(
+      JSON.stringify({ error: message }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+});
