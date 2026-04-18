@@ -176,6 +176,17 @@ const DashboardComercial = () => {
               {/* Quick links */}
               <div className="flex gap-2">
                 <button
+                  onClick={toggleFastMode}
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-all duration-200 ${
+                    fastMode
+                      ? "bg-cyan-500/15 border-cyan-500/50 text-cyan-200"
+                      : "bg-white/5 border-white/15 text-slate-300 hover:bg-white/10"
+                  }`}
+                  title={fastMode ? "Modo rápido ATIVO (cards via cache 2 min)" : "Ativar modo rápido (cards via cache 2 min)"}
+                >
+                  ⚡ {fastMode ? "Rápido ON" : "Rápido OFF"}
+                </button>
+                <button
                   onClick={handleRefresh}
                   disabled={isRefreshing || loading}
                   className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/40 px-3 py-1.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
