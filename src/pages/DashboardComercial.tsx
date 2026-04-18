@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { format, startOfMonth } from "date-fns";
+import { format, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw, ChevronDown } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
