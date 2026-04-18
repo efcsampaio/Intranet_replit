@@ -9,6 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   LabelList,
+  Cell,
 } from "recharts";
 import type { IxcContrato } from "@/hooks/useComercialDashboard";
 
@@ -18,11 +19,20 @@ interface InstalacoesPeriodoModalProps {
   startDate: string;
   endDate: string;
   instalacoes: IxcContrato[];
+  meta?: number;
 }
 
 const fmtBr = (iso: string) => {
   const [y, m, d] = iso.substring(0, 10).split("-");
   return `${d}/${m}/${y}`;
+};
+
+const todayIso = () => {
+  const t = new Date();
+  const yyyy = t.getFullYear();
+  const mm = String(t.getMonth() + 1).padStart(2, "0");
+  const dd = String(t.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 };
 
 const InstalacoesPeriodoModal = ({
@@ -31,9 +41,10 @@ const InstalacoesPeriodoModal = ({
   startDate,
   endDate,
   instalacoes,
+  meta = 0,
 }: InstalacoesPeriodoModalProps) => {
-  const { porDia, mediaDia, totalDias, diasComInst } = useMemo(() => {
-    // Inicializa todos os dias do período com 0
+  const { porDia, mediaDia, totalDias, diasComInst, totalRealizado, totalProjecao, totalGap } = useMemo(() => {
+    // 1) Conta realizado por dia (apenas seg-sáb para média)
     const mapa = new Map<string, number>();
     const start = new Date(`${startDate}T00:00:00`);
     const end = new Date(`${endDate}T00:00:00`);
@@ -41,7 +52,6 @@ const InstalacoesPeriodoModal = ({
       const iso = d.toISOString().substring(0, 10);
       mapa.set(iso, 0);
     }
-
     for (const c of instalacoes) {
       const dataAtiv = String(c.data_ativacao ?? "").substring(0, 10);
       if (!dataAtiv || dataAtiv === "0000-00-00") continue;
@@ -49,25 +59,85 @@ const InstalacoesPeriodoModal = ({
       mapa.set(dataAtiv, (mapa.get(dataAtiv) ?? 0) + 1);
     }
 
-    const lista = Array.from(mapa.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([iso, qtd]) => {
-        const [, m, d] = iso.split("-");
-        return { dia: `${d}/${m}`, qtd, iso };
-      });
+    const hoje = todayIso();
+    const diasOrdenados = Array.from(mapa.entries()).sort(([a], [b]) => a.localeCompare(b));
 
-    const total = lista.reduce((s, x) => s + x.qtd, 0);
-    // Média considera apenas dias com instalações
-    const diasAtivos = lista.filter((x) => x.qtd > 0).length;
+    // 2) Calcula média (apenas dias úteis seg-sáb com instalação)
+    let totalReal = 0;
+    let diasAtivos = 0;
+    for (const [iso, qtd] of diasOrdenados) {
+      if (iso > hoje) continue;
+      totalReal += qtd;
+      const dt = new Date(`${iso}T00:00:00`);
+      if (qtd > 0 && dt.getDay() !== 0) diasAtivos++;
+    }
+    const media = diasAtivos > 0 ? totalReal / diasAtivos : 0;
+
+    // 3) Conta dias úteis (seg-sáb) restantes APÓS hoje (futuros) no período
+    const diasFuturosUteis: string[] = [];
+    for (const [iso] of diasOrdenados) {
+      if (iso <= hoje) continue;
+      const dt = new Date(`${iso}T00:00:00`);
+      if (dt.getDay() === 0) continue;
+      diasFuturosUteis.push(iso);
+    }
+
+    // 4) Distribui projeção por dia útil futuro (média arredondada). Resto vai pro último.
+    const projPorDia = new Map<string, number>();
+    let totalProj = 0;
+    if (media > 0 && diasFuturosUteis.length > 0) {
+      const projecaoTotal = Math.round(media * diasFuturosUteis.length);
+      const base = Math.floor(projecaoTotal / diasFuturosUteis.length);
+      const resto = projecaoTotal - base * diasFuturosUteis.length;
+      diasFuturosUteis.forEach((iso, idx) => {
+        const v = base + (idx < resto ? 1 : 0);
+        projPorDia.set(iso, v);
+        totalProj += v;
+      });
+    }
+
+    // 5) Calcula gap até a meta e distribui nos últimos dias úteis futuros
+    const gapTotal = Math.max(0, meta - (totalReal + totalProj));
+    const gapPorDia = new Map<string, number>();
+    if (gapTotal > 0 && diasFuturosUteis.length > 0) {
+      const base = Math.floor(gapTotal / diasFuturosUteis.length);
+      const resto = gapTotal - base * diasFuturosUteis.length;
+      // Distribui o resto a partir do FIM (últimos dias)
+      diasFuturosUteis.forEach((iso, idx) => {
+        const fromEnd = diasFuturosUteis.length - 1 - idx;
+        const v = base + (fromEnd < resto ? 1 : 0);
+        if (v > 0) gapPorDia.set(iso, v);
+      });
+    }
+
+    // 6) Monta lista final
+    const lista = diasOrdenados.map(([iso, qtd]) => {
+      const [, m, d] = iso.split("-");
+      const isFuturo = iso > hoje;
+      return {
+        dia: `${d}/${m}`,
+        iso,
+        realizado: isFuturo ? 0 : qtd,
+        projecao: projPorDia.get(iso) ?? 0,
+        gap: gapPorDia.get(iso) ?? 0,
+      };
+    });
+
     return {
       porDia: lista,
-      mediaDia: diasAtivos > 0 ? total / diasAtivos : 0,
+      mediaDia: media,
       totalDias: lista.length,
       diasComInst: diasAtivos,
+      totalRealizado: totalReal,
+      totalProjecao: totalProj,
+      totalGap: gapTotal,
     };
-  }, [instalacoes, startDate, endDate]);
+  }, [instalacoes, startDate, endDate, meta]);
 
   if (!isOpen) return null;
+
+  const projecaoFinal = totalRealizado + totalProjecao;
+  const atinge = meta > 0 && projecaoFinal + totalGap >= meta && totalGap === 0;
 
   return (
     <div
@@ -85,8 +155,8 @@ const InstalacoesPeriodoModal = ({
               Instalações no período — Volume diário
             </h3>
             <p className="text-sm text-slate-400 mt-1">
-              De {fmtBr(startDate)} a {fmtBr(endDate)} — {instalacoes.length} instalaç
-              {instalacoes.length !== 1 ? "ões" : "ão"} em {diasComInst} dia{diasComInst !== 1 ? "s" : ""} com instalação ({totalDias} dia{totalDias !== 1 ? "s" : ""} no período)
+              De {fmtBr(startDate)} a {fmtBr(endDate)} — {totalRealizado} instalaç
+              {totalRealizado !== 1 ? "ões" : "ão"} realizada{totalRealizado !== 1 ? "s" : ""} em {diasComInst} dia{diasComInst !== 1 ? "s" : ""} úte{diasComInst !== 1 ? "is" : "l"} ({totalDias} dia{totalDias !== 1 ? "s" : ""} no período)
             </p>
           </div>
           <button
@@ -97,31 +167,73 @@ const InstalacoesPeriodoModal = ({
           </button>
         </div>
 
-        {/* Média destaque */}
-        <div className="rounded-xl bg-gradient-to-br from-teal-500/10 to-cyan-500/10 border border-teal-500/20 p-5 mb-6 flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500/20">
-            <TrendingUp className="h-6 w-6 text-teal-400" />
+        {/* Resumo: média + projeção/gap */}
+        <div className="grid gap-3 md:grid-cols-2 mb-6">
+          <div className="rounded-xl bg-gradient-to-br from-teal-500/10 to-cyan-500/10 border border-teal-500/20 p-5 flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500/20">
+              <TrendingUp className="h-6 w-6 text-teal-400" />
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                Média / dia útil (seg-sáb)
+              </p>
+              <p className="text-3xl font-bold text-teal-300">
+                {mediaDia.toFixed(1).replace(".", ",")}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Média de instalações por dia
-            </p>
-            <p className="text-3xl font-bold text-teal-300">
-              {mediaDia.toFixed(1).replace(".", ",")}
-            </p>
-          </div>
+          {meta > 0 && (
+            <div className="rounded-xl bg-slate-800/50 border border-white/5 p-5">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
+                Meta do período: <span className="text-slate-200 font-semibold">{meta}</span>
+              </p>
+              <div className="flex items-center gap-3 flex-wrap text-[12px]">
+                <span className="text-slate-400">
+                  Realizado: <span className="font-semibold text-teal-300">{totalRealizado}</span>
+                </span>
+                <span className="text-slate-600">·</span>
+                <span className="text-slate-400">
+                  Projetado: <span className="font-semibold text-amber-300">+{totalProjecao}</span>
+                </span>
+                <span className="text-slate-600">·</span>
+                <span className="text-slate-400">
+                  Gap: <span className={`font-semibold ${atinge ? "text-emerald-300" : "text-rose-300"}`}>
+                    {atinge ? "✓ atinge" : `+${totalGap}`}
+                  </span>
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-2">
+                Projeção mantém o ritmo atual. Gap = quanto a mais por dia precisa para bater a meta.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Gráfico */}
         <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <BarChart3 className="h-4 w-4 text-cyan-400" />
-            <h4 className="text-sm font-semibold text-slate-200">
-              Volume de instalações dia a dia
-            </h4>
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-cyan-400" />
+              <h4 className="text-sm font-semibold text-slate-200">
+                Volume dia a dia (com projeção e gap nos dias futuros)
+              </h4>
+            </div>
+            <div className="flex items-center gap-3 text-[10px] text-slate-400">
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-sm bg-teal-500" /> Realizado
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-sm bg-amber-500" /> Projeção
+              </span>
+              {totalGap > 0 && (
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-sm bg-rose-500" /> Gap p/ meta
+                </span>
+              )}
+            </div>
           </div>
           {porDia.length > 0 ? (
-            <ResponsiveContainer width="100%" height={Math.max(280, Math.min(420, porDia.length * 28))}>
+            <ResponsiveContainer width="100%" height={Math.max(320, Math.min(460, porDia.length * 30))}>
               <BarChart data={porDia} margin={{ top: 16, right: 20, left: 0, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                 <XAxis
@@ -139,16 +251,39 @@ const InstalacoesPeriodoModal = ({
                     color: "#e2e8f0",
                   }}
                   labelFormatter={(label) => `Dia ${label}`}
-                  formatter={(v: number) => [`${v} instalação${v !== 1 ? "ões" : ""}`, "Volume"]}
+                  formatter={(v: number, n: string) => {
+                    const labels: Record<string, string> = {
+                      realizado: "Realizado",
+                      projecao: "Projeção",
+                      gap: "Gap p/ meta",
+                    };
+                    return [`${v}`, labels[n] ?? n];
+                  }}
                 />
-                <Bar dataKey="qtd" fill="#14b8a6" radius={[6, 6, 0, 0]}>
+                <Bar dataKey="realizado" stackId="a" fill="#14b8a6" radius={[0, 0, 0, 0]}>
                   <LabelList
-                    dataKey="qtd"
+                    dataKey="realizado"
                     position="top"
-                    fill="#e2e8f0"
+                    fill="#5eead4"
                     fontSize={10}
                     fontWeight={600}
-                    formatter={(v: number) => (v > 0 ? v : "")}
+                    formatter={(v: number, _n: unknown, entry: { payload?: { projecao: number; gap: number } }) => {
+                      const p = entry?.payload;
+                      // Só mostra label em cima do realizado se NÃO houver projeção/gap (senão fica empilhado)
+                      if (p && (p.projecao > 0 || p.gap > 0)) return "";
+                      return v > 0 ? v : "";
+                    }}
+                  />
+                </Bar>
+                <Bar dataKey="projecao" stackId="a" fill="#f59e0b" />
+                <Bar dataKey="gap" stackId="a" fill="#f43f5e" radius={[6, 6, 0, 0]}>
+                  <LabelList
+                    dataKey="gap"
+                    position="top"
+                    fill="#fda4af"
+                    fontSize={10}
+                    fontWeight={600}
+                    formatter={(v: number) => (v > 0 ? `+${v}` : "")}
                   />
                 </Bar>
               </BarChart>
