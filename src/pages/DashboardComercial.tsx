@@ -272,7 +272,6 @@ const DashboardComercial = () => {
                         },
                       ],
                       charts: (() => {
-                        const lista = data?.instaladasAguardandoLista ?? [];
                         const instalacoesLista = (data?.vendasEfetivadas ?? []) as IxcContrato[];
 
                         // === Gráfico diário de instalações no período ===
@@ -301,11 +300,12 @@ const DashboardComercial = () => {
 
                         const chartsArr: Array<{
                           title: string;
-                          data: { label: string; value: number }[];
+                          data: { label: string; value: number; segments?: Array<{ value: number; color: [number, number, number] }> }[];
                           color?: [number, number, number];
                           pageBreakBefore?: boolean;
                           orientation?: "horizontal" | "vertical";
                           subtitle?: string;
+                          legend?: Array<{ label: string; color: [number, number, number] }>;
                         }> = [];
 
                         if (diasArr.length > 0 && totalInstChart > 0) {
@@ -319,30 +319,108 @@ const DashboardComercial = () => {
                           });
                         }
 
-                        if (lista.length > 0) {
-                          const buildTop = (key: "plano" | "condominio", fallback: string) => {
-                            const m = new Map<string, number>();
-                            for (const item of lista) {
-                              const v = String((item as Record<string, unknown>)[key] ?? fallback);
-                              m.set(v, (m.get(v) ?? 0) + 1);
-                            }
-                            return Array.from(m.entries())
-                              .map(([label, value]) => ({ label, value }))
-                              .sort((a, b) => b.value - a.value)
-                              .slice(0, 8);
-                          };
+                        // === Gráfico diário de Vendas no período (mês atual completo) — realizado / projeção / gap ===
+                        const vendasLista = (data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>;
+                        const _now = new Date();
+                        const _y = _now.getFullYear();
+                        const _m = _now.getMonth();
+                        const _pad = (n: number) => String(n).padStart(2, "0");
+                        const vStart = `${_y}-${_pad(_m + 1)}-01`;
+                        const _lastDate = new Date(_y, _m + 1, 0).getDate();
+                        const vEnd = `${_y}-${_pad(_m + 1)}-${_pad(_lastDate)}`;
+                        const hojeStr = `${_y}-${_pad(_m + 1)}-${_pad(_now.getDate())}`;
 
-                          chartsArr.push({
-                            title: "Instaladas + Aguardando — Clientes por plano",
-                            data: buildTop("plano", "Sem plano"),
-                            color: [6, 182, 212],
-                            // só força pág 2 se o gráfico diário NÃO tiver sido adicionado
-                            pageBreakBefore: chartsArr.length === 0,
+                        const mapaV = new Map<string, number>();
+                        const vS = new Date(`${vStart}T00:00:00`);
+                        const vE = new Date(`${vEnd}T00:00:00`);
+                        for (let dt = new Date(vS); dt <= vE; dt.setDate(dt.getDate() + 1)) {
+                          mapaV.set(dt.toISOString().substring(0, 10), 0);
+                        }
+                        for (const a of vendasLista) {
+                          const raw = (a.data_abertura ?? a.criado_em ?? a.data_criacao ?? a.data_cadastro ?? "") as string;
+                          const d = String(raw).substring(0, 10);
+                          if (!d || d === "0000-00-00") continue;
+                          if (d < vStart || d > vEnd) continue;
+                          mapaV.set(d, (mapaV.get(d) ?? 0) + 1);
+                        }
+                        const diasV = Array.from(mapaV.entries()).sort(([a], [b]) => a.localeCompare(b));
+                        let totalRealV = 0;
+                        let diasAtivosV = 0;
+                        for (const [iso, qtd] of diasV) {
+                          if (iso > hojeStr) continue;
+                          totalRealV += qtd;
+                          const dt = new Date(`${iso}T00:00:00`);
+                          if (qtd > 0 && dt.getDay() !== 0) diasAtivosV++;
+                        }
+                        const mediaV = diasAtivosV > 0 ? totalRealV / diasAtivosV : 0;
+                        const diasFuturosUteisV: string[] = [];
+                        for (const [iso] of diasV) {
+                          if (iso <= hojeStr) continue;
+                          const dt = new Date(`${iso}T00:00:00`);
+                          if (dt.getDay() === 0) continue;
+                          diasFuturosUteisV.push(iso);
+                        }
+                        const projPorDiaV = new Map<string, number>();
+                        let totalProjV = 0;
+                        if (mediaV > 0 && diasFuturosUteisV.length > 0) {
+                          const projTot = Math.round(mediaV * diasFuturosUteisV.length);
+                          const base = Math.floor(projTot / diasFuturosUteisV.length);
+                          const resto = projTot - base * diasFuturosUteisV.length;
+                          diasFuturosUteisV.forEach((iso, idx) => {
+                            const v = base + (idx < resto ? 1 : 0);
+                            projPorDiaV.set(iso, v);
+                            totalProjV += v;
                           });
+                        }
+                        const metaMes = data?.metaMes ?? 0;
+                        const jaContratado = instaladasAguardandoCountUi;
+                        const vendasRestantesMeta = Math.max(0, metaMes - jaContratado);
+                        const gapTotalV = Math.max(0, vendasRestantesMeta - totalProjV);
+                        const gapPorDiaV = new Map<string, number>();
+                        if (gapTotalV > 0 && diasFuturosUteisV.length > 0) {
+                          const base = Math.floor(gapTotalV / diasFuturosUteisV.length);
+                          const resto = gapTotalV - base * diasFuturosUteisV.length;
+                          diasFuturosUteisV.forEach((iso, idx) => {
+                            const fromEnd = diasFuturosUteisV.length - 1 - idx;
+                            const v = base + (fromEnd < resto ? 1 : 0);
+                            if (v > 0) gapPorDiaV.set(iso, v);
+                          });
+                        }
+
+                        const dataV = diasV.map(([iso, qtd]) => {
+                          const [, mm, dd] = iso.split("-");
+                          const isFuturo = iso > hojeStr;
+                          const real = isFuturo ? 0 : qtd;
+                          const proj = projPorDiaV.get(iso) ?? 0;
+                          const gap = gapPorDiaV.get(iso) ?? 0;
+                          return {
+                            label: `${dd}/${mm}`,
+                            value: real + proj + gap,
+                            segments: [
+                              { value: real, color: [16, 185, 129] as [number, number, number] },
+                              { value: proj, color: [245, 158, 11] as [number, number, number] },
+                              { value: gap, color: [244, 63, 94] as [number, number, number] },
+                            ],
+                          };
+                        });
+
+                        if (dataV.some((d) => d.value > 0)) {
+                          const subtitle =
+                            `Realizado ${totalRealV} · Projetado +${totalProjV} · ` +
+                            (gapTotalV === 0
+                              ? `Atinge meta (${jaContratado}/${metaMes} já contratado)`
+                              : `Gap +${gapTotalV} (Inst+Aguard ${jaContratado}/${metaMes})`);
                           chartsArr.push({
-                            title: "Instaladas + Aguardando — Clientes por condomínio",
-                            data: buildTop("condominio", "Não informado"),
-                            color: [245, 158, 11],
+                            title: "Vendas no período — Volume diário",
+                            subtitle,
+                            data: dataV,
+                            orientation: "vertical",
+                            pageBreakBefore: true,
+                            legend: [
+                              { label: "Realizado", color: [16, 185, 129] },
+                              { label: "Projeção", color: [245, 158, 11] },
+                              { label: "Gap p/ meta", color: [244, 63, 94] },
+                            ],
                           });
                         }
 
