@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Users, Save, Search, Link as LinkIcon } from "lucide-react";
+import { Users, Save, Search, Link as LinkIcon, UserPlus } from "lucide-react";
+import AddUserModal from "@/components/Usuarios/AddUserModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfiles, useUpdateProfile } from "@/hooks/useProfiles";
 import type { UserRole } from "@/contexts/AuthContext";
@@ -32,6 +33,7 @@ const GerenciamentoUsuarios = () => {
   const [editMap, setEditMap] = useState<Record<string, EditState>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   if (user?.role !== "admin") {
     return (
@@ -121,8 +123,17 @@ const GerenciamentoUsuarios = () => {
                 </p>
               </div>
             </div>
+            <button
+              onClick={() => setAddOpen(true)}
+              className={pillButtonClass + " flex items-center gap-1.5"}
+            >
+              <UserPlus className="h-3 w-3" />
+              Adicionar usuário
+            </button>
           </div>
         </header>
+
+        <AddUserModal open={addOpen} onClose={() => setAddOpen(false)} />
 
         {/* Busca */}
         <div className="relative mb-4 max-w-sm">
