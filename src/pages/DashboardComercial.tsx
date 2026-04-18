@@ -767,12 +767,20 @@ const DashboardComercial = () => {
                         const m = new Map<string, number>();
                         let semCond = 0;
                         for (const item of lista) {
-                          const real = String((item as Record<string, unknown>).condominio_real ?? "").trim();
-                          if (!real) {
+                          const rec = item as Record<string, unknown>;
+                          // Preferir condominio_real (só preenchido quando há id_condominio real).
+                          // Fallback: usar `condominio` se existir e não for "Não informado".
+                          const real = String(rec.condominio_real ?? "").trim();
+                          const fallback = String(rec.condominio ?? "").trim();
+                          const nome = real
+                            || (fallback && !/^n[ãa]o\s*informado$/i.test(fallback) && fallback !== "0"
+                              ? fallback
+                              : "");
+                          if (!nome) {
                             semCond++;
                             continue;
                           }
-                          m.set(real, (m.get(real) ?? 0) + 1);
+                          m.set(nome, (m.get(nome) ?? 0) + 1);
                         }
                         return {
                           lista: Array.from(m.entries())
