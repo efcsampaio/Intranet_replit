@@ -131,9 +131,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         sortorder: "desc",
       });
 
-      console.log("[Comercial] total bruto recebido do IXC:", resultado.total, "| registros:", resultado.registros.length);
-      console.log("[Comercial] primeiro contrato:", JSON.stringify(resultado.registros[0]));
-
       return resultado.registros;
     },
   });
