@@ -43,6 +43,9 @@ export interface HighlightCard {
 export interface ChartDataItem {
   label: string;
   value: number;
+  /** Quando informado, renderiza barra empilhada (apenas orientation="vertical").
+   *  A soma dos segments deve corresponder ao valor representado no eixo. */
+  segments?: Array<{ value: number; color: [number, number, number] }>;
 }
 
 export interface ChartBlock {
@@ -58,6 +61,8 @@ export interface ChartBlock {
   maxItems?: number;
   /** Linha de subtítulo opcional (ex: "Média: 2,3/dia") */
   subtitle?: string;
+  /** Itens da legenda exibidos abaixo do título (apenas vertical) */
+  legend?: Array<{ label: string; color: [number, number, number] }>;
 }
 
 interface BuildKpiPdfParams {
