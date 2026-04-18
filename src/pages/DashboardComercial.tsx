@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
-import { useComercialDashboard } from "@/hooks/useComercialDashboard";
+import { useComercialDashboard, type IxcContrato } from "@/hooks/useComercialDashboard";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { MetricSkeleton } from "@/components/Skeletons";
