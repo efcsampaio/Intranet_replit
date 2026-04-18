@@ -144,11 +144,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         sortorder: "desc",
       });
 
-      console.log("[Comercial] preContratos brutos recebidos:", resultado.registros.length);
-      if (resultado.registros[0]) {
-        console.log("[Comercial] preContrato exemplo:", JSON.stringify(resultado.registros[0]));
-      }
-
       return resultado.registros;
     },
     staleTime: 2 * 60 * 1000,
