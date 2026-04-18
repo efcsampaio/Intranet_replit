@@ -12,6 +12,7 @@ import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { MetricSkeleton } from "@/components/Skeletons";
 import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPeriodoDetalhesModal";
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
+import InstalacoesPeriodoModal from "@/components/ComercialDashboard/InstalacoesPeriodoModal";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
@@ -80,6 +81,7 @@ const DashboardComercial = () => {
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
   const [showInstAgCharts, setShowInstAgCharts] = useState(false);
+  const [isInstalacoesPeriodoOpen, setIsInstalacoesPeriodoOpen] = useState(false);
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -644,20 +646,48 @@ const DashboardComercial = () => {
                   </div>
 
                   {/* Instalações no período */}
-                  <div className={cardClass + " animate-fade-in"} style={{ animationDelay: "0.5s" }}>
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
-                        Instalações no período
-                      </span>
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
-                        <CheckCircle className="h-4 w-4 text-teal-400" />
-                      </div>
-                    </div>
-                    <p className="text-3xl font-semibold leading-tight">{data?.instalacoesNoPeriodoCount ?? 0}</p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Contratos ativados de {startDate} a {endDate}
-                    </p>
-                  </div>
+                  {(() => {
+                    const fmtBr = (iso: string) => {
+                      const [y, m, d] = iso.substring(0, 10).split("-");
+                      return `${d}/${m}/${y}`;
+                    };
+                    // Média = total / nº de dias do período (inclusive)
+                    const diffDias = (() => {
+                      const s = new Date(`${startDate}T00:00:00`);
+                      const e = new Date(`${endDate}T00:00:00`);
+                      const ms = e.getTime() - s.getTime();
+                      return Math.max(1, Math.round(ms / 86400000) + 1);
+                    })();
+                    const totalInst = data?.instalacoesNoPeriodoCount ?? 0;
+                    const mediaDia = totalInst / diffDias;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setIsInstalacoesPeriodoOpen(true)}
+                        className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                        style={{ animationDelay: "0.5s" }}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <div>
+                            <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                              Instalações no período
+                            </span>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Contratos ativados de {fmtBr(startDate)} a {fmtBr(endDate)}
+                            </p>
+                          </div>
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
+                            <CheckCircle className="h-4 w-4 text-teal-400" />
+                          </div>
+                        </div>
+                        <p className="text-3xl font-semibold leading-tight">{totalInst}</p>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Média de <span className="font-medium text-teal-300">{mediaDia.toFixed(1).replace(".", ",")}</span> instalações/dia
+                        </p>
+                        <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver gráfico diário</p>
+                      </button>
+                    );
+                  })()}
                 </>
               )}
             </div>
