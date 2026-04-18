@@ -14,7 +14,6 @@ Deno.serve(async (req) => {
   const tokenPreview = apiToken
     ? `${apiToken.substring(0, 6)}...${apiToken.substring(apiToken.length - 4)}`
     : "NÃO CONFIGURADO";
-  console.log(`[DEVLEM1 Proxy] Token: ${tokenPreview}`);
 
   if (!apiToken) {
     return new Response(
@@ -49,14 +48,8 @@ Deno.serve(async (req) => {
         params.append(key, strValue);
       }
       fetchBody = params.toString();
-      console.log(`[DEVLEM1 Proxy] Body serializado: ${fetchBody.substring(0, 500)}`);
     }
 
-    console.log(`[DEVLEM1 Proxy] ${method} ${url}`);
-    console.log(`[DEVLEM1 Proxy] Params enviados ao IXC: ${fetchBody}`);
-    console.log(`[DEVLEM1 Proxy] Auth header: ${authHeader.substring(0, 20)}...`);
-    console.log(`[DEVLEM1 Proxy] URL final: ${url}`);
-    console.log(`[DEVLEM1 Proxy] Content-Type: ${contentType}`);
 
     const response = await fetch(url, {
       method,
@@ -69,11 +62,9 @@ Deno.serve(async (req) => {
     });
 
     const data = await response.text();
-    console.log(`[DEVLEM1 Proxy] Status: ${response.status}`);
     if (response.status !== 200) {
       console.error(`[DEVLEM1 Proxy] Resposta de erro COMPLETA: ${data.substring(0, 1000)}`);
     } else {
-      console.log(`[DEVLEM1 Proxy] Resposta OK (200 chars): ${data.substring(0, 200)}`);
     }
 
     // Se falhou, tentar GET simples para diagnóstico
@@ -84,8 +75,6 @@ Deno.serve(async (req) => {
         headers: { Authorization: authHeader },
       });
       const testData = await testGet.text();
-      console.log(`[DEVLEM1 Proxy] GET simples status: ${testGet.status}`);
-      console.log(`[DEVLEM1 Proxy] GET simples resposta: ${testData.substring(0, 300)}`);
     }
 
     return new Response(data, {
