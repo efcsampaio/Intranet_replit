@@ -407,10 +407,10 @@ export async function buildKpiPdf({
 
       if (orientation === "vertical") {
         // ===== Vertical bars (séries temporais) =====
-        const chartH = 200;
-        const titleH = chart.subtitle ? 32 : 22;
-        const axisH = 24;
-        const blockH = titleH + chartH + axisH + 14;
+        const chartH = 140;
+        const titleH = chart.subtitle ? 28 : 18;
+        const axisH = 20;
+        const blockH = titleH + chartH + axisH + 10;
 
         ensureSpace(blockH + 10);
 
@@ -488,37 +488,42 @@ export async function buildKpiPdf({
         y = chartBottom + axisH + 8;
       } else {
         // ===== Horizontal bars (default) =====
-        const rowHeight = 18;
-        const titleH = 22;
-        const blockH = titleH + filtered.length * rowHeight + 10;
+        const rowHeight = 14;
+        const titleH = 18;
+        const maxRows = filtered.length;
+        const blockH = titleH + maxRows * rowHeight + 8;
 
-        ensureSpace(blockH + 10);
+        // Só chama ensureSpace se o gráfico NÃO veio logo após um pageBreakBefore;
+        // assim, gráficos consecutivos compartilham a mesma página.
+        if (!chart.pageBreakBefore) {
+          ensureSpace(blockH + 6);
+        }
 
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(11);
+        doc.setFontSize(10.5);
         doc.setTextColor(31, 41, 55);
         doc.text(chart.title, marginX, y);
-        y += titleH - 8;
+        y += titleH - 6;
 
         const labelColW = 180;
-        const valueColW = 40;
+        const valueColW = 36;
         const chartX = marginX + labelColW;
         const chartW = pageWidth - marginX - chartX - valueColW - 6;
         const maxValue = Math.max(...filtered.map((d) => d.value), 1);
 
         filtered.forEach((d) => {
-          const barH = 10;
+          const barH = 8;
           const rowY = y + (rowHeight - barH) / 2;
 
           doc.setFont("helvetica", "normal");
-          doc.setFontSize(9);
+          doc.setFontSize(8.5);
           doc.setTextColor(75, 85, 99);
           let label = d.label;
           while (doc.getTextWidth(label) > labelColW - 8 && label.length > 3) {
             label = label.slice(0, -1);
           }
           if (label !== d.label) label = label.slice(0, -1) + "…";
-          doc.text(label, marginX, rowY + barH - 2);
+          doc.text(label, marginX, rowY + barH - 1);
 
           doc.setFillColor(243, 244, 246);
           doc.roundedRect(chartX, rowY, chartW, barH, 2, 2, "F");
@@ -530,14 +535,14 @@ export async function buildKpiPdf({
           }
 
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(9);
+          doc.setFontSize(8.5);
           doc.setTextColor(31, 41, 55);
-          doc.text(String(d.value), chartX + chartW + 6, rowY + barH - 2);
+          doc.text(String(d.value), chartX + chartW + 6, rowY + barH - 1);
 
           y += rowHeight;
         });
 
-        y += 14;
+        y += 10;
       }
     }
   }

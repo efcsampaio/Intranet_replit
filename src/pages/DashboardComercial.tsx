@@ -329,7 +329,8 @@ const DashboardComercial = () => {
                             title: "Instaladas + Aguardando — Clientes por plano",
                             data: buildTop("plano", "Sem plano"),
                             color: [6, 182, 212],
-                            pageBreakBefore: true,
+                            // só força pág 2 se o gráfico diário NÃO tiver sido adicionado
+                            pageBreakBefore: chartsArr.length === 0,
                           });
                           chartsArr.push({
                             title: "Instaladas + Aguardando — Clientes por condomínio",
