@@ -702,7 +702,7 @@ const DashboardComercial = () => {
                       const [y, m, d] = iso.substring(0, 10).split("-");
                       return `${d}/${m}/${y}`;
                     };
-                    // Média considera apenas dias que tiveram instalações registradas
+                    // Média considera apenas dias úteis (seg-sáb) que tiveram instalações registradas
                     const totalInst = data?.instalacoesNoPeriodoCount ?? 0;
                     const diasComInst = (() => {
                       const lista = (data?.vendasEfetivadas ?? []) as IxcContrato[];
@@ -711,11 +711,30 @@ const DashboardComercial = () => {
                         const d = String(c.data_ativacao ?? "").substring(0, 10);
                         if (!d || d === "0000-00-00") continue;
                         if (d < startDate || d > endDate) continue;
+                        // Exclui domingos (getDay() === 0)
+                        const dt = new Date(`${d}T00:00:00`);
+                        if (dt.getDay() === 0) continue;
                         set.add(d);
                       }
                       return set.size;
                     })();
                     const mediaDia = diasComInst > 0 ? totalInst / diasComInst : 0;
+                    // Projeção: instalações já feitas + (média × dias úteis restantes seg-sáb até endDate)
+                    const projecao = (() => {
+                      if (mediaDia <= 0) return totalInst;
+                      const hojeStr = format(today, "yyyy-MM-dd");
+                      // Conta dias úteis (seg-sáb) restantes APÓS hoje, até endDate
+                      const fim = new Date(`${endDate}T00:00:00`);
+                      const cursor = new Date(`${hojeStr}T00:00:00`);
+                      cursor.setDate(cursor.getDate() + 1);
+                      let diasUteisRestantes = 0;
+                      while (cursor <= fim) {
+                        if (cursor.getDay() !== 0) diasUteisRestantes++;
+                        cursor.setDate(cursor.getDate() + 1);
+                      }
+                      return Math.round(totalInst + mediaDia * diasUteisRestantes);
+                    })();
+                    const mostrarProjecao = endDate > format(today, "yyyy-MM-dd") && mediaDia > 0;
                     return (
                       <button
                         type="button"
