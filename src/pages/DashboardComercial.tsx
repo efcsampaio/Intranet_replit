@@ -767,15 +767,12 @@ const DashboardComercial = () => {
                         const m = new Map<string, number>();
                         let semCond = 0;
                         for (const item of lista) {
-                          const raw = String((item as Record<string, unknown>).condominio ?? "").trim();
-                          const idCond = String((item as Record<string, unknown>).id_condominio ?? "").trim();
-                          const semCondominio =
-                            !raw || raw === "0" || idCond === "0" || /^n[ãa]o\s*informado$/i.test(raw);
-                          if (semCondominio) {
+                          const real = String((item as Record<string, unknown>).condominio_real ?? "").trim();
+                          if (!real) {
                             semCond++;
                             continue;
                           }
-                          m.set(raw, (m.get(raw) ?? 0) + 1);
+                          m.set(real, (m.get(real) ?? 0) + 1);
                         }
                         return {
                           lista: Array.from(m.entries())
