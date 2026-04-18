@@ -29,19 +29,6 @@ const DashboardComercial = () => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Modo rápido: usa edge function agregada (cache 2 min). Persiste em localStorage.
-  const [fastMode, setFastMode] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("comercial_fast") === "1";
-  });
-  const toggleFastMode = () => {
-    setFastMode((prev) => {
-      const next = !prev;
-      try { localStorage.setItem("comercial_fast", next ? "1" : "0"); } catch { /* noop */ }
-      return next;
-    });
-  };
-
   const today = new Date();
   const [startDate, setStartDate] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(format(today, "yyyy-MM-dd"));
@@ -68,9 +55,11 @@ const DashboardComercial = () => {
     },
     legacyResult.data as Record<string, unknown> | undefined,
   );
-  const data = (fastMode ? (fastResult.data as typeof legacyResult.data) : legacyResult.data);
-  const loading = fastMode ? fastResult.loading : legacyResult.loading;
-  const error = fastMode ? fastResult.error : legacyResult.error;
+  // Modo rápido sempre ativo: cards/rankings via edge function (cache 2 min);
+  // listas detalhadas dos modais continuam vindo do hook legado.
+  const data = (fastResult.data ?? legacyResult.data) as typeof legacyResult.data;
+  const loading = fastResult.loading && !legacyResult.data;
+  const error = fastResult.error ?? legacyResult.error;
 
   const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
   const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
@@ -175,17 +164,6 @@ const DashboardComercial = () => {
 
               {/* Quick links */}
               <div className="flex gap-2">
-                <button
-                  onClick={toggleFastMode}
-                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-all duration-200 ${
-                    fastMode
-                      ? "bg-cyan-500/15 border-cyan-500/50 text-cyan-200"
-                      : "bg-white/5 border-white/15 text-slate-300 hover:bg-white/10"
-                  }`}
-                  title={fastMode ? "Modo rápido ATIVO (cards via cache 2 min)" : "Ativar modo rápido (cards via cache 2 min)"}
-                >
-                  ⚡ {fastMode ? "Rápido ON" : "Rápido OFF"}
-                </button>
                 <button
                   onClick={handleRefresh}
                   disabled={isRefreshing || loading}
