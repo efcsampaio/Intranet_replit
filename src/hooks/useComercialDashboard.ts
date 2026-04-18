@@ -168,7 +168,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     queryFn: async () => {
       try {
         const { registros } = await devlem1.vendedores({ rp: 1000 });
-        console.log("[Comercial] Vendedores IXC recebidos:", registros?.length, "| amostra:", JSON.stringify(registros?.[0]));
         return registros ?? [];
       } catch (err) {
         console.error("[Comercial] Erro ao buscar vendedores:", err);
