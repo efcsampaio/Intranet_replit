@@ -49,8 +49,7 @@ const DashboardComercial = () => {
   const [rankingStartDate, setRankingStartDate] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
   const [rankingEndDate, setRankingEndDate] = useState(format(today, "yyyy-MM-dd"));
 
-  const useDashboardHook = fastMode ? useComercialDashboardFast : useComercialDashboard;
-  const { data, loading, error } = useDashboardHook({
+  const legacyResult = useComercialDashboard({
     startDate,
     endDate,
     rankingStartDate,
@@ -58,6 +57,15 @@ const DashboardComercial = () => {
     currentUserId,
     role,
   });
+  const fastResult = useComercialDashboardFast({
+    startDate,
+    endDate,
+    rankingStartDate,
+    rankingEndDate,
+    currentUserId,
+    role,
+  });
+  const { data, loading, error } = fastMode ? fastResult : legacyResult;
 
   const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
   const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
