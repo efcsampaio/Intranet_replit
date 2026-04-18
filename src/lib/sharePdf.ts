@@ -414,8 +414,9 @@ export async function buildKpiPdf({
         // ===== Vertical bars (séries temporais) =====
         const chartH = 140;
         const titleH = chart.subtitle ? 28 : 18;
+        const legendH = chart.legend && chart.legend.length > 0 ? 12 : 0;
         const axisH = 20;
-        const blockH = titleH + chartH + axisH + 10;
+        const blockH = titleH + legendH + chartH + axisH + 10;
 
         ensureSpace(blockH + 10);
 
