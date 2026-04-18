@@ -52,6 +52,12 @@ export interface ChartBlock {
   color?: [number, number, number];
   /** Força quebra de página antes deste gráfico */
   pageBreakBefore?: boolean;
+  /** "horizontal" (default) ou "vertical" (barras verticais p/ séries temporais) */
+  orientation?: "horizontal" | "vertical";
+  /** Limite máximo de itens exibidos. Default: 8 (horizontal) / 31 (vertical) */
+  maxItems?: number;
+  /** Linha de subtítulo opcional (ex: "Média: 2,3/dia") */
+  subtitle?: string;
 }
 
 interface BuildKpiPdfParams {
