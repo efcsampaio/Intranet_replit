@@ -814,8 +814,9 @@ const DashboardComercial = () => {
                         <div className="mt-5 grid gap-4 md:grid-cols-2 animate-fade-in">
                           {/* Por plano */}
                           <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
-                             <h4 className="text-xs font-semibold text-slate-200 mb-2">
-                              Clientes por plano <span className="text-slate-500 font-normal">(Top 8)</span>
+                             <h4 className="text-xs font-semibold text-slate-200 mb-2 flex items-center justify-between gap-2">
+                              <span>Clientes por plano <span className="text-slate-500 font-normal">(Top 8)</span></span>
+                              <span className="text-[10px] font-normal text-slate-400">{top8Plano} de {totalPlano}</span>
                             </h4>
                             {porPlano.length > 0 ? (
                               <ResponsiveContainer width="100%" height={220}>
