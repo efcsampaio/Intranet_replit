@@ -86,7 +86,7 @@ const InstalacoesPeriodoModal = ({
             </h3>
             <p className="text-sm text-slate-400 mt-1">
               De {fmtBr(startDate)} a {fmtBr(endDate)} — {instalacoes.length} instalaç
-              {instalacoes.length !== 1 ? "ões" : "ão"} em {totalDias} dia{totalDias !== 1 ? "s" : ""}
+              {instalacoes.length !== 1 ? "ões" : "ão"} em {diasComInst} dia{diasComInst !== 1 ? "s" : ""} com instalação ({totalDias} dia{totalDias !== 1 ? "s" : ""} no período)
             </p>
           </div>
           <button
