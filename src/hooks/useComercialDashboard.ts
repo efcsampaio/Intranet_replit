@@ -870,6 +870,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dataAtivacao,
           plano,
           condominio,
+          condominio_real: condominioReal,
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
