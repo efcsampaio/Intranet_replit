@@ -231,29 +231,25 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           if (pagina === 1) {
             totalApi = parseInt(String(data?.total ?? (data as { qnt_total?: string | number })?.qnt_total ?? registros.length), 10);
             if (!Number.isFinite(totalApi) || totalApi <= 0) totalApi = registros.length;
-            console.log("[su_ticket] total informado pela API:", data?.total ?? (data as { qnt_total?: string | number })?.qnt_total);
-            console.log("[su_ticket] registros recebidos:", registros.length);
-            if (registros[0]) {
-              console.log("[su_ticket] Campos:", Object.keys(registros[0]));
-              console.log("[su_ticket] Primeiro registro:", JSON.stringify(registros[0], null, 2));
-            }
-            console.log("[su_ticket] Total real na API:", totalApi);
           }
 
           if (registros.length === 0) break;
 
-          todosList.push(...registros);
-          console.log(`[su_ticket] Página ${pagina}: +${registros.length} → total acumulado: ${todosList.length}`);
-
+          // Como vem ordenado por id desc (≈ data desc), guardamos só o que está dentro do período.
           const datasPagina = registros
             .map((item) => String((item as Record<string, unknown>).criado_em ?? (item as Record<string, unknown>).data_abertura ?? (item as Record<string, unknown>).data_criacao ?? (item as Record<string, unknown>).data_cadastro ?? "").substring(0, 10))
             .filter((d) => d && d !== "0000-00-00")
             .sort();
 
-          const menorDataPagina = datasPagina[0];
+          const dentroDoPeriodo = registros.filter((item) => {
+            const d = String((item as Record<string, unknown>).criado_em ?? (item as Record<string, unknown>).data_abertura ?? (item as Record<string, unknown>).data_criacao ?? (item as Record<string, unknown>).data_cadastro ?? "").substring(0, 10);
+            return d && d !== "0000-00-00" && d >= startDate;
+          });
+          todosList.push(...dentroDoPeriodo);
+
           const maiorDataPagina = datasPagina[datasPagina.length - 1];
-          if (menorDataPagina && maiorDataPagina && maiorDataPagina < startDate) {
-            console.log(`[su_ticket] Parando na página ${pagina} porque os registros já estão anteriores ao período (${menorDataPagina} → ${maiorDataPagina}).`);
+          if (maiorDataPagina && maiorDataPagina < startDate) {
+            console.log(`[su_ticket] parando na página ${pagina} (período já anterior a ${startDate}).`);
             break;
           }
 
@@ -261,16 +257,15 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           pagina += 1;
         }
 
-        console.log("[su_ticket] Total final recebido:", todosList.length);
+        console.log("[su_ticket] tickets do período:", todosList.length);
         return todosList;
       } catch (err) {
         console.error("[su_ticket] Erro:", err);
         return [];
       }
     },
-    staleTime: 30 * 1000,
-    refetchInterval: 60 * 1000,
-    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const assuntosQuery = useQuery({
@@ -303,9 +298,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
             .filter((x) => x !== "")
         );
 
-        console.log("[su_ticket_assunto] Total:", lista.length);
-        console.log("[su_ticket_assunto] Assuntos instalação:", assuntosInstalacao);
-        console.log("[su_ticket_assunto] IDs instalação:", [...idsInstalacao]);
+        console.log("[su_ticket_assunto] total:", lista.length, "| ids instalação:", idsInstalacao.size);
 
         return idsInstalacao;
       } catch (err) {
@@ -336,13 +329,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           const registros = (resp?.registros ?? []) as Array<Record<string, unknown>>;
           total = Number(resp?.total ?? 0) || registros.length;
           acumulado.push(...registros);
-          console.log(`[Comercial Clientes] página ${pagina}: +${registros.length} (acumulado ${acumulado.length}/${total})`);
           if (registros.length < PAGE_SIZE) break;
           pagina += 1;
         }
 
-        console.log("[Comercial Clientes] TOTAL carregado:", acumulado.length);
-        if (acumulado[0]) console.log("[Comercial Clientes] exemplo keys:", Object.keys(acumulado[0]));
+        console.log("[Comercial Clientes] TOTAL:", acumulado.length);
         return acumulado;
       } catch (err) {
         console.error("[Comercial] Erro ao buscar clientes:", err);
