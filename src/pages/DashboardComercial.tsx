@@ -273,8 +273,14 @@ const DashboardComercial = () => {
                       ],
                       charts: (() => {
                         const instalacoesLista = (data?.vendasEfetivadas ?? []) as IxcContrato[];
+                        const _nowI = new Date();
+                        const _yI = _nowI.getFullYear();
+                        const _mI = _nowI.getMonth();
+                        const _padI = (n: number) => String(n).padStart(2, "0");
+                        const hojeStrI = `${_yI}-${_padI(_mI + 1)}-${_padI(_nowI.getDate())}`;
+                        const metaMesI = data?.metaMes ?? 0;
 
-                        // === Gráfico diário de instalações no período ===
+                        // === Gráfico diário de instalações no período (com projeção + gap) ===
                         const mapaDia = new Map<string, number>();
                         const sDate = new Date(`${startDate}T00:00:00`);
                         const eDate = new Date(`${endDate}T00:00:00`);
@@ -288,15 +294,74 @@ const DashboardComercial = () => {
                           if (dataAtiv < startDate || dataAtiv > endDate) continue;
                           mapaDia.set(dataAtiv, (mapaDia.get(dataAtiv) ?? 0) + 1);
                         }
-                        const diasArr = Array.from(mapaDia.entries())
-                          .sort(([a], [b]) => a.localeCompare(b))
-                          .map(([iso, qtd]) => {
-                            const [, m, d] = iso.split("-");
-                            return { label: `${d}/${m}`, value: qtd };
+                        const diasOrdI = Array.from(mapaDia.entries()).sort(([a], [b]) => a.localeCompare(b));
+
+                        // Média seg-sáb (apenas dias com instalação até hoje)
+                        let totalRealI = 0;
+                        let diasAtivosI = 0;
+                        for (const [iso, qtd] of diasOrdI) {
+                          if (iso > hojeStrI) continue;
+                          totalRealI += qtd;
+                          const dt = new Date(`${iso}T00:00:00`);
+                          if (qtd > 0 && dt.getDay() !== 0) diasAtivosI++;
+                        }
+                        const mediaI = diasAtivosI > 0 ? totalRealI / diasAtivosI : 0;
+
+                        // Dias úteis futuros (seg-sáb)
+                        const diasFuturosUteisI: string[] = [];
+                        for (const [iso] of diasOrdI) {
+                          if (iso <= hojeStrI) continue;
+                          const dt = new Date(`${iso}T00:00:00`);
+                          if (dt.getDay() === 0) continue;
+                          diasFuturosUteisI.push(iso);
+                        }
+
+                        // Projeção
+                        const projPorDiaI = new Map<string, number>();
+                        let totalProjI = 0;
+                        if (mediaI > 0 && diasFuturosUteisI.length > 0) {
+                          const projTot = Math.round(mediaI * diasFuturosUteisI.length);
+                          const base = Math.floor(projTot / diasFuturosUteisI.length);
+                          const resto = projTot - base * diasFuturosUteisI.length;
+                          diasFuturosUteisI.forEach((iso, idx) => {
+                            const v = base + (idx < resto ? 1 : 0);
+                            projPorDiaI.set(iso, v);
+                            totalProjI += v;
                           });
-                        const totalInstChart = diasArr.reduce((s, x) => s + x.value, 0);
-                        const diasComInstChart = diasArr.filter((x) => x.value > 0).length;
-                        const mediaDiaChart = diasComInstChart > 0 ? totalInstChart / diasComInstChart : 0;
+                        }
+
+                        // Gap p/ meta
+                        const gapTotalI = Math.max(0, metaMesI - (totalRealI + totalProjI));
+                        const gapPorDiaI = new Map<string, number>();
+                        if (gapTotalI > 0 && diasFuturosUteisI.length > 0) {
+                          const base = Math.floor(gapTotalI / diasFuturosUteisI.length);
+                          const resto = gapTotalI - base * diasFuturosUteisI.length;
+                          diasFuturosUteisI.forEach((iso, idx) => {
+                            const fromEnd = diasFuturosUteisI.length - 1 - idx;
+                            const v = base + (fromEnd < resto ? 1 : 0);
+                            if (v > 0) gapPorDiaI.set(iso, v);
+                          });
+                        }
+
+                        const diasArr = diasOrdI.map(([iso, qtd]) => {
+                          const [, mm, dd] = iso.split("-");
+                          const isFuturo = iso > hojeStrI;
+                          const real = isFuturo ? 0 : qtd;
+                          const proj = projPorDiaI.get(iso) ?? 0;
+                          const gap = gapPorDiaI.get(iso) ?? 0;
+                          return {
+                            label: `${dd}/${mm}`,
+                            value: real + proj + gap,
+                            segments: [
+                              { value: real, color: [16, 185, 129] as [number, number, number] },
+                              { value: proj, color: [245, 158, 11] as [number, number, number] },
+                              { value: gap, color: [244, 63, 94] as [number, number, number] },
+                            ],
+                          };
+                        });
+                        const mediaDiaChart = mediaI;
+                        const diasComInstChart = diasAtivosI;
+                        const totalInstChart = totalRealI;
 
                         const chartsArr: Array<{
                           title: string;
@@ -308,14 +373,23 @@ const DashboardComercial = () => {
                           legend?: Array<{ label: string; color: [number, number, number] }>;
                         }> = [];
 
-                        if (diasArr.length > 0 && totalInstChart > 0) {
+                        if (diasArr.some((d) => d.value > 0)) {
+                          const subI =
+                            `Média ${mediaDiaChart.toFixed(1).replace(".", ",")}/dia · ${totalInstChart} em ${diasComInstChart} dia${diasComInstChart !== 1 ? "s" : ""}` +
+                            (metaMesI > 0
+                              ? ` · Projetado +${totalProjI}` + (gapTotalI === 0 ? ` · Atinge meta (${metaMesI})` : ` · Gap +${gapTotalI} p/ meta ${metaMesI}`)
+                              : "");
                           chartsArr.push({
                             title: "Instalações no período — Volume diário",
-                            subtitle: `Média de ${mediaDiaChart.toFixed(1).replace(".", ",")} instalações/dia · ${totalInstChart} instalaç${totalInstChart !== 1 ? "ões" : "ão"} em ${diasComInstChart} dia${diasComInstChart !== 1 ? "s" : ""} com instalação`,
+                            subtitle: subI,
                             data: diasArr,
-                            color: [20, 184, 166],
                             orientation: "vertical",
                             pageBreakBefore: true,
+                            legend: [
+                              { label: "Realizado", color: [16, 185, 129] },
+                              { label: "Projeção", color: [245, 158, 11] },
+                              { label: "Gap p/ meta", color: [244, 63, 94] },
+                            ],
                           });
                         }
 
