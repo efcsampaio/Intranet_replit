@@ -856,6 +856,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
         const plano = String(c.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const idCondReal = clienteIdCondominioMap.get(idCliente);
+        const condominioReal = idCondReal ? (condominioNomeMap.get(idCondReal) ?? "") : "";
         const valorPlano = getValorPlanoContrato(c);
         return {
           id: c.id,
@@ -868,6 +870,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dataAtivacao,
           plano,
           condominio,
+          condominio_real: condominioReal,
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
@@ -877,6 +880,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const dAg = getDataAgendamentoPreContrato(pc) ?? "";
         const plano = String(pc.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
+        const idCondRealPc = clienteIdCondominioMap.get(idCliente);
+        const condominioRealPc = idCondRealPc ? (condominioNomeMap.get(idCondRealPc) ?? "") : "";
         const valorPlano = getValorPlanoContrato(pc);
         return {
           id: pc.id,
@@ -889,6 +894,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           criado_em: dAg,
           plano,
           condominio,
+          condominio_real: condominioRealPc,
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
