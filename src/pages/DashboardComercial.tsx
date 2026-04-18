@@ -776,36 +776,76 @@ const DashboardComercial = () => {
             <div className="grid gap-4 md:grid-cols-2">
               {loading ? (
                 <MetricSkeleton />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => { setAtendimentosModalSource("vendasPeriodoNovo"); setIsAtendimentosModalOpen(true); }}
-                  className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
-                  style={{ animationDelay: "0.55s" }}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
-                        Vendas no período
-                      </span>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Atendimentos de instalação (Abertura)
+              ) : (() => {
+                const fmtBr = (iso: string) => {
+                  const [y, m, d] = iso.substring(0, 10).split("-");
+                  return `${d}/${m}/${y}`;
+                };
+                const totalVendas = data?.vendasPeriodoNovoCount ?? 0;
+                const lista = (data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>;
+                // Média considera apenas dias úteis (seg-sáb) com vendas registradas
+                const diasComVenda = (() => {
+                  const set = new Set<string>();
+                  for (const a of lista) {
+                    const raw = (a.data_abertura ?? a.criado_em ?? a.data_criacao ?? a.data_cadastro ?? "") as string;
+                    const d = String(raw).substring(0, 10);
+                    if (!d || d === "0000-00-00") continue;
+                    if (d < startDate || d > endDate) continue;
+                    const dt = new Date(`${d}T00:00:00`);
+                    if (dt.getDay() === 0) continue;
+                    set.add(d);
+                  }
+                  return set.size;
+                })();
+                const mediaDiaVendas = diasComVenda > 0 ? totalVendas / diasComVenda : 0;
+                const hojeStr = format(today, "yyyy-MM-dd");
+                const diasUteisRestantesV = (() => {
+                  if (endDate <= hojeStr) return 0;
+                  const fim = new Date(`${endDate}T00:00:00`);
+                  const cursor = new Date(`${hojeStr}T00:00:00`);
+                  cursor.setDate(cursor.getDate() + 1);
+                  let n = 0;
+                  while (cursor <= fim) {
+                    if (cursor.getDay() !== 0) n++;
+                    cursor.setDate(cursor.getDate() + 1);
+                  }
+                  return n;
+                })();
+                const projecaoVendas = Math.round(totalVendas + mediaDiaVendas * diasUteisRestantesV);
+                const mostrarProjecaoVendas = mediaDiaVendas > 0 && diasUteisRestantesV > 0;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => { setAtendimentosModalSource("vendasPeriodoNovo"); setIsAtendimentosModalOpen(true); }}
+                    className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                    style={{ animationDelay: "0.55s" }}
+                  >
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+                          Vendas no período
+                        </span>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Atendimentos de instalação abertos de {fmtBr(startDate)} a {fmtBr(endDate)}
+                        </p>
+                      </div>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                        <Wrench className="h-4 w-4 text-emerald-400" />
+                      </div>
+                    </div>
+                    <p className="text-3xl font-semibold leading-tight">{totalVendas}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Média de <span className="font-medium text-emerald-300">{mediaDiaVendas.toFixed(1).replace(".", ",")}</span> vendas/dia útil (seg-sáb)
+                    </p>
+                    {mostrarProjecaoVendas && (
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Projeção até {fmtBr(endDate)}: <span className="font-medium text-amber-300">{projecaoVendas}</span> vendas
                       </p>
-                    </div>
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
-                      <Wrench className="h-4 w-4 text-emerald-400" />
-                    </div>
-                  </div>
-                  <p className="text-3xl font-semibold leading-tight">
-                    {data?.vendasPeriodoNovoCount ?? 0}
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Descrição assunto = "Instalação", status Novo/Pendente/Em progresso/Solucionado,
-                    abertura de {startDate} a {endDate}
-                  </p>
-                  <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
-                </button>
-              )}
+                    )}
+                    <p className="text-[10px] text-cyan-400/70 mt-1">Clique para ver lista</p>
+                  </button>
+                );
+              })()}
             </div>
           </section>
 
