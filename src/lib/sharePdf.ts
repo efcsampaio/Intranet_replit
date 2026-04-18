@@ -43,6 +43,9 @@ export interface HighlightCard {
 export interface ChartDataItem {
   label: string;
   value: number;
+  /** Quando informado, renderiza barra empilhada (apenas orientation="vertical").
+   *  A soma dos segments deve corresponder ao valor representado no eixo. */
+  segments?: Array<{ value: number; color: [number, number, number] }>;
 }
 
 export interface ChartBlock {
@@ -58,6 +61,8 @@ export interface ChartBlock {
   maxItems?: number;
   /** Linha de subtítulo opcional (ex: "Média: 2,3/dia") */
   subtitle?: string;
+  /** Itens da legenda exibidos abaixo do título (apenas vertical) */
+  legend?: Array<{ label: string; color: [number, number, number] }>;
 }
 
 interface BuildKpiPdfParams {
@@ -409,8 +414,9 @@ export async function buildKpiPdf({
         // ===== Vertical bars (séries temporais) =====
         const chartH = 140;
         const titleH = chart.subtitle ? 28 : 18;
+        const legendH = chart.legend && chart.legend.length > 0 ? 12 : 0;
         const axisH = 20;
-        const blockH = titleH + chartH + axisH + 10;
+        const blockH = titleH + legendH + chartH + axisH + 10;
 
         ensureSpace(blockH + 10);
 
@@ -426,6 +432,21 @@ export async function buildKpiPdf({
           doc.setFontSize(9);
           doc.setTextColor(107, 114, 128);
           doc.text(chart.subtitle, marginX, y);
+          y += 10;
+        }
+
+        // Legend (vertical chart only)
+        if (chart.legend && chart.legend.length > 0) {
+          let lx = marginX;
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          for (const item of chart.legend) {
+            doc.setFillColor(item.color[0], item.color[1], item.color[2]);
+            doc.roundedRect(lx, y - 6, 8, 8, 1, 1, "F");
+            doc.setTextColor(75, 85, 99);
+            doc.text(item.label, lx + 11, y);
+            lx += 11 + doc.getTextWidth(item.label) + 12;
+          }
           y += 10;
         }
 
@@ -456,21 +477,39 @@ export async function buildKpiPdf({
 
         filtered.forEach((d, i) => {
           if (d.value <= 0) return;
-          const h = (d.value / maxValue) * chartH;
+          const totalH = (d.value / maxValue) * chartH;
           const bx = chartX + i * slot + (slot - barW) / 2;
-          const by = chartBottom - h;
-          // Garante a mesma cor em todas as barras (jsPDF pode resetar entre chamadas)
-          doc.setFillColor(color[0], color[1], color[2]);
-          doc.roundedRect(bx, by, barW, h, 1.5, 1.5, "F");
+          const topY = chartBottom - totalH;
+
+          if (d.segments && d.segments.length > 0) {
+            let cursorY = chartBottom;
+            d.segments.forEach((seg, idx) => {
+              if (seg.value <= 0) return;
+              const segH = (seg.value / maxValue) * chartH;
+              const segY = cursorY - segH;
+              doc.setFillColor(seg.color[0], seg.color[1], seg.color[2]);
+              const isTop = idx === d.segments!.length - 1
+                || d.segments!.slice(idx + 1).every((s) => s.value <= 0);
+              if (isTop) {
+                doc.roundedRect(bx, segY, barW, segH, 1.5, 1.5, "F");
+              } else {
+                doc.rect(bx, segY, barW, segH, "F");
+              }
+              cursorY = segY;
+            });
+          } else {
+            doc.setFillColor(color[0], color[1], color[2]);
+            doc.roundedRect(bx, topY, barW, totalH, 1.5, 1.5, "F");
+          }
 
           // Value label on top (only if bar large enough)
-          if (h > 8) {
+          if (totalH > 8) {
             doc.setFont("helvetica", "bold");
             doc.setFontSize(7);
             doc.setTextColor(31, 41, 55);
             const txt = String(d.value);
             const tw = doc.getTextWidth(txt);
-            doc.text(txt, bx + barW / 2 - tw / 2, by - 2);
+            doc.text(txt, bx + barW / 2 - tw / 2, topY - 2);
           }
         });
 
