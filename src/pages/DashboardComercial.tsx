@@ -719,22 +719,22 @@ const DashboardComercial = () => {
                       return set.size;
                     })();
                     const mediaDia = diasComInst > 0 ? totalInst / diasComInst : 0;
-                    // Projeção: instalações já feitas + (média × dias úteis restantes seg-sáb até endDate)
-                    const projecao = (() => {
-                      if (mediaDia <= 0) return totalInst;
-                      const hojeStr = format(today, "yyyy-MM-dd");
-                      // Conta dias úteis (seg-sáb) restantes APÓS hoje, até endDate
+                    // Projeção: instalações já feitas + (média × dias úteis restantes seg-sáb até endDate, incluindo dias futuros)
+                    const hojeStr = format(today, "yyyy-MM-dd");
+                    const diasUteisRestantes = (() => {
+                      if (endDate <= hojeStr) return 0;
                       const fim = new Date(`${endDate}T00:00:00`);
                       const cursor = new Date(`${hojeStr}T00:00:00`);
                       cursor.setDate(cursor.getDate() + 1);
-                      let diasUteisRestantes = 0;
+                      let n = 0;
                       while (cursor <= fim) {
-                        if (cursor.getDay() !== 0) diasUteisRestantes++;
+                        if (cursor.getDay() !== 0) n++;
                         cursor.setDate(cursor.getDate() + 1);
                       }
-                      return Math.round(totalInst + mediaDia * diasUteisRestantes);
+                      return n;
                     })();
-                    const mostrarProjecao = endDate > format(today, "yyyy-MM-dd") && mediaDia > 0;
+                    const projecao = Math.round(totalInst + mediaDia * diasUteisRestantes);
+                    const mostrarProjecao = mediaDia > 0 && diasUteisRestantes > 0;
                     return (
                       <button
                         type="button"
