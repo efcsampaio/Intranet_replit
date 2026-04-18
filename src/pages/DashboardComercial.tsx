@@ -90,13 +90,17 @@ const DashboardComercial = () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
     try {
+      // Invalida apenas os dados dos cards/rankings (edge function rápida) + metas.
+      // As listas detalhadas dos modais e o gráfico diário continuam usando o cache
+      // do hook legado e só recarregam ao abrir o modal/gerar PDF, evitando
+      // baixar 5000 contratos do IXC a cada clique em "Atualizar".
       await queryClient.invalidateQueries({
         predicate: (q) => {
           const k = q.queryKey?.[0];
-          return typeof k === "string" && (k.startsWith("ixc_") || k === "sales_goals");
+          return k === "comercial-dashboard-fast" || k === "sales_goals";
         },
       });
-      toast.success("Dados atualizados.");
+      toast.success("Cards e rankings atualizados.");
     } catch {
       toast.error("Erro ao atualizar dados.");
     } finally {
