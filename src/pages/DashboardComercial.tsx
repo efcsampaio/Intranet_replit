@@ -294,7 +294,8 @@ const DashboardComercial = () => {
                             return { label: `${d}/${m}`, value: qtd };
                           });
                         const totalInstChart = diasArr.reduce((s, x) => s + x.value, 0);
-                        const mediaDiaChart = diasArr.length > 0 ? totalInstChart / diasArr.length : 0;
+                        const diasComInstChart = diasArr.filter((x) => x.value > 0).length;
+                        const mediaDiaChart = diasComInstChart > 0 ? totalInstChart / diasComInstChart : 0;
 
                         const chartsArr: Array<{
                           title: string;
@@ -308,7 +309,7 @@ const DashboardComercial = () => {
                         if (diasArr.length > 0 && totalInstChart > 0) {
                           chartsArr.push({
                             title: "Instalações no período — Volume diário",
-                            subtitle: `Média de ${mediaDiaChart.toFixed(1).replace(".", ",")} instalações/dia · ${totalInstChart} instalaç${totalInstChart !== 1 ? "ões" : "ão"} em ${diasArr.length} dia${diasArr.length !== 1 ? "s" : ""}`,
+                            subtitle: `Média de ${mediaDiaChart.toFixed(1).replace(".", ",")} instalações/dia · ${totalInstChart} instalaç${totalInstChart !== 1 ? "ões" : "ão"} em ${diasComInstChart} dia${diasComInstChart !== 1 ? "s" : ""} com instalação`,
                             data: diasArr,
                             color: [20, 184, 166],
                             orientation: "vertical",
