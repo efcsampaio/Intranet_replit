@@ -282,7 +282,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
   }
 
-  const hojeStr = new Date().toISOString().substring(0, 10);
+  const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
