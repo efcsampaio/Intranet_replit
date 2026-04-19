@@ -36,7 +36,9 @@ export function useComercialDashboardFast(
   filters: Filters,
   legacyData?: Record<string, unknown>,
 ) {
-  const hojeStr = new Date().toISOString().substring(0, 10);
+  // Data de hoje no fuso de São Paulo — garante que os contadores "do dia"
+  // (vendasDoDiaCount, instalacoesDoDiaCount) só zerem na virada do dia 00:00.
+  const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const endDate = filters.endDate < hojeStr ? filters.endDate : hojeStr;
 
   const aggregateQuery = useQuery<AggregatedPayload>({
@@ -46,6 +48,7 @@ export function useComercialDashboardFast(
       endDate,
       filters.rankingStartDate,
       filters.rankingEndDate,
+      hojeStr, // força nova chave após meia-noite -> recarrega contadores "do dia"
     ],
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
