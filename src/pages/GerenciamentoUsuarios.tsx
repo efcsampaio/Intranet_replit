@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Users, Save, Search, Link as LinkIcon, UserPlus } from "lucide-react";
+import { Users, Save, Search, Link as LinkIcon, UserPlus, KeyRound } from "lucide-react";
 import AddUserModal from "@/components/Usuarios/AddUserModal";
+import ResetPasswordModal from "@/components/Usuarios/ResetPasswordModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfiles, useUpdateProfile } from "@/hooks/useProfiles";
 import type { UserRole } from "@/contexts/AuthContext";
@@ -34,6 +35,7 @@ const GerenciamentoUsuarios = () => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [resetTarget, setResetTarget] = useState<ProfileRecord | null>(null);
 
   if (user?.role !== "admin") {
     return (
@@ -134,6 +136,7 @@ const GerenciamentoUsuarios = () => {
         </header>
 
         <AddUserModal open={addOpen} onClose={() => setAddOpen(false)} />
+        <ResetPasswordModal profile={resetTarget} onClose={() => setResetTarget(null)} />
 
         {/* Busca */}
         <div className="relative mb-4 max-w-sm">
@@ -217,18 +220,26 @@ const GerenciamentoUsuarios = () => {
                           />
                         </td>
                         <td className="px-4 py-3">
-                          {dirty ? (
+                          <div className="flex items-center gap-2">
+                            {dirty ? (
+                              <button
+                                onClick={() => handleSave(profile)}
+                                disabled={saving}
+                                className={pillButtonClass + " flex items-center gap-1.5"}
+                              >
+                                <Save className="h-3 w-3" />
+                                {saving ? "Salvando..." : "Salvar"}
+                              </button>
+                            ) : null}
                             <button
-                              onClick={() => handleSave(profile)}
-                              disabled={saving}
-                              className={pillButtonClass + " flex items-center gap-1.5"}
+                              onClick={() => setResetTarget(profile)}
+                              className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 text-[11px] text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
+                              title="Resetar senha"
                             >
-                              <Save className="h-3 w-3" />
-                              {saving ? "Salvando..." : "Salvar"}
+                              <KeyRound className="h-3 w-3" />
+                              Resetar senha
                             </button>
-                          ) : (
-                            <span className="text-slate-600 text-xs">—</span>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     );
