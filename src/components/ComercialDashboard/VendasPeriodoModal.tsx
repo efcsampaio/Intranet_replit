@@ -29,13 +29,8 @@ const fmtBr = (iso: string) => {
   return `${d}/${m}/${y}`;
 };
 
-const todayIso = () => {
-  const t = new Date();
-  const yyyy = t.getFullYear();
-  const mm = String(t.getMonth() + 1).padStart(2, "0");
-  const dd = String(t.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-};
+const todayIso = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
 const extrairData = (a: Record<string, unknown>): string => {
   const raw = (a.data_abertura ?? a.criado_em ?? a.data_criacao ?? a.data_cadastro ?? "") as string;
