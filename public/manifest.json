@@ -1,0 +1,26 @@
+{
+  "name": "Intranet K2",
+  "short_name": "K2 Intranet",
+  "description": "Portal interno da K2 Network - Acesse ferramentas e recursos",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color":="#0a0a0a",
+  "theme_color": "#00d8ff",
+  "orientation": "portrait",
+  "scope": "/",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
