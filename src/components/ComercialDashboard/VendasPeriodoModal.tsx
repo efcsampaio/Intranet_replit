@@ -29,13 +29,8 @@ const fmtBr = (iso: string) => {
   return `${d}/${m}/${y}`;
 };
 
-const todayIso = () => {
-  const t = new Date();
-  const yyyy = t.getFullYear();
-  const mm = String(t.getMonth() + 1).padStart(2, "0");
-  const dd = String(t.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-};
+const todayIso = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
 const extrairData = (a: Record<string, unknown>): string => {
   const raw = (a.data_abertura ?? a.criado_em ?? a.data_criacao ?? a.data_cadastro ?? "") as string;
@@ -56,8 +51,10 @@ const VendasPeriodoModal = ({
     const start = new Date(`${startDate}T00:00:00`);
     const end = new Date(`${endDate}T00:00:00`);
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const iso = d.toISOString().substring(0, 10);
-      mapa.set(iso, 0);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      mapa.set(`${yyyy}-${mm}-${dd}`, 0);
     }
     for (const v of vendas) {
       const d = extrairData(v);
