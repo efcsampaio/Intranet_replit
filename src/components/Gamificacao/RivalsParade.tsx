@@ -106,15 +106,16 @@ const RivalsParade = ({ active }: Props) => {
   if (!active) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 overflow-hidden">
-      {/* 🐭 Conecta fugindo (sai na frente) */}
+      {/* 🐭 Conecta fugindo (sai bem na frente, mais alto) */}
       <div
         className="k2-rival-runner absolute"
         style={{
-          bottom: "16px",
+          bottom: "44px",
           width: "32px",
           height: "60px",
           animationDuration: "8s",
           animationDelay: "0s",
+          zIndex: 2,
         }}
       >
         <div className="k2-rival-trip h-full w-full">
@@ -125,21 +126,22 @@ const RivalsParade = ({ active }: Props) => {
         </div>
       </div>
 
-      {/* 🐉 Dragão K2 perseguindo (maior e mais lento, ar imponente) */}
+      {/* 🐉 Dragão K2 — sai 1.5s depois para manter ~1cm de gap atrás do Conecta */}
       <div
         className="k2-rival-runner absolute"
         style={{
-          bottom: "4px",
+          bottom: "0px",
           width: "150px",
           height: "108px",
           animationDuration: "8s",
-          animationDelay: "0.35s",
+          animationDelay: "1.5s",
+          zIndex: 1,
         }}
       >
         <div className="k2-dragon-stomp h-full w-full">
           <K2Dragon />
         </div>
-        <div className="absolute -top-2 left-6 text-[11px] font-extrabold uppercase tracking-wider text-k2-header bg-k2-lime px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+        <div className="absolute -top-1 left-6 text-[11px] font-extrabold uppercase tracking-wider text-k2-header bg-k2-lime px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
           K2 🔥
         </div>
       </div>
