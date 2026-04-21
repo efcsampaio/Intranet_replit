@@ -112,8 +112,7 @@ const Gamificacao = () => {
           {user?.role === "admin" && (
             <Button
               onClick={() => navigate("/gamificacao/admin")}
-              variant="outline"
-              className="border-fuchsia-500/40 text-fuchsia-300 hover:bg-fuchsia-500/10"
+              className="bg-k2-green text-primary-foreground hover:bg-k2-emerald border border-k2-lime/40"
             >
               <Settings className="h-4 w-4 mr-2" /> Admin · Missões
             </Button>
@@ -131,65 +130,65 @@ const Gamificacao = () => {
             icon={Zap}
             label="Pontos do mês"
             value={monthPoints}
-            gradient="from-fuchsia-500/20 to-purple-600/10"
-            border="border-fuchsia-500/30"
-            glow="shadow-[0_0_30px_-5px_rgba(217,70,239,0.4)]"
-            iconColor="text-fuchsia-400"
+            gradient="from-k2-lime/20 to-k2-green/10"
+            border="border-k2-lime/30"
+            glow="shadow-lg"
+            iconColor="text-k2-lime"
           />
           <KpiCard
             icon={TrendingUp}
             label="Total acumulado"
             value={totalPoints}
-            gradient="from-cyan-400/20 to-blue-600/10"
-            border="border-cyan-400/30"
-            glow="shadow-[0_0_30px_-5px_rgba(34,211,238,0.4)]"
-            iconColor="text-cyan-300"
+            gradient="from-k2-cyan/20 to-k2-teal/10"
+            border="border-k2-cyan/30"
+            glow="shadow-lg"
+            iconColor="text-k2-cyan"
           />
           <KpiCard
             icon={Crown}
             label="Sua posição"
             value={myRanking ? `#${myRanking.rank}` : "—"}
-            gradient="from-yellow-500/20 to-amber-600/10"
-            border="border-yellow-400/30"
-            glow="shadow-[0_0_30px_-5px_rgba(250,204,21,0.4)]"
-            iconColor="text-yellow-300"
+            gradient="from-k2-orange/20 to-k2-lime/10"
+            border="border-k2-orange/30"
+            glow="shadow-lg"
+            iconColor="text-k2-orange"
           />
           <KpiCard
             icon={Award}
             label="Conquistas"
             value={`${earnedBadgeIds.size}/${allBadges.length}`}
-            gradient="from-emerald-500/20 to-teal-600/10"
-            border="border-emerald-400/30"
-            glow="shadow-[0_0_30px_-5px_rgba(16,185,129,0.4)]"
-            iconColor="text-emerald-300"
+            gradient="from-k2-green/20 to-k2-emerald/10"
+            border="border-k2-green/30"
+            glow="shadow-lg"
+            iconColor="text-k2-green"
           />
         </div>
 
         {/* NÍVEL */}
-        <Card className="mb-8 p-6 bg-gradient-to-br from-slate-900/80 via-slate-900/60 to-purple-900/30 border-purple-500/30 backdrop-blur shadow-[0_0_40px_-10px_rgba(168,85,247,0.4)]">
+        <Card className="mb-8 p-6 bg-gradient-to-br from-k2-header/90 via-k2-mid/60 to-k2-emerald/20 border-k2-cyan/30 backdrop-blur shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
               <div className="relative">
-                <div className="h-14 w-14 rounded-full bg-gradient-to-br from-fuchsia-500 to-cyan-400 flex items-center justify-center text-white font-bold text-xl shadow-[0_0_20px_rgba(217,70,239,0.5)]">
+                <div className="h-14 w-14 rounded-full bg-gradient-to-br from-k2-lime via-k2-cyan to-k2-green flex items-center justify-center text-primary-foreground font-bold text-xl shadow-md">
                   {levelInfo.level}
                 </div>
-                <Sparkles className="absolute -top-1 -right-1 h-4 w-4 text-yellow-300 animate-pulse" />
+                <Sparkles className="absolute -top-1 -right-1 h-4 w-4 text-k2-lime animate-pulse" />
               </div>
               <div>
-                <div className="text-xs text-slate-400 uppercase tracking-wider">Nível atual</div>
-                <div className="text-xl font-bold text-white">Lv. {levelInfo.level}</div>
+                <div className="text-xs text-muted-foreground uppercase tracking-wider">Nível atual</div>
+                <div className="text-xl font-bold text-primary-foreground">Lv. {levelInfo.level}</div>
               </div>
             </div>
             <div className="text-right text-sm">
-              <div className="text-slate-400">Próximo nível</div>
-              <div className="text-cyan-300 font-mono font-bold">
+              <div className="text-muted-foreground">Próximo nível</div>
+              <div className="text-k2-cyan font-mono font-bold">
                 {totalPoints} / {levelInfo.nextLevelMin} pts
               </div>
             </div>
           </div>
-          <div className="relative h-3 bg-slate-800/50 rounded-full overflow-hidden">
+          <div className="relative h-3 bg-k2-dark/60 rounded-full overflow-hidden">
             <div
-              className="absolute inset-y-0 left-0 bg-gradient-to-r from-fuchsia-500 via-purple-500 to-cyan-400 rounded-full transition-all shadow-[0_0_10px_rgba(217,70,239,0.6)]"
+              className="absolute inset-y-0 left-0 bg-gradient-to-r from-k2-lime via-k2-cyan to-k2-green rounded-full transition-all shadow-md"
               style={{ width: `${levelInfo.progress}%` }}
             />
           </div>
@@ -197,17 +196,17 @@ const Gamificacao = () => {
 
         {/* TABS */}
         <Tabs defaultValue="ranking" className="space-y-6">
-          <TabsList className="bg-slate-900/60 border border-white/5 backdrop-blur p-1">
-            <TabsTrigger value="ranking" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-fuchsia-500/20 data-[state=active]:to-cyan-500/20 data-[state=active]:text-white">
+          <TabsList className="bg-k2-header/70 border border-k2-cyan/15 backdrop-blur p-1">
+            <TabsTrigger value="ranking" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
               <Trophy className="h-4 w-4 mr-2" /> Ranking
             </TabsTrigger>
-            <TabsTrigger value="missoes" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-fuchsia-500/20 data-[state=active]:to-cyan-500/20 data-[state=active]:text-white">
+            <TabsTrigger value="missoes" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
               <Target className="h-4 w-4 mr-2" /> Missões
             </TabsTrigger>
-            <TabsTrigger value="conquistas" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-fuchsia-500/20 data-[state=active]:to-cyan-500/20 data-[state=active]:text-white">
+            <TabsTrigger value="conquistas" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
               <Award className="h-4 w-4 mr-2" /> Conquistas
             </TabsTrigger>
-            <TabsTrigger value="extrato" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-fuchsia-500/20 data-[state=active]:to-cyan-500/20 data-[state=active]:text-white">
+            <TabsTrigger value="extrato" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
               <History className="h-4 w-4 mr-2" /> Histórico
             </TabsTrigger>
           </TabsList>
