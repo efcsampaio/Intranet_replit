@@ -11,6 +11,7 @@ import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
+import NoticiasMercado from "@/components/NoticiasMercado";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import {
   glassCardClass,
@@ -386,6 +387,11 @@ const Dashboard = () => {
                   })()}
                 </div>
               </div>
+            </section>
+
+            {/* Notícias do mercado */}
+            <section className="space-y-3">
+              <NoticiasMercado />
             </section>
           </div>
         </div>
