@@ -64,16 +64,16 @@ const AdminGamificacao = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<MissionFormState>(emptyForm);
 
-  // Apenas admin
-  if (user && user.role !== "admin") {
-    return <Navigate to="/gamificacao" replace />;
-  }
-
   const missionsQuery = useQuery({
     queryKey: ["gam_admin_missions"],
     queryFn: () => gamificationService.listAllMissions(),
     staleTime: 30_000,
   });
+
+  // Apenas admin (após hooks para respeitar a regra dos hooks)
+  if (user && user.role !== "admin") {
+    return <Navigate to="/gamificacao" replace />;
+  }
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["gam_admin_missions"] });
