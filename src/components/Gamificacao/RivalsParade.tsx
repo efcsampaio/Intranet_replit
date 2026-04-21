@@ -1,7 +1,7 @@
 /**
  * 🐭🐉 Cena "gato e rato": o boneco palito roxo "Conecta" foge desesperado,
- * e o dragão verde "K2" vem logo atrás, soltando fogo. Atravessam a tela
- * em linha reta da Largada até a Lenda K2.
+ * e o dragão verde "K2", maior e imponente, vem logo atrás cuspindo fogo.
+ * Atravessam a tela em linha reta da Largada até a Lenda K2.
  */
 
 /** Boneco palito roxo "Conecta" — pequeno, assustado, fugindo */
@@ -12,7 +12,6 @@ const ConectaStick = () => (
     <circle cx="17" cy="6" r="0.9" fill="hsl(270 75% 55%)" />
     <ellipse cx="15" cy="9.5" rx="1" ry="1.4" fill="none" stroke="hsl(270 75% 55%)" strokeWidth="1.2" />
     <line x1="15" y1="13" x2="15" y2="34" stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
-    {/* braços pra cima (pânico) */}
     <line x1="15" y1="17" x2="5"  y2="6"  stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
     <line x1="15" y1="17" x2="25" y2="6"  stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
     <line x1="15" y1="34" x2="7"  y2="52" stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
@@ -20,37 +19,82 @@ const ConectaStick = () => (
   </svg>
 );
 
-/** Dragão K2 — maior, verde/cyan, com chifres, asa e fogo saindo da boca */
+/** 🐉 Dragão K2 — GRANDE e imponente, com chifres, asas, espinhos e cuspindo fogo */
 const K2Dragon = () => (
-  <svg viewBox="0 0 90 70" className="h-full w-full" aria-hidden>
-    {/* cauda */}
-    <path d="M8 50 Q2 38 14 32" fill="none" stroke="hsl(var(--k2-green))" strokeWidth="5" strokeLinecap="round" />
-    <polygon points="2,38 -2,32 4,34" fill="hsl(var(--k2-lime))" />
-    {/* corpo */}
-    <ellipse cx="36" cy="42" rx="26" ry="15" fill="hsl(var(--k2-green))" stroke="hsl(var(--k2-emerald))" strokeWidth="1.5" />
-    {/* barriga */}
-    <ellipse cx="36" cy="46" rx="18" ry="8" fill="hsl(var(--k2-lime) / 0.5)" />
-    {/* asa */}
-    <path d="M30 30 Q38 12 50 24 Q44 28 38 32 Z" fill="hsl(var(--k2-cyan))" stroke="hsl(var(--k2-emerald))" strokeWidth="1.2" />
-    {/* patas correndo */}
-    <line x1="24" y1="55" x2="20" y2="68" stroke="hsl(var(--k2-emerald))" strokeWidth="3.5" strokeLinecap="round" />
-    <line x1="48" y1="55" x2="52" y2="68" stroke="hsl(var(--k2-emerald))" strokeWidth="3.5" strokeLinecap="round" />
-    {/* cabeça */}
-    <ellipse cx="64" cy="34" rx="14" ry="11" fill="hsl(var(--k2-green))" stroke="hsl(var(--k2-emerald))" strokeWidth="1.5" />
-    {/* chifres */}
-    <path d="M58 25 L55 16" stroke="hsl(var(--k2-emerald))" strokeWidth="2.5" strokeLinecap="round" />
-    <path d="M66 24 L66 14" stroke="hsl(var(--k2-emerald))" strokeWidth="2.5" strokeLinecap="round" />
-    {/* olho bravo */}
-    <circle cx="66" cy="32" r="2.2" fill="white" />
-    <circle cx="66.5" cy="32.5" r="1.2" fill="black" />
-    <path d="M62 28 L70 30" stroke="black" strokeWidth="1.2" strokeLinecap="round" />
-    {/* dentes */}
-    <polygon points="74,38 76,42 72,40" fill="white" />
-    <polygon points="76,36 78,40 74,38" fill="white" />
-    {/* fogo saindo da boca */}
-    <path d="M78 36 Q86 32 88 38 Q84 38 88 42 Q82 42 86 46 Q80 44 82 48 Q76 44 78 36 Z"
-          fill="hsl(var(--k2-orange))" stroke="hsl(45 100% 55%)" strokeWidth="1" />
-    <path d="M80 38 Q84 36 86 40 Q83 40 84 43 Q80 41 80 38 Z" fill="hsl(48 100% 60%)" />
+  <svg viewBox="0 0 160 110" className="h-full w-full" aria-hidden>
+    <defs>
+      <radialGradient id="fireGrad" cx="20%" cy="50%" r="80%">
+        <stop offset="0%"  stopColor="hsl(60 100% 70%)" />
+        <stop offset="40%" stopColor="hsl(45 100% 55%)" />
+        <stop offset="80%" stopColor="hsl(20 100% 50%)" />
+        <stop offset="100%" stopColor="hsl(10 90% 45% / 0)" />
+      </radialGradient>
+      <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="hsl(var(--k2-emerald))" />
+        <stop offset="100%" stopColor="hsl(var(--k2-green))" />
+      </linearGradient>
+    </defs>
+
+    {/* cauda longa */}
+    <path d="M5 75 Q-5 55 15 50 Q22 48 28 52" fill="none" stroke="url(#bodyGrad)" strokeWidth="8" strokeLinecap="round" />
+    <polygon points="-2,55 -10,48 2,50" fill="hsl(var(--k2-lime))" stroke="hsl(var(--k2-emerald))" strokeWidth="1" />
+
+    {/* corpo grande */}
+    <ellipse cx="55" cy="65" rx="42" ry="24" fill="url(#bodyGrad)" stroke="hsl(var(--k2-emerald))" strokeWidth="2" />
+    {/* barriga clara */}
+    <ellipse cx="55" cy="72" rx="30" ry="13" fill="hsl(var(--k2-lime) / 0.55)" />
+    {/* escamas/espinhos nas costas */}
+    <polygon points="30,48 36,38 42,48" fill="hsl(var(--k2-lime))" stroke="hsl(var(--k2-emerald))" strokeWidth="1" />
+    <polygon points="44,44 52,32 60,44" fill="hsl(var(--k2-lime))" stroke="hsl(var(--k2-emerald))" strokeWidth="1" />
+    <polygon points="62,42 72,30 82,42" fill="hsl(var(--k2-lime))" stroke="hsl(var(--k2-emerald))" strokeWidth="1" />
+
+    {/* asa grande aberta */}
+    <path d="M50 50 Q60 12 95 22 Q90 30 80 36 Q72 42 64 46 Z"
+          fill="hsl(var(--k2-cyan))" stroke="hsl(var(--k2-emerald))" strokeWidth="1.5" opacity="0.92" />
+    <path d="M62 30 L66 44 M75 24 L74 40 M86 24 L82 38" stroke="hsl(var(--k2-emerald))" strokeWidth="1" fill="none" />
+
+    {/* patas musculosas */}
+    <path d="M36 86 Q34 96 30 106 L42 106 L40 92 Z" fill="url(#bodyGrad)" stroke="hsl(var(--k2-emerald))" strokeWidth="1.5" />
+    <path d="M76 86 Q78 96 82 106 L70 106 L72 92 Z" fill="url(#bodyGrad)" stroke="hsl(var(--k2-emerald))" strokeWidth="1.5" />
+    {/* garras */}
+    <path d="M30 106 L28 110 M34 106 L34 110 M38 106 L40 110" stroke="hsl(var(--k2-header))" strokeWidth="1.5" />
+    <path d="M70 106 L68 110 M74 106 L74 110 M78 106 L80 110" stroke="hsl(var(--k2-header))" strokeWidth="1.5" />
+
+    {/* pescoço */}
+    <path d="M85 50 Q98 38 110 42" fill="none" stroke="url(#bodyGrad)" strokeWidth="18" strokeLinecap="round" />
+
+    {/* cabeça maior */}
+    <ellipse cx="115" cy="42" rx="22" ry="17" fill="url(#bodyGrad)" stroke="hsl(var(--k2-emerald))" strokeWidth="2" />
+    {/* chifres ameaçadores */}
+    <path d="M106 28 Q100 14 96 8"  stroke="hsl(var(--k2-header))" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+    <path d="M118 26 Q120 12 118 4" stroke="hsl(var(--k2-header))" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+    {/* sobrancelha brava */}
+    <path d="M108 36 L122 38" stroke="hsl(var(--k2-header))" strokeWidth="2.5" strokeLinecap="round" />
+    {/* olho furioso */}
+    <ellipse cx="118" cy="42" rx="3.5" ry="3" fill="white" />
+    <ellipse cx="119" cy="43" rx="2" ry="2.5" fill="hsl(0 90% 45%)" />
+    <circle cx="119.5" cy="43.5" r="1" fill="black" />
+    {/* narina */}
+    <ellipse cx="133" cy="44" rx="1.6" ry="1" fill="hsl(var(--k2-header))" />
+    {/* dentes serrilhados */}
+    <polygon points="128,52 131,58 134,52" fill="white" stroke="hsl(var(--k2-header))" strokeWidth="0.5" />
+    <polygon points="132,51 135,57 138,51" fill="white" stroke="hsl(var(--k2-header))" strokeWidth="0.5" />
+
+    {/* 🔥 jato de fogo grande e pulsante */}
+    <g className="k2-fire-breath">
+      <path d="M138 50
+               Q150 44 156 50
+               Q150 52 158 56
+               Q148 56 156 62
+               Q146 60 152 66
+               Q142 62 148 70
+               Q138 64 142 70
+               Q136 60 138 50 Z"
+            fill="url(#fireGrad)" />
+      <path d="M142 52 Q150 48 154 54 Q149 54 152 58 Q146 56 148 62 Q142 58 142 52 Z"
+            fill="hsl(48 100% 65%)" />
+      <circle cx="151" cy="56" r="2" fill="hsl(60 100% 80%)" />
+    </g>
   </svg>
 );
 
@@ -61,15 +105,15 @@ interface Props {
 const RivalsParade = ({ active }: Props) => {
   if (!active) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 overflow-hidden">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 overflow-hidden">
       {/* 🐭 Conecta fugindo (sai na frente) */}
       <div
         className="k2-rival-runner absolute"
         style={{
-          bottom: "10px",
+          bottom: "16px",
           width: "32px",
           height: "60px",
-          animationDuration: "5.5s",
+          animationDuration: "8s",
           animationDelay: "0s",
         }}
       >
@@ -81,21 +125,21 @@ const RivalsParade = ({ active }: Props) => {
         </div>
       </div>
 
-      {/* 🐉 Dragão K2 perseguindo (sai logo atrás) */}
+      {/* 🐉 Dragão K2 perseguindo (maior e mais lento, ar imponente) */}
       <div
         className="k2-rival-runner absolute"
         style={{
-          bottom: "6px",
-          width: "78px",
-          height: "70px",
-          animationDuration: "5.5s",
-          animationDelay: "0.7s",
+          bottom: "4px",
+          width: "150px",
+          height: "108px",
+          animationDuration: "8s",
+          animationDelay: "1.4s",
         }}
       >
         <div className="k2-dragon-stomp h-full w-full">
           <K2Dragon />
         </div>
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] font-bold uppercase tracking-wide text-k2-header bg-k2-lime px-1.5 py-0.5 rounded shadow whitespace-nowrap">
+        <div className="absolute -top-2 left-6 text-[11px] font-extrabold uppercase tracking-wider text-k2-header bg-k2-lime px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
           K2 🔥
         </div>
       </div>
