@@ -113,7 +113,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
         y1={height * 0.78}
         x2={width}
         y2={height * 0.78}
-        stroke="#22d3ee"
+        stroke="#00d9a3"
         strokeWidth="0.8"
         opacity="0.4"
       />
