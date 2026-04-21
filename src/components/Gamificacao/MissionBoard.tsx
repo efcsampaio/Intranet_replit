@@ -283,6 +283,12 @@ const MissionBoard = ({
                 }`}
               >
                 <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-white" : "text-slate-600"}`} />
+                {/* Wi-Fi pulsando sobre o bairro conectado */}
+                {reached && i > 0 && (
+                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-cyan-400/30 flex items-center justify-center animate-pulse">
+                    <WifiIcon className="h-2.5 w-2.5 text-cyan-200" />
+                  </div>
+                )}
                 {isCurrent && (
                   <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-yellow-300 animate-pulse" />
                 )}
