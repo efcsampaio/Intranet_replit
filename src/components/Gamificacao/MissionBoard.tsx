@@ -289,13 +289,13 @@ const MissionBoard = ({
           );
         })}
 
-        {/* Avatar K2 - posicionado em % conforme a curva, deslocado para cima da pista */}
+        {/* Avatar K2 - posicionado em % conforme a curva, levemente acima da pista */}
         <div
           className="absolute pointer-events-auto"
           style={{
             left: `${(carPos.x / VB_W) * 100}%`,
             top: `${(carPos.y / VB_H) * 100}%`,
-            transform: "translate(-50%, -85%)",
+            transform: "translate(-50%, -62%)",
             transition: "left 700ms ease, top 700ms ease",
           }}
         >

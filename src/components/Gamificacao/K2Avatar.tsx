@@ -47,17 +47,31 @@ const K2Avatar = ({
         aria-hidden
       />
 
+      {/* Fumaça do escapamento (sai da traseira = lado esquerdo) */}
+      {driving && (
+        <div
+          className="absolute pointer-events-none"
+          style={{ left: "6%", bottom: "18%", width: size * 0.5, height: size * 0.4 }}
+          aria-hidden
+        >
+          <span className="k2-smoke-puff" style={{ animationDelay: "0s" }} />
+          <span className="k2-smoke-puff" style={{ animationDelay: "0.45s" }} />
+          <span className="k2-smoke-puff" style={{ animationDelay: "0.9s" }} />
+          <span className="k2-smoke-puff" style={{ animationDelay: "1.35s" }} />
+        </div>
+      )}
+
       {/* Carro (já renderizado virado para a direita) */}
       <img
         src={avatarImg}
         alt="Avatar K2"
         draggable={false}
         className={[
-          "relative z-10 w-full h-full object-contain select-none -scale-x-100",
+          "relative z-10 w-full h-full object-contain select-none",
           "drop-shadow-[0_8px_12px_rgba(0,0,0,0.55)]",
           driving ? "animate-k2-drive" : "",
           interactive
-            ? "transition-transform duration-300 group-hover:scale-y-110 group-hover:-scale-x-110 group-hover:-translate-y-1 cursor-pointer"
+            ? "transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-1 cursor-pointer"
             : "",
         ].join(" ")}
         style={{ transformOrigin: "50% 90%" }}
