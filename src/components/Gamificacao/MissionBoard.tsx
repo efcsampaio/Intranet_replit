@@ -312,7 +312,7 @@ const MissionBoard = ({
             <span className="font-semibold text-white">{nextStep.label}</span>
           </div>
           <div className="text-xs font-mono text-fuchsia-300">
-            faltam {Math.max(0, nextStep.points - totalPoints)} pts
+            faltam {Math.max(0, nextStep.points - effectivePoints)} pts
           </div>
         </div>
       )}
