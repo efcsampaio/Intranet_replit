@@ -107,6 +107,12 @@ export default {
           "0%, 100%": { boxShadow: "0 0 10px rgba(0,217,163,0.3)" },
           "50%": { boxShadow: "0 0 20px rgba(0,217,163,0.6)" },
         },
+        "k2-drive": {
+          "0%, 100%": { transform: "translateY(0) rotate(-1deg)" },
+          "25%": { transform: "translateY(-2px) rotate(0.5deg)" },
+          "50%": { transform: "translateY(0) rotate(1deg)" },
+          "75%": { transform: "translateY(-1px) rotate(-0.5deg)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -117,6 +123,7 @@ export default {
         "slide-in-right": "slide-in-right 0.3s ease-out",
         "slide-in-left": "slide-in-left 0.3s ease-out",
         "glow-pulse": "glow-pulse 2s ease-in-out infinite",
+        "k2-drive": "k2-drive 1.4s ease-in-out infinite",
       },
     },
   },

@@ -144,12 +144,12 @@ const MissionBoard = ({
           })}
         </div>
 
-        {/* Avatar (carro K2) */}
+        {/* Avatar (carro K2 3D) */}
         <div
-          className="absolute top-12 -translate-y-[58%] transition-all duration-700 ease-out pointer-events-none"
-          style={{ left: `calc(1rem + ${carPosition}% - 28px)` }}
+          className="absolute top-12 -translate-y-[70%] transition-all duration-700 ease-out"
+          style={{ left: `calc(1rem + ${carPosition}% - 40px)` }}
         >
-          <K2Avatar size={56} />
+          <K2Avatar size={80} driving interactive />
         </div>
       </div>
 
