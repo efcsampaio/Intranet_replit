@@ -133,13 +133,13 @@ const MissionBoard = ({
   }, [positions, currentIndex, progressInSegment]);
 
   return (
-    <div className="relative rounded-2xl border border-purple-500/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-purple-900/30 backdrop-blur p-5 md:p-6 shadow-[0_0_40px_-10px_rgba(168,85,247,0.4)] overflow-hidden">
+    <div className="relative rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-900/30 backdrop-blur p-5 md:p-6 shadow-[0_0_40px_-10px_rgba(0,217,163,0.45)] overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <Target className="h-5 w-5 text-fuchsia-400" />
+          <Target className="h-5 w-5 text-emerald-400" />
           <div>
-            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent leading-tight">
+            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-lime-300 via-emerald-300 to-teal-400 bg-clip-text text-transparent leading-tight">
               Ajude a K2 a cabear a cidade!
             </h3>
             <p className="text-[11px] text-slate-400 -mt-0.5">
