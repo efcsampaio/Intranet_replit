@@ -70,11 +70,6 @@ const AdminGamificacao = () => {
     staleTime: 30_000,
   });
 
-  // Apenas admin (após hooks para respeitar a regra dos hooks)
-  if (user && user.role !== "admin") {
-    return <Navigate to="/gamificacao" replace />;
-  }
-
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["gam_admin_missions"] });
     queryClient.invalidateQueries({ queryKey: ["gam_missions"] });
@@ -190,6 +185,11 @@ const AdminGamificacao = () => {
       totalPoints: list.reduce((s, m) => s + (m.points_reward || 0), 0),
     };
   }, [missionsQuery.data]);
+
+  // Apenas admin (depois de todos os hooks)
+  if (user && user.role !== "admin") {
+    return <Navigate to="/gamificacao" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#020617] text-foreground relative overflow-hidden">
