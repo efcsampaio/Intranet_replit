@@ -95,12 +95,7 @@ async function contarCancelamentos(
     }
     if (registros.length === 0) break;
 
-    for (const r of registros) {
-      const fin = norm(r.finalidade_motivo_cancelamento);
-      const eleg = norm(r.motivo_cancelamento_elegivel);
-      if ((fin === "A" || fin === "C") && eleg === "S") count += 1;
-    }
-
+    count += registros.length;
     acumulados += registros.length;
     if (registros.length < rp) break;
     pagina += 1;
