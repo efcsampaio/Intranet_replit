@@ -68,9 +68,12 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
     } catch (e) {
-      console.error("PWA refresh error", e);
+      console.error("Refresh error", e);
     } finally {
-      window.location.reload();
+      // Força bypass de cache adicionando timestamp
+      const url = new URL(window.location.href);
+      url.searchParams.set("_t", Date.now().toString());
+      window.location.replace(url.toString());
     }
   };
 
