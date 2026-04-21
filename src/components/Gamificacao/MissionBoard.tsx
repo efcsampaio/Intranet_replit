@@ -138,9 +138,17 @@ const MissionBoard = ({
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Target className="h-5 w-5 text-fuchsia-400" />
-          <h3 className="font-bold text-white text-lg bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent">
-            Trilha de Conquistas
-          </h3>
+          <div>
+            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent leading-tight">
+              Ajude a K2 a cabear a cidade!
+            </h3>
+            <p className="text-[11px] text-slate-400 -mt-0.5">
+              <span className="font-mono text-cyan-300 font-semibold">{currentIndex}</span>
+              {" / "}
+              <span className="font-mono text-fuchsia-300">{steps.length - 1}</span>
+              {" bairros conectados"}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs text-slate-400">
@@ -171,8 +179,11 @@ const MissionBoard = ({
         </div>
       </div>
 
-      {/* Tabuleiro SVG zig-zag */}
-      <div className="relative w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
+      {/* Tabuleiro SVG zig-zag com cidade ao fundo */}
+      <div className="relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
+        {/* Cidade cartoon ao entardecer */}
+        <CityBackdrop width={VB_W} height={VB_H} positions={positions} currentIndex={currentIndex} />
+
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
           className="absolute inset-0 w-full h-full"
