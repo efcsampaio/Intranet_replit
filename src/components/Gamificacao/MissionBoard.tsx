@@ -344,31 +344,31 @@ const MissionBoard = ({
           style={{
             left: `${(carPos.x / VB_W) * 100}%`,
             top: `${(carPos.y / VB_H) * 100}%`,
-            transform: "translate(-50%, -62%)",
+            transform: "translate(-50%, -50%)",
             transition: "left 700ms ease, top 700ms ease",
           }}
         >
-          <K2Avatar size={90} driving interactive />
+          <K2Avatar size={isMobile ? 58 : 76} driving interactive />
         </div>
       </div>
 
       {/* Próxima etapa */}
       {nextStep && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-3">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-k2-cyan/25 bg-k2-green/5 p-3">
           <div className="flex items-center gap-2 text-sm">
-            <Sparkles className="h-4 w-4 text-emerald-300" />
-            <span className="text-slate-300">Próxima parada:</span>
-            <span className="font-semibold text-white">{nextStep.label}</span>
+            <Sparkles className="h-4 w-4 text-k2-cyan" />
+            <span className="text-muted-foreground">Próxima parada:</span>
+            <span className="font-semibold text-primary-foreground">{nextStep.label}</span>
           </div>
-          <div className="text-xs font-mono text-lime-300">
+          <div className="text-xs font-mono text-k2-lime">
             faltam {Math.max(0, nextStep.points - effectivePoints)} pts
           </div>
         </div>
       )}
       {!nextStep && (
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-gradient-to-r from-lime-500/10 via-emerald-500/15 to-teal-500/10 p-3 text-sm">
-          <Trophy className="h-4 w-4 text-yellow-300" />
-          <span className="text-emerald-100 font-semibold">
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-k2-cyan/40 bg-gradient-to-r from-k2-lime/10 via-k2-cyan/15 to-k2-green/10 p-3 text-sm">
+          <Trophy className="h-4 w-4 text-k2-lime" />
+          <span className="text-primary-foreground font-semibold">
             🎉 Cidade 100% K2! Você cabeou todos os bairros e virou uma Lenda!
           </span>
         </div>
