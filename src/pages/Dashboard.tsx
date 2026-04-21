@@ -118,13 +118,18 @@ const Dashboard = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-baseline gap-2">
-                      <p className={cardValueClass}>
-                        {percentual ? `${percentual.toFixed(1)}%` : "0%"}
+                    <div className="flex items-baseline gap-3 flex-wrap">
+                      <p className="text-4xl md:text-5xl font-bold leading-none text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]">
+                        {metaMes}
                       </p>
-                      <span className="text-xs text-slate-400">
-                        ({instalacoesPeriodo} de {metaMes})
-                      </span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-lg font-semibold text-emerald-400">
+                          {percentual ? `${percentual.toFixed(1)}%` : "0%"}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          ({instalacoesPeriodo} realizadas)
+                        </span>
+                      </div>
                     </div>
 
                     {metaMes > 0 ? (
