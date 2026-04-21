@@ -45,6 +45,7 @@ const Dashboard = () => {
   const canEditGoal = Boolean(data?.canEditGoal);
   const vendasDoDia = (data?.vendasDoDiaCount as number | undefined) ?? 0;
   const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
+  const vendasPeriodo = (data?.vendasNoPeriodoCount as number | undefined) ?? 0;
 
   const upsertGoal = useUpsertSalesGoal();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
