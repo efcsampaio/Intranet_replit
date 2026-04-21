@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Play, RotateCcw, Wifi as WifiIcon } from "lucide-react";
 import K2Avatar from "./K2Avatar";
 import CityBackdrop from "./CityBackdrop";
+import RivalsParade from "./RivalsParade";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Wifi, Router, Cable, Headset, Building2, ShieldCheck,
