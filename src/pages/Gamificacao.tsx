@@ -166,23 +166,29 @@ const Gamificacao = () => {
 
         {/* NÍVEL */}
         <Card className="mb-8 p-6 bg-gradient-to-br from-k2-header/90 via-k2-mid/60 to-k2-emerald/20 border-k2-cyan/30 backdrop-blur shadow-lg">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+            <div className="flex items-center gap-4">
               <div className="relative">
-                <div className="h-14 w-14 rounded-full bg-gradient-to-br from-k2-lime via-k2-cyan to-k2-green flex items-center justify-center text-primary-foreground font-bold text-xl shadow-md">
+                <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-k2-lime via-k2-cyan to-k2-green flex items-center justify-center text-primary-foreground font-black text-2xl shadow-md">
                   {levelInfo.level}
                 </div>
                 <Sparkles className="absolute -top-1 -right-1 h-4 w-4 text-k2-lime animate-pulse" />
               </div>
               <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wider">Nível atual</div>
-                <div className="text-xl font-bold text-primary-foreground">Lv. {levelInfo.level}</div>
+                <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">Nível atual</div>
+                <div className="text-2xl font-bold text-primary-foreground leading-tight">Nível {levelInfo.level}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  <span className="text-k2-cyan font-mono font-semibold">{Math.round(levelInfo.progress)}%</span> até o próximo nível
+                </div>
               </div>
             </div>
             <div className="text-right text-sm">
-              <div className="text-muted-foreground">Próximo nível</div>
-              <div className="text-k2-cyan font-mono font-bold">
-                {totalPoints} / {levelInfo.nextLevelMin} pts
+              <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">Próximo nível</div>
+              <div className="font-mono">
+                <span className="text-k2-lime font-bold text-lg">{totalPoints}</span>
+                <span className="text-muted-foreground"> / </span>
+                <span className="text-k2-cyan font-bold text-lg">{levelInfo.nextLevelMin}</span>
+                <span className="text-muted-foreground text-xs"> pts</span>
               </div>
             </div>
           </div>
@@ -432,12 +438,18 @@ const Gamificacao = () => {
 const KpiCard = ({
   icon: Icon, label, value, gradient, border, glow, iconColor,
 }: any) => (
-  <Card className={`p-4 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow}`}>
-    <div className="flex items-center justify-between mb-2">
-      <Icon className={`h-5 w-5 ${iconColor}`} />
+  <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4`}>
+    <div className={`h-11 w-11 md:h-12 md:w-12 rounded-xl bg-k2-header/60 border border-k2-cyan/15 flex items-center justify-center shrink-0`}>
+      <Icon className={`h-5 w-5 md:h-6 md:w-6 ${iconColor}`} />
     </div>
-    <div className="text-2xl md:text-3xl font-bold text-white font-mono">{value}</div>
-    <div className="text-xs text-slate-400 mt-1">{label}</div>
+    <div className="flex-1 min-w-0">
+      <div className="text-[11px] md:text-xs text-muted-foreground uppercase tracking-wider font-medium truncate">
+        {label}
+      </div>
+      <div className="text-xl md:text-2xl lg:text-3xl font-bold text-primary-foreground font-mono leading-tight mt-0.5">
+        {value}
+      </div>
+    </div>
   </Card>
 );
 
