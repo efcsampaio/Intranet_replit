@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Play, RotateCcw } from "lucide-react";
+import { Play, RotateCcw, Wifi as WifiIcon } from "lucide-react";
 import K2Avatar from "./K2Avatar";
+import CityBackdrop from "./CityBackdrop";
 import {
   Wifi, Router, Cable, Antenna, Signal, Wrench,
   Flag, Zap, Sparkles, Trophy, Target,
