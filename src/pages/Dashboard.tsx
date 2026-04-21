@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign } from "lucide-react";
+import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
+import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import {
   glassCardClass,
@@ -46,6 +47,11 @@ const Dashboard = () => {
   const vendasDoDia = (data?.vendasDoDiaCount as number | undefined) ?? 0;
   const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
   const vendasPeriodo = (data?.vendasNoPeriodoCount as number | undefined) ?? 0;
+
+  const { data: cancelamentosAtual = 0, isLoading: loadingCancelamentos } = useCancelamentosMes({
+    startDate,
+    endDate,
+  });
 
   const upsertGoal = useUpsertSalesGoal();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
