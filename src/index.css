@@ -122,3 +122,42 @@
   40%  { transform: scale(1.6); opacity: 1; }
   100% { transform: scale(2.2); opacity: 0; }
 }
+
+/* 🎆 Fogos de artifício ao cabear um bairro */
+@keyframes k2-firework-burst {
+  0% {
+    transform: rotate(var(--angle)) translateY(0) scale(0.6);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--angle)) translateY(-26px) scale(0.2);
+    opacity: 0;
+  }
+}
+.k2-firework-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 9999px;
+  background: var(--color, #00d9a3);
+  box-shadow: 0 0 6px var(--color, #00d9a3), 0 0 12px var(--color, #00d9a3);
+  transform-origin: center;
+  animation: k2-firework-burst 900ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes k2-firework-label {
+  0%   { transform: translate(-50%, 4px) scale(0.6); opacity: 0; }
+  20%  { transform: translate(-50%, -2px) scale(1.1); opacity: 1; }
+  80%  { transform: translate(-50%, -10px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -18px) scale(0.95); opacity: 0; }
+}
+.k2-firework-label {
+  animation: k2-firework-label 1100ms ease-out forwards;
+  text-shadow: 0 0 6px rgba(0,217,163,0.8);
+}
