@@ -155,7 +155,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
               opacity={cabled ? 0.95 : 0}
               style={{
                 transition: "stroke-dashoffset 700ms ease, opacity 300ms ease",
-                filter: cabled ? "drop-shadow(0 0 3px rgba(34,211,238,0.7))" : undefined,
+                filter: cabled ? "drop-shadow(0 0 3px rgba(0,217,163,0.85))" : undefined,
               }}
             />
             {/* Faísca pulsando na ponta quando o cabo acabou de chegar */}
@@ -164,7 +164,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
                 cx={poleX}
                 cy={poleTop}
                 r="3"
-                fill="#22d3ee"
+                fill="#00d9a3"
                 style={{
                   animation: "k2-spark-pulse 900ms ease-out 1",
                   transformOrigin: `${poleX}px ${poleTop}px`,
