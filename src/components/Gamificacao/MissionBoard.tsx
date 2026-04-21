@@ -152,7 +152,7 @@ const MissionBoard = ({
   }, [positions, currentIndex, progressInSegment]);
 
   return (
-    <div className="relative rounded-2xl border border-k2-cyan/30 bg-gradient-to-br from-k2-dark/95 via-k2-mid/60 to-k2-emerald/25 backdrop-blur p-4 md:p-6 shadow-lg overflow-hidden">
+    <div className="relative rounded-2xl border border-k2-cyan/25 bg-gradient-to-br from-k2-header/70 via-k2-header/50 to-k2-emerald/15 backdrop-blur p-4 md:p-6 shadow-lg overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
