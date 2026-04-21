@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Play, RotateCcw } from "lucide-react";
+import { Play, RotateCcw, Wifi as WifiIcon } from "lucide-react";
 import K2Avatar from "./K2Avatar";
+import CityBackdrop from "./CityBackdrop";
 import {
   Wifi, Router, Cable, Antenna, Signal, Wrench,
   Flag, Zap, Sparkles, Trophy, Target,
@@ -137,9 +138,17 @@ const MissionBoard = ({
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Target className="h-5 w-5 text-fuchsia-400" />
-          <h3 className="font-bold text-white text-lg bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent">
-            Trilha de Conquistas
-          </h3>
+          <div>
+            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent leading-tight">
+              Ajude a K2 a cabear a cidade!
+            </h3>
+            <p className="text-[11px] text-slate-400 -mt-0.5">
+              <span className="font-mono text-cyan-300 font-semibold">{currentIndex}</span>
+              {" / "}
+              <span className="font-mono text-fuchsia-300">{steps.length - 1}</span>
+              {" bairros conectados"}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs text-slate-400">
@@ -170,8 +179,11 @@ const MissionBoard = ({
         </div>
       </div>
 
-      {/* Tabuleiro SVG zig-zag */}
-      <div className="relative w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
+      {/* Tabuleiro SVG zig-zag com cidade ao fundo */}
+      <div className="relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
+        {/* Cidade cartoon ao entardecer */}
+        <CityBackdrop width={VB_W} height={VB_H} positions={positions} currentIndex={currentIndex} />
+
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
           className="absolute inset-0 w-full h-full"
@@ -271,6 +283,12 @@ const MissionBoard = ({
                 }`}
               >
                 <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-white" : "text-slate-600"}`} />
+                {/* Wi-Fi pulsando sobre o bairro conectado */}
+                {reached && i > 0 && (
+                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-cyan-400/30 flex items-center justify-center animate-pulse">
+                    <WifiIcon className="h-2.5 w-2.5 text-cyan-200" />
+                  </div>
+                )}
                 {isCurrent && (
                   <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-yellow-300 animate-pulse" />
                 )}
@@ -317,10 +335,10 @@ const MissionBoard = ({
         </div>
       )}
       {!nextStep && (
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-yellow-400/30 bg-yellow-500/10 p-3 text-sm">
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-yellow-400/30 bg-gradient-to-r from-yellow-500/10 via-cyan-500/10 to-fuchsia-500/10 p-3 text-sm">
           <Trophy className="h-4 w-4 text-yellow-300" />
           <span className="text-yellow-200 font-semibold">
-            Você é uma Lenda K2! 🏆
+            🎉 Cidade 100% K2! Você cabeou todos os bairros e virou uma Lenda!
           </span>
         </div>
       )}
