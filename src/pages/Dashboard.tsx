@@ -157,6 +157,40 @@ const Dashboard = () => {
                     </p>
                   </button>
                 )}
+
+                {loading ? (
+                  <MetricSkeleton />
+                ) : (
+                  <div className={glassCardClass + " text-left animate-fade-in"}>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={cardLabelClass}>Vendas e instalações do dia</span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10">
+                        <ShoppingCart className="h-4 w-4 text-cyan-400" />
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline gap-6 flex-wrap">
+                      <div className="flex flex-col">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 flex items-center gap-1">
+                          <ShoppingCart className="h-3 w-3" /> Vendas
+                        </span>
+                        <p className="text-4xl md:text-5xl font-bold leading-none text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]">
+                          {vendasDoDia}
+                        </p>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 flex items-center gap-1">
+                          <Wrench className="h-3 w-3" /> Instalações
+                        </span>
+                        <p className="text-4xl md:text-5xl font-bold leading-none text-emerald-400 drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]">
+                          {instalacoesDoDia}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className={cardDescClass}>Totais consolidados do dia atual.</p>
+                  </div>
+                )}
               </div>
             </section>
           </div>
