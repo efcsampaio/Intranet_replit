@@ -432,12 +432,18 @@ const Gamificacao = () => {
 const KpiCard = ({
   icon: Icon, label, value, gradient, border, glow, iconColor,
 }: any) => (
-  <Card className={`p-4 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow}`}>
-    <div className="flex items-center justify-between mb-2">
-      <Icon className={`h-5 w-5 ${iconColor}`} />
+  <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4`}>
+    <div className={`h-11 w-11 md:h-12 md:w-12 rounded-xl bg-k2-header/60 border border-k2-cyan/15 flex items-center justify-center shrink-0`}>
+      <Icon className={`h-5 w-5 md:h-6 md:w-6 ${iconColor}`} />
     </div>
-    <div className="text-2xl md:text-3xl font-bold text-white font-mono">{value}</div>
-    <div className="text-xs text-slate-400 mt-1">{label}</div>
+    <div className="flex-1 min-w-0">
+      <div className="text-[11px] md:text-xs text-muted-foreground uppercase tracking-wider font-medium truncate">
+        {label}
+      </div>
+      <div className="text-xl md:text-2xl lg:text-3xl font-bold text-primary-foreground font-mono leading-tight mt-0.5">
+        {value}
+      </div>
+    </div>
   </Card>
 );
 
