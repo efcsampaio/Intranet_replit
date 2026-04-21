@@ -151,7 +151,7 @@ const RivalsParade = ({ active }: Props) => {
         className="k2-rival-runner absolute"
         style={{
           bottom: "0px",
-          width: "150px",
+          width: "190px",
           height: "108px",
           animationDuration: "8s",
           animationDelay: "2.2s",
