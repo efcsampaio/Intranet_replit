@@ -133,35 +133,35 @@ const MissionBoard = ({
   }, [positions, currentIndex, progressInSegment]);
 
   return (
-    <div className="relative rounded-2xl border border-purple-500/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-purple-900/30 backdrop-blur p-5 md:p-6 shadow-[0_0_40px_-10px_rgba(168,85,247,0.4)] overflow-hidden">
+    <div className="relative rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-900/30 backdrop-blur p-5 md:p-6 shadow-[0_0_40px_-10px_rgba(0,217,163,0.45)] overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <Target className="h-5 w-5 text-fuchsia-400" />
+          <Target className="h-5 w-5 text-emerald-400" />
           <div>
-            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent leading-tight">
+            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-lime-300 via-emerald-300 to-teal-400 bg-clip-text text-transparent leading-tight">
               Ajude a K2 a cabear a cidade!
             </h3>
             <p className="text-[11px] text-slate-400 -mt-0.5">
-              <span className="font-mono text-cyan-300 font-semibold">{currentIndex}</span>
+              <span className="font-mono text-emerald-300 font-semibold">{currentIndex}</span>
               {" / "}
-              <span className="font-mono text-fuchsia-300">{steps.length - 1}</span>
+              <span className="font-mono text-lime-300">{steps.length - 1}</span>
               {" bairros conectados"}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs text-slate-400">
-            <span className="font-mono text-cyan-300 font-bold">{effectivePoints}</span>
+            <span className="font-mono text-emerald-300 font-bold">{effectivePoints}</span>
             {" / "}
-            <span className="font-mono text-fuchsia-300">{finalGoal}</span>
+            <span className="font-mono text-lime-300">{finalGoal}</span>
             {" pts"}
           </div>
           {demoPoints === null ? (
             <Button
               size="sm"
               variant="outline"
-              className="h-7 px-2 border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/10"
+              className="h-7 px-2 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/10"
               onClick={() => setDemoPoints(0)}
             >
               <Play className="h-3 w-3 mr-1" /> Demo
@@ -170,7 +170,7 @@ const MissionBoard = ({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 px-2 border-fuchsia-400/40 text-fuchsia-200 hover:bg-fuchsia-500/10"
+              className="h-7 px-2 border-lime-400/40 text-lime-200 hover:bg-lime-500/10"
               onClick={() => setDemoPoints(null)}
             >
               <RotateCcw className="h-3 w-3 mr-1" /> Reset
@@ -191,9 +191,9 @@ const MissionBoard = ({
         >
           <defs>
             <linearGradient id="roadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#22d3ee" />
-              <stop offset="50%" stopColor="#d946ef" />
-              <stop offset="100%" stopColor="#a855f7" />
+              <stop offset="0%" stopColor="#84cc16" />
+              <stop offset="50%" stopColor="#00d9a3" />
+              <stop offset="100%" stopColor="#0ea5a4" />
             </linearGradient>
             <filter id="neonGlow">
               <feGaussianBlur stdDeviation="4" result="blur" />
@@ -278,19 +278,47 @@ const MissionBoard = ({
               <div
                 className={`relative h-9 w-9 md:h-10 md:w-10 rounded-full flex items-center justify-center border-2 transition-all ${
                   reached
-                    ? "bg-gradient-to-br from-fuchsia-500 to-cyan-500 border-white/40 shadow-[0_0_12px_rgba(217,70,239,0.7)]"
+                    ? "bg-gradient-to-br from-lime-400 via-emerald-500 to-teal-500 border-white/40 shadow-[0_0_14px_rgba(0,217,163,0.75)]"
                     : "bg-slate-800 border-slate-700"
                 }`}
               >
                 <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-white" : "text-slate-600"}`} />
                 {/* Wi-Fi pulsando sobre o bairro conectado */}
                 {reached && i > 0 && (
-                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-cyan-400/30 flex items-center justify-center animate-pulse">
-                    <WifiIcon className="h-2.5 w-2.5 text-cyan-200" />
+                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-emerald-400/30 flex items-center justify-center animate-pulse">
+                    <WifiIcon className="h-2.5 w-2.5 text-emerald-100" />
                   </div>
                 )}
                 {isCurrent && (
                   <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-yellow-300 animate-pulse" />
+                )}
+                {/* 🎆 Fogos celebrando o bairro recém-cabeado (etapa atual) */}
+                {isCurrent && i > 0 && (
+                  <div
+                    key={`fw-${i}-${currentIndex}`}
+                    className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none"
+                    aria-hidden
+                  >
+                    <div className="relative w-16 h-16">
+                      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg, idx) => (
+                        <span
+                          key={idx}
+                          className="k2-firework-spark"
+                          style={{
+                            ["--angle" as any]: `${deg}deg`,
+                            ["--color" as any]:
+                              idx % 3 === 0 ? "#84cc16" : idx % 3 === 1 ? "#00d9a3" : "#fde047",
+                            animationDelay: `${idx * 30}ms`,
+                          }}
+                        />
+                      ))}
+                      <span
+                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-bold text-emerald-200 whitespace-nowrap k2-firework-label"
+                      >
+                        +1 bairro!
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
               {!isTop && (
@@ -323,21 +351,21 @@ const MissionBoard = ({
 
       {/* Próxima etapa */}
       {nextStep && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-cyan-400/20 bg-cyan-500/5 p-3">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-3">
           <div className="flex items-center gap-2 text-sm">
-            <Sparkles className="h-4 w-4 text-cyan-300" />
+            <Sparkles className="h-4 w-4 text-emerald-300" />
             <span className="text-slate-300">Próxima parada:</span>
             <span className="font-semibold text-white">{nextStep.label}</span>
           </div>
-          <div className="text-xs font-mono text-fuchsia-300">
+          <div className="text-xs font-mono text-lime-300">
             faltam {Math.max(0, nextStep.points - effectivePoints)} pts
           </div>
         </div>
       )}
       {!nextStep && (
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-yellow-400/30 bg-gradient-to-r from-yellow-500/10 via-cyan-500/10 to-fuchsia-500/10 p-3 text-sm">
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-gradient-to-r from-lime-500/10 via-emerald-500/15 to-teal-500/10 p-3 text-sm">
           <Trophy className="h-4 w-4 text-yellow-300" />
-          <span className="text-yellow-200 font-semibold">
+          <span className="text-emerald-100 font-semibold">
             🎉 Cidade 100% K2! Você cabeou todos os bairros e virou uma Lenda!
           </span>
         </div>

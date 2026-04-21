@@ -49,14 +49,14 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
           <stop offset="0%" stopColor="#fde047" stopOpacity="0.95" />
           <stop offset="100%" stopColor="#facc15" stopOpacity="0" />
         </radialGradient>
-        {/* Glow do poste cabeado (cyan K2) */}
+        {/* Glow do poste cabeado (verde K2) */}
         <radialGradient id="poleGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+          <stop offset="0%" stopColor="#00d9a3" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="#00d9a3" stopOpacity="0" />
         </radialGradient>
-        {/* Cabo K2 (cyan → teal) */}
+        {/* Cabo K2 (verde K2 → teal) */}
         <linearGradient id="k2Cable" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#22d3ee" />
+          <stop offset="0%" stopColor="#00d9a3" />
           <stop offset="100%" stopColor="#14b8a6" />
         </linearGradient>
       </defs>
@@ -113,7 +113,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
         y1={height * 0.78}
         x2={width}
         y2={height * 0.78}
-        stroke="#22d3ee"
+        stroke="#00d9a3"
         strokeWidth="0.8"
         opacity="0.4"
       />
@@ -155,7 +155,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
               opacity={cabled ? 0.95 : 0}
               style={{
                 transition: "stroke-dashoffset 700ms ease, opacity 300ms ease",
-                filter: cabled ? "drop-shadow(0 0 3px rgba(34,211,238,0.7))" : undefined,
+                filter: cabled ? "drop-shadow(0 0 3px rgba(0,217,163,0.85))" : undefined,
               }}
             />
             {/* Faísca pulsando na ponta quando o cabo acabou de chegar */}
@@ -164,7 +164,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
                 cx={poleX}
                 cy={poleTop}
                 r="3"
-                fill="#22d3ee"
+                fill="#00d9a3"
                 style={{
                   animation: "k2-spark-pulse 900ms ease-out 1",
                   transformOrigin: `${poleX}px ${poleTop}px`,
