@@ -47,12 +47,13 @@
     --k2-blue-accent: 199 100% 40%;
     --k2-orange: 36 100% 50%;
     --k2-header: 210 100% 12%;
-    --k2-city-sky-top: 220 84% 8%;
-    --k2-city-sky-mid: 207 76% 12%;
-    --k2-city-horizon: 166 64% 18%;
-    --k2-city-building-a: 217 42% 17%;
-    --k2-city-building-b: 215 48% 12%;
-    --k2-city-ground: 215 42% 11%;
+    /* Cidade alinhada ao tom do header/app (--k2-header: 210 100% 12%) */
+    --k2-city-sky-top: 210 70% 10%;
+    --k2-city-sky-mid: 200 60% 16%;
+    --k2-city-horizon: 168 55% 26%;
+    --k2-city-building-a: 205 45% 26%;
+    --k2-city-building-b: 208 50% 20%;
+    --k2-city-ground: 210 55% 14%;
 
     --sidebar-background: 210 100% 10%;
     --sidebar-foreground: 210 20% 80%;
