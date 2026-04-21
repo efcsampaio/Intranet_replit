@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import K2Avatar from "./K2Avatar";
 import {
-  Wifi, Router, Cable, Antenna, Signal, Wrench, Award,
+  Wifi, Router, Cable, Antenna, Signal, Wrench,
   Flag, Zap, Sparkles, Trophy, Target,
 } from "lucide-react";
 
@@ -12,15 +12,11 @@ interface BoardStep {
 }
 
 interface MissionBoardProps {
-  /** Pontos totais acumulados do usuário */
   totalPoints: number;
-  /** Pontos da próxima meta (nível, missão, etc) */
   goalPoints?: number;
-  /** Etapas customizadas (caso queira sobrescrever as padrões) */
   steps?: BoardStep[];
 }
 
-// Etapas temáticas de provedor de internet — jornada do instalador
 const DEFAULT_STEPS: BoardStep[] = [
   { label: "Largada", icon: Flag, points: 0 },
   { label: "Cabeamento", icon: Cable, points: 100 },
@@ -33,15 +29,61 @@ const DEFAULT_STEPS: BoardStep[] = [
   { label: "Lenda K2", icon: Trophy, points: 3000 },
 ];
 
-/**
- * Tabuleiro estilo board game: o Uno Mille K2 avança por etapas
- * temáticas de provedor de internet, mostrando o progresso visual.
- */
+// Geometria do zig-zag em coordenadas SVG (viewBox 1000 x 360)
+const VB_W = 1000;
+const VB_H = 360;
+const PAD_X = 60;
+
+/** Calcula posição (x,y) de cada step ao longo da pista zig-zag */
+function getStepPositions(count: number) {
+  const usable = VB_W - PAD_X * 2;
+  const gap = usable / (count - 1);
+  return Array.from({ length: count }, (_, i) => {
+    const x = PAD_X + gap * i;
+    // alterna entre topo e base com curva suave
+    const y = i % 2 === 0 ? VB_H - 80 : 80;
+    return { x, y };
+  });
+}
+
+/** Constrói path SVG suave (curvas) que passa pelos pontos */
+function buildPath(points: { x: number; y: number }[]) {
+  if (points.length === 0) return "";
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const cx1 = prev.x + (curr.x - prev.x) / 2;
+    const cy1 = prev.y;
+    const cx2 = prev.x + (curr.x - prev.x) / 2;
+    const cy2 = curr.y;
+    d += ` C ${cx1} ${cy1}, ${cx2} ${cy2}, ${curr.x} ${curr.y}`;
+  }
+  return d;
+}
+
+/** Interpola posição ao longo de um segmento de Bezier cúbico */
+function bezierPoint(
+  p0: { x: number; y: number },
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  p3: { x: number; y: number },
+  t: number,
+) {
+  const mt = 1 - t;
+  const x = mt ** 3 * p0.x + 3 * mt ** 2 * t * p1.x + 3 * mt * t ** 2 * p2.x + t ** 3 * p3.x;
+  const y = mt ** 3 * p0.y + 3 * mt ** 2 * t * p1.y + 3 * mt * t ** 2 * p2.y + t ** 3 * p3.y;
+  return { x, y };
+}
+
 const MissionBoard = ({
   totalPoints,
   goalPoints,
   steps = DEFAULT_STEPS,
 }: MissionBoardProps) => {
+  const positions = useMemo(() => getStepPositions(steps.length), [steps.length]);
+  const pathD = useMemo(() => buildPath(positions), [positions]);
+
   const { currentIndex, progressInSegment } = useMemo(() => {
     let idx = 0;
     for (let i = 0; i < steps.length; i++) {
@@ -61,14 +103,22 @@ const MissionBoard = ({
   const nextStep = steps[currentIndex + 1];
   const finalGoal = goalPoints ?? steps[steps.length - 1].points;
 
-  // Pontos do peão na trilha (em %): cada step ocupa um intervalo igual
-  const segmentSize = 100 / (steps.length - 1);
-  const carPosition = currentIndex * segmentSize + progressInSegment * segmentSize;
+  // Posição do carro ao longo da curva atual
+  const carPos = useMemo(() => {
+    const p0 = positions[currentIndex];
+    const p3 = positions[currentIndex + 1];
+    if (!p3) return { x: p0.x, y: p0.y };
+    const cx1 = p0.x + (p3.x - p0.x) / 2;
+    const cy1 = p0.y;
+    const cx2 = p0.x + (p3.x - p0.x) / 2;
+    const cy2 = p3.y;
+    return bezierPoint(p0, { x: cx1, y: cy1 }, { x: cx2, y: cy2 }, p3, progressInSegment);
+  }, [positions, currentIndex, progressInSegment]);
 
   return (
     <div className="relative rounded-2xl border border-purple-500/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-purple-900/30 backdrop-blur p-5 md:p-6 shadow-[0_0_40px_-10px_rgba(168,85,247,0.4)] overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Target className="h-5 w-5 text-fuchsia-400" />
           <h3 className="font-bold text-white text-lg bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent">
@@ -83,79 +133,142 @@ const MissionBoard = ({
         </div>
       </div>
 
-      {/* Tabuleiro */}
-      <div className="relative pt-12 pb-2">
-        {/* Estrada (linha base) */}
-        <div className="relative h-2 mx-4">
-          {/* Asfalto */}
-          <div className="absolute inset-0 rounded-full bg-slate-800 border border-slate-700/60" />
-          {/* Faixa central tracejada */}
-          <div
-            className="absolute inset-y-0 left-0 right-0 flex items-center"
-            aria-hidden
-          >
-            <div
-              className="w-full border-t border-dashed border-yellow-400/40"
-            />
-          </div>
-          {/* Trilha preenchida (gradiente neon) */}
-          <div
-            className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-purple-500 shadow-[0_0_15px_rgba(217,70,239,0.6)] transition-all duration-700"
-            style={{ width: `${carPosition}%` }}
-          />
-        </div>
-
-        {/* Marcos (etapas) */}
-        <div className="absolute inset-x-4 top-12 flex justify-between -translate-y-1/2 pointer-events-none">
-          {steps.map((step, i) => {
-            const Icon = step.icon;
-            const reached = i <= currentIndex;
-            const isCurrent = i === currentIndex;
-            return (
-              <div key={i} className="flex flex-col items-center" style={{ width: 1 }}>
-                <div
-                  className={`relative -mt-1 h-8 w-8 md:h-9 md:w-9 rounded-full flex items-center justify-center border-2 transition-all ${
-                    reached
-                      ? "bg-gradient-to-br from-fuchsia-500 to-cyan-500 border-white/40 shadow-[0_0_12px_rgba(217,70,239,0.7)]"
-                      : "bg-slate-800 border-slate-700"
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 md:h-4.5 md:w-4.5 ${
-                      reached ? "text-white" : "text-slate-600"
-                    }`}
-                  />
-                  {isCurrent && (
-                    <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-yellow-300 animate-pulse" />
-                  )}
-                </div>
-                <div
-                  className={`mt-2 text-[10px] md:text-xs font-medium whitespace-nowrap ${
-                    reached ? "text-slate-200" : "text-slate-500"
-                  }`}
-                >
-                  {step.label}
-                </div>
-                <div className="text-[9px] md:text-[10px] font-mono text-slate-500">
-                  {step.points}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Avatar (carro K2 3D) */}
-        <div
-          className="absolute top-12 -translate-y-[70%] transition-all duration-700 ease-out"
-          style={{ left: `calc(1rem + ${carPosition}% - 40px)` }}
+      {/* Tabuleiro SVG zig-zag */}
+      <div className="relative w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
+        <svg
+          viewBox={`0 0 ${VB_W} ${VB_H}`}
+          className="absolute inset-0 w-full h-full"
+          preserveAspectRatio="none"
         >
-          <K2Avatar size={80} driving interactive />
+          <defs>
+            <linearGradient id="roadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#22d3ee" />
+              <stop offset="50%" stopColor="#d946ef" />
+              <stop offset="100%" stopColor="#a855f7" />
+            </linearGradient>
+            <filter id="neonGlow">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          {/* Asfalto (linha base escura) */}
+          <path
+            d={pathD}
+            fill="none"
+            stroke="#1e293b"
+            strokeWidth="22"
+            strokeLinecap="round"
+          />
+          {/* Borda da pista */}
+          <path
+            d={pathD}
+            fill="none"
+            stroke="#334155"
+            strokeWidth="24"
+            strokeLinecap="round"
+            opacity="0.4"
+          />
+          {/* Faixa central tracejada */}
+          <path
+            d={pathD}
+            fill="none"
+            stroke="#facc15"
+            strokeWidth="1.5"
+            strokeDasharray="8 10"
+            opacity="0.5"
+          />
+          {/* Trilha preenchida (gradiente neon) - usa pathLength para progresso */}
+          <path
+            d={pathD}
+            fill="none"
+            stroke="url(#roadGrad)"
+            strokeWidth="6"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray={1}
+            strokeDashoffset={1 - (currentIndex + progressInSegment) / (steps.length - 1)}
+            filter="url(#neonGlow)"
+            style={{ transition: "stroke-dashoffset 700ms ease" }}
+          />
+        </svg>
+
+        {/* Marcos (etapas) - sobrepostos em coordenadas % */}
+        {steps.map((step, i) => {
+          const Icon = step.icon;
+          const reached = i <= currentIndex;
+          const isCurrent = i === currentIndex;
+          const pos = positions[i];
+          const leftPct = (pos.x / VB_W) * 100;
+          const topPct = (pos.y / VB_H) * 100;
+          const isTop = i % 2 !== 0; // y=80 → topo
+          return (
+            <div
+              key={i}
+              className="absolute flex flex-col items-center pointer-events-none"
+              style={{
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+            >
+              {/* label acima OU abaixo do ícone para não cruzar a pista */}
+              {isTop && (
+                <div className="mb-1 text-center">
+                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-slate-200" : "text-slate-500"}`}>
+                    {step.label}
+                  </div>
+                  <div className="text-[9px] md:text-[10px] font-mono text-slate-500">
+                    {step.points}
+                  </div>
+                </div>
+              )}
+              <div
+                className={`relative h-9 w-9 md:h-10 md:w-10 rounded-full flex items-center justify-center border-2 transition-all ${
+                  reached
+                    ? "bg-gradient-to-br from-fuchsia-500 to-cyan-500 border-white/40 shadow-[0_0_12px_rgba(217,70,239,0.7)]"
+                    : "bg-slate-800 border-slate-700"
+                }`}
+              >
+                <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-white" : "text-slate-600"}`} />
+                {isCurrent && (
+                  <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-yellow-300 animate-pulse" />
+                )}
+              </div>
+              {!isTop && (
+                <div className="mt-1 text-center">
+                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-slate-200" : "text-slate-500"}`}>
+                    {step.label}
+                  </div>
+                  <div className="text-[9px] md:text-[10px] font-mono text-slate-500">
+                    {step.points}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Avatar K2 - posicionado em % conforme a curva, deslocado para cima da pista */}
+        <div
+          className="absolute pointer-events-auto"
+          style={{
+            left: `${(carPos.x / VB_W) * 100}%`,
+            top: `${(carPos.y / VB_H) * 100}%`,
+            transform: "translate(-50%, -85%)",
+            transition: "left 700ms ease, top 700ms ease",
+          }}
+        >
+          <K2Avatar size={90} driving interactive />
         </div>
       </div>
 
       {/* Próxima etapa */}
       {nextStep && (
-        <div className="mt-10 flex items-center justify-between gap-3 rounded-lg border border-cyan-400/20 bg-cyan-500/5 p-3">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-cyan-400/20 bg-cyan-500/5 p-3">
           <div className="flex items-center gap-2 text-sm">
             <Sparkles className="h-4 w-4 text-cyan-300" />
             <span className="text-slate-300">Próxima parada:</span>
@@ -167,7 +280,7 @@ const MissionBoard = ({
         </div>
       )}
       {!nextStep && (
-        <div className="mt-10 flex items-center justify-center gap-2 rounded-lg border border-yellow-400/30 bg-yellow-500/10 p-3 text-sm">
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-yellow-400/30 bg-yellow-500/10 p-3 text-sm">
           <Trophy className="h-4 w-4 text-yellow-300" />
           <span className="text-yellow-200 font-semibold">
             Você é uma Lenda K2! 🏆
