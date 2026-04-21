@@ -256,7 +256,7 @@ const Dashboard = () => {
                         </div>
 
                         <div className="flex flex-col gap-2">
-                          <p className="text-3xl md:text-4xl font-bold leading-none text-emerald-400 drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]">
+                          <p className="text-2xl md:text-3xl font-bold leading-tight text-emerald-400 drop-shadow-[0_0_12px_rgba(52,211,153,0.35)] break-all">
                             {fmt(projecao)}
                           </p>
                           <div className="flex items-baseline gap-2 flex-wrap">
