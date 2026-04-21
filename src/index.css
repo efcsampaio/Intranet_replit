@@ -187,6 +187,32 @@
   transform-box: fill-box;
   filter: drop-shadow(0 0 6px hsl(25 100% 55% / 0.85));
 }
+/* 📳 Tremor leve da cena quando o dragão cospe fogo (apenas dentro do container) */
+@keyframes k2-scene-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20%      { transform: translate(-1.5px, 1px); }
+  40%      { transform: translate(2px, -1px); }
+  60%      { transform: translate(-1px, -1.5px); }
+  80%      { transform: translate(1.5px, 1px); }
+}
+.k2-scene-shake {
+  animation: k2-scene-shake 0.22s ease-in-out infinite;
+  will-change: transform;
+}
+/* ⚡ Flash laranja sobreposto, sincronizado com o fogo */
+@keyframes k2-fire-flash {
+  0%, 100% { opacity: 0; }
+  10%      { opacity: 0.35; }
+  25%      { opacity: 0; }
+}
+.k2-fire-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 75% 70%, hsl(25 100% 55% / 0.9), hsl(45 100% 60% / 0.4) 40%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: k2-fire-flash 0.22s ease-out infinite;
+}
 @keyframes k2-blink-text {
   0%, 49%   { opacity: 1; filter: drop-shadow(0 0 8px hsl(var(--k2-orange))); }
   50%, 100% { opacity: 0.35; filter: none; }

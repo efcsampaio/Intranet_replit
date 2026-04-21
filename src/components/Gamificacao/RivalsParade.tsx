@@ -133,7 +133,7 @@ const RivalsParade = ({ active }: Props) => {
           width: "150px",
           height: "108px",
           animationDuration: "8s",
-          animationDelay: "1.4s",
+          animationDelay: "0.35s",
         }}
       >
         <div className="k2-dragon-stomp h-full w-full">

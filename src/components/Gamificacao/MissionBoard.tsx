@@ -212,11 +212,17 @@ const MissionBoard = ({
 
       {/* Tabuleiro SVG zig-zag com cidade ao fundo */}
       <div className="relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
-        {/* Cidade cartoon ao entardecer */}
-        <CityBackdrop width={VB_W} height={VB_H} positions={positions} currentIndex={currentIndex} />
+        {/* Wrapper que treme apenas durante a parada da concorrência */}
+        <div className={`absolute inset-0 ${rivalsActive ? "k2-scene-shake" : ""}`}>
+          {/* Cidade cartoon ao entardecer */}
+          <CityBackdrop width={VB_W} height={VB_H} positions={positions} currentIndex={currentIndex} />
 
-        {/* 🤡 Concorrência em pânico — só aparece nos 10s após virar Lenda */}
-        <RivalsParade active={rivalsActive} />
+          {/* 🤡 Concorrência em pânico — só aparece nos 15s após virar Lenda */}
+          <RivalsParade active={rivalsActive} />
+
+          {/* ⚡ Flash laranja sincronizado com o fogo do dragão */}
+          {rivalsActive && <div className="k2-fire-flash z-30" />}
+
 
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
@@ -380,6 +386,7 @@ const MissionBoard = ({
           }}
         >
           <K2Avatar size={isMobile ? 58 : 76} driving interactive />
+        </div>
         </div>
       </div>
 
