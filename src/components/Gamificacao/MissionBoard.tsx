@@ -387,6 +387,7 @@ const MissionBoard = ({
         >
           <K2Avatar size={isMobile ? 58 : 76} driving interactive />
         </div>
+        </div>
       </div>
 
       {/* Próxima etapa */}
