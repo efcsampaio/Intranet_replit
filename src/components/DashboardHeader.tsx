@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
-import { Search, Bell, ChevronDown, Menu, User, Settings, LogOut, Megaphone } from "lucide-react";
+import { Search, ChevronDown, Menu, User, Settings, LogOut, Megaphone } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import LogoK2 from "@/components/LogoK2";
+import NotificationBell from "@/components/NotificationBell";
 
 interface DashboardHeaderProps {
   onMenuToggle?: () => void;
@@ -108,15 +109,7 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
       {/* Right */}
       <div className="flex items-center gap-3 md:gap-4">
         {/* Notifications */}
-        <button
-          className="relative rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/5 transition-colors active:scale-95"
-          aria-label="Notificações"
-        >
-          <Bell className="h-5 w-5" />
-          <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white">
-            3
-          </span>
-        </button>
+        <NotificationBell />
 
         {/* User dropdown */}
         <div className="relative" ref={dropdownRef}>
