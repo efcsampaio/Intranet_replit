@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { usePush } from "@/hooks/usePush";
 
 const NotificationBell = () => {
-  const { status, busy, subscribe, unsubscribe } = usePush();
+  const { status, busy, subscribe, unsubscribe } = usePush({ autoSubscribe: false });
 
   const handleClick = async () => {
     if (status === "unsupported") {
