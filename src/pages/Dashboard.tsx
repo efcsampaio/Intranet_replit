@@ -43,6 +43,8 @@ const Dashboard = () => {
   const instalacoesPeriodo = (data?.instalacoesNoPeriodoCount as number | undefined) ?? 0;
   const percentual = metaMes > 0 ? Math.min(100, (instalacoesPeriodo / metaMes) * 100) : 0;
   const canEditGoal = Boolean(data?.canEditGoal);
+  const vendasDoDia = (data?.vendasDoDiaCount as number | undefined) ?? 0;
+  const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
 
   const upsertGoal = useUpsertSalesGoal();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
