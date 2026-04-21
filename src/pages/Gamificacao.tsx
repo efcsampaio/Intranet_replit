@@ -265,23 +265,23 @@ const Gamificacao = () => {
                 return (
                   <div
                     key={entry.user_id}
-                    className={`flex items-center gap-4 p-4 transition-colors ${isMe ? "bg-cyan-500/10" : "hover:bg-white/5"}`}
+                    className={`flex items-center gap-4 p-4 transition-colors ${isMe ? "bg-k2-cyan/10" : "hover:bg-k2-cyan/5"}`}
                   >
-                    <div className={`w-8 text-center font-mono font-bold ${isMe ? "text-cyan-300" : "text-slate-500"}`}>
+                    <div className={`w-8 text-center font-mono font-bold ${isMe ? "text-k2-cyan" : "text-muted-foreground"}`}>
                       #{entry.rank}
                     </div>
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-purple-500 to-cyan-500 flex items-center justify-center text-white font-semibold">
+                    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-k2-cyan to-k2-green flex items-center justify-center text-primary-foreground font-semibold">
                       {entry.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className={`font-medium truncate ${isMe ? "text-cyan-200" : "text-white"}`}>
-                        {entry.name} {isMe && <span className="text-xs text-cyan-400">(você)</span>}
+                      <div className={`font-medium truncate ${isMe ? "text-k2-cyan" : "text-primary-foreground"}`}>
+                        {entry.name} {isMe && <span className="text-xs text-k2-cyan">(você)</span>}
                       </div>
-                      <div className="text-xs text-slate-400 truncate">
+                      <div className="text-xs text-muted-foreground truncate">
                         {entry.team_name || entry.department || "—"}
                       </div>
                     </div>
-                    <div className="font-mono font-bold text-fuchsia-300">{entry.total_points} pts</div>
+                    <div className="font-mono font-bold text-k2-lime">{entry.total_points} pts</div>
                   </div>
                 );
               })}
@@ -289,16 +289,16 @@ const Gamificacao = () => {
 
             {/* Posição própria fora do top 10 */}
             {myRanking && myRanking.rank > 10 && (
-              <Card className="p-4 bg-cyan-500/10 border-cyan-400/30 backdrop-blur flex items-center gap-4">
-                <div className="font-mono font-bold text-cyan-300">#{myRanking.rank}</div>
-                <div className="h-10 w-10 rounded-full bg-gradient-to-br from-cyan-500 to-fuchsia-500 flex items-center justify-center text-white font-semibold">
+              <Card className="p-4 bg-k2-cyan/10 border-k2-cyan/30 backdrop-blur flex items-center gap-4">
+                <div className="font-mono font-bold text-k2-cyan">#{myRanking.rank}</div>
+                <div className="h-10 w-10 rounded-full bg-gradient-to-br from-k2-cyan to-k2-green flex items-center justify-center text-primary-foreground font-semibold">
                   {myRanking.name.charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1">
-                  <div className="text-cyan-200 font-medium">Sua posição atual</div>
-                  <div className="text-xs text-slate-400">Continue subindo no ranking 💪</div>
+                  <div className="text-k2-cyan font-medium">Sua posição atual</div>
+                  <div className="text-xs text-muted-foreground">Continue subindo no ranking 💪</div>
                 </div>
-                <div className="font-mono font-bold text-fuchsia-300">{myRanking.total_points} pts</div>
+                <div className="font-mono font-bold text-k2-lime">{myRanking.total_points} pts</div>
               </Card>
             )}
           </TabsContent>
