@@ -143,25 +143,25 @@ const MissionBoard = ({
               Ajude a K2 a cabear a cidade!
             </h3>
             <p className="text-[11px] text-slate-400 -mt-0.5">
-              <span className="font-mono text-cyan-300 font-semibold">{currentIndex}</span>
+              <span className="font-mono text-emerald-300 font-semibold">{currentIndex}</span>
               {" / "}
-              <span className="font-mono text-fuchsia-300">{steps.length - 1}</span>
+              <span className="font-mono text-lime-300">{steps.length - 1}</span>
               {" bairros conectados"}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs text-slate-400">
-            <span className="font-mono text-cyan-300 font-bold">{effectivePoints}</span>
+            <span className="font-mono text-emerald-300 font-bold">{effectivePoints}</span>
             {" / "}
-            <span className="font-mono text-fuchsia-300">{finalGoal}</span>
+            <span className="font-mono text-lime-300">{finalGoal}</span>
             {" pts"}
           </div>
           {demoPoints === null ? (
             <Button
               size="sm"
               variant="outline"
-              className="h-7 px-2 border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/10"
+              className="h-7 px-2 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/10"
               onClick={() => setDemoPoints(0)}
             >
               <Play className="h-3 w-3 mr-1" /> Demo
@@ -170,7 +170,7 @@ const MissionBoard = ({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 px-2 border-fuchsia-400/40 text-fuchsia-200 hover:bg-fuchsia-500/10"
+              className="h-7 px-2 border-lime-400/40 text-lime-200 hover:bg-lime-500/10"
               onClick={() => setDemoPoints(null)}
             >
               <RotateCcw className="h-3 w-3 mr-1" /> Reset
