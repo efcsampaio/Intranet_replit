@@ -5,7 +5,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { usePushSubscription } from "@/hooks/usePushSubscription";
+import { usePush } from "@/hooks/usePush";
+import PushPermissionBanner from "@/components/PushPermissionBanner";
 
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -26,12 +27,17 @@ const PageLoader = () => (
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, loading, user } = useAuth();
-  usePushSubscription();
+  usePush(); // initializes SW + auto-subscribes if permission already granted
   if (loading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   // Força troca de senha se necessário
   if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
-  return <>{children}</>;
+  return (
+    <>
+      <PushPermissionBanner />
+      {children}
+    </>
+  );
 };
 
 const ChangePasswordRoute = ({ children }: { children: React.ReactNode }) => {
