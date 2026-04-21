@@ -5,17 +5,81 @@
  */
 
 /** Boneco palito roxo "Conecta" — pequeno, assustado, fugindo */
+/** Boneco "Conecta" cartoon mais realista — atendente fugindo desesperado */
 const ConectaStick = () => (
-  <svg viewBox="0 0 30 56" className="h-full w-full" aria-hidden>
-    <circle cx="15" cy="7" r="6" fill="none" stroke="hsl(270 75% 55%)" strokeWidth="2.2" />
-    <circle cx="13" cy="6" r="0.9" fill="hsl(270 75% 55%)" />
-    <circle cx="17" cy="6" r="0.9" fill="hsl(270 75% 55%)" />
-    <ellipse cx="15" cy="9.5" rx="1" ry="1.4" fill="none" stroke="hsl(270 75% 55%)" strokeWidth="1.2" />
-    <line x1="15" y1="13" x2="15" y2="34" stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
-    <line x1="15" y1="17" x2="5"  y2="6"  stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
-    <line x1="15" y1="17" x2="25" y2="6"  stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
-    <line x1="15" y1="34" x2="7"  y2="52" stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
-    <line x1="15" y1="34" x2="23" y2="52" stroke="hsl(270 75% 55%)" strokeWidth="2.2" strokeLinecap="round" />
+  <svg viewBox="0 0 60 110" className="h-full w-full" aria-hidden>
+    <defs>
+      <linearGradient id="shirtGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="hsl(270 70% 60%)" />
+        <stop offset="100%" stopColor="hsl(270 75% 42%)" />
+      </linearGradient>
+      <linearGradient id="pantsGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="hsl(220 30% 28%)" />
+        <stop offset="100%" stopColor="hsl(220 35% 18%)" />
+      </linearGradient>
+    </defs>
+
+    {/* sombra no chão */}
+    <ellipse cx="30" cy="106" rx="14" ry="2.5" fill="hsl(0 0% 0% / 0.35)" />
+
+    {/* perna de trás (atrás do corpo) */}
+    <path d="M28 70 Q22 84 14 100 L20 104 Q26 90 32 76 Z"
+          fill="url(#pantsGrad)" stroke="hsl(220 40% 12%)" strokeWidth="0.8" />
+    {/* sapato traseiro */}
+    <ellipse cx="16" cy="103" rx="5" ry="2.2" fill="hsl(0 0% 8%)" />
+
+    {/* corpo (camisa) */}
+    <path d="M16 38 Q30 32 44 38 L46 70 Q30 74 14 70 Z"
+          fill="url(#shirtGrad)" stroke="hsl(270 60% 30%)" strokeWidth="1" />
+    {/* logo "C" estilizada na camisa */}
+    <text x="30" y="56" textAnchor="middle" fontSize="9" fontWeight="bold" fill="hsl(48 95% 60%)" fontFamily="sans-serif">C</text>
+    {/* cinto */}
+    <rect x="14" y="68" width="32" height="4" fill="hsl(220 40% 12%)" />
+    <rect x="28" y="68" width="4" height="4" fill="hsl(48 90% 55%)" />
+
+    {/* calça (frente) */}
+    <path d="M14 70 Q22 86 18 102 L26 104 Q30 88 30 78 L34 78 Q34 88 38 104 L46 102 Q42 86 46 70 Z"
+          fill="url(#pantsGrad)" stroke="hsl(220 40% 12%)" strokeWidth="0.8" />
+    {/* sapatos frontais */}
+    <ellipse cx="22" cy="103" rx="5.5" ry="2.5" fill="hsl(0 0% 8%)" />
+    <ellipse cx="42" cy="103" rx="5.5" ry="2.5" fill="hsl(0 0% 8%)" />
+
+    {/* braços levantados em pânico */}
+    <path d="M16 40 Q4 30 6 14" fill="none" stroke="hsl(30 50% 72%)" strokeWidth="4.2" strokeLinecap="round" />
+    <path d="M44 40 Q56 30 54 14" fill="none" stroke="hsl(30 50% 72%)" strokeWidth="4.2" strokeLinecap="round" />
+    {/* mãos */}
+    <circle cx="6"  cy="13" r="3" fill="hsl(30 50% 72%)" stroke="hsl(30 40% 55%)" strokeWidth="0.6" />
+    <circle cx="54" cy="13" r="3" fill="hsl(30 50% 72%)" stroke="hsl(30 40% 55%)" strokeWidth="0.6" />
+
+    {/* pescoço */}
+    <rect x="27" y="32" width="6" height="5" fill="hsl(30 50% 72%)" />
+
+    {/* cabeça (oval) */}
+    <ellipse cx="30" cy="22" rx="10" ry="11" fill="hsl(30 55% 78%)" stroke="hsl(30 40% 55%)" strokeWidth="0.8" />
+    {/* cabelo */}
+    <path d="M20 18 Q22 8 30 7 Q38 8 40 18 Q40 14 36 12 Q34 9 30 9 Q26 9 24 12 Q20 14 20 18 Z"
+          fill="hsl(25 45% 22%)" />
+    {/* tufo levantado de susto */}
+    <path d="M28 9 Q30 3 33 9" fill="none" stroke="hsl(25 45% 22%)" strokeWidth="2" strokeLinecap="round" />
+
+    {/* sobrancelhas erguidas */}
+    <path d="M23 19 L27 17.5" stroke="hsl(25 45% 22%)" strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M33 17.5 L37 19" stroke="hsl(25 45% 22%)" strokeWidth="1.3" strokeLinecap="round" />
+
+    {/* olhos arregalados */}
+    <ellipse cx="26" cy="22" rx="2.2" ry="2.6" fill="white" />
+    <ellipse cx="34" cy="22" rx="2.2" ry="2.6" fill="white" />
+    <circle cx="26" cy="22.5" r="1.1" fill="hsl(220 60% 25%)" />
+    <circle cx="34" cy="22.5" r="1.1" fill="hsl(220 60% 25%)" />
+    <circle cx="26.4" cy="21.8" r="0.4" fill="white" />
+    <circle cx="34.4" cy="21.8" r="0.4" fill="white" />
+
+    {/* boca em "O" de pavor */}
+    <ellipse cx="30" cy="28" rx="1.8" ry="2.4" fill="hsl(0 50% 25%)" stroke="hsl(0 50% 18%)" strokeWidth="0.5" />
+
+    {/* gotinhas de suor */}
+    <path d="M40 18 Q42 21 41 23 Q39 22 40 18 Z" fill="hsl(200 90% 70%)" opacity="0.85" />
+    <path d="M19 20 Q17 23 18 25 Q20 24 19 20 Z" fill="hsl(200 90% 70%)" opacity="0.85" />
   </svg>
 );
 
