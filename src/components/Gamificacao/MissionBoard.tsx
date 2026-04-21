@@ -4,7 +4,6 @@ import { Play, RotateCcw, Wifi as WifiIcon } from "lucide-react";
 import K2Avatar from "./K2Avatar";
 import CityBackdrop from "./CityBackdrop";
 import RivalsParade from "./RivalsParade";
-import { playPanicSwoosh, playBlinkBeep } from "@/lib/rivalSfx";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Wifi, Router, Cable, Headset, Building2, ShieldCheck,
