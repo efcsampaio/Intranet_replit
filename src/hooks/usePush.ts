@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const VAPID_PUBLIC_KEY =
   "BJuZICtREgTBnuTW40rgDQQqbDZq2M7RvaMeUYr8z2LFFb3mykW4__MUSYeLYZ2osYUWi15K-pVkr3PWjqWjTlY";
+const PUSH_VAPID_KEY_STORAGE = "k2.push.vapid-public-key";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -20,6 +21,25 @@ function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string {
   let binary = "";
   for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function getStoredVapidKey() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(PUSH_VAPID_KEY_STORAGE);
+  } catch {
+    return null;
+  }
+}
+
+function setStoredVapidKey(value: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (value) window.localStorage.setItem(PUSH_VAPID_KEY_STORAGE, value);
+    else window.localStorage.removeItem(PUSH_VAPID_KEY_STORAGE);
+  } catch {
+    // ignore storage failures
+  }
 }
 
 export type PushStatus =
@@ -60,7 +80,6 @@ export function usePush(opts: UsePushOptions = {}) {
       setStatus("default");
       return;
     }
-    // granted — check if already subscribed
     try {
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
@@ -89,21 +108,44 @@ export function usePush(opts: UsePushOptions = {}) {
         } as any,
         { onConflict: "endpoint" }
       );
+
+      setStoredVapidKey(VAPID_PUBLIC_KEY);
     },
     [user]
   );
+
+  const ensureCurrentVapidSubscription = useCallback(async (registration: ServiceWorkerRegistration) => {
+    const existingSubscription = await registration.pushManager.getSubscription();
+    if (!existingSubscription) return null;
+
+    const storedVapidKey = getStoredVapidKey();
+    if (storedVapidKey === VAPID_PUBLIC_KEY) {
+      return existingSubscription;
+    }
+
+    const endpoint = existingSubscription.endpoint;
+    try {
+      await existingSubscription.unsubscribe();
+    } catch (error) {
+      console.warn("[push] failed to remove outdated subscription", error);
+    }
+
+    if (endpoint) {
+      await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+    }
+
+    return null;
+  }, []);
 
   const subscribe = useCallback(async () => {
     if (!supported || !user) return false;
     setBusy(true);
     try {
-      // Register SW (idempotent)
       const registration =
         (await navigator.serviceWorker.getRegistration()) ||
         (await navigator.serviceWorker.register("/sw.js"));
       await navigator.serviceWorker.ready;
 
-      // Request permission if needed
       let permission = Notification.permission;
       if (permission === "default") {
         permission = await Notification.requestPermission();
@@ -113,13 +155,14 @@ export function usePush(opts: UsePushOptions = {}) {
         return false;
       }
 
-      let subscription = await registration.pushManager.getSubscription();
+      let subscription = await ensureCurrentVapidSubscription(registration);
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY).buffer as ArrayBuffer,
         });
       }
+
       await saveSubscription(subscription);
       setStatus("granted-subscribed");
       return true;
@@ -129,7 +172,7 @@ export function usePush(opts: UsePushOptions = {}) {
     } finally {
       setBusy(false);
     }
-  }, [supported, user, refreshStatus, saveSubscription]);
+  }, [supported, user, refreshStatus, saveSubscription, ensureCurrentVapidSubscription]);
 
   const unsubscribe = useCallback(async () => {
     if (!supported) return;
@@ -142,20 +185,19 @@ export function usePush(opts: UsePushOptions = {}) {
         await sub.unsubscribe();
         await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
       }
+      setStoredVapidKey(null);
       setStatus("granted-unsubscribed");
     } finally {
       setBusy(false);
     }
   }, [supported]);
 
-  // Initial status check + optional silent re-subscribe when already granted
   useEffect(() => {
     if (!isAuthenticated || !user || initRef.current) return;
     initRef.current = true;
     (async () => {
       await refreshStatus();
       if (autoSubscribe && supported && Notification.permission === "granted") {
-        // Ensure SW registered + subscription persisted on backend
         await subscribe();
       }
     })();
