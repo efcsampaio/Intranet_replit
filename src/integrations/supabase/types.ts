@@ -44,44 +44,399 @@ export type Database = {
         }
         Relationships: []
       }
+      gamification_badges: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          criteria: Json | null
+          description: string
+          icon: string
+          id: string
+          name: string
+          tier: Database["public"]["Enums"]["badge_tier"]
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          criteria?: Json | null
+          description: string
+          icon?: string
+          id?: string
+          name: string
+          tier?: Database["public"]["Enums"]["badge_tier"]
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          criteria?: Json | null
+          description?: string
+          icon?: string
+          id?: string
+          name?: string
+          tier?: Database["public"]["Enums"]["badge_tier"]
+        }
+        Relationships: []
+      }
+      gamification_kudos: {
+        Row: {
+          created_at: string
+          from_user_id: string
+          id: string
+          message: string
+          points: number
+          to_user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_user_id: string
+          id?: string
+          message: string
+          points?: number
+          to_user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_user_id?: string
+          id?: string
+          message?: string
+          points?: number
+          to_user_id?: string
+        }
+        Relationships: []
+      }
+      gamification_leader_evaluations: {
+        Row: {
+          created_at: string
+          evaluated_user_id: string
+          evaluator_id: string
+          id: string
+          notes: string | null
+          period_month: number
+          period_year: number
+          points_awarded: number
+          score: number
+        }
+        Insert: {
+          created_at?: string
+          evaluated_user_id: string
+          evaluator_id: string
+          id?: string
+          notes?: string | null
+          period_month: number
+          period_year: number
+          points_awarded?: number
+          score: number
+        }
+        Update: {
+          created_at?: string
+          evaluated_user_id?: string
+          evaluator_id?: string
+          id?: string
+          notes?: string | null
+          period_month?: number
+          period_year?: number
+          points_awarded?: number
+          score?: number
+        }
+        Relationships: []
+      }
+      gamification_mission_completions: {
+        Row: {
+          completed_at: string
+          id: string
+          mission_id: string
+          points_awarded: number
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string
+          id?: string
+          mission_id: string
+          points_awarded: number
+          user_id: string
+        }
+        Update: {
+          completed_at?: string
+          id?: string
+          mission_id?: string
+          points_awarded?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gamification_mission_completions_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "gamification_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gamification_missions: {
+        Row: {
+          active: boolean
+          auto_complete_rule: Json | null
+          created_at: string
+          created_by: string | null
+          description: string
+          end_date: string | null
+          icon: string | null
+          id: string
+          points_reward: number
+          start_date: string
+          target_department: string | null
+          target_role: string | null
+          target_team_id: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          auto_complete_rule?: Json | null
+          created_at?: string
+          created_by?: string | null
+          description: string
+          end_date?: string | null
+          icon?: string | null
+          id?: string
+          points_reward?: number
+          start_date?: string
+          target_department?: string | null
+          target_role?: string | null
+          target_team_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          auto_complete_rule?: Json | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          end_date?: string | null
+          icon?: string | null
+          id?: string
+          points_reward?: number
+          start_date?: string
+          target_department?: string | null
+          target_role?: string | null
+          target_team_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gamification_missions_target_team_id_fkey"
+            columns: ["target_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gamification_points: {
+        Row: {
+          awarded_by: string | null
+          created_at: string
+          description: string
+          id: string
+          metadata: Json | null
+          points: number
+          reference_id: string | null
+          source: Database["public"]["Enums"]["points_source"]
+          user_id: string
+        }
+        Insert: {
+          awarded_by?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          metadata?: Json | null
+          points: number
+          reference_id?: string | null
+          source: Database["public"]["Enums"]["points_source"]
+          user_id: string
+        }
+        Update: {
+          awarded_by?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          metadata?: Json | null
+          points?: number
+          reference_id?: string | null
+          source?: Database["public"]["Enums"]["points_source"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gamification_reward_redemptions: {
+        Row: {
+          id: string
+          notes: string | null
+          points_spent: number
+          processed_at: string | null
+          processed_by: string | null
+          requested_at: string
+          reward_id: string
+          status: Database["public"]["Enums"]["redemption_status"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          notes?: string | null
+          points_spent: number
+          processed_at?: string | null
+          processed_by?: string | null
+          requested_at?: string
+          reward_id: string
+          status?: Database["public"]["Enums"]["redemption_status"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          notes?: string | null
+          points_spent?: number
+          processed_at?: string | null
+          processed_by?: string | null
+          requested_at?: string
+          reward_id?: string
+          status?: Database["public"]["Enums"]["redemption_status"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gamification_reward_redemptions_reward_id_fkey"
+            columns: ["reward_id"]
+            isOneToOne: false
+            referencedRelation: "gamification_rewards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gamification_rewards: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string
+          id: string
+          image_url: string | null
+          name: string
+          points_cost: number
+          stock: number | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description: string
+          id?: string
+          image_url?: string | null
+          name: string
+          points_cost: number
+          stock?: number | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          name?: string
+          points_cost?: number
+          stock?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      gamification_user_badges: {
+        Row: {
+          badge_id: string
+          earned_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          badge_id: string
+          earned_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          badge_id?: string
+          earned_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gamification_user_badges_badge_id_fkey"
+            columns: ["badge_id"]
+            isOneToOne: false
+            referencedRelation: "gamification_badges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
+          avatar_url: string | null
           created_at: string
           department: string | null
           email: string | null
           id: string
+          is_leader: boolean
           ixc_funcionario_id: string | null
           must_change_password: boolean
           name: string | null
           role: Database["public"]["Enums"]["app_role"]
+          team_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          avatar_url?: string | null
           created_at?: string
           department?: string | null
           email?: string | null
           id?: string
+          is_leader?: boolean
           ixc_funcionario_id?: string | null
           must_change_password?: boolean
           name?: string | null
           role?: Database["public"]["Enums"]["app_role"]
+          team_id?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          avatar_url?: string | null
           created_at?: string
           department?: string | null
           email?: string | null
           id?: string
+          is_leader?: boolean
           ixc_funcionario_id?: string | null
           must_change_password?: boolean
           name?: string | null
           role?: Database["public"]["Enums"]["app_role"]
+          team_id?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       push_subscriptions: {
         Row: {
@@ -149,15 +504,79 @@ export type Database = {
         }
         Relationships: []
       }
+      teams: {
+        Row: {
+          created_at: string
+          department: string | null
+          description: string | null
+          id: string
+          leader_id: string | null
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          department?: string | null
+          description?: string | null
+          id?: string
+          leader_id?: string | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          department?: string | null
+          description?: string | null
+          id?: string
+          leader_id?: string | null
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      get_monthly_ranking: {
+        Args: { _limit?: number; _month: number; _year: number }
+        Returns: {
+          avatar_url: string
+          department: string
+          name: string
+          rank: number
+          team_name: string
+          total_points: number
+          user_id: string
+        }[]
+      }
+      get_user_month_points: {
+        Args: { _month: number; _user_id: string; _year: number }
+        Returns: number
+      }
+      get_user_total_points: { Args: { _user_id: string }; Returns: number }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_leader_of: {
+        Args: { _leader_id: string; _target_user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "comercial" | "suporte" | "financeiro" | "rh"
+      badge_tier: "bronze" | "prata" | "ouro" | "platina" | "diamante"
+      points_source:
+        | "venda"
+        | "instalacao"
+        | "curso"
+        | "missao"
+        | "kudos"
+        | "avaliacao_lider"
+        | "retencao"
+        | "manual"
+        | "resgate"
+        | "bonus_mensal"
+      redemption_status: "pendente" | "aprovado" | "entregue" | "cancelado"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -286,6 +705,20 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "comercial", "suporte", "financeiro", "rh"],
+      badge_tier: ["bronze", "prata", "ouro", "platina", "diamante"],
+      points_source: [
+        "venda",
+        "instalacao",
+        "curso",
+        "missao",
+        "kudos",
+        "avaliacao_lider",
+        "retencao",
+        "manual",
+        "resgate",
+        "bonus_mensal",
+      ],
+      redemption_status: ["pendente", "aprovado", "entregue", "cancelado"],
     },
   },
 } as const
