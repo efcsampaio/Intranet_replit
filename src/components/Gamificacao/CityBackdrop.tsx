@@ -66,14 +66,14 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
       <rect x="0" y="0" width={width} height={height} fill="url(#duskSky)" />
 
       {/* Sol/lua no horizonte */}
-      <circle cx={width * 0.78} cy={height * 0.55} r="22" fill="#fb923c" opacity="0.45" />
-      <circle cx={width * 0.78} cy={height * 0.55} r="38" fill="#fb923c" opacity="0.18" />
+      <circle cx={width * 0.78} cy={height * 0.55} r="22" fill="hsl(var(--k2-lime))" opacity="0.35" />
+      <circle cx={width * 0.78} cy={height * 0.55} r="38" fill="hsl(var(--k2-cyan))" opacity="0.14" />
 
       {/* Estrelinhas no topo */}
       {[...Array(18)].map((_, i) => {
         const x = (i * 53) % width;
         const y = (i * 17) % (height * 0.35);
-        return <circle key={`s-${i}`} cx={x} cy={y} r="0.8" fill="#fef3c7" opacity={0.5 + (i % 3) * 0.15} />;
+        return <circle key={`s-${i}`} cx={x} cy={y} r="0.8" fill="hsl(var(--k2-lime))" opacity={0.4 + (i % 3) * 0.12} />;
       })}
 
       {/* Skyline distante (silhuetas) */}
@@ -96,7 +96,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
                       y={wy}
                       width="10"
                       height="12"
-                      fill={lit ? "#fde047" : "#0b1220"}
+                      fill={lit ? "hsl(var(--k2-lime))" : "hsl(var(--k2-dark))"}
                       opacity={lit ? 0.85 : 0.6}
                     />
                   );
@@ -108,13 +108,13 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
       </g>
 
       {/* Chão (asfalto/calçada) */}
-      <rect x="0" y={height * 0.78} width={width} height={height * 0.22} fill="#0f172a" opacity="0.85" />
+      <rect x="0" y={height * 0.78} width={width} height={height * 0.22} fill="hsl(var(--k2-city-ground))" opacity="0.92" />
       <line
         x1="0"
         y1={height * 0.78}
         x2={width}
         y2={height * 0.78}
-        stroke="#00d9a3"
+        stroke="hsl(var(--k2-cyan))"
         strokeWidth="0.8"
         opacity="0.4"
       />
@@ -137,7 +137,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
               y1={pos.y}
               x2={poleX}
               y2={poleTop}
-              stroke="#334155"
+              stroke="hsl(var(--k2-city-building-a))"
               strokeWidth="1"
               strokeDasharray="3 3"
               opacity="0.4"
@@ -156,7 +156,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
               opacity={cabled ? 0.95 : 0}
               style={{
                 transition: "stroke-dashoffset 700ms ease, opacity 300ms ease",
-                filter: cabled ? "drop-shadow(0 0 3px rgba(0,217,163,0.85))" : undefined,
+                filter: cabled ? "drop-shadow(0 0 3px hsl(var(--k2-cyan)))" : undefined,
               }}
             />
             {/* Faísca pulsando na ponta quando o cabo acabou de chegar */}
@@ -165,7 +165,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
                 cx={poleX}
                 cy={poleTop}
                 r="3"
-                fill="#00d9a3"
+                fill="hsl(var(--k2-cyan))"
                 style={{
                   animation: "k2-spark-pulse 900ms ease-out 1",
                   transformOrigin: `${poleX}px ${poleTop}px`,
@@ -178,7 +178,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
               y1={poleTop}
               x2={poleX}
               y2={poleBottom}
-              stroke={cabled ? "#94a3b8" : "#475569"}
+              stroke={cabled ? "hsl(var(--muted-foreground))" : "hsl(var(--k2-city-building-a))"}
               strokeWidth="1.5"
             />
             {/* Braço do poste (lâmpada) */}
@@ -187,7 +187,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
               y1={poleTop + 6}
               x2={poleX + 10}
               y2={poleTop + 6}
-              stroke={cabled ? "#94a3b8" : "#475569"}
+              stroke={cabled ? "hsl(var(--muted-foreground))" : "hsl(var(--k2-city-building-a))"}
               strokeWidth="1.5"
             />
             {/* Lâmpada */}
@@ -195,7 +195,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
               cx={poleX + 10}
               cy={poleTop + 8}
               r={cabled ? 3.5 : 2.5}
-              fill={cabled ? "#fde047" : "#334155"}
+              fill={cabled ? "hsl(var(--k2-lime))" : "hsl(var(--k2-city-building-a))"}
               style={{ transition: "all 600ms ease" }}
             />
             {cabled && (
