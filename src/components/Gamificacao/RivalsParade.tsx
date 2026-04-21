@@ -80,20 +80,40 @@ const K2Dragon = () => (
     <polygon points="128,52 131,58 134,52" fill="white" stroke="hsl(var(--k2-header))" strokeWidth="0.5" />
     <polygon points="132,51 135,57 138,51" fill="white" stroke="hsl(var(--k2-header))" strokeWidth="0.5" />
 
-    {/* 🔥 jato de fogo grande e pulsante */}
+    {/* 🔥 jato de fogo GRANDE e pulsante — várias línguas */}
     <g className="k2-fire-breath">
+      {/* halo externo (alaranjado, mais opaco) */}
       <path d="M138 50
-               Q150 44 156 50
-               Q150 52 158 56
-               Q148 56 156 62
-               Q146 60 152 66
-               Q142 62 148 70
-               Q138 64 142 70
-               Q136 60 138 50 Z"
+               Q160 38 180 46
+               Q170 50 188 56
+               Q172 58 190 64
+               Q170 64 184 72
+               Q162 68 178 78
+               Q156 72 168 82
+               Q146 74 156 84
+               Q138 76 144 82
+               Q132 64 138 50 Z"
             fill="url(#fireGrad)" />
-      <path d="M142 52 Q150 48 154 54 Q149 54 152 58 Q146 56 148 62 Q142 58 142 52 Z"
+      {/* núcleo amarelo — segunda língua */}
+      <path d="M142 54
+               Q160 46 178 52
+               Q168 56 184 62
+               Q166 62 178 70
+               Q156 66 168 76
+               Q150 70 158 78
+               Q140 64 142 54 Z"
             fill="hsl(48 100% 65%)" />
-      <circle cx="151" cy="56" r="2" fill="hsl(60 100% 80%)" />
+      {/* núcleo claro central */}
+      <path d="M146 58
+               Q162 52 174 58
+               Q164 60 172 66
+               Q156 62 164 72
+               Q146 64 146 58 Z"
+            fill="hsl(55 100% 78%)" />
+      {/* faísca brilhante */}
+      <circle cx="160" cy="62" r="3"   fill="hsl(60 100% 88%)" />
+      <circle cx="172" cy="58" r="1.8" fill="hsl(55 100% 80%)" />
+      <circle cx="180" cy="66" r="1.5" fill="hsl(50 100% 75%)" />
     </g>
   </svg>
 );
