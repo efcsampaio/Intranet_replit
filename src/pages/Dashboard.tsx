@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign } from "lucide-react";
+import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
+import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import {
   glassCardClass,
@@ -46,6 +47,11 @@ const Dashboard = () => {
   const vendasDoDia = (data?.vendasDoDiaCount as number | undefined) ?? 0;
   const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
   const vendasPeriodo = (data?.vendasNoPeriodoCount as number | undefined) ?? 0;
+
+  const { data: cancelamentosAtual = 0, isLoading: loadingCancelamentos } = useCancelamentosMes({
+    startDate,
+    endDate,
+  });
 
   const upsertGoal = useUpsertSalesGoal();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -326,6 +332,55 @@ const Dashboard = () => {
 
                           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
                         </div>
+
+                        {(() => {
+                          const projecaoCanc = 500;
+                          const pctCanc = Math.min(100, (cancelamentosAtual / projecaoCanc) * 100);
+                          const cancBar =
+                            pctCanc >= 90 ? "bg-rose-400" : pctCanc >= 75 ? "bg-amber-400" : "bg-emerald-400";
+                          const cancText =
+                            pctCanc >= 90 ? "text-rose-400" : pctCanc >= 75 ? "text-amber-400" : "text-emerald-400";
+                          const cancGlow =
+                            pctCanc >= 90
+                              ? "drop-shadow-[0_0_12px_rgba(251,113,133,0.35)]"
+                              : pctCanc >= 75
+                              ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
+                              : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
+                          return (
+                            <div className={glassCardClass + " text-left animate-fade-in"}>
+                              <div className="flex items-center justify-between mb-3">
+                                <span className={cardLabelClass}>Projeção de cancelamentos</span>
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
+                                  <UserMinus className="h-4 w-4 text-orange-400" />
+                                </div>
+                              </div>
+
+                              <div className="flex flex-col gap-2">
+                                <p className="text-3xl md:text-4xl font-bold leading-tight text-orange-400 drop-shadow-[0_0_12px_rgba(251,146,60,0.35)]">
+                                  {projecaoCanc}
+                                </p>
+                                <div className="flex items-baseline gap-2 flex-wrap">
+                                  <span className="text-[11px] uppercase tracking-wide text-slate-400">
+                                    Cancelamentos atuais
+                                  </span>
+                                  <span className={`text-lg font-semibold ${cancText} ${cancGlow}`}>
+                                    {loadingCancelamentos ? "…" : cancelamentosAtual}
+                                  </span>
+                                  <span className="text-xs text-slate-400">({pctCanc.toFixed(1)}%)</span>
+                                </div>
+                              </div>
+
+                              <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ${cancBar}`}
+                                  style={{ width: `${pctCanc}%` }}
+                                />
+                              </div>
+
+                              <p className={cardDescClass}>Cancelamentos elegíveis no mês vs. teto.</p>
+                            </div>
+                          );
+                        })()}
                       </>
                     );
                   })()}
