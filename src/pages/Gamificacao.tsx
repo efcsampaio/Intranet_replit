@@ -82,12 +82,12 @@ const Gamificacao = () => {
   const allBadges = badges.data ?? [];
 
   return (
-    <div className="min-h-screen bg-k2-dark text-foreground relative overflow-hidden">
+    <div className="min-h-screen bg-k2-header text-foreground relative overflow-hidden">
       {/* Background animado neon */}
       <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-k2-cyan/10 blur-[120px] animate-pulse" />
-        <div className="absolute bottom-0 right-1/4 h-[500px] w-[500px] rounded-full bg-k2-lime/10 blur-[120px] animate-pulse" style={{ animationDelay: "2s" }} />
-        <div className="absolute top-1/2 left-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-k2-green/10 blur-[100px]" />
+        <div className="absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-k2-cyan/8 blur-[140px] animate-pulse" />
+        <div className="absolute bottom-0 right-1/4 h-[500px] w-[500px] rounded-full bg-k2-lime/8 blur-[140px] animate-pulse" style={{ animationDelay: "2s" }} />
+        <div className="absolute top-1/2 left-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-k2-green/8 blur-[120px]" />
       </div>
 
       <DashboardHeader onMenuToggle={() => setMobileOpen((o) => !o)} />
