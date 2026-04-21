@@ -137,7 +137,7 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
         </button>
 
         {/* User dropdown */}
-        <div className="relative" ref={dropdownRef}></div>
+        <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-slate-400 hover:text-white hover:bg-white/5 transition-colors active:scale-95"
