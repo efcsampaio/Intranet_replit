@@ -5,7 +5,7 @@ import K2Avatar from "./K2Avatar";
 import CityBackdrop from "./CityBackdrop";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
-  Wifi, Router, Cable, Antenna, Signal, Wrench,
+  Wifi, Router, Cable, Headset, Building2, ShieldCheck,
   Flag, Zap, Sparkles, Trophy, Target,
 } from "lucide-react";
 
@@ -25,10 +25,10 @@ const DEFAULT_STEPS: BoardStep[] = [
   { label: "Largada", icon: Flag, points: 0 },
   { label: "Cabeamento", icon: Cable, points: 100 },
   { label: "Roteador", icon: Router, points: 250 },
-  { label: "Atendimento Eficiente", icon: Antenna, points: 500 },
-  { label: "Novo Condomínio", icon: Signal, points: 800 },
+  { label: "Atendimento Eficiente", icon: Headset, points: 500 },
+  { label: "Novo Condomínio", icon: Building2, points: 800 },
   { label: "Wi-Fi Pro", icon: Wifi, points: 1200 },
-  { label: "0 Cancelamentos", icon: Wrench, points: 1700 },
+  { label: "0 Cancelamentos", icon: ShieldCheck, points: 1700 },
   { label: "Velocidade", icon: Zap, points: 2300 },
   { label: "Lenda K2", icon: Trophy, points: 3000 },
 ];
