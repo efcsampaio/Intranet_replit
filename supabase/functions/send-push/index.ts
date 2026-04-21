@@ -96,12 +96,17 @@ Deno.serve(async (req) => {
           sent++;
         } catch (err: any) {
           failed++;
-          // 404/410 = subscription expired/unregistered — clean up
-          if (err?.statusCode === 404 || err?.statusCode === 410) {
+          const reason = typeof err?.body === "string" ? err.body : JSON.stringify(err?.body ?? {});
+          // 404/410 = subscription expired/unregistered; 400 VapidPkHashMismatch = subscription criada com outra chave VAPID
+          if (
+            err?.statusCode === 404 ||
+            err?.statusCode === 410 ||
+            (err?.statusCode === 400 && reason.includes("VapidPkHashMismatch"))
+          ) {
             staleEndpoints.push(s.endpoint);
           }
           console.warn("[send-push] failed", err?.statusCode, err?.body);
-        }
+
       })
     );
 
