@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Play, RotateCcw, Wifi as WifiIcon } from "lucide-react";
 import K2Avatar from "./K2Avatar";
 import CityBackdrop from "./CityBackdrop";
+import RivalsParade from "./RivalsParade";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Wifi, Router, Cable, Headset, Building2, ShieldCheck,
@@ -139,6 +140,19 @@ const MissionBoard = ({
     ? Math.min(1, Math.max(0, (currentIndex + progressInSegment) / (steps.length - 1)))
     : 1;
 
+  // 🤡 Quando alcança o final (Lenda K2), dispara a "Parada da Concorrência" por 10s
+  const reachedEnd = !nextStep;
+  const [rivalsActive, setRivalsActive] = useState(false);
+  useEffect(() => {
+    if (!reachedEnd) {
+      setRivalsActive(false);
+      return;
+    }
+    setRivalsActive(true);
+    const t = setTimeout(() => setRivalsActive(false), 10000);
+    return () => clearTimeout(t);
+  }, [reachedEnd]);
+
   // Posição do carro ao longo da curva atual
   const carPos = useMemo(() => {
     const p0 = positions[currentIndex];
@@ -200,6 +214,9 @@ const MissionBoard = ({
       <div className="relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
         {/* Cidade cartoon ao entardecer */}
         <CityBackdrop width={VB_W} height={VB_H} positions={positions} currentIndex={currentIndex} />
+
+        {/* 🤡 Concorrência em pânico — só aparece nos 10s após virar Lenda */}
+        <RivalsParade active={rivalsActive} />
 
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
@@ -381,10 +398,16 @@ const MissionBoard = ({
       )}
       {!nextStep && (
         <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-k2-cyan/40 bg-gradient-to-r from-k2-lime/10 via-k2-cyan/15 to-k2-green/10 p-3 text-sm">
-          <Trophy className="h-4 w-4 text-k2-lime" />
-          <span className="text-primary-foreground font-semibold">
-            🎉 Cidade 100% K2! Você cabeou todos os bairros e virou uma Lenda!
-          </span>
+          <Trophy className="h-4 w-4 text-k2-lime shrink-0" />
+          {rivalsActive ? (
+            <span className="k2-blink-text font-bold text-k2-orange text-center">
+              😱 A concorrência vai enlouquecer!
+            </span>
+          ) : (
+            <span className="text-primary-foreground font-semibold text-center">
+              🎉 Cidade 100% K2! Você cabeou todos os bairros e virou uma Lenda!
+            </span>
+          )}
         </div>
       )}
     </div>
