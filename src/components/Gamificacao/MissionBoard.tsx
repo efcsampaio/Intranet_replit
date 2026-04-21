@@ -221,8 +221,8 @@ const MissionBoard = ({
           <RivalsParade active={rivalsActive} />
 
           {/* ⚡ Flash laranja sincronizado com o fogo do dragão */}
-          {rivalsActive && <div className="k2-fire-flash" />}
-        </div>
+          {rivalsActive && <div className="k2-fire-flash z-30" />}
+
 
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
