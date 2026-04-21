@@ -21,7 +21,7 @@ const ConectaStick = () => (
 
 /** 🐉 Dragão K2 — GRANDE e imponente, com chifres, asas, espinhos e cuspindo fogo */
 const K2Dragon = () => (
-  <svg viewBox="0 0 160 110" className="h-full w-full" aria-hidden>
+  <svg viewBox="0 0 200 110" className="h-full w-full" aria-hidden>
     <defs>
       <radialGradient id="fireGrad" cx="20%" cy="50%" r="80%">
         <stop offset="0%"  stopColor="hsl(60 100% 70%)" />
