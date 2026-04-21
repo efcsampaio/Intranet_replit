@@ -215,6 +215,9 @@ const MissionBoard = ({
         {/* Cidade cartoon ao entardecer */}
         <CityBackdrop width={VB_W} height={VB_H} positions={positions} currentIndex={currentIndex} />
 
+        {/* 🤡 Concorrência em pânico — só aparece nos 10s após virar Lenda */}
+        <RivalsParade active={rivalsActive} />
+
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
           className="absolute inset-0 w-full h-full"
