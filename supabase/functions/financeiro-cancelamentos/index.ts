@@ -1,8 +1,11 @@
 // Edge function: conta cancelamentos do mês atual no IXC.
-// Filtros (equivalente ao print do IXC):
-// - data_cancelamento >= startDate e <= endDate
-// - finalidade_motivo_cancelamento IN (A, C)
-// - motivo_cancelamento_elegivel = S
+// Filtros equivalentes ao print do IXC:
+//   - data_cancelamento entre startDate e endDate
+//   - finalidade_motivo_cancelamento IN (A, C)
+//   - motivo_cancelamento_elegivel = S
+//
+// O IXC só aceita filtros simples no grid_param de /cliente_contrato,
+// então filtramos a data no servidor e finalidade/elegibilidade em memória.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,11 +21,16 @@ interface CacheEntry {
 }
 const cache = new Map<string, CacheEntry>();
 
+interface IxcResp {
+  total: string | number;
+  registros: Array<Record<string, unknown>>;
+}
+
 async function ixcListar(
   apiToken: string,
   endpoint: string,
   body: Record<string, string>,
-): Promise<{ total: string | number; registros: Array<Record<string, unknown>> }> {
+): Promise<IxcResp> {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(body)) params.append(k, v);
 
@@ -41,11 +49,16 @@ async function ixcListar(
     throw new Error(`IXC ${endpoint} ${res.status}: ${text.substring(0, 200)}`);
   }
   try {
-    return JSON.parse(text);
+    return JSON.parse(text) as IxcResp;
   } catch {
+    console.error(
+      `[financeiro-cancelamentos] resposta não-JSON do IXC: ${text.substring(0, 400)}`,
+    );
     throw new Error(`IXC ${endpoint} resposta inválida`);
   }
 }
+
+const norm = (v: unknown) => String(v ?? "").trim().toUpperCase();
 
 async function contarCancelamentos(
   apiToken: string,
@@ -55,23 +68,45 @@ async function contarCancelamentos(
   const grid = JSON.stringify([
     { TB: "cliente_contrato.data_cancelamento", OP: ">=", P: startDate },
     { TB: "cliente_contrato.data_cancelamento", OP: "<=", P: endDate },
-    { TB: "cliente_contrato.finalidade_motivo_cancelamento", OP: "IN", P: "A,C" },
-    { TB: "cliente_contrato.motivo_cancelamento_elegivel", OP: "=", P: "S" },
   ]);
 
-  const data = await ixcListar(apiToken, "/cliente_contrato", {
-    qtype: "cliente_contrato.data_cancelamento",
-    query: "",
-    session: "1",
-    sortname: "cliente_contrato.data_cancelamento",
-    sortorder: "desc",
-    rp: "1",
-    page: "1",
-    grid_param: grid,
-  });
+  const rp = 5000;
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
+  let acumulados = 0;
+  let count = 0;
 
-  const total = parseInt(String(data?.total ?? 0), 10);
-  return Number.isFinite(total) ? total : 0;
+  while (acumulados < total && pagina <= 10) {
+    const data = await ixcListar(apiToken, "/cliente_contrato", {
+      qtype: "cliente_contrato.data_cancelamento",
+      query: "",
+      session: "1",
+      sortname: "cliente_contrato.data_cancelamento",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: grid,
+    });
+
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      total = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
+    if (registros.length === 0) break;
+
+    for (const r of registros) {
+      const fin = norm(r.finalidade_motivo_cancelamento);
+      const eleg = norm(r.motivo_cancelamento_elegivel);
+      if ((fin === "A" || fin === "C") && eleg === "S") count += 1;
+    }
+
+    acumulados += registros.length;
+    if (registros.length < rp) break;
+    pagina += 1;
+  }
+
+  return count;
 }
 
 Deno.serve(async (req) => {
