@@ -46,11 +46,11 @@ const sourceLabels: Record<string, string> = {
 };
 
 const tierColors: Record<string, string> = {
-  bronze: "from-orange-700 to-orange-500",
-  prata: "from-slate-400 to-slate-300",
-  ouro: "from-yellow-500 to-amber-300",
-  platina: "from-cyan-400 to-blue-300",
-  diamante: "from-fuchsia-500 via-cyan-400 to-purple-500",
+  bronze: "from-k2-orange to-k2-lime",
+  prata: "from-muted-foreground to-border",
+  ouro: "from-k2-lime to-k2-orange",
+  platina: "from-k2-cyan to-k2-teal",
+  diamante: "from-k2-lime via-k2-cyan to-k2-green",
 };
 
 // Níveis simples baseados em pontos totais
