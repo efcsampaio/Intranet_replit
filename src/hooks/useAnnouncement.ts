@@ -98,6 +98,7 @@ export function useUpsertAnnouncement() {
           .eq("active", true);
       }
 
+      let saved: Announcement;
       if (id) {
         const { data, error } = await supabase
           .from("announcements")
@@ -106,7 +107,7 @@ export function useUpsertAnnouncement() {
           .select()
           .maybeSingle();
         if (error) throw error;
-        return data as Announcement;
+        saved = data as Announcement;
       } else {
         const { data, error } = await supabase
           .from("announcements")
@@ -114,8 +115,31 @@ export function useUpsertAnnouncement() {
           .select()
           .maybeSingle();
         if (error) throw error;
-        return data as Announcement;
+        saved = data as Announcement;
       }
+
+      // Auto-trigger push notification when an announcement is active
+      if (active && saved) {
+        try {
+          await supabase.functions.invoke("send-push", {
+            body: {
+              title:
+                level === "alto"
+                  ? "🔴 URGENTE – K2 Intranet"
+                  : level === "medio"
+                  ? "⚠️ Atenção – K2 Intranet"
+                  : "💬 Aviso – K2 Intranet",
+              body: message,
+              level,
+              url: "/",
+            },
+          });
+        } catch (pushErr) {
+          console.warn("[announcement] push dispatch failed", pushErr);
+        }
+      }
+
+      return saved;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ANNOUNCEMENT_QUERY_KEY });
