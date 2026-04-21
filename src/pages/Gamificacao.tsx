@@ -86,7 +86,7 @@ const Gamificacao = () => {
         <div className="absolute top-1/2 left-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/5 blur-[100px]" />
       </div>
 
-      <DashboardHeader onMobileMenuToggle={() => setMobileOpen((o) => !o)} />
+      <DashboardHeader onMenuToggle={() => setMobileOpen((o) => !o)} />
       <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
       <main className="relative z-10 md:ml-16 pt-16 px-4 md:px-8 pb-12 max-w-7xl mx-auto">
