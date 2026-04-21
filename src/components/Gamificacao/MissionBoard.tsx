@@ -191,9 +191,9 @@ const MissionBoard = ({
         >
           <defs>
             <linearGradient id="roadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#22d3ee" />
-              <stop offset="50%" stopColor="#d946ef" />
-              <stop offset="100%" stopColor="#a855f7" />
+              <stop offset="0%" stopColor="#84cc16" />
+              <stop offset="50%" stopColor="#00d9a3" />
+              <stop offset="100%" stopColor="#0ea5a4" />
             </linearGradient>
             <filter id="neonGlow">
               <feGaussianBlur stdDeviation="4" result="blur" />
