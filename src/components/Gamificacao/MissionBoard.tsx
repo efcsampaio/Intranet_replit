@@ -95,8 +95,22 @@ const MissionBoard = ({
     const finalGoal = goalPoints ?? steps[steps.length - 1].points;
     if (demoPoints >= finalGoal) return;
     const id = setTimeout(() => {
-      setDemoPoints((p) => Math.min(finalGoal, (p ?? 0) + Math.max(15, Math.round(finalGoal / 120))));
-    }, 60);
+      setDemoPoints((p) => {
+        const cur = p ?? 0;
+        // Encontra o segmento atual e avança proporcionalmente ao seu span,
+        // assim cada curva leva ~o mesmo tempo (sem "voar" nas iniciais).
+        let idx = 0;
+        for (let i = 0; i < steps.length; i++) {
+          if (cur >= steps[i].points) idx = i;
+          else break;
+        }
+        const next = steps[idx + 1];
+        const span = next ? next.points - steps[idx].points : 0;
+        // 28 ticks por curva → ritmo igual ao das últimas
+        const inc = span > 0 ? Math.max(1, Math.round(span / 28)) : 20;
+        return Math.min(finalGoal, cur + inc);
+      });
+    }, 70);
     return () => clearTimeout(id);
   }, [demoPoints, goalPoints, steps]);
 
