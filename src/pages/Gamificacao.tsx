@@ -82,7 +82,7 @@ const Gamificacao = () => {
   const allBadges = badges.data ?? [];
 
   return (
-    <div className="min-h-screen bg-k2-header text-foreground relative overflow-hidden">
+    <div className="min-h-screen bg-sidebar text-foreground relative overflow-hidden">
       {/* Background animado neon */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-k2-cyan/8 blur-[140px] animate-pulse" />
