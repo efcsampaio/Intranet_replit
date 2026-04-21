@@ -82,18 +82,18 @@ const Gamificacao = () => {
   const allBadges = badges.data ?? [];
 
   return (
-    <div className="min-h-screen bg-[#020617] text-foreground relative overflow-hidden">
+    <div className="min-h-screen bg-k2-dark text-foreground relative overflow-hidden">
       {/* Background animado neon */}
       <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-fuchsia-500/10 blur-[120px] animate-pulse" />
-        <div className="absolute bottom-0 right-1/4 h-[500px] w-[500px] rounded-full bg-cyan-400/10 blur-[120px] animate-pulse" style={{ animationDelay: "2s" }} />
-        <div className="absolute top-1/2 left-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/5 blur-[100px]" />
+        <div className="absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-k2-cyan/10 blur-[120px] animate-pulse" />
+        <div className="absolute bottom-0 right-1/4 h-[500px] w-[500px] rounded-full bg-k2-lime/10 blur-[120px] animate-pulse" style={{ animationDelay: "2s" }} />
+        <div className="absolute top-1/2 left-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-k2-green/10 blur-[100px]" />
       </div>
 
       <DashboardHeader onMenuToggle={() => setMobileOpen((o) => !o)} />
       <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
-      <main className="relative z-10 md:ml-16 pt-16 px-4 md:px-8 pb-12 max-w-7xl mx-auto">
+      <main className="relative z-10 md:pl-20 pt-16 px-3 sm:px-4 md:px-8 pb-12 w-full max-w-[1500px] mx-auto">
         {/* HERO */}
         <div className="mb-8 relative flex items-end justify-between flex-wrap gap-4">
           <div>
@@ -101,7 +101,7 @@ const Gamificacao = () => {
               <div className="relative">
                 <Trophy className="h-7 w-7 text-yellow-400 drop-shadow-[0_0_12px_rgba(250,204,21,0.6)]" />
               </div>
-              <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-purple-400 bg-clip-text text-transparent">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold bg-gradient-to-r from-k2-lime via-k2-cyan to-k2-teal bg-clip-text text-transparent">
                 Arena de Performance
               </h1>
             </div>

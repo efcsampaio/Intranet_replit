@@ -41,9 +41,18 @@
     --k2-light: 210 100% 30%;
     --k2-cyan: 163 100% 43%;
     --k2-teal: 187 100% 42%;
+    --k2-green: 162 100% 34%;
+    --k2-lime: 86 67% 52%;
+    --k2-emerald: 158 84% 31%;
     --k2-blue-accent: 199 100% 40%;
     --k2-orange: 36 100% 50%;
     --k2-header: 210 100% 12%;
+    --k2-city-sky-top: 220 84% 8%;
+    --k2-city-sky-mid: 207 76% 12%;
+    --k2-city-horizon: 166 64% 18%;
+    --k2-city-building-a: 217 42% 17%;
+    --k2-city-building-b: 215 48% 12%;
+    --k2-city-ground: 215 42% 11%;
 
     --sidebar-background: 210 100% 10%;
     --sidebar-foreground: 210 20% 80%;

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Play, RotateCcw, Wifi as WifiIcon } from "lucide-react";
 import K2Avatar from "./K2Avatar";
 import CityBackdrop from "./CityBackdrop";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Wifi, Router, Cable, Antenna, Signal, Wrench,
   Flag, Zap, Sparkles, Trophy, Target,
@@ -84,6 +85,7 @@ const MissionBoard = ({
   goalPoints,
   steps = DEFAULT_STEPS,
 }: MissionBoardProps) => {
+  const isMobile = useIsMobile();
   // Demo: anima o carro de 0 até a meta final
   const [demoPoints, setDemoPoints] = useState<number | null>(null);
   const effectivePoints = demoPoints ?? totalPoints;
@@ -119,6 +121,9 @@ const MissionBoard = ({
 
   const nextStep = steps[currentIndex + 1];
   const finalGoal = goalPoints ?? steps[steps.length - 1].points;
+  const pathProgress = nextStep
+    ? Math.min(1, Math.max(0, (currentIndex + progressInSegment) / (steps.length - 1)))
+    : 1;
 
   // Posição do carro ao longo da curva atual
   const carPos = useMemo(() => {
@@ -133,35 +138,34 @@ const MissionBoard = ({
   }, [positions, currentIndex, progressInSegment]);
 
   return (
-    <div className="relative rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-900/30 backdrop-blur p-5 md:p-6 shadow-[0_0_40px_-10px_rgba(0,217,163,0.45)] overflow-hidden">
+    <div className="relative rounded-2xl border border-k2-cyan/30 bg-gradient-to-br from-k2-dark/95 via-k2-mid/60 to-k2-emerald/25 backdrop-blur p-4 md:p-6 shadow-lg overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <Target className="h-5 w-5 text-emerald-400" />
+          <Target className="h-5 w-5 text-k2-cyan" />
           <div>
-            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-lime-300 via-emerald-300 to-teal-400 bg-clip-text text-transparent leading-tight">
+            <h3 className="font-bold text-primary-foreground text-base md:text-lg bg-gradient-to-r from-k2-lime via-k2-cyan to-k2-teal bg-clip-text text-transparent leading-tight">
               Ajude a K2 a cabear a cidade!
             </h3>
-            <p className="text-[11px] text-slate-400 -mt-0.5">
-              <span className="font-mono text-emerald-300 font-semibold">{currentIndex}</span>
+            <p className="text-[11px] text-muted-foreground -mt-0.5">
+              <span className="font-mono text-k2-cyan font-semibold">{currentIndex}</span>
               {" / "}
-              <span className="font-mono text-lime-300">{steps.length - 1}</span>
+              <span className="font-mono text-k2-lime">{steps.length - 1}</span>
               {" bairros conectados"}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="text-xs text-slate-400">
-            <span className="font-mono text-emerald-300 font-bold">{effectivePoints}</span>
+        <div className="flex items-center gap-2 md:gap-3">
+          <div className="text-xs text-muted-foreground">
+            <span className="font-mono text-k2-cyan font-bold">{effectivePoints}</span>
             {" / "}
-            <span className="font-mono text-lime-300">{finalGoal}</span>
+            <span className="font-mono text-k2-lime">{finalGoal}</span>
             {" pts"}
           </div>
           {demoPoints === null ? (
             <Button
               size="sm"
-              variant="outline"
-              className="h-7 px-2 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/10"
+              className="h-8 px-3 bg-k2-green text-primary-foreground hover:bg-k2-emerald border border-k2-lime/40 shadow-sm"
               onClick={() => setDemoPoints(0)}
             >
               <Play className="h-3 w-3 mr-1" /> Demo
@@ -169,8 +173,7 @@ const MissionBoard = ({
           ) : (
             <Button
               size="sm"
-              variant="outline"
-              className="h-7 px-2 border-lime-400/40 text-lime-200 hover:bg-lime-500/10"
+              className="h-8 px-3 bg-k2-green text-primary-foreground hover:bg-k2-emerald border border-k2-lime/40 shadow-sm"
               onClick={() => setDemoPoints(null)}
             >
               <RotateCcw className="h-3 w-3 mr-1" /> Reset
@@ -191,9 +194,9 @@ const MissionBoard = ({
         >
           <defs>
             <linearGradient id="roadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#84cc16" />
-              <stop offset="50%" stopColor="#00d9a3" />
-              <stop offset="100%" stopColor="#0ea5a4" />
+              <stop offset="0%" stopColor="hsl(var(--k2-lime))" />
+              <stop offset="50%" stopColor="hsl(var(--k2-cyan))" />
+              <stop offset="100%" stopColor="hsl(var(--k2-green))" />
             </linearGradient>
             <filter id="neonGlow">
               <feGaussianBlur stdDeviation="4" result="blur" />
@@ -208,27 +211,27 @@ const MissionBoard = ({
           <path
             d={pathD}
             fill="none"
-            stroke="#1e293b"
-            strokeWidth="22"
+            stroke="hsl(var(--k2-city-ground))"
+            strokeWidth="28"
             strokeLinecap="round"
           />
           {/* Borda da pista */}
           <path
             d={pathD}
             fill="none"
-            stroke="#334155"
-            strokeWidth="24"
+            stroke="hsl(var(--k2-cyan))"
+            strokeWidth="30"
             strokeLinecap="round"
-            opacity="0.4"
+            opacity="0.2"
           />
           {/* Faixa central tracejada */}
           <path
             d={pathD}
             fill="none"
-            stroke="#facc15"
+            stroke="hsl(var(--k2-lime))"
             strokeWidth="1.5"
             strokeDasharray="8 10"
-            opacity="0.5"
+            opacity="0.55"
           />
           {/* Trilha preenchida (gradiente neon) - usa pathLength para progresso */}
           <path
@@ -239,7 +242,7 @@ const MissionBoard = ({
             strokeLinecap="round"
             pathLength={1}
             strokeDasharray={1}
-            strokeDashoffset={1 - (currentIndex + progressInSegment) / (steps.length - 1)}
+            strokeDashoffset={1 - pathProgress}
             filter="url(#neonGlow)"
             style={{ transition: "stroke-dashoffset 700ms ease" }}
           />
@@ -267,10 +270,10 @@ const MissionBoard = ({
               {/* label acima OU abaixo do ícone para não cruzar a pista */}
               {isTop && (
                 <div className="mb-1 text-center">
-                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-slate-200" : "text-slate-500"}`}>
+                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-primary-foreground" : "text-muted-foreground"}`}>
                     {step.label}
                   </div>
-                  <div className="text-[9px] md:text-[10px] font-mono text-slate-500">
+                  <div className="text-[9px] md:text-[10px] font-mono text-muted-foreground">
                     {step.points}
                   </div>
                 </div>
@@ -278,19 +281,19 @@ const MissionBoard = ({
               <div
                 className={`relative h-9 w-9 md:h-10 md:w-10 rounded-full flex items-center justify-center border-2 transition-all ${
                   reached
-                    ? "bg-gradient-to-br from-lime-400 via-emerald-500 to-teal-500 border-white/40 shadow-[0_0_14px_rgba(0,217,163,0.75)]"
-                    : "bg-slate-800 border-slate-700"
+                    ? "bg-gradient-to-br from-k2-lime via-k2-cyan to-k2-green border-primary-foreground/40 shadow-lg"
+                    : "bg-k2-city-building-b border-k2-city-building-a"
                 }`}
               >
-                <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-white" : "text-slate-600"}`} />
+                <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-primary-foreground" : "text-muted-foreground"}`} />
                 {/* Wi-Fi pulsando sobre o bairro conectado */}
                 {reached && i > 0 && (
-                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-emerald-400/30 flex items-center justify-center animate-pulse">
-                    <WifiIcon className="h-2.5 w-2.5 text-emerald-100" />
+                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-k2-cyan/30 flex items-center justify-center animate-pulse">
+                    <WifiIcon className="h-2.5 w-2.5 text-primary-foreground" />
                   </div>
                 )}
                 {isCurrent && (
-                  <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-yellow-300 animate-pulse" />
+                  <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-k2-lime animate-pulse" />
                 )}
                 {/* 🎆 Fogos celebrando o bairro recém-cabeado (etapa atual) */}
                 {isCurrent && i > 0 && (
@@ -307,13 +310,13 @@ const MissionBoard = ({
                           style={{
                             ["--angle" as any]: `${deg}deg`,
                             ["--color" as any]:
-                              idx % 3 === 0 ? "#84cc16" : idx % 3 === 1 ? "#00d9a3" : "#fde047",
+                              idx % 3 === 0 ? "hsl(var(--k2-lime))" : idx % 3 === 1 ? "hsl(var(--k2-cyan))" : "hsl(var(--k2-green))",
                             animationDelay: `${idx * 30}ms`,
                           }}
                         />
                       ))}
                       <span
-                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-bold text-emerald-200 whitespace-nowrap k2-firework-label"
+                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-bold text-k2-cyan whitespace-nowrap k2-firework-label"
                       >
                         +1 bairro!
                       </span>
@@ -323,10 +326,10 @@ const MissionBoard = ({
               </div>
               {!isTop && (
                 <div className="mt-1 text-center">
-                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-slate-200" : "text-slate-500"}`}>
+                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-primary-foreground" : "text-muted-foreground"}`}>
                     {step.label}
                   </div>
-                  <div className="text-[9px] md:text-[10px] font-mono text-slate-500">
+                  <div className="text-[9px] md:text-[10px] font-mono text-muted-foreground">
                     {step.points}
                   </div>
                 </div>
@@ -341,31 +344,31 @@ const MissionBoard = ({
           style={{
             left: `${(carPos.x / VB_W) * 100}%`,
             top: `${(carPos.y / VB_H) * 100}%`,
-            transform: "translate(-50%, -62%)",
+            transform: "translate(-50%, -50%)",
             transition: "left 700ms ease, top 700ms ease",
           }}
         >
-          <K2Avatar size={90} driving interactive />
+          <K2Avatar size={isMobile ? 58 : 76} driving interactive />
         </div>
       </div>
 
       {/* Próxima etapa */}
       {nextStep && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-3">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-k2-cyan/25 bg-k2-green/5 p-3">
           <div className="flex items-center gap-2 text-sm">
-            <Sparkles className="h-4 w-4 text-emerald-300" />
-            <span className="text-slate-300">Próxima parada:</span>
-            <span className="font-semibold text-white">{nextStep.label}</span>
+            <Sparkles className="h-4 w-4 text-k2-cyan" />
+            <span className="text-muted-foreground">Próxima parada:</span>
+            <span className="font-semibold text-primary-foreground">{nextStep.label}</span>
           </div>
-          <div className="text-xs font-mono text-lime-300">
+          <div className="text-xs font-mono text-k2-lime">
             faltam {Math.max(0, nextStep.points - effectivePoints)} pts
           </div>
         </div>
       )}
       {!nextStep && (
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-gradient-to-r from-lime-500/10 via-emerald-500/15 to-teal-500/10 p-3 text-sm">
-          <Trophy className="h-4 w-4 text-yellow-300" />
-          <span className="text-emerald-100 font-semibold">
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-k2-cyan/40 bg-gradient-to-r from-k2-lime/10 via-k2-cyan/15 to-k2-green/10 p-3 text-sm">
+          <Trophy className="h-4 w-4 text-k2-lime" />
+          <span className="text-primary-foreground font-semibold">
             🎉 Cidade 100% K2! Você cabeou todos os bairros e virou uma Lenda!
           </span>
         </div>
