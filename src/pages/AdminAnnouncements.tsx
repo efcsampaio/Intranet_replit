@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ShieldAlert, Save, Loader2, Megaphone, Power, PowerOff, Send } from "lucide-react";
+import { ShieldAlert, Save, Loader2, Megaphone, Power, PowerOff, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -37,6 +37,27 @@ const AdminAnnouncements = () => {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [sendingPush, setSendingPush] = useState(false);
   const [pushMessage, setPushMessage] = useState("");
+  const [subscribersCount, setSubscribersCount] = useState<number | null>(null);
+  const [uniqueUsersCount, setUniqueUsersCount] = useState<number | null>(null);
+
+  const loadSubscribersCount = async () => {
+    try {
+      const { count } = await supabase
+        .from("push_subscriptions")
+        .select("*", { count: "exact", head: true });
+      setSubscribersCount(count ?? 0);
+      const { data } = await supabase.from("push_subscriptions").select("user_id");
+      const unique = new Set((data ?? []).map((r: any) => r.user_id));
+      setUniqueUsersCount(unique.size);
+    } catch {
+      setSubscribersCount(0);
+      setUniqueUsersCount(0);
+    }
+  };
+
+  useEffect(() => {
+    if (hasPermission) loadSubscribersCount();
+  }, [hasPermission]);
 
   const handleSendManualPush = async () => {
     const text = pushMessage.trim() || message.trim();
@@ -59,6 +80,7 @@ const AdminAnnouncements = () => {
       const total = (data as any)?.total ?? 0;
       toast.success(`Push enviado para ${sent}/${total} dispositivos.`);
       setPushMessage("");
+      loadSubscribersCount();
     } catch (err: any) {
       toast.error("Erro ao enviar push: " + (err?.message || err));
     } finally {
@@ -235,6 +257,27 @@ const AdminAnnouncements = () => {
                   <p className="text-xs text-slate-400 mt-1">
                     Envia uma notificação push para todos os usuários inscritos (PWA instalado + notificações permitidas).
                   </p>
+                </div>
+
+                {/* Inscritos */}
+                <div className="flex items-center gap-3 rounded-xl border border-cyan-400/20 bg-cyan-500/5 px-3 py-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15">
+                    <Users className="h-4 w-4 text-cyan-300" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-slate-400">Inscritos para receber push</p>
+                    <p className="text-sm font-semibold text-slate-100">
+                      {uniqueUsersCount ?? "—"} {uniqueUsersCount === 1 ? "usuário" : "usuários"}
+                      <span className="text-slate-500 font-normal"> · {subscribersCount ?? "—"} {subscribersCount === 1 ? "dispositivo" : "dispositivos"}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadSubscribersCount}
+                    className="text-[11px] text-cyan-300 hover:text-cyan-200 underline-offset-2 hover:underline"
+                  >
+                    atualizar
+                  </button>
                 </div>
                 <textarea
                   value={pushMessage}
