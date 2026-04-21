@@ -335,10 +335,10 @@ const MissionBoard = ({
         </div>
       )}
       {!nextStep && (
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-yellow-400/30 bg-yellow-500/10 p-3 text-sm">
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-yellow-400/30 bg-gradient-to-r from-yellow-500/10 via-cyan-500/10 to-fuchsia-500/10 p-3 text-sm">
           <Trophy className="h-4 w-4 text-yellow-300" />
           <span className="text-yellow-200 font-semibold">
-            Você é uma Lenda K2! 🏆
+            🎉 Cidade 100% K2! Você cabeou todos os bairros e virou uma Lenda!
           </span>
         </div>
       )}
