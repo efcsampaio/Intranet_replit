@@ -207,16 +207,16 @@ const Gamificacao = () => {
         {/* TABS */}
         <Tabs defaultValue="ranking" className="space-y-6">
           <TabsList className="bg-k2-header/70 border border-k2-cyan/15 backdrop-blur p-1">
-            <TabsTrigger value="ranking" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="ranking" className="text-slate-300 data-[state=active]:bg-k2-cyan data-[state=active]:text-k2-header data-[state=active]:shadow-md data-[state=active]:font-semibold">
               <Trophy className="h-4 w-4 mr-2" /> Ranking
             </TabsTrigger>
-            <TabsTrigger value="missoes" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="missoes" className="text-slate-300 data-[state=active]:bg-k2-cyan data-[state=active]:text-k2-header data-[state=active]:shadow-md data-[state=active]:font-semibold">
               <Target className="h-4 w-4 mr-2" /> Missões
             </TabsTrigger>
-            <TabsTrigger value="conquistas" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="conquistas" className="text-slate-300 data-[state=active]:bg-k2-cyan data-[state=active]:text-k2-header data-[state=active]:shadow-md data-[state=active]:font-semibold">
               <Award className="h-4 w-4 mr-2" /> Conquistas
             </TabsTrigger>
-            <TabsTrigger value="extrato" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-k2-lime/20 data-[state=active]:to-k2-cyan/20 data-[state=active]:text-primary-foreground">
+            <TabsTrigger value="extrato" className="text-slate-300 data-[state=active]:bg-k2-cyan data-[state=active]:text-k2-header data-[state=active]:shadow-md data-[state=active]:font-semibold">
               <History className="h-4 w-4 mr-2" /> Histórico
             </TabsTrigger>
           </TabsList>
