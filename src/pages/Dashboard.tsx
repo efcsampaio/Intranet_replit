@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { Target, Pencil, ShoppingCart, Wrench, CalendarRange } from "lucide-react";
+import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -229,6 +229,58 @@ const Dashboard = () => {
                     <p className={cardDescClass}>Totais consolidados do mês atual.</p>
                   </div>
                 )}
+                </div>
+              </div>
+            </section>
+
+            {/* Financeiro */}
+            <section className="space-y-3">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 md:p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className={sectionTitleClass}>KPIs Financeiro</h2>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {(() => {
+                    const projecao = 2016000;
+                    const faturamento = 1273878.84;
+                    const pct = Math.min(100, (faturamento / projecao) * 100);
+                    const fmt = (v: number) =>
+                      v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+                    return (
+                      <div className={glassCardClass + " text-left animate-fade-in"}>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className={cardLabelClass}>Projeção de faturamento</span>
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                            <DollarSign className="h-4 w-4 text-emerald-400" />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          <p className="text-3xl md:text-4xl font-bold leading-none text-emerald-400 drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]">
+                            {fmt(projecao)}
+                          </p>
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="text-[11px] uppercase tracking-wide text-slate-400">
+                              Faturamento atual
+                            </span>
+                            <span className="text-lg font-semibold text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]">
+                              {fmt(faturamento)}
+                            </span>
+                            <span className="text-xs text-slate-400">({pct.toFixed(1)}%)</span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-cyan-400 transition-all duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+
+                        <p className={cardDescClass}>Progresso em relação à projeção do mês.</p>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </section>
