@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Play, RotateCcw } from "lucide-react";
 import K2Avatar from "./K2Avatar";
 import {
   Wifi, Router, Cable, Antenna, Signal, Wrench,
@@ -81,24 +83,38 @@ const MissionBoard = ({
   goalPoints,
   steps = DEFAULT_STEPS,
 }: MissionBoardProps) => {
+  // Demo: anima o carro de 0 até a meta final
+  const [demoPoints, setDemoPoints] = useState<number | null>(null);
+  const effectivePoints = demoPoints ?? totalPoints;
+
+  useEffect(() => {
+    if (demoPoints === null) return;
+    const finalGoal = goalPoints ?? steps[steps.length - 1].points;
+    if (demoPoints >= finalGoal) return;
+    const id = setTimeout(() => {
+      setDemoPoints((p) => Math.min(finalGoal, (p ?? 0) + Math.max(15, Math.round(finalGoal / 120))));
+    }, 60);
+    return () => clearTimeout(id);
+  }, [demoPoints, goalPoints, steps]);
+
   const positions = useMemo(() => getStepPositions(steps.length), [steps.length]);
   const pathD = useMemo(() => buildPath(positions), [positions]);
 
   const { currentIndex, progressInSegment } = useMemo(() => {
     let idx = 0;
     for (let i = 0; i < steps.length; i++) {
-      if (totalPoints >= steps[i].points) idx = i;
+      if (effectivePoints >= steps[i].points) idx = i;
       else break;
     }
     const next = steps[idx + 1];
     let segProgress = 1;
     if (next) {
       const span = next.points - steps[idx].points;
-      segProgress = span > 0 ? (totalPoints - steps[idx].points) / span : 1;
+      segProgress = span > 0 ? (effectivePoints - steps[idx].points) / span : 1;
       segProgress = Math.min(1, Math.max(0, segProgress));
     }
     return { currentIndex: idx, progressInSegment: segProgress };
-  }, [totalPoints, steps]);
+  }, [effectivePoints, steps]);
 
   const nextStep = steps[currentIndex + 1];
   const finalGoal = goalPoints ?? steps[steps.length - 1].points;
@@ -125,11 +141,32 @@ const MissionBoard = ({
             Trilha de Conquistas
           </h3>
         </div>
-        <div className="text-xs text-slate-400">
-          <span className="font-mono text-cyan-300 font-bold">{totalPoints}</span>
-          {" / "}
-          <span className="font-mono text-fuchsia-300">{finalGoal}</span>
-          {" pts"}
+        <div className="flex items-center gap-3">
+          <div className="text-xs text-slate-400">
+            <span className="font-mono text-cyan-300 font-bold">{effectivePoints}</span>
+            {" / "}
+            <span className="font-mono text-fuchsia-300">{finalGoal}</span>
+            {" pts"}
+          </div>
+          {demoPoints === null ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/10"
+              onClick={() => setDemoPoints(0)}
+            >
+              <Play className="h-3 w-3 mr-1" /> Demo
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 border-fuchsia-400/40 text-fuchsia-200 hover:bg-fuchsia-500/10"
+              onClick={() => setDemoPoints(null)}
+            >
+              <RotateCcw className="h-3 w-3 mr-1" /> Reset
+            </Button>
+          )}
         </div>
       </div>
 
@@ -275,7 +312,7 @@ const MissionBoard = ({
             <span className="font-semibold text-white">{nextStep.label}</span>
           </div>
           <div className="text-xs font-mono text-fuchsia-300">
-            faltam {Math.max(0, nextStep.points - totalPoints)} pts
+            faltam {Math.max(0, nextStep.points - effectivePoints)} pts
           </div>
         </div>
       )}

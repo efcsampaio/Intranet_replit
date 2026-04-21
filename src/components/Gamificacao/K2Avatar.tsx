@@ -53,11 +53,11 @@ const K2Avatar = ({
         alt="Avatar K2"
         draggable={false}
         className={[
-          "relative z-10 w-full h-full object-contain select-none",
+          "relative z-10 w-full h-full object-contain select-none -scale-x-100",
           "drop-shadow-[0_8px_12px_rgba(0,0,0,0.55)]",
           driving ? "animate-k2-drive" : "",
           interactive
-            ? "transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-1 cursor-pointer"
+            ? "transition-transform duration-300 group-hover:scale-y-110 group-hover:-scale-x-110 group-hover:-translate-y-1 cursor-pointer"
             : "",
         ].join(" ")}
         style={{ transformOrigin: "50% 90%" }}
