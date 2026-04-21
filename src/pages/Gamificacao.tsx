@@ -443,14 +443,14 @@ const KpiCard = ({
   icon: Icon, label, value, gradient, border, glow, iconColor, accent,
 }: any) => (
   <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4`}>
-    <div className={`h-11 w-11 md:h-12 md:w-12 rounded-xl ${accent ?? "bg-k2-header/60 border border-k2-cyan/15"} border flex items-center justify-center shrink-0`}>
-      <Icon className={`h-5 w-5 md:h-6 md:w-6 ${iconColor}`} />
+    <div className={`h-10 w-10 md:h-11 md:w-11 rounded-xl ${accent ?? "bg-k2-header/60 border border-k2-cyan/15"} border flex items-center justify-center shrink-0`}>
+      <Icon className={`h-5 w-5 ${iconColor}`} />
     </div>
     <div className="flex-1 min-w-0">
-      <div className="text-[11px] md:text-xs text-slate-300 uppercase tracking-wider font-semibold truncate">
+      <div className="text-[10px] md:text-[11px] text-slate-300 uppercase tracking-wide font-semibold leading-tight">
         {label}
       </div>
-      <div className="text-2xl md:text-3xl font-bold text-white font-mono leading-tight mt-1">
+      <div className="text-xl md:text-2xl font-bold text-white font-mono leading-tight mt-1 truncate">
         {value}
       </div>
     </div>
