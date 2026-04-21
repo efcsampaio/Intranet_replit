@@ -3,8 +3,7 @@ import webpush from "npm:web-push@3.6.7";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -20,7 +19,6 @@ interface SendPushBody {
   body: string;
   level?: "baixo" | "medio" | "alto";
   url?: string;
-  // optional: target specific users; if omitted, sends to ALL subscribers
   user_ids?: string[];
 }
 
@@ -30,7 +28,6 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // Auth: must be a logged-in user. Admin-only is enforced via DB role check below.
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -52,6 +49,7 @@ Deno.serve(async (req) => {
     const { data: isAdminData } = await supabase.rpc("is_admin", {
       _user_id: userData.user.id,
     });
+
     if (!isAdminData) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
@@ -71,6 +69,7 @@ Deno.serve(async (req) => {
     if (payload.user_ids?.length) {
       query = query.in("user_id", payload.user_ids);
     }
+
     const { data: subs, error: subsErr } = await query;
     if (subsErr) throw subsErr;
 
@@ -97,7 +96,6 @@ Deno.serve(async (req) => {
         } catch (err: any) {
           failed++;
           const reason = typeof err?.body === "string" ? err.body : JSON.stringify(err?.body ?? {});
-          // 404/410 = subscription expired/unregistered; 400 VapidPkHashMismatch = subscription criada com outra chave VAPID
           if (
             err?.statusCode === 404 ||
             err?.statusCode === 410 ||
@@ -111,16 +109,13 @@ Deno.serve(async (req) => {
     );
 
     if (staleEndpoints.length) {
-      await supabase
-        .from("push_subscriptions")
-        .delete()
-        .in("endpoint", staleEndpoints);
+      await supabase.from("push_subscriptions").delete().in("endpoint", staleEndpoints);
     }
 
-    return new Response(
-      JSON.stringify({ sent, failed, total: subs?.length || 0 }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
-    );
+    return new Response(JSON.stringify({ sent, failed, total: subs?.length || 0 }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
   } catch (err) {
     console.error("[send-push] error", err);
     return new Response(JSON.stringify({ error: String(err) }), {
