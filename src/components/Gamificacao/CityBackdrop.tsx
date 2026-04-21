@@ -126,21 +126,51 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
         const poleX = pos.x;
         const poleTop = pos.y + 28; // logo abaixo do ícone da etapa
         const poleBottom = groundY;
+        const cableLen = Math.max(1, poleTop - pos.y);
 
         return (
           <g key={`pole-${i}`}>
-            {/* Cabo K2 ligando a pista ao topo do poste */}
+            {/* Trilho do cabo (sempre visível, tracejado cinza) */}
             <line
               x1={poleX}
               y1={pos.y}
               x2={poleX}
               y2={poleTop}
-              stroke={cabled ? "url(#k2Cable)" : "#334155"}
-              strokeWidth={cabled ? "2" : "1"}
-              strokeDasharray={cabled ? "0" : "3 3"}
-              opacity={cabled ? 0.9 : 0.4}
-              style={{ transition: "all 600ms ease" }}
+              stroke="#334155"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+              opacity="0.4"
             />
+            {/* Cabo K2 que CRESCE da pista até o poste quando cabeado */}
+            <line
+              x1={poleX}
+              y1={pos.y}
+              x2={poleX}
+              y2={poleTop}
+              stroke="url(#k2Cable)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray={cableLen}
+              strokeDashoffset={cabled ? 0 : cableLen}
+              opacity={cabled ? 0.95 : 0}
+              style={{
+                transition: "stroke-dashoffset 700ms ease, opacity 300ms ease",
+                filter: cabled ? "drop-shadow(0 0 3px rgba(34,211,238,0.7))" : undefined,
+              }}
+            />
+            {/* Faísca pulsando na ponta quando o cabo acabou de chegar */}
+            {cabled && i === currentIndex && (
+              <circle
+                cx={poleX}
+                cy={poleTop}
+                r="3"
+                fill="#22d3ee"
+                style={{
+                  animation: "k2-spark-pulse 900ms ease-out 1",
+                  transformOrigin: `${poleX}px ${poleTop}px`,
+                }}
+              />
+            )}
             {/* Mastro do poste */}
             <line
               x1={poleX}
