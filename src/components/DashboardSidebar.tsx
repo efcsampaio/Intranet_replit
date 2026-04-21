@@ -16,10 +16,9 @@ import { useAuth } from "@/contexts/AuthContext";
 type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings" | "usuarios";
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: string; route?: string; external?: string }[] = [
-  { id: "home", icon: LayoutDashboard, label: "Dashboard", route: "/dashboard" },
+  { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "ixc", icon: Server, label: "IXC", permission: "ixc", external: "https://sistemak2.com.br/adm.php" },
-  { id: "vendas", icon: ShoppingCart, label: "Controle de Vendas", permission: "vendas", route: "/comercial" },
-  { id: "historico", icon: Clock, label: "Histórico de Atividades", permission: "historico" },
+  { id: "vendas", icon: ShoppingCart, label: "Comercial", permission: "vendas", route: "/comercial" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", permission: "elearning", external: "https://k2network.cademi.com.br/auth/login" },
   { id: "usuarios", icon: Users, label: "Usuários", permission: "settings", route: "/usuarios" },
 ];
@@ -61,7 +60,7 @@ const SidebarNav = ({
 
   return (
     <>
-      <nav className="flex flex-col items-center w-full py-3 space-y-1">
+      <nav className="flex flex-col items-center w-full py-3 space-y-2">
         {items.map((item) => {
           const Icon = item.icon;
           const active = isActive(item);
@@ -69,20 +68,16 @@ const SidebarNav = ({
             <div key={item.id} className="relative group w-full">
               <button
                 onClick={() => handleClick(item)}
-                className={`relative flex items-center justify-center w-full h-11 transition-colors duration-200 ${
+                className={`relative flex flex-col items-center justify-center w-full py-2 px-1 transition-colors duration-200 ${
                   active
                     ? "text-cyan-400 bg-cyan-500/10 border-l-[3px] border-cyan-400"
                     : "text-slate-500 hover:text-white hover:bg-white/5 border-l-[3px] border-transparent"
                 }`}
                 aria-label={item.label}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className="h-5 w-5 mb-1" />
+                <span className="text-[10px] leading-tight text-center px-1">{item.label}</span>
               </button>
-              {/* Tooltip */}
-              <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 rounded-lg bg-[#0a1832] border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 shadow-lg">
-                {item.label}
-                <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0a1832]" />
-              </div>
             </div>
           );
         })}
@@ -95,15 +90,12 @@ const SidebarNav = ({
             onClick={() => {
               onMobileClose?.();
             }}
-            className={`relative flex items-center justify-center w-full h-11 text-slate-500 hover:text-white hover:bg-white/5 border-l-[3px] border-transparent transition-colors duration-200`}
+            className={`relative flex flex-col items-center justify-center w-full py-2 px-1 text-slate-500 hover:text-white hover:bg-white/5 border-l-[3px] border-transparent transition-colors duration-200`}
             aria-label="Configurações"
           >
-            <Settings className="h-5 w-5" />
+            <Settings className="h-5 w-5 mb-1" />
+            <span className="text-[10px] leading-tight text-center px-1">Configurações</span>
           </button>
-          <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 rounded-lg bg-[#0a1832] border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 shadow-lg">
-            Configurações
-            <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0a1832]" />
-          </div>
         </div>
       )}
     </>
