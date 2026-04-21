@@ -134,7 +134,7 @@ const RivalsParade = ({ active }: Props) => {
           width: "150px",
           height: "108px",
           animationDuration: "8s",
-          animationDelay: "1.5s",
+          animationDelay: "2.2s",
           zIndex: 1,
         }}
       >
