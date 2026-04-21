@@ -127,4 +127,81 @@ export const gamificationService = {
     });
     if (error) throw error;
   },
+
+  // ===== ADMIN MISSIONS =====
+  async listAllMissions(): Promise<Mission[]> {
+    const { data, error } = await supabase
+      .from("gamification_missions")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as Mission[];
+  },
+
+  async createMission(input: {
+    title: string;
+    description: string;
+    icon?: string;
+    points_reward: number;
+    start_date: string;
+    end_date?: string | null;
+    target_team_id?: string | null;
+    target_department?: string | null;
+    target_role?: string | null;
+    auto_complete_rule?: any;
+    active?: boolean;
+    created_by?: string | null;
+  }) {
+    const { error } = await supabase.from("gamification_missions").insert({
+      title: input.title,
+      description: input.description,
+      icon: input.icon ?? "target",
+      points_reward: input.points_reward,
+      start_date: input.start_date,
+      end_date: input.end_date ?? null,
+      target_team_id: input.target_team_id ?? null,
+      target_department: input.target_department ?? null,
+      target_role: input.target_role ?? null,
+      auto_complete_rule: input.auto_complete_rule ?? null,
+      active: input.active ?? true,
+      created_by: input.created_by ?? null,
+    });
+    if (error) throw error;
+  },
+
+  async updateMission(id: string, fields: Partial<{
+    title: string;
+    description: string;
+    icon: string;
+    points_reward: number;
+    start_date: string;
+    end_date: string | null;
+    target_team_id: string | null;
+    target_department: string | null;
+    target_role: string | null;
+    auto_complete_rule: any;
+    active: boolean;
+  }>) {
+    const { error } = await supabase
+      .from("gamification_missions")
+      .update(fields as any)
+      .eq("id", id);
+    if (error) throw error;
+  },
+
+  async toggleMissionActive(id: string, active: boolean) {
+    const { error } = await supabase
+      .from("gamification_missions")
+      .update({ active } as any)
+      .eq("id", id);
+    if (error) throw error;
+  },
+
+  async deleteMission(id: string) {
+    const { error } = await supabase
+      .from("gamification_missions")
+      .delete()
+      .eq("id", id);
+    if (error) throw error;
+  },
 };

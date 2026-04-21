@@ -15,6 +15,7 @@ const DashboardComercial = lazy(() => import("./pages/DashboardComercial"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const GerenciamentoUsuarios = lazy(() => import("./pages/GerenciamentoUsuarios"));
 const Gamificacao = lazy(() => import("./pages/Gamificacao"));
+const AdminGamificacao = lazy(() => import("./pages/AdminGamificacao"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
@@ -82,6 +83,10 @@ const router = createBrowserRouter([
   {
     path: "/gamificacao",
     element: <SuspenseWrap><ProtectedRoute><Gamificacao /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/gamificacao/admin",
+    element: <SuspenseWrap><ProtectedRoute><AdminGamificacao /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "*",
