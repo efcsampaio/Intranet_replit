@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Play, RotateCcw } from "lucide-react";
 import K2Avatar from "./K2Avatar";
 import {
   Wifi, Router, Cable, Antenna, Signal, Wrench,
