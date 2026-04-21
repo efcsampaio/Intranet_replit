@@ -83,6 +83,20 @@ const MissionBoard = ({
   goalPoints,
   steps = DEFAULT_STEPS,
 }: MissionBoardProps) => {
+  // Demo: anima o carro de 0 até a meta final
+  const [demoPoints, setDemoPoints] = useState<number | null>(null);
+  const effectivePoints = demoPoints ?? totalPoints;
+
+  useEffect(() => {
+    if (demoPoints === null) return;
+    const finalGoal = goalPoints ?? steps[steps.length - 1].points;
+    if (demoPoints >= finalGoal) return;
+    const id = setTimeout(() => {
+      setDemoPoints((p) => Math.min(finalGoal, (p ?? 0) + Math.max(15, Math.round(finalGoal / 120))));
+    }, 60);
+    return () => clearTimeout(id);
+  }, [demoPoints, goalPoints, steps]);
+
   const positions = useMemo(() => getStepPositions(steps.length), [steps.length]);
   const pathD = useMemo(() => buildPath(positions), [positions]);
 
