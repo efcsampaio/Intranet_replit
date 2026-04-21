@@ -90,15 +90,12 @@ const SidebarNav = ({
             onClick={() => {
               onMobileClose?.();
             }}
-            className={`relative flex items-center justify-center w-full h-11 text-slate-500 hover:text-white hover:bg-white/5 border-l-[3px] border-transparent transition-colors duration-200`}
+            className={`relative flex flex-col items-center justify-center w-full py-2 px-1 text-slate-500 hover:text-white hover:bg-white/5 border-l-[3px] border-transparent transition-colors duration-200`}
             aria-label="Configurações"
           >
-            <Settings className="h-5 w-5" />
+            <Settings className="h-5 w-5 mb-1" />
+            <span className="text-[10px] leading-tight text-center px-1">Configurações</span>
           </button>
-          <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 rounded-lg bg-[#0a1832] border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 shadow-lg">
-            Configurações
-            <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0a1832]" />
-          </div>
         </div>
       )}
     </>
