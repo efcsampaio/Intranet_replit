@@ -16,17 +16,17 @@ interface CityBackdropProps {
 const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropProps) => {
   // Silhuetas de prédios distribuídas no fundo (entardecer)
   const buildings = [
-    { x: 20, w: 70, h: 110, windows: 3, hue: "#1e293b" },
-    { x: 110, w: 55, h: 80, windows: 2, hue: "#0f172a" },
-    { x: 180, w: 90, h: 140, windows: 4, hue: "#1e293b" },
-    { x: 290, w: 60, h: 95, windows: 2, hue: "#0f172a" },
-    { x: 370, w: 85, h: 125, windows: 3, hue: "#1e293b" },
-    { x: 475, w: 65, h: 105, windows: 3, hue: "#0f172a" },
-    { x: 560, w: 95, h: 150, windows: 4, hue: "#1e293b" },
-    { x: 675, w: 55, h: 88, windows: 2, hue: "#0f172a" },
-    { x: 750, w: 80, h: 120, windows: 3, hue: "#1e293b" },
-    { x: 850, w: 70, h: 100, windows: 3, hue: "#0f172a" },
-    { x: 935, w: 50, h: 78, windows: 2, hue: "#1e293b" },
+    { x: 20, w: 70, h: 110, windows: 3, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 110, w: 55, h: 80, windows: 2, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 180, w: 90, h: 140, windows: 4, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 290, w: 60, h: 95, windows: 2, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 370, w: 85, h: 125, windows: 3, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 475, w: 65, h: 105, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 560, w: 95, h: 150, windows: 4, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 675, w: 55, h: 88, windows: 2, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 750, w: 80, h: 120, windows: 3, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 850, w: 70, h: 100, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 935, w: 50, h: 78, windows: 2, hue: "hsl(var(--k2-city-building-a))" },
   ];
 
   return (
@@ -39,10 +39,10 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
       <defs>
         {/* Céu ao entardecer: roxo profundo → laranja queimado no horizonte */}
         <linearGradient id="duskSky" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#1a0b2e" />
-          <stop offset="55%" stopColor="#3b1d4d" />
-          <stop offset="80%" stopColor="#7c2d4d" />
-          <stop offset="100%" stopColor="#c2410c" stopOpacity="0.55" />
+          <stop offset="0%" stopColor="hsl(var(--k2-city-sky-top))" />
+          <stop offset="55%" stopColor="hsl(var(--k2-city-sky-mid))" />
+          <stop offset="82%" stopColor="hsl(var(--k2-city-horizon))" />
+          <stop offset="100%" stopColor="hsl(var(--k2-green))" stopOpacity="0.45" />
         </linearGradient>
         {/* Glow da janela acesa */}
         <radialGradient id="windowGlow" cx="50%" cy="50%" r="50%">
@@ -51,13 +51,14 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
         </radialGradient>
         {/* Glow do poste cabeado (verde K2) */}
         <radialGradient id="poleGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#00d9a3" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#00d9a3" stopOpacity="0" />
+          <stop offset="0%" stopColor="hsl(var(--k2-cyan))" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="hsl(var(--k2-cyan))" stopOpacity="0" />
         </radialGradient>
         {/* Cabo K2 (verde K2 → teal) */}
         <linearGradient id="k2Cable" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#00d9a3" />
-          <stop offset="100%" stopColor="#14b8a6" />
+          <stop offset="0%" stopColor="hsl(var(--k2-lime))" />
+          <stop offset="45%" stopColor="hsl(var(--k2-cyan))" />
+          <stop offset="100%" stopColor="hsl(var(--k2-green))" />
         </linearGradient>
       </defs>
 
