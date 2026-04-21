@@ -194,6 +194,7 @@ const Dashboard = () => {
                     <p className={cardDescClass}>Totais consolidados do dia atual.</p>
                   </div>
                 )}
+                </div>
               </div>
             </section>
           </div>
