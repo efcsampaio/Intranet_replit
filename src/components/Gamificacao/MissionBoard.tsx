@@ -150,8 +150,15 @@ const MissionBoard = ({
       return;
     }
     setRivalsActive(true);
+    // 🔊 swoosh de pânico ao iniciar a parada
+    playPanicSwoosh();
+    // 🔊 bipes sincronizados com o piscar do texto (700ms = mesmo passo da animação)
+    const beepInterval = setInterval(() => playBlinkBeep(), 700);
     const t = setTimeout(() => setRivalsActive(false), 10000);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      clearInterval(beepInterval);
+    };
   }, [reachedEnd]);
 
   // Posição do carro ao longo da curva atual
