@@ -4,10 +4,10 @@
  * Cores remetem às operadoras rivais (roxo, azul, laranja, amarelo).
  */
 const RIVALS = [
-  { shirt: "hsl(270 70% 50%)", pants: "hsl(270 50% 25%)", delay: "0s",   dur: "3.8s" },
-  { shirt: "hsl(220 85% 55%)", pants: "hsl(220 60% 25%)", delay: "0.6s", dur: "4.2s" },
-  { shirt: "hsl(25 95% 55%)",  pants: "hsl(25 70% 28%)",  delay: "1.2s", dur: "3.6s" },
-  { shirt: "hsl(48 95% 55%)",  pants: "hsl(40 70% 30%)",  delay: "1.8s", dur: "4.0s" },
+  { shirt: "hsl(270 70% 50%)", pants: "hsl(270 50% 25%)", delay: "0s",   dur: "4.8s" },
+  { shirt: "hsl(220 85% 55%)", pants: "hsl(220 60% 25%)", delay: "0.4s", dur: "5.2s" },
+  { shirt: "hsl(25 95% 55%)",  pants: "hsl(25 70% 28%)",  delay: "0.9s", dur: "4.6s" },
+  { shirt: "hsl(48 95% 55%)",  pants: "hsl(40 70% 30%)",  delay: "1.4s", dur: "5.0s" },
 ];
 
 const RivalFigure = ({ shirt, pants }: { shirt: string; pants: string }) => (
