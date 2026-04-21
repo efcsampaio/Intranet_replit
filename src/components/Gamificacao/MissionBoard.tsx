@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Play, RotateCcw, Wifi as WifiIcon } from "lucide-react";
 import K2Avatar from "./K2Avatar";
 import CityBackdrop from "./CityBackdrop";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Wifi, Router, Cable, Antenna, Signal, Wrench,
   Flag, Zap, Sparkles, Trophy, Target,
@@ -84,6 +85,7 @@ const MissionBoard = ({
   goalPoints,
   steps = DEFAULT_STEPS,
 }: MissionBoardProps) => {
+  const isMobile = useIsMobile();
   // Demo: anima o carro de 0 até a meta final
   const [demoPoints, setDemoPoints] = useState<number | null>(null);
   const effectivePoints = demoPoints ?? totalPoints;
@@ -119,6 +121,9 @@ const MissionBoard = ({
 
   const nextStep = steps[currentIndex + 1];
   const finalGoal = goalPoints ?? steps[steps.length - 1].points;
+  const pathProgress = nextStep
+    ? Math.min(1, Math.max(0, (currentIndex + progressInSegment) / (steps.length - 1)))
+    : 1;
 
   // Posição do carro ao longo da curva atual
   const carPos = useMemo(() => {
@@ -133,35 +138,34 @@ const MissionBoard = ({
   }, [positions, currentIndex, progressInSegment]);
 
   return (
-    <div className="relative rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-900/30 backdrop-blur p-5 md:p-6 shadow-[0_0_40px_-10px_rgba(0,217,163,0.45)] overflow-hidden">
+    <div className="relative rounded-2xl border border-k2-cyan/30 bg-gradient-to-br from-k2-dark/95 via-k2-mid/60 to-k2-emerald/25 backdrop-blur p-4 md:p-6 shadow-lg overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <Target className="h-5 w-5 text-emerald-400" />
+          <Target className="h-5 w-5 text-k2-cyan" />
           <div>
-            <h3 className="font-bold text-white text-lg bg-gradient-to-r from-lime-300 via-emerald-300 to-teal-400 bg-clip-text text-transparent leading-tight">
+            <h3 className="font-bold text-primary-foreground text-base md:text-lg bg-gradient-to-r from-k2-lime via-k2-cyan to-k2-teal bg-clip-text text-transparent leading-tight">
               Ajude a K2 a cabear a cidade!
             </h3>
-            <p className="text-[11px] text-slate-400 -mt-0.5">
-              <span className="font-mono text-emerald-300 font-semibold">{currentIndex}</span>
+            <p className="text-[11px] text-muted-foreground -mt-0.5">
+              <span className="font-mono text-k2-cyan font-semibold">{currentIndex}</span>
               {" / "}
-              <span className="font-mono text-lime-300">{steps.length - 1}</span>
+              <span className="font-mono text-k2-lime">{steps.length - 1}</span>
               {" bairros conectados"}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="text-xs text-slate-400">
-            <span className="font-mono text-emerald-300 font-bold">{effectivePoints}</span>
+        <div className="flex items-center gap-2 md:gap-3">
+          <div className="text-xs text-muted-foreground">
+            <span className="font-mono text-k2-cyan font-bold">{effectivePoints}</span>
             {" / "}
-            <span className="font-mono text-lime-300">{finalGoal}</span>
+            <span className="font-mono text-k2-lime">{finalGoal}</span>
             {" pts"}
           </div>
           {demoPoints === null ? (
             <Button
               size="sm"
-              variant="outline"
-              className="h-7 px-2 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/10"
+              className="h-8 px-3 bg-k2-green text-primary-foreground hover:bg-k2-emerald border border-k2-lime/40 shadow-sm"
               onClick={() => setDemoPoints(0)}
             >
               <Play className="h-3 w-3 mr-1" /> Demo
@@ -169,8 +173,7 @@ const MissionBoard = ({
           ) : (
             <Button
               size="sm"
-              variant="outline"
-              className="h-7 px-2 border-lime-400/40 text-lime-200 hover:bg-lime-500/10"
+              className="h-8 px-3 bg-k2-green text-primary-foreground hover:bg-k2-emerald border border-k2-lime/40 shadow-sm"
               onClick={() => setDemoPoints(null)}
             >
               <RotateCcw className="h-3 w-3 mr-1" /> Reset
