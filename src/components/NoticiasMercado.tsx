@@ -3,7 +3,7 @@ import { Newspaper, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react
 import { useTelesinteseNews } from "@/hooks/useTelesinteseNews";
 import { glassCardClass, cardLabelClass, cardDescClass } from "@/lib/theme";
 
-const ROTATION_MS = 6000;
+const ROTATION_MS = 30000;
 
 function formatDate(pubDate: string): string {
   const d = new Date(pubDate);
