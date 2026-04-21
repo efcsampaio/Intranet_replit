@@ -26,8 +26,7 @@ const NotificationBell = () => {
     // default | granted-unsubscribed → tenta inscrever
     const ok = await subscribe();
     if (ok) toast.success("Notificações ativadas! Você receberá os avisos da K2.");
-    else if (status !== "denied")
-      toast.error("Não foi possível ativar as notificações.");
+    else toast.error("Não foi possível ativar as notificações. Verifique as permissões do navegador.");
   };
 
   const isOn = status === "granted-subscribed";
