@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useGamificationDashboard } from "@/hooks/useGamification";
 import { useAuth } from "@/contexts/AuthContext";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
+import MissionBoard from "@/components/Gamificacao/MissionBoard";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Trophy, Crown, Medal, Flame, Sparkles, Rocket, Target, Zap, Star,
   TrendingUp, Award, Gift, History, Users as UsersIcon, ShoppingCart,
-  Wrench, GraduationCap, HeartHandshake, ThumbsUp, Sparkle,
+  Wrench, GraduationCap, HeartHandshake, ThumbsUp, Sparkle, Settings,
 } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 import { format } from "date-fns";
@@ -61,6 +64,7 @@ const computeLevel = (total: number) => {
 
 const Gamificacao = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { total, monthly, ranking, missions, history, badges, myBadges, year, month } =
     useGamificationDashboard();
@@ -91,18 +95,34 @@ const Gamificacao = () => {
 
       <main className="relative z-10 md:ml-16 pt-16 px-4 md:px-8 pb-12 max-w-7xl mx-auto">
         {/* HERO */}
-        <div className="mb-8 relative">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="relative">
-              <Trophy className="h-7 w-7 text-yellow-400 drop-shadow-[0_0_12px_rgba(250,204,21,0.6)]" />
+        <div className="mb-8 relative flex items-end justify-between flex-wrap gap-4">
+          <div>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="relative">
+                <Trophy className="h-7 w-7 text-yellow-400 drop-shadow-[0_0_12px_rgba(250,204,21,0.6)]" />
+              </div>
+              <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-purple-400 bg-clip-text text-transparent">
+                Arena de Performance
+              </h1>
             </div>
-            <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-purple-400 bg-clip-text text-transparent">
-              Arena de Performance
-            </h1>
+            <p className="text-slate-400 text-sm">
+              Conquiste pontos, suba no ranking e desbloqueie recompensas 🚀
+            </p>
           </div>
-          <p className="text-slate-400 text-sm">
-            Conquiste pontos, suba no ranking e desbloqueie recompensas 🚀
-          </p>
+          {user?.role === "admin" && (
+            <Button
+              onClick={() => navigate("/gamificacao/admin")}
+              variant="outline"
+              className="border-fuchsia-500/40 text-fuchsia-300 hover:bg-fuchsia-500/10"
+            >
+              <Settings className="h-4 w-4 mr-2" /> Admin · Missões
+            </Button>
+          )}
+        </div>
+
+        {/* TABULEIRO LÚDICO */}
+        <div className="mb-8">
+          <MissionBoard totalPoints={totalPoints} />
         </div>
 
         {/* CARDS de KPI */}
