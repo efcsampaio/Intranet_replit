@@ -8,17 +8,19 @@ import {
   GraduationCap,
   Settings,
   Users,
+  Trophy,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings" | "usuarios";
+type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao";
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: string; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "ixc", icon: Server, label: "IXC", permission: "ixc", external: "https://sistemak2.com.br/adm.php" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", permission: "vendas", route: "/comercial" },
+  { id: "gamificacao", icon: Trophy, label: "Gamificação", route: "/gamificacao" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", permission: "elearning", external: "https://k2network.cademi.com.br/auth/login" },
   { id: "usuarios", icon: Users, label: "Usuários", permission: "settings", route: "/usuarios" },
 ];
