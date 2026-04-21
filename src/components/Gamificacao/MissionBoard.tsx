@@ -149,7 +149,7 @@ const MissionBoard = ({
       return;
     }
     setRivalsActive(true);
-    const t = setTimeout(() => setRivalsActive(false), 10000);
+    const t = setTimeout(() => setRivalsActive(false), 15000);
     return () => clearTimeout(t);
   }, [reachedEnd]);
 
