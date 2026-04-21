@@ -401,7 +401,7 @@ const MissionBoard = ({
           <Trophy className="h-4 w-4 text-k2-lime shrink-0" />
           {rivalsActive ? (
             <span className="k2-blink-text font-bold text-k2-orange text-center">
-              😱 A concorrência vai enlouquecer!
+              😱 A concorrência vai tremer!
             </span>
           ) : (
             <span className="text-primary-foreground font-semibold text-center">
