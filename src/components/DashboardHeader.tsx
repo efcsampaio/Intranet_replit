@@ -3,7 +3,7 @@ import { Search, ChevronDown, Menu, User, Settings, LogOut, Megaphone } from "lu
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import LogoK2 from "@/components/LogoK2";
-import NotificationBell from "@/components/NotificationBell";
+
 
 interface DashboardHeaderProps {
   onMenuToggle?: () => void;
@@ -108,9 +108,6 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
 
       {/* Right */}
       <div className="flex items-center gap-3 md:gap-4">
-        {/* Notifications */}
-        <NotificationBell />
-
         {/* User dropdown */}
         <div className="relative" ref={dropdownRef}>
           <button
