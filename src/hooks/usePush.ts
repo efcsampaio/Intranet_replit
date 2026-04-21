@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
-const VAPID_PUBLIC_KEY =
-  "BJuZICtREgTBnuTW40rgDQQqbDZq2M7RvaMeUYr8z2LFFb3mykW4__MUSYeLYZ2osYUWi15K-pVkr3PWjqWjTlY";
 const PUSH_VAPID_KEY_STORAGE = "k2.push.vapid-public-key";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -42,6 +40,18 @@ function setStoredVapidKey(value: string | null) {
   }
 }
 
+async function fetchVapidPublicKey() {
+  const { data, error } = await supabase.functions.invoke("push-public-key");
+  if (error) throw error;
+
+  const vapidPublicKey = data?.vapidPublicKey;
+  if (!vapidPublicKey || typeof vapidPublicKey !== "string") {
+    throw new Error("Chave pública VAPID indisponível");
+  }
+
+  return vapidPublicKey;
+}
+
 export type PushStatus =
   | "unsupported"
   | "default"
@@ -50,7 +60,6 @@ export type PushStatus =
   | "denied";
 
 interface UsePushOptions {
-  /** If true, will silently auto-register SW + subscribe when permission is already granted. Default: true */
   autoSubscribe?: boolean;
 }
 
@@ -90,7 +99,7 @@ export function usePush(opts: UsePushOptions = {}) {
   }, [supported]);
 
   const saveSubscription = useCallback(
-    async (subscription: PushSubscription) => {
+    async (subscription: PushSubscription, vapidPublicKey: string) => {
       if (!user) return;
       const json = subscription.toJSON();
       const endpoint = json.endpoint!;
@@ -109,38 +118,42 @@ export function usePush(opts: UsePushOptions = {}) {
         { onConflict: "endpoint" }
       );
 
-      setStoredVapidKey(VAPID_PUBLIC_KEY);
+      setStoredVapidKey(vapidPublicKey);
     },
     [user]
   );
 
-  const ensureCurrentVapidSubscription = useCallback(async (registration: ServiceWorkerRegistration) => {
-    const existingSubscription = await registration.pushManager.getSubscription();
-    if (!existingSubscription) return null;
+  const ensureCurrentVapidSubscription = useCallback(
+    async (registration: ServiceWorkerRegistration, vapidPublicKey: string) => {
+      const existingSubscription = await registration.pushManager.getSubscription();
+      if (!existingSubscription) return null;
 
-    const storedVapidKey = getStoredVapidKey();
-    if (storedVapidKey === VAPID_PUBLIC_KEY) {
-      return existingSubscription;
-    }
+      const storedVapidKey = getStoredVapidKey();
+      if (storedVapidKey === vapidPublicKey) {
+        return existingSubscription;
+      }
 
-    const endpoint = existingSubscription.endpoint;
-    try {
-      await existingSubscription.unsubscribe();
-    } catch (error) {
-      console.warn("[push] failed to remove outdated subscription", error);
-    }
+      const endpoint = existingSubscription.endpoint;
+      try {
+        await existingSubscription.unsubscribe();
+      } catch (error) {
+        console.warn("[push] failed to remove outdated subscription", error);
+      }
 
-    if (endpoint) {
-      await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
-    }
+      if (endpoint) {
+        await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+      }
 
-    return null;
-  }, []);
+      return null;
+    },
+    []
+  );
 
   const subscribe = useCallback(async () => {
     if (!supported || !user) return false;
     setBusy(true);
     try {
+      const vapidPublicKey = await fetchVapidPublicKey();
       const registration =
         (await navigator.serviceWorker.getRegistration()) ||
         (await navigator.serviceWorker.register("/sw.js"));
@@ -155,15 +168,15 @@ export function usePush(opts: UsePushOptions = {}) {
         return false;
       }
 
-      let subscription = await ensureCurrentVapidSubscription(registration);
+      let subscription = await ensureCurrentVapidSubscription(registration, vapidPublicKey);
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY).buffer as ArrayBuffer,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey).buffer as ArrayBuffer,
         });
       }
 
-      await saveSubscription(subscription);
+      await saveSubscription(subscription, vapidPublicKey);
       setStatus("granted-subscribed");
       return true;
     } catch (err) {
