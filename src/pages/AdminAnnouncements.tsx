@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ShieldAlert, Save, Loader2, Megaphone, Power, PowerOff } from "lucide-react";
+import { ShieldAlert, Save, Loader2, Megaphone, Power, PowerOff, Send } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -35,6 +35,36 @@ const AdminAnnouncements = () => {
   const [level, setLevel] = useState<"baixo" | "medio" | "alto">("baixo");
   const [active, setActive] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [sendingPush, setSendingPush] = useState(false);
+  const [pushMessage, setPushMessage] = useState("");
+
+  const handleSendManualPush = async () => {
+    const text = pushMessage.trim() || message.trim();
+    if (!text) {
+      toast.error("Digite uma mensagem para enviar.");
+      return;
+    }
+    setSendingPush(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-push", {
+        body: {
+          title: "📣 K2 Intranet",
+          body: text,
+          level: "baixo",
+          url: "/",
+        },
+      });
+      if (error) throw error;
+      const sent = (data as any)?.sent ?? 0;
+      const total = (data as any)?.total ?? 0;
+      toast.success(`Push enviado para ${sent}/${total} dispositivos.`);
+      setPushMessage("");
+    } catch (err: any) {
+      toast.error("Erro ao enviar push: " + (err?.message || err));
+    } finally {
+      setSendingPush(false);
+    }
+  };
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -195,6 +225,34 @@ const AdminAnnouncements = () => {
                   Salvar comunicado
                 </button>
               </form>
+
+              {/* Push manual */}
+              <div className={glassCardClass + " space-y-3 animate-fade-in"} style={{ animationDelay: "0.15s" }}>
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                    <Send className="h-4 w-4 text-cyan-400" /> Enviar push manual
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Envia uma notificação push para todos os usuários inscritos (PWA instalado + notificações permitidas).
+                  </p>
+                </div>
+                <textarea
+                  value={pushMessage}
+                  onChange={(e) => setPushMessage(e.target.value)}
+                  rows={2}
+                  placeholder="Mensagem do push (deixe em branco para usar a mensagem do comunicado acima)"
+                  className="w-full rounded-lg bg-slate-900/80 border border-white/10 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-400 resize-y"
+                />
+                <button
+                  type="button"
+                  onClick={handleSendManualPush}
+                  disabled={sendingPush}
+                  className={pillButtonClass + " flex items-center gap-2 px-6 py-2 text-xs"}
+                >
+                  {sendingPush ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  Enviar push agora
+                </button>
+              </div>
 
               {/* Lista de comunicados */}
               <div className="animate-fade-in" style={{ animationDelay: "0.2s" }}>
