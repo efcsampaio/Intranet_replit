@@ -95,8 +95,22 @@ const MissionBoard = ({
     const finalGoal = goalPoints ?? steps[steps.length - 1].points;
     if (demoPoints >= finalGoal) return;
     const id = setTimeout(() => {
-      setDemoPoints((p) => Math.min(finalGoal, (p ?? 0) + Math.max(15, Math.round(finalGoal / 120))));
-    }, 60);
+      setDemoPoints((p) => {
+        const cur = p ?? 0;
+        // Encontra o segmento atual e avança proporcionalmente ao seu span,
+        // assim cada curva leva ~o mesmo tempo (sem "voar" nas iniciais).
+        let idx = 0;
+        for (let i = 0; i < steps.length; i++) {
+          if (cur >= steps[i].points) idx = i;
+          else break;
+        }
+        const next = steps[idx + 1];
+        const span = next ? next.points - steps[idx].points : 0;
+        // 28 ticks por curva → ritmo igual ao das últimas
+        const inc = span > 0 ? Math.max(1, Math.round(span / 28)) : 20;
+        return Math.min(finalGoal, cur + inc);
+      });
+    }, 70);
     return () => clearTimeout(id);
   }, [demoPoints, goalPoints, steps]);
 
@@ -138,7 +152,7 @@ const MissionBoard = ({
   }, [positions, currentIndex, progressInSegment]);
 
   return (
-    <div className="relative rounded-2xl border border-k2-cyan/30 bg-gradient-to-br from-k2-dark/95 via-k2-mid/60 to-k2-emerald/25 backdrop-blur p-4 md:p-6 shadow-lg overflow-hidden">
+    <div className="relative rounded-2xl border border-k2-cyan/25 bg-gradient-to-br from-k2-header/70 via-k2-header/50 to-k2-emerald/15 backdrop-blur p-4 md:p-6 shadow-lg overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2">

@@ -16,17 +16,16 @@ interface CityBackdropProps {
 const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropProps) => {
   // Silhuetas de prédios distribuídas no fundo (entardecer)
   const buildings = [
-    { x: 20, w: 70, h: 110, windows: 3, hue: "hsl(var(--k2-city-building-a))" },
-    { x: 110, w: 55, h: 80, windows: 2, hue: "hsl(var(--k2-city-building-b))" },
-    { x: 180, w: 90, h: 140, windows: 4, hue: "hsl(var(--k2-city-building-a))" },
-    { x: 290, w: 60, h: 95, windows: 2, hue: "hsl(var(--k2-city-building-b))" },
-    { x: 370, w: 85, h: 125, windows: 3, hue: "hsl(var(--k2-city-building-a))" },
-    { x: 475, w: 65, h: 105, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
-    { x: 560, w: 95, h: 150, windows: 4, hue: "hsl(var(--k2-city-building-a))" },
-    { x: 675, w: 55, h: 88, windows: 2, hue: "hsl(var(--k2-city-building-b))" },
-    { x: 750, w: 80, h: 120, windows: 3, hue: "hsl(var(--k2-city-building-a))" },
-    { x: 850, w: 70, h: 100, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
-    { x: 935, w: 50, h: 78, windows: 2, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 20, w: 80, h: 150, windows: 4, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 115, w: 60, h: 105, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 190, w: 100, h: 180, windows: 5, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 305, w: 70, h: 125, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 390, w: 95, h: 165, windows: 4, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 500, w: 75, h: 135, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 590, w: 110, h: 195, windows: 5, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 715, w: 65, h: 115, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
+    { x: 795, w: 90, h: 155, windows: 4, hue: "hsl(var(--k2-city-building-a))" },
+    { x: 900, w: 80, h: 130, windows: 3, hue: "hsl(var(--k2-city-building-b))" },
   ];
 
   return (
@@ -77,7 +76,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
       })}
 
       {/* Skyline distante (silhuetas) */}
-      <g opacity="0.85">
+      <g opacity="1">
         {buildings.map((b, i) => {
           const baseY = height * 0.78;
           return (
@@ -97,7 +96,7 @@ const CityBackdrop = ({ width, height, positions, currentIndex }: CityBackdropPr
                       width="10"
                       height="12"
                       fill={lit ? "hsl(var(--k2-lime))" : "hsl(var(--k2-dark))"}
-                      opacity={lit ? 0.85 : 0.6}
+                      opacity={lit ? 0.95 : 0.55}
                     />
                   );
                 }),
