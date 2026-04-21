@@ -1,1 +1,4 @@
 project_id = "qzzhdsrerqvbgrenptyo"
+
+[functions.daily-sales-push]
+verify_jwt = false
