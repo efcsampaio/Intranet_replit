@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Search, ChevronDown, Menu, User, Settings, LogOut, Megaphone } from "lucide-react";
+import { Search, ChevronDown, Menu, User, Settings, LogOut, Megaphone, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import LogoK2 from "@/components/LogoK2";
@@ -56,6 +56,24 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
     navigate("/login");
   };
 
+  const handleRefreshPwa = async () => {
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => null)));
+        await Promise.all(regs.map((r) => r.unregister().catch(() => null)));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (e) {
+      console.error("PWA refresh error", e);
+    } finally {
+      window.location.reload();
+    }
+  };
+
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between bg-[#040c20] border-b border-white/5 px-4 md:px-6">
       {/* Left */}
@@ -108,6 +126,16 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
 
       {/* Right */}
       <div className="flex items-center gap-3 md:gap-4">
+        {/* Refresh PWA */}
+        <button
+          onClick={handleRefreshPwa}
+          className="group relative flex items-center justify-center rounded-lg p-2 text-slate-400 hover:text-cyan-400 hover:bg-white/5 transition-colors active:scale-95"
+          aria-label="Atualizar aplicativo"
+          title="Atualizar aplicativo"
+        >
+          <RefreshCw className="h-4 w-4" />
+        </button>
+
         {/* User dropdown */}
         <div className="relative" ref={dropdownRef}>
           <button
