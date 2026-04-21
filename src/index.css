@@ -115,3 +115,10 @@
   animation: k2-smoke 1.8s ease-out infinite;
   pointer-events: none;
 }
+
+/* Faísca na ponta do cabo K2 ao chegar no poste */
+@keyframes k2-spark-pulse {
+  0%   { transform: scale(0.4); opacity: 0; }
+  40%  { transform: scale(1.6); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
