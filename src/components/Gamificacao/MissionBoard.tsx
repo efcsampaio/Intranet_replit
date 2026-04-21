@@ -194,9 +194,9 @@ const MissionBoard = ({
         >
           <defs>
             <linearGradient id="roadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#84cc16" />
-              <stop offset="50%" stopColor="#00d9a3" />
-              <stop offset="100%" stopColor="#0ea5a4" />
+              <stop offset="0%" stopColor="hsl(var(--k2-lime))" />
+              <stop offset="50%" stopColor="hsl(var(--k2-cyan))" />
+              <stop offset="100%" stopColor="hsl(var(--k2-green))" />
             </linearGradient>
             <filter id="neonGlow">
               <feGaussianBlur stdDeviation="4" result="blur" />
@@ -211,27 +211,27 @@ const MissionBoard = ({
           <path
             d={pathD}
             fill="none"
-            stroke="#1e293b"
-            strokeWidth="22"
+            stroke="hsl(var(--k2-city-ground))"
+            strokeWidth="28"
             strokeLinecap="round"
           />
           {/* Borda da pista */}
           <path
             d={pathD}
             fill="none"
-            stroke="#334155"
-            strokeWidth="24"
+            stroke="hsl(var(--k2-cyan))"
+            strokeWidth="30"
             strokeLinecap="round"
-            opacity="0.4"
+            opacity="0.2"
           />
           {/* Faixa central tracejada */}
           <path
             d={pathD}
             fill="none"
-            stroke="#facc15"
+            stroke="hsl(var(--k2-lime))"
             strokeWidth="1.5"
             strokeDasharray="8 10"
-            opacity="0.5"
+            opacity="0.55"
           />
           {/* Trilha preenchida (gradiente neon) - usa pathLength para progresso */}
           <path
@@ -242,7 +242,7 @@ const MissionBoard = ({
             strokeLinecap="round"
             pathLength={1}
             strokeDasharray={1}
-            strokeDashoffset={1 - (currentIndex + progressInSegment) / (steps.length - 1)}
+            strokeDashoffset={1 - pathProgress}
             filter="url(#neonGlow)"
             style={{ transition: "stroke-dashoffset 700ms ease" }}
           />
@@ -270,10 +270,10 @@ const MissionBoard = ({
               {/* label acima OU abaixo do ícone para não cruzar a pista */}
               {isTop && (
                 <div className="mb-1 text-center">
-                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-slate-200" : "text-slate-500"}`}>
+                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-primary-foreground" : "text-muted-foreground"}`}>
                     {step.label}
                   </div>
-                  <div className="text-[9px] md:text-[10px] font-mono text-slate-500">
+                  <div className="text-[9px] md:text-[10px] font-mono text-muted-foreground">
                     {step.points}
                   </div>
                 </div>
@@ -281,19 +281,19 @@ const MissionBoard = ({
               <div
                 className={`relative h-9 w-9 md:h-10 md:w-10 rounded-full flex items-center justify-center border-2 transition-all ${
                   reached
-                    ? "bg-gradient-to-br from-lime-400 via-emerald-500 to-teal-500 border-white/40 shadow-[0_0_14px_rgba(0,217,163,0.75)]"
-                    : "bg-slate-800 border-slate-700"
+                    ? "bg-gradient-to-br from-k2-lime via-k2-cyan to-k2-green border-primary-foreground/40 shadow-lg"
+                    : "bg-k2-city-building-b border-k2-city-building-a"
                 }`}
               >
-                <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-white" : "text-slate-600"}`} />
+                <Icon className={`h-4 w-4 md:h-5 md:w-5 ${reached ? "text-primary-foreground" : "text-muted-foreground"}`} />
                 {/* Wi-Fi pulsando sobre o bairro conectado */}
                 {reached && i > 0 && (
-                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-emerald-400/30 flex items-center justify-center animate-pulse">
-                    <WifiIcon className="h-2.5 w-2.5 text-emerald-100" />
+                  <div className="absolute -top-3 -left-3 h-4 w-4 rounded-full bg-k2-cyan/30 flex items-center justify-center animate-pulse">
+                    <WifiIcon className="h-2.5 w-2.5 text-primary-foreground" />
                   </div>
                 )}
                 {isCurrent && (
-                  <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-yellow-300 animate-pulse" />
+                  <Sparkles className="absolute -top-2 -right-2 h-3.5 w-3.5 text-k2-lime animate-pulse" />
                 )}
                 {/* 🎆 Fogos celebrando o bairro recém-cabeado (etapa atual) */}
                 {isCurrent && i > 0 && (
@@ -310,13 +310,13 @@ const MissionBoard = ({
                           style={{
                             ["--angle" as any]: `${deg}deg`,
                             ["--color" as any]:
-                              idx % 3 === 0 ? "#84cc16" : idx % 3 === 1 ? "#00d9a3" : "#fde047",
+                              idx % 3 === 0 ? "hsl(var(--k2-lime))" : idx % 3 === 1 ? "hsl(var(--k2-cyan))" : "hsl(var(--k2-green))",
                             animationDelay: `${idx * 30}ms`,
                           }}
                         />
                       ))}
                       <span
-                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-bold text-emerald-200 whitespace-nowrap k2-firework-label"
+                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-bold text-k2-cyan whitespace-nowrap k2-firework-label"
                       >
                         +1 bairro!
                       </span>
@@ -326,10 +326,10 @@ const MissionBoard = ({
               </div>
               {!isTop && (
                 <div className="mt-1 text-center">
-                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-slate-200" : "text-slate-500"}`}>
+                  <div className={`text-[10px] md:text-xs font-medium whitespace-nowrap ${reached ? "text-primary-foreground" : "text-muted-foreground"}`}>
                     {step.label}
                   </div>
-                  <div className="text-[9px] md:text-[10px] font-mono text-slate-500">
+                  <div className="text-[9px] md:text-[10px] font-mono text-muted-foreground">
                     {step.points}
                   </div>
                 </div>
