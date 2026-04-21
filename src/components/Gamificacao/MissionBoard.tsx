@@ -103,18 +103,18 @@ const MissionBoard = ({
   const { currentIndex, progressInSegment } = useMemo(() => {
     let idx = 0;
     for (let i = 0; i < steps.length; i++) {
-      if (totalPoints >= steps[i].points) idx = i;
+      if (effectivePoints >= steps[i].points) idx = i;
       else break;
     }
     const next = steps[idx + 1];
     let segProgress = 1;
     if (next) {
       const span = next.points - steps[idx].points;
-      segProgress = span > 0 ? (totalPoints - steps[idx].points) / span : 1;
+      segProgress = span > 0 ? (effectivePoints - steps[idx].points) / span : 1;
       segProgress = Math.min(1, Math.max(0, segProgress));
     }
     return { currentIndex: idx, progressInSegment: segProgress };
-  }, [totalPoints, steps]);
+  }, [effectivePoints, steps]);
 
   const nextStep = steps[currentIndex + 1];
   const finalGoal = goalPoints ?? steps[steps.length - 1].points;
