@@ -126,8 +126,18 @@ const DashboardHeader = ({ onMenuToggle }: DashboardHeaderProps) => {
 
       {/* Right */}
       <div className="flex items-center gap-3 md:gap-4">
+        {/* Refresh PWA */}
+        <button
+          onClick={handleRefreshPwa}
+          className="group relative flex items-center justify-center rounded-lg p-2 text-slate-400 hover:text-cyan-400 hover:bg-white/5 transition-colors active:scale-95"
+          aria-label="Atualizar aplicativo"
+          title="Atualizar aplicativo"
+        >
+          <RefreshCw className="h-4 w-4" />
+        </button>
+
         {/* User dropdown */}
-        <div className="relative" ref={dropdownRef}>
+        <div className="relative" ref={dropdownRef}></div>
           <button
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-slate-400 hover:text-white hover:bg-white/5 transition-colors active:scale-95"
