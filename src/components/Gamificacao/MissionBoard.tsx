@@ -140,6 +140,19 @@ const MissionBoard = ({
     ? Math.min(1, Math.max(0, (currentIndex + progressInSegment) / (steps.length - 1)))
     : 1;
 
+  // 🤡 Quando alcança o final (Lenda K2), dispara a "Parada da Concorrência" por 10s
+  const reachedEnd = !nextStep;
+  const [rivalsActive, setRivalsActive] = useState(false);
+  useEffect(() => {
+    if (!reachedEnd) {
+      setRivalsActive(false);
+      return;
+    }
+    setRivalsActive(true);
+    const t = setTimeout(() => setRivalsActive(false), 10000);
+    return () => clearTimeout(t);
+  }, [reachedEnd]);
+
   // Posição do carro ao longo da curva atual
   const carPos = useMemo(() => {
     const p0 = positions[currentIndex];
