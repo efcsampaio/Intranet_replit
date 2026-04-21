@@ -130,42 +130,46 @@ const Gamificacao = () => {
             icon={Zap}
             label="Pontos do mês"
             value={monthPoints}
-            gradient="from-k2-lime/20 to-k2-green/10"
-            border="border-k2-lime/30"
+            gradient="from-k2-header/95 to-k2-header/80"
+            border="border-k2-lime/40"
             glow="shadow-lg"
             iconColor="text-k2-lime"
+            accent="bg-k2-lime/15 border-k2-lime/30"
           />
           <KpiCard
             icon={TrendingUp}
             label="Total acumulado"
             value={totalPoints}
-            gradient="from-k2-cyan/20 to-k2-teal/10"
-            border="border-k2-cyan/30"
+            gradient="from-k2-header/95 to-k2-header/80"
+            border="border-k2-cyan/40"
             glow="shadow-lg"
             iconColor="text-k2-cyan"
+            accent="bg-k2-cyan/15 border-k2-cyan/30"
           />
           <KpiCard
             icon={Crown}
             label="Sua posição"
             value={myRanking ? `#${myRanking.rank}` : "—"}
-            gradient="from-k2-orange/20 to-k2-lime/10"
-            border="border-k2-orange/30"
+            gradient="from-k2-header/95 to-k2-header/80"
+            border="border-k2-orange/40"
             glow="shadow-lg"
             iconColor="text-k2-orange"
+            accent="bg-k2-orange/15 border-k2-orange/30"
           />
           <KpiCard
             icon={Award}
             label="Conquistas"
             value={`${earnedBadgeIds.size}/${allBadges.length}`}
-            gradient="from-k2-green/20 to-k2-emerald/10"
-            border="border-k2-green/30"
+            gradient="from-k2-header/95 to-k2-header/80"
+            border="border-k2-green/40"
             glow="shadow-lg"
             iconColor="text-k2-green"
+            accent="bg-k2-green/15 border-k2-green/30"
           />
         </div>
 
         {/* NÍVEL */}
-        <Card className="mb-8 p-6 bg-gradient-to-br from-k2-header/90 via-k2-mid/60 to-k2-emerald/20 border-k2-cyan/30 backdrop-blur shadow-lg">
+        <Card className="mb-8 p-6 bg-k2-header/95 border-k2-cyan/30 backdrop-blur shadow-lg">
           <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
             <div className="flex items-center gap-4">
               <div className="relative">
@@ -436,17 +440,17 @@ const Gamificacao = () => {
 };
 
 const KpiCard = ({
-  icon: Icon, label, value, gradient, border, glow, iconColor,
+  icon: Icon, label, value, gradient, border, glow, iconColor, accent,
 }: any) => (
   <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4`}>
-    <div className={`h-11 w-11 md:h-12 md:w-12 rounded-xl bg-k2-header/60 border border-k2-cyan/15 flex items-center justify-center shrink-0`}>
+    <div className={`h-11 w-11 md:h-12 md:w-12 rounded-xl ${accent ?? "bg-k2-header/60 border border-k2-cyan/15"} border flex items-center justify-center shrink-0`}>
       <Icon className={`h-5 w-5 md:h-6 md:w-6 ${iconColor}`} />
     </div>
     <div className="flex-1 min-w-0">
-      <div className="text-[11px] md:text-xs text-muted-foreground uppercase tracking-wider font-medium truncate">
+      <div className="text-[11px] md:text-xs text-slate-300 uppercase tracking-wider font-semibold truncate">
         {label}
       </div>
-      <div className="text-xl md:text-2xl lg:text-3xl font-bold text-primary-foreground font-mono leading-tight mt-0.5">
+      <div className="text-2xl md:text-3xl font-bold text-white font-mono leading-tight mt-1">
         {value}
       </div>
     </div>
