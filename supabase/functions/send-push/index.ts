@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
             staleEndpoints.push(s.endpoint);
           }
           console.warn("[send-push] failed", err?.statusCode, err?.body);
-
+        }
       })
     );
 
