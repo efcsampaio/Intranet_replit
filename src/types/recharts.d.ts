@@ -3,8 +3,9 @@
 // (sem o parâmetro State), o que conflita com os novos tipos do React.
 // Re-declaramos como FC<any> para destravar a tipagem JSX.
 declare module "recharts" {
-  import type { FC } from "react";
+  import type { FC, ComponentType, ReactNode } from "react";
 
+  // Componentes principais
   export const XAxis: FC<any>;
   export const YAxis: FC<any>;
   export const ZAxis: FC<any>;
@@ -42,4 +43,29 @@ declare module "recharts" {
   export const Text: FC<any>;
   export const Trapezoid: FC<any>;
   export const Layer: FC<any>;
+
+  // Containers / charts
+  export const ResponsiveContainer: FC<any>;
+  export const BarChart: FC<any>;
+  export const LineChart: FC<any>;
+  export const AreaChart: FC<any>;
+  export const PieChart: FC<any>;
+  export const ScatterChart: FC<any>;
+  export const RadarChart: FC<any>;
+  export const RadialBarChart: FC<any>;
+  export const ComposedChart: FC<any>;
+  export const Treemap: FC<any>;
+  export const Sankey: FC<any>;
+  export const Funnel: FC<any>;
+  export const FunnelChart: FC<any>;
+
+  // Tipos comuns usados em código de aplicação
+  export type LegendProps = any;
+  export type TooltipProps<TValue = any, TName = any> = any;
+  export type BarProps = any;
+  export type LineProps = any;
+  export type AreaProps = any;
+  export type PieProps = any;
+  export type XAxisProps = any;
+  export type YAxisProps = any;
 }
