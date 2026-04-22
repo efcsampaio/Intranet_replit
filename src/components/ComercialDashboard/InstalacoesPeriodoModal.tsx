@@ -338,6 +338,69 @@ const InstalacoesPeriodoModal = ({
             <p className="text-xs text-slate-500 text-center py-8">Sem dados.</p>
           )}
         </div>
+
+        {/* Gráfico de condomínios — fonte: endereço do cliente → condomínio */}
+        <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4 mt-4">
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-cyan-400" />
+              <h4 className="text-sm font-semibold text-slate-200">
+                Instalações por condomínio (Top 8)
+              </h4>
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {totalConsiderado} instalaç{totalConsiderado !== 1 ? "ões" : "ão"} no período
+              {semCondCount > 0 && (
+                <span className="ml-2 text-slate-500">· {semCondCount} sem cond.</span>
+              )}
+            </div>
+          </div>
+          {topCondominios.length > 0 ? (
+            <ResponsiveContainer width="100%" height={Math.max(240, topCondominios.length * 42)}>
+              <BarChart
+                data={topCondominios}
+                layout="vertical"
+                margin={{ top: 8, right: 32, left: 8, bottom: 8 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
+                <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
+                <YAxis
+                  type="category"
+                  dataKey="nome"
+                  tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                  width={170}
+                  interval={0}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#0f172a",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    borderRadius: "12px",
+                    fontSize: "12px",
+                    color: "#e2e8f0",
+                  }}
+                  formatter={(v: number) => [`${v}`, "Instalações"]}
+                />
+                <Bar dataKey="qtd" fill="#06b6d4" radius={[0, 6, 6, 0]}>
+                  {topCondominios.map((_, idx) => (
+                    <Cell key={idx} fill={idx === 0 ? "#22d3ee" : "#0891b2"} />
+                  ))}
+                  <LabelList
+                    dataKey="qtd"
+                    position="right"
+                    fill="#67e8f9"
+                    fontSize={11}
+                    fontWeight={600}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-xs text-slate-500 text-center py-8">
+              Sem condomínios identificados no período.
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
