@@ -163,9 +163,11 @@ const Dashboard = () => {
                         <span className="text-lg font-semibold text-emerald-400">
                           {pctLiquidez ? `${pctLiquidez.toFixed(1)}%` : "0%"}
                         </span>
-                        <span className="text-xs text-slate-400">
-                          ({liquidezAtual} líquido)
+                        <span className="text-xs text-slate-400">(</span>
+                        <span className="text-2xl md:text-3xl font-bold text-fuchsia-400 drop-shadow-[0_0_12px_rgba(232,121,249,0.45)]">
+                          {liquidezAtual}
                         </span>
+                        <span className="text-xs text-slate-400">líquido)</span>
                       </div>
                     </div>
 
