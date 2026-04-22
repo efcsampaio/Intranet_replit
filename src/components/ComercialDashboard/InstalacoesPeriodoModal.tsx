@@ -136,6 +136,50 @@ const InstalacoesPeriodoModal = ({
     };
   }, [instalacoes, startDate, endDate, meta]);
 
+  // Agrupamento por condomínio (apenas instalações realizadas dentro do período)
+  // Fonte do nome: campo `condominio` do endereço do cliente (com fallback para `condominio_real`)
+  const { topCondominios, semCondCount, totalConsiderado } = useMemo(() => {
+    const counts = new Map<string, number>();
+    let semCond = 0;
+    let total = 0;
+
+    const isInvalid = (v: string) => {
+      const t = v.trim();
+      if (!t) return true;
+      if (t === "0") return true;
+      if (t.toLowerCase() === "não informado") return true;
+      if (t.toLowerCase() === "nao informado") return true;
+      return false;
+    };
+
+    for (const c of instalacoes) {
+      const dataAtiv = String(c.data_ativacao ?? "").substring(0, 10);
+      if (!dataAtiv || dataAtiv === "0000-00-00") continue;
+      if (dataAtiv < startDate || dataAtiv > endDate) continue;
+      total++;
+
+      const condEndereco = String(c.condominio ?? "").trim();
+      const condReal = String(c.condominio_real ?? "").trim();
+
+      let nome: string | null = null;
+      if (!isInvalid(condEndereco)) nome = condEndereco;
+      else if (!isInvalid(condReal)) nome = condReal;
+
+      if (nome) {
+        counts.set(nome, (counts.get(nome) ?? 0) + 1);
+      } else {
+        semCond++;
+      }
+    }
+
+    const top = Array.from(counts.entries())
+      .map(([nome, qtd]) => ({ nome, qtd }))
+      .sort((a, b) => b.qtd - a.qtd)
+      .slice(0, 8);
+
+    return { topCondominios: top, semCondCount: semCond, totalConsiderado: total };
+  }, [instalacoes, startDate, endDate]);
+
   if (!isOpen) return null;
 
   const projecaoFinal = totalRealizado + totalProjecao;
