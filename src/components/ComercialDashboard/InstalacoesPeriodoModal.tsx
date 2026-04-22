@@ -1,5 +1,4 @@
-import { useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useState } from "react";
 import { X, BarChart3, TrendingUp, Building2, Maximize2 } from "lucide-react";
 import {
   BarChart,
@@ -186,16 +185,6 @@ const InstalacoesPeriodoModal = ({
   }, [instalacoes, startDate, endDate]);
 
   const [showAllCondominios, setShowAllCondominios] = useState(false);
-  const openingExpandedChartRef = useRef(false);
-
-  const openAllCondominios = () => {
-    openingExpandedChartRef.current = true;
-    setShowAllCondominios(true);
-
-    window.setTimeout(() => {
-      openingExpandedChartRef.current = false;
-    }, 0);
-  };
 
   if (!isOpen) return null;
 
@@ -372,39 +361,10 @@ const InstalacoesPeriodoModal = ({
                   <span className="ml-2 text-slate-500">· {semCondCount} sem cond.</span>
                 )}
               </div>
-              {allCondominios.length > 0 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openAllCondominios();
-                  }}
-                  className="flex items-center gap-1 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-400/20 transition-colors"
-                  title="Ver gráfico completo com todos os condomínios"
-                >
-                  <Maximize2 className="h-3 w-3" />
-                  Ver todos ({allCondominios.length})
-                </button>
-              )}
             </div>
           </div>
           {topCondominios.length > 0 ? (
-            <div
-              className="relative cursor-zoom-in"
-              onClick={(e) => {
-                e.stopPropagation();
-                openAllCondominios();
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  openAllCondominios();
-                }
-              }}
-              title="Clique para expandir e ver todos os condomínios"
-            >
+            <div>
               <ResponsiveContainer width="100%" height={Math.max(240, topCondominios.length * 42)}>
                 <BarChart
                   data={topCondominios}
@@ -444,8 +404,18 @@ const InstalacoesPeriodoModal = ({
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-              {/* Overlay transparente para capturar clique sem que o recharts intercepte */}
-              <div className="absolute inset-0" aria-hidden="true" />
+              {allCondominios.length > 0 && (
+                <div className="mt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCondominios((prev) => !prev)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm font-medium text-cyan-300 hover:bg-cyan-400/20 transition-colors"
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                    {showAllCondominios ? "Fechar gráfico completo" : `Expandir gráfico completo (${allCondominios.length})`}
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <p className="text-xs text-slate-500 text-center py-8">
@@ -453,21 +423,8 @@ const InstalacoesPeriodoModal = ({
             </p>
           )}
         </div>
-      </div>
-
-      {/* Sub-modal: gráfico completo de TODOS os condomínios (renderizado via Portal) */}
-      {showAllCondominios && createPortal(
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm"
-          onClick={() => {
-            if (openingExpandedChartRef.current) return;
-            setShowAllCondominios(false);
-          }}
-        >
-          <div
-            className="w-full max-w-6xl max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"
-            onClick={(e) => e.stopPropagation()}
-          >
+        {showAllCondominios && (
+          <div className="mt-4 rounded-xl bg-slate-800/50 border border-white/5 p-4">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-cyan-400" />
@@ -482,6 +439,7 @@ const InstalacoesPeriodoModal = ({
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowAllCondominios(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
               >
@@ -489,11 +447,8 @@ const InstalacoesPeriodoModal = ({
               </button>
             </div>
 
-            <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
-              <ResponsiveContainer
-                width="100%"
-                height={Math.max(320, allCondominios.length * 32)}
-              >
+            <div className="rounded-xl bg-slate-900/40 border border-white/5 p-4">
+              <ResponsiveContainer width="100%" height={Math.max(320, allCondominios.length * 32)}>
                 <BarChart
                   data={allCondominios}
                   layout="vertical"
@@ -522,19 +477,13 @@ const InstalacoesPeriodoModal = ({
                     {allCondominios.map((_, idx) => (
                       <Cell key={idx} fill={idx === 0 ? "#22d3ee" : idx < 8 ? "#0891b2" : "#0e7490"} />
                     ))}
-                    <LabelList
-                      dataKey="qtd"
-                      position="right"
-                      fill="#67e8f9"
-                      fontSize={11}
-                      fontWeight={600}
-                    />
+                    <LabelList dataKey="qtd" position="right" fill="#67e8f9" fontSize={11} fontWeight={600} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
 
-            <div className="mt-4 rounded-xl bg-slate-800/50 border border-white/5 overflow-hidden">
+            <div className="mt-4 rounded-xl bg-slate-900/40 border border-white/5 overflow-hidden">
               <div className="max-h-[40vh] overflow-y-auto">
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
@@ -562,9 +511,8 @@ const InstalacoesPeriodoModal = ({
               </div>
             </div>
           </div>
-        </div>,
-        document.body
-      )}
+        )}
+      </div>
     </div>
   );
 };
