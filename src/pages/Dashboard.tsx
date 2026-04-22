@@ -208,6 +208,30 @@ const Dashboard = () => {
                       )}
                     </p>
                   </button>
+
+                  <div className={glassCardClass + " text-left animate-fade-in"}>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={cardLabelClass}>Meta Financeira</span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                        <Wallet className="h-4 w-4 text-emerald-400" />
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline gap-3 flex-wrap">
+                      <p className={`text-4xl md:text-5xl font-bold leading-none ${finTextColor} ${finGlow}`}>
+                        {pctMetaFinanceira.toFixed(1)}%
+                      </p>
+                    </div>
+
+                    <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${finBarColor} transition-all duration-500`}
+                        style={{ width: `${pctMetaFinanceira}%` }}
+                      />
+                    </div>
+
+                    <p className={cardDescClass}>Gastos atuais vs. teto de projeção do mês.</p>
+                  </div>
                 </div>
               </div>
             </section>
