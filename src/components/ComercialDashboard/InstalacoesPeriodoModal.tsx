@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, BarChart3, TrendingUp, Building2, Maximize2 } from "lucide-react";
 import {
   BarChart,
