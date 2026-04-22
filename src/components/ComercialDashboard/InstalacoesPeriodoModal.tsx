@@ -347,14 +347,24 @@ const InstalacoesPeriodoModal = ({
 
         {/* Gráfico de condomínios — fonte: endereço do cliente → condomínio */}
         <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4 mt-4">
-          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-cyan-400" />
               <h4 className="text-sm font-semibold text-slate-200">
                 Instalações por condomínio (Top 8)
               </h4>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap justify-end">
+              {allCondominios.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCondominios((prev) => !prev)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm font-semibold text-cyan-300 hover:bg-cyan-400/20 transition-colors"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                  {showAllCondominios ? "Ocultar completo" : "Expandir gráfico"}
+                </button>
+              )}
               <div className="text-[10px] text-slate-400">
                 {totalConsiderado} instalaç{totalConsiderado !== 1 ? "ões" : "ão"} no período
                 {semCondCount > 0 && (
@@ -404,18 +414,6 @@ const InstalacoesPeriodoModal = ({
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-              {allCondominios.length > 0 && (
-                <div className="mt-4 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllCondominios((prev) => !prev)}
-                    className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm font-medium text-cyan-300 hover:bg-cyan-400/20 transition-colors"
-                  >
-                    <Maximize2 className="h-4 w-4" />
-                    {showAllCondominios ? "Fechar gráfico completo" : `Expandir gráfico completo (${allCondominios.length})`}
-                  </button>
-                </div>
-              )}
             </div>
           ) : (
             <p className="text-xs text-slate-500 text-center py-8">
