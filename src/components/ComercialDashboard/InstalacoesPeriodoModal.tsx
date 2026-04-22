@@ -428,7 +428,9 @@ const InstalacoesPeriodoModal = ({
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </button>
+              {/* Overlay transparente para capturar clique sem que o recharts intercepte */}
+              <div className="absolute inset-0" aria-hidden="true" />
+            </div>
           ) : (
             <p className="text-xs text-slate-500 text-center py-8">
               Sem condomínios identificados no período.
