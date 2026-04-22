@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus, Droplet } from "lucide-react";
+import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus, Droplet, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -69,6 +69,21 @@ const Dashboard = () => {
   const [liqInputValue, setLiqInputValue] = useState("");
   const liquidezAtual = instalacoesPeriodo - cancelamentosAtual;
   const pctLiquidez = metaLiquidez > 0 ? Math.min(100, (liquidezAtual / metaLiquidez) * 100) : 0;
+
+  // Meta Financeira (mesmo cálculo do card "Projeção de gastos" da seção Financeiro)
+  const projecaoGastosGlobal = 1300000;
+  const gastosAtuaisGlobal = 929904.38;
+  const pctMetaFinanceira = Math.min(100, (gastosAtuaisGlobal / projecaoGastosGlobal) * 100);
+  const finBarColor =
+    pctMetaFinanceira >= 90 ? "bg-rose-400" : pctMetaFinanceira >= 75 ? "bg-amber-400" : "bg-emerald-400";
+  const finTextColor =
+    pctMetaFinanceira >= 90 ? "text-rose-400" : pctMetaFinanceira >= 75 ? "text-amber-400" : "text-emerald-400";
+  const finGlow =
+    pctMetaFinanceira >= 90
+      ? "drop-shadow-[0_0_12px_rgba(251,113,133,0.35)]"
+      : pctMetaFinanceira >= 75
+      ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
+      : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
   const handleSaveLiquidez = async () => {
     const value = Number(liqInputValue);
@@ -193,6 +208,30 @@ const Dashboard = () => {
                       )}
                     </p>
                   </button>
+
+                  <div className={glassCardClass + " text-left animate-fade-in"}>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={cardLabelClass}>Meta Financeira</span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                        <Wallet className="h-4 w-4 text-emerald-400" />
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline gap-3 flex-wrap">
+                      <p className={`text-4xl md:text-5xl font-bold leading-none ${finTextColor} ${finGlow}`}>
+                        {pctMetaFinanceira.toFixed(1)}%
+                      </p>
+                    </div>
+
+                    <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${finBarColor} transition-all duration-500`}
+                        style={{ width: `${pctMetaFinanceira}%` }}
+                      />
+                    </div>
+
+                    <p className={cardDescClass}>Gastos atuais vs. teto de projeção do mês.</p>
+                  </div>
                 </div>
               </div>
             </section>
