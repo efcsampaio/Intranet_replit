@@ -382,6 +382,36 @@ export type Database = {
           },
         ]
       }
+      liquidez_goals: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          goal_value: number
+          id: string
+          month: number
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          goal_value?: number
+          id?: string
+          month: number
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          goal_value?: number
+          id?: string
+          month?: number
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus } from "lucide-react";
+import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus, Droplet } from "lucide-react";
 import { toast } from "sonner";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -13,6 +13,7 @@ import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import NoticiasMercado from "@/components/NoticiasMercado";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
+import { useLiquidezGoal, useUpsertLiquidezGoal } from "@/hooks/useLiquidezGoal";
 import {
   glassCardClass,
   pageBgClass,
@@ -58,6 +59,32 @@ const Dashboard = () => {
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputValue, setGoalInputValue] = useState("");
 
+  const refDate = new Date(endDate);
+  const refYear = refDate.getFullYear();
+  const refMonth = refDate.getMonth() + 1;
+  const { data: liquidezGoalRow } = useLiquidezGoal(refYear, refMonth);
+  const metaLiquidez = Number(liquidezGoalRow?.goal_value ?? 0);
+  const upsertLiquidez = useUpsertLiquidezGoal();
+  const [liqModalOpen, setLiqModalOpen] = useState(false);
+  const [liqInputValue, setLiqInputValue] = useState("");
+  const liquidezAtual = instalacoesPeriodo - cancelamentosAtual;
+  const pctLiquidez = metaLiquidez > 0 ? Math.min(100, (liquidezAtual / metaLiquidez) * 100) : 0;
+
+  const handleSaveLiquidez = async () => {
+    const value = Number(liqInputValue);
+    if (Number.isNaN(value) || value < 0) {
+      toast.error("Valor inválido.");
+      return;
+    }
+    try {
+      await upsertLiquidez.mutateAsync({ year: refYear, month: refMonth, goal_value: value });
+      toast.success("Meta de liquidez atualizada!");
+      setLiqModalOpen(false);
+    } catch {
+      toast.error("Erro ao salvar meta de liquidez.");
+    }
+  };
+
   const handleSaveGoal = async () => {
     const value = Number(goalInputValue);
     if (Number.isNaN(value) || value < 0) {
@@ -101,6 +128,72 @@ const Dashboard = () => {
               </h1>
               <p className="text-sm text-slate-400 mt-1">Confira o resumo do dia na K2 Network.</p>
             </header>
+
+            {/* Metas Globais */}
+            <section className="space-y-3">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 md:p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className={sectionTitleClass}>Metas Globais</h2>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <button
+                    onClick={() => {
+                      if (!canEditGoal) {
+                        toast.error("Apenas administradores podem editar metas.");
+                        return;
+                      }
+                      setLiqInputValue(String(metaLiquidez));
+                      setLiqModalOpen(true);
+                    }}
+                    className={glassCardClass + " text-left animate-fade-in"}
+                    disabled={!canEditGoal}
+                  >
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={cardLabelClass}>Meta de Liquidez</span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10">
+                        <Droplet className="h-4 w-4 text-sky-400" />
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline gap-3 flex-wrap">
+                      <p className="text-4xl md:text-5xl font-bold leading-none text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.35)]">
+                        {metaLiquidez}
+                      </p>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-lg font-semibold text-emerald-400">
+                          {pctLiquidez ? `${pctLiquidez.toFixed(1)}%` : "0%"}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          ({liquidezAtual} líquido)
+                        </span>
+                      </div>
+                    </div>
+
+                    {metaLiquidez > 0 ? (
+                      <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-sky-400 transition-all duration-500"
+                          style={{ width: `${pctLiquidez}%` }}
+                        />
+                      </div>
+                    ) : (
+                      <p className={cardDescClass}>Defina a meta de liquidez para acompanhar.</p>
+                    )}
+
+                    <p className={cardDescClass + " flex items-center gap-1"}>
+                      {canEditGoal ? (
+                        <>
+                          <Pencil className="h-3 w-3" />
+                          Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosAtual})
+                        </>
+                      ) : (
+                        <>Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosAtual})</>
+                      )}
+                    </p>
+                  </button>
+                </div>
+              </div>
+            </section>
 
             {/* Comercial */}
             {user?.dashboardCards?.includes("kpis_comercial") && (
@@ -435,6 +528,46 @@ const Dashboard = () => {
                 className="rounded-lg bg-cyan-500/20 border border-cyan-400/40 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/30 transition disabled:opacity-60"
               >
                 {upsertGoal.isPending ? "Salvando..." : "Salvar"}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Liquidez goal modal */}
+      {liqModalOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-fade-in"
+            onClick={() => setLiqModalOpen(false)}
+          />
+          <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:w-full md:max-w-sm z-50 rounded-2xl bg-[#050916] border border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)] p-5 animate-scale-in">
+            <h3 className="text-sm font-semibold text-slate-100 mb-1">Editar meta de liquidez</h3>
+            <p className="text-xs text-slate-400 mb-4">
+              Instalações no período menos cancelamentos atuais.
+            </p>
+            <input
+              type="number"
+              min={0}
+              value={liqInputValue}
+              onChange={(e) => setLiqInputValue(e.target.value)}
+              className="w-full rounded-lg bg-slate-900/80 border border-white/10 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              placeholder="Ex: 150"
+              autoFocus
+            />
+            <div className="flex gap-2 justify-end mt-4">
+              <button
+                onClick={() => setLiqModalOpen(false)}
+                className="rounded-lg px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5 transition"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleSaveLiquidez}
+                disabled={upsertLiquidez.isPending}
+                className="rounded-lg bg-sky-500/20 border border-sky-400/40 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/30 transition disabled:opacity-60"
+              >
+                {upsertLiquidez.isPending ? "Salvando..." : "Salvar"}
               </button>
             </div>
           </div>
