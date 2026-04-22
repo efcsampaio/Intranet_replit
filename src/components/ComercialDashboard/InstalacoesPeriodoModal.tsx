@@ -138,7 +138,7 @@ const InstalacoesPeriodoModal = ({
 
   // Agrupamento por condomínio (apenas instalações realizadas dentro do período)
   // Fonte do nome: campo `condominio` do endereço do cliente (com fallback para `condominio_real`)
-  const { topCondominios, semCondCount, totalConsiderado } = useMemo(() => {
+  const { topCondominios, allCondominios, semCondCount, totalConsiderado } = useMemo(() => {
     const counts = new Map<string, number>();
     let semCond = 0;
     let total = 0;
@@ -172,13 +172,19 @@ const InstalacoesPeriodoModal = ({
       }
     }
 
-    const top = Array.from(counts.entries())
+    const all = Array.from(counts.entries())
       .map(([nome, qtd]) => ({ nome, qtd }))
-      .sort((a, b) => b.qtd - a.qtd)
-      .slice(0, 8);
+      .sort((a, b) => b.qtd - a.qtd);
 
-    return { topCondominios: top, semCondCount: semCond, totalConsiderado: total };
+    return {
+      topCondominios: all.slice(0, 8),
+      allCondominios: all,
+      semCondCount: semCond,
+      totalConsiderado: total,
+    };
   }, [instalacoes, startDate, endDate]);
+
+  const [showAllCondominios, setShowAllCondominios] = useState(false);
 
   if (!isOpen) return null;
 
