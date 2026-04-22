@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { X, BarChart3, TrendingUp } from "lucide-react";
+import { X, BarChart3, TrendingUp, Building2 } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -13,12 +13,17 @@ import {
 } from "recharts";
 import type { IxcContrato } from "@/hooks/useComercialDashboard";
 
+type IxcContratoComCond = IxcContrato & {
+  condominio?: string | null;
+  condominio_real?: string | null;
+};
+
 interface InstalacoesPeriodoModalProps {
   isOpen: boolean;
   onClose: () => void;
   startDate: string;
   endDate: string;
-  instalacoes: IxcContrato[];
+  instalacoes: IxcContratoComCond[];
   meta?: number;
 }
 
