@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus } from "lucide-react";
+import { Target, Pencil, ShoppingCart, Wrench, CalendarRange, DollarSign, UserMinus, Droplet } from "lucide-react";
 import { toast } from "sonner";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
