@@ -1,5 +1,7 @@
 // Edge function: envia push diário com vendas e instalações do dia.
-// Acionada via pg_cron 3x ao dia (13h, 17h, 21h Brasília).
+// Usa a MESMA fonte dos cards do Dashboard Comercial (função comercial-dashboard)
+// para garantir que o número enviado bate com o que aparece na tela.
+// Acionada via pg_cron 3x ao dia (13h, 17h, 21h Brasília) ou manualmente para teste.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import webpush from "npm:web-push@3.6.7";
@@ -11,114 +13,65 @@ const corsHeaders = {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY")!;
 const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY")!;
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@k2network.com.br";
-const DEVLEM1_API_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN")!;
 
 webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
-const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
-
-const normalizeIxcDate = (value: unknown): string | undefined => {
-  if (!value) return undefined;
-  const s = String(value).substring(0, 10);
-  if (!s || s === "0000-00-00") return undefined;
-  return s;
-};
-
-const gridParam = (filtros: Array<{ TB: string; OP: string; P: string }>) =>
-  JSON.stringify(filtros);
-
-async function ixcListar(
-  endpoint: string,
-  body: Record<string, string>,
-): Promise<{ total: string | number; registros: Array<Record<string, unknown>> }> {
-  const url = `${DEVLEM1_BASE_URL}${endpoint}`;
-  const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(body)) params.append(k, v);
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: `Basic ${btoa(DEVLEM1_API_TOKEN)}`,
-      ixcsoft: "listar",
-    },
-    body: params.toString(),
-  });
-
-  const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`IXC ${endpoint} ${res.status}: ${text.substring(0, 200)}`);
-  }
-  return JSON.parse(text);
-}
-
-// Data "hoje" no fuso de Brasília (UTC-3)
+// Data "hoje" no fuso de Brasília
 function hojeBrasilia(): string {
-  const now = new Date();
-  // Convert to São Paulo time
-  const fmt = new Intl.DateTimeFormat("en-CA", {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  });
-  return fmt.format(now); // YYYY-MM-DD
+  }).format(new Date());
 }
 
-async function buscarMetricasDoDia(): Promise<{ vendas: number; instalacoes: number; data: string }> {
+// Primeiro dia do mês corrente (Brasília)
+function primeiroDiaDoMes(hoje: string): string {
+  return `${hoje.substring(0, 7)}-01`;
+}
+
+async function buscarMetricasDoDia(): Promise<{
+  vendas: number;
+  instalacoes: number;
+  data: string;
+}> {
   const hoje = hojeBrasilia();
+  const inicioMes = primeiroDiaDoMes(hoje);
 
-  // Vendas do dia: atendimentos comerciais abertos hoje
-  // Instalações do dia: contratos com data_ativacao = hoje
-  // Para simplificar e ser rápido, buscamos contratos com data_ativacao = hoje
-  // e atendimentos abertos hoje.
+  // Chama a mesma função que alimenta os cards do dashboard.
+  // Passamos período = mês atual; ela calcula vendasDoDiaCount e instalacoesDoDiaCount.
+  const url = `${SUPABASE_URL}/functions/v1/comercial-dashboard`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      apikey: SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify({
+      startDate: inicioMes,
+      endDate: hoje,
+      rankingStartDate: inicioMes,
+      rankingEndDate: hoje,
+    }),
+  });
 
-  // INSTALAÇÕES: cliente_contrato com data_ativacao = hoje
-  let instalacoes = 0;
-  try {
-    const resInst = await ixcListar("/cliente_contrato", {
-      qtype: "cliente_contrato.data_ativacao",
-      query: hoje,
-      oper: "=",
-      page: "1",
-      rp: "500",
-      grid_param: gridParam([
-        { TB: "cliente_contrato.data_ativacao", OP: "=", P: hoje },
-      ]),
-    });
-    const regs = resInst.registros || [];
-    instalacoes = regs.filter((c) => normalizeIxcDate(c.data_ativacao) === hoje).length;
-  } catch (e) {
-    console.error("[daily-sales-push] erro instalações", e);
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`comercial-dashboard ${res.status}: ${text.substring(0, 300)}`);
   }
+  const json = JSON.parse(text);
 
-  // VENDAS: cliente_contrato criados hoje (data_inclusao)
-  let vendas = 0;
-  try {
-    const resVendas = await ixcListar("/cliente_contrato", {
-      qtype: "cliente_contrato.data",
-      query: hoje,
-      oper: "=",
-      page: "1",
-      rp: "500",
-      grid_param: gridParam([
-        { TB: "cliente_contrato.data", OP: ">=", P: `${hoje} 00:00:00` },
-        { TB: "cliente_contrato.data", OP: "<=", P: `${hoje} 23:59:59` },
-      ]),
-    });
-    const regs = resVendas.registros || [];
-    vendas = regs.filter((c) => {
-      const d = normalizeIxcDate(c.data);
-      return d === hoje;
-    }).length;
-  } catch (e) {
-    console.error("[daily-sales-push] erro vendas", e);
-  }
-
-  return { vendas, instalacoes, data: hoje };
+  return {
+    vendas: Number(json.vendasDoDiaCount ?? 0),
+    instalacoes: Number(json.instalacoesDoDiaCount ?? 0),
+    data: hoje,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -129,18 +82,30 @@ Deno.serve(async (req) => {
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Busca métricas
+    // Permite forçar título customizado em teste manual
+    let testMode = false;
+    if (req.method === "POST") {
+      try {
+        const body = await req.json();
+        testMode = Boolean(body?.test);
+      } catch {
+        // sem body, segue normal
+      }
+    }
+
     const { vendas, instalacoes, data } = await buscarMetricasDoDia();
 
-    // Formata data BR
     const [y, m, d] = data.split("-");
     const dataBr = `${d}/${m}/${y}`;
 
-    const title = "📊 Resumo do dia";
-    const body = `Hoje ${dataBr}: ${vendas} venda${vendas === 1 ? "" : "s"} • ${instalacoes} instalação${instalacoes === 1 ? "" : "ões"}`;
+    const title = testMode ? "🧪 Teste — Resumo do dia" : "📊 Resumo do dia";
+    const body =
+      `Hoje ${dataBr}: ${vendas} venda${vendas === 1 ? "" : "s"} • ` +
+      `${instalacoes} instalação${instalacoes === 1 ? "" : "ões"}`;
 
-    // Busca todos os subscribers
-    const { data: subs, error: subsErr } = await supabase.from("push_subscriptions").select("*");
+    const { data: subs, error: subsErr } = await supabase
+      .from("push_subscriptions")
+      .select("*");
     if (subsErr) throw subsErr;
 
     const notification = JSON.stringify({
@@ -165,7 +130,8 @@ Deno.serve(async (req) => {
           sent++;
         } catch (err: any) {
           failed++;
-          const reason = typeof err?.body === "string" ? err.body : JSON.stringify(err?.body ?? {});
+          const reason =
+            typeof err?.body === "string" ? err.body : JSON.stringify(err?.body ?? {});
           if (
             err?.statusCode === 404 ||
             err?.statusCode === 410 ||
@@ -183,7 +149,15 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ sent, failed, total: subs?.length || 0, vendas, instalacoes, data }),
+      JSON.stringify({
+        sent,
+        failed,
+        total: subs?.length || 0,
+        vendas,
+        instalacoes,
+        data,
+        testMode,
+      }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
     );
   } catch (err) {
