@@ -430,10 +430,10 @@ const InstalacoesPeriodoModal = ({
         </div>
       </div>
 
-      {/* Sub-modal: gráfico completo de TODOS os condomínios */}
-      {showAllCondominios && (
+      {/* Sub-modal: gráfico completo de TODOS os condomínios (renderizado via Portal) */}
+      {showAllCondominios && createPortal(
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm"
           onClick={() => setShowAllCondominios(false)}
         >
           <div
@@ -506,7 +506,6 @@ const InstalacoesPeriodoModal = ({
               </ResponsiveContainer>
             </div>
 
-            {/* Tabela de apoio para conferência */}
             <div className="mt-4 rounded-xl bg-slate-800/50 border border-white/5 overflow-hidden">
               <div className="max-h-[40vh] overflow-y-auto">
                 <table className="w-full text-xs">
@@ -535,7 +534,8 @@ const InstalacoesPeriodoModal = ({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
