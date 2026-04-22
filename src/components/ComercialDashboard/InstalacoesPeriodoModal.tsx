@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { X, BarChart3, TrendingUp } from "lucide-react";
+import { X, BarChart3, TrendingUp, Building2 } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -13,12 +13,17 @@ import {
 } from "recharts";
 import type { IxcContrato } from "@/hooks/useComercialDashboard";
 
+type IxcContratoComCond = IxcContrato & {
+  condominio?: string | null;
+  condominio_real?: string | null;
+};
+
 interface InstalacoesPeriodoModalProps {
   isOpen: boolean;
   onClose: () => void;
   startDate: string;
   endDate: string;
-  instalacoes: IxcContrato[];
+  instalacoes: IxcContratoComCond[];
   meta?: number;
 }
 
@@ -130,6 +135,50 @@ const InstalacoesPeriodoModal = ({
       totalGap: gapTotal,
     };
   }, [instalacoes, startDate, endDate, meta]);
+
+  // Agrupamento por condomínio (apenas instalações realizadas dentro do período)
+  // Fonte do nome: campo `condominio` do endereço do cliente (com fallback para `condominio_real`)
+  const { topCondominios, semCondCount, totalConsiderado } = useMemo(() => {
+    const counts = new Map<string, number>();
+    let semCond = 0;
+    let total = 0;
+
+    const isInvalid = (v: string) => {
+      const t = v.trim();
+      if (!t) return true;
+      if (t === "0") return true;
+      if (t.toLowerCase() === "não informado") return true;
+      if (t.toLowerCase() === "nao informado") return true;
+      return false;
+    };
+
+    for (const c of instalacoes) {
+      const dataAtiv = String(c.data_ativacao ?? "").substring(0, 10);
+      if (!dataAtiv || dataAtiv === "0000-00-00") continue;
+      if (dataAtiv < startDate || dataAtiv > endDate) continue;
+      total++;
+
+      const condEndereco = String(c.condominio ?? "").trim();
+      const condReal = String(c.condominio_real ?? "").trim();
+
+      let nome: string | null = null;
+      if (!isInvalid(condEndereco)) nome = condEndereco;
+      else if (!isInvalid(condReal)) nome = condReal;
+
+      if (nome) {
+        counts.set(nome, (counts.get(nome) ?? 0) + 1);
+      } else {
+        semCond++;
+      }
+    }
+
+    const top = Array.from(counts.entries())
+      .map(([nome, qtd]) => ({ nome, qtd }))
+      .sort((a, b) => b.qtd - a.qtd)
+      .slice(0, 8);
+
+    return { topCondominios: top, semCondCount: semCond, totalConsiderado: total };
+  }, [instalacoes, startDate, endDate]);
 
   if (!isOpen) return null;
 
@@ -287,6 +336,69 @@ const InstalacoesPeriodoModal = ({
             </ResponsiveContainer>
           ) : (
             <p className="text-xs text-slate-500 text-center py-8">Sem dados.</p>
+          )}
+        </div>
+
+        {/* Gráfico de condomínios — fonte: endereço do cliente → condomínio */}
+        <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4 mt-4">
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-cyan-400" />
+              <h4 className="text-sm font-semibold text-slate-200">
+                Instalações por condomínio (Top 8)
+              </h4>
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {totalConsiderado} instalaç{totalConsiderado !== 1 ? "ões" : "ão"} no período
+              {semCondCount > 0 && (
+                <span className="ml-2 text-slate-500">· {semCondCount} sem cond.</span>
+              )}
+            </div>
+          </div>
+          {topCondominios.length > 0 ? (
+            <ResponsiveContainer width="100%" height={Math.max(240, topCondominios.length * 42)}>
+              <BarChart
+                data={topCondominios}
+                layout="vertical"
+                margin={{ top: 8, right: 32, left: 8, bottom: 8 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
+                <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
+                <YAxis
+                  type="category"
+                  dataKey="nome"
+                  tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                  width={170}
+                  interval={0}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#0f172a",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    borderRadius: "12px",
+                    fontSize: "12px",
+                    color: "#e2e8f0",
+                  }}
+                  formatter={(v: number) => [`${v}`, "Instalações"]}
+                />
+                <Bar dataKey="qtd" fill="#06b6d4" radius={[0, 6, 6, 0]}>
+                  {topCondominios.map((_, idx) => (
+                    <Cell key={idx} fill={idx === 0 ? "#22d3ee" : "#0891b2"} />
+                  ))}
+                  <LabelList
+                    dataKey="qtd"
+                    position="right"
+                    fill="#67e8f9"
+                    fontSize={11}
+                    fontWeight={600}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-xs text-slate-500 text-center py-8">
+              Sem condomínios identificados no período.
+            </p>
           )}
         </div>
       </div>

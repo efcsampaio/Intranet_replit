@@ -601,7 +601,19 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     if (idsNaoEncontrados.length > 0) {
     }
 
-    const vendasEfetivadas = contratosNoPeriodo.filter((c) => c.status === "A");
+    const vendasEfetivadas = contratosNoPeriodo
+      .filter((c) => c.status === "A")
+      .map((c) => {
+        const idCliente = String(c.id_cliente ?? "").trim();
+        const condominio = clienteCondominioMap.get(idCliente) ?? "";
+        const idCondReal = clienteIdCondominioMap.get(idCliente);
+        const condominioReal = idCondReal ? (condominioNomeMap.get(idCondReal) ?? "") : "";
+        return {
+          ...c,
+          condominio,
+          condominio_real: condominioReal,
+        } as IxcContrato & { condominio: string; condominio_real: string };
+      });
 
 
     // Debug PAP: dados brutos
