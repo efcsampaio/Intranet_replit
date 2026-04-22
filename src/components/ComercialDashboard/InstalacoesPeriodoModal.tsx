@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { X, BarChart3, TrendingUp, Building2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { X, BarChart3, TrendingUp, Building2, Maximize2 } from "lucide-react";
 import {
   BarChart,
   Bar,
