@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { X, BarChart3, TrendingUp, Building2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { X, BarChart3, TrendingUp, Building2, Maximize2 } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -138,7 +138,7 @@ const InstalacoesPeriodoModal = ({
 
   // Agrupamento por condomínio (apenas instalações realizadas dentro do período)
   // Fonte do nome: campo `condominio` do endereço do cliente (com fallback para `condominio_real`)
-  const { topCondominios, semCondCount, totalConsiderado } = useMemo(() => {
+  const { topCondominios, allCondominios, semCondCount, totalConsiderado } = useMemo(() => {
     const counts = new Map<string, number>();
     let semCond = 0;
     let total = 0;
@@ -172,13 +172,19 @@ const InstalacoesPeriodoModal = ({
       }
     }
 
-    const top = Array.from(counts.entries())
+    const all = Array.from(counts.entries())
       .map(([nome, qtd]) => ({ nome, qtd }))
-      .sort((a, b) => b.qtd - a.qtd)
-      .slice(0, 8);
+      .sort((a, b) => b.qtd - a.qtd);
 
-    return { topCondominios: top, semCondCount: semCond, totalConsiderado: total };
+    return {
+      topCondominios: all.slice(0, 8),
+      allCondominios: all,
+      semCondCount: semCond,
+      totalConsiderado: total,
+    };
   }, [instalacoes, startDate, endDate]);
+
+  const [showAllCondominios, setShowAllCondominios] = useState(false);
 
   if (!isOpen) return null;
 
@@ -348,53 +354,73 @@ const InstalacoesPeriodoModal = ({
                 Instalações por condomínio (Top 8)
               </h4>
             </div>
-            <div className="text-[10px] text-slate-400">
-              {totalConsiderado} instalaç{totalConsiderado !== 1 ? "ões" : "ão"} no período
-              {semCondCount > 0 && (
-                <span className="ml-2 text-slate-500">· {semCondCount} sem cond.</span>
+            <div className="flex items-center gap-3">
+              <div className="text-[10px] text-slate-400">
+                {totalConsiderado} instalaç{totalConsiderado !== 1 ? "ões" : "ão"} no período
+                {semCondCount > 0 && (
+                  <span className="ml-2 text-slate-500">· {semCondCount} sem cond.</span>
+                )}
+              </div>
+              {allCondominios.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCondominios(true)}
+                  className="flex items-center gap-1 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-400/20 transition-colors"
+                  title="Ver gráfico completo com todos os condomínios"
+                >
+                  <Maximize2 className="h-3 w-3" />
+                  Ver todos ({allCondominios.length})
+                </button>
               )}
             </div>
           </div>
           {topCondominios.length > 0 ? (
-            <ResponsiveContainer width="100%" height={Math.max(240, topCondominios.length * 42)}>
-              <BarChart
-                data={topCondominios}
-                layout="vertical"
-                margin={{ top: 8, right: 32, left: 8, bottom: 8 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
-                <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
-                <YAxis
-                  type="category"
-                  dataKey="nome"
-                  tick={{ fill: "#cbd5e1", fontSize: 11 }}
-                  width={170}
-                  interval={0}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#0f172a",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    borderRadius: "12px",
-                    fontSize: "12px",
-                    color: "#e2e8f0",
-                  }}
-                  formatter={(v: number) => [`${v}`, "Instalações"]}
-                />
-                <Bar dataKey="qtd" fill="#06b6d4" radius={[0, 6, 6, 0]}>
-                  {topCondominios.map((_, idx) => (
-                    <Cell key={idx} fill={idx === 0 ? "#22d3ee" : "#0891b2"} />
-                  ))}
-                  <LabelList
-                    dataKey="qtd"
-                    position="right"
-                    fill="#67e8f9"
-                    fontSize={11}
-                    fontWeight={600}
+            <button
+              type="button"
+              onClick={() => setShowAllCondominios(true)}
+              className="block w-full text-left cursor-zoom-in"
+              title="Clique para expandir e ver todos os condomínios"
+            >
+              <ResponsiveContainer width="100%" height={Math.max(240, topCondominios.length * 42)}>
+                <BarChart
+                  data={topCondominios}
+                  layout="vertical"
+                  margin={{ top: 8, right: 32, left: 8, bottom: 8 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
+                  <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="nome"
+                    tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                    width={170}
+                    interval={0}
                   />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#0f172a",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "12px",
+                      fontSize: "12px",
+                      color: "#e2e8f0",
+                    }}
+                    formatter={(v: number) => [`${v}`, "Instalações"]}
+                  />
+                  <Bar dataKey="qtd" fill="#06b6d4" radius={[0, 6, 6, 0]}>
+                    {topCondominios.map((_, idx) => (
+                      <Cell key={idx} fill={idx === 0 ? "#22d3ee" : "#0891b2"} />
+                    ))}
+                    <LabelList
+                      dataKey="qtd"
+                      position="right"
+                      fill="#67e8f9"
+                      fontSize={11}
+                      fontWeight={600}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </button>
           ) : (
             <p className="text-xs text-slate-500 text-center py-8">
               Sem condomínios identificados no período.
@@ -402,6 +428,114 @@ const InstalacoesPeriodoModal = ({
           )}
         </div>
       </div>
+
+      {/* Sub-modal: gráfico completo de TODOS os condomínios */}
+      {showAllCondominios && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          onClick={() => setShowAllCondominios(false)}
+        >
+          <div
+            className="w-full max-w-6xl max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-cyan-400" />
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-100">
+                    Instalações por condomínio — completo
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {allCondominios.length} condomínios · {totalConsiderado} instalações
+                    {semCondCount > 0 && ` · ${semCondCount} sem condomínio`}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowAllCondominios(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
+              <ResponsiveContainer
+                width="100%"
+                height={Math.max(320, allCondominios.length * 32)}
+              >
+                <BarChart
+                  data={allCondominios}
+                  layout="vertical"
+                  margin={{ top: 8, right: 48, left: 8, bottom: 8 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
+                  <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="nome"
+                    tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                    width={240}
+                    interval={0}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#0f172a",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "12px",
+                      fontSize: "12px",
+                      color: "#e2e8f0",
+                    }}
+                    formatter={(v: number) => [`${v}`, "Instalações"]}
+                  />
+                  <Bar dataKey="qtd" fill="#06b6d4" radius={[0, 6, 6, 0]}>
+                    {allCondominios.map((_, idx) => (
+                      <Cell key={idx} fill={idx === 0 ? "#22d3ee" : idx < 8 ? "#0891b2" : "#0e7490"} />
+                    ))}
+                    <LabelList
+                      dataKey="qtd"
+                      position="right"
+                      fill="#67e8f9"
+                      fontSize={11}
+                      fontWeight={600}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Tabela de apoio para conferência */}
+            <div className="mt-4 rounded-xl bg-slate-800/50 border border-white/5 overflow-hidden">
+              <div className="max-h-[40vh] overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
+                    <tr className="border-b border-white/10 text-slate-400">
+                      <th className="text-left px-4 py-2 font-medium">#</th>
+                      <th className="text-left px-4 py-2 font-medium">Condomínio</th>
+                      <th className="text-right px-4 py-2 font-medium">Instalações</th>
+                      <th className="text-right px-4 py-2 font-medium">% do total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allCondominios.map((row, idx) => {
+                      const pct = totalConsiderado > 0 ? (row.qtd / totalConsiderado) * 100 : 0;
+                      return (
+                        <tr key={row.nome} className="border-b border-white/5 hover:bg-white/[0.03]">
+                          <td className="px-4 py-2 text-slate-500">{idx + 1}</td>
+                          <td className="px-4 py-2 text-slate-200">{row.nome}</td>
+                          <td className="px-4 py-2 text-right font-semibold text-cyan-300">{row.qtd}</td>
+                          <td className="px-4 py-2 text-right text-slate-400">{pct.toFixed(1).replace(".", ",")}%</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
