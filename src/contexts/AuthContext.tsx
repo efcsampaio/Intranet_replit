@@ -12,6 +12,8 @@ interface User {
   department: string;
   role: UserRole;
   permissions: string[];
+  sidebarItems: string[];
+  dashboardCards: string[];
   mustChangePassword: boolean;
   ixcFuncionarioId: string | null;
 }
@@ -36,7 +38,10 @@ const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   rh: ["home", "ponto", "elearning", "historico"],
 };
 
-function buildUser(profile: any): User {
+function buildUser(
+  profile: any,
+  rolePerm: { sidebar_items: string[]; dashboard_cards: string[] } | null
+): User {
   const role = (profile.role as UserRole) || "comercial";
   const name = profile.name || profile.email?.split("@")[0] || "Usuário";
   const parts = name.split(" ");
@@ -52,6 +57,8 @@ function buildUser(profile: any): User {
     department: profile.department || "",
     role,
     permissions: ROLE_PERMISSIONS[role] || [],
+    sidebarItems: rolePerm?.sidebar_items ?? [],
+    dashboardCards: rolePerm?.dashboard_cards ?? [],
     mustChangePassword: profile.must_change_password ?? false,
     ixcFuncionarioId: profile.ixc_funcionario_id ?? null,
   };
@@ -73,7 +80,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         console.error("Error fetching profile:", error);
         setUser(null);
       } else {
-        setUser(buildUser(data));
+        const role = (data.role as UserRole) || "comercial";
+        const { data: permData } = await supabase
+          .from("role_permissions" as any)
+          .select("sidebar_items, dashboard_cards")
+          .eq("role", role)
+          .maybeSingle();
+        setUser(buildUser(data, permData as any));
       }
     } finally {
       setLoading(false);
