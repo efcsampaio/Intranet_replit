@@ -391,6 +391,7 @@ const Dashboard = () => {
                 </div>
               </div>
             </section>
+            )}
 
             {/* Notícias do mercado */}
             <section className="space-y-3">
