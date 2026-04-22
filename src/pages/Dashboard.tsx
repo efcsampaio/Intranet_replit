@@ -13,6 +13,7 @@ import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import NoticiasMercado from "@/components/NoticiasMercado";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
+import { useLiquidezGoal, useUpsertLiquidezGoal } from "@/hooks/useLiquidezGoal";
 import {
   glassCardClass,
   pageBgClass,
