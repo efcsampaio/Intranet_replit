@@ -70,6 +70,21 @@ const Dashboard = () => {
   const liquidezAtual = instalacoesPeriodo - cancelamentosAtual;
   const pctLiquidez = metaLiquidez > 0 ? Math.min(100, (liquidezAtual / metaLiquidez) * 100) : 0;
 
+  // Meta Financeira (mesmo cálculo do card "Projeção de gastos" da seção Financeiro)
+  const projecaoGastosGlobal = 1300000;
+  const gastosAtuaisGlobal = 929904.38;
+  const pctMetaFinanceira = Math.min(100, (gastosAtuaisGlobal / projecaoGastosGlobal) * 100);
+  const finBarColor =
+    pctMetaFinanceira >= 90 ? "bg-rose-400" : pctMetaFinanceira >= 75 ? "bg-amber-400" : "bg-emerald-400";
+  const finTextColor =
+    pctMetaFinanceira >= 90 ? "text-rose-400" : pctMetaFinanceira >= 75 ? "text-amber-400" : "text-emerald-400";
+  const finGlow =
+    pctMetaFinanceira >= 90
+      ? "drop-shadow-[0_0_12px_rgba(251,113,133,0.35)]"
+      : pctMetaFinanceira >= 75
+      ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
+      : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
+
   const handleSaveLiquidez = async () => {
     const value = Number(liqInputValue);
     if (Number.isNaN(value) || value < 0) {
