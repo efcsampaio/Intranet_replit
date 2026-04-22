@@ -240,8 +240,10 @@ const Dashboard = () => {
                 </div>
               </div>
             </section>
+            )}
 
             {/* Financeiro */}
+            {user?.dashboardCards?.includes("kpis_financeiro") && (
             <section className="space-y-3">
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 md:p-5">
                 <div className="flex items-center justify-between mb-4">
