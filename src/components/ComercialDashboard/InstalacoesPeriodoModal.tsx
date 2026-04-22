@@ -376,10 +376,17 @@ const InstalacoesPeriodoModal = ({
             </div>
           </div>
           {topCondominios.length > 0 ? (
-            <button
-              type="button"
+            <div
+              className="relative cursor-zoom-in"
               onClick={() => setShowAllCondominios(true)}
-              className="block w-full text-left cursor-zoom-in"
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setShowAllCondominios(true);
+                }
+              }}
               title="Clique para expandir e ver todos os condomínios"
             >
               <ResponsiveContainer width="100%" height={Math.max(240, topCondominios.length * 42)}>
@@ -421,7 +428,9 @@ const InstalacoesPeriodoModal = ({
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </button>
+              {/* Overlay transparente para capturar clique sem que o recharts intercepte */}
+              <div className="absolute inset-0" aria-hidden="true" />
+            </div>
           ) : (
             <p className="text-xs text-slate-500 text-center py-8">
               Sem condomínios identificados no período.
