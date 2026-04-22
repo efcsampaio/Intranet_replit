@@ -82,6 +82,7 @@ const DashboardComercial = () => {
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
   const [showInstAgCharts, setShowInstAgCharts] = useState(false);
+  const [showInstAgCondominiosFull, setShowInstAgCondominiosFull] = useState(false);
   const [isInstalacoesPeriodoOpen, setIsInstalacoesPeriodoOpen] = useState(false);
   const [isVendasPeriodoOpen, setIsVendasPeriodoOpen] = useState(false);
 
@@ -845,13 +846,24 @@ const DashboardComercial = () => {
 
                           {/* Por condomínio */}
                           <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
-                             <h4 className="text-xs font-semibold text-slate-200 mb-2 flex items-center justify-between gap-2">
-                              <span>Clientes por condomínio <span className="text-slate-500 font-normal">(Top 8)</span></span>
-                              <span className="text-[10px] font-normal text-slate-400">
-                                {top8Cond} de {totalEmCondominio} em condomínios
-                                {semCondCount > 0 ? ` · ${semCondCount} sem cond.` : ""}
-                              </span>
-                            </h4>
+                             <h4 className="text-xs font-semibold text-slate-200 mb-2 flex items-start justify-between gap-2">
+                               <div>
+                                 <span>Clientes por condomínio <span className="text-slate-500 font-normal">(Top 8)</span></span>
+                                 <div className="text-[10px] font-normal text-slate-400 mt-1">
+                                   {top8Cond} de {totalEmCondominio} em condomínios
+                                   {semCondCount > 0 ? ` · ${semCondCount} sem cond.` : ""}
+                                 </div>
+                               </div>
+                               {porCondominioFull.lista.length > 8 && (
+                                 <button
+                                   type="button"
+                                   onClick={() => setShowInstAgCondominiosFull((v) => !v)}
+                                   className="shrink-0 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] font-medium text-amber-300 hover:bg-amber-400/20 transition-colors"
+                                 >
+                                   {showInstAgCondominiosFull ? "Ocultar" : "Expandir gráfico"}
+                                 </button>
+                               )}
+                             </h4>
                             {porCondominio.length > 0 ? (
                               <ResponsiveContainer width="100%" height={220}>
                                 <BarChart data={porCondominio} layout="vertical" margin={{ left: 10, right: 16, top: 4, bottom: 4 }}>
@@ -870,6 +882,28 @@ const DashboardComercial = () => {
                             ) : (
                               <p className="text-[11px] text-slate-500 text-center py-8">Sem dados.</p>
                             )}
+
+                             {showInstAgCondominiosFull && porCondominioFull.lista.length > 8 && (
+                               <div className="mt-4 rounded-lg border border-white/5 bg-slate-950/30 p-3">
+                                 <div className="mb-2 text-[11px] text-slate-400">
+                                   Lista completa de condomínios ({porCondominioFull.lista.length})
+                                 </div>
+                                 <ResponsiveContainer width="100%" height={Math.max(320, porCondominioFull.lista.length * 28)}>
+                                   <BarChart data={porCondominioFull.lista} layout="vertical" margin={{ left: 10, right: 16, top: 4, bottom: 4 }}>
+                                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                                     <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 10 }} allowDecimals={false} />
+                                     <YAxis type="category" dataKey="condominio" width={160} tick={{ fill: "#94a3b8", fontSize: 10 }} interval={0} />
+                                     <Tooltip {...tooltipStyle} />
+                                     <Bar dataKey="qtd" radius={[0, 6, 6, 0]}>
+                                       {porCondominioFull.lista.map((_, i) => (
+                                         <Cell key={i} fill={COLORS_COND[i % COLORS_COND.length]} />
+                                       ))}
+                                       <LabelList dataKey="qtd" position="right" fill="#e2e8f0" fontSize={11} fontWeight={600} />
+                                     </Bar>
+                                   </BarChart>
+                                 </ResponsiveContainer>
+                               </div>
+                             )}
                           </div>
                         </div>
                       );
