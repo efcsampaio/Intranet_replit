@@ -392,12 +392,25 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   })();
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
-  const vendasRankingPeriodo = preContratos.filter((c) => {
-    if (c.status !== "P") return false;
+  // Ranking inclui pré-contratos (status P) cadastrados no período
+  // + contratos ATIVADOS (status A) no período — mesma lógica do card "Vendas no período"
+  // Deduplicado por chave de contrato para não contar duas vezes o mesmo registro.
+  const rankingMap = new Map<string, Record<string, unknown>>();
+  for (const c of preContratos) {
+    if (c.status !== "P") continue;
     const d = String(c.data_cadastro_sistema ?? "").substring(0, 10);
-    if (!d) return false;
-    return d >= rankingStartDate && d <= rankingEndDate;
-  });
+    if (!d || d < rankingStartDate || d > rankingEndDate) continue;
+    const k = getChaveContrato(c) || `pre-${c.id}`;
+    rankingMap.set(k, c);
+  }
+  for (const c of contratos) {
+    if (c.status !== "A") continue;
+    const d = getDataAtivacaoContrato(c);
+    if (!d || d < rankingStartDate || d > rankingEndDate) continue;
+    const k = getChaveContrato(c) || `at-${c.id}`;
+    if (!rankingMap.has(k)) rankingMap.set(k, c);
+  }
+  const vendasRankingPeriodo = Array.from(rankingMap.values());
 
   const montarRankingPorCampo = (lista: Array<Record<string, unknown>>, campo: string) => {
     const m = new Map<string, number>();
