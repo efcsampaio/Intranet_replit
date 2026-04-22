@@ -59,6 +59,32 @@ const Dashboard = () => {
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputValue, setGoalInputValue] = useState("");
 
+  const refDate = new Date(endDate);
+  const refYear = refDate.getFullYear();
+  const refMonth = refDate.getMonth() + 1;
+  const { data: liquidezGoalRow } = useLiquidezGoal(refYear, refMonth);
+  const metaLiquidez = Number(liquidezGoalRow?.goal_value ?? 0);
+  const upsertLiquidez = useUpsertLiquidezGoal();
+  const [liqModalOpen, setLiqModalOpen] = useState(false);
+  const [liqInputValue, setLiqInputValue] = useState("");
+  const liquidezAtual = instalacoesPeriodo - cancelamentosAtual;
+  const pctLiquidez = metaLiquidez > 0 ? Math.min(100, (liquidezAtual / metaLiquidez) * 100) : 0;
+
+  const handleSaveLiquidez = async () => {
+    const value = Number(liqInputValue);
+    if (Number.isNaN(value) || value < 0) {
+      toast.error("Valor inválido.");
+      return;
+    }
+    try {
+      await upsertLiquidez.mutateAsync({ year: refYear, month: refMonth, goal_value: value });
+      toast.success("Meta de liquidez atualizada!");
+      setLiqModalOpen(false);
+    } catch {
+      toast.error("Erro ao salvar meta de liquidez.");
+    }
+  };
+
   const handleSaveGoal = async () => {
     const value = Number(goalInputValue);
     if (Number.isNaN(value) || value < 0) {
