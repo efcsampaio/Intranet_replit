@@ -16,13 +16,13 @@ import { useAuth } from "@/contexts/AuthContext";
 
 type MenuId = "home" | "ixc" | "vendas" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao";
 
-const menuItems: { id: MenuId; icon: LucideIcon; label: string; permission?: string; route?: string; external?: string }[] = [
+const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
-  { id: "ixc", icon: Server, label: "IXC", permission: "ixc", external: "https://sistemak2.com.br/adm.php" },
-  { id: "vendas", icon: ShoppingCart, label: "Comercial", permission: "vendas", route: "/comercial" },
+  { id: "ixc", icon: Server, label: "IXC", external: "https://sistemak2.com.br/adm.php" },
+  { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
   { id: "gamificacao", icon: Trophy, label: "Gamificação", route: "/gamificacao" },
-  { id: "elearning", icon: GraduationCap, label: "Fiberschool", permission: "elearning", external: "https://k2network.cademi.com.br/auth/login" },
-  { id: "usuarios", icon: Users, label: "Usuários", permission: "settings", route: "/usuarios" },
+  { id: "elearning", icon: GraduationCap, label: "Fiberschool", external: "https://k2network.cademi.com.br/auth/login" },
+  { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
 ];
 
 interface DashboardSidebarProps {
@@ -108,12 +108,13 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const { user } = useAuth();
 
   const allowedMenuItems = menuItems.filter((item) => {
-    if (!item.permission) return true;
-    if (!user?.permissions) return true;
-    return user.permissions.includes(item.permission);
+    // Itens não configuráveis são globais e sempre aparecem
+    if (!item.configurable) return true;
+    // Itens configuráveis dependem da permissão dinâmica do role
+    return user?.sidebarItems?.includes(item.id) ?? false;
   });
 
-  const canSeeSettings = !!user?.permissions?.includes("settings");
+  const canSeeSettings = !!user?.sidebarItems?.includes("usuarios");
 
   return (
     <>

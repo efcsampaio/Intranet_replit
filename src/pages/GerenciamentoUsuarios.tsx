@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Users, Save, Search, Link as LinkIcon, UserPlus, KeyRound } from "lucide-react";
+import { Users, Save, Search, Link as LinkIcon, UserPlus, KeyRound, Shield } from "lucide-react";
 import AddUserModal from "@/components/Usuarios/AddUserModal";
 import ResetPasswordModal from "@/components/Usuarios/ResetPasswordModal";
+import RolePermissionsModal from "@/components/Usuarios/RolePermissionsModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfiles, useUpdateProfile } from "@/hooks/useProfiles";
 import type { UserRole } from "@/contexts/AuthContext";
@@ -35,6 +36,7 @@ const GerenciamentoUsuarios = () => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<ProfileRecord | null>(null);
 
   if (user?.role !== "admin") {
@@ -125,17 +127,27 @@ const GerenciamentoUsuarios = () => {
                 </p>
               </div>
             </div>
-            <button
-              onClick={() => setAddOpen(true)}
-              className={pillButtonClass + " flex items-center gap-1.5"}
-            >
-              <UserPlus className="h-3 w-3" />
-              Adicionar usuário
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setPermissionsOpen(true)}
+                className="flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1.5 text-[11px] font-medium text-cyan-300 hover:bg-cyan-400/20 transition-colors"
+              >
+                <Shield className="h-3 w-3" />
+                Gestão de perfil
+              </button>
+              <button
+                onClick={() => setAddOpen(true)}
+                className={pillButtonClass + " flex items-center gap-1.5"}
+              >
+                <UserPlus className="h-3 w-3" />
+                Adicionar usuário
+              </button>
+            </div>
           </div>
         </header>
 
         <AddUserModal open={addOpen} onClose={() => setAddOpen(false)} />
+        <RolePermissionsModal open={permissionsOpen} onClose={() => setPermissionsOpen(false)} />
         <ResetPasswordModal profile={resetTarget} onClose={() => setResetTarget(null)} />
 
         {/* Busca */}

@@ -471,6 +471,33 @@ export type Database = {
         }
         Relationships: []
       }
+      role_permissions: {
+        Row: {
+          created_at: string
+          dashboard_cards: string[]
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          sidebar_items: string[]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          dashboard_cards?: string[]
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          sidebar_items?: string[]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dashboard_cards?: string[]
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          sidebar_items?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       sales_goals: {
         Row: {
           created_at: string
