@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, BarChart3, TrendingUp, Building2, Maximize2 } from "lucide-react";
 import {
@@ -186,6 +186,16 @@ const InstalacoesPeriodoModal = ({
   }, [instalacoes, startDate, endDate]);
 
   const [showAllCondominios, setShowAllCondominios] = useState(false);
+  const openingExpandedChartRef = useRef(false);
+
+  const openAllCondominios = () => {
+    openingExpandedChartRef.current = true;
+    setShowAllCondominios(true);
+
+    window.setTimeout(() => {
+      openingExpandedChartRef.current = false;
+    }, 0);
+  };
 
   if (!isOpen) return null;
 
@@ -365,7 +375,10 @@ const InstalacoesPeriodoModal = ({
               {allCondominios.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setShowAllCondominios(true)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openAllCondominios();
+                  }}
                   className="flex items-center gap-1 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-400/20 transition-colors"
                   title="Ver gráfico completo com todos os condomínios"
                 >
@@ -378,13 +391,16 @@ const InstalacoesPeriodoModal = ({
           {topCondominios.length > 0 ? (
             <div
               className="relative cursor-zoom-in"
-              onClick={() => setShowAllCondominios(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                openAllCondominios();
+              }}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  setShowAllCondominios(true);
+                  openAllCondominios();
                 }
               }}
               title="Clique para expandir e ver todos os condomínios"
@@ -443,7 +459,10 @@ const InstalacoesPeriodoModal = ({
       {showAllCondominios && createPortal(
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm"
-          onClick={() => setShowAllCondominios(false)}
+          onClick={() => {
+            if (openingExpandedChartRef.current) return;
+            setShowAllCondominios(false);
+          }}
         >
           <div
             className="w-full max-w-6xl max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"
