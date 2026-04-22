@@ -205,9 +205,6 @@ const RivalsParade = ({ active }: Props) => {
         <div className="k2-rival-trip h-full w-full">
           <ConectaStick />
         </div>
-        <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold uppercase tracking-wide text-white bg-[hsl(270_75%_45%)] px-1.5 py-0.5 rounded shadow whitespace-nowrap">
-          Conecta
-        </div>
       </div>
 
       {/* 🐉 Dragão K2 — sai 1.5s depois para manter ~1cm de gap atrás do Conecta */}
