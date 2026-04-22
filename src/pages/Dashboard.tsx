@@ -129,6 +129,72 @@ const Dashboard = () => {
               <p className="text-sm text-slate-400 mt-1">Confira o resumo do dia na K2 Network.</p>
             </header>
 
+            {/* Metas Globais */}
+            <section className="space-y-3">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 md:p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className={sectionTitleClass}>Metas Globais</h2>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <button
+                    onClick={() => {
+                      if (!canEditGoal) {
+                        toast.error("Apenas administradores podem editar metas.");
+                        return;
+                      }
+                      setLiqInputValue(String(metaLiquidez));
+                      setLiqModalOpen(true);
+                    }}
+                    className={glassCardClass + " text-left animate-fade-in"}
+                    disabled={!canEditGoal}
+                  >
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={cardLabelClass}>Meta de Liquidez</span>
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10">
+                        <Droplet className="h-4 w-4 text-sky-400" />
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline gap-3 flex-wrap">
+                      <p className="text-4xl md:text-5xl font-bold leading-none text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.35)]">
+                        {metaLiquidez}
+                      </p>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-lg font-semibold text-emerald-400">
+                          {pctLiquidez ? `${pctLiquidez.toFixed(1)}%` : "0%"}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          ({liquidezAtual} líquido)
+                        </span>
+                      </div>
+                    </div>
+
+                    {metaLiquidez > 0 ? (
+                      <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-sky-400 transition-all duration-500"
+                          style={{ width: `${pctLiquidez}%` }}
+                        />
+                      </div>
+                    ) : (
+                      <p className={cardDescClass}>Defina a meta de liquidez para acompanhar.</p>
+                    )}
+
+                    <p className={cardDescClass + " flex items-center gap-1"}>
+                      {canEditGoal ? (
+                        <>
+                          <Pencil className="h-3 w-3" />
+                          Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosAtual})
+                        </>
+                      ) : (
+                        <>Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosAtual})</>
+                      )}
+                    </p>
+                  </button>
+                </div>
+              </div>
+            </section>
+
             {/* Comercial */}
             {user?.dashboardCards?.includes("kpis_comercial") && (
             <section className="space-y-3">
