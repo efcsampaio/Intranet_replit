@@ -177,6 +177,20 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 5 * 60 * 1000,
   });
 
+  const usuariosQuery = useQuery({
+    queryKey: ["ixc_usuarios_comercial"],
+    queryFn: async () => {
+      try {
+        const { registros } = await devlem1.usuarios({ rp: 1000 });
+        return registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar usuários:", err);
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   const atendimentosQuery = useQuery({
     queryKey: ["ixc_atendimentos_su_ticket", startDate, endDate],
     queryFn: async () => {
@@ -376,6 +390,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const contratosAtivos = contratosBase;
     const funcionarios = (funcionariosQuery.data ?? []) as unknown as IxcFuncionario[];
     const vendedoresIxc = (vendedoresQuery.data ?? []) as unknown as IxcVendedor[];
+    const usuariosIxc = (usuariosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
@@ -583,6 +598,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
 
     const vendedorMap = new Map<string, string>();
+    const usuarioMap = new Map<string, string>();
     const funcionarioMap = new Map<string, IxcFuncionario>();
     for (const func of funcionarios) {
       if (func.id) {
@@ -592,6 +608,14 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         vendedorMap.set(idStr, nome);
         funcionarioMap.set(idStr, func);
       }
+    }
+    for (const usuario of usuariosIxc) {
+      if (usuario?.id == null) continue;
+      const idStr = String(usuario.id);
+      const nome = String(
+        usuario.funcionario ?? usuario.nome ?? usuario.usuario ?? usuario.login ?? usuario.email ?? `Usuário #${idStr}`
+      );
+      usuarioMap.set(idStr, nome);
     }
 
     // Debug: ver estrutura real do funcionário e sample do map
@@ -696,6 +720,14 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     };
 
+    const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
+    const normalizeNome = (s: string) =>
+      s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const isBackofficeName = (nome: string) => {
+      const n = normalizeNome(nome);
+      return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
+    };
+
     // Rankings: PAP por pré-contratos; backoffice por atendimentos de instalação
     const vendasRankingPeriodo = preContratos.filter((c) => {
       if (c.status !== "P") return false;
@@ -705,13 +737,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     });
 
     const rankingBackofficeVendasPeriodo = (() => {
-      const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
-      const normalizeNome = (s: string) =>
-        s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const isBackofficeName = (nome: string) => {
-        const n = normalizeNome(nome);
-        return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
-      };
       const mapa = new Map<string, number>();
       for (const a of atendimentos) {
         if (!matchInstalacao(a)) continue;
@@ -720,14 +745,14 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         if (!dataAb || dataAb < rankingStartDate || dataAb > rankingEndDate) continue;
         const key = getAtendimentoBackofficeId(a);
         if (!key) continue;
-        const nome = funcPorId(key);
+        const nome = usuarioMap.get(key) ?? "";
         if (!nome || !isBackofficeName(nome)) continue;
         mapa.set(key, (mapa.get(key) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
         .map(([id, count]) => ({
           sellerId: id,
-          sellerName: funcPorId(id),
+          sellerName: usuarioMap.get(id) ?? `#${id}`,
           totalSales: count,
         }))
         .sort((a, b) => b.totalSales - a.totalSales);
@@ -740,6 +765,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const raw = c.id_vendedor_ativ;
         const id = raw ? String(raw) : "";
         if (!id || id === "0" || id === "1") continue;
+        const nomeVendedor = String(vendedorIxcMap.get(id)?.nome ?? vendedorIxcMap.get(id)?.vendedor ?? "");
+        if (nomeVendedor && isBackofficeName(nomeVendedor)) continue;
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
@@ -1025,11 +1052,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoTicketMedio,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
   };
 }

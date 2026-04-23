@@ -95,6 +95,7 @@ export const devlem1 = {
     }
   },
   vendedores: (params?: ListParams) => listar("/vendedor", params),
+  usuarios: (params?: ListParams) => listar("/usuarios", params),
   atendimentos: async (params?: ListParams) => {
     const normalizedParams: ListParams = {
       ...params,

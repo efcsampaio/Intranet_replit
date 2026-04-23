@@ -488,6 +488,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     for (const c of vendasRankingPeriodo) {
       const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
       if (!id || id === "0" || id === "1") continue;
+      const nomeVendedor = String(vendedorIxcMap.get(id)?.nome ?? vendedorIxcMap.get(id)?.vendedor ?? "");
+      if (nomeVendedor && isBackofficeName(nomeVendedor)) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
