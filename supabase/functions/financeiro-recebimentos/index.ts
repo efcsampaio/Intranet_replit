@@ -51,9 +51,23 @@ async function ixcListar(
   }
 }
 
+// IXC retorna valores em vários formatos: "100.50" (US), "100,50" (BR), "1.234,56" (BR c/ milhar)
+// ou já como número. Detecta o formato corretamente.
 const num = (v: unknown): number => {
-  if (v === null || v === undefined) return 0;
-  const s = String(v).trim().replace(/\./g, "").replace(",", ".");
+  if (v === null || v === undefined || v === "") return 0;
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  let s = String(v).trim();
+  if (!s) return 0;
+  const hasComma = s.includes(",");
+  const hasDot = s.includes(".");
+  if (hasComma && hasDot) {
+    // formato BR: "1.234,56" — ponto = milhar, vírgula = decimal
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (hasComma) {
+    // só vírgula = decimal BR
+    s = s.replace(",", ".");
+  }
+  // só ponto (ou nenhum): assume formato US/numérico, mantém como está
   const n = parseFloat(s);
   return Number.isFinite(n) ? n : 0;
 };
@@ -143,7 +157,7 @@ Deno.serve(async (req) => {
     }
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v2|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
