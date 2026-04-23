@@ -441,6 +441,15 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return d === "0000-00-00" ? undefined : d;
     }
 
+    const getAtendimentoBackofficeId = (a: IxcAtendimento) => {
+      const rec = a as Record<string, unknown>;
+      for (const raw of [rec.id_usuarios, rec.updated_user]) {
+        const id = String(raw ?? "").trim();
+        if (id && id !== "0") return id;
+      }
+      return "";
+    };
+
     const normalizarTexto = (s: string) =>
       String(s)
         .normalize("NFD")
@@ -687,7 +696,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     };
 
-    // Rankings: filtrados pelo período próprio dos rankings
+    // Rankings: PAP por pré-contratos; backoffice por atendimentos de instalação
     const vendasRankingPeriodo = preContratos.filter((c) => {
       if (c.status !== "P") return false;
       const dataCad = c.data_cadastro_sistema?.substring(0, 10);
@@ -695,8 +704,25 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dataCad >= rankingStartDate && dataCad <= rankingEndDate;
     });
 
-
-    const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel" as keyof IxcContrato);
+    const rankingBackofficeVendasPeriodo = (() => {
+      const mapa = new Map<string, number>();
+      for (const a of atendimentos) {
+        if (!matchInstalacao(a)) continue;
+        if (!isStatusValido(a)) continue;
+        const dataAb = getDataAbertura(a);
+        if (!dataAb || dataAb < rankingStartDate || dataAb > rankingEndDate) continue;
+        const key = getAtendimentoBackofficeId(a);
+        if (!key) continue;
+        mapa.set(key, (mapa.get(key) ?? 0) + 1);
+      }
+      return Array.from(mapa.entries())
+        .map(([id, count]) => ({
+          sellerId: id,
+          sellerName: funcPorId(id),
+          totalSales: count,
+        }))
+        .sort((a, b) => b.totalSales - a.totalSales);
+    })();
 
     // Ranking Vendedores PAP: por id_vendedor_ativ, usando tabela Vendedor do IXC
     const rankingVendedoresPap = (() => {
