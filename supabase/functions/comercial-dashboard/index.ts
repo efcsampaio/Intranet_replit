@@ -523,15 +523,26 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       .sort((a, b) => b.totalSales - a.totalSales);
   })();
 
-  // PAP: vendedor de rua. Usa id_vendedor com fallback p/ id_vendedor_ativ.
-  // Nem toda venda tem PAP (ex.: venda balcão), então a soma pode ser menor
-  // que o total de vendas do período — isso é esperado.
+  // PAP: vendedor de rua = campo "Vendedor ativação" (id_vendedor_ativ)
+  // localizado na aba "Taxas de ativação" do contrato.
+  // - id_vendedor_ativ = 1 (Vendedor padrão) representa vendas orgânicas/balcão
+  //   e NÃO conta como PAP.
+  // - Apenas a equipe PAP cadastrada abaixo aparece no ranking.
+  const PAP_NOMES = ["ordilei", "douglas", "shirley", "jenifer", "jeniffer", "jennifer", "kelly", "jean", "mauricio"];
+  const isPapName = (nome: string) => {
+    const n = normalizeName(nome);
+    if (!n) return false;
+    return PAP_NOMES.some((pn) => n.includes(pn));
+  };
   const rankingVendedoresPap = (() => {
     const contagem = new Map<string, number>();
     for (const c of vendasRankingPeriodo) {
-      const idRaw = c.id_vendedor || c.id_vendedor_ativ;
+      // Prioriza Vendedor ativação (campo PAP correto). Ignora vendedor padrão (id 1).
+      const idRaw = c.id_vendedor_ativ;
       const id = idRaw ? String(idRaw) : "";
-      if (!id || id === "0") continue;
+      if (!id || id === "0" || id === "1") continue;
+      const nome = getNomePap(id);
+      if (!isPapName(nome)) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
