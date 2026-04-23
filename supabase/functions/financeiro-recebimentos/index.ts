@@ -1,5 +1,5 @@
-// Edge function: agrega recebimentos do IXC no período informado.
-// Equivalente ao "Relatório de recebimentos" filtrado por data de recebimento.
+// Edge function: agrega recebimentos do IXC no período (relatório de recebimentos).
+// Filtra fn_areceber por baixa_data entre startDate e endDate, status = 'R' (recebido).
 // Retorna: { clientes, titulosRecebidos, totalRecebido }
 
 const corsHeaders = {
@@ -63,27 +63,29 @@ async function agregarRecebimentos(
   startDate: string,
   endDate: string,
 ) {
+  // baixa_data é timestamp; usar > startDate-1 e < endDate+1 ampliado para incluir limites.
+  // Como o IXC não aceita >= em campo timestamp, usamos um range "fechado" via startDate 00:00 e endDate 23:59.
   const grid = JSON.stringify([
-    { TB: "fn_areceber.data_pagamento", OP: ">=", P: startDate },
-    { TB: "fn_areceber.data_pagamento", OP: "<=", P: endDate },
+    { TB: "fn_areceber.baixa_data", OP: ">", P: `${startDate} 00:00:00` },
+    { TB: "fn_areceber.baixa_data", OP: "<", P: `${endDate} 23:59:59` },
     { TB: "fn_areceber.status", OP: "=", P: "R" },
   ]);
 
   const rp = 5000;
   let pagina = 1;
-  let total = Number.POSITIVE_INFINITY;
+  let totalGeral = Number.POSITIVE_INFINITY;
   let acumulados = 0;
 
   let titulosRecebidos = 0;
   let totalRecebido = 0;
   const clientesSet = new Set<string>();
 
-  while (acumulados < total && pagina <= 20) {
+  while (acumulados < totalGeral && pagina <= 30) {
     const data = await ixcListar(apiToken, "/fn_areceber", {
-      qtype: "fn_areceber.data_pagamento",
+      qtype: "fn_areceber.id",
       query: "",
       session: "1",
-      sortname: "fn_areceber.data_pagamento",
+      sortname: "fn_areceber.baixa_data",
       sortorder: "desc",
       rp: String(rp),
       page: String(pagina),
@@ -93,17 +95,14 @@ async function agregarRecebimentos(
     const registros = Array.isArray(data?.registros) ? data.registros : [];
     if (pagina === 1) {
       const t = parseInt(String(data?.total ?? registros.length), 10);
-      total = Number.isFinite(t) && t > 0 ? t : registros.length;
+      totalGeral = Number.isFinite(t) && t > 0 ? t : registros.length;
     }
     if (registros.length === 0) break;
 
     for (const r of registros) {
       titulosRecebidos += 1;
-      // Valor recebido: prioriza valor_recebido, depois valor_pago, depois valor
-      const valor =
-        num((r as any).valor_recebido) ||
-        num((r as any).valor_pago) ||
-        num((r as any).valor);
+      // valor_recebido é o valor efetivamente recebido (com juros/multas).
+      const valor = num((r as any).valor_recebido) || num((r as any).pagamento_valor) || num((r as any).valor);
       totalRecebido += valor;
       const cli = String((r as any).id_cliente ?? "").trim();
       if (cli) clientesSet.add(cli);
