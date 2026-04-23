@@ -720,6 +720,14 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     };
 
+    const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
+    const normalizeNome = (s: string) =>
+      s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const isBackofficeName = (nome: string) => {
+      const n = normalizeNome(nome);
+      return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
+    };
+
     // Rankings: PAP por pré-contratos; backoffice por atendimentos de instalação
     const vendasRankingPeriodo = preContratos.filter((c) => {
       if (c.status !== "P") return false;
@@ -729,13 +737,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     });
 
     const rankingBackofficeVendasPeriodo = (() => {
-      const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
-      const normalizeNome = (s: string) =>
-        s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const isBackofficeName = (nome: string) => {
-        const n = normalizeNome(nome);
-        return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
-      };
       const mapa = new Map<string, number>();
       for (const a of atendimentos) {
         if (!matchInstalacao(a)) continue;
