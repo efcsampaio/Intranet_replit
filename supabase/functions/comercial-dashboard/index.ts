@@ -417,22 +417,21 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
   // Ranking inclui pré-contratos (status P) cadastrados no período
-  // + contratos ATIVADOS (status A) no período — mesma lógica do card "Vendas no período"
-  // Deduplicado por chave de contrato para não contar duas vezes o mesmo registro.
-  // Mesma lógica do card "Vendas no período": usa data_base/data do pré-contrato
-  // (não data_cadastro_sistema) para alinhar a contagem do ranking com o card.
+  // + contratos ATIVADOS (status A) no período — MESMA lógica e MESMO dedup
+  // do card "Vendas no período" (sem fallback de chave) para garantir que a
+  // soma do ranking bata exatamente com o card.
   const rankingMap = new Map<string, Record<string, unknown>>();
   for (const c of preContratos) {
     if (c.status !== "P") continue;
     if (!isDateWithin(getDataBaseContrato(c), rankingStartDate, rankingEndDate)) continue;
-    const k = getChaveContrato(c) || `pre-${c.id}`;
-    rankingMap.set(k, c);
+    const k = getChaveContrato(c);
+    if (k) rankingMap.set(k, c);
   }
   for (const c of contratos) {
     if (c.status !== "A") continue;
     if (!isDateWithin(getDataAtivacaoContrato(c), rankingStartDate, rankingEndDate)) continue;
-    const k = getChaveContrato(c) || `at-${c.id}`;
-    if (!rankingMap.has(k)) rankingMap.set(k, c);
+    const k = getChaveContrato(c);
+    if (k && !rankingMap.has(k)) rankingMap.set(k, c);
   }
   const vendasRankingPeriodo = Array.from(rankingMap.values());
 
