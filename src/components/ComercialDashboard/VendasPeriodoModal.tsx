@@ -41,6 +41,11 @@ const extrairData = (a: Record<string, unknown>): string => {
 const fmtMoney = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+const BAR_COLORS = [
+  "#22d3ee", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444",
+  "#3b82f6", "#ec4899", "#14b8a6", "#f97316", "#84cc16",
+];
+
 const VendasPeriodoModal = ({
   isOpen,
   onClose,
@@ -155,7 +160,17 @@ const VendasPeriodoModal = ({
     }
     return Array.from(mapa.entries())
       .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 10);
+  }, [vendasDoDia]);
+
+  const ticketMedioDia = useMemo(() => {
+    if (vendasDoDia.length === 0) return 0;
+    const total = vendasDoDia.reduce(
+      (s, v) => s + Number((v as Record<string, unknown>).plano_valor ?? 0),
+      0
+    );
+    return total / vendasDoDia.length;
   }, [vendasDoDia]);
 
   if (!isOpen) return null;
@@ -403,17 +418,25 @@ const VendasPeriodoModal = ({
                           )}
                         </td>
                       </tr>
+                      <tr>
+                        <td className="py-2 px-2 text-slate-400 font-semibold" colSpan={2}>
+                          Ticket médio
+                        </td>
+                        <td className="py-2 px-2 text-right text-cyan-300 font-bold">
+                          {fmtMoney(ticketMedioDia)}
+                        </td>
+                      </tr>
                     </tfoot>
                   </table>
                 </div>
               </div>
 
-              {/* Pizza por condomínio */}
+              {/* Vendas por condomínio (Top 10) */}
               <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
                 <div className="flex items-center gap-2 mb-3">
                   <Building2 className="h-4 w-4 text-cyan-400" />
                   <h4 className="text-sm font-semibold text-slate-200">
-                    Vendas por condomínio
+                    Vendas por condomínio (Top 10)
                   </h4>
                 </div>
                 {porCondominio.length > 0 ? (
@@ -453,14 +476,14 @@ const VendasPeriodoModal = ({
                         }}
                         formatter={(v: number) => [`${v}`, "Vendas"]}
                       />
-                      <Bar dataKey="value" fill="#06b6d4" radius={[0, 6, 6, 0]}>
+                      <Bar dataKey="value" radius={[0, 6, 6, 0]}>
                         {porCondominio.map((_, idx) => (
-                          <Cell key={idx} fill={idx === 0 ? "#22d3ee" : "#0891b2"} />
+                          <Cell key={idx} fill={BAR_COLORS[idx % BAR_COLORS.length]} />
                         ))}
                         <LabelList
                           dataKey="value"
                           position="right"
-                          fill="#67e8f9"
+                          fill="#e2e8f0"
                           fontSize={11}
                           fontWeight={600}
                         />
