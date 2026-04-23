@@ -135,7 +135,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           </div>
 
           {/* Totais do período */}
-          <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg border border-white/5 bg-white/[0.02] p-2">
+          <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-white/5 bg-white/[0.02] p-2">
             <div className="flex flex-col items-center text-center">
               <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-slate-400">
                 <Users className="h-3 w-3" /> Clientes
@@ -144,20 +144,12 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
                 {loadingRecebimentos ? "…" : clientes.toLocaleString("pt-BR")}
               </span>
             </div>
-            <div className="flex flex-col items-center text-center border-x border-white/5">
+            <div className="flex flex-col items-center text-center border-l border-white/5">
               <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-slate-400">
                 <Receipt className="h-3 w-3" /> Títulos
               </div>
               <span className="text-sm font-semibold text-slate-100">
                 {loadingRecebimentos ? "…" : titulosRecebidos.toLocaleString("pt-BR")}
-              </span>
-            </div>
-            <div className="flex flex-col items-center text-center">
-              <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-slate-400">
-                <DollarSign className="h-3 w-3" /> Recebido
-              </div>
-              <span className="text-sm font-semibold text-emerald-400">
-                {loadingRecebimentos ? "…" : fmt(faturamento)}
               </span>
             </div>
           </div>
