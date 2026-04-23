@@ -281,6 +281,7 @@ const VendasPeriodoModal = ({
                 />
                 <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
                 <Tooltip
+                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
                   contentStyle={{
                     backgroundColor: "#0f172a",
                     border: "1px solid rgba(255,255,255,0.1)",
@@ -467,6 +468,7 @@ const VendasPeriodoModal = ({
                         interval={0}
                       />
                       <Tooltip
+                        cursor={{ fill: "rgba(255,255,255,0.04)" }}
                         contentStyle={{
                           backgroundColor: "#0f172a",
                           border: "1px solid rgba(255,255,255,0.1)",
