@@ -498,9 +498,17 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   // Por isso usa a mesma base de atendimentos de instalação do card e agrupa
   // pelo usuário que finalizou o atendimento. IDs fora do time entram em
   // "Sem responsável definido".
+  // Backoffice deve seguir o período do RANKING (rankingStartDate/rankingEndDate),
+  // não o período do card "Vendas no período".
+  const vendasBackofficeRankingPeriodo = atendimentos.filter((a) => {
+    if (!matchInstalacao(a)) return false;
+    if (!isStatusValido(a)) return false;
+    const d = getDataAbertura(a);
+    return Boolean(d && d >= rankingStartDate && d <= rankingEndDate);
+  });
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
-    for (const a of vendasPeriodoNovoLista) {
+    for (const a of vendasBackofficeRankingPeriodo) {
       const idRaw = getAtendimentoBackofficeId(a);
       const nome = getNomeBackofficeAtendimento(a);
       const id = nome && isBackofficeName(nome)
@@ -522,6 +530,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
   })();
+
 
   // PAP: vendedor de rua = campo "Vendedor ativação" (id_vendedor_ativ)
   // localizado na aba "Taxas de ativação" do contrato.
