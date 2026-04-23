@@ -44,6 +44,36 @@ export type Database = {
         }
         Relationships: []
       }
+      financeiro_projecoes: {
+        Row: {
+          created_at: string
+          id: string
+          month: number
+          projecao_faturamento: number
+          updated_at: string
+          updated_by: string | null
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          month: number
+          projecao_faturamento?: number
+          updated_at?: string
+          updated_by?: string | null
+          year: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          month?: number
+          projecao_faturamento?: number
+          updated_at?: string
+          updated_by?: string | null
+          year?: number
+        }
+        Relationships: []
+      }
       gamification_badges: {
         Row: {
           active: boolean
