@@ -331,7 +331,13 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     return d === "0000-00-00" ? undefined : d;
   };
   const getAtendimentoBackofficeId = (a: Record<string, unknown>) => {
-    for (const raw of [a.id_usuarios, a.updated_user]) {
+    // Campo "Colaborador responsável" do ticket de instalação (backoffice que finaliza com o cliente)
+    for (const raw of [
+      a.id_funcionario_responsavel,
+      a.id_funcionario,
+      a.id_usuarios,
+      a.updated_user,
+    ]) {
       const id = String(raw ?? "").trim();
       if (id && id !== "0") return id;
     }
