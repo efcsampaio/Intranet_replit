@@ -1207,11 +1207,16 @@ const DashboardComercial = () => {
 
                 {/* Ranking Vendedores PAP */}
                 <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/15">
-                      <Trophy className="h-3.5 w-3.5 text-cyan-400" />
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/15">
+                        <Trophy className="h-3.5 w-3.5 text-cyan-400" />
+                      </span>
+                      <h3 className="text-sm font-semibold text-slate-200">Ranking Vendedores PAP</h3>
+                    </div>
+                    <span className="text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2.5 py-0.5">
+                      Total: {(data?.rankingVendedoresPap ?? []).reduce((acc, it) => acc + (it.totalSales ?? 0), 0)}
                     </span>
-                    <h3 className="text-sm font-semibold text-slate-200">Ranking Vendedores PAP</h3>
                   </div>
                   <p className="text-[11px] text-slate-400 mb-3 ml-10">
                     Quem fecha a venda na rua (PAP)
