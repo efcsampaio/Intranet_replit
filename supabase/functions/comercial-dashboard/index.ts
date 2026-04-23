@@ -453,6 +453,14 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       .sort((a, b) => b.totalSales - a.totalSales);
   };
 
+  const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
+  const normalizeName = (s: string) =>
+    s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const isBackofficeName = (nome: string) => {
+    const n = normalizeName(nome);
+    return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeName(bn)));
+  };
+
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
     for (const a of atendimentos) {
@@ -462,12 +470,14 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       if (!isDateWithin(d, rankingStartDate, rankingEndDate)) continue;
       const id = getAtendimentoBackofficeId(a);
       if (!id) continue;
+      const nome = usuarioMap.get(id);
+      if (!nome || !isBackofficeName(nome)) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
       .map(([id, totalSales]) => ({
         sellerId: id,
-        sellerName: vendedorMap.get(id) ?? `#${id}`,
+        sellerName: usuarioMap.get(id) ?? `#${id}`,
         totalSales,
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
