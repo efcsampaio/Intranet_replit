@@ -755,29 +755,34 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const vendasRankingPeriodo = Array.from(rankingMap.values());
 
+    // Backoffice: TODA venda do período passa pelo backoffice. Agrupamos por
+    // id_responsavel sem filtrar por nome — vendas sem responsável vão para
+    // bucket "Sem responsável" para que a soma bata com vendas do período.
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
-        const id = c.id_responsavel ? String(c.id_responsavel) : "";
-        if (!id || id === "0" || id === "1") continue;
-        const nome = getNomeBackoffice(id);
-        if (!isBackofficeName(nome)) continue;
+        const idRaw = c.id_responsavel ? String(c.id_responsavel) : "";
+        const id = idRaw && idRaw !== "0" ? idRaw : "__sem__";
         mapa.set(id, (mapa.get(id) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
         .map(([id, count]) => ({
           sellerId: id,
-          sellerName: getNomeBackoffice(id),
+          sellerName: id === "__sem__" ? "Sem responsável definido" : getNomeBackoffice(id),
           totalSales: count,
         }))
         .sort((a, b) => b.totalSales - a.totalSales);
     })();
 
+    // PAP: vendedor de rua. id_vendedor com fallback p/ id_vendedor_ativ.
+    // Nem toda venda é feita por PAP (balcão etc.), então a soma pode ser
+    // menor que o total de vendas — isso é esperado.
     const rankingVendedoresPap = (() => {
       const contagem = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
-        const id = c.id_vendedor ? String(c.id_vendedor) : "";
-        if (!id || id === "0" || id === "1") continue;
+        const idRaw = c.id_vendedor || c.id_vendedor_ativ;
+        const id = idRaw ? String(idRaw) : "";
+        if (!id || id === "0") continue;
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
