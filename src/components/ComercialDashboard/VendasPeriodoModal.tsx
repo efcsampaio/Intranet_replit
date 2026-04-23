@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { X, BarChart3, TrendingUp } from "lucide-react";
+import { useMemo, useState } from "react";
+import { X, BarChart3, TrendingUp, Building2, Users } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -9,6 +9,10 @@ import {
   Tooltip,
   ResponsiveContainer,
   LabelList,
+  PieChart,
+  Pie,
+  Cell,
+  Legend,
 } from "recharts";
 
 interface VendasPeriodoModalProps {
@@ -37,6 +41,15 @@ const extrairData = (a: Record<string, unknown>): string => {
   return String(raw).substring(0, 10);
 };
 
+const fmtMoney = (v: number) =>
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+const PIE_COLORS = [
+  "#10b981", "#06b6d4", "#f59e0b", "#8b5cf6", "#ef4444",
+  "#3b82f6", "#ec4899", "#14b8a6", "#f97316", "#6366f1",
+  "#84cc16", "#eab308",
+];
+
 const VendasPeriodoModal = ({
   isOpen,
   onClose,
@@ -46,6 +59,8 @@ const VendasPeriodoModal = ({
   meta = 0,
   jaContratado = 0,
 }: VendasPeriodoModalProps) => {
+  const [diaSelecionado, setDiaSelecionado] = useState<string | null>(null);
+
   const { porDia, mediaDia, totalDias, diasComVenda, totalRealizado, totalProjecao, totalGap, vendasRestantesParaMeta } = useMemo(() => {
     const mapa = new Map<string, number>();
     const start = new Date(`${startDate}T00:00:00`);
@@ -97,12 +112,7 @@ const VendasPeriodoModal = ({
       });
     }
 
-    // Vendas que ainda precisam ser feitas para bater a meta (considerando o que já está contratado/garantido)
     const vendasRestantesMeta = Math.max(0, meta - jaContratado);
-    // Quanto a projeção já cobre dessas vendas restantes:
-    // Realizado de vendas no período já é parte do funil que vira "instaladas+aguardando" ao longo do tempo,
-    // mas como o usuário pediu para o GAP ser baseado em instaladas+aguardando (jaContratado),
-    // o gap visual é: vendasRestantesParaMeta − projeção (quanto a projeção das vendas futuras NÃO cobre).
     const gapTotal = Math.max(0, vendasRestantesMeta - totalProj);
 
     const gapPorDia = new Map<string, number>();
@@ -139,6 +149,23 @@ const VendasPeriodoModal = ({
       vendasRestantesParaMeta: vendasRestantesMeta,
     };
   }, [vendas, startDate, endDate, meta, jaContratado]);
+
+  // Vendas do dia selecionado
+  const vendasDoDia = useMemo(() => {
+    if (!diaSelecionado) return [];
+    return vendas.filter((v) => extrairData(v) === diaSelecionado);
+  }, [vendas, diaSelecionado]);
+
+  const porCondominio = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const v of vendasDoDia) {
+      const cond = String((v as Record<string, unknown>).condominio ?? "").trim() || "Sem condomínio";
+      mapa.set(cond, (mapa.get(cond) ?? 0) + 1);
+    }
+    return Array.from(mapa.entries())
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [vendasDoDia]);
 
   if (!isOpen) return null;
 
@@ -234,6 +261,9 @@ const VendasPeriodoModal = ({
               )}
             </div>
           </div>
+          <p className="text-[11px] text-slate-500 mb-2">
+            💡 Clique em uma barra verde (Realizado) para ver os clientes, planos e condomínios do dia.
+          </p>
           {porDia.length > 0 ? (
             <ResponsiveContainer width="100%" height={Math.max(320, Math.min(460, porDia.length * 30))}>
               <BarChart data={porDia} margin={{ top: 16, right: 20, left: 0, bottom: 8 }}>
@@ -262,7 +292,18 @@ const VendasPeriodoModal = ({
                     return [`${v}`, labels[n] ?? n];
                   }}
                 />
-                <Bar dataKey="realizado" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]}>
+                <Bar
+                  dataKey="realizado"
+                  stackId="a"
+                  fill="#10b981"
+                  radius={[0, 0, 0, 0]}
+                  cursor="pointer"
+                  onClick={(payload: { iso?: string; realizado?: number }) => {
+                    if (payload?.iso && (payload.realizado ?? 0) > 0) {
+                      setDiaSelecionado(payload.iso);
+                    }
+                  }}
+                >
                   <LabelList
                     dataKey="realizado"
                     position="top"
@@ -294,6 +335,139 @@ const VendasPeriodoModal = ({
           )}
         </div>
       </div>
+
+      {/* Sub-modal: detalhes do dia */}
+      {diaSelecionado && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          onClick={() => setDiaSelecionado(null)}
+        >
+          <div
+            className="w-full max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-100">
+                  Vendas em {fmtBr(diaSelecionado)}
+                </h3>
+                <p className="text-sm text-slate-400 mt-1">
+                  {vendasDoDia.length} venda{vendasDoDia.length !== 1 ? "s" : ""} realizada{vendasDoDia.length !== 1 ? "s" : ""} no dia
+                </p>
+              </div>
+              <button
+                onClick={() => setDiaSelecionado(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              {/* Tabela de clientes */}
+              <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Users className="h-4 w-4 text-emerald-400" />
+                  <h4 className="text-sm font-semibold text-slate-200">
+                    Clientes, planos e valores
+                  </h4>
+                </div>
+                <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
+                      <tr className="text-left text-slate-400 border-b border-white/5">
+                        <th className="py-2 px-2 font-medium">Cliente</th>
+                        <th className="py-2 px-2 font-medium">Plano</th>
+                        <th className="py-2 px-2 font-medium text-right">Valor</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vendasDoDia.map((v, i) => {
+                        const r = v as Record<string, unknown>;
+                        const nome = String(r.cliente_nome ?? r.cliente ?? "—");
+                        const plano = String(r.plano_nome ?? "—");
+                        const valor = Number(r.plano_valor ?? 0);
+                        return (
+                          <tr key={i} className="border-b border-white/5 hover:bg-white/5">
+                            <td className="py-2 px-2 text-slate-200">{nome}</td>
+                            <td className="py-2 px-2 text-slate-300">{plano}</td>
+                            <td className="py-2 px-2 text-right text-emerald-300 font-medium">
+                              {valor > 0 ? fmtMoney(valor) : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot className="sticky bottom-0 bg-slate-900/95 backdrop-blur">
+                      <tr className="border-t border-white/10">
+                        <td className="py-2 px-2 text-slate-400 font-semibold" colSpan={2}>
+                          Total
+                        </td>
+                        <td className="py-2 px-2 text-right text-emerald-300 font-bold">
+                          {fmtMoney(
+                            vendasDoDia.reduce(
+                              (s, v) => s + Number((v as Record<string, unknown>).plano_valor ?? 0),
+                              0
+                            )
+                          )}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {/* Pizza por condomínio */}
+              <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Building2 className="h-4 w-4 text-cyan-400" />
+                  <h4 className="text-sm font-semibold text-slate-200">
+                    Vendas por condomínio
+                  </h4>
+                </div>
+                {porCondominio.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={400}>
+                    <PieChart>
+                      <Pie
+                        data={porCondominio}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={120}
+                        dataKey="value"
+                        label={({ name, percent }) =>
+                          `${name} ${(percent * 100).toFixed(0)}%`
+                        }
+                        labelLine={false}
+                      >
+                        {porCondominio.map((_, i) => (
+                          <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "#0f172a",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          borderRadius: "12px",
+                          fontSize: "12px",
+                          color: "#e2e8f0",
+                        }}
+                        formatter={(v: number) => [`${v} venda${v !== 1 ? "s" : ""}`, "Total"]}
+                      />
+                      <Legend
+                        wrapperStyle={{ fontSize: "11px", color: "#94a3b8" }}
+                        iconSize={10}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-xs text-slate-500 text-center py-12">Sem dados.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
