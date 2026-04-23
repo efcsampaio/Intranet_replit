@@ -1146,15 +1146,6 @@ const DashboardComercial = () => {
                 />
                 <button
                   onClick={() => {
-                    setRankingStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
-                    setRankingEndDate(format(today, "yyyy-MM-dd"));
-                  }}
-                  className="rounded-full bg-cyan-500/10 border border-cyan-500/40 px-3 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-colors"
-                >
-                  Mês atual
-                </button>
-                <button
-                  onClick={() => {
                     const hoje = format(today, "yyyy-MM-dd");
                     setRankingStartDate(hoje);
                     setRankingEndDate(hoje);
@@ -1162,6 +1153,27 @@ const DashboardComercial = () => {
                   className="rounded-full bg-emerald-500/10 border border-emerald-500/40 px-3 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 transition-colors"
                 >
                   Hoje
+                </button>
+                <button
+                  onClick={() => {
+                    const fim = today;
+                    const inicio = new Date(today);
+                    inicio.setDate(inicio.getDate() - 6);
+                    setRankingStartDate(format(inicio, "yyyy-MM-dd"));
+                    setRankingEndDate(format(fim, "yyyy-MM-dd"));
+                  }}
+                  className="rounded-full bg-violet-500/10 border border-violet-500/40 px-3 py-1 text-[11px] font-medium text-violet-300 hover:bg-violet-500/20 transition-colors"
+                >
+                  Últimos 7 dias
+                </button>
+                <button
+                  onClick={() => {
+                    setRankingStartDate(format(startOfMonth(today), "yyyy-MM-dd"));
+                    setRankingEndDate(format(today, "yyyy-MM-dd"));
+                  }}
+                  className="rounded-full bg-cyan-500/10 border border-cyan-500/40 px-3 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-colors"
+                >
+                  Mês atual
                 </button>
               </div>
             </div>
