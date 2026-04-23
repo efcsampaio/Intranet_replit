@@ -155,7 +155,17 @@ const VendasPeriodoModal = ({
     }
     return Array.from(mapa.entries())
       .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 10);
+  }, [vendasDoDia]);
+
+  const ticketMedioDia = useMemo(() => {
+    if (vendasDoDia.length === 0) return 0;
+    const total = vendasDoDia.reduce(
+      (s, v) => s + Number((v as Record<string, unknown>).plano_valor ?? 0),
+      0
+    );
+    return total / vendasDoDia.length;
   }, [vendasDoDia]);
 
   if (!isOpen) return null;
