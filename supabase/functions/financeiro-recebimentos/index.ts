@@ -110,6 +110,10 @@ async function agregarRecebimentos(
     if (pagina === 1) {
       const t = parseInt(String(data?.total ?? registros.length), 10);
       totalGeral = Number.isFinite(t) && t > 0 ? t : registros.length;
+      // DIAG: loga o primeiro registro inteiro para inspeção dos campos
+      if (registros[0]) {
+        console.log("[diag] amostra registro 0:", JSON.stringify(registros[0]));
+      }
     }
     if (registros.length === 0) break;
 
@@ -127,6 +131,7 @@ async function agregarRecebimentos(
     pagina += 1;
   }
 
+  console.log(`[diag] resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido}`);
   return {
     clientes: clientesSet.size,
     titulosRecebidos,
