@@ -1,0 +1,1 @@
+UPDATE role_permissions SET sidebar_items = array_append(sidebar_items, 'financeiro') WHERE role IN ('admin','financeiro') AND NOT ('financeiro' = ANY(sidebar_items));
