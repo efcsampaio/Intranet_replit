@@ -8,7 +8,7 @@ const Financeiro = () => {
 
   return (
     <div className="min-h-screen bg-[#02060f] text-slate-100">
-      <DashboardHeader onMenuClick={() => setMobileOpen(true)} />
+      <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
       <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
       <main className="md:pl-16 pt-14">

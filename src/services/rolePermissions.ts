@@ -10,6 +10,7 @@ export interface RolePermissionRecord {
 // IDs configuráveis (os globais NÃO entram aqui)
 export const CONFIGURABLE_SIDEBAR_ITEMS = [
   { id: "vendas", label: "Comercial" },
+  { id: "financeiro", label: "Financeiro" },
   { id: "usuarios", label: "Usuários" },
 ] as const;
 
