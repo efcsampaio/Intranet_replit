@@ -217,6 +217,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     contratosCadastro,
     vendedoresResp,
     funcionariosResp,
+    usuariosResp,
     assuntosResp,
     atendimentos,
   ] = await Promise.all([
@@ -238,6 +239,11 @@ async function aggregate(apiToken: string, input: AggregateInput) {
         rp: "1000", page: "1", grid_param: "[]",
       }),
     ),
+    ixcListar(apiToken, "/usuarios", {
+      qtype: "id", query: "", session: "1",
+      sortname: "id", sortorder: "asc",
+      rp: "1000", page: "1", grid_param: "[]",
+    }).catch(() => ({ registros: [] })),
     ixcListar(apiToken, "/su_ticket_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
@@ -258,7 +264,18 @@ async function aggregate(apiToken: string, input: AggregateInput) {
 
   const vendedoresIxc = vendedoresResp.registros ?? [];
   const funcionarios = funcionariosResp.registros ?? [];
+  const usuariosIxc = usuariosResp.registros ?? [];
   const assuntos = assuntosResp.registros ?? [];
+
+  const usuarioMap = new Map<string, string>();
+  for (const u of usuariosIxc) {
+    if (u?.id == null) continue;
+    const idStr = String(u.id);
+    const nome = String(
+      u.funcionario || u.nome || u.usuario || u.login || u.email || `Usuário #${idStr}`,
+    );
+    usuarioMap.set(idStr, nome);
+  }
 
   const vendedorIxcMap = new Map<string, Record<string, unknown>>();
   for (const v of vendedoresIxc) {
