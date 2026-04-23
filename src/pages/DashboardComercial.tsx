@@ -1153,6 +1153,16 @@ const DashboardComercial = () => {
                 >
                   Mês atual
                 </button>
+                <button
+                  onClick={() => {
+                    const hoje = format(today, "yyyy-MM-dd");
+                    setRankingStartDate(hoje);
+                    setRankingEndDate(hoje);
+                  }}
+                  className="rounded-full bg-emerald-500/10 border border-emerald-500/40 px-3 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+                >
+                  Hoje
+                </button>
               </div>
             </div>
 
