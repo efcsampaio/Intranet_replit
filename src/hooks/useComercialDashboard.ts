@@ -553,6 +553,24 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return byId && !byText;
     }).length;
 
+    // Mapa id_cliente -> melhor contrato (preferência: pré-contrato P, senão contrato A mais recente)
+    const contratoPorCliente = new Map<string, IxcContrato>();
+    const pickMaisRecente = (a: IxcContrato, b: IxcContrato) => {
+      const da = String(a.data_base ?? a.data ?? a.data_cadastro_sistema ?? "");
+      const db = String(b.data_base ?? b.data ?? b.data_cadastro_sistema ?? "");
+      return db > da ? b : a;
+    };
+    for (const c of [...preContratos, ...contratosBase]) {
+      const idCli = String(c.id_cliente ?? "").trim();
+      if (!idCli) continue;
+      const atual = contratoPorCliente.get(idCli);
+      if (!atual) {
+        contratoPorCliente.set(idCli, c);
+      } else {
+        contratoPorCliente.set(idCli, pickMaisRecente(atual, c));
+      }
+    }
+
     const vendasPeriodoNovoListaEnriquecida = vendasPeriodoNovoLista.map((a) => {
       const rec = a as Record<string, unknown>;
       const idCliente = rec.id_cliente != null ? String(rec.id_cliente) : "";
@@ -563,10 +581,23 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         clienteNomeMap.get(idCliente) ??
         (idCliente ? `#${idCliente}` : "—");
 
+      const contratoCli = idCliente ? contratoPorCliente.get(idCliente) : undefined;
+      const plano = String(contratoCli?.contrato ?? "").trim() || "Sem plano";
+      const idVd = String(contratoCli?.id_vd_contrato ?? "").trim();
+      const valor = idVd && idVd !== "0" ? (planoValorMap.get(idVd) ?? 0) : 0;
+
+      const idCondom = clienteIdCondominioMap.get(idCliente);
+      const condominioNome = idCondom ? (condominioNomeMap.get(idCondom) ?? "") : "";
+      const condominio =
+        condominioNome || clienteCondominioMap.get(idCliente) || "Sem condomínio";
+
       return {
         ...a,
         cliente_nome: clienteNome,
         assunto: a.assunto || a.descricao_assunto || "—",
+        plano_nome: plano,
+        plano_valor: valor,
+        condominio,
       } as IxcAtendimento;
     });
 
