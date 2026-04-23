@@ -705,6 +705,13 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     });
 
     const rankingBackofficeVendasPeriodo = (() => {
+      const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
+      const normalizeNome = (s: string) =>
+        s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const isBackofficeName = (nome: string) => {
+        const n = normalizeNome(nome);
+        return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
+      };
       const mapa = new Map<string, number>();
       for (const a of atendimentos) {
         if (!matchInstalacao(a)) continue;
@@ -713,6 +720,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         if (!dataAb || dataAb < rankingStartDate || dataAb > rankingEndDate) continue;
         const key = getAtendimentoBackofficeId(a);
         if (!key) continue;
+        const nome = funcPorId(key);
+        if (!nome || !isBackofficeName(nome)) continue;
         mapa.set(key, (mapa.get(key) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
