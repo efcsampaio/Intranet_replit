@@ -9,10 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   LabelList,
-  PieChart,
-  Pie,
   Cell,
-  Legend,
 } from "recharts";
 
 interface VendasPeriodoModalProps {
