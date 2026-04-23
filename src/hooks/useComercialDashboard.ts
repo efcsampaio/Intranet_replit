@@ -727,59 +727,66 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const n = normalizeNome(nome);
       return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
     };
+    const getNomePap = (id: string) =>
+      String(
+        vendedorIxcMap.get(id)?.nome ??
+        vendedorIxcMap.get(id)?.vendedor ??
+        vendedorMap.get(id) ??
+        `#${id}`
+      );
+    const getNomeBackoffice = (id: string) =>
+      String(vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`);
 
-    // Rankings: PAP por pré-contratos; backoffice por atendimentos de instalação
-    const vendasRankingPeriodo = preContratos.filter((c) => {
-      if (c.status !== "P") return false;
-      const dataCad = c.data_cadastro_sistema?.substring(0, 10);
-      if (!dataCad) return false;
-      return dataCad >= rankingStartDate && dataCad <= rankingEndDate;
-    });
+    // A mesma venda pode ter um PAP (quem fecha na rua) e um backoffice
+    // (quem finaliza com o cliente). Por isso ambos rankings usam a MESMA base
+    // de vendas do período, mas cada um lê um campo diferente do contrato.
+    const rankingMap = new Map<string, IxcContrato>();
+    for (const c of preContratos) {
+      if (c.status !== "P") continue;
+      if (!isDateWithinPeriod(getDataBaseContrato(c), rankingStartDate, rankingEndDate)) continue;
+      const chave = getChaveContrato(c);
+      if (chave) rankingMap.set(chave, c);
+    }
+    for (const c of contratosAtivos) {
+      if (c.status !== "A") continue;
+      if (!isDateWithinPeriod(getDataAtivacaoContrato(c), rankingStartDate, rankingEndDate)) continue;
+      const chave = getChaveContrato(c);
+      if (chave && !rankingMap.has(chave)) rankingMap.set(chave, c);
+    }
+    const vendasRankingPeriodo = Array.from(rankingMap.values());
 
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
-      for (const a of atendimentos) {
-        if (!matchInstalacao(a)) continue;
-        if (!isStatusValido(a)) continue;
-        const dataAb = getDataAbertura(a);
-        if (!dataAb || dataAb < rankingStartDate || dataAb > rankingEndDate) continue;
-        const key = getAtendimentoBackofficeId(a);
-        if (!key) continue;
-        const nome = usuarioMap.get(key) ?? "";
-        if (!nome || !isBackofficeName(nome)) continue;
-        mapa.set(key, (mapa.get(key) ?? 0) + 1);
+      for (const c of vendasRankingPeriodo) {
+        const id = c.id_responsavel ? String(c.id_responsavel) : "";
+        if (!id || id === "0" || id === "1") continue;
+        const nome = getNomeBackoffice(id);
+        if (!isBackofficeName(nome)) continue;
+        mapa.set(id, (mapa.get(id) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
         .map(([id, count]) => ({
           sellerId: id,
-          sellerName: usuarioMap.get(id) ?? `#${id}`,
+          sellerName: getNomeBackoffice(id),
           totalSales: count,
         }))
         .sort((a, b) => b.totalSales - a.totalSales);
     })();
 
-    // Ranking Vendedores PAP: por id_vendedor_ativ, usando tabela Vendedor do IXC
     const rankingVendedoresPap = (() => {
       const contagem = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
-        const raw = c.id_vendedor_ativ;
-        const id = raw ? String(raw) : "";
+        const id = c.id_vendedor ? String(c.id_vendedor) : "";
         if (!id || id === "0" || id === "1") continue;
-        const nomeVendedor = String(vendedorIxcMap.get(id)?.nome ?? vendedorIxcMap.get(id)?.vendedor ?? "");
-        if (nomeVendedor && isBackofficeName(nomeVendedor)) continue;
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
       return Array.from(contagem.entries())
-        .map(([id, total]) => {
-          const vendedor = vendedorIxcMap.get(id);
-          const nome = vendedor?.nome || vendedor?.vendedor || `Vendedor #${id}`;
-          return {
-            sellerId: id,
-            sellerName: nome,
-            totalSales: total,
-          };
-        })
+        .map(([id, total]) => ({
+          sellerId: id,
+          sellerName: getNomePap(id),
+          totalSales: total,
+        }))
         .sort((a, b) => b.totalSales - a.totalSales);
     })();
 
