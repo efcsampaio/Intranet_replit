@@ -1160,12 +1160,15 @@ const DashboardComercial = () => {
               <div className="grid gap-6 md:grid-cols-2">
                 {/* Ranking Backoffice */}
                 <div>
-                  <div className="flex items-center gap-2 mb-3">
+                  <div className="flex items-center gap-2 mb-1">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-500/15">
                       <Trophy className="h-3.5 w-3.5 text-amber-400" />
                     </span>
                     <h3 className="text-sm font-semibold text-slate-200">Ranking Backoffice</h3>
                   </div>
+                  <p className="text-[11px] text-slate-400 mb-3 ml-10">
+                    Quem finaliza a venda com o cliente
+                  </p>
 
                   {loading ? (
                     <div className="space-y-1.5">
@@ -1211,7 +1214,7 @@ const DashboardComercial = () => {
                     <h3 className="text-sm font-semibold text-slate-200">Ranking Vendedores PAP</h3>
                   </div>
                   <p className="text-[11px] text-slate-400 mb-3 ml-10">
-                    Pré-contratos (Status = P) por Vendedor ativação
+                    Quem fecha a venda na rua (PAP)
                   </p>
 
                   {loading ? (

@@ -461,23 +461,27 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeName(bn)));
   };
 
+  const getNomeRanking = (id: string) => String(
+    vendedorIxcMap.get(id)?.nome ??
+    vendedorIxcMap.get(id)?.vendedor ??
+    vendedorMap.get(id) ??
+    usuarioMap.get(id) ??
+    `#${id}`,
+  );
+
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
-    for (const a of atendimentos) {
-      if (!matchInstalacao(a)) continue;
-      if (!isStatusValido(a)) continue;
-      const d = getDataAbertura(a);
-      if (!isDateWithin(d, rankingStartDate, rankingEndDate)) continue;
-      const id = getAtendimentoBackofficeId(a);
-      if (!id) continue;
-      const nome = usuarioMap.get(id);
-      if (!nome || !isBackofficeName(nome)) continue;
+    for (const c of vendasRankingPeriodo) {
+      const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+      if (!id || id === "0" || id === "1") continue;
+      const nome = getNomeRanking(id);
+      if (!isBackofficeName(nome)) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
       .map(([id, totalSales]) => ({
         sellerId: id,
-        sellerName: usuarioMap.get(id) ?? `#${id}`,
+        sellerName: getNomeRanking(id),
         totalSales,
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
@@ -486,18 +490,14 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const rankingVendedoresPap = (() => {
     const contagem = new Map<string, number>();
     for (const c of vendasRankingPeriodo) {
-      const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+      const id = c.id_vendedor ? String(c.id_vendedor) : "";
       if (!id || id === "0" || id === "1") continue;
-      const nomeVendedor = String(vendedorIxcMap.get(id)?.nome ?? vendedorIxcMap.get(id)?.vendedor ?? "");
-      if (nomeVendedor && isBackofficeName(nomeVendedor)) continue;
+      const nome = getNomeRanking(id);
+      if (isBackofficeName(nome)) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
-      .map(([id, total]) => {
-        const v = vendedorIxcMap.get(id);
-        const nome = (v?.nome as string) || (v?.vendedor as string) || `Vendedor #${id}`;
-        return { sellerId: id, sellerName: nome, totalSales: total };
-      })
+      .map(([id, total]) => ({ sellerId: id, sellerName: getNomeRanking(id), totalSales: total }))
       .sort((a, b) => b.totalSales - a.totalSales);
   })();
 
