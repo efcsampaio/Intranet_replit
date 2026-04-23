@@ -461,27 +461,29 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeName(bn)));
   };
 
-  const getNomeRanking = (id: string) => String(
+  const getNomePap = (id: string) => String(
     vendedorIxcMap.get(id)?.nome ??
     vendedorIxcMap.get(id)?.vendedor ??
     vendedorMap.get(id) ??
-    usuarioMap.get(id) ??
     `#${id}`,
+  );
+  const getNomeBackoffice = (id: string) => String(
+    vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`,
   );
 
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
     for (const c of vendasRankingPeriodo) {
-      const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+      const id = c.id_responsavel ? String(c.id_responsavel) : "";
       if (!id || id === "0" || id === "1") continue;
-      const nome = getNomeRanking(id);
+      const nome = getNomeBackoffice(id);
       if (!isBackofficeName(nome)) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
       .map(([id, totalSales]) => ({
         sellerId: id,
-        sellerName: getNomeRanking(id),
+        sellerName: getNomeBackoffice(id),
         totalSales,
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
@@ -492,12 +494,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     for (const c of vendasRankingPeriodo) {
       const id = c.id_vendedor ? String(c.id_vendedor) : "";
       if (!id || id === "0" || id === "1") continue;
-      const nome = getNomeRanking(id);
-      if (isBackofficeName(nome)) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
-      .map(([id, total]) => ({ sellerId: id, sellerName: getNomeRanking(id), totalSales: total }))
+      .map(([id, total]) => ({ sellerId: id, sellerName: getNomePap(id), totalSales: total }))
       .sort((a, b) => b.totalSales - a.totalSales);
   })();
 

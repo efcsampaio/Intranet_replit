@@ -727,14 +727,15 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const n = normalizeNome(nome);
       return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
     };
-    const getNomeRanking = (id: string) =>
+    const getNomePap = (id: string) =>
       String(
         vendedorIxcMap.get(id)?.nome ??
         vendedorIxcMap.get(id)?.vendedor ??
         vendedorMap.get(id) ??
-        usuarioMap.get(id) ??
         `#${id}`
       );
+    const getNomeBackoffice = (id: string) =>
+      String(vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`);
 
     // A mesma venda pode ter um PAP (quem fecha na rua) e um backoffice
     // (quem finaliza com o cliente). Por isso ambos rankings usam a MESMA base
@@ -757,16 +758,16 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
-        const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+        const id = c.id_responsavel ? String(c.id_responsavel) : "";
         if (!id || id === "0" || id === "1") continue;
-        const nome = getNomeRanking(id);
+        const nome = getNomeBackoffice(id);
         if (!isBackofficeName(nome)) continue;
         mapa.set(id, (mapa.get(id) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
         .map(([id, count]) => ({
           sellerId: id,
-          sellerName: getNomeRanking(id),
+          sellerName: getNomeBackoffice(id),
           totalSales: count,
         }))
         .sort((a, b) => b.totalSales - a.totalSales);
@@ -777,15 +778,13 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       for (const c of vendasRankingPeriodo) {
         const id = c.id_vendedor ? String(c.id_vendedor) : "";
         if (!id || id === "0" || id === "1") continue;
-        const nome = getNomeRanking(id);
-        if (isBackofficeName(nome)) continue;
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
       return Array.from(contagem.entries())
         .map(([id, total]) => ({
           sellerId: id,
-          sellerName: getNomeRanking(id),
+          sellerName: getNomePap(id),
           totalSales: total,
         }))
         .sort((a, b) => b.totalSales - a.totalSales);
