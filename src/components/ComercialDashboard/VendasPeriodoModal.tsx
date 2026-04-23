@@ -41,12 +41,6 @@ const extrairData = (a: Record<string, unknown>): string => {
 const fmtMoney = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const PIE_COLORS = [
-  "#10b981", "#06b6d4", "#f59e0b", "#8b5cf6", "#ef4444",
-  "#3b82f6", "#ec4899", "#14b8a6", "#f97316", "#6366f1",
-  "#84cc16", "#eab308",
-];
-
 const VendasPeriodoModal = ({
   isOpen,
   onClose,
