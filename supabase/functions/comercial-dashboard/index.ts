@@ -146,7 +146,7 @@ async function fetchContratosComFiltro(
 async function fetchAtendimentosPeriodoComFiltro(
   apiToken: string,
   startDate: string,
-  _endDate: string,
+  endDate: string,
 ): Promise<Array<Record<string, unknown>>> {
   // IXC /su_ticket não aceita grid_param de data — paginamos por id desc
   // e paramos quando ultrapassamos o startDate (ids maiores ≈ datas mais recentes).
@@ -181,7 +181,7 @@ async function fetchAtendimentosPeriodoComFiltro(
           (item as Record<string, unknown>).data_cadastro ??
           "",
       ).substring(0, 10);
-      return d && d !== "0000-00-00" && d >= startDate;
+      return d && d !== "0000-00-00" && d >= startDate && d <= endDate;
     });
     todos.push(...dentro);
 
@@ -243,7 +243,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }),
-    fetchAtendimentosPeriodoComFiltro(apiToken, startDate, endDate),
+    fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd),
   ]);
 
   // Dedup contratos por id (mesmo registro pode vir nas duas buscas)
@@ -312,6 +312,13 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     if (!raw) return undefined;
     const d = String(raw).substring(0, 10);
     return d === "0000-00-00" ? undefined : d;
+  };
+  const getAtendimentoBackofficeId = (a: Record<string, unknown>) => {
+    for (const raw of [a.id_usuarios, a.updated_user]) {
+      const id = String(raw ?? "").trim();
+      if (id && id !== "0") return id;
+    }
+    return "";
   };
 
   let vendasDoDiaCount = 0;
@@ -429,7 +436,25 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       .sort((a, b) => b.totalSales - a.totalSales);
   };
 
-  const rankingBackofficeVendasPeriodo = montarRankingPorCampo(vendasRankingPeriodo, "id_responsavel");
+  const rankingBackofficeVendasPeriodo = (() => {
+    const contagem = new Map<string, number>();
+    for (const a of atendimentos) {
+      if (!matchInstalacao(a)) continue;
+      if (!isStatusValido(a)) continue;
+      const d = getDataAbertura(a);
+      if (!isDateWithin(d, rankingStartDate, rankingEndDate)) continue;
+      const id = getAtendimentoBackofficeId(a);
+      if (!id) continue;
+      contagem.set(id, (contagem.get(id) ?? 0) + 1);
+    }
+    return Array.from(contagem.entries())
+      .map(([id, totalSales]) => ({
+        sellerId: id,
+        sellerName: vendedorMap.get(id) ?? `#${id}`,
+        totalSales,
+      }))
+      .sort((a, b) => b.totalSales - a.totalSales);
+  })();
 
   const rankingVendedoresPap = (() => {
     const contagem = new Map<string, number>();
