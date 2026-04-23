@@ -1,5 +1,5 @@
 // Edge function: agrega recebimentos do IXC no período (relatório de recebimentos).
-// Filtra fn_areceber por data_pagamento entre startDate e endDate, status = 'R' (recebido).
+// Filtra fn_areceber por baixa_data entre startDate e endDate, status = 'R' (recebido).
 // Retorna: { clientes, titulosRecebidos, totalRecebido }
 
 const corsHeaders = {
@@ -21,11 +21,11 @@ interface IxcResp {
   registros: Array<Record<string, unknown>>;
 }
 
-async function ixcListarRaw(
+async function ixcListar(
   apiToken: string,
   endpoint: string,
   body: Record<string, string>,
-): Promise<{ ok: boolean; status: number; text: string }> {
+): Promise<IxcResp> {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(body)) params.append(k, v);
 
@@ -38,8 +38,17 @@ async function ixcListarRaw(
     },
     body: params.toString(),
   });
+
   const text = await res.text();
-  return { ok: res.ok, status: res.status, text };
+  if (!res.ok) {
+    throw new Error(`IXC ${endpoint} ${res.status}: ${text.substring(0, 200)}`);
+  }
+  try {
+    return JSON.parse(text) as IxcResp;
+  } catch {
+    console.error(`[financeiro-recebimentos] resposta não-JSON: ${text.substring(0, 400)}`);
+    throw new Error(`IXC ${endpoint} resposta inválida`);
+  }
 }
 
 const num = (v: unknown): number => {
@@ -49,175 +58,65 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-interface Strategy {
-  qtype: string;
-  query: string;
-  oper?: string;
-  grid_param: string;
-}
-
-// Diferentes estratégias para filtrar recebimentos por período no IXC.
-function buildStrategies(startDate: string, endDate: string): Strategy[] {
-  const between = `${startDate},${endDate}`;
-
-  const gridDataPagamento = JSON.stringify([
-    { TB: "fn_areceber.data_pagamento", OP: ">", P: startDate },
-    { TB: "fn_areceber.data_pagamento", OP: "<", P: endDate },
-  ]);
-
-  const gridStatusR = JSON.stringify([
-    { TB: "fn_areceber.status", OP: "=", P: "R" },
-  ]);
-
-  const gridDataBaixa = JSON.stringify([
-    { TB: "fn_areceber.data_baixa", OP: ">", P: startDate },
-    { TB: "fn_areceber.data_baixa", OP: "<", P: endDate },
-  ]);
-
-  return [
-    // 1) qtype + BETWEEN no data_pagamento (preferida)
-    {
-      qtype: "fn_areceber.data_pagamento",
-      query: between,
-      oper: "BE",
-      grid_param: gridStatusR,
-    },
-    // 2) BETWEEN sem grid de status
-    {
-      qtype: "fn_areceber.data_pagamento",
-      query: between,
-      oper: "BE",
-      grid_param: "[]",
-    },
-    // 3) grid_param com > e < (não <=)
-    {
-      qtype: "fn_areceber.id",
-      query: "",
-      grid_param: gridDataPagamento,
-    },
-    // 4) data_baixa BETWEEN (alguns ambientes usam data_baixa)
-    {
-      qtype: "fn_areceber.data_baixa",
-      query: between,
-      oper: "BE",
-      grid_param: gridStatusR,
-    },
-    // 5) data_baixa via grid_param
-    {
-      qtype: "fn_areceber.id",
-      query: "",
-      grid_param: gridDataBaixa,
-    },
-  ];
-}
-
-async function fetchPagina(
-  apiToken: string,
-  strategy: Strategy,
-  pagina: number,
-  rp: number,
-): Promise<{ data: IxcResp | null; rawError?: string }> {
-  const body: Record<string, string> = {
-    qtype: strategy.qtype,
-    query: strategy.query,
-    session: "1",
-    sortname: "fn_areceber.data_pagamento",
-    sortorder: "desc",
-    rp: String(rp),
-    page: String(pagina),
-    grid_param: strategy.grid_param,
-  };
-  if (strategy.oper) body.oper = strategy.oper;
-
-  const r = await ixcListarRaw(apiToken, "/fn_areceber", body);
-  if (!r.ok) {
-    return { data: null, rawError: `HTTP ${r.status}: ${r.text.substring(0, 200)}` };
-  }
-  try {
-    return { data: JSON.parse(r.text) as IxcResp };
-  } catch {
-    return { data: null, rawError: `non-JSON: ${r.text.substring(0, 200)}` };
-  }
-}
-
 async function agregarRecebimentos(
   apiToken: string,
   startDate: string,
   endDate: string,
 ) {
-  const strategies = buildStrategies(startDate, endDate);
+  // baixa_data é timestamp; usar > startDate-1 e < endDate+1 ampliado para incluir limites.
+  // Como o IXC não aceita >= em campo timestamp, usamos um range "fechado" via startDate 00:00 e endDate 23:59.
+  const grid = JSON.stringify([
+    { TB: "fn_areceber.baixa_data", OP: ">", P: `${startDate} 00:00:00` },
+    { TB: "fn_areceber.baixa_data", OP: "<", P: `${endDate} 23:59:59` },
+    { TB: "fn_areceber.status", OP: "=", P: "R" },
+  ]);
+
   const rp = 5000;
+  let pagina = 1;
+  let totalGeral = Number.POSITIVE_INFINITY;
+  let acumulados = 0;
 
-  // Encontra a primeira estratégia que funciona (página 1).
-  let chosen: Strategy | null = null;
-  let firstPage: IxcResp | null = null;
-  const errors: string[] = [];
+  let titulosRecebidos = 0;
+  let totalRecebido = 0;
+  const clientesSet = new Set<string>();
 
-  for (const s of strategies) {
-    const r = await fetchPagina(apiToken, s, 1, rp);
-    if (r.data) {
-      chosen = s;
-      firstPage = r.data;
-      console.log(`[financeiro-recebimentos] estratégia OK: qtype=${s.qtype} oper=${s.oper ?? "-"}`);
-      break;
+  while (acumulados < totalGeral && pagina <= 30) {
+    const data = await ixcListar(apiToken, "/fn_areceber", {
+      qtype: "fn_areceber.id",
+      query: "",
+      session: "1",
+      sortname: "fn_areceber.baixa_data",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: grid,
+    });
+
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      totalGeral = Number.isFinite(t) && t > 0 ? t : registros.length;
     }
-    errors.push(`${s.qtype}/${s.oper ?? "-"}: ${r.rawError}`);
-  }
+    if (registros.length === 0) break;
 
-  if (!chosen || !firstPage) {
-    throw new Error(`IXC /fn_areceber falhou em todas as estratégias: ${errors.join(" | ")}`);
-  }
-
-  const acumular = (
-    registros: Array<Record<string, unknown>>,
-    state: { titulos: number; total: number; clientes: Set<string> },
-  ) => {
     for (const r of registros) {
-      // Se a estratégia é "grid_param sem status", precisamos filtrar status=R em memória.
-      const status = String((r as any).status ?? "").trim().toUpperCase();
-      if (status && status !== "R") continue;
-
-      // Se a estratégia é por data_pagamento (BE), precisamos validar a data em memória
-      // pois o BE pode incluir datas fora do range em alguns ambientes.
-      const dataPag = String((r as any).data_pagamento ?? "").substring(0, 10);
-      if (dataPag && (dataPag < startDate || dataPag > endDate)) continue;
-
-      state.titulos += 1;
-      const valor =
-        num((r as any).valor_recebido) ||
-        num((r as any).valor_pago) ||
-        num((r as any).valor);
-      state.total += valor;
+      titulosRecebidos += 1;
+      // valor_recebido é o valor efetivamente recebido (com juros/multas).
+      const valor = num((r as any).valor_recebido) || num((r as any).pagamento_valor) || num((r as any).valor);
+      totalRecebido += valor;
       const cli = String((r as any).id_cliente ?? "").trim();
-      if (cli) state.clientes.add(cli);
+      if (cli) clientesSet.add(cli);
     }
-  };
 
-  const state = { titulos: 0, total: 0, clientes: new Set<string>() };
-
-  const registros = Array.isArray(firstPage.registros) ? firstPage.registros : [];
-  acumular(registros, state);
-
-  const totalApi = parseInt(String(firstPage.total ?? registros.length), 10);
-  const total = Number.isFinite(totalApi) && totalApi > 0 ? totalApi : registros.length;
-
-  let acumulados = registros.length;
-  let pagina = 2;
-  while (acumulados < total && pagina <= 30) {
-    const r = await fetchPagina(apiToken, chosen, pagina, rp);
-    if (!r.data) break;
-    const regs = Array.isArray(r.data.registros) ? r.data.registros : [];
-    if (regs.length === 0) break;
-    acumular(regs, state);
-    acumulados += regs.length;
-    if (regs.length < rp) break;
+    acumulados += registros.length;
+    if (registros.length < rp) break;
     pagina += 1;
   }
 
   return {
-    clientes: state.clientes.size,
-    titulosRecebidos: state.titulos,
-    totalRecebido: state.total,
+    clientes: clientesSet.size,
+    titulosRecebidos,
+    totalRecebido,
   };
 }
 
