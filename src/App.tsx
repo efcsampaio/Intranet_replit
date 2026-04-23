@@ -12,6 +12,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const AdminAnnouncements = lazy(() => import("./pages/AdminAnnouncements"));
 const ChangePassword = lazy(() => import("./pages/ChangePassword"));
 const DashboardComercial = lazy(() => import("./pages/DashboardComercial"));
+const Financeiro = lazy(() => import("./pages/Financeiro"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const GerenciamentoUsuarios = lazy(() => import("./pages/GerenciamentoUsuarios"));
 const Gamificacao = lazy(() => import("./pages/Gamificacao"));
@@ -75,6 +76,10 @@ const router = createBrowserRouter([
   {
     path: "/comercial",
     element: <SuspenseWrap><ProtectedRoute><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/financeiro",
+    element: <SuspenseWrap><ProtectedRoute><Financeiro /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/usuarios",
