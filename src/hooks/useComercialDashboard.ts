@@ -726,13 +726,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     };
 
-    const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
-    const normalizeNome = (s: string) =>
-      s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const isBackofficeName = (nome: string) => {
-      const n = normalizeNome(nome);
-      return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
-    };
     const getNomePap = (id: string) =>
       String(
         vendedorIxcMap.get(id)?.nome ??
@@ -742,6 +735,27 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       );
     const getNomeBackoffice = (id: string) =>
       String(vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`);
+    const getNomeBackofficeAtendimento = (a: IxcAtendimento) => {
+      const rec = a as Record<string, unknown>;
+      for (const raw of [
+        rec.funcionario_responsavel,
+        rec.colaborador_responsavel,
+        rec.nome_funcionario_responsavel,
+        rec.nome_colaborador_responsavel,
+        rec.usuario_responsavel,
+        rec.responsavel,
+        rec.nome_responsavel,
+      ]) {
+        const nome = String(raw ?? "").trim();
+        if (nome && nome !== "0") return nome;
+      }
+
+      const id = getAtendimentoBackofficeId(a);
+      if (!id) return "";
+
+      const nomePorMapa = getNomeBackoffice(id);
+      return nomePorMapa.startsWith("#") ? "" : nomePorMapa;
+    };
 
     // A mesma venda pode ter um PAP (quem fecha na rua) e um backoffice
     // (quem finaliza com o cliente). Por isso ambos rankings usam a MESMA base
@@ -769,14 +783,19 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const mapa = new Map<string, number>();
       for (const a of vendasPeriodoNovoLista) {
         const idRaw = getAtendimentoBackofficeId(a);
-        const nome = idRaw ? getNomeBackoffice(idRaw) : "";
-        const id = idRaw && isBackofficeName(nome) ? idRaw : "__sem__";
+        const nome = getNomeBackofficeAtendimento(a);
+        const id = nome || (idRaw ? `id:${idRaw}` : "__sem__");
         mapa.set(id, (mapa.get(id) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
         .map(([id, count]) => ({
           sellerId: id,
-          sellerName: id === "__sem__" ? "Sem responsável definido" : getNomeBackoffice(id),
+          sellerName:
+            id === "__sem__"
+              ? "Sem responsável definido"
+              : id.startsWith("id:")
+                ? getNomeBackoffice(id.replace("id:", ""))
+                : id,
           totalSales: count,
         }))
         .sort((a, b) => b.totalSales - a.totalSales);
