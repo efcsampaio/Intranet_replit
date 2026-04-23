@@ -9,10 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   LabelList,
-  PieChart,
-  Pie,
   Cell,
-  Legend,
 } from "recharts";
 
 interface VendasPeriodoModalProps {
@@ -43,12 +40,6 @@ const extrairData = (a: Record<string, unknown>): string => {
 
 const fmtMoney = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-const PIE_COLORS = [
-  "#10b981", "#06b6d4", "#f59e0b", "#8b5cf6", "#ef4444",
-  "#3b82f6", "#ec4899", "#14b8a6", "#f97316", "#6366f1",
-  "#84cc16", "#eab308",
-];
 
 const VendasPeriodoModal = ({
   isOpen,
@@ -426,24 +417,32 @@ const VendasPeriodoModal = ({
                   </h4>
                 </div>
                 {porCondominio.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={400}>
-                    <PieChart>
-                      <Pie
-                        data={porCondominio}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={120}
-                        dataKey="value"
-                        label={({ name, percent }) =>
-                          `${name} ${(percent * 100).toFixed(0)}%`
-                        }
-                        labelLine={false}
-                      >
-                        {porCondominio.map((_, i) => (
-                          <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                        ))}
-                      </Pie>
+                  <ResponsiveContainer
+                    width="100%"
+                    height={Math.max(240, porCondominio.length * 42)}
+                  >
+                    <BarChart
+                      data={porCondominio}
+                      layout="vertical"
+                      margin={{ top: 8, right: 32, left: 8, bottom: 8 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="rgba(255,255,255,0.05)"
+                        horizontal={false}
+                      />
+                      <XAxis
+                        type="number"
+                        tick={{ fill: "#94a3b8", fontSize: 11 }}
+                        allowDecimals={false}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                        width={170}
+                        interval={0}
+                      />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: "#0f172a",
@@ -452,13 +451,21 @@ const VendasPeriodoModal = ({
                           fontSize: "12px",
                           color: "#e2e8f0",
                         }}
-                        formatter={(v: number) => [`${v} venda${v !== 1 ? "s" : ""}`, "Total"]}
+                        formatter={(v: number) => [`${v}`, "Vendas"]}
                       />
-                      <Legend
-                        wrapperStyle={{ fontSize: "11px", color: "#94a3b8" }}
-                        iconSize={10}
-                      />
-                    </PieChart>
+                      <Bar dataKey="value" fill="#06b6d4" radius={[0, 6, 6, 0]}>
+                        {porCondominio.map((_, idx) => (
+                          <Cell key={idx} fill={idx === 0 ? "#22d3ee" : "#0891b2"} />
+                        ))}
+                        <LabelList
+                          dataKey="value"
+                          position="right"
+                          fill="#67e8f9"
+                          fontSize={11}
+                          fontWeight={600}
+                        />
+                      </Bar>
+                    </BarChart>
                   </ResponsiveContainer>
                 ) : (
                   <p className="text-xs text-slate-500 text-center py-12">Sem dados.</p>
