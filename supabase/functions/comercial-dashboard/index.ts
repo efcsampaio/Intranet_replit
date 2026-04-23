@@ -456,14 +456,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       .sort((a, b) => b.totalSales - a.totalSales);
   };
 
-  const BACKOFFICE_NOMES = ["jennifer", "analia", "anália", "adila", "laressa"];
-  const normalizeName = (s: string) =>
-    s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const isBackofficeName = (nome: string) => {
-    const n = normalizeName(nome);
-    return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeName(bn)));
-  };
-
   const getNomePap = (id: string) => String(
     vendedorIxcMap.get(id)?.nome ??
     vendedorIxcMap.get(id)?.vendedor ??
@@ -473,6 +465,26 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const getNomeBackoffice = (id: string) => String(
     vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`,
   );
+  const getNomeBackofficeAtendimento = (a: Record<string, unknown>) => {
+    for (const raw of [
+      a.funcionario_responsavel,
+      a.colaborador_responsavel,
+      a.nome_funcionario_responsavel,
+      a.nome_colaborador_responsavel,
+      a.usuario_responsavel,
+      a.responsavel,
+      a.nome_responsavel,
+    ]) {
+      const nome = String(raw ?? "").trim();
+      if (nome && nome !== "0") return nome;
+    }
+
+    const id = getAtendimentoBackofficeId(a);
+    if (!id) return "";
+
+    const nomePorMapa = getNomeBackoffice(id);
+    return nomePorMapa.startsWith("#") ? "" : nomePorMapa;
+  };
 
   // Backoffice: precisa acompanhar exatamente o card "Vendas no período".
   // Por isso usa a mesma base de atendimentos de instalação do card e agrupa
@@ -482,14 +494,18 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const contagem = new Map<string, number>();
     for (const a of vendasPeriodoNovoLista) {
       const idRaw = getAtendimentoBackofficeId(a);
-      const nome = idRaw ? getNomeBackoffice(idRaw) : "";
-      const id = idRaw && isBackofficeName(nome) ? idRaw : "__sem__";
+      const nome = getNomeBackofficeAtendimento(a);
+      const id = nome || (idRaw ? `id:${idRaw}` : "__sem__");
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
       .map(([id, totalSales]) => ({
         sellerId: id,
-        sellerName: id === "__sem__" ? "Sem responsável definido" : getNomeBackoffice(id),
+        sellerName: id === "__sem__"
+          ? "Sem responsável definido"
+          : id.startsWith("id:")
+            ? getNomeBackoffice(id.replace("id:", ""))
+            : id,
         totalSales,
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
