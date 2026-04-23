@@ -458,7 +458,13 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
     const getAtendimentoBackofficeId = (a: IxcAtendimento) => {
       const rec = a as Record<string, unknown>;
-      for (const raw of [rec.id_usuarios, rec.updated_user]) {
+      // Campo "Colaborador responsável" do ticket de instalação (backoffice)
+      for (const raw of [
+        rec.id_funcionario_responsavel,
+        rec.id_funcionario,
+        rec.id_usuarios,
+        rec.updated_user,
+      ]) {
         const id = String(raw ?? "").trim();
         if (id && id !== "0") return id;
       }
