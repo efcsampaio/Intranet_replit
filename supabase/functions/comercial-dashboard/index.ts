@@ -528,7 +528,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   // - id_vendedor_ativ = 1 (Vendedor padrão) representa vendas orgânicas/balcão
   //   e NÃO conta como PAP.
   // - Apenas a equipe PAP cadastrada abaixo aparece no ranking.
-  const PAP_NOMES = ["ordilei", "douglas", "shirley", "jenifer", "jeniffer", "jennifer", "kelly", "jean", "mauricio"];
+  const PAP_NOMES = ["ordilei", "douglas", "shirle", "shirley", "jenifer", "jeniffer", "jennifer", "kelly", "jean", "mauricio"];
   const isPapName = (nome: string) => {
     const n = normalizeName(nome);
     if (!n) return false;
