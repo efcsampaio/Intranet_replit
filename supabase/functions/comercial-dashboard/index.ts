@@ -338,16 +338,14 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     return "";
   };
 
-  let vendasDoDiaCount = 0;
-  let vendasPeriodoNovoCount = 0;
-  for (const a of atendimentos) {
-    if (!matchInstalacao(a)) continue;
-    if (!isStatusValido(a)) continue;
+  const vendasPeriodoNovoLista = atendimentos.filter((a) => {
+    if (!matchInstalacao(a)) return false;
+    if (!isStatusValido(a)) return false;
     const d = getDataAbertura(a);
-    if (!d) continue;
-    if (d === hojeStr) vendasDoDiaCount += 1;
-    if (d >= startDate && d <= endDate) vendasPeriodoNovoCount += 1;
-  }
+    return Boolean(d && d >= startDate && d <= endDate);
+  });
+  const vendasDoDiaCount = vendasPeriodoNovoLista.filter((a) => getDataAbertura(a) === hojeStr).length;
+  const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
 
   const mapaPeriodo = new Map<string, Record<string, unknown>>();
   for (const c of preContratos) {
@@ -470,15 +468,16 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`,
   );
 
-  // Backoffice: TODA venda do período passa pelo backoffice. Agrupamos por
-  // id_responsavel (quem finalizou). Vendas sem responsável definido vão para
-  // um bucket "Sem responsável" para que a soma sempre bata com o total de
-  // vendas do período.
+  // Backoffice: precisa acompanhar exatamente o card "Vendas no período".
+  // Por isso usa a mesma base de atendimentos de instalação do card e agrupa
+  // pelo usuário que finalizou o atendimento. IDs fora do time entram em
+  // "Sem responsável definido".
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
-    for (const c of vendasRankingPeriodo) {
-      const idRaw = c.id_responsavel ? String(c.id_responsavel) : "";
-      const id = idRaw && idRaw !== "0" ? idRaw : "__sem__";
+    for (const a of vendasPeriodoNovoLista) {
+      const idRaw = getAtendimentoBackofficeId(a);
+      const nome = idRaw ? getNomeBackoffice(idRaw) : "";
+      const id = idRaw && isBackofficeName(nome) ? idRaw : "__sem__";
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())

@@ -755,14 +755,16 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const vendasRankingPeriodo = Array.from(rankingMap.values());
 
-    // Backoffice: TODA venda do período passa pelo backoffice. Agrupamos por
-    // id_responsavel sem filtrar por nome — vendas sem responsável vão para
-    // bucket "Sem responsável" para que a soma bata com vendas do período.
+    // Backoffice: o ranking precisa acompanhar exatamente o card "Vendas no
+    // período". Por isso ele usa a mesma base de atendimentos de instalação do
+    // card, agrupando pelo usuário que finalizou o atendimento. IDs fora do
+    // time de backoffice são consolidados em "Sem responsável definido".
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
-      for (const c of vendasRankingPeriodo) {
-        const idRaw = c.id_responsavel ? String(c.id_responsavel) : "";
-        const id = idRaw && idRaw !== "0" ? idRaw : "__sem__";
+      for (const a of vendasPeriodoNovoLista) {
+        const idRaw = getAtendimentoBackofficeId(a);
+        const nome = idRaw ? getNomeBackoffice(idRaw) : "";
+        const id = idRaw && isBackofficeName(nome) ? idRaw : "__sem__";
         mapa.set(id, (mapa.get(id) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
