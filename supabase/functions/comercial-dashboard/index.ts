@@ -333,6 +333,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const getAtendimentoBackofficeId = (a: Record<string, unknown>) => {
     // Campo "Colaborador responsável" do ticket de instalação (backoffice que finaliza com o cliente)
     for (const raw of [
+      a.id_responsavel_tecnico,
       a.id_funcionario_responsavel,
       a.id_funcionario,
       a.id_usuarios,
@@ -462,6 +463,13 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     vendedorMap.get(id) ??
     `#${id}`,
   );
+  const BACKOFFICE_NOMES = ["adila", "jeniffer", "jennifer", "analia", "laressa"];
+  const normalizeName = (s: string) =>
+    s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const isBackofficeName = (nome: string) => {
+    const n = normalizeName(nome);
+    return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeName(bn)));
+  };
   const getNomeBackoffice = (id: string) => String(
     vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`,
   );
@@ -495,7 +503,11 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     for (const a of vendasPeriodoNovoLista) {
       const idRaw = getAtendimentoBackofficeId(a);
       const nome = getNomeBackofficeAtendimento(a);
-      const id = nome || (idRaw ? `id:${idRaw}` : "__sem__");
+      const id = nome && isBackofficeName(nome)
+        ? nome
+        : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
+          ? getNomeBackoffice(idRaw)
+          : "__sem__";
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())

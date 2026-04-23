@@ -460,6 +460,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const rec = a as Record<string, unknown>;
       // Campo "Colaborador responsável" do ticket de instalação (backoffice)
       for (const raw of [
+        rec.id_responsavel_tecnico,
         rec.id_funcionario_responsavel,
         rec.id_funcionario,
         rec.id_usuarios,
@@ -726,6 +727,14 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     };
 
+    const BACKOFFICE_NOMES = ["adila", "jeniffer", "jennifer", "analia", "laressa"];
+    const normalizeNome = (s: string) =>
+      s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const isBackofficeName = (nome: string) => {
+      const n = normalizeNome(nome);
+      return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
+    };
+
     const getNomePap = (id: string) =>
       String(
         vendedorIxcMap.get(id)?.nome ??
@@ -784,7 +793,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       for (const a of vendasPeriodoNovoLista) {
         const idRaw = getAtendimentoBackofficeId(a);
         const nome = getNomeBackofficeAtendimento(a);
-        const id = nome || (idRaw ? `id:${idRaw}` : "__sem__");
+        const id = nome && isBackofficeName(nome)
+          ? nome
+          : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
+            ? getNomeBackoffice(idRaw)
+            : "__sem__";
         mapa.set(id, (mapa.get(id) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
