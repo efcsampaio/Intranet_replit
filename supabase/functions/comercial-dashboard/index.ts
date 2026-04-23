@@ -395,18 +395,18 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   // Ranking inclui pré-contratos (status P) cadastrados no período
   // + contratos ATIVADOS (status A) no período — mesma lógica do card "Vendas no período"
   // Deduplicado por chave de contrato para não contar duas vezes o mesmo registro.
+  // Mesma lógica do card "Vendas no período": usa data_base/data do pré-contrato
+  // (não data_cadastro_sistema) para alinhar a contagem do ranking com o card.
   const rankingMap = new Map<string, Record<string, unknown>>();
   for (const c of preContratos) {
     if (c.status !== "P") continue;
-    const d = String(c.data_cadastro_sistema ?? "").substring(0, 10);
-    if (!d || d < rankingStartDate || d > rankingEndDate) continue;
+    if (!isDateWithin(getDataBaseContrato(c), rankingStartDate, rankingEndDate)) continue;
     const k = getChaveContrato(c) || `pre-${c.id}`;
     rankingMap.set(k, c);
   }
   for (const c of contratos) {
     if (c.status !== "A") continue;
-    const d = getDataAtivacaoContrato(c);
-    if (!d || d < rankingStartDate || d > rankingEndDate) continue;
+    if (!isDateWithin(getDataAtivacaoContrato(c), rankingStartDate, rankingEndDate)) continue;
     const k = getChaveContrato(c) || `at-${c.id}`;
     if (!rankingMap.has(k)) rankingMap.set(k, c);
   }
