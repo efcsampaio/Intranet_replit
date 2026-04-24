@@ -147,11 +147,18 @@ const RecebimentosFiliaisModal = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
               <span className="text-sm text-slate-400">Total atual</span>
-              <span className="text-base font-semibold text-cyan-400">{fmt(totalAtual)}</span>
+              <span className="text-base font-semibold" style={{ color: COLOR_ATUAL }}>{fmt(totalAtual)}</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
               <span className="text-sm text-slate-400">Total projetado</span>
-              <span className="text-base font-semibold text-violet-400">{fmt(totalProj)}</span>
+              <span className="text-base font-semibold" style={{ color: COLOR_PROJ }}>
+                {fmt(totalProj)}
+                {totalProj > 0 && (
+                  <span className="ml-2 text-xs text-slate-400">
+                    ({((totalAtual / totalProj) * 100).toFixed(1)}%)
+                  </span>
+                )}
+              </span>
             </div>
           </div>
         </div>
