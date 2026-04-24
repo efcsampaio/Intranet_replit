@@ -88,7 +88,7 @@ const RecebimentosFiliaisModal = ({
                   </span>
                 </div>
                 {d.projetado > 0 && (
-                  <div className="text-sm font-semibold text-cyan-200 mt-1.5">
+                  <div className="text-sm font-semibold text-white mt-1.5">
                     {d.pct.toFixed(1)}% da projeção
                   </div>
                 )}
