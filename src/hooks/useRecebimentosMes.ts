@@ -48,10 +48,6 @@ function readCache(key: string): RecebimentosMesData | undefined {
     return undefined;
   }
 }
-  } catch {
-    return undefined;
-  }
-}
 
 function writeCache(key: string, data: RecebimentosMesData) {
   try {
