@@ -253,6 +253,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         open={filiaisOpen}
         onOpenChange={setFiliaisOpen}
         porFilial={porFilial}
+        porTipoRecebimento={porTipoRecebimento}
         projecaoPorFilial={projecaoPorFilial}
         loading={loadingRecebimentos}
       />
