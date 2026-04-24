@@ -252,25 +252,58 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         open={filiaisOpen}
         onOpenChange={setFiliaisOpen}
         porFilial={porFilial}
+        projecaoPorFilial={projecaoPorFilial}
         loading={loadingRecebimentos}
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Editar projeção de faturamento</DialogTitle>
+            <DialogTitle>
+              Editar projeção de faturamento — {String(month).padStart(2, "0")}/{year}
+            </DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <Label htmlFor="projecao">Projeção (R$) — {String(month).padStart(2, "0")}/{year}</Label>
-            <Input
-              id="projecao"
-              type="number"
-              step="0.01"
-              min="0"
-              value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
-              placeholder="Ex: 2000000"
-            />
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="proj-itminds">ITMinds (Filial 1)</Label>
+              <Input
+                id="proj-itminds"
+                type="number"
+                step="0.01"
+                min="0"
+                value={val1}
+                onChange={(e) => setVal1(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="proj-five">FIVE (Filial 9)</Label>
+              <Input
+                id="proj-five"
+                type="number"
+                step="0.01"
+                min="0"
+                value={val9}
+                onChange={(e) => setVal9(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="proj-argo">Argo (Filial 10)</Label>
+              <Input
+                id="proj-argo"
+                type="number"
+                step="0.01"
+                min="0"
+                value={val10}
+                onChange={(e) => setVal10(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <span className="text-sm text-slate-400">Projeção total</span>
+              <span className="text-base font-semibold text-emerald-400">{fmt(somaPreview)}</span>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
