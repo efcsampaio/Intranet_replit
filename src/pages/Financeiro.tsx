@@ -2,13 +2,18 @@ import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { DollarSign } from "lucide-react";
+import { DollarSign, RefreshCw } from "lucide-react";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import KpisFinanceiroCards from "@/components/Financeiro/KpisFinanceiroCards";
 import { sectionTitleClass } from "@/lib/theme";
+import { Button } from "@/components/ui/button";
+import { useQueryClient, useIsFetching } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 const Financeiro = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const isFetching = useIsFetching() > 0;
 
   const today = new Date();
   const startDate = format(startOfMonth(today), "yyyy-MM-dd");
@@ -18,6 +23,24 @@ const Financeiro = () => {
     startDate,
     endDate,
   });
+
+  const handleRefresh = async () => {
+    try {
+      // limpa cache local de recebimentos para forçar busca fresca
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith("recebimentos-mes-cache:v1:"))
+        .forEach((k) => localStorage.removeItem(k));
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["financeiro-recebimentos"] }),
+        queryClient.invalidateQueries({ queryKey: ["financeiro-cancelamentos"] }),
+        queryClient.invalidateQueries({ queryKey: ["projecao-faturamento"] }),
+      ]);
+      toast.success("Informações atualizadas");
+    } catch {
+      toast.error("Erro ao atualizar");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#02060f] text-slate-100">
