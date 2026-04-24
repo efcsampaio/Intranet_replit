@@ -62,7 +62,7 @@ const RecebimentosFiliaisModal = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl bg-[#020617] border-white/10">
         <DialogHeader>
           <DialogTitle>Recebimentos por filial — projetado vs atual</DialogTitle>
         </DialogHeader>
