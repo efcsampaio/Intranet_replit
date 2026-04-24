@@ -36,6 +36,17 @@ const STATUS_COD_VALIDOS = new Set([
   "n", "p", "ep", "s",
   "f", "c", "t", "en", "as", "ag", "rag", "ex", "an",
 ]);
+const OS_AGENDAMENTO_STATUS_VALIDOS = new Set([
+  "aberta",
+  "deslocamento",
+  "analise",
+  "execucao",
+  "encaminhada",
+  "assumida",
+  "aguardando agendamento",
+  "agendada",
+]);
+const OS_ASSUNTO_AGENDAMENTO = "ativacao de servico";
 
 const normalizarTexto = (s: unknown) =>
   String(s ?? "")
@@ -205,6 +216,44 @@ async function fetchAtendimentosPeriodoComFiltro(
   return todos;
 }
 
+async function fetchOrdensServicoAgendamentoHoje(
+  apiToken: string,
+  hojeStr: string,
+): Promise<Array<Record<string, unknown>>> {
+  const rp = 5000;
+  const todos: Array<Record<string, unknown>> = [];
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
+  const inicioDia = `${hojeStr} 00:00:00`;
+  const fimDia = `${hojeStr} 23:59:59`;
+
+  while (todos.length < total && pagina <= 10) {
+    const data = await ixcListar(apiToken, "/su_oss_chamado", {
+      qtype: "data_inicio",
+      query: "",
+      session: "1",
+      sortname: "data_inicio",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: gridParam([
+        { TB: "su_oss_chamado.data_inicio", OP: ">=", P: inicioDia },
+        { TB: "su_oss_chamado.data_inicio", OP: "<=", P: fimDia },
+      ]),
+    });
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      total = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
+    if (registros.length === 0) break;
+    todos.push(...registros);
+    if (registros.length < rp) break;
+    pagina += 1;
+  }
+  return todos;
+}
+
 async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
 
@@ -300,6 +349,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const ordensAgendamentoHoje = await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []);
 
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
@@ -311,6 +361,11 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const instalacoesDoDiaCount = contratos.filter(
     (c) => getDataAtivacaoContrato(c) === hojeStr,
   ).length;
+  const agendamentosDoDiaCount = ordensAgendamentoHoje.filter((os) => {
+    const assunto = normalizarTexto(os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
+    const status = normalizarTexto(os.status ?? os.status_os ?? os.status_label ?? os.descricao_status ?? "");
+    return assunto === OS_ASSUNTO_AGENDAMENTO && OS_AGENDAMENTO_STATUS_VALIDOS.has(status);
+  }).length;
 
   const matchInstalacao = (a: Record<string, unknown>) => {
     const idAssunto = String(a.id_assunto ?? "").trim();
@@ -580,6 +635,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     vendasNoPeriodoCount,
     vendasDoDiaCount,
     instalacoesDoDiaCount,
+    agendamentosDoDiaCount,
     vendasPeriodoNovoCount,
     instaladasAguardandoCount,
     totalVendasMesAtual,

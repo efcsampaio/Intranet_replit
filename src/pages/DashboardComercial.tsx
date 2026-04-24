@@ -626,8 +626,17 @@ const DashboardComercial = () => {
                         <CheckCircle className="h-4 w-4 text-teal-400" />
                       </div>
                     </div>
-                    <p className="text-3xl font-semibold leading-tight">{data?.instalacoesDoDiaCount ?? 0}</p>
-                    <p className="text-xs text-slate-400 mt-1">Contratos ativados hoje</p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="border-r border-white/10 pr-4">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Agendamentos</p>
+                        <p className="text-3xl font-semibold leading-tight">{data?.agendamentosDoDiaCount ?? 0}</p>
+                      </div>
+                      <div className="pl-1 text-right">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Instaladas</p>
+                        <p className="text-3xl font-semibold leading-tight">{data?.instalacoesDoDiaCount ?? 0}</p>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">OS agendadas e contratos ativados hoje</p>
                   </div>
                 </>
               )}
