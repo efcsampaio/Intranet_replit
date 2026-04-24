@@ -180,7 +180,7 @@ async function agregarRecebimentos(
   const clientesSet = new Set<string>();
   const filiais = new Map<string, { clientes: Set<string>; titulos: number; total: number }>();
   const tipos = new Map<string, { nome: string; titulos: number; total: number }>();
-  const contas = new Map<string, { banco: string; agencia: string; conta: string; titular: string; titulos: number; total: number }>();
+  const contas = new Map<string, { banco: string; empresa: string; agencia: string; conta: string; titular: string; titulos: number; total: number }>();
 
   while (acumulados < totalGeral && pagina <= 30) {
     const data = await ixcListar(apiToken, "/fn_areceber", {
@@ -263,6 +263,7 @@ async function agregarRecebimentos(
         if (!c) {
           c = {
             banco: primeiroTexto(r, ["banco", "nome_banco", "banco_nome"]),
+            empresa: primeiroTexto(r, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial"]),
             agencia: primeiroTexto(r, ["agencia", "agencia_conta", "numero_agencia"]),
             conta: primeiroTexto(r, ["conta", "numero_conta", "conta_corrente"]),
             titular: primeiroTexto(r, ["titular", "nome_titular", "titular_conta", "beneficiario"]),
@@ -297,16 +298,18 @@ async function agregarRecebimentos(
     .map(([carteiraId, v]) => {
       const detalhe = detalhesCarteiras.get(carteiraId);
       const banco = primeiroTexto(detalhe, ["banco", "nome_banco", "descricao_banco", "id_banco", "banco_nome"]) || v.banco;
+      const empresa = primeiroTexto(detalhe, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial", "titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.empresa || v.titular;
       const agencia = primeiroTexto(detalhe, ["agencia", "agencia_conta", "numero_agencia"]) || v.agencia;
       const conta = primeiroTexto(detalhe, ["conta", "numero_conta", "conta_corrente", "n_conta"]) || v.conta;
       const titular = primeiroTexto(detalhe, ["titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.titular;
       return {
         carteiraId,
         banco,
+        empresa,
         agencia,
         conta,
         titular,
-        nome: montarNomeConta(carteiraId, banco, agencia, conta, titular),
+        nome: montarNomeConta(carteiraId, banco, empresa, agencia, conta, titular),
         titulos: v.titulos,
         total: v.total,
       };
