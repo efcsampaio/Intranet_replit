@@ -13,13 +13,14 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import type { FilialAgg, TipoRecebAgg } from "@/hooks/useRecebimentosMes";
+import type { ContaBancariaAgg, FilialAgg, TipoRecebAgg } from "@/hooks/useRecebimentosMes";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   porFilial: FilialAgg[];
   porTipoRecebimento?: TipoRecebAgg[];
+  porContaBancaria?: ContaBancariaAgg[];
   projecaoPorFilial?: Record<string, number>;
   loading?: boolean;
 }
@@ -58,6 +59,7 @@ const RecebimentosFiliaisModal = ({
   onOpenChange,
   porFilial,
   porTipoRecebimento = [],
+  porContaBancaria = [],
   projecaoPorFilial = {},
   loading,
 }: Props) => {
@@ -83,6 +85,12 @@ const RecebimentosFiliaisModal = ({
   const tiposData = porTipoRecebimento.map((t) => ({
     ...t,
     pct: totalPorTipo > 0 ? (t.total / totalPorTipo) * 100 : 0,
+  }));
+
+  const totalPorConta = porContaBancaria.reduce((acc, c) => acc + c.total, 0);
+  const contasData = porContaBancaria.map((c) => ({
+    ...c,
+    pct: totalPorConta > 0 ? (c.total / totalPorConta) * 100 : 0,
   }));
 
   return (
