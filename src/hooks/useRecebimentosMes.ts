@@ -29,7 +29,7 @@ interface Params {
   enabled?: boolean;
 }
 
-const STORAGE_PREFIX = "recebimentos-mes-cache:v1:";
+const STORAGE_PREFIX = "recebimentos-mes-cache:v2:";
 
 function readCache(key: string): RecebimentosMesData | undefined {
   try {
@@ -42,7 +42,12 @@ function readCache(key: string): RecebimentosMesData | undefined {
       titulosRecebidos: Number(parsed.titulosRecebidos ?? 0),
       totalRecebido: Number(parsed.totalRecebido ?? 0),
       porFilial: Array.isArray(parsed.porFilial) ? parsed.porFilial : [],
+      porTipoRecebimento: Array.isArray(parsed.porTipoRecebimento) ? parsed.porTipoRecebimento : [],
     };
+  } catch {
+    return undefined;
+  }
+}
   } catch {
     return undefined;
   }
