@@ -119,7 +119,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
               <span className={cardLabelClass}>Projeção de faturamento</span>
               {canEdit && (
                 <button
-                  onClick={() => setModalOpen(true)}
+                  onClick={(e) => { e.stopPropagation(); setModalOpen(true); }}
                   className="text-slate-400 hover:text-cyan-400 transition-colors"
                   title="Editar projeção"
                 >
