@@ -137,7 +137,7 @@ const RecebimentosFiliaisModal = ({
                       dataKey="pct"
                       position="top"
                       formatter={(v: number) => (v > 0 ? `${v.toFixed(1)}%` : "")}
-                      style={{ fill: "hsl(var(--k2-emerald))", fontSize: 11, fontWeight: 600 }}
+                      style={{ fill: "#93c5fd", fontSize: 11, fontWeight: 600 }}
                     />
                   </Bar>
                 </BarChart>
