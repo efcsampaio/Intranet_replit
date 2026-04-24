@@ -49,14 +49,26 @@ const Financeiro = () => {
 
       <main className="md:pl-16 pt-14">
         <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
-              <DollarSign className="h-5 w-5 text-cyan-400" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
+                <DollarSign className="h-5 w-5 text-cyan-400" />
+              </div>
+              <div>
+                <h1 className="text-xl font-semibold text-white">Financeiro</h1>
+                <p className="text-sm text-slate-400">Indicadores financeiros do mês</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-xl font-semibold text-white">Financeiro</h1>
-              <p className="text-sm text-slate-400">Indicadores financeiros do mês</p>
-            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isFetching}
+              className="border-cyan-500/30 bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200"
+            >
+              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
+              {isFetching ? "Atualizando…" : "Atualizar"}
+            </Button>
           </div>
 
           <section className="space-y-3">
