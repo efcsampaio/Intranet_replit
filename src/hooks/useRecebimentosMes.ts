@@ -1,10 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+export interface FilialAgg {
+  id: string;
+  clientes: number;
+  titulos: number;
+  total: number;
+}
+
 export interface RecebimentosMesData {
   clientes: number;
   titulosRecebidos: number;
   totalRecebido: number;
+  porFilial: FilialAgg[];
 }
 
 interface Params {
