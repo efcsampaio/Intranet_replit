@@ -208,12 +208,8 @@ const DashboardComercial = () => {
                     return;
                   }
                   try {
-                    // endDate do PDF: usa D-1 (ontem), pois o dia atual ainda não fechou
-                    const pdfEndDate = (() => {
-                      const d = new Date();
-                      d.setDate(d.getDate() - 1);
-                      return format(d, "yyyy-MM-dd");
-                    })();
+                    // endDate do PDF: usa a data atual (hoje)
+                    const pdfEndDate = format(new Date(), "yyyy-MM-dd");
                     const periodoLegivel = (() => {
                       const fmt = (iso: string) => {
                         const [y, m, d] = iso.substring(0, 10).split("-");
