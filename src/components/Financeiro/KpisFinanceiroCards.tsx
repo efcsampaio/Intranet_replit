@@ -80,28 +80,50 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [inputVal, setInputVal] = useState("");
+  const [val1, setVal1] = useState("");
+  const [val9, setVal9] = useState("");
+  const [val10, setVal10] = useState("");
 
   useEffect(() => {
     if (modalOpen) {
-      setInputVal(projecao > 0 ? String(projecao) : "");
+      setVal1(projF1 > 0 ? String(projF1) : "");
+      setVal9(projF9 > 0 ? String(projF9) : "");
+      setVal10(projF10 > 0 ? String(projF10) : "");
     }
-  }, [modalOpen, projecao]);
+  }, [modalOpen, projF1, projF9, projF10]);
+
+  const parseNum = (s: string) => {
+    const n = parseFloat(s.replace(",", "."));
+    return Number.isFinite(n) && n >= 0 ? n : NaN;
+  };
 
   const handleSave = async () => {
-    const value = parseFloat(inputVal.replace(",", "."));
-    if (!Number.isFinite(value) || value < 0) {
-      toast.error("Informe um valor válido");
+    const v1 = parseNum(val1 || "0");
+    const v9 = parseNum(val9 || "0");
+    const v10 = parseNum(val10 || "0");
+    if ([v1, v9, v10].some((v) => Number.isNaN(v))) {
+      toast.error("Informe valores válidos");
       return;
     }
     try {
-      await upsertProjecao.mutateAsync({ year, month, projecao_faturamento: value });
+      await upsertProjecao.mutateAsync({
+        year,
+        month,
+        projecao_faturamento: v1 + v9 + v10,
+        projecao_filial_1: v1,
+        projecao_filial_9: v9,
+        projecao_filial_10: v10,
+      });
       toast.success("Projeção atualizada");
       setModalOpen(false);
     } catch (e: any) {
       toast.error(e?.message ?? "Erro ao salvar");
     }
   };
+
+  const somaPreview = [val1, val9, val10]
+    .map((s) => parseNum(s || "0"))
+    .reduce((a, b) => a + (Number.isNaN(b) ? 0 : b), 0);
 
   return (
     <>
