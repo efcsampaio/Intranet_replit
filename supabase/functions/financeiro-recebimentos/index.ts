@@ -135,7 +135,7 @@ async function agregarRecebimentos(
       const cli = String((r as any).id_cliente ?? "").trim();
       if (cli) clientesSet.add(cli);
 
-      const filialId = String((r as any).filial ?? (r as any).id_filial ?? "").trim() || "0";
+      const filialId = String((r as any).filial_id ?? (r as any).id_filial ?? (r as any).filial ?? "").trim() || "0";
       let f = filiais.get(filialId);
       if (!f) {
         f = { clientes: new Set<string>(), titulos: 0, total: 0 };
