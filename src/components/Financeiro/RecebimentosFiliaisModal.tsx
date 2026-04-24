@@ -120,11 +120,25 @@ const RecebimentosFiliaisModal = ({
                       borderRadius: 8,
                       color: "#e2e8f0",
                     }}
-                    formatter={(value: number) => fmt(value)}
+                    formatter={(value: number, name: string, item: any) => {
+                      const proj = item?.payload?.projetado ?? 0;
+                      if (name === "Atual" && proj > 0) {
+                        const pct = (value / proj) * 100;
+                        return [`${fmt(value)} (${pct.toFixed(1)}%)`, name];
+                      }
+                      return [fmt(value), name];
+                    }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, color: "#94a3b8" }} />
                   <Bar dataKey="projetado" name="Projetado" fill={COLOR_PROJ} radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="atual" name="Atual" fill={COLOR_ATUAL} radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="atual" name="Atual" fill={COLOR_ATUAL} radius={[6, 6, 0, 0]}>
+                    <LabelList
+                      dataKey="pct"
+                      position="top"
+                      formatter={(v: number) => (v > 0 ? `${v.toFixed(1)}%` : "")}
+                      style={{ fill: "hsl(var(--k2-emerald))", fontSize: 11, fontWeight: 600 }}
+                    />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}
