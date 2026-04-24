@@ -81,6 +81,7 @@ export function useRecebimentosMes({ startDate, endDate, enabled = true }: Param
         titulosRecebidos: Number(data?.titulosRecebidos ?? 0),
         totalRecebido: Number(data?.totalRecebido ?? 0),
         porFilial: Array.isArray(data?.porFilial) ? data.porFilial : [],
+        porTipoRecebimento: Array.isArray(data?.porTipoRecebimento) ? data.porTipoRecebimento : [],
       };
       writeCache(cacheKey, payload);
       return payload;
