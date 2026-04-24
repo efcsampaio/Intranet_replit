@@ -333,7 +333,7 @@ async function agregarRecebimentos(
     apiToken,
     Array.from(detalhesCarteiras.values()).map((detalhe) => primeiroTexto(detalhe, ["id_conta", "conta_id"])),
   );
-  const porContaBancaria: ContaBancariaAgg[] = Array.from(contas.entries())
+  const contasPorCarteira: ContaBancariaAgg[] = Array.from(contas.entries())
     .map(([carteiraId, v]) => {
       const detalhe = detalhesCarteiras.get(carteiraId);
       const contaId = primeiroTexto(detalhe, ["id_conta", "conta_id"]);
@@ -356,7 +356,27 @@ async function agregarRecebimentos(
         titulos: v.titulos,
         total: v.total,
       };
-    })
+    });
+
+  const contasAgrupadas = new Map<string, ContaBancariaAgg & { carteiras: string[] }>();
+  for (const conta of contasPorCarteira) {
+    const chave = [conta.banco, conta.empresa || conta.titular, conta.agencia, conta.conta]
+      .map((p) => String(p ?? "").trim().toUpperCase())
+      .join("|");
+    const atual = contasAgrupadas.get(chave);
+    if (atual) {
+      atual.titulos += conta.titulos;
+      atual.total += conta.total;
+      atual.carteiras.push(conta.carteiraId);
+      atual.carteiraId = atual.carteiras.join(", ");
+      atual.nome = montarNomeConta(atual.carteiraId, atual.banco, atual.empresa, atual.agencia, atual.conta, atual.titular);
+    } else {
+      contasAgrupadas.set(chave, { ...conta, carteiras: [conta.carteiraId] });
+    }
+  }
+
+  const porContaBancaria: ContaBancariaAgg[] = Array.from(contasAgrupadas.values())
+    .map(({ carteiras: _carteiras, ...conta }) => conta)
     .sort((a, b) => b.total - a.total);
 
   console.log(`[diag] campo=${dateField} resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido} filiais=${porFilial.length} tipos=${porTipoRecebimento.length} contas=${porContaBancaria.length}`);
