@@ -1,10 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+export interface FilialAgg {
+  id: string;
+  clientes: number;
+  titulos: number;
+  total: number;
+}
+
 export interface RecebimentosMesData {
   clientes: number;
   titulosRecebidos: number;
   totalRecebido: number;
+  porFilial: FilialAgg[];
 }
 
 interface Params {
@@ -27,6 +35,7 @@ export function useRecebimentosMes({ startDate, endDate, enabled = true }: Param
         clientes: Number(data?.clientes ?? 0),
         titulosRecebidos: Number(data?.titulosRecebidos ?? 0),
         totalRecebido: Number(data?.totalRecebido ?? 0),
+        porFilial: Array.isArray(data?.porFilial) ? data.porFilial : [],
       };
     },
   });

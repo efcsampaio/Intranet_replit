@@ -10,9 +10,16 @@ const corsHeaders = {
 const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const CACHE_TTL_MS = 2 * 60 * 1000;
 
+interface FilialAgg { id: string; clientes: number; titulos: number; total: number; }
+interface Payload {
+  clientes: number;
+  titulosRecebidos: number;
+  totalRecebido: number;
+  porFilial?: FilialAgg[];
+}
 interface CacheEntry {
   expiresAt: number;
-  payload: { clientes: number; titulosRecebidos: number; totalRecebido: number };
+  payload: Payload;
 }
 const cache = new Map<string, CacheEntry>();
 
@@ -97,6 +104,7 @@ async function agregarRecebimentos(
   let titulosRecebidos = 0;
   let totalRecebido = 0;
   const clientesSet = new Set<string>();
+  const filiais = new Map<string, { clientes: Set<string>; titulos: number; total: number }>();
 
   while (acumulados < totalGeral && pagina <= 30) {
     const data = await ixcListar(apiToken, "/fn_areceber", {
@@ -114,7 +122,6 @@ async function agregarRecebimentos(
     if (pagina === 1) {
       const t = parseInt(String(data?.total ?? registros.length), 10);
       totalGeral = Number.isFinite(t) && t > 0 ? t : registros.length;
-      // DIAG: loga o primeiro registro inteiro para inspeção dos campos
       if (registros[0]) {
         console.log("[diag] amostra registro 0:", JSON.stringify(registros[0]));
       }
@@ -123,11 +130,20 @@ async function agregarRecebimentos(
 
     for (const r of registros) {
       titulosRecebidos += 1;
-      // No relatório de recebimentos o total acompanha o valor do pagamento liquidado.
       const valor = num((r as any).pagamento_valor) || num((r as any).valor_recebido) || num((r as any).valor);
       totalRecebido += valor;
       const cli = String((r as any).id_cliente ?? "").trim();
       if (cli) clientesSet.add(cli);
+
+      const filialId = String((r as any).filial ?? (r as any).id_filial ?? "").trim() || "0";
+      let f = filiais.get(filialId);
+      if (!f) {
+        f = { clientes: new Set<string>(), titulos: 0, total: 0 };
+        filiais.set(filialId, f);
+      }
+      f.titulos += 1;
+      f.total += valor;
+      if (cli) f.clientes.add(cli);
     }
 
     acumulados += registros.length;
@@ -135,11 +151,19 @@ async function agregarRecebimentos(
     pagina += 1;
   }
 
-  console.log(`[diag] campo=${dateField} resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido}`);
+  const porFilial: FilialAgg[] = Array.from(filiais.entries()).map(([id, v]) => ({
+    id,
+    clientes: v.clientes.size,
+    titulos: v.titulos,
+    total: v.total,
+  }));
+
+  console.log(`[diag] campo=${dateField} resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido} filiais=${porFilial.length}`);
   return {
     clientes: clientesSet.size,
     titulosRecebidos,
     totalRecebido,
+    porFilial,
   };
 }
 
@@ -169,7 +193,7 @@ Deno.serve(async (req) => {
     const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v6|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v7|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
