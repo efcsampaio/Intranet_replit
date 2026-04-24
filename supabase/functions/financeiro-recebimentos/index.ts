@@ -1,5 +1,5 @@
 // Edge function: agrega recebimentos do IXC no período (relatório de recebimentos).
-// Filtra fn_areceber por baixa_data entre startDate e endDate, status = 'R' (recebido).
+// Filtra fn_areceber por pagamento_data entre startDate e endDate, status = 'R' (recebido).
 // Retorna: { clientes, titulosRecebidos, totalRecebido }
 
 const corsHeaders = {
@@ -77,11 +77,11 @@ async function agregarRecebimentos(
   startDate: string,
   endDate: string,
 ) {
-  // baixa_data é timestamp; usar > startDate-1 e < endDate+1 ampliado para incluir limites.
-  // Como o IXC não aceita >= em campo timestamp, usamos um range "fechado" via startDate 00:00 e endDate 23:59.
+  // O relatório de recebimentos do IXC considera a data de recebimento/pagamento.
+  // Como a API não aceita >=/<= em campos datetime, usamos um range fechado por hora.
   const grid = JSON.stringify([
-    { TB: "fn_areceber.baixa_data", OP: ">", P: `${startDate} 00:00:00` },
-    { TB: "fn_areceber.baixa_data", OP: "<", P: `${endDate} 23:59:59` },
+    { TB: "fn_areceber.pagamento_data", OP: ">", P: `${startDate} 00:00:00` },
+    { TB: "fn_areceber.pagamento_data", OP: "<", P: `${endDate} 23:59:59` },
     { TB: "fn_areceber.status", OP: "=", P: "R" },
   ]);
 
@@ -99,7 +99,7 @@ async function agregarRecebimentos(
       qtype: "fn_areceber.id",
       query: "",
       session: "1",
-      sortname: "fn_areceber.baixa_data",
+      sortname: "fn_areceber.pagamento_data",
       sortorder: "desc",
       rp: String(rp),
       page: String(pagina),
@@ -119,8 +119,8 @@ async function agregarRecebimentos(
 
     for (const r of registros) {
       titulosRecebidos += 1;
-      // valor_recebido é o valor efetivamente recebido (com juros/multas).
-      const valor = num((r as any).valor_recebido) || num((r as any).pagamento_valor) || num((r as any).valor);
+      // No relatório de recebimentos o total acompanha o valor do pagamento liquidado.
+      const valor = num((r as any).pagamento_valor) || num((r as any).valor_recebido) || num((r as any).valor);
       totalRecebido += valor;
       const cli = String((r as any).id_cliente ?? "").trim();
       if (cli) clientesSet.add(cli);
@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
     }
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v2|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v3|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
