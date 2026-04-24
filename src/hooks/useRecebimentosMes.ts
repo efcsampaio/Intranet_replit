@@ -18,6 +18,7 @@ export interface TipoRecebAgg {
 export interface ContaBancariaAgg {
   carteiraId: string;
   banco: string;
+  empresa: string;
   agencia: string;
   conta: string;
   titular: string;
