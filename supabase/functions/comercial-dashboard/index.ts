@@ -635,6 +635,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     vendasNoPeriodoCount,
     vendasDoDiaCount,
     instalacoesDoDiaCount,
+    agendamentosDoDiaCount,
     vendasPeriodoNovoCount,
     instaladasAguardandoCount,
     totalVendasMesAtual,
