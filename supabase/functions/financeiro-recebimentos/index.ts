@@ -103,6 +103,7 @@ const TIPO_RECEB_MAP: Record<string, string> = {
 const normalizarTipoReceb = (raw: unknown): { tipo: string; nome: string } => {
   const s = String(raw ?? "").trim();
   if (!s) return { tipo: "?", nome: "Não informado" };
+  if (s.toLowerCase() === "gateway") return { tipo: "BOL", nome: "Boletos" };
   // se já vier o nome completo
   if (s.length > 2) {
     return { tipo: s.toUpperCase().slice(0, 3), nome: s };
