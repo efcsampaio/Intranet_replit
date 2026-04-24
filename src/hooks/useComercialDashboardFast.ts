@@ -17,6 +17,7 @@ interface AggregatedPayload {
   vendasNoPeriodoCount: number;
   vendasDoDiaCount: number;
   instalacoesDoDiaCount: number;
+  agendamentosDoDiaCount: number;
   vendasPeriodoNovoCount: number;
   instaladasAguardandoCount: number;
   totalVendasMesAtual: number;
@@ -85,6 +86,7 @@ export function useComercialDashboardFast(
         vendasNoPeriodoCount: agg.vendasNoPeriodoCount,
         vendasDoDiaCount: agg.vendasDoDiaCount,
         instalacoesDoDiaCount: agg.instalacoesDoDiaCount,
+        agendamentosDoDiaCount: agg.agendamentosDoDiaCount,
         vendasPeriodoNovoCount: agg.vendasPeriodoNovoCount,
         instaladasAguardandoCount: agg.instaladasAguardandoCount,
         totalVendasMesAtual: agg.totalVendasMesAtual,
