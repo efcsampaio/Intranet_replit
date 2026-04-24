@@ -74,7 +74,7 @@ const RecebimentosFiliaisModal = ({
                 key={d.id}
                 className="rounded-lg border border-white/10 bg-white/[0.02] p-3"
               >
-                <div className="text-[11px] uppercase tracking-wide text-slate-400">
+                <div className="text-sm font-bold uppercase tracking-wider text-cyan-300">
                   {d.nome}
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5">
@@ -88,7 +88,7 @@ const RecebimentosFiliaisModal = ({
                   </span>
                 </div>
                 {d.projetado > 0 && (
-                  <div className="text-[11px] text-slate-400 mt-1">
+                  <div className="text-sm font-semibold text-cyan-200 mt-1.5">
                     {d.pct.toFixed(1)}% da projeção
                   </div>
                 )}
