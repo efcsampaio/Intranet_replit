@@ -286,6 +286,80 @@ const RecebimentosFiliaisModal = ({
               </div>
             )}
           </div>
+
+          {/* Recebimentos por conta bancária/carteira */}
+          <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+                Recebimentos por conta bancária
+              </h3>
+              <span className="text-xs text-slate-400">
+                Total: <span className="text-white font-semibold">{fmt(totalPorConta)}</span>
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="flex h-48 items-center justify-center text-sm text-slate-400">
+                Carregando…
+              </div>
+            ) : contasData.length === 0 ? (
+              <div className="flex h-32 items-center justify-center text-sm text-slate-400">
+                Sem dados de contas bancárias no período.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={contasData} layout="vertical" margin={{ top: 8, right: 18, left: 12, bottom: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                      <XAxis
+                        type="number"
+                        stroke="#94a3b8"
+                        fontSize={11}
+                        tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v))}
+                      />
+                      <YAxis type="category" dataKey="carteiraId" stroke="#94a3b8" fontSize={11} width={42} />
+                      <Tooltip
+                        cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                        contentStyle={{
+                          background: "#0b1220",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          borderRadius: 8,
+                          color: "#e2e8f0",
+                        }}
+                        formatter={(value: number, _n, item: any) => {
+                          const p = item?.payload;
+                          return [`${fmt(value)} (${(p?.pct ?? 0).toFixed(1)}%)`, p?.nome ?? "Conta"];
+                        }}
+                        labelFormatter={(label) => `Carteira ${label}`}
+                      />
+                      <Bar dataKey="total" name="Recebido" fill={COLOR_PROJ} radius={[0, 6, 6, 0]}>
+                        <LabelList dataKey="pct" position="right" formatter={(v: number) => `${v.toFixed(1)}%`} style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 600 }} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="flex flex-col gap-1.5 overflow-y-auto max-h-72 pr-1">
+                  {contasData.map((c, i) => (
+                    <div key={c.carteiraId} className="rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: TIPO_COLORS[i % TIPO_COLORS.length] }} />
+                          <span className="text-xs font-semibold text-slate-100 truncate">Carteira {c.carteiraId}</span>
+                        </div>
+                        <span className="text-xs font-semibold text-white shrink-0">{fmt(c.total)}</span>
+                      </div>
+                      <div className="mt-1 text-[11px] text-slate-400 leading-snug">
+                        {c.nome}
+                        <span className="ml-2 text-slate-500">({c.titulos} títulos)</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
