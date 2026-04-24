@@ -221,6 +221,13 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         </div>
       </div>
 
+      <RecebimentosFiliaisModal
+        open={filiaisOpen}
+        onOpenChange={setFiliaisOpen}
+        porFilial={porFilial}
+        loading={loadingRecebimentos}
+      />
+
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
           <DialogHeader>
