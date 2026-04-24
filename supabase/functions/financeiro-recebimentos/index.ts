@@ -11,11 +11,13 @@ const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 interface FilialAgg { id: string; clientes: number; titulos: number; total: number; }
+interface TipoRecebAgg { tipo: string; nome: string; titulos: number; total: number; }
 interface Payload {
   clientes: number;
   titulosRecebidos: number;
   totalRecebido: number;
   porFilial?: FilialAgg[];
+  porTipoRecebimento?: TipoRecebAgg[];
 }
 interface CacheEntry {
   expiresAt: number;
