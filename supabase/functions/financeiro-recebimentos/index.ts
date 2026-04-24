@@ -135,7 +135,7 @@ async function agregarRecebimentos(
       const cli = String((r as any).id_cliente ?? "").trim();
       if (cli) clientesSet.add(cli);
 
-      const filialId = String((r as any).filial ?? (r as any).id_filial ?? "").trim() || "0";
+      const filialId = String((r as any).filial_id ?? (r as any).id_filial ?? (r as any).filial ?? "").trim() || "0";
       let f = filiais.get(filialId);
       if (!f) {
         f = { clientes: new Set<string>(), titulos: 0, total: 0 };
@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
     const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v7|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v8|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
