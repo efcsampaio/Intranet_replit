@@ -132,6 +132,17 @@ const montarNomeConta = (carteiraId: string, banco: string, empresa: string, age
   return `${partes.join(" • ")} — Carteira ${carteiraId}`;
 };
 
+const bancoEmpresaDaDescricaoConta = (descricao: string) => {
+  const partes = descricao
+    .split(/\s+-\s+|\s+–\s+|\s+—\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return {
+    banco: partes[0] ?? "",
+    empresa: partes.slice(1).join(" - "),
+  };
+};
+
 async function buscarCarteiras(apiToken: string, ids: string[]) {
   const resultado = new Map<string, Record<string, unknown>>();
   await Promise.all(ids.map(async (id) => {
@@ -150,6 +161,30 @@ async function buscarCarteiras(apiToken: string, ids: string[]) {
       if (registro) resultado.set(id, registro);
     } catch (error) {
       console.warn(`[financeiro-recebimentos] carteira ${id} não localizada:`, error instanceof Error ? error.message : error);
+    }
+  }));
+  return resultado;
+}
+
+async function buscarContas(apiToken: string, ids: string[]) {
+  const resultado = new Map<string, Record<string, unknown>>();
+  const idsUnicos = Array.from(new Set(ids.filter(Boolean)));
+  await Promise.all(idsUnicos.map(async (id) => {
+    try {
+      const data = await ixcListar(apiToken, "/contas", {
+        qtype: "contas.id",
+        query: id,
+        oper: "=",
+        session: "1",
+        sortname: "contas.id",
+        sortorder: "asc",
+        rp: "1",
+        page: "1",
+      });
+      const registro = Array.isArray(data?.registros) ? data.registros[0] : undefined;
+      if (registro) resultado.set(id, registro);
+    } catch (error) {
+      console.warn(`[financeiro-recebimentos] conta ${id} não localizada:`, error instanceof Error ? error.message : error);
     }
   }));
   return resultado;
@@ -294,13 +329,21 @@ async function agregarRecebimentos(
     .sort((a, b) => b.total - a.total);
 
   const detalhesCarteiras = await buscarCarteiras(apiToken, Array.from(contas.keys()));
+  const detalhesContas = await buscarContas(
+    apiToken,
+    Array.from(detalhesCarteiras.values()).map((detalhe) => primeiroTexto(detalhe, ["id_conta", "conta_id"])),
+  );
   const porContaBancaria: ContaBancariaAgg[] = Array.from(contas.entries())
     .map(([carteiraId, v]) => {
       const detalhe = detalhesCarteiras.get(carteiraId);
-      const banco = primeiroTexto(detalhe, ["banco", "nome_banco", "descricao_banco", "id_banco", "banco_nome"]) || v.banco;
-      const empresa = primeiroTexto(detalhe, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial", "titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.empresa || v.titular;
-      const agencia = primeiroTexto(detalhe, ["agencia", "agencia_conta", "numero_agencia"]) || v.agencia;
-      const conta = primeiroTexto(detalhe, ["conta", "numero_conta", "conta_corrente", "n_conta"]) || v.conta;
+      const contaId = primeiroTexto(detalhe, ["id_conta", "conta_id"]);
+      const detalheConta = detalhesContas.get(contaId);
+      const descricaoConta = primeiroTexto(detalheConta, ["conta", "descricao", "nome"]);
+      const parsedConta = bancoEmpresaDaDescricaoConta(descricaoConta);
+      const banco = parsedConta.banco || primeiroTexto(detalheConta, ["banco", "nome_banco", "descricao_banco", "razao_banco", "cod_banco"]) || primeiroTexto(detalhe, ["banco", "nome_banco", "descricao_banco", "id_banco", "banco_nome"]) || v.banco;
+      const empresa = parsedConta.empresa || primeiroTexto(detalheConta, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial", "titular", "nome_titular", "beneficiario"]) || primeiroTexto(detalhe, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial", "titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.empresa || v.titular;
+      const agencia = primeiroTexto(detalheConta, ["agencia", "agencia_conta", "numero_agencia"]) || primeiroTexto(detalhe, ["agencia", "agencia_conta", "numero_agencia"]) || v.agencia;
+      const conta = primeiroTexto(detalheConta, ["numero_conta", "conta_corrente", "n_conta"]) || primeiroTexto(detalhe, ["numero_conta", "conta_corrente", "n_conta"]) || v.conta;
       const titular = primeiroTexto(detalhe, ["titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.titular;
       return {
         carteiraId,
@@ -353,7 +396,7 @@ Deno.serve(async (req) => {
     const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v12|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v13|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
