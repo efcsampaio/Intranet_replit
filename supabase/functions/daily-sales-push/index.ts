@@ -4,7 +4,7 @@
 // Acionada via pg_cron 3x ao dia (13h, 17h, 21h Brasília) ou manualmente para teste.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import webpush from "npm:web-push@3.6.7";
+import webpush from "https://esm.sh/web-push@3.6.7?target=deno";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
