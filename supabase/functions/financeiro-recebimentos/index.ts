@@ -10,9 +10,16 @@ const corsHeaders = {
 const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const CACHE_TTL_MS = 2 * 60 * 1000;
 
+interface FilialAgg { id: string; clientes: number; titulos: number; total: number; }
+interface Payload {
+  clientes: number;
+  titulosRecebidos: number;
+  totalRecebido: number;
+  porFilial?: FilialAgg[];
+}
 interface CacheEntry {
   expiresAt: number;
-  payload: { clientes: number; titulosRecebidos: number; totalRecebido: number };
+  payload: Payload;
 }
 const cache = new Map<string, CacheEntry>();
 
