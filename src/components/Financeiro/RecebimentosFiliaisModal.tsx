@@ -51,6 +51,25 @@ const TIPO_COLORS = [
   "#c084fc", // purple-400
 ];
 
+const CONTA_ORDER = [
+  "SICREDI • ITMINDS",
+  "CIELO • ITMINDS",
+  "SICREDI • FIVE HORIZON",
+  "SICREDI • HORIZON (ARGO)",
+  "CIELO • ARGO",
+  "SICREDI • VIRTU BANDA LARGA",
+];
+
+const normalizeContaKey = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+
+const CONTA_ORDER_MAP = new Map(CONTA_ORDER.map((conta, index) => [normalizeContaKey(conta), index]));
+
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -107,6 +126,9 @@ const RecebimentosFiliaisModal = ({
       };
     })
     .sort((a, b) => {
+      const orderA = CONTA_ORDER_MAP.get(normalizeContaKey(a.bancoEmpresa)) ?? Number.MAX_SAFE_INTEGER;
+      const orderB = CONTA_ORDER_MAP.get(normalizeContaKey(b.bancoEmpresa)) ?? Number.MAX_SAFE_INTEGER;
+      if (orderA !== orderB) return orderA - orderB;
       const empresaCompare = a.empresaOrdenacao.localeCompare(b.empresaOrdenacao, "pt-BR");
       if (empresaCompare !== 0) return empresaCompare;
       return a.banco.localeCompare(b.banco, "pt-BR");
