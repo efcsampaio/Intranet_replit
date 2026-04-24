@@ -12,7 +12,7 @@ const CACHE_TTL_MS = 15 * 60 * 1000;
 
 interface FilialAgg { id: string; clientes: number; titulos: number; total: number; }
 interface TipoRecebAgg { tipo: string; nome: string; titulos: number; total: number; }
-interface ContaBancariaAgg { carteiraId: string; banco: string; agencia: string; conta: string; titular: string; nome: string; titulos: number; total: number; }
+interface ContaBancariaAgg { carteiraId: string; banco: string; empresa: string; agencia: string; conta: string; titular: string; nome: string; titulos: number; total: number; }
 interface Payload {
   clientes: number;
   titulosRecebidos: number;
@@ -123,14 +123,12 @@ const primeiroTexto = (obj: Record<string, unknown> | undefined, campos: string[
   return "";
 };
 
-const montarNomeConta = (carteiraId: string, banco: string, agencia: string, conta: string, titular: string) => {
+const montarNomeConta = (carteiraId: string, banco: string, empresa: string, agencia: string, conta: string, titular: string) => {
   const bancoLimpo = banco || "Banco não informado";
-  if (bancoLimpo.toLowerCase().includes("cielo")) {
-    return titular || bancoLimpo;
-  }
-  const partes = [bancoLimpo];
+  const empresaLimpa = empresa || titular || "Empresa não informada";
+  const partes = [bancoLimpo, empresaLimpa];
   if (agencia) partes.push(`Ag. ${agencia}`);
-  if (conta) partes.push(`Conta ${conta}`);
+  if (conta) partes.push(`Conta corrente ${conta}`);
   return `${partes.join(" • ")} — Carteira ${carteiraId}`;
 };
 
