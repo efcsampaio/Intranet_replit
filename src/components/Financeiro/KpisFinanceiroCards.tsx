@@ -35,7 +35,12 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
 
   const { data: projecaoRow } = useProjecaoFaturamento(year, month);
   const upsertProjecao = useUpsertProjecaoFaturamento();
-  const projecao = Number(projecaoRow?.projecao_faturamento ?? 0);
+  const projF1 = Number((projecaoRow as any)?.projecao_filial_1 ?? 0);
+  const projF9 = Number((projecaoRow as any)?.projecao_filial_9 ?? 0);
+  const projF10 = Number((projecaoRow as any)?.projecao_filial_10 ?? 0);
+  const somaFiliais = projF1 + projF9 + projF10;
+  const projecao = somaFiliais > 0 ? somaFiliais : Number(projecaoRow?.projecao_faturamento ?? 0);
+  const projecaoPorFilial = { "1": projF1, "9": projF9, "10": projF10 };
 
   const { data: recebimentos, isLoading: loadingRecebimentos } = useRecebimentosMes({
     startDate,
