@@ -96,7 +96,7 @@ const RecebimentosFiliaisModal = ({
             ))}
           </div>
 
-          <div className="h-72 w-full rounded-lg border border-white/10 bg-white/[0.02] p-3">
+          <div className="h-72 w-full rounded-lg border border-white/10 bg-[#020617] p-3">
             {loading ? (
               <div className="flex h-full items-center justify-center text-sm text-slate-400">
                 Carregando…
