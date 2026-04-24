@@ -36,6 +36,20 @@ const FILIAIS_VISIVEIS = ["1", "9", "10"];
 const COLOR_ATUAL = "#1e3a8a"; // azul escuro
 const COLOR_PROJ = "#60a5fa"; // azul claro
 
+// Paleta para os tipos de recebimento (segue o tema do app — ciano/azul/emerald/violet)
+const TIPO_COLORS = [
+  "#22d3ee", // cyan-400
+  "#60a5fa", // blue-400
+  "#34d399", // emerald-400
+  "#a78bfa", // violet-400
+  "#f472b6", // pink-400
+  "#fbbf24", // amber-400
+  "#f87171", // red-400
+  "#94a3b8", // slate-400
+  "#2dd4bf", // teal-400
+  "#c084fc", // purple-400
+];
+
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -43,6 +57,7 @@ const RecebimentosFiliaisModal = ({
   open,
   onOpenChange,
   porFilial,
+  porTipoRecebimento = [],
   projecaoPorFilial = {},
   loading,
 }: Props) => {
