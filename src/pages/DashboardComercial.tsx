@@ -208,12 +208,18 @@ const DashboardComercial = () => {
                     return;
                   }
                   try {
+                    // endDate do PDF: usa D-1 (ontem), pois o dia atual ainda não fechou
+                    const pdfEndDate = (() => {
+                      const d = new Date();
+                      d.setDate(d.getDate() - 1);
+                      return format(d, "yyyy-MM-dd");
+                    })();
                     const periodoLegivel = (() => {
                       const fmt = (iso: string) => {
                         const [y, m, d] = iso.substring(0, 10).split("-");
                         return `${d}/${m}/${y}`;
                       };
-                      return `De ${fmt(startDate)} a ${fmt(endDate)}`;
+                      return `De ${fmt(startDate)} a ${fmt(pdfEndDate)}`;
                     })();
                     const metaValor = data.metaMes ?? 0;
                     const instaladasAguardando = instaladasAguardandoCountUi;
@@ -223,7 +229,7 @@ const DashboardComercial = () => {
                     await shareKpiPdfWhatsApp({
                       title: "Painel Comercial – KPIs",
                       subtitle: `Resultados consolidados • ${firstName}`,
-                      periodo: `${startDate} a ${endDate}`,
+                      periodo: `${startDate} a ${pdfEndDate}`,
                       meta: {
                         metaValor,
                         realizado: instalacoesPeriodo,
