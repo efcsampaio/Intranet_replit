@@ -9,8 +9,11 @@ import {
   CartesianGrid,
   Legend,
   LabelList,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
-import type { FilialAgg } from "@/hooks/useRecebimentosMes";
+import type { FilialAgg, TipoRecebAgg } from "@/hooks/useRecebimentosMes";
 
 interface Props {
   open: boolean;
