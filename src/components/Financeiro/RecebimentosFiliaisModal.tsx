@@ -19,6 +19,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   porFilial: FilialAgg[];
+  porTipoRecebimento?: TipoRecebAgg[];
   projecaoPorFilial?: Record<string, number>;
   loading?: boolean;
 }
