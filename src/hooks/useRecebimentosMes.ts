@@ -21,22 +21,60 @@ interface Params {
   enabled?: boolean;
 }
 
+const STORAGE_PREFIX = "recebimentos-mes-cache:v1:";
+
+function readCache(key: string): RecebimentosMesData | undefined {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + key);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return undefined;
+    return {
+      clientes: Number(parsed.clientes ?? 0),
+      titulosRecebidos: Number(parsed.titulosRecebidos ?? 0),
+      totalRecebido: Number(parsed.totalRecebido ?? 0),
+      porFilial: Array.isArray(parsed.porFilial) ? parsed.porFilial : [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCache(key: string, data: RecebimentosMesData) {
+  try {
+    localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(data));
+  } catch {
+    // ignore
+  }
+}
+
 export function useRecebimentosMes({ startDate, endDate, enabled = true }: Params) {
+  const cacheKey = `${startDate}|${endDate}`;
+  const persisted = readCache(cacheKey);
+
   return useQuery<RecebimentosMesData>({
     queryKey: ["financeiro-recebimentos", startDate, endDate],
     enabled: enabled && !!startDate && !!endDate,
-    staleTime: 2 * 60 * 1000,
+    // mostra dados antigos imediatamente; refetch acontece em background
+    staleTime: 10 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    placeholderData: persisted,
+    initialData: persisted,
+    initialDataUpdatedAt: persisted ? 0 : undefined, // garante refetch em background
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("financeiro-recebimentos", {
         body: { startDate, endDate },
       });
       if (error) throw error;
-      return {
+      const payload: RecebimentosMesData = {
         clientes: Number(data?.clientes ?? 0),
         titulosRecebidos: Number(data?.titulosRecebidos ?? 0),
         totalRecebido: Number(data?.totalRecebido ?? 0),
         porFilial: Array.isArray(data?.porFilial) ? data.porFilial : [],
       };
+      writeCache(cacheKey, payload);
+      return payload;
     },
   });
 }
