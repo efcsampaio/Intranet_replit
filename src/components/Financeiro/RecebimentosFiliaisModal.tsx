@@ -8,6 +8,7 @@ import {
   Tooltip,
   CartesianGrid,
   Legend,
+  LabelList,
 } from "recharts";
 import type { FilialAgg } from "@/hooks/useRecebimentosMes";
 
@@ -27,8 +28,8 @@ const FILIAL_NAMES: Record<string, string> = {
 };
 const FILIAIS_VISIVEIS = ["1", "9", "10"];
 
-const COLOR_PROJ = "#a78bfa";
-const COLOR_ATUAL = "#22d3ee";
+const COLOR_PROJ = "hsl(var(--k2-cyan))";
+const COLOR_ATUAL = "hsl(var(--k2-emerald))";
 
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -119,11 +120,25 @@ const RecebimentosFiliaisModal = ({
                       borderRadius: 8,
                       color: "#e2e8f0",
                     }}
-                    formatter={(value: number) => fmt(value)}
+                    formatter={(value: number, name: string, item: any) => {
+                      const proj = item?.payload?.projetado ?? 0;
+                      if (name === "Atual" && proj > 0) {
+                        const pct = (value / proj) * 100;
+                        return [`${fmt(value)} (${pct.toFixed(1)}%)`, name];
+                      }
+                      return [fmt(value), name];
+                    }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, color: "#94a3b8" }} />
                   <Bar dataKey="projetado" name="Projetado" fill={COLOR_PROJ} radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="atual" name="Atual" fill={COLOR_ATUAL} radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="atual" name="Atual" fill={COLOR_ATUAL} radius={[6, 6, 0, 0]}>
+                    <LabelList
+                      dataKey="pct"
+                      position="top"
+                      formatter={(v: number) => (v > 0 ? `${v.toFixed(1)}%` : "")}
+                      style={{ fill: "hsl(var(--k2-emerald))", fontSize: 11, fontWeight: 600 }}
+                    />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -132,11 +147,18 @@ const RecebimentosFiliaisModal = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
               <span className="text-sm text-slate-400">Total atual</span>
-              <span className="text-base font-semibold text-cyan-400">{fmt(totalAtual)}</span>
+              <span className="text-base font-semibold" style={{ color: COLOR_ATUAL }}>{fmt(totalAtual)}</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
               <span className="text-sm text-slate-400">Total projetado</span>
-              <span className="text-base font-semibold text-violet-400">{fmt(totalProj)}</span>
+              <span className="text-base font-semibold" style={{ color: COLOR_PROJ }}>
+                {fmt(totalProj)}
+                {totalProj > 0 && (
+                  <span className="ml-2 text-xs text-slate-400">
+                    ({((totalAtual / totalProj) * 100).toFixed(1)}%)
+                  </span>
+                )}
+              </span>
             </div>
           </div>
         </div>
