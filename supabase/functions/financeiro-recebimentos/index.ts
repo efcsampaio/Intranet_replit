@@ -329,13 +329,21 @@ async function agregarRecebimentos(
     .sort((a, b) => b.total - a.total);
 
   const detalhesCarteiras = await buscarCarteiras(apiToken, Array.from(contas.keys()));
+  const detalhesContas = await buscarContas(
+    apiToken,
+    Array.from(detalhesCarteiras.values()).map((detalhe) => primeiroTexto(detalhe, ["id_conta", "conta_id"])),
+  );
   const porContaBancaria: ContaBancariaAgg[] = Array.from(contas.entries())
     .map(([carteiraId, v]) => {
       const detalhe = detalhesCarteiras.get(carteiraId);
-      const banco = primeiroTexto(detalhe, ["banco", "nome_banco", "descricao_banco", "id_banco", "banco_nome"]) || v.banco;
-      const empresa = primeiroTexto(detalhe, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial", "titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.empresa || v.titular;
-      const agencia = primeiroTexto(detalhe, ["agencia", "agencia_conta", "numero_agencia"]) || v.agencia;
-      const conta = primeiroTexto(detalhe, ["conta", "numero_conta", "conta_corrente", "n_conta"]) || v.conta;
+      const contaId = primeiroTexto(detalhe, ["id_conta", "conta_id"]);
+      const detalheConta = detalhesContas.get(contaId);
+      const descricaoConta = primeiroTexto(detalheConta, ["conta", "descricao", "nome"]);
+      const parsedConta = bancoEmpresaDaDescricaoConta(descricaoConta);
+      const banco = parsedConta.banco || primeiroTexto(detalheConta, ["banco", "nome_banco", "descricao_banco", "razao_banco", "cod_banco"]) || primeiroTexto(detalhe, ["banco", "nome_banco", "descricao_banco", "id_banco", "banco_nome"]) || v.banco;
+      const empresa = parsedConta.empresa || primeiroTexto(detalheConta, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial", "titular", "nome_titular", "beneficiario"]) || primeiroTexto(detalhe, ["empresa", "nome_empresa", "razao_social", "filial", "nome_filial", "titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.empresa || v.titular;
+      const agencia = primeiroTexto(detalheConta, ["agencia", "agencia_conta", "numero_agencia"]) || primeiroTexto(detalhe, ["agencia", "agencia_conta", "numero_agencia"]) || v.agencia;
+      const conta = primeiroTexto(detalheConta, ["numero_conta", "conta_corrente", "n_conta"]) || primeiroTexto(detalhe, ["numero_conta", "conta_corrente", "n_conta"]) || v.conta;
       const titular = primeiroTexto(detalhe, ["titular", "nome_titular", "titular_conta", "beneficiario", "nome"]) || v.titular;
       return {
         carteiraId,
