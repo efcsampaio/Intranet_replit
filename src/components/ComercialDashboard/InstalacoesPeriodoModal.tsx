@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { X, BarChart3, TrendingUp, Building2, Maximize2 } from "lucide-react";
+import { useMemo } from "react";
+import { X, BarChart3, TrendingUp } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -9,7 +9,6 @@ import {
   Tooltip,
   ResponsiveContainer,
   LabelList,
-  Cell,
 } from "recharts";
 import type { IxcContrato } from "@/hooks/useComercialDashboard";
 
@@ -135,56 +134,6 @@ const InstalacoesPeriodoModal = ({
       totalGap: gapTotal,
     };
   }, [instalacoes, startDate, endDate, meta]);
-
-  // Agrupamento por condomínio (apenas instalações realizadas dentro do período)
-  // Fonte do nome: campo `condominio` do endereço do cliente (com fallback para `condominio_real`)
-  const { topCondominios, allCondominios, semCondCount, totalConsiderado } = useMemo(() => {
-    const counts = new Map<string, number>();
-    let semCond = 0;
-    let total = 0;
-
-    const isInvalid = (v: string) => {
-      const t = v.trim();
-      if (!t) return true;
-      if (t === "0") return true;
-      if (t.toLowerCase() === "não informado") return true;
-      if (t.toLowerCase() === "nao informado") return true;
-      return false;
-    };
-
-    for (const c of instalacoes) {
-      const dataAtiv = String(c.data_ativacao ?? "").substring(0, 10);
-      if (!dataAtiv || dataAtiv === "0000-00-00") continue;
-      if (dataAtiv < startDate || dataAtiv > endDate) continue;
-      total++;
-
-      const condEndereco = String(c.condominio ?? "").trim();
-      const condReal = String(c.condominio_real ?? "").trim();
-
-      let nome: string | null = null;
-      if (!isInvalid(condEndereco)) nome = condEndereco;
-      else if (!isInvalid(condReal)) nome = condReal;
-
-      if (nome) {
-        counts.set(nome, (counts.get(nome) ?? 0) + 1);
-      } else {
-        semCond++;
-      }
-    }
-
-    const all = Array.from(counts.entries())
-      .map(([nome, qtd]) => ({ nome, qtd }))
-      .sort((a, b) => b.qtd - a.qtd);
-
-    return {
-      topCondominios: all.slice(0, 8),
-      allCondominios: all,
-      semCondCount: semCond,
-      totalConsiderado: total,
-    };
-  }, [instalacoes, startDate, endDate]);
-
-  const [showAllCondominios, setShowAllCondominios] = useState(false);
 
   if (!isOpen) return null;
 
