@@ -35,6 +35,7 @@ export function useRecebimentosMes({ startDate, endDate, enabled = true }: Param
         clientes: Number(data?.clientes ?? 0),
         titulosRecebidos: Number(data?.titulosRecebidos ?? 0),
         totalRecebido: Number(data?.totalRecebido ?? 0),
+        porFilial: Array.isArray(data?.porFilial) ? data.porFilial : [],
       };
     },
   });
