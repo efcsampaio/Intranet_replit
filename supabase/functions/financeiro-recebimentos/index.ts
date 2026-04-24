@@ -82,15 +82,10 @@ async function agregarRecebimentos(
 ) {
   // O relatório de recebimentos do IXC considera a data de recebimento/pagamento.
   // Como a API não aceita >=/<= em campos datetime, usamos um range fechado por hora.
-  // IXC aceita BETWEEN em datetime via OP "><" com "P|P2".
-  // Inclui o dia inteiro de start e end (00:00:00 até 23:59:59).
+  // IXC trata datetime com OP ">=" e "<=" inclusivos. Usamos o range completo do dia.
   const grid = JSON.stringify([
-    {
-      TB: `fn_areceber.${dateField}`,
-      OP: "><",
-      P: `${startDate} 00:00:00`,
-      P2: `${endDate} 23:59:59`,
-    },
+    { TB: `fn_areceber.${dateField}`, OP: ">=", P: `${startDate} 00:00:00` },
+    { TB: `fn_areceber.${dateField}`, OP: "<=", P: `${endDate} 23:59:59` },
     { TB: "fn_areceber.status", OP: "=", P: "R" },
   ]);
 
