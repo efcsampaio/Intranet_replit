@@ -7,7 +7,7 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  Cell,
+  Legend,
 } from "recharts";
 import type { FilialAgg } from "@/hooks/useRecebimentosMes";
 
@@ -15,46 +15,59 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   porFilial: FilialAgg[];
+  projecaoPorFilial?: Record<string, number>;
   loading?: boolean;
 }
 
-// Mapeamento dos IDs IXC para nomes amigáveis das filiais
+// Mapeamento dos IDs IXC para nomes amigáveis
 const FILIAL_NAMES: Record<string, string> = {
-  "1": "Filial 1",
-  "9": "Filial 9",
-  "10": "Filial 10",
+  "1": "ITMinds",
+  "9": "FIVE",
+  "10": "Argo",
 };
 const FILIAIS_VISIVEIS = ["1", "9", "10"];
 
-const COLORS = ["#22d3ee", "#a78bfa", "#34d399"];
+const COLOR_PROJ = "#a78bfa";
+const COLOR_ATUAL = "#22d3ee";
 
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const RecebimentosFiliaisModal = ({ open, onOpenChange, porFilial, loading }: Props) => {
+const RecebimentosFiliaisModal = ({
+  open,
+  onOpenChange,
+  porFilial,
+  projecaoPorFilial = {},
+  loading,
+}: Props) => {
   const data = FILIAIS_VISIVEIS.map((id) => {
     const f = porFilial.find((x) => x.id === id);
+    const projetado = Number(projecaoPorFilial[id] ?? 0);
+    const atual = f?.total ?? 0;
     return {
       id,
       nome: FILIAL_NAMES[id],
-      total: f?.total ?? 0,
+      atual,
+      projetado,
       titulos: f?.titulos ?? 0,
       clientes: f?.clientes ?? 0,
+      pct: projetado > 0 ? (atual / projetado) * 100 : 0,
     };
   });
 
-  const totalGeral = data.reduce((acc, d) => acc + d.total, 0);
+  const totalAtual = data.reduce((acc, d) => acc + d.atual, 0);
+  const totalProj = data.reduce((acc, d) => acc + d.projetado, 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Recebimentos por filial</DialogTitle>
+          <DialogTitle>Recebimentos por filial — projetado vs atual</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
-            {data.map((d, i) => (
+            {data.map((d) => (
               <div
                 key={d.id}
                 className="rounded-lg border border-white/10 bg-white/[0.02] p-3"
@@ -62,15 +75,21 @@ const RecebimentosFiliaisModal = ({ open, onOpenChange, porFilial, loading }: Pr
                 <div className="text-[11px] uppercase tracking-wide text-slate-400">
                   {d.nome}
                 </div>
-                <div
-                  className="text-lg font-semibold mt-1"
-                  style={{ color: COLORS[i] }}
-                >
-                  {fmt(d.total)}
+                <div className="mt-1 flex flex-col gap-0.5">
+                  <span className="text-[10px] uppercase text-slate-500">Atual</span>
+                  <span className="text-base font-semibold" style={{ color: COLOR_ATUAL }}>
+                    {fmt(d.atual)}
+                  </span>
+                  <span className="text-[10px] uppercase text-slate-500 mt-1">Projetado</span>
+                  <span className="text-sm font-semibold" style={{ color: COLOR_PROJ }}>
+                    {d.projetado > 0 ? fmt(d.projetado) : "—"}
+                  </span>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-1">
-                  {d.titulos.toLocaleString("pt-BR")} títulos · {d.clientes.toLocaleString("pt-BR")} clientes
-                </div>
+                {d.projetado > 0 && (
+                  <div className="text-[11px] text-slate-400 mt-1">
+                    {d.pct.toFixed(1)}% da projeção
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -102,21 +121,23 @@ const RecebimentosFiliaisModal = ({ open, onOpenChange, porFilial, loading }: Pr
                     }}
                     formatter={(value: number) => fmt(value)}
                   />
-                  <Bar dataKey="total" radius={[6, 6, 0, 0]}>
-                    {data.map((_, i) => (
-                      <Cell key={i} fill={COLORS[i]} />
-                    ))}
-                  </Bar>
+                  <Legend wrapperStyle={{ fontSize: 12, color: "#94a3b8" }} />
+                  <Bar dataKey="projetado" name="Projetado" fill={COLOR_PROJ} radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="atual" name="Atual" fill={COLOR_ATUAL} radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
-            <span className="text-sm text-slate-400">Total das 3 filiais</span>
-            <span className="text-base font-semibold text-cyan-400">
-              {fmt(totalGeral)}
-            </span>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <span className="text-sm text-slate-400">Total atual</span>
+              <span className="text-base font-semibold text-cyan-400">{fmt(totalAtual)}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <span className="text-sm text-slate-400">Total projetado</span>
+              <span className="text-base font-semibold text-violet-400">{fmt(totalProj)}</span>
+            </div>
           </div>
         </div>
       </DialogContent>
