@@ -101,7 +101,19 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   return (
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className={glassCardClass + " text-left animate-fade-in"}>
+        <div
+          className={glassCardClass + " text-left animate-fade-in cursor-pointer hover:border-cyan-400/40 transition-colors"}
+          onClick={() => setFiliaisOpen(true)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setFiliaisOpen(true);
+            }
+          }}
+          title="Ver recebimentos por filial"
+        >
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de faturamento</span>
