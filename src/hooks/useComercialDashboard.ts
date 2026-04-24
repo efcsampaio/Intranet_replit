@@ -1120,6 +1120,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       rankingBackofficeVendasPeriodo,
       rankingVendedoresPap,
       instalacoesDoDiaCount,
+      agendamentosDoDiaCount: 0,
       instalacoesDoDia,
       vendasNoPeriodoCount,
       vendasCombinadasPeriodo,
