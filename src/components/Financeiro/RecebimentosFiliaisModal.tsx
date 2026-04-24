@@ -8,6 +8,7 @@ import {
   Tooltip,
   CartesianGrid,
   Legend,
+  LabelList,
 } from "recharts";
 import type { FilialAgg } from "@/hooks/useRecebimentosMes";
 
