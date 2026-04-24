@@ -229,7 +229,7 @@ const DashboardComercial = () => {
                     await shareKpiPdfWhatsApp({
                       title: "Painel Comercial – KPIs",
                       subtitle: `Resultados consolidados • ${firstName}`,
-                      periodo: `${startDate} a ${endDate}`,
+                      periodo: `${startDate} a ${pdfEndDate}`,
                       meta: {
                         metaValor,
                         realizado: instalacoesPeriodo,
