@@ -88,21 +88,29 @@ const RecebimentosFiliaisModal = ({
   }));
 
   const totalPorConta = porContaBancaria.reduce((acc, c) => acc + c.total, 0);
-  const contasData = porContaBancaria.map((c) => {
-    const bancoEmpresa = [c.banco, c.empresa || c.titular].filter(Boolean).join(" • ") || c.nome;
-    const carteiras = c.carteiraId
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean)
-      .join(", ");
+  const contasData = porContaBancaria
+    .map((c) => {
+      const empresa = c.empresa || c.titular;
+      const bancoEmpresa = [c.banco, empresa].filter(Boolean).join(" • ") || c.nome;
+      const carteiras = c.carteiraId
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean)
+        .join(", ");
 
-    return {
-      ...c,
-      bancoEmpresa,
-      carteirasLabel: carteiras ? `Carteiras ${carteiras}` : "Carteiras —",
-      pct: totalPorConta > 0 ? (c.total / totalPorConta) * 100 : 0,
-    };
-  });
+      return {
+        ...c,
+        empresaOrdenacao: empresa || "",
+        bancoEmpresa,
+        carteirasLabel: carteiras ? `Carteiras ${carteiras}` : "Carteiras —",
+        pct: totalPorConta > 0 ? (c.total / totalPorConta) * 100 : 0,
+      };
+    })
+    .sort((a, b) => {
+      const empresaCompare = a.empresaOrdenacao.localeCompare(b.empresaOrdenacao, "pt-BR");
+      if (empresaCompare !== 0) return empresaCompare;
+      return a.banco.localeCompare(b.banco, "pt-BR");
+    });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -344,7 +352,10 @@ const RecebimentosFiliaisModal = ({
                         }}
                         labelFormatter={(label) => String(label)}
                       />
-                      <Bar dataKey="total" name="Recebido" fill={COLOR_PROJ} radius={[0, 6, 6, 0]}>
+                      <Bar dataKey="total" name="Recebido" radius={[0, 6, 6, 0]}>
+                        {contasData.map((_, i) => (
+                          <Cell key={`conta-bar-${i}`} fill={TIPO_COLORS[i % TIPO_COLORS.length]} />
+                        ))}
                         <LabelList dataKey="pct" position="right" formatter={(v: number) => `${v.toFixed(1)}%`} style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 600 }} />
                       </Bar>
                     </BarChart>
