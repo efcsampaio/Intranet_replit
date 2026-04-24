@@ -28,8 +28,9 @@ const FILIAL_NAMES: Record<string, string> = {
 };
 const FILIAIS_VISIVEIS = ["1", "9", "10"];
 
-const COLOR_PROJ = "hsl(var(--k2-cyan))";
-const COLOR_ATUAL = "hsl(var(--k2-emerald))";
+// Paleta inspirada no relatório: azul escuro (faturado/atual) + azul claro (projetado)
+const COLOR_ATUAL = "#1e3a8a"; // azul escuro
+const COLOR_PROJ = "#60a5fa"; // azul claro
 
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
