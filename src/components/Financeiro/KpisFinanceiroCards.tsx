@@ -35,7 +35,12 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
 
   const { data: projecaoRow } = useProjecaoFaturamento(year, month);
   const upsertProjecao = useUpsertProjecaoFaturamento();
-  const projecao = Number(projecaoRow?.projecao_faturamento ?? 0);
+  const projF1 = Number((projecaoRow as any)?.projecao_filial_1 ?? 0);
+  const projF9 = Number((projecaoRow as any)?.projecao_filial_9 ?? 0);
+  const projF10 = Number((projecaoRow as any)?.projecao_filial_10 ?? 0);
+  const somaFiliais = projF1 + projF9 + projF10;
+  const projecao = somaFiliais > 0 ? somaFiliais : Number(projecaoRow?.projecao_faturamento ?? 0);
+  const projecaoPorFilial = { "1": projF1, "9": projF9, "10": projF10 };
 
   const { data: recebimentos, isLoading: loadingRecebimentos } = useRecebimentosMes({
     startDate,
@@ -75,28 +80,50 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [inputVal, setInputVal] = useState("");
+  const [val1, setVal1] = useState("");
+  const [val9, setVal9] = useState("");
+  const [val10, setVal10] = useState("");
 
   useEffect(() => {
     if (modalOpen) {
-      setInputVal(projecao > 0 ? String(projecao) : "");
+      setVal1(projF1 > 0 ? String(projF1) : "");
+      setVal9(projF9 > 0 ? String(projF9) : "");
+      setVal10(projF10 > 0 ? String(projF10) : "");
     }
-  }, [modalOpen, projecao]);
+  }, [modalOpen, projF1, projF9, projF10]);
+
+  const parseNum = (s: string) => {
+    const n = parseFloat(s.replace(",", "."));
+    return Number.isFinite(n) && n >= 0 ? n : NaN;
+  };
 
   const handleSave = async () => {
-    const value = parseFloat(inputVal.replace(",", "."));
-    if (!Number.isFinite(value) || value < 0) {
-      toast.error("Informe um valor válido");
+    const v1 = parseNum(val1 || "0");
+    const v9 = parseNum(val9 || "0");
+    const v10 = parseNum(val10 || "0");
+    if ([v1, v9, v10].some((v) => Number.isNaN(v))) {
+      toast.error("Informe valores válidos");
       return;
     }
     try {
-      await upsertProjecao.mutateAsync({ year, month, projecao_faturamento: value });
+      await upsertProjecao.mutateAsync({
+        year,
+        month,
+        projecao_faturamento: v1 + v9 + v10,
+        projecao_filial_1: v1,
+        projecao_filial_9: v9,
+        projecao_filial_10: v10,
+      });
       toast.success("Projeção atualizada");
       setModalOpen(false);
     } catch (e: any) {
       toast.error(e?.message ?? "Erro ao salvar");
     }
   };
+
+  const somaPreview = [val1, val9, val10]
+    .map((s) => parseNum(s || "0"))
+    .reduce((a, b) => a + (Number.isNaN(b) ? 0 : b), 0);
 
   return (
     <>
@@ -225,25 +252,58 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         open={filiaisOpen}
         onOpenChange={setFiliaisOpen}
         porFilial={porFilial}
+        projecaoPorFilial={projecaoPorFilial}
         loading={loadingRecebimentos}
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Editar projeção de faturamento</DialogTitle>
+            <DialogTitle>
+              Editar projeção de faturamento — {String(month).padStart(2, "0")}/{year}
+            </DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <Label htmlFor="projecao">Projeção (R$) — {String(month).padStart(2, "0")}/{year}</Label>
-            <Input
-              id="projecao"
-              type="number"
-              step="0.01"
-              min="0"
-              value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
-              placeholder="Ex: 2000000"
-            />
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="proj-itminds">ITMinds (Filial 1)</Label>
+              <Input
+                id="proj-itminds"
+                type="number"
+                step="0.01"
+                min="0"
+                value={val1}
+                onChange={(e) => setVal1(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="proj-five">FIVE (Filial 9)</Label>
+              <Input
+                id="proj-five"
+                type="number"
+                step="0.01"
+                min="0"
+                value={val9}
+                onChange={(e) => setVal9(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="proj-argo">Argo (Filial 10)</Label>
+              <Input
+                id="proj-argo"
+                type="number"
+                step="0.01"
+                min="0"
+                value={val10}
+                onChange={(e) => setVal10(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <span className="text-sm text-slate-400">Projeção total</span>
+              <span className="text-base font-semibold text-emerald-400">{fmt(somaPreview)}</span>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setModalOpen(false)}>

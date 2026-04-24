@@ -20,7 +20,14 @@ export function useProjecaoFaturamento(year: number, month: number) {
 export function useUpsertProjecaoFaturamento() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { year: number; month: number; projecao_faturamento: number }) => {
+    mutationFn: async (input: {
+      year: number;
+      month: number;
+      projecao_faturamento: number;
+      projecao_filial_1?: number;
+      projecao_filial_9?: number;
+      projecao_filial_10?: number;
+    }) => {
       const { data: userRes } = await supabase.auth.getUser();
       const { data, error } = await supabase
         .from("financeiro_projecoes")
@@ -29,8 +36,11 @@ export function useUpsertProjecaoFaturamento() {
             year: input.year,
             month: input.month,
             projecao_faturamento: input.projecao_faturamento,
+            projecao_filial_1: input.projecao_filial_1 ?? 0,
+            projecao_filial_9: input.projecao_filial_9 ?? 0,
+            projecao_filial_10: input.projecao_filial_10 ?? 0,
             updated_by: userRes.user?.id,
-          },
+          } as any,
           { onConflict: "year,month" }
         )
         .select()
