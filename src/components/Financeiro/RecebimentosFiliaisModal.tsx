@@ -88,10 +88,21 @@ const RecebimentosFiliaisModal = ({
   }));
 
   const totalPorConta = porContaBancaria.reduce((acc, c) => acc + c.total, 0);
-  const contasData = porContaBancaria.map((c) => ({
-    ...c,
-    pct: totalPorConta > 0 ? (c.total / totalPorConta) * 100 : 0,
-  }));
+  const contasData = porContaBancaria.map((c) => {
+    const bancoEmpresa = [c.banco, c.empresa || c.titular].filter(Boolean).join(" • ") || c.nome;
+    const carteiras = c.carteiraId
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean)
+      .join(", ");
+
+    return {
+      ...c,
+      bancoEmpresa,
+      carteirasLabel: carteiras ? `Carteiras ${carteiras}` : "Carteiras —",
+      pct: totalPorConta > 0 ? (c.total / totalPorConta) * 100 : 0,
+    };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -318,7 +329,7 @@ const RecebimentosFiliaisModal = ({
                         fontSize={11}
                         tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v))}
                       />
-                      <YAxis type="category" dataKey="carteiraId" stroke="#94a3b8" fontSize={11} width={42} />
+                      <YAxis type="category" dataKey="bancoEmpresa" stroke="#94a3b8" fontSize={11} width={118} />
                       <Tooltip
                         cursor={{ fill: "rgba(255,255,255,0.04)" }}
                         contentStyle={{
@@ -329,9 +340,9 @@ const RecebimentosFiliaisModal = ({
                         }}
                         formatter={(value: number, _n, item: any) => {
                           const p = item?.payload;
-                          return [`${fmt(value)} (${(p?.pct ?? 0).toFixed(1)}%)`, p?.nome ?? "Conta"];
+                          return [`${fmt(value)} (${(p?.pct ?? 0).toFixed(1)}%)`, p?.carteirasLabel ?? "Carteiras"];
                         }}
-                        labelFormatter={(label) => `Carteira ${label}`}
+                        labelFormatter={(label) => String(label)}
                       />
                       <Bar dataKey="total" name="Recebido" fill={COLOR_PROJ} radius={[0, 6, 6, 0]}>
                         <LabelList dataKey="pct" position="right" formatter={(v: number) => `${v.toFixed(1)}%`} style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 600 }} />
@@ -346,12 +357,12 @@ const RecebimentosFiliaisModal = ({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: TIPO_COLORS[i % TIPO_COLORS.length] }} />
-                          <span className="text-xs font-semibold text-slate-100 truncate">Carteira {c.carteiraId}</span>
+                          <span className="text-xs font-semibold text-slate-100 truncate">{c.bancoEmpresa}</span>
                         </div>
                         <span className="text-xs font-semibold text-white shrink-0">{fmt(c.total)}</span>
                       </div>
                       <div className="mt-1 text-[11px] text-slate-400 leading-snug">
-                        {c.nome}
+                        {c.carteirasLabel}
                         <span className="ml-2 text-slate-500">({c.titulos} títulos)</span>
                       </div>
                     </div>
