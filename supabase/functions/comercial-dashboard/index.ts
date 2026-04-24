@@ -277,6 +277,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     funcionariosResp,
     usuariosResp,
     assuntosResp,
+    assuntosOsResp,
     atendimentos,
   ] = await Promise.all([
     fetchContratosComFiltro(apiToken, "data_ativacao", minStart, maxEnd),
@@ -307,6 +308,11 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }),
+    ixcListar(apiToken, "/su_oss_assunto", {
+      qtype: "id", query: "", session: "1",
+      sortname: "id", sortorder: "asc",
+      rp: "1000", page: "1", grid_param: "[]",
+    }).catch(() => ({ registros: [] })),
     fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd),
   ]);
 
@@ -324,6 +330,13 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const funcionarios = funcionariosResp.registros ?? [];
   const usuariosIxc = usuariosResp.registros ?? [];
   const assuntos = assuntosResp.registros ?? [];
+  const assuntosOs = assuntosOsResp.registros ?? [];
+  const assuntoOsMap = new Map<string, string>();
+  for (const a of assuntosOs) {
+    const id = String(a.id ?? a.id_assunto ?? "").trim();
+    const nome = String(a.assunto ?? a.descricao ?? a.titulo ?? "").trim();
+    if (id && nome) assuntoOsMap.set(id, nome);
+  }
 
   const usuarioMap = new Map<string, string>();
   for (const u of usuariosIxc) {
@@ -371,9 +384,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     (c) => getDataAtivacaoContrato(c) === hojeStr,
   ).length;
   const agendamentosDoDiaCount = ordensAgendamentoHoje.filter((os) => {
-    const assunto = normalizarTexto(os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
+    const idAssuntoOs = String(os.id_assunto ?? "").trim();
+    const assunto = normalizarTexto(assuntoOsMap.get(idAssuntoOs) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
     const status = normalizarTexto(os.status ?? os.id_status ?? os.status_os ?? os.status_label ?? os.descricao_status ?? "");
-    return (assunto === OS_ASSUNTO_AGENDAMENTO || OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto)) && OS_AGENDAMENTO_STATUS_VALIDOS.has(status);
+    return assunto === OS_ASSUNTO_AGENDAMENTO && OS_AGENDAMENTO_STATUS_VALIDOS.has(status);
   }).length;
 
   const matchInstalacao = (a: Record<string, unknown>) => {
