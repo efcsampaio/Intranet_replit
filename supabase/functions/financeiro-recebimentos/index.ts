@@ -176,15 +176,27 @@ async function agregarRecebimentos(
       f.total += valor;
       if (cli) f.clientes.add(cli);
 
-      // tipo de recebimento — testa múltiplos campos possíveis do IXC
-      const tipoRaw =
-        (r as any).tipo_doc ??
-        (r as any).tipo_documento ??
-        (r as any).id_tipo_doc ??
-        (r as any).forma_pagamento ??
-        (r as any).tipo_pgto ??
-        (r as any).recebido_via_pix ??
-        "";
+      // tipo de recebimento — IXC retorna em `tipo_recebimento` (texto: Gateway/Boleto/Pix/etc)
+      // Detecta Pix explicitamente via `recebido_via_pix=S` ou `pix_txid`.
+      const recebidoPix = String((r as any).recebido_via_pix ?? "").toUpperCase() === "S"
+        || String((r as any).pix_txid ?? "").trim() !== "";
+      let tipoRaw: string;
+      if (recebidoPix) {
+        tipoRaw = "Pix";
+      } else {
+        tipoRaw = String(
+          (r as any).tipo_recebimento ??
+          (r as any).tipo_doc ??
+          (r as any).tipo_documento ??
+          (r as any).forma_pagamento ??
+          ""
+        ).trim();
+        if (!tipoRaw) {
+          // fallback: usa forma_recebimento (1 letra) ou marca como "Não informado"
+          const fr = String((r as any).forma_recebimento ?? "").trim().toUpperCase();
+          tipoRaw = fr || "Não informado";
+        }
+      }
       const { tipo, nome } = normalizarTipoReceb(tipoRaw);
       let t = tipos.get(tipo);
       if (!t) {
@@ -247,7 +259,7 @@ Deno.serve(async (req) => {
     const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v9|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v10|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
