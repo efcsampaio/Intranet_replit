@@ -74,7 +74,7 @@ const RecebimentosFiliaisModal = ({
                 key={d.id}
                 className="rounded-lg border border-white/10 bg-white/[0.02] p-3"
               >
-                <div className="text-sm font-bold uppercase tracking-wider text-cyan-300">
+                <div className="text-sm font-bold uppercase tracking-wider text-white">
                   {d.nome}
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5">
