@@ -15,12 +15,24 @@ export interface TipoRecebAgg {
   total: number;
 }
 
+export interface ContaBancariaAgg {
+  carteiraId: string;
+  banco: string;
+  agencia: string;
+  conta: string;
+  titular: string;
+  nome: string;
+  titulos: number;
+  total: number;
+}
+
 export interface RecebimentosMesData {
   clientes: number;
   titulosRecebidos: number;
   totalRecebido: number;
   porFilial: FilialAgg[];
   porTipoRecebimento: TipoRecebAgg[];
+  porContaBancaria: ContaBancariaAgg[];
 }
 
 interface Params {
@@ -43,6 +55,7 @@ function readCache(key: string): RecebimentosMesData | undefined {
       totalRecebido: Number(parsed.totalRecebido ?? 0),
       porFilial: Array.isArray(parsed.porFilial) ? parsed.porFilial : [],
       porTipoRecebimento: Array.isArray(parsed.porTipoRecebimento) ? parsed.porTipoRecebimento : [],
+      porContaBancaria: Array.isArray(parsed.porContaBancaria) ? parsed.porContaBancaria : [],
     };
   } catch {
     return undefined;
@@ -82,6 +95,7 @@ export function useRecebimentosMes({ startDate, endDate, enabled = true }: Param
         totalRecebido: Number(data?.totalRecebido ?? 0),
         porFilial: Array.isArray(data?.porFilial) ? data.porFilial : [],
         porTipoRecebimento: Array.isArray(data?.porTipoRecebimento) ? data.porTipoRecebimento : [],
+        porContaBancaria: Array.isArray(data?.porContaBancaria) ? data.porContaBancaria : [],
       };
       writeCache(cacheKey, payload);
       return payload;
