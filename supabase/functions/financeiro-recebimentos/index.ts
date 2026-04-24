@@ -132,6 +132,17 @@ const montarNomeConta = (carteiraId: string, banco: string, empresa: string, age
   return `${partes.join(" • ")} — Carteira ${carteiraId}`;
 };
 
+const bancoEmpresaDaDescricaoConta = (descricao: string) => {
+  const partes = descricao
+    .split(/\s+-\s+|\s+–\s+|\s+—\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return {
+    banco: partes[0] ?? "",
+    empresa: partes.slice(1).join(" - "),
+  };
+};
+
 async function buscarCarteiras(apiToken: string, ids: string[]) {
   const resultado = new Map<string, Record<string, unknown>>();
   await Promise.all(ids.map(async (id) => {
@@ -150,6 +161,30 @@ async function buscarCarteiras(apiToken: string, ids: string[]) {
       if (registro) resultado.set(id, registro);
     } catch (error) {
       console.warn(`[financeiro-recebimentos] carteira ${id} não localizada:`, error instanceof Error ? error.message : error);
+    }
+  }));
+  return resultado;
+}
+
+async function buscarContas(apiToken: string, ids: string[]) {
+  const resultado = new Map<string, Record<string, unknown>>();
+  const idsUnicos = Array.from(new Set(ids.filter(Boolean)));
+  await Promise.all(idsUnicos.map(async (id) => {
+    try {
+      const data = await ixcListar(apiToken, "/contas", {
+        qtype: "contas.id",
+        query: id,
+        oper: "=",
+        session: "1",
+        sortname: "contas.id",
+        sortorder: "asc",
+        rp: "1",
+        page: "1",
+      });
+      const registro = Array.isArray(data?.registros) ? data.registros[0] : undefined;
+      if (registro) resultado.set(id, registro);
+    } catch (error) {
+      console.warn(`[financeiro-recebimentos] conta ${id} não localizada:`, error instanceof Error ? error.message : error);
     }
   }));
   return resultado;
