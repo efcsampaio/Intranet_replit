@@ -28,7 +28,7 @@ const Financeiro = () => {
     try {
       // limpa cache local de recebimentos para forçar busca fresca
       Object.keys(localStorage)
-        .filter((k) => k.startsWith("recebimentos-mes-cache:v1:"))
+        .filter((k) => k.startsWith("recebimentos-mes-cache:"))
         .forEach((k) => localStorage.removeItem(k));
 
       await Promise.all([

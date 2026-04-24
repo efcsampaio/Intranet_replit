@@ -9,13 +9,17 @@ import {
   CartesianGrid,
   Legend,
   LabelList,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
-import type { FilialAgg } from "@/hooks/useRecebimentosMes";
+import type { FilialAgg, TipoRecebAgg } from "@/hooks/useRecebimentosMes";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   porFilial: FilialAgg[];
+  porTipoRecebimento?: TipoRecebAgg[];
   projecaoPorFilial?: Record<string, number>;
   loading?: boolean;
 }
@@ -32,6 +36,20 @@ const FILIAIS_VISIVEIS = ["1", "9", "10"];
 const COLOR_ATUAL = "#1e3a8a"; // azul escuro
 const COLOR_PROJ = "#60a5fa"; // azul claro
 
+// Paleta para os tipos de recebimento (segue o tema do app — ciano/azul/emerald/violet)
+const TIPO_COLORS = [
+  "#22d3ee", // cyan-400
+  "#60a5fa", // blue-400
+  "#34d399", // emerald-400
+  "#a78bfa", // violet-400
+  "#f472b6", // pink-400
+  "#fbbf24", // amber-400
+  "#f87171", // red-400
+  "#94a3b8", // slate-400
+  "#2dd4bf", // teal-400
+  "#c084fc", // purple-400
+];
+
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -39,6 +57,7 @@ const RecebimentosFiliaisModal = ({
   open,
   onOpenChange,
   porFilial,
+  porTipoRecebimento = [],
   projecaoPorFilial = {},
   loading,
 }: Props) => {
@@ -60,9 +79,15 @@ const RecebimentosFiliaisModal = ({
   const totalAtual = data.reduce((acc, d) => acc + d.atual, 0);
   const totalProj = data.reduce((acc, d) => acc + d.projetado, 0);
 
+  const totalPorTipo = porTipoRecebimento.reduce((acc, t) => acc + t.total, 0);
+  const tiposData = porTipoRecebimento.map((t) => ({
+    ...t,
+    pct: totalPorTipo > 0 ? (t.total / totalPorTipo) * 100 : 0,
+  }));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl bg-[#020617] border-white/10">
+      <DialogContent className="max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Recebimentos por filial — projetado vs atual</DialogTitle>
         </DialogHeader>
@@ -161,6 +186,97 @@ const RecebimentosFiliaisModal = ({
                 )}
               </span>
             </div>
+          </div>
+
+          {/* Recebimentos por tipo (canal) */}
+          <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+                Recebimentos por tipo
+              </h3>
+              <span className="text-xs text-slate-400">
+                Total: <span className="text-white font-semibold">{fmt(totalPorTipo)}</span>
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="flex h-48 items-center justify-center text-sm text-slate-400">
+                Carregando…
+              </div>
+            ) : tiposData.length === 0 ? (
+              <div className="flex h-32 items-center justify-center text-sm text-slate-400">
+                Sem dados de tipo de recebimento no período.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Donut chart */}
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={tiposData}
+                        dataKey="total"
+                        nameKey="nome"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={85}
+                        paddingAngle={2}
+                        stroke="#020617"
+                        strokeWidth={2}
+                      >
+                        {tiposData.map((_, i) => (
+                          <Cell key={i} fill={TIPO_COLORS[i % TIPO_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          background: "#0b1220",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          borderRadius: 8,
+                          color: "#e2e8f0",
+                        }}
+                        formatter={(value: number, _n, item: any) => {
+                          const pct = item?.payload?.pct ?? 0;
+                          return [`${fmt(value)} (${pct.toFixed(1)}%)`, item?.payload?.nome];
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Lista detalhada */}
+                <div className="flex flex-col gap-1.5 overflow-y-auto max-h-64 pr-1">
+                  {tiposData.map((t, i) => (
+                    <div
+                      key={t.tipo}
+                      className="flex items-center justify-between rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-1.5"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="h-2.5 w-2.5 rounded-sm shrink-0"
+                          style={{ background: TIPO_COLORS[i % TIPO_COLORS.length] }}
+                        />
+                        <span className="text-xs font-medium text-slate-100 truncate">
+                          {t.nome}
+                        </span>
+                        <span className="text-[10px] text-slate-500 shrink-0">
+                          ({t.titulos})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-semibold text-white">
+                          {fmt(t.total)}
+                        </span>
+                        <span className="text-[10px] text-slate-400 w-12 text-right">
+                          {t.pct.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </DialogContent>

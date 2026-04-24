@@ -8,11 +8,19 @@ export interface FilialAgg {
   total: number;
 }
 
+export interface TipoRecebAgg {
+  tipo: string;
+  nome: string;
+  titulos: number;
+  total: number;
+}
+
 export interface RecebimentosMesData {
   clientes: number;
   titulosRecebidos: number;
   totalRecebido: number;
   porFilial: FilialAgg[];
+  porTipoRecebimento: TipoRecebAgg[];
 }
 
 interface Params {
@@ -21,7 +29,7 @@ interface Params {
   enabled?: boolean;
 }
 
-const STORAGE_PREFIX = "recebimentos-mes-cache:v1:";
+const STORAGE_PREFIX = "recebimentos-mes-cache:v2:";
 
 function readCache(key: string): RecebimentosMesData | undefined {
   try {
@@ -34,6 +42,7 @@ function readCache(key: string): RecebimentosMesData | undefined {
       titulosRecebidos: Number(parsed.titulosRecebidos ?? 0),
       totalRecebido: Number(parsed.totalRecebido ?? 0),
       porFilial: Array.isArray(parsed.porFilial) ? parsed.porFilial : [],
+      porTipoRecebimento: Array.isArray(parsed.porTipoRecebimento) ? parsed.porTipoRecebimento : [],
     };
   } catch {
     return undefined;
@@ -72,6 +81,7 @@ export function useRecebimentosMes({ startDate, endDate, enabled = true }: Param
         titulosRecebidos: Number(data?.titulosRecebidos ?? 0),
         totalRecebido: Number(data?.totalRecebido ?? 0),
         porFilial: Array.isArray(data?.porFilial) ? data.porFilial : [],
+        porTipoRecebimento: Array.isArray(data?.porTipoRecebimento) ? data.porTipoRecebimento : [],
       };
       writeCache(cacheKey, payload);
       return payload;

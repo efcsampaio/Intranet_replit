@@ -11,11 +11,13 @@ const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 interface FilialAgg { id: string; clientes: number; titulos: number; total: number; }
+interface TipoRecebAgg { tipo: string; nome: string; titulos: number; total: number; }
 interface Payload {
   clientes: number;
   titulosRecebidos: number;
   totalRecebido: number;
   porFilial?: FilialAgg[];
+  porTipoRecebimento?: TipoRecebAgg[];
 }
 interface CacheEntry {
   expiresAt: number;
@@ -81,6 +83,34 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+// Mapeamento de códigos do IXC -> nome amigável do tipo de recebimento.
+// IXC usa o campo `tipo_doc` (ou variações) com códigos de 1 caractere.
+const TIPO_RECEB_MAP: Record<string, string> = {
+  B: "Boleto",
+  D: "Dinheiro",
+  H: "Cheque",
+  X: "Cartão de crédito",
+  C: "Cartão de crédito",
+  E: "Cartão de débito",
+  P: "Pix",
+  T: "Transferência",
+  O: "Depósito",
+  K: "Débito em conta",
+  R: "Crédito",
+  N: "Nenhum",
+};
+
+const normalizarTipoReceb = (raw: unknown): { tipo: string; nome: string } => {
+  const s = String(raw ?? "").trim();
+  if (!s) return { tipo: "?", nome: "Não informado" };
+  // se já vier o nome completo
+  if (s.length > 2) {
+    return { tipo: s.toUpperCase().slice(0, 3), nome: s };
+  }
+  const up = s.toUpperCase();
+  return { tipo: up, nome: TIPO_RECEB_MAP[up] ?? `Outro (${up})` };
+};
+
 async function agregarRecebimentos(
   apiToken: string,
   startDate: string,
@@ -105,6 +135,7 @@ async function agregarRecebimentos(
   let totalRecebido = 0;
   const clientesSet = new Set<string>();
   const filiais = new Map<string, { clientes: Set<string>; titulos: number; total: number }>();
+  const tipos = new Map<string, { nome: string; titulos: number; total: number }>();
 
   while (acumulados < totalGeral && pagina <= 30) {
     const data = await ixcListar(apiToken, "/fn_areceber", {
@@ -144,6 +175,24 @@ async function agregarRecebimentos(
       f.titulos += 1;
       f.total += valor;
       if (cli) f.clientes.add(cli);
+
+      // tipo de recebimento — testa múltiplos campos possíveis do IXC
+      const tipoRaw =
+        (r as any).tipo_doc ??
+        (r as any).tipo_documento ??
+        (r as any).id_tipo_doc ??
+        (r as any).forma_pagamento ??
+        (r as any).tipo_pgto ??
+        (r as any).recebido_via_pix ??
+        "";
+      const { tipo, nome } = normalizarTipoReceb(tipoRaw);
+      let t = tipos.get(tipo);
+      if (!t) {
+        t = { nome, titulos: 0, total: 0 };
+        tipos.set(tipo, t);
+      }
+      t.titulos += 1;
+      t.total += valor;
     }
 
     acumulados += registros.length;
@@ -158,12 +207,17 @@ async function agregarRecebimentos(
     total: v.total,
   }));
 
-  console.log(`[diag] campo=${dateField} resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido} filiais=${porFilial.length}`);
+  const porTipoRecebimento: TipoRecebAgg[] = Array.from(tipos.entries())
+    .map(([tipo, v]) => ({ tipo, nome: v.nome, titulos: v.titulos, total: v.total }))
+    .sort((a, b) => b.total - a.total);
+
+  console.log(`[diag] campo=${dateField} resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido} filiais=${porFilial.length} tipos=${porTipoRecebimento.length}`);
   return {
     clientes: clientesSet.size,
     titulosRecebidos,
     totalRecebido,
     porFilial,
+    porTipoRecebimento,
   };
 }
 
@@ -193,7 +247,7 @@ Deno.serve(async (req) => {
     const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v8|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v9|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
