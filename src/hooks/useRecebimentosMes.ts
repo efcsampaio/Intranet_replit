@@ -8,11 +8,19 @@ export interface FilialAgg {
   total: number;
 }
 
+export interface TipoRecebAgg {
+  tipo: string;
+  nome: string;
+  titulos: number;
+  total: number;
+}
+
 export interface RecebimentosMesData {
   clientes: number;
   titulosRecebidos: number;
   totalRecebido: number;
   porFilial: FilialAgg[];
+  porTipoRecebimento: TipoRecebAgg[];
 }
 
 interface Params {
