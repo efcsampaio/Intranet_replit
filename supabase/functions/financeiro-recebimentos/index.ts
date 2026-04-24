@@ -1,5 +1,5 @@
 // Edge function: agrega recebimentos do IXC no período (relatório de recebimentos).
-// Filtra fn_areceber por baixa_data entre startDate e endDate, status = 'R' (recebido).
+// Filtra fn_areceber por pagamento_data entre startDate e endDate, status = 'R' (recebido).
 // Retorna: { clientes, titulosRecebidos, totalRecebido }
 
 const corsHeaders = {
@@ -20,6 +20,8 @@ interface IxcResp {
   total: string | number;
   registros: Array<Record<string, unknown>>;
 }
+
+type DateField = "baixa_data" | "pagamento_data" | "credito_data";
 
 async function ixcListar(
   apiToken: string,
@@ -76,12 +78,13 @@ async function agregarRecebimentos(
   apiToken: string,
   startDate: string,
   endDate: string,
+  dateField: DateField = "credito_data",
 ) {
-  // baixa_data é timestamp; usar > startDate-1 e < endDate+1 ampliado para incluir limites.
-  // Como o IXC não aceita >= em campo timestamp, usamos um range "fechado" via startDate 00:00 e endDate 23:59.
+  // O relatório de recebimentos do IXC considera a data de recebimento/pagamento.
+  // Como a API não aceita >=/<= em campos datetime, usamos um range fechado por hora.
   const grid = JSON.stringify([
-    { TB: "fn_areceber.baixa_data", OP: ">", P: `${startDate} 00:00:00` },
-    { TB: "fn_areceber.baixa_data", OP: "<", P: `${endDate} 23:59:59` },
+    { TB: `fn_areceber.${dateField}`, OP: ">", P: `${startDate} 00:00:00` },
+    { TB: `fn_areceber.${dateField}`, OP: "<", P: `${endDate} 23:59:59` },
     { TB: "fn_areceber.status", OP: "=", P: "R" },
   ]);
 
@@ -99,7 +102,7 @@ async function agregarRecebimentos(
       qtype: "fn_areceber.id",
       query: "",
       session: "1",
-      sortname: "fn_areceber.baixa_data",
+      sortname: `fn_areceber.${dateField}`,
       sortorder: "desc",
       rp: String(rp),
       page: String(pagina),
@@ -119,8 +122,8 @@ async function agregarRecebimentos(
 
     for (const r of registros) {
       titulosRecebidos += 1;
-      // valor_recebido é o valor efetivamente recebido (com juros/multas).
-      const valor = num((r as any).valor_recebido) || num((r as any).pagamento_valor) || num((r as any).valor);
+      // No relatório de recebimentos o total acompanha o valor do pagamento liquidado.
+      const valor = num((r as any).pagamento_valor) || num((r as any).valor_recebido) || num((r as any).valor);
       totalRecebido += valor;
       const cli = String((r as any).id_cliente ?? "").trim();
       if (cli) clientesSet.add(cli);
@@ -131,7 +134,7 @@ async function agregarRecebimentos(
     pagina += 1;
   }
 
-  console.log(`[diag] resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido}`);
+  console.log(`[diag] campo=${dateField} resultado: clientes=${clientesSet.size} titulos=${titulosRecebidos} total=${totalRecebido}`);
   return {
     clientes: clientesSet.size,
     titulosRecebidos,
@@ -153,7 +156,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { startDate, endDate } = await req.json();
+    const { startDate, endDate, dateField, debug } = await req.json();
     if (!startDate || !endDate) {
       return new Response(
         JSON.stringify({ error: "startDate e endDate são obrigatórios (YYYY-MM-DD)" }),
@@ -161,8 +164,11 @@ Deno.serve(async (req) => {
       );
     }
 
+    const allowedFields: DateField[] = ["baixa_data", "pagamento_data", "credito_data"];
+    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "baixa_data";
+
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v2|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v4|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
@@ -172,7 +178,20 @@ Deno.serve(async (req) => {
       );
     }
 
-    const payload = await agregarRecebimentos(apiToken, startDate, endDate);
+    if (debug) {
+      const comparacao = Object.fromEntries(
+        await Promise.all(
+          allowedFields.map(async (field) => [field, await agregarRecebimentos(apiToken, startDate, endDate, field)]),
+        ),
+      );
+
+      return new Response(
+        JSON.stringify({ selectedField, comparacao }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const payload = await agregarRecebimentos(apiToken, startDate, endDate, selectedField);
     cache.set(cacheKey, { payload, expiresAt: now + CACHE_TTL_MS });
 
     return new Response(
