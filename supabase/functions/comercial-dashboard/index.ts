@@ -349,6 +349,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const ordensAgendamentoHoje = await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []);
 
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
@@ -360,6 +361,11 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const instalacoesDoDiaCount = contratos.filter(
     (c) => getDataAtivacaoContrato(c) === hojeStr,
   ).length;
+  const agendamentosDoDiaCount = ordensAgendamentoHoje.filter((os) => {
+    const assunto = normalizarTexto(os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
+    const status = normalizarTexto(os.status ?? os.status_os ?? os.status_label ?? os.descricao_status ?? "");
+    return assunto === OS_ASSUNTO_AGENDAMENTO && OS_AGENDAMENTO_STATUS_VALIDOS.has(status);
+  }).length;
 
   const matchInstalacao = (a: Record<string, unknown>) => {
     const idAssunto = String(a.id_assunto ?? "").trim();
