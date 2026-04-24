@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
     }
 
     const allowedFields: DateField[] = ["baixa_data", "pagamento_data", "credito_data"];
-    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
+    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "baixa_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
     const cacheKey = `v4|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
