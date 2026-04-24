@@ -82,9 +82,10 @@ async function agregarRecebimentos(
 ) {
   // O relatório de recebimentos do IXC considera a data de recebimento/pagamento.
   // Como a API não aceita >=/<= em campos datetime, usamos um range fechado por hora.
+  // IXC trata datetime com OP ">=" e "<=" inclusivos. Usamos o range completo do dia.
   const grid = JSON.stringify([
-    { TB: `fn_areceber.${dateField}`, OP: ">", P: `${startDate} 00:00:00` },
-    { TB: `fn_areceber.${dateField}`, OP: "<", P: `${endDate} 23:59:59` },
+    { TB: `fn_areceber.${dateField}`, OP: ">=", P: `${startDate} 00:00:00` },
+    { TB: `fn_areceber.${dateField}`, OP: "<=", P: `${endDate} 23:59:59` },
     { TB: "fn_areceber.status", OP: "=", P: "R" },
   ]);
 
@@ -165,10 +166,10 @@ Deno.serve(async (req) => {
     }
 
     const allowedFields: DateField[] = ["baixa_data", "pagamento_data", "credito_data"];
-    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "baixa_data";
+    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v4|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v6|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
