@@ -51,6 +51,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const titulosRecebidos = recebimentos?.titulosRecebidos ?? 0;
   const porFilial = recebimentos?.porFilial ?? [];
   const porTipoRecebimento = recebimentos?.porTipoRecebimento ?? [];
+  const porContaBancaria = recebimentos?.porContaBancaria ?? [];
   const [filiaisOpen, setFiliaisOpen] = useState(false);
 
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
@@ -254,6 +255,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         onOpenChange={setFiliaisOpen}
         porFilial={porFilial}
         porTipoRecebimento={porTipoRecebimento}
+        porContaBancaria={porContaBancaria}
         projecaoPorFilial={projecaoPorFilial}
         loading={loadingRecebimentos}
       />
