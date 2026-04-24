@@ -28,8 +28,8 @@ const FILIAL_NAMES: Record<string, string> = {
 };
 const FILIAIS_VISIVEIS = ["1", "9", "10"];
 
-const COLOR_PROJ = "#a78bfa";
-const COLOR_ATUAL = "#22d3ee";
+const COLOR_PROJ = "hsl(var(--k2-cyan))";
+const COLOR_ATUAL = "hsl(var(--k2-emerald))";
 
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
