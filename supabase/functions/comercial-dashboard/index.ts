@@ -37,6 +37,14 @@ const STATUS_COD_VALIDOS = new Set([
   "f", "c", "t", "en", "as", "ag", "rag", "ex", "an",
 ]);
 const OS_AGENDAMENTO_STATUS_VALIDOS = new Set([
+  "osab",
+  "osdeslocamento",
+  "osan",
+  "osex",
+  "osen",
+  "osas",
+  "osrag",
+  "osag",
   "aberta",
   "deslocamento",
   "analise",
@@ -47,6 +55,7 @@ const OS_AGENDAMENTO_STATUS_VALIDOS = new Set([
   "agendada",
 ]);
 const OS_ASSUNTO_AGENDAMENTO = "ativacao de servico";
+const OS_ASSUNTO_AGENDAMENTO_REGEX = /ativacao\s+de\s+servico/;
 
 const normalizarTexto = (s: unknown) =>
   String(s ?? "")
@@ -229,16 +238,16 @@ async function fetchOrdensServicoAgendamentoHoje(
 
   while (todos.length < total && pagina <= 10) {
     const data = await ixcListar(apiToken, "/su_oss_chamado", {
-      qtype: "data_inicio",
+      qtype: "data_agenda",
       query: "",
       session: "1",
-      sortname: "data_inicio",
+      sortname: "data_agenda",
       sortorder: "desc",
       rp: String(rp),
       page: String(pagina),
       grid_param: gridParam([
-        { TB: "su_oss_chamado.data_inicio", OP: ">=", P: inicioDia },
-        { TB: "su_oss_chamado.data_inicio", OP: "<=", P: fimDia },
+        { TB: "su_oss_chamado.data_agenda", OP: ">=", P: inicioDia },
+        { TB: "su_oss_chamado.data_agenda", OP: "<=", P: fimDia },
       ]),
     });
     const registros = Array.isArray(data?.registros) ? data.registros : [];
@@ -363,8 +372,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   ).length;
   const agendamentosDoDiaCount = ordensAgendamentoHoje.filter((os) => {
     const assunto = normalizarTexto(os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
-    const status = normalizarTexto(os.status ?? os.status_os ?? os.status_label ?? os.descricao_status ?? "");
-    return assunto === OS_ASSUNTO_AGENDAMENTO && OS_AGENDAMENTO_STATUS_VALIDOS.has(status);
+    const status = normalizarTexto(os.status ?? os.id_status ?? os.status_os ?? os.status_label ?? os.descricao_status ?? "");
+    return (assunto === OS_ASSUNTO_AGENDAMENTO || OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto)) && OS_AGENDAMENTO_STATUS_VALIDOS.has(status);
   }).length;
 
   const matchInstalacao = (a: Record<string, unknown>) => {
