@@ -8,7 +8,7 @@ const corsHeaders = {
 };
 
 const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
-const CACHE_TTL_MS = 2 * 60 * 1000;
+const CACHE_TTL_MS = 15 * 60 * 1000;
 
 interface FilialAgg { id: string; clientes: number; titulos: number; total: number; }
 interface Payload {
