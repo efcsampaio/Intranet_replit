@@ -79,9 +79,15 @@ const RecebimentosFiliaisModal = ({
   const totalAtual = data.reduce((acc, d) => acc + d.atual, 0);
   const totalProj = data.reduce((acc, d) => acc + d.projetado, 0);
 
+  const totalPorTipo = porTipoRecebimento.reduce((acc, t) => acc + t.total, 0);
+  const tiposData = porTipoRecebimento.map((t) => ({
+    ...t,
+    pct: totalPorTipo > 0 ? (t.total / totalPorTipo) * 100 : 0,
+  }));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl bg-[#020617] border-white/10">
+      <DialogContent className="max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Recebimentos por filial — projetado vs atual</DialogTitle>
         </DialogHeader>
