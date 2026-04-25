@@ -65,9 +65,9 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
 
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
 
-  const projecaoGastos = 1300000;
+  const projecaoGastos = Number((projecaoRow as any)?.projecao_gastos ?? 1300000);
   const gastosAtuais = gastosMes?.totalPago ?? 0;
-  const pctGastos = Math.min(100, (gastosAtuais / projecaoGastos) * 100);
+  const pctGastos = projecaoGastos > 0 ? Math.min(100, (gastosAtuais / projecaoGastos) * 100) : 0;
   const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   const gastosBarColor = pctGastos >= 90 ? "bg-rose-400" : pctGastos >= 75 ? "bg-amber-400" : "bg-emerald-400";
@@ -79,8 +79,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
-  const projecaoCanc = 500;
-  const pctCanc = Math.min(100, (cancelamentosAtual / projecaoCanc) * 100);
+  const projecaoCanc = Number((projecaoRow as any)?.projecao_cancelamentos ?? 500);
+  const pctCanc = projecaoCanc > 0 ? Math.min(100, (cancelamentosAtual / projecaoCanc) * 100) : 0;
   const cancBar = pctCanc >= 90 ? "bg-rose-400" : pctCanc >= 75 ? "bg-amber-400" : "bg-emerald-400";
   const cancText = pctCanc >= 90 ? "text-rose-400" : pctCanc >= 75 ? "text-amber-400" : "text-emerald-400";
   const cancGlow =
@@ -94,6 +94,11 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [val1, setVal1] = useState("");
   const [val9, setVal9] = useState("");
   const [val10, setVal10] = useState("");
+  const [tetosOpen, setTetosOpen] = useState(false);
+  const [valGastos, setValGastos] = useState("");
+  const [valCancelamentos, setValCancelamentos] = useState("");
+  const gastosAlert = pctGastos >= 90;
+  const cancAlert = pctCanc >= 90;
 
   useEffect(() => {
     if (modalOpen) {
@@ -102,6 +107,13 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       setVal10(projF10 > 0 ? String(projF10) : "");
     }
   }, [modalOpen, projF1, projF9, projF10]);
+
+  useEffect(() => {
+    if (tetosOpen) {
+      setValGastos(projecaoGastos > 0 ? String(projecaoGastos) : "");
+      setValCancelamentos(projecaoCanc > 0 ? String(projecaoCanc) : "");
+    }
+  }, [tetosOpen, projecaoGastos, projecaoCanc]);
 
   const parseNum = (s: string) => {
     const n = parseFloat(s.replace(",", "."));
