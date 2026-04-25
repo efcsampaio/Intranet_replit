@@ -75,6 +75,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
     rankingEndDate: format(today, "yyyy-MM-dd"),
     currentUserId: user?.ixcFuncionarioId ?? null,
     role: user?.role ?? null,
+    mode: "instaladasAguardando",
   });
 
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
