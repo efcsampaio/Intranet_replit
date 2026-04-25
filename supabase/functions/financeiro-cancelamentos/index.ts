@@ -116,12 +116,37 @@ async function carregarCondominiosMap(apiToken: string): Promise<Map<string, str
   return map;
 }
 
+async function carregarPlanosValorMap(apiToken: string): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  try {
+    const data = await ixcListar(apiToken, "/vd_contratos", {
+      qtype: "id",
+      query: "",
+      session: "1",
+      sortname: "id",
+      sortorder: "asc",
+      rp: "5000",
+      page: "1",
+      grid_param: "[]",
+    });
+    for (const p of data.registros ?? []) {
+      const id = String(p.id ?? "").trim();
+      const valor = num(p.valor_contrato) || num(p.valor) || num(p.valor_plano);
+      if (id && valor > 0) map.set(id, valor);
+    }
+  } catch (error) {
+    console.warn("[financeiro-cancelamentos] não foi possível carregar planos de venda", error);
+  }
+  return map;
+}
+
 async function contarCancelamentos(
   apiToken: string,
   startDate: string,
   endDate: string,
 ): Promise<CancelamentosPayload> {
   const condominiosMap = await carregarCondominiosMap(apiToken);
+  const planosValorMap = await carregarPlanosValorMap(apiToken);
   const grid = JSON.stringify([
     { TB: "cliente_contrato.data_cancelamento", OP: ">=", P: startDate },
     { TB: "cliente_contrato.data_cancelamento", OP: "<=", P: endDate },
@@ -156,7 +181,9 @@ async function contarCancelamentos(
 
     for (const r of registros) {
       count += 1;
+      const idVdContrato = String((r as any).id_vd_contrato ?? "").trim();
       const valor =
+        (idVdContrato && idVdContrato !== "0" ? (planosValorMap.get(idVdContrato) ?? 0) : 0) ||
         num((r as any).valor) ||
         num((r as any).valor_mensal) ||
         num((r as any).valor_plano) ||
