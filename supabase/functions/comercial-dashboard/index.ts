@@ -444,7 +444,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const ordensAgendamentoHoje = await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []);
+  const ordensAgendamentoHoje = isFullMode ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
 
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
