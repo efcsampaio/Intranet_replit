@@ -395,8 +395,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const agendamentosDoDiaCount = ordensAgendamentoHoje.filter((os) => {
     const idAssuntoOs = String(os.id_assunto ?? "").trim();
     const assunto = normalizarTexto(assuntoOsMap.get(idAssuntoOs) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
-    const status = normalizarTexto(os.status ?? os.id_status ?? os.status_os ?? os.status_label ?? os.descricao_status ?? "");
-    return assunto === OS_ASSUNTO_AGENDAMENTO && OS_AGENDAMENTO_STATUS_VALIDOS.has(status);
+    // Mantém a contagem da agenda original do dia, mesmo após a OS ser executada/solucionada.
+    return assunto === OS_ASSUNTO_AGENDAMENTO;
   }).length;
 
   const matchInstalacao = (a: Record<string, unknown>) => {
