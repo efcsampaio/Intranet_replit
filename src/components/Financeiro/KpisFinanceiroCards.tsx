@@ -23,7 +23,7 @@ import type { CancelamentosMesData } from "@/hooks/useCancelamentosMes";
 import { z } from "zod";
 
 interface Props {
-  cancelamentosAtual: number | CancelamentosMesData;
+  cancelamentosAtual?: number | CancelamentosMesData;
   loadingCancelamentos: boolean;
 }
 
@@ -33,10 +33,10 @@ const tetoCancelamentosSchema = z.number().min(1, "Informe um teto de cancelamen
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "financeiro";
-  const cancelamentosData = typeof cancelamentosAtual === "number"
+  const cancelamentosData = !cancelamentosAtual || typeof cancelamentosAtual === "number"
     ? { count: cancelamentosAtual, totalValor: 0, ticketMedio: 0, porCondominio: [] }
     : cancelamentosAtual;
-  const cancelamentosCount = cancelamentosData.count;
+  const cancelamentosCount = cancelamentosData.count ?? 0;
 
   const today = new Date();
   const year = today.getFullYear();
