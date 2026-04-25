@@ -372,6 +372,21 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
   const isFullMode = input.mode === "full";
 
+  if (input.mode === "comparativoCondominios") {
+    const targetCondominios = Array.isArray(input.targetCondominios)
+      ? input.targetCondominios.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 12)
+      : [];
+    const mapa = await carregarClientesCondominiosTop(apiToken, targetCondominios);
+    return {
+      mode: "comparativoCondominios",
+      instaladasAguardandoPorCondominio: targetCondominios.map((nome) => ({
+        nome,
+        qtd: mapa.get(nome) ?? mapa.get([...mapa.keys()].find((k) => normalizarTexto(k) === normalizarTexto(nome)) ?? "") ?? 0,
+      })),
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   // Período expandido para cobrir tanto data_ativacao quanto data_cadastro_sistema/ranking
   const minStart = [startDate, rankingStartDate].sort()[0];
   const maxEnd = [endDate, rankingEndDate].sort().reverse()[0];
