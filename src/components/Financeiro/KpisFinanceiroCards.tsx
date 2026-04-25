@@ -25,10 +25,8 @@ interface Props {
   loadingCancelamentos: boolean;
 }
 
-const tetoSchema = z.object({
-  gastos: z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto"),
-  cancelamentos: z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto"),
-});
+const tetoGastosSchema = z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto");
+const tetoCancelamentosSchema = z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto");
 
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
@@ -94,7 +92,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [val1, setVal1] = useState("");
   const [val9, setVal9] = useState("");
   const [val10, setVal10] = useState("");
-  const [tetosOpen, setTetosOpen] = useState(false);
+  const [gastosOpen, setGastosOpen] = useState(false);
+  const [cancelamentosOpen, setCancelamentosOpen] = useState(false);
   const [valGastos, setValGastos] = useState("");
   const [valCancelamentos, setValCancelamentos] = useState("");
   const gastosAlert = pctGastos >= 90;
@@ -109,11 +108,16 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   }, [modalOpen, projF1, projF9, projF10]);
 
   useEffect(() => {
-    if (tetosOpen) {
+    if (gastosOpen) {
       setValGastos(projecaoGastos > 0 ? String(projecaoGastos) : "");
+    }
+  }, [gastosOpen, projecaoGastos]);
+
+  useEffect(() => {
+    if (cancelamentosOpen) {
       setValCancelamentos(projecaoCanc > 0 ? String(projecaoCanc) : "");
     }
-  }, [tetosOpen, projecaoGastos, projecaoCanc]);
+  }, [cancelamentosOpen, projecaoCanc]);
 
   const parseNum = (s: string) => {
     const n = parseFloat(s.replace(",", "."));
@@ -146,11 +150,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
     }
   };
 
-  const handleSaveTetos = async () => {
-    const parsed = tetoSchema.safeParse({
-      gastos: parseNum(valGastos || "0"),
-      cancelamentos: parseNum(valCancelamentos || "0"),
-    });
+  const handleSaveGastos = async () => {
+    const parsed = tetoGastosSchema.safeParse(parseNum(valGastos || "0"));
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Informe valores válidos");
       return;
@@ -163,13 +164,37 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         projecao_filial_1: projF1,
         projecao_filial_9: projF9,
         projecao_filial_10: projF10,
-        projecao_gastos: parsed.data.gastos,
-        projecao_cancelamentos: parsed.data.cancelamentos,
+        projecao_gastos: parsed.data,
+        projecao_cancelamentos: projecaoCanc,
       });
-      toast.success("Tetos atualizados");
-      setTetosOpen(false);
+      toast.success("Teto de gastos atualizado");
+      setGastosOpen(false);
     } catch (e: any) {
-      toast.error(e?.message ?? "Erro ao salvar tetos");
+      toast.error(e?.message ?? "Erro ao salvar teto de gastos");
+    }
+  };
+
+  const handleSaveCancelamentos = async () => {
+    const parsed = tetoCancelamentosSchema.safeParse(parseNum(valCancelamentos || "0"));
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Informe valores válidos");
+      return;
+    }
+    try {
+      await upsertProjecao.mutateAsync({
+        year,
+        month,
+        projecao_faturamento: projecao,
+        projecao_filial_1: projF1,
+        projecao_filial_9: projF9,
+        projecao_filial_10: projF10,
+        projecao_gastos: projecaoGastos,
+        projecao_cancelamentos: parsed.data,
+      });
+      toast.success("Teto de cancelamentos atualizado");
+      setCancelamentosOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erro ao salvar teto de cancelamentos");
     }
   };
 
@@ -256,7 +281,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de gastos</span>
               {canEdit && (
-                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
+                <button onClick={() => setGastosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -288,7 +313,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de cancelamentos</span>
               {canEdit && (
-                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
+                <button onClick={() => setCancelamentosOpen(true)} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -386,24 +411,40 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         </DialogContent>
       </Dialog>
 
-      <Dialog open={tetosOpen} onOpenChange={setTetosOpen}>
+      <Dialog open={gastosOpen} onOpenChange={setGastosOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Editar tetos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
+            <DialogTitle>Editar teto de gastos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label htmlFor="teto-gastos">Teto de gastos</Label>
               <Input id="teto-gastos" type="number" step="0.01" min="1" value={valGastos} onChange={(e) => setValGastos(e.target.value)} placeholder="0,00" />
             </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setGastosOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSaveGastos} disabled={upsertProjecao.isPending}>
+              {upsertProjecao.isPending ? "Salvando…" : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cancelamentosOpen} onOpenChange={setCancelamentosOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar teto de cancelamentos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label htmlFor="teto-cancelamentos">Teto de cancelamentos</Label>
               <Input id="teto-cancelamentos" type="number" step="1" min="1" value={valCancelamentos} onChange={(e) => setValCancelamentos(e.target.value)} placeholder="0" />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setTetosOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSaveTetos} disabled={upsertProjecao.isPending}>
+            <Button variant="ghost" onClick={() => setCancelamentosOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSaveCancelamentos} disabled={upsertProjecao.isPending}>
               {upsertProjecao.isPending ? "Salvando…" : "Salvar"}
             </Button>
           </DialogFooter>
