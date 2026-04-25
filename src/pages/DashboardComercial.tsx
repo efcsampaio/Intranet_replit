@@ -761,7 +761,10 @@ const DashboardComercial = () => {
                       const COLORS_PLANO = ["#06b6d4", "#22d3ee", "#67e8f9", "#0891b2", "#0e7490", "#155e75", "#164e63"];
                       const COLORS_COND = ["#f59e0b", "#fbbf24", "#fcd34d", "#d97706", "#b45309", "#92400e", "#78350f"];
 
-                      const porPlanoFull = (() => {
+                      const porPlanoBackend = ((data as any)?.instaladasAguardandoPorPlano ?? []) as Array<{ nome: string; qtd: number }>;
+                      const porCondBackend = ((data as any)?.instaladasAguardandoPorCondominio ?? []) as Array<{ nome: string; qtd: number }>;
+
+                      const porPlanoFull = porPlanoBackend.length > 0 ? porPlanoBackend.map((x) => ({ plano: x.nome, qtd: x.qtd })) : (() => {
                         const m = new Map<string, number>();
                         for (const item of lista) {
                           const p = String((item as Record<string, unknown>).plano ?? "Sem plano").trim() || "Sem plano";
@@ -775,7 +778,10 @@ const DashboardComercial = () => {
                       const totalPlano = porPlanoFull.reduce((s, x) => s + x.qtd, 0);
                       const top8Plano = porPlano.reduce((s, x) => s + x.qtd, 0);
 
-                      const porCondominioFull = (() => {
+                      const porCondominioFull = porCondBackend.length > 0 ? {
+                        lista: porCondBackend.map((x) => ({ condominio: x.nome, qtd: x.qtd })),
+                        semCond: porCondBackend.find((x) => x.nome === "Não informado")?.qtd ?? 0,
+                      } : (() => {
                         const m = new Map<string, number>();
                         let semCond = 0;
                         for (const item of lista) {
@@ -819,7 +825,7 @@ const DashboardComercial = () => {
                         cursor: { fill: "rgba(255,255,255,0.04)" },
                       };
 
-                      if (lista.length === 0) {
+                      if (lista.length === 0 && porPlanoFull.length === 0 && porCondominioFull.lista.length === 0) {
                         return (
                           <p className="mt-4 text-[11px] text-slate-500 text-center py-6">
                             Sem dados para exibir nos gráficos.
