@@ -19,7 +19,7 @@ const Financeiro = () => {
   const startDate = format(startOfMonth(today), "yyyy-MM-dd");
   const endDate = format(endOfMonth(today), "yyyy-MM-dd");
 
-  const { data: cancelamentosAtual = 0, isLoading: loadingCancelamentos } = useCancelamentosMes({
+  const { data: cancelamentosAtual, isLoading: loadingCancelamentos } = useCancelamentosMes({
     startDate,
     endDate,
   });
@@ -33,7 +33,7 @@ const Financeiro = () => {
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["financeiro-recebimentos"] }),
-        queryClient.invalidateQueries({ queryKey: ["financeiro-cancelamentos"] }),
+        queryClient.invalidateQueries({ queryKey: ["cancelamentos-mes"] }),
         queryClient.invalidateQueries({ queryKey: ["projecao-faturamento"] }),
       ]);
       toast.success("Informações atualizadas");

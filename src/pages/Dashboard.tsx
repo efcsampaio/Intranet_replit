@@ -53,10 +53,11 @@ const Dashboard = () => {
   const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
   const vendasPeriodo = (data?.vendasNoPeriodoCount as number | undefined) ?? 0;
 
-  const { data: cancelamentosAtual = 0, isLoading: loadingCancelamentos } = useCancelamentosMes({
+  const { data: cancelamentosAtual, isLoading: loadingCancelamentos } = useCancelamentosMes({
     startDate,
     endDate,
   });
+  const cancelamentosCount = cancelamentosAtual?.count ?? 0;
 
   const upsertGoal = useUpsertSalesGoal();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -72,7 +73,7 @@ const Dashboard = () => {
   const upsertLiquidez = useUpsertLiquidezGoal();
   const [liqModalOpen, setLiqModalOpen] = useState(false);
   const [liqInputValue, setLiqInputValue] = useState("");
-  const liquidezAtual = instalacoesPeriodo - cancelamentosAtual;
+  const liquidezAtual = instalacoesPeriodo - cancelamentosCount;
   const pctLiquidez = metaLiquidez > 0 ? Math.min(100, (liquidezAtual / metaLiquidez) * 100) : 0;
 
   // Meta Financeira (mesmo cálculo do card "Projeção de gastos" da seção Financeiro)

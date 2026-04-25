@@ -17,9 +17,22 @@ const CACHE_TTL_MS = 2 * 60 * 1000;
 
 interface CacheEntry {
   expiresAt: number;
-  count: number;
+  payload: CancelamentosPayload;
 }
 const cache = new Map<string, CacheEntry>();
+
+interface CancelamentoCondominioAgg {
+  condominio: string;
+  contratos: number;
+  totalValor: number;
+}
+
+interface CancelamentosPayload {
+  count: number;
+  totalValor: number;
+  ticketMedio: number;
+  porCondominio: CancelamentoCondominioAgg[];
+}
 
 interface IxcResp {
   total: string | number;
@@ -60,11 +73,55 @@ async function ixcListar(
 
 const norm = (v: unknown) => String(v ?? "").trim().toUpperCase();
 
+const num = (v: unknown): number => {
+  if (v === null || v === undefined || v === "") return 0;
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  let s = String(v).trim();
+  if (!s) return 0;
+  if (s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (s.includes(",")) s = s.replace(",", ".");
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const primeiroTexto = (obj: Record<string, unknown>, campos: string[]) => {
+  for (const campo of campos) {
+    const valor = String(obj[campo] ?? "").trim();
+    if (valor) return valor;
+  }
+  return "";
+};
+
+async function carregarCondominiosMap(apiToken: string): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  try {
+    const data = await ixcListar(apiToken, "/cliente_condominio", {
+      qtype: "id",
+      query: "",
+      session: "1",
+      sortname: "id",
+      sortorder: "asc",
+      rp: "5000",
+      page: "1",
+      grid_param: "[]",
+    });
+    for (const c of data.registros ?? []) {
+      const id = String(c.id ?? c.id_condominio ?? "").trim();
+      const nome = primeiroTexto(c, ["condominio", "nome", "descricao", "razao", "fantasia"]);
+      if (id && nome) map.set(id, nome);
+    }
+  } catch (error) {
+    console.warn("[financeiro-cancelamentos] não foi possível carregar condomínios", error);
+  }
+  return map;
+}
+
 async function contarCancelamentos(
   apiToken: string,
   startDate: string,
   endDate: string,
-): Promise<number> {
+): Promise<CancelamentosPayload> {
+  const condominiosMap = await carregarCondominiosMap(apiToken);
   const grid = JSON.stringify([
     { TB: "cliente_contrato.data_cancelamento", OP: ">=", P: startDate },
     { TB: "cliente_contrato.data_cancelamento", OP: "<=", P: endDate },
@@ -75,6 +132,8 @@ async function contarCancelamentos(
   let total = Number.POSITIVE_INFINITY;
   let acumulados = 0;
   let count = 0;
+  let totalValor = 0;
+  const porCondominio = new Map<string, { contratos: number; totalValor: number }>();
 
   while (acumulados < total && pagina <= 10) {
     const data = await ixcListar(apiToken, "/cliente_contrato", {
@@ -95,13 +154,42 @@ async function contarCancelamentos(
     }
     if (registros.length === 0) break;
 
-    count += registros.length;
+    for (const r of registros) {
+      count += 1;
+      const valor =
+        num((r as any).valor) ||
+        num((r as any).valor_mensal) ||
+        num((r as any).valor_plano) ||
+        num((r as any).valor_servico) ||
+        num((r as any).mensalidade) ||
+        num((r as any).valor_contrato);
+      totalValor += valor;
+
+      const idCondominio = String(
+        (r as any).id_condominio ?? (r as any).condominio_id ?? (r as any).id_cliente_condominio ?? "",
+      ).trim();
+      const nomeCondominio =
+        (idCondominio && condominiosMap.get(idCondominio)) ||
+        primeiroTexto(r, ["condominio", "nome_condominio", "cliente_condominio", "condominio_nome"]) ||
+        "Não informado";
+      const agg = porCondominio.get(nomeCondominio) ?? { contratos: 0, totalValor: 0 };
+      agg.contratos += 1;
+      agg.totalValor += valor;
+      porCondominio.set(nomeCondominio, agg);
+    }
     acumulados += registros.length;
     if (registros.length < rp) break;
     pagina += 1;
   }
 
-  return count;
+  return {
+    count,
+    totalValor,
+    ticketMedio: count > 0 ? totalValor / count : 0,
+    porCondominio: Array.from(porCondominio.entries())
+      .map(([condominio, v]) => ({ condominio, contratos: v.contratos, totalValor: v.totalValor }))
+      .sort((a, b) => b.contratos - a.contratos || b.totalValor - a.totalValor),
+  };
 }
 
 Deno.serve(async (req) => {
@@ -132,16 +220,16 @@ Deno.serve(async (req) => {
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
       return new Response(
-        JSON.stringify({ count: cached.count, cached: true }),
+        JSON.stringify({ ...cached.payload, cached: true }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const count = await contarCancelamentos(apiToken, startDate, endDate);
-    cache.set(cacheKey, { count, expiresAt: now + CACHE_TTL_MS });
+    const payload = await contarCancelamentos(apiToken, startDate, endDate);
+    cache.set(cacheKey, { payload, expiresAt: now + CACHE_TTL_MS });
 
     return new Response(
-      JSON.stringify({ count, cached: false }),
+      JSON.stringify({ ...payload, cached: false }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (error) {
