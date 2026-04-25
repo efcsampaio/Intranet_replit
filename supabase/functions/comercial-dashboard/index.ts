@@ -396,7 +396,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const idAssuntoOs = String(os.id_assunto ?? "").trim();
     const assunto = normalizarTexto(assuntoOsMap.get(idAssuntoOs) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
     // Mantém a contagem da agenda original do dia, mesmo após a OS ser executada/solucionada.
-    return assunto === OS_ASSUNTO_AGENDAMENTO;
+    return OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto);
   }).length;
 
   const matchInstalacao = (a: Record<string, unknown>) => {
