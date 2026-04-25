@@ -288,6 +288,43 @@ async function fetchOrdensServicoAgendamentoHoje(
   return todos;
 }
 
+async function carregarClientesCondominiosEPlanos(apiToken: string) {
+  const [clientesResp, condominiosResp, planosResp] = await Promise.all([
+    ixcListar(apiToken, "/cliente", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "20000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
+    ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
+    ixcListar(apiToken, "/vd_contratos", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
+  ]);
+
+  const condominioNomeMap = new Map<string, string>();
+  for (const cond of condominiosResp.registros ?? []) {
+    const id = String(cond.id ?? "").trim();
+    const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? "").trim();
+    if (id && nome) condominioNomeMap.set(id, nome);
+  }
+
+  const clienteCondominioMap = new Map<string, string>();
+  for (const cli of clientesResp.registros ?? []) {
+    const id = String(cli.id ?? "").trim();
+    if (!id) continue;
+    const idCondom = String(cli.id_condominio ?? "").trim();
+    const nomeCond = idCondom && idCondom !== "0" ? condominioNomeMap.get(idCondom) : "";
+    const bairro = String(cli.bairro ?? "").trim();
+    if (nomeCond) clienteCondominioMap.set(id, nomeCond);
+    else if (bairro) clienteCondominioMap.set(id, bairro);
+  }
+
+  const planoInfoMap = new Map<string, { nome: string; valor: number }>();
+  for (const p of planosResp.registros ?? []) {
+    const id = String(p.id ?? "").trim();
+    if (!id) continue;
+    const nome = String(p.nome ?? p.contrato ?? p.descricao ?? p.plano ?? `Plano #${id}`).trim();
+    const valor = num(p.valor_contrato) || num(p.valor) || num(p.valor_plano);
+    planoInfoMap.set(id, { nome, valor });
+  }
+
+  return { clienteCondominioMap, planoInfoMap };
+}
+
 async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
 
