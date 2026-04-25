@@ -18,11 +18,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import RecebimentosFiliaisModal from "./RecebimentosFiliaisModal";
+import { z } from "zod";
 
 interface Props {
   cancelamentosAtual: number;
   loadingCancelamentos: boolean;
 }
+
+const tetoSchema = z.object({
+  gastos: z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto"),
+  cancelamentos: z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto"),
+});
 
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
