@@ -617,6 +617,29 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     };
   }
 
+  if (!isFullMode) {
+    return {
+      totalVendas,
+      instalacoesNoPeriodoCount,
+      vendasNoPeriodoCount,
+      vendasDoDiaCount: 0,
+      instalacoesDoDiaCount,
+      agendamentosDoDiaCount: 0,
+      vendasPeriodoNovoCount: 0,
+      instaladasAguardandoCount,
+      instaladasAguardandoTotalValor,
+      instaladasAguardandoTicketMedio,
+      instaladasAguardandoPorCondominio,
+      instaladasAguardandoPorPlano,
+      totalVendasMesAtual,
+      rankingVendedores: [],
+      rankingBackofficeVendasPeriodo: [],
+      rankingVendedoresPap: [],
+      anoMesReferenciaInstaladas: anoMesAtual,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   // Ranking inclui pré-contratos (status P) cadastrados no período
   // + contratos ATIVADOS (status A) no período — MESMA lógica e MESMO dedup
   // do card "Vendas no período" (sem fallback de chave) para garantir que a
