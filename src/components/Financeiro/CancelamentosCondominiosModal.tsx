@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CancelamentoCondominioAgg } from "@/hooks/useCancelamentosMes";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface Props {
   open: boolean;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const truncate = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 
 const CancelamentosCondominiosModal = ({
   open,
@@ -23,14 +25,18 @@ const CancelamentosCondominiosModal = ({
   porCondominio,
   loading,
 }: Props) => {
+  const isMobile = useIsMobile();
   const data = porCondominio.slice(0, 12).map((item) => ({
     ...item,
     ticketMedio: item.contratos > 0 ? item.totalValor / item.contratos : 0,
   }));
+  const chartHeight = Math.max(isMobile ? 420 : 320, data.length * (isMobile ? 42 : 34));
+  const yAxisWidth = isMobile ? 92 : 170;
+  const yAxisMaxChars = isMobile ? 14 : 26;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>Cancelamentos por condomínio</DialogTitle>
         </DialogHeader>
@@ -56,17 +62,26 @@ const CancelamentosCondominiosModal = ({
               <h3 className="text-sm font-bold uppercase tracking-wider text-white">Top condomínios</h3>
               <span className="text-xs text-slate-400">por quantidade de cancelamentos</span>
             </div>
-            <div className="h-80 w-full">
+            <div className="w-full overflow-x-hidden" style={{ height: chartHeight }}>
               {loading ? (
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">Carregando…</div>
               ) : data.length === 0 ? (
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">Sem dados de condomínio no período.</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data} layout="vertical" margin={{ left: 12, right: 42, top: 6, bottom: 6 }}>
+                  <BarChart data={data} layout="vertical" margin={{ left: 0, right: isMobile ? 30 : 48, top: 8, bottom: 8 }} barCategoryGap={isMobile ? 12 : 8}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                    <XAxis type="number" stroke="#94a3b8" fontSize={11} allowDecimals={false} />
-                    <YAxis type="category" dataKey="condominio" width={150} stroke="#94a3b8" fontSize={10} interval={0} />
+                    <XAxis type="number" stroke="#94a3b8" fontSize={isMobile ? 10 : 11} allowDecimals={false} />
+                    <YAxis
+                      type="category"
+                      dataKey="condominio"
+                      width={yAxisWidth}
+                      stroke="#94a3b8"
+                      fontSize={isMobile ? 9 : 10}
+                      interval={0}
+                      tickLine={false}
+                      tickFormatter={(value) => truncate(String(value), yAxisMaxChars)}
+                    />
                     <Tooltip
                       cursor={{ fill: "rgba(255,255,255,0.04)" }}
                       contentStyle={{ background: "#0b1220", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#e2e8f0" }}
