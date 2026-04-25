@@ -336,6 +336,38 @@ async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesF
   return { clienteCondominioMap, planoInfoMap };
 }
 
+async function carregarClientesCondominiosTop(apiToken: string, targetCondominios: string[]) {
+  const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
+  const clientesPorCondominio = new Map<string, number>();
+  if (targets.size === 0) return clientesPorCondominio;
+
+  const condominiosResp = await ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] }));
+  const condominioIdParaNome = new Map<string, string>();
+  for (const cond of condominiosResp.registros ?? []) {
+    const id = String(cond.id ?? "").trim();
+    const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? "").trim();
+    if (id && nome && targets.has(normalizarTexto(nome))) condominioIdParaNome.set(id, nome);
+  }
+  if (condominioIdParaNome.size === 0) return clientesPorCondominio;
+
+  for (const [idCondominio, nome] of condominioIdParaNome.entries()) {
+    const resp = await ixcListar(apiToken, "/cliente", {
+      qtype: "cliente.id_condominio",
+      query: idCondominio,
+      session: "1",
+      sortname: "id",
+      sortorder: "asc",
+      rp: "1",
+      page: "1",
+      grid_param: gridParam([{ TB: "cliente.id_condominio", OP: "=", P: idCondominio }]),
+    }).catch(() => ({ total: 0, registros: [] }));
+    const total = Number(resp.total ?? resp.registros?.length ?? 0);
+    clientesPorCondominio.set(nome, Number.isFinite(total) ? total : 0);
+  }
+
+  return clientesPorCondominio;
+}
+
 async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
   const isFullMode = input.mode === "full";
