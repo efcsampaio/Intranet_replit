@@ -150,11 +150,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
     }
   };
 
-  const handleSaveTetos = async () => {
-    const parsed = tetoSchema.safeParse({
-      gastos: parseNum(valGastos || "0"),
-      cancelamentos: parseNum(valCancelamentos || "0"),
-    });
+  const handleSaveGastos = async () => {
+    const parsed = tetoGastosSchema.safeParse(parseNum(valGastos || "0"));
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Informe valores válidos");
       return;
@@ -167,13 +164,37 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         projecao_filial_1: projF1,
         projecao_filial_9: projF9,
         projecao_filial_10: projF10,
-        projecao_gastos: parsed.data.gastos,
-        projecao_cancelamentos: parsed.data.cancelamentos,
+        projecao_gastos: parsed.data,
+        projecao_cancelamentos: projecaoCanc,
       });
-      toast.success("Tetos atualizados");
-      setTetosOpen(false);
+      toast.success("Teto de gastos atualizado");
+      setGastosOpen(false);
     } catch (e: any) {
-      toast.error(e?.message ?? "Erro ao salvar tetos");
+      toast.error(e?.message ?? "Erro ao salvar teto de gastos");
+    }
+  };
+
+  const handleSaveCancelamentos = async () => {
+    const parsed = tetoCancelamentosSchema.safeParse(parseNum(valCancelamentos || "0"));
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Informe valores válidos");
+      return;
+    }
+    try {
+      await upsertProjecao.mutateAsync({
+        year,
+        month,
+        projecao_faturamento: projecao,
+        projecao_filial_1: projF1,
+        projecao_filial_9: projF9,
+        projecao_filial_10: projF10,
+        projecao_gastos: projecaoGastos,
+        projecao_cancelamentos: parsed.data,
+      });
+      toast.success("Teto de cancelamentos atualizado");
+      setCancelamentosOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erro ao salvar teto de cancelamentos");
     }
   };
 
