@@ -23,6 +23,11 @@ interface AggregateInput {
   rankingEndDate: string;
 }
 
+interface QtdAgg {
+  nome: string;
+  qtd: number;
+}
+
 const STATUS_LABELS: Record<string, string> = {
   N: "Novo",
   P: "Pendente",
@@ -132,6 +137,17 @@ function getChaveContrato(c: Record<string, unknown>): string {
 function isDateWithin(date: string | undefined, start: string, end: string) {
   return Boolean(date && date >= start && date <= end);
 }
+
+const num = (v: unknown): number => {
+  if (v === null || v === undefined || v === "") return 0;
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  let s = String(v).trim();
+  if (!s) return 0;
+  if (s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (s.includes(",")) s = s.replace(",", ".");
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+};
 
 // Pagina contratos com filtro de data NO SERVIDOR IXC
 async function fetchContratosComFiltro(
