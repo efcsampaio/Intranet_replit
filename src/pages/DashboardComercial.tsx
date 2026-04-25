@@ -100,7 +100,7 @@ const DashboardComercial = () => {
       await queryClient.invalidateQueries({
         predicate: (q) => {
           const k = q.queryKey?.[0];
-          return k === "comercial-dashboard-fast" || k === "sales_goals";
+          return k === "comercial-dashboard-fast" || k === "comercial-dashboard-instaladas-aguardando" || k === "sales_goals";
         },
       });
       toast.success("Cards e rankings atualizados.");
