@@ -21,7 +21,7 @@ interface AggregateInput {
   endDate: string;
   rankingStartDate: string;
   rankingEndDate: string;
-  mode?: "full" | "instaladasAguardando";
+  mode?: "summary" | "full" | "instaladasAguardando";
 }
 
 interface QtdAgg {
@@ -337,6 +337,7 @@ async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesF
 
 async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
+  const isFullMode = input.mode === "full";
 
   // Período expandido para cobrir tanto data_ativacao quanto data_cadastro_sistema/ranking
   const minStart = [startDate, rankingStartDate].sort()[0];
