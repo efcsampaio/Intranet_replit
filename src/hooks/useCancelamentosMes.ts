@@ -6,15 +6,33 @@ interface Params {
   endDate: string;
 }
 
+export interface CancelamentoCondominioAgg {
+  condominio: string;
+  contratos: number;
+  totalValor: number;
+}
+
+export interface CancelamentosMesData {
+  count: number;
+  totalValor: number;
+  ticketMedio: number;
+  porCondominio: CancelamentoCondominioAgg[];
+}
+
 export function useCancelamentosMes({ startDate, endDate }: Params) {
-  return useQuery<number>({
+  return useQuery<CancelamentosMesData>({
     queryKey: ["cancelamentos-mes", startDate, endDate],
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("financeiro-cancelamentos", {
         body: { startDate, endDate },
       });
       if (error) throw error;
-      return (data as { count: number })?.count ?? 0;
+      return {
+        count: Number(data?.count ?? 0),
+        totalValor: Number(data?.totalValor ?? 0),
+        ticketMedio: Number(data?.ticketMedio ?? 0),
+        porCondominio: Array.isArray(data?.porCondominio) ? data.porCondominio : [],
+      };
     },
     staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
