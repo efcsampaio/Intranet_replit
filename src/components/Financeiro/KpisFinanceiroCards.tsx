@@ -33,10 +33,10 @@ const tetoCancelamentosSchema = z.number().min(1, "Informe um teto de cancelamen
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "financeiro";
-  const cancelamentosData = !cancelamentosAtual || typeof cancelamentosAtual === "number"
-    ? { count: cancelamentosAtual, totalValor: 0, ticketMedio: 0, porCondominio: [] }
+  const cancelamentosData: CancelamentosMesData = !cancelamentosAtual || typeof cancelamentosAtual === "number"
+    ? { count: typeof cancelamentosAtual === "number" ? cancelamentosAtual : 0, totalValor: 0, ticketMedio: 0, porCondominio: [] }
     : cancelamentosAtual;
-  const cancelamentosCount = cancelamentosData.count ?? 0;
+  const cancelamentosCount = Number(cancelamentosData.count ?? 0);
 
   const today = new Date();
   const year = today.getFullYear();
