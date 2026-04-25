@@ -38,7 +38,11 @@ async function ixcListar(apiToken: string, endpoint: string, body: Record<string
   const text = await res.text();
   if (!res.ok) throw new Error(`IXC ${endpoint} ${res.status}: ${text.substring(0, 200)}`);
   try {
-    return JSON.parse(text) as IxcResp;
+    const parsed = JSON.parse(text) as IxcResp & { type?: string; message?: string };
+    if (parsed?.type === "error") {
+      throw new Error(parsed.message || `IXC ${endpoint} retornou erro`);
+    }
+    return parsed;
   } catch {
     console.error(`[financeiro-gastos] resposta não-JSON: ${text.substring(0, 400)}`);
     throw new Error(`IXC ${endpoint} resposta inválida`);
@@ -63,6 +67,16 @@ const isPago = (r: Record<string, unknown>) => {
 };
 
 async function agregarGastos(apiToken: string, startDate: string, endDate: string) {
+  try {
+    return await agregarGastosContasPagar(apiToken, startDate, endDate);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[financeiro-gastos] /fn_apagar indisponível, usando lançamentos financeiros: ${message}`);
+    return await agregarGastosMovimentoFinanceiro(apiToken, startDate, endDate);
+  }
+}
+
+async function agregarGastosContasPagar(apiToken: string, startDate: string, endDate: string) {
   const grid = JSON.stringify([
     { TB: "fn_apagar.data_vencimento", OP: ">=", P: startDate },
     { TB: "fn_apagar.data_vencimento", OP: "<=", P: endDate },
@@ -115,6 +129,52 @@ async function agregarGastos(apiToken: string, startDate: string, endDate: strin
   return { titulosPagos, totalPago };
 }
 
+async function agregarGastosMovimentoFinanceiro(apiToken: string, startDate: string, endDate: string) {
+  const grid = JSON.stringify([
+    { TB: "fn_movim_finan.data", OP: ">=", P: startDate },
+    { TB: "fn_movim_finan.data", OP: "<=", P: endDate },
+    { TB: "fn_movim_finan.tipo_lanc", OP: "=", P: "P" },
+  ]);
+
+  const rp = 5000;
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
+  let acumulados = 0;
+  let titulosPagos = 0;
+  let totalPago = 0;
+
+  while (acumulados < total && pagina <= 30) {
+    const data = await ixcListar(apiToken, "/fn_movim_finan", {
+      qtype: "fn_movim_finan.id",
+      query: "",
+      session: "1",
+      sortname: "fn_movim_finan.data",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: grid,
+    });
+
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      total = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
+    if (registros.length === 0) break;
+
+    for (const r of registros) {
+      titulosPagos += 1;
+      totalPago += num(r.debito) || num(r.valor_pago) || num(r.valor) || num(r.valor_total);
+    }
+
+    acumulados += registros.length;
+    if (registros.length < rp) break;
+    pagina += 1;
+  }
+
+  return { titulosPagos, totalPago };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -136,7 +196,7 @@ Deno.serve(async (req) => {
     }
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v1|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v2|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
