@@ -4,6 +4,7 @@ import { glassCardClass, cardLabelClass, cardDescClass } from "@/lib/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjecaoFaturamento, useUpsertProjecaoFaturamento } from "@/hooks/useProjecaoFaturamento";
 import { useRecebimentosMes } from "@/hooks/useRecebimentosMes";
+import { useGastosMes } from "@/hooks/useGastosMes";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import {
   Dialog,
@@ -54,10 +55,12 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const porContaBancaria = recebimentos?.porContaBancaria ?? [];
   const [filiaisOpen, setFiliaisOpen] = useState(false);
 
+  const { data: gastosMes, isLoading: loadingGastos } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
+
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
 
   const projecaoGastos = 1300000;
-  const gastosAtuais = 929904.38;
+  const gastosAtuais = gastosMes?.totalPago ?? 0;
   const pctGastos = Math.min(100, (gastosAtuais / projecaoGastos) * 100);
   const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -214,7 +217,9 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             </p>
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-[11px] uppercase tracking-wide text-slate-400">Gastos atualizados</span>
-              <span className={`text-lg font-semibold ${gastosTextColor} ${gastosGlow}`}>{fmt(gastosAtuais)}</span>
+              <span className={`text-lg font-semibold ${gastosTextColor} ${gastosGlow}`}>
+                {loadingGastos ? "…" : fmt(gastosAtuais)}
+              </span>
               <span className="text-xs text-slate-400">({pctGastos.toFixed(1)}%)</span>
             </div>
           </div>
