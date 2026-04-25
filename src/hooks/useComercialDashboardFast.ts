@@ -32,6 +32,16 @@ interface AggregatedPayload {
   cached?: boolean;
 }
 
+type InstaladasAguardandoPayload = Pick<
+  AggregatedPayload,
+  | "instaladasAguardandoCount"
+  | "instaladasAguardandoTotalValor"
+  | "instaladasAguardandoTicketMedio"
+  | "instaladasAguardandoPorCondominio"
+  | "instaladasAguardandoPorPlano"
+  | "anoMesReferenciaInstaladas"
+>;
+
 /**
  * Hook "rápido": busca apenas os números agregados via edge function (cache 2 min no backend).
  * Recebe opcionalmente o `legacyData` (do hook antigo) para preencher campos
@@ -71,6 +81,25 @@ export function useComercialDashboardFast(
     refetchOnWindowFocus: false,
   });
 
+  const instaladasQuery = useQuery<InstaladasAguardandoPayload>({
+    queryKey: ["comercial-dashboard-instaladas-aguardando", filters.startDate, endDate, hojeStr],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+        body: {
+          startDate: filters.startDate,
+          endDate,
+          rankingStartDate: filters.rankingStartDate,
+          rankingEndDate: filters.rankingEndDate,
+          mode: "instaladasAguardando",
+        },
+      });
+      if (error) throw error;
+      return data as InstaladasAguardandoPayload;
+    },
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
   const parsedEnd = new Date(endDate);
   const salesGoalsQuery = useSalesGoals(parsedEnd.getFullYear(), parsedEnd.getMonth() + 1);
   const goals = salesGoalsQuery.data ?? [];
@@ -78,6 +107,7 @@ export function useComercialDashboardFast(
   const metaMes = metaGlobal?.goal_value ?? 0;
 
   const agg = aggregateQuery.data;
+  const instaladasAgg = instaladasQuery.data;
   const isSupervisor = filters.role === "admin";
   const isBackoffice = filters.role === "financeiro" || filters.role === "rh";
   const isVendedor = filters.role === "comercial";
@@ -92,11 +122,11 @@ export function useComercialDashboardFast(
         instalacoesDoDiaCount: agg.instalacoesDoDiaCount,
         agendamentosDoDiaCount: agg.agendamentosDoDiaCount,
         vendasPeriodoNovoCount: agg.vendasPeriodoNovoCount,
-        instaladasAguardandoCount: agg.instaladasAguardandoCount,
-        instaladasAguardandoTotalValor: agg.instaladasAguardandoTotalValor ?? (legacyData as any)?.instaladasAguardandoTotalValor ?? 0,
-        instaladasAguardandoTicketMedio: agg.instaladasAguardandoTicketMedio ?? (legacyData as any)?.instaladasAguardandoTicketMedio ?? 0,
-        instaladasAguardandoPorCondominio: agg.instaladasAguardandoPorCondominio ?? (legacyData as any)?.instaladasAguardandoPorCondominio ?? [],
-        instaladasAguardandoPorPlano: agg.instaladasAguardandoPorPlano ?? (legacyData as any)?.instaladasAguardandoPorPlano ?? [],
+        instaladasAguardandoCount: instaladasAgg?.instaladasAguardandoCount ?? agg.instaladasAguardandoCount,
+        instaladasAguardandoTotalValor: instaladasAgg?.instaladasAguardandoTotalValor ?? agg.instaladasAguardandoTotalValor ?? (legacyData as any)?.instaladasAguardandoTotalValor ?? 0,
+        instaladasAguardandoTicketMedio: instaladasAgg?.instaladasAguardandoTicketMedio ?? agg.instaladasAguardandoTicketMedio ?? (legacyData as any)?.instaladasAguardandoTicketMedio ?? 0,
+        instaladasAguardandoPorCondominio: instaladasAgg?.instaladasAguardandoPorCondominio ?? agg.instaladasAguardandoPorCondominio ?? (legacyData as any)?.instaladasAguardandoPorCondominio ?? [],
+        instaladasAguardandoPorPlano: instaladasAgg?.instaladasAguardandoPorPlano ?? agg.instaladasAguardandoPorPlano ?? (legacyData as any)?.instaladasAguardandoPorPlano ?? [],
         totalVendasMesAtual: agg.totalVendasMesAtual,
         rankingVendedores: agg.rankingVendedores,
         rankingBackofficeVendasPeriodo: agg.rankingBackofficeVendasPeriodo,
