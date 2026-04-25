@@ -15,6 +15,8 @@ import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import NoticiasMercado from "@/components/NoticiasMercado";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { useLiquidezGoal, useUpsertLiquidezGoal } from "@/hooks/useLiquidezGoal";
+import { useProjecaoFaturamento } from "@/hooks/useProjecaoFaturamento";
+import { useGastosMes } from "@/hooks/useGastosMes";
 import {
   glassCardClass,
   pageBgClass,
@@ -64,6 +66,8 @@ const Dashboard = () => {
   const refYear = refDate.getFullYear();
   const refMonth = refDate.getMonth() + 1;
   const { data: liquidezGoalRow } = useLiquidezGoal(refYear, refMonth);
+  const { data: projecaoFinanceiraRow } = useProjecaoFaturamento(refYear, refMonth);
+  const { data: gastosMes } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
   const metaLiquidez = Number(liquidezGoalRow?.goal_value ?? 0);
   const upsertLiquidez = useUpsertLiquidezGoal();
   const [liqModalOpen, setLiqModalOpen] = useState(false);
@@ -72,9 +76,9 @@ const Dashboard = () => {
   const pctLiquidez = metaLiquidez > 0 ? Math.min(100, (liquidezAtual / metaLiquidez) * 100) : 0;
 
   // Meta Financeira (mesmo cálculo do card "Projeção de gastos" da seção Financeiro)
-  const projecaoGastosGlobal = 1300000;
-  const gastosAtuaisGlobal = 929904.38;
-  const pctMetaFinanceira = Math.min(100, (gastosAtuaisGlobal / projecaoGastosGlobal) * 100);
+  const projecaoGastosGlobal = Number((projecaoFinanceiraRow as any)?.projecao_gastos ?? 1300000);
+  const gastosAtuaisGlobal = gastosMes?.totalPago ?? 0;
+  const pctMetaFinanceira = projecaoGastosGlobal > 0 ? Math.min(100, (gastosAtuaisGlobal / projecaoGastosGlobal) * 100) : 0;
   const finBarColor =
     pctMetaFinanceira >= 90 ? "bg-rose-400" : pctMetaFinanceira >= 75 ? "bg-amber-400" : "bg-emerald-400";
   const finTextColor =
