@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import RecebimentosFiliaisModal from "./RecebimentosFiliaisModal";
 import CancelamentosCondominiosModal from "./CancelamentosCondominiosModal";
 import type { CancelamentosMesData } from "@/hooks/useCancelamentosMes";
+import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { z } from "zod";
 
 interface Props {
@@ -67,6 +68,14 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [cancelamentosDetalhesOpen, setCancelamentosDetalhesOpen] = useState(false);
 
   const { data: gastosMes, isLoading: loadingGastos } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
+  const { data: comercialFastData, loading: loadingComparativoEntradas } = useComercialDashboardFast({
+    startDate,
+    endDate,
+    rankingStartDate: startDate,
+    rankingEndDate: format(today, "yyyy-MM-dd"),
+    currentUserId: user?.ixcFuncionarioId ?? null,
+    role: user?.role ?? null,
+  });
 
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
 
@@ -377,7 +386,9 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         totalValor={cancelamentosData.totalValor}
         ticketMedio={cancelamentosData.ticketMedio}
         porCondominio={cancelamentosData.porCondominio}
+        comparativoEntradasPorCondominio={(comercialFastData as any)?.instaladasAguardandoPorCondominio ?? []}
         loading={loadingCancelamentos}
+        loadingComparativo={loadingComparativoEntradas}
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

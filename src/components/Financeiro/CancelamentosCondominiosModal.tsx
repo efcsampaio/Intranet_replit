@@ -2,6 +2,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CancelamentoCondominioAgg } from "@/hooks/useCancelamentosMes";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { Button } from "@/components/ui/button";
+import { useMemo, useState } from "react";
 
 interface Props {
   open: boolean;
@@ -10,11 +12,19 @@ interface Props {
   totalValor: number;
   ticketMedio: number;
   porCondominio: CancelamentoCondominioAgg[];
+  comparativoEntradasPorCondominio?: Array<{ nome: string; qtd: number }>;
   loading?: boolean;
+  loadingComparativo?: boolean;
 }
 
 const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const truncate = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
+const normalizeName = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
 
 const CancelamentosCondominiosModal = ({
   open,
@@ -23,11 +33,22 @@ const CancelamentosCondominiosModal = ({
   totalValor,
   ticketMedio,
   porCondominio,
+  comparativoEntradasPorCondominio = [],
   loading,
+  loadingComparativo,
 }: Props) => {
   const isMobile = useIsMobile();
+  const [showComparativo, setShowComparativo] = useState(false);
+  const entradasMap = useMemo(() => {
+    const map = new Map<string, number>();
+    comparativoEntradasPorCondominio.forEach((item) => {
+      map.set(normalizeName(item.nome), Number(item.qtd ?? 0));
+    });
+    return map;
+  }, [comparativoEntradasPorCondominio]);
   const data = porCondominio.slice(0, 12).map((item, index) => ({
     ...item,
+    entradas: entradasMap.get(normalizeName(item.condominio)) ?? 0,
     rank: index + 1,
     rankLabel: `${index + 1}`,
     ticketMedio: item.contratos > 0 ? item.totalValor / item.contratos : 0,
@@ -60,9 +81,20 @@ const CancelamentosCondominiosModal = ({
           </div>
 
           <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-white">Top condomínios</h3>
-              <span className="text-xs text-slate-400">por quantidade de cancelamentos</span>
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-white">Top condomínios</h3>
+                <span className="text-xs text-slate-400">por quantidade de cancelamentos</span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={showComparativo ? "default" : "outline"}
+                onClick={() => setShowComparativo((v) => !v)}
+                className="h-8 self-start border-cyan-500/30 bg-cyan-500/10 px-3 text-xs text-cyan-200 hover:bg-cyan-500/20 sm:self-auto"
+              >
+                {loadingComparativo && showComparativo ? "Carregando…" : "Comparativo"}
+              </Button>
             </div>
             <div className="w-full overflow-hidden" style={{ height: chartHeight }}>
               {loading ? (
@@ -102,6 +134,16 @@ const CancelamentosCondominiosModal = ({
                         style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
                       />
                     </Bar>
+                    {showComparativo && (
+                      <Bar dataKey="entradas" name="Entradas" fill="#22d3ee" radius={[0, 6, 6, 0]}>
+                        <LabelList
+                          dataKey="entradas"
+                          position="right"
+                          formatter={(v: number) => v.toLocaleString("pt-BR")}
+                          style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                        />
+                      </Bar>
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
               )}
