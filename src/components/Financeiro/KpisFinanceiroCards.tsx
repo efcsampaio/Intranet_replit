@@ -315,12 +315,24 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
         </div>
 
-        <div className={`${glassCardClass} text-left animate-fade-in ${cancAlert ? "k2-alert-red" : ""}`}>
+        <div
+          className={`${glassCardClass} text-left animate-fade-in cursor-pointer hover:border-orange-400/40 transition-colors ${cancAlert ? "k2-alert-red" : ""}`}
+          onClick={() => setCancelamentosDetalhesOpen(true)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setCancelamentosDetalhesOpen(true);
+            }
+          }}
+          title="Ver detalhes dos cancelamentos"
+        >
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de cancelamentos</span>
               {canEdit && (
-                <button onClick={() => setCancelamentosOpen(true)} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
+                <button onClick={(e) => { e.stopPropagation(); setCancelamentosOpen(true); }} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -336,7 +348,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-[11px] uppercase tracking-wide text-slate-400">Cancelamentos atuais</span>
               <span className={`text-lg font-semibold ${cancText} ${cancGlow}`}>
-                {loadingCancelamentos ? "…" : cancelamentosAtual}
+                {loadingCancelamentos ? "…" : cancelamentosCount}
               </span>
               <span className="text-xs text-slate-400">({pctCanc.toFixed(1)}%)</span>
             </div>
@@ -356,6 +368,16 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         porContaBancaria={porContaBancaria}
         projecaoPorFilial={projecaoPorFilial}
         loading={loadingRecebimentos}
+      />
+
+      <CancelamentosCondominiosModal
+        open={cancelamentosDetalhesOpen}
+        onOpenChange={setCancelamentosDetalhesOpen}
+        count={cancelamentosCount}
+        totalValor={cancelamentosData.totalValor}
+        ticketMedio={cancelamentosData.ticketMedio}
+        porCondominio={cancelamentosData.porCondominio}
+        loading={loadingCancelamentos}
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
