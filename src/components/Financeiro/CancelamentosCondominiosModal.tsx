@@ -26,12 +26,14 @@ const CancelamentosCondominiosModal = ({
   loading,
 }: Props) => {
   const isMobile = useIsMobile();
-  const data = porCondominio.slice(0, 12).map((item) => ({
+  const data = porCondominio.slice(0, 12).map((item, index) => ({
     ...item,
+    rank: index + 1,
+    rankLabel: `${index + 1}`,
     ticketMedio: item.contratos > 0 ? item.totalValor / item.contratos : 0,
   }));
-  const chartHeight = Math.max(isMobile ? 420 : 320, data.length * (isMobile ? 42 : 34));
-  const yAxisWidth = isMobile ? 92 : 170;
+  const chartHeight = Math.max(isMobile ? 360 : 320, data.length * (isMobile ? 38 : 34));
+  const yAxisWidth = isMobile ? 28 : 170;
   const yAxisMaxChars = isMobile ? 14 : 26;
 
   return (
@@ -62,25 +64,25 @@ const CancelamentosCondominiosModal = ({
               <h3 className="text-sm font-bold uppercase tracking-wider text-white">Top condomínios</h3>
               <span className="text-xs text-slate-400">por quantidade de cancelamentos</span>
             </div>
-            <div className="w-full overflow-x-hidden" style={{ height: chartHeight }}>
+            <div className="w-full overflow-hidden" style={{ height: chartHeight }}>
               {loading ? (
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">Carregando…</div>
               ) : data.length === 0 ? (
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">Sem dados de condomínio no período.</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data} layout="vertical" margin={{ left: 0, right: isMobile ? 30 : 48, top: 8, bottom: 8 }} barCategoryGap={isMobile ? 12 : 8}>
+                  <BarChart data={data} layout="vertical" margin={{ left: 0, right: isMobile ? 38 : 48, top: 8, bottom: 8 }} barCategoryGap={isMobile ? 10 : 8}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                     <XAxis type="number" stroke="#94a3b8" fontSize={isMobile ? 10 : 11} allowDecimals={false} />
                     <YAxis
                       type="category"
-                      dataKey="condominio"
+                      dataKey={isMobile ? "rankLabel" : "condominio"}
                       width={yAxisWidth}
                       stroke="#94a3b8"
-                      fontSize={isMobile ? 9 : 10}
+                      fontSize={isMobile ? 11 : 10}
                       interval={0}
                       tickLine={false}
-                      tickFormatter={(value) => truncate(String(value), yAxisMaxChars)}
+                      tickFormatter={(value) => (isMobile ? String(value) : truncate(String(value), yAxisMaxChars))}
                     />
                     <Tooltip
                       cursor={{ fill: "rgba(255,255,255,0.04)" }}
@@ -104,6 +106,16 @@ const CancelamentosCondominiosModal = ({
                 </ResponsiveContainer>
               )}
             </div>
+            {!loading && isMobile && data.length > 0 && (
+              <div className="mt-3 grid grid-cols-1 gap-1.5 text-[11px] text-slate-400">
+                {data.map((item) => (
+                  <div key={`${item.rank}-${item.condominio}`} className="flex min-w-0 items-start gap-2">
+                    <span className="shrink-0 font-bold text-orange-400">{item.rank}.</span>
+                    <span className="min-w-0 break-words leading-snug">{item.condominio}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </DialogContent>
