@@ -207,10 +207,10 @@ const Dashboard = () => {
                       {canEditGoal ? (
                         <>
                           <Pencil className="h-3 w-3" />
-                          Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosAtual})
+                          Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosCount})
                         </>
                       ) : (
-                        <>Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosAtual})</>
+                        <>Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosCount})</>
                       )}
                     </p>
                   </button>
