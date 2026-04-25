@@ -251,9 +251,16 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <p className={cardDescClass}>Recebimentos do mês (IXC) vs. projeção.</p>
         </div>
 
-        <div className={glassCardClass + " text-left animate-fade-in"}>
+        <div className={`${glassCardClass} text-left animate-fade-in ${gastosAlert ? "k2-alert-red" : ""}`}>
           <div className="flex items-center justify-between mb-3">
-            <span className={cardLabelClass}>Projeção de gastos</span>
+            <div className="flex items-center gap-2">
+              <span className={cardLabelClass}>Projeção de gastos</span>
+              {canEdit && (
+                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10">
               <DollarSign className="h-4 w-4 text-rose-400" />
             </div>
@@ -276,9 +283,16 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
         </div>
 
-        <div className={glassCardClass + " text-left animate-fade-in"}>
+        <div className={`${glassCardClass} text-left animate-fade-in ${cancAlert ? "k2-alert-red" : ""}`}>
           <div className="flex items-center justify-between mb-3">
-            <span className={cardLabelClass}>Projeção de cancelamentos</span>
+            <div className="flex items-center gap-2">
+              <span className={cardLabelClass}>Projeção de cancelamentos</span>
+              {canEdit && (
+                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
               <UserMinus className="h-4 w-4 text-orange-400" />
             </div>
