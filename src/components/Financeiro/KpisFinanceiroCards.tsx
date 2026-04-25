@@ -400,7 +400,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         totalValor={cancelamentosData.totalValor}
         ticketMedio={cancelamentosData.ticketMedio}
         porCondominio={cancelamentosData.porCondominio}
-        comparativoEntradasPorCondominio={(comercialFastData as any)?.instaladasAguardandoPorCondominio ?? []}
+        comparativoEntradasPorCondominio={comparativoEntradas}
         loading={loadingCancelamentos}
         loadingComparativo={loadingComparativoEntradas}
       />
