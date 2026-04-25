@@ -220,16 +220,16 @@ Deno.serve(async (req) => {
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
       return new Response(
-        JSON.stringify({ count: cached.count, cached: true }),
+        JSON.stringify({ ...cached.payload, cached: true }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const count = await contarCancelamentos(apiToken, startDate, endDate);
-    cache.set(cacheKey, { count, expiresAt: now + CACHE_TTL_MS });
+    const payload = await contarCancelamentos(apiToken, startDate, endDate);
+    cache.set(cacheKey, { payload, expiresAt: now + CACHE_TTL_MS });
 
     return new Response(
-      JSON.stringify({ count, cached: false }),
+      JSON.stringify({ ...payload, cached: false }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (error) {
