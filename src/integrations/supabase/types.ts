@@ -49,10 +49,12 @@ export type Database = {
           created_at: string
           id: string
           month: number
+          projecao_cancelamentos: number
           projecao_faturamento: number
           projecao_filial_1: number
           projecao_filial_10: number
           projecao_filial_9: number
+          projecao_gastos: number
           updated_at: string
           updated_by: string | null
           year: number
@@ -61,10 +63,12 @@ export type Database = {
           created_at?: string
           id?: string
           month: number
+          projecao_cancelamentos?: number
           projecao_faturamento?: number
           projecao_filial_1?: number
           projecao_filial_10?: number
           projecao_filial_9?: number
+          projecao_gastos?: number
           updated_at?: string
           updated_by?: string | null
           year: number
@@ -73,10 +77,12 @@ export type Database = {
           created_at?: string
           id?: string
           month?: number
+          projecao_cancelamentos?: number
           projecao_faturamento?: number
           projecao_filial_1?: number
           projecao_filial_10?: number
           projecao_filial_9?: number
+          projecao_gastos?: number
           updated_at?: string
           updated_by?: string | null
           year?: number

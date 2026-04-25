@@ -84,9 +84,17 @@
   .glow-cyan-strong {
     box-shadow: 0 0 20px rgba(0, 217, 163, 0.5), 0 0 40px rgba(0, 217, 163, 0.2);
   }
+  .k2-alert-red {
+    animation: k2-alert-red-pulse 0.9s ease-in-out infinite;
+  }
   .sidebar-glow {
     box-shadow: 4px 0 15px rgba(0, 217, 163, 0.15);
   }
+}
+
+@keyframes k2-alert-red-pulse {
+  0%, 100% { border-color: hsl(var(--destructive) / 0.35); box-shadow: 0 0 0 hsl(var(--destructive) / 0); }
+  50% { border-color: hsl(var(--destructive) / 0.95); box-shadow: 0 0 24px hsl(var(--destructive) / 0.45); }
 }
 
 @keyframes marquee {

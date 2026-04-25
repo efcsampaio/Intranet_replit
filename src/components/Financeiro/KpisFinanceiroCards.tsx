@@ -18,11 +18,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import RecebimentosFiliaisModal from "./RecebimentosFiliaisModal";
+import { z } from "zod";
 
 interface Props {
   cancelamentosAtual: number;
   loadingCancelamentos: boolean;
 }
+
+const tetoSchema = z.object({
+  gastos: z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto"),
+  cancelamentos: z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto"),
+});
 
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
@@ -59,9 +65,9 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
 
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
 
-  const projecaoGastos = 1300000;
+  const projecaoGastos = Number((projecaoRow as any)?.projecao_gastos ?? 1300000);
   const gastosAtuais = gastosMes?.totalPago ?? 0;
-  const pctGastos = Math.min(100, (gastosAtuais / projecaoGastos) * 100);
+  const pctGastos = projecaoGastos > 0 ? Math.min(100, (gastosAtuais / projecaoGastos) * 100) : 0;
   const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   const gastosBarColor = pctGastos >= 90 ? "bg-rose-400" : pctGastos >= 75 ? "bg-amber-400" : "bg-emerald-400";
@@ -73,8 +79,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
-  const projecaoCanc = 500;
-  const pctCanc = Math.min(100, (cancelamentosAtual / projecaoCanc) * 100);
+  const projecaoCanc = Number((projecaoRow as any)?.projecao_cancelamentos ?? 500);
+  const pctCanc = projecaoCanc > 0 ? Math.min(100, (cancelamentosAtual / projecaoCanc) * 100) : 0;
   const cancBar = pctCanc >= 90 ? "bg-rose-400" : pctCanc >= 75 ? "bg-amber-400" : "bg-emerald-400";
   const cancText = pctCanc >= 90 ? "text-rose-400" : pctCanc >= 75 ? "text-amber-400" : "text-emerald-400";
   const cancGlow =
@@ -88,6 +94,11 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [val1, setVal1] = useState("");
   const [val9, setVal9] = useState("");
   const [val10, setVal10] = useState("");
+  const [tetosOpen, setTetosOpen] = useState(false);
+  const [valGastos, setValGastos] = useState("");
+  const [valCancelamentos, setValCancelamentos] = useState("");
+  const gastosAlert = pctGastos >= 90;
+  const cancAlert = pctCanc >= 90;
 
   useEffect(() => {
     if (modalOpen) {
@@ -96,6 +107,13 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       setVal10(projF10 > 0 ? String(projF10) : "");
     }
   }, [modalOpen, projF1, projF9, projF10]);
+
+  useEffect(() => {
+    if (tetosOpen) {
+      setValGastos(projecaoGastos > 0 ? String(projecaoGastos) : "");
+      setValCancelamentos(projecaoCanc > 0 ? String(projecaoCanc) : "");
+    }
+  }, [tetosOpen, projecaoGastos, projecaoCanc]);
 
   const parseNum = (s: string) => {
     const n = parseFloat(s.replace(",", "."));
@@ -118,11 +136,40 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         projecao_filial_1: v1,
         projecao_filial_9: v9,
         projecao_filial_10: v10,
+        projecao_gastos: projecaoGastos,
+        projecao_cancelamentos: projecaoCanc,
       });
       toast.success("Projeção atualizada");
       setModalOpen(false);
     } catch (e: any) {
       toast.error(e?.message ?? "Erro ao salvar");
+    }
+  };
+
+  const handleSaveTetos = async () => {
+    const parsed = tetoSchema.safeParse({
+      gastos: parseNum(valGastos || "0"),
+      cancelamentos: parseNum(valCancelamentos || "0"),
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Informe valores válidos");
+      return;
+    }
+    try {
+      await upsertProjecao.mutateAsync({
+        year,
+        month,
+        projecao_faturamento: projecao,
+        projecao_filial_1: projF1,
+        projecao_filial_9: projF9,
+        projecao_filial_10: projF10,
+        projecao_gastos: parsed.data.gastos,
+        projecao_cancelamentos: parsed.data.cancelamentos,
+      });
+      toast.success("Tetos atualizados");
+      setTetosOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erro ao salvar tetos");
     }
   };
 
@@ -204,9 +251,16 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <p className={cardDescClass}>Recebimentos do mês (IXC) vs. projeção.</p>
         </div>
 
-        <div className={glassCardClass + " text-left animate-fade-in"}>
+        <div className={`${glassCardClass} text-left animate-fade-in ${gastosAlert ? "k2-alert-red" : ""}`}>
           <div className="flex items-center justify-between mb-3">
-            <span className={cardLabelClass}>Projeção de gastos</span>
+            <div className="flex items-center gap-2">
+              <span className={cardLabelClass}>Projeção de gastos</span>
+              {canEdit && (
+                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10">
               <DollarSign className="h-4 w-4 text-rose-400" />
             </div>
@@ -229,9 +283,16 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
         </div>
 
-        <div className={glassCardClass + " text-left animate-fade-in"}>
+        <div className={`${glassCardClass} text-left animate-fade-in ${cancAlert ? "k2-alert-red" : ""}`}>
           <div className="flex items-center justify-between mb-3">
-            <span className={cardLabelClass}>Projeção de cancelamentos</span>
+            <div className="flex items-center gap-2">
+              <span className={cardLabelClass}>Projeção de cancelamentos</span>
+              {canEdit && (
+                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
               <UserMinus className="h-4 w-4 text-orange-400" />
             </div>
@@ -319,6 +380,30 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
               Cancelar
             </Button>
             <Button onClick={handleSave} disabled={upsertProjecao.isPending}>
+              {upsertProjecao.isPending ? "Salvando…" : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={tetosOpen} onOpenChange={setTetosOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar tetos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="teto-gastos">Teto de gastos</Label>
+              <Input id="teto-gastos" type="number" step="0.01" min="1" value={valGastos} onChange={(e) => setValGastos(e.target.value)} placeholder="0,00" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="teto-cancelamentos">Teto de cancelamentos</Label>
+              <Input id="teto-cancelamentos" type="number" step="1" min="1" value={valCancelamentos} onChange={(e) => setValCancelamentos(e.target.value)} placeholder="0" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTetosOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSaveTetos} disabled={upsertProjecao.isPending}>
               {upsertProjecao.isPending ? "Salvando…" : "Salvar"}
             </Button>
           </DialogFooter>
