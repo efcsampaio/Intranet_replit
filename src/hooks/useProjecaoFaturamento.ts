@@ -27,6 +27,8 @@ export function useUpsertProjecaoFaturamento() {
       projecao_filial_1?: number;
       projecao_filial_9?: number;
       projecao_filial_10?: number;
+      projecao_gastos?: number;
+      projecao_cancelamentos?: number;
     }) => {
       const { data: userRes } = await supabase.auth.getUser();
       const { data, error } = await supabase
@@ -39,6 +41,8 @@ export function useUpsertProjecaoFaturamento() {
             projecao_filial_1: input.projecao_filial_1 ?? 0,
             projecao_filial_9: input.projecao_filial_9 ?? 0,
             projecao_filial_10: input.projecao_filial_10 ?? 0,
+            projecao_gastos: input.projecao_gastos ?? 1300000,
+            projecao_cancelamentos: input.projecao_cancelamentos ?? 500,
             updated_by: userRes.user?.id,
           } as any,
           { onConflict: "year,month" }
