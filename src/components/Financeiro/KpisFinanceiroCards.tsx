@@ -136,11 +136,40 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         projecao_filial_1: v1,
         projecao_filial_9: v9,
         projecao_filial_10: v10,
+        projecao_gastos: projecaoGastos,
+        projecao_cancelamentos: projecaoCanc,
       });
       toast.success("Projeção atualizada");
       setModalOpen(false);
     } catch (e: any) {
       toast.error(e?.message ?? "Erro ao salvar");
+    }
+  };
+
+  const handleSaveTetos = async () => {
+    const parsed = tetoSchema.safeParse({
+      gastos: parseNum(valGastos || "0"),
+      cancelamentos: parseNum(valCancelamentos || "0"),
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Informe valores válidos");
+      return;
+    }
+    try {
+      await upsertProjecao.mutateAsync({
+        year,
+        month,
+        projecao_faturamento: projecao,
+        projecao_filial_1: projF1,
+        projecao_filial_9: projF9,
+        projecao_filial_10: projF10,
+        projecao_gastos: parsed.data.gastos,
+        projecao_cancelamentos: parsed.data.cancelamentos,
+      });
+      toast.success("Tetos atualizados");
+      setTetosOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erro ao salvar tetos");
     }
   };
 
