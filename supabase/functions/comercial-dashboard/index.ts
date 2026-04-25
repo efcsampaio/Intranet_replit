@@ -607,6 +607,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
 
   if (input.mode === "instaladasAguardando") {
     return {
+      mode: "instaladasAguardando",
       instaladasAguardandoCount,
       instaladasAguardandoTotalValor,
       instaladasAguardandoTicketMedio,
@@ -619,22 +620,17 @@ async function aggregate(apiToken: string, input: AggregateInput) {
 
   if (!isFullMode) {
     return {
+      mode: "summary",
       totalVendas,
       instalacoesNoPeriodoCount,
       vendasNoPeriodoCount,
-      vendasDoDiaCount: 0,
       instalacoesDoDiaCount,
-      agendamentosDoDiaCount: 0,
-      vendasPeriodoNovoCount: 0,
       instaladasAguardandoCount,
       instaladasAguardandoTotalValor,
       instaladasAguardandoTicketMedio,
       instaladasAguardandoPorCondominio,
       instaladasAguardandoPorPlano,
       totalVendasMesAtual,
-      rankingVendedores: [],
-      rankingBackofficeVendasPeriodo: [],
-      rankingVendedoresPap: [],
       anoMesReferenciaInstaladas: anoMesAtual,
       generatedAt: new Date().toISOString(),
     };
@@ -794,6 +790,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     .sort((a, b) => b.totalSales - a.totalSales);
 
   return {
+    mode: "full",
     totalVendas,
     instalacoesNoPeriodoCount,
     vendasNoPeriodoCount,
