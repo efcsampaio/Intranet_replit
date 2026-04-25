@@ -114,7 +114,7 @@ export function useComercialDashboardFast(
   const isBackoffice = filters.role === "financeiro" || filters.role === "rh";
   const isVendedor = filters.role === "comercial";
 
-  const base = agg ?? (instaladasAgg as AggregatedPayload | undefined);
+  const base = filters.mode === "instaladasAguardando" ? agg ?? (instaladasAgg as AggregatedPayload | undefined) : agg;
   const data = base
     ? {
         ...(legacyData ?? {}),
