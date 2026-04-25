@@ -371,22 +371,22 @@ async function aggregate(apiToken: string, input: AggregateInput) {
         rp: "1000", page: "1", grid_param: "[]",
       }),
     ),
-    ixcListar(apiToken, "/usuarios", {
+    isFullMode ? ixcListar(apiToken, "/usuarios", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
-    }).catch(() => ({ registros: [] })),
-    ixcListar(apiToken, "/su_ticket_assunto", {
+    }).catch(() => ({ registros: [] })) : Promise.resolve({ registros: [] }),
+    isFullMode ? ixcListar(apiToken, "/su_ticket_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
-    }),
-    ixcListar(apiToken, "/su_oss_assunto", {
+    }) : Promise.resolve({ registros: [] }),
+    isFullMode ? ixcListar(apiToken, "/su_oss_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
-    }).catch(() => ({ registros: [] })),
-    fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd),
+    }).catch(() => ({ registros: [] })) : Promise.resolve({ registros: [] }),
+    isFullMode ? fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd) : Promise.resolve([]),
   ]);
 
   // Dedup contratos por id (mesmo registro pode vir nas duas buscas)
