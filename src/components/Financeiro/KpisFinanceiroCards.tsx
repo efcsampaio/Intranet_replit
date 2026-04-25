@@ -385,6 +385,30 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={tetosOpen} onOpenChange={setTetosOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar tetos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="teto-gastos">Teto de gastos</Label>
+              <Input id="teto-gastos" type="number" step="0.01" min="1" value={valGastos} onChange={(e) => setValGastos(e.target.value)} placeholder="0,00" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="teto-cancelamentos">Teto de cancelamentos</Label>
+              <Input id="teto-cancelamentos" type="number" step="1" min="1" value={valCancelamentos} onChange={(e) => setValCancelamentos(e.target.value)} placeholder="0" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTetosOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSaveTetos} disabled={upsertProjecao.isPending}>
+              {upsertProjecao.isPending ? "Salvando…" : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };
