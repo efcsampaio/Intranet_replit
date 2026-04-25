@@ -571,8 +571,11 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   })();
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
-  const { clienteCondominioMap, planoInfoMap } = await carregarClientesCondominiosEPlanos(apiToken);
   const instaladasAguardandoBase = [...instaladasMes, ...preMesDedup];
+  const idsClientesInstaladas = new Set(
+    instaladasAguardandoBase.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean),
+  );
+  const { clienteCondominioMap, planoInfoMap } = await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas);
   const agruparTop = (items: Array<Record<string, unknown>>, getNome: (item: Record<string, unknown>) => string): QtdAgg[] => {
     const m = new Map<string, number>();
     for (const item of items) {
@@ -600,6 +603,18 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
   }
   const instaladasAguardandoTicketMedio = instaladasAguardandoItensComValor > 0 ? instaladasAguardandoTotalValor / instaladasAguardandoItensComValor : 0;
+
+  if (input.mode === "instaladasAguardando") {
+    return {
+      instaladasAguardandoCount,
+      instaladasAguardandoTotalValor,
+      instaladasAguardandoTicketMedio,
+      instaladasAguardandoPorCondominio,
+      instaladasAguardandoPorPlano,
+      anoMesReferenciaInstaladas: anoMesAtual,
+      generatedAt: new Date().toISOString(),
+    };
+  }
 
   // Ranking inclui pré-contratos (status P) cadastrados no período
   // + contratos ATIVADOS (status A) no período — MESMA lógica e MESMO dedup
