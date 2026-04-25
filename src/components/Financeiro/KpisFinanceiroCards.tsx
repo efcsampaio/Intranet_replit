@@ -411,24 +411,40 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         </DialogContent>
       </Dialog>
 
-      <Dialog open={tetosOpen} onOpenChange={setTetosOpen}>
+      <Dialog open={gastosOpen} onOpenChange={setGastosOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Editar tetos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
+            <DialogTitle>Editar teto de gastos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label htmlFor="teto-gastos">Teto de gastos</Label>
               <Input id="teto-gastos" type="number" step="0.01" min="1" value={valGastos} onChange={(e) => setValGastos(e.target.value)} placeholder="0,00" />
             </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setGastosOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSaveGastos} disabled={upsertProjecao.isPending}>
+              {upsertProjecao.isPending ? "Salvando…" : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cancelamentosOpen} onOpenChange={setCancelamentosOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar teto de cancelamentos — {String(month).padStart(2, "0")}/{year}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label htmlFor="teto-cancelamentos">Teto de cancelamentos</Label>
               <Input id="teto-cancelamentos" type="number" step="1" min="1" value={valCancelamentos} onChange={(e) => setValCancelamentos(e.target.value)} placeholder="0" />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setTetosOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSaveTetos} disabled={upsertProjecao.isPending}>
+            <Button variant="ghost" onClick={() => setCancelamentosOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSaveCancelamentos} disabled={upsertProjecao.isPending}>
               {upsertProjecao.isPending ? "Salvando…" : "Salvar"}
             </Button>
           </DialogFooter>
