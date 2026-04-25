@@ -281,7 +281,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de gastos</span>
               {canEdit && (
-                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
+                <button onClick={() => setGastosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -313,7 +313,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de cancelamentos</span>
               {canEdit && (
-                <button onClick={() => setTetosOpen(true)} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
+                <button onClick={() => setCancelamentosOpen(true)} className="text-slate-400 hover:text-orange-400 transition-colors" title="Editar teto de cancelamentos">
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
               )}
