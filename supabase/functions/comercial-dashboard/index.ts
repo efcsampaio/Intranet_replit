@@ -624,7 +624,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const idsClientesInstaladas = new Set(
     instaladasAguardandoBase.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean),
   );
-  const { clienteCondominioMap, planoInfoMap } = await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas);
+  const deveCarregarMapasInstaladas = input.mode === "instaladasAguardando" || isFullMode;
+  const { clienteCondominioMap, planoInfoMap } = deveCarregarMapasInstaladas
+    ? await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas)
+    : { clienteCondominioMap: new Map<string, string>(), planoInfoMap: new Map<string, { nome: string; valor: number }>() };
   const agruparTop = (items: Array<Record<string, unknown>>, getNome: (item: Record<string, unknown>) => string): QtdAgg[] => {
     const m = new Map<string, number>();
     for (const item of items) {
@@ -633,14 +636,18 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
     return Array.from(m.entries()).map(([nome, qtd]) => ({ nome, qtd })).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, "pt-BR"));
   };
-  const instaladasAguardandoPorCondominio = agruparTop(instaladasAguardandoBase, (item) => {
-    const idCliente = String(item.id_cliente ?? "").trim();
-    return clienteCondominioMap.get(idCliente) ?? "Não informado";
-  });
-  const instaladasAguardandoPorPlano = agruparTop(instaladasAguardandoBase, (item) => {
-    const idPlano = String(item.id_vd_contrato ?? "").trim();
-    return (idPlano && planoInfoMap.get(idPlano)?.nome) || String(item.contrato ?? "Sem plano");
-  });
+  const instaladasAguardandoPorCondominio = deveCarregarMapasInstaladas
+    ? agruparTop(instaladasAguardandoBase, (item) => {
+        const idCliente = String(item.id_cliente ?? "").trim();
+        return clienteCondominioMap.get(idCliente) ?? "Não informado";
+      })
+    : [];
+  const instaladasAguardandoPorPlano = deveCarregarMapasInstaladas
+    ? agruparTop(instaladasAguardandoBase, (item) => {
+        const idPlano = String(item.id_vd_contrato ?? "").trim();
+        return (idPlano && planoInfoMap.get(idPlano)?.nome) || String(item.contrato ?? "Sem plano");
+      })
+    : [];
   let instaladasAguardandoTotalValor = 0;
   let instaladasAguardandoItensComValor = 0;
   for (const item of instaladasAguardandoBase) {
