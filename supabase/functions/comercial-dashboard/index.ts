@@ -561,6 +561,36 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   })();
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
+  const { clienteCondominioMap, planoInfoMap } = await carregarClientesCondominiosEPlanos(apiToken);
+  const instaladasAguardandoBase = [...instaladasMes, ...preMesDedup];
+  const agruparTop = (items: Array<Record<string, unknown>>, getNome: (item: Record<string, unknown>) => string): QtdAgg[] => {
+    const m = new Map<string, number>();
+    for (const item of items) {
+      const nome = getNome(item).trim() || "Não informado";
+      m.set(nome, (m.get(nome) ?? 0) + 1);
+    }
+    return Array.from(m.entries()).map(([nome, qtd]) => ({ nome, qtd })).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, "pt-BR"));
+  };
+  const instaladasAguardandoPorCondominio = agruparTop(instaladasAguardandoBase, (item) => {
+    const idCliente = String(item.id_cliente ?? "").trim();
+    return clienteCondominioMap.get(idCliente) ?? "Não informado";
+  });
+  const instaladasAguardandoPorPlano = agruparTop(instaladasAguardandoBase, (item) => {
+    const idPlano = String(item.id_vd_contrato ?? "").trim();
+    return (idPlano && planoInfoMap.get(idPlano)?.nome) || String(item.contrato ?? "Sem plano");
+  });
+  let instaladasAguardandoTotalValor = 0;
+  let instaladasAguardandoItensComValor = 0;
+  for (const item of instaladasAguardandoBase) {
+    const idPlano = String(item.id_vd_contrato ?? "").trim();
+    const valor = (idPlano && planoInfoMap.get(idPlano)?.valor) || num(item.valor_contrato) || num(item.valor_plano);
+    if (valor > 0) {
+      instaladasAguardandoTotalValor += valor;
+      instaladasAguardandoItensComValor += 1;
+    }
+  }
+  const instaladasAguardandoTicketMedio = instaladasAguardandoItensComValor > 0 ? instaladasAguardandoTotalValor / instaladasAguardandoItensComValor : 0;
+
   // Ranking inclui pré-contratos (status P) cadastrados no período
   // + contratos ATIVADOS (status A) no período — MESMA lógica e MESMO dedup
   // do card "Vendas no período" (sem fallback de chave) para garantir que a
@@ -723,6 +753,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     agendamentosDoDiaCount,
     vendasPeriodoNovoCount,
     instaladasAguardandoCount,
+    instaladasAguardandoTotalValor,
+    instaladasAguardandoTicketMedio,
+    instaladasAguardandoPorCondominio,
+    instaladasAguardandoPorPlano,
     totalVendasMesAtual,
     rankingVendedores,
     rankingBackofficeVendasPeriodo,
