@@ -23,6 +23,11 @@ interface AggregateInput {
   rankingEndDate: string;
 }
 
+interface QtdAgg {
+  nome: string;
+  qtd: number;
+}
+
 const STATUS_LABELS: Record<string, string> = {
   N: "Novo",
   P: "Pendente",
@@ -132,6 +137,17 @@ function getChaveContrato(c: Record<string, unknown>): string {
 function isDateWithin(date: string | undefined, start: string, end: string) {
   return Boolean(date && date >= start && date <= end);
 }
+
+const num = (v: unknown): number => {
+  if (v === null || v === undefined || v === "") return 0;
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  let s = String(v).trim();
+  if (!s) return 0;
+  if (s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (s.includes(",")) s = s.replace(",", ".");
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+};
 
 // Pagina contratos com filtro de data NO SERVIDOR IXC
 async function fetchContratosComFiltro(
@@ -270,6 +286,43 @@ async function fetchOrdensServicoAgendamentoHoje(
     pagina += 1;
   }
   return todos;
+}
+
+async function carregarClientesCondominiosEPlanos(apiToken: string) {
+  const [clientesResp, condominiosResp, planosResp] = await Promise.all([
+    ixcListar(apiToken, "/cliente", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "20000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
+    ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
+    ixcListar(apiToken, "/vd_contratos", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
+  ]);
+
+  const condominioNomeMap = new Map<string, string>();
+  for (const cond of condominiosResp.registros ?? []) {
+    const id = String(cond.id ?? "").trim();
+    const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? "").trim();
+    if (id && nome) condominioNomeMap.set(id, nome);
+  }
+
+  const clienteCondominioMap = new Map<string, string>();
+  for (const cli of clientesResp.registros ?? []) {
+    const id = String(cli.id ?? "").trim();
+    if (!id) continue;
+    const idCondom = String(cli.id_condominio ?? "").trim();
+    const nomeCond = idCondom && idCondom !== "0" ? condominioNomeMap.get(idCondom) : "";
+    const bairro = String(cli.bairro ?? "").trim();
+    if (nomeCond) clienteCondominioMap.set(id, nomeCond);
+    else if (bairro) clienteCondominioMap.set(id, bairro);
+  }
+
+  const planoInfoMap = new Map<string, { nome: string; valor: number }>();
+  for (const p of planosResp.registros ?? []) {
+    const id = String(p.id ?? "").trim();
+    if (!id) continue;
+    const nome = String(p.nome ?? p.contrato ?? p.descricao ?? p.plano ?? `Plano #${id}`).trim();
+    const valor = num(p.valor_contrato) || num(p.valor) || num(p.valor_plano);
+    planoInfoMap.set(id, { nome, valor });
+  }
+
+  return { clienteCondominioMap, planoInfoMap };
 }
 
 async function aggregate(apiToken: string, input: AggregateInput) {
@@ -508,6 +561,36 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   })();
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
+  const { clienteCondominioMap, planoInfoMap } = await carregarClientesCondominiosEPlanos(apiToken);
+  const instaladasAguardandoBase = [...instaladasMes, ...preMesDedup];
+  const agruparTop = (items: Array<Record<string, unknown>>, getNome: (item: Record<string, unknown>) => string): QtdAgg[] => {
+    const m = new Map<string, number>();
+    for (const item of items) {
+      const nome = getNome(item).trim() || "Não informado";
+      m.set(nome, (m.get(nome) ?? 0) + 1);
+    }
+    return Array.from(m.entries()).map(([nome, qtd]) => ({ nome, qtd })).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, "pt-BR"));
+  };
+  const instaladasAguardandoPorCondominio = agruparTop(instaladasAguardandoBase, (item) => {
+    const idCliente = String(item.id_cliente ?? "").trim();
+    return clienteCondominioMap.get(idCliente) ?? "Não informado";
+  });
+  const instaladasAguardandoPorPlano = agruparTop(instaladasAguardandoBase, (item) => {
+    const idPlano = String(item.id_vd_contrato ?? "").trim();
+    return (idPlano && planoInfoMap.get(idPlano)?.nome) || String(item.contrato ?? "Sem plano");
+  });
+  let instaladasAguardandoTotalValor = 0;
+  let instaladasAguardandoItensComValor = 0;
+  for (const item of instaladasAguardandoBase) {
+    const idPlano = String(item.id_vd_contrato ?? "").trim();
+    const valor = (idPlano && planoInfoMap.get(idPlano)?.valor) || num(item.valor_contrato) || num(item.valor_plano);
+    if (valor > 0) {
+      instaladasAguardandoTotalValor += valor;
+      instaladasAguardandoItensComValor += 1;
+    }
+  }
+  const instaladasAguardandoTicketMedio = instaladasAguardandoItensComValor > 0 ? instaladasAguardandoTotalValor / instaladasAguardandoItensComValor : 0;
+
   // Ranking inclui pré-contratos (status P) cadastrados no período
   // + contratos ATIVADOS (status A) no período — MESMA lógica e MESMO dedup
   // do card "Vendas no período" (sem fallback de chave) para garantir que a
@@ -670,6 +753,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     agendamentosDoDiaCount,
     vendasPeriodoNovoCount,
     instaladasAguardandoCount,
+    instaladasAguardandoTotalValor,
+    instaladasAguardandoTicketMedio,
+    instaladasAguardandoPorCondominio,
+    instaladasAguardandoPorPlano,
     totalVendasMesAtual,
     rankingVendedores,
     rankingBackofficeVendasPeriodo,

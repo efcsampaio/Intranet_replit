@@ -20,6 +20,10 @@ interface AggregatedPayload {
   agendamentosDoDiaCount: number;
   vendasPeriodoNovoCount: number;
   instaladasAguardandoCount: number;
+  instaladasAguardandoTotalValor?: number;
+  instaladasAguardandoTicketMedio?: number;
+  instaladasAguardandoPorCondominio?: Array<{ nome: string; qtd: number }>;
+  instaladasAguardandoPorPlano?: Array<{ nome: string; qtd: number }>;
   totalVendasMesAtual: number;
   rankingVendedores: Array<{ sellerId: string; sellerName: string; totalSales: number }>;
   rankingBackofficeVendasPeriodo: Array<{ sellerId: string; sellerName: string; totalSales: number }>;
@@ -89,6 +93,10 @@ export function useComercialDashboardFast(
         agendamentosDoDiaCount: agg.agendamentosDoDiaCount,
         vendasPeriodoNovoCount: agg.vendasPeriodoNovoCount,
         instaladasAguardandoCount: agg.instaladasAguardandoCount,
+        instaladasAguardandoTotalValor: agg.instaladasAguardandoTotalValor ?? (legacyData as any)?.instaladasAguardandoTotalValor ?? 0,
+        instaladasAguardandoTicketMedio: agg.instaladasAguardandoTicketMedio ?? (legacyData as any)?.instaladasAguardandoTicketMedio ?? 0,
+        instaladasAguardandoPorCondominio: agg.instaladasAguardandoPorCondominio ?? (legacyData as any)?.instaladasAguardandoPorCondominio ?? [],
+        instaladasAguardandoPorPlano: agg.instaladasAguardandoPorPlano ?? (legacyData as any)?.instaladasAguardandoPorPlano ?? [],
         totalVendasMesAtual: agg.totalVendasMesAtual,
         rankingVendedores: agg.rankingVendedores,
         rankingBackofficeVendasPeriodo: agg.rankingBackofficeVendasPeriodo,
