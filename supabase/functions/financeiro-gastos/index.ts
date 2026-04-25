@@ -37,16 +37,17 @@ async function ixcListar(apiToken: string, endpoint: string, body: Record<string
 
   const text = await res.text();
   if (!res.ok) throw new Error(`IXC ${endpoint} ${res.status}: ${text.substring(0, 200)}`);
+  let parsed: IxcResp & { type?: string; message?: string };
   try {
-    const parsed = JSON.parse(text) as IxcResp & { type?: string; message?: string };
-    if (parsed?.type === "error") {
-      throw new Error(parsed.message || `IXC ${endpoint} retornou erro`);
-    }
-    return parsed;
+    parsed = JSON.parse(text) as IxcResp & { type?: string; message?: string };
   } catch {
     console.error(`[financeiro-gastos] resposta não-JSON: ${text.substring(0, 400)}`);
     throw new Error(`IXC ${endpoint} resposta inválida`);
   }
+  if (parsed?.type === "error") {
+    throw new Error(parsed.message || `IXC ${endpoint} retornou erro`);
+  }
+  return parsed;
 }
 
 const num = (v: unknown): number => {
