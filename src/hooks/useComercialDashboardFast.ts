@@ -9,6 +9,7 @@ interface Filters {
   rankingEndDate: string;
   currentUserId?: string | null;
   role?: string | null;
+  mode?: "full" | "instaladasAguardando";
 }
 
 interface AggregatedPayload {
@@ -79,6 +80,7 @@ export function useComercialDashboardFast(
     },
     staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
+    enabled: filters.mode !== "instaladasAguardando",
   });
 
   const instaladasQuery = useQuery<InstaladasAguardandoPayload>({
@@ -112,28 +114,29 @@ export function useComercialDashboardFast(
   const isBackoffice = filters.role === "financeiro" || filters.role === "rh";
   const isVendedor = filters.role === "comercial";
 
-  const data = agg
+  const base = agg ?? (instaladasAgg as AggregatedPayload | undefined);
+  const data = base
     ? {
         ...(legacyData ?? {}),
-        totalVendas: agg.totalVendas,
-        instalacoesNoPeriodoCount: agg.instalacoesNoPeriodoCount,
-        vendasNoPeriodoCount: agg.vendasNoPeriodoCount,
-        vendasDoDiaCount: agg.vendasDoDiaCount,
-        instalacoesDoDiaCount: agg.instalacoesDoDiaCount,
-        agendamentosDoDiaCount: agg.agendamentosDoDiaCount,
-        vendasPeriodoNovoCount: agg.vendasPeriodoNovoCount,
-        instaladasAguardandoCount: instaladasAgg?.instaladasAguardandoCount ?? agg.instaladasAguardandoCount,
-        instaladasAguardandoTotalValor: instaladasAgg?.instaladasAguardandoTotalValor ?? agg.instaladasAguardandoTotalValor ?? (legacyData as any)?.instaladasAguardandoTotalValor ?? 0,
-        instaladasAguardandoTicketMedio: instaladasAgg?.instaladasAguardandoTicketMedio ?? agg.instaladasAguardandoTicketMedio ?? (legacyData as any)?.instaladasAguardandoTicketMedio ?? 0,
-        instaladasAguardandoPorCondominio: instaladasAgg?.instaladasAguardandoPorCondominio ?? agg.instaladasAguardandoPorCondominio ?? (legacyData as any)?.instaladasAguardandoPorCondominio ?? [],
-        instaladasAguardandoPorPlano: instaladasAgg?.instaladasAguardandoPorPlano ?? agg.instaladasAguardandoPorPlano ?? (legacyData as any)?.instaladasAguardandoPorPlano ?? [],
-        totalVendasMesAtual: agg.totalVendasMesAtual,
-        rankingVendedores: agg.rankingVendedores,
-        rankingBackofficeVendasPeriodo: agg.rankingBackofficeVendasPeriodo,
-        rankingVendedoresPap: agg.rankingVendedoresPap,
-        anoMesReferenciaInstaladas: agg.anoMesReferenciaInstaladas,
+        totalVendas: agg?.totalVendas ?? 0,
+        instalacoesNoPeriodoCount: agg?.instalacoesNoPeriodoCount ?? 0,
+        vendasNoPeriodoCount: agg?.vendasNoPeriodoCount ?? 0,
+        vendasDoDiaCount: agg?.vendasDoDiaCount ?? 0,
+        instalacoesDoDiaCount: agg?.instalacoesDoDiaCount ?? 0,
+        agendamentosDoDiaCount: agg?.agendamentosDoDiaCount ?? 0,
+        vendasPeriodoNovoCount: agg?.vendasPeriodoNovoCount ?? 0,
+        instaladasAguardandoCount: instaladasAgg?.instaladasAguardandoCount ?? base.instaladasAguardandoCount,
+        instaladasAguardandoTotalValor: instaladasAgg?.instaladasAguardandoTotalValor ?? base.instaladasAguardandoTotalValor ?? (legacyData as any)?.instaladasAguardandoTotalValor ?? 0,
+        instaladasAguardandoTicketMedio: instaladasAgg?.instaladasAguardandoTicketMedio ?? base.instaladasAguardandoTicketMedio ?? (legacyData as any)?.instaladasAguardandoTicketMedio ?? 0,
+        instaladasAguardandoPorCondominio: instaladasAgg?.instaladasAguardandoPorCondominio ?? base.instaladasAguardandoPorCondominio ?? (legacyData as any)?.instaladasAguardandoPorCondominio ?? [],
+        instaladasAguardandoPorPlano: instaladasAgg?.instaladasAguardandoPorPlano ?? base.instaladasAguardandoPorPlano ?? (legacyData as any)?.instaladasAguardandoPorPlano ?? [],
+        totalVendasMesAtual: agg?.totalVendasMesAtual ?? 0,
+        rankingVendedores: agg?.rankingVendedores ?? [],
+        rankingBackofficeVendasPeriodo: agg?.rankingBackofficeVendasPeriodo ?? [],
+        rankingVendedoresPap: agg?.rankingVendedoresPap ?? [],
+        anoMesReferenciaInstaladas: base.anoMesReferenciaInstaladas,
         metaMes,
-        percentualMeta: metaMes > 0 ? Math.min(100, (agg.instaladasAguardandoCount / metaMes) * 100) : 0,
+        percentualMeta: metaMes > 0 ? Math.min(100, ((instaladasAgg?.instaladasAguardandoCount ?? base.instaladasAguardandoCount) / metaMes) * 100) : 0,
         goals,
         isSupervisor,
         isBackoffice,
@@ -144,8 +147,8 @@ export function useComercialDashboardFast(
 
   return {
     data,
-    loading: aggregateQuery.isLoading,
-    error: aggregateQuery.error,
+    loading: filters.mode === "instaladasAguardando" ? instaladasQuery.isLoading : aggregateQuery.isLoading,
+    error: filters.mode === "instaladasAguardando" ? instaladasQuery.error : aggregateQuery.error,
   };
 }
 
