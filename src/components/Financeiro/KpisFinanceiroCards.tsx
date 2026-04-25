@@ -18,10 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import RecebimentosFiliaisModal from "./RecebimentosFiliaisModal";
+import CancelamentosCondominiosModal from "./CancelamentosCondominiosModal";
+import type { CancelamentosMesData } from "@/hooks/useCancelamentosMes";
 import { z } from "zod";
 
 interface Props {
-  cancelamentosAtual: number;
+  cancelamentosAtual: number | CancelamentosMesData;
   loadingCancelamentos: boolean;
 }
 
@@ -31,6 +33,10 @@ const tetoCancelamentosSchema = z.number().min(1, "Informe um teto de cancelamen
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "financeiro";
+  const cancelamentosData = typeof cancelamentosAtual === "number"
+    ? { count: cancelamentosAtual, totalValor: 0, ticketMedio: 0, porCondominio: [] }
+    : cancelamentosAtual;
+  const cancelamentosCount = cancelamentosData.count;
 
   const today = new Date();
   const year = today.getFullYear();
@@ -58,6 +64,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const porTipoRecebimento = recebimentos?.porTipoRecebimento ?? [];
   const porContaBancaria = recebimentos?.porContaBancaria ?? [];
   const [filiaisOpen, setFiliaisOpen] = useState(false);
+  const [cancelamentosDetalhesOpen, setCancelamentosDetalhesOpen] = useState(false);
 
   const { data: gastosMes, isLoading: loadingGastos } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
 
@@ -78,7 +85,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
   const projecaoCanc = Number((projecaoRow as any)?.projecao_cancelamentos ?? 500);
-  const pctCanc = projecaoCanc > 0 ? Math.min(100, (cancelamentosAtual / projecaoCanc) * 100) : 0;
+  const pctCanc = projecaoCanc > 0 ? Math.min(100, (cancelamentosCount / projecaoCanc) * 100) : 0;
   const cancBar = pctCanc >= 90 ? "bg-rose-400" : pctCanc >= 75 ? "bg-amber-400" : "bg-emerald-400";
   const cancText = pctCanc >= 90 ? "text-rose-400" : pctCanc >= 75 ? "text-amber-400" : "text-emerald-400";
   const cancGlow =
