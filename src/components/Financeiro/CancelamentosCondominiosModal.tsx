@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CancelamentoCondominioAgg } from "@/hooks/useCancelamentosMes";
 
 interface Props {
@@ -63,7 +63,7 @@ const CancelamentosCondominiosModal = ({
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">Sem dados de condomínio no período.</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data} layout="vertical" margin={{ left: 12, right: 18, top: 6, bottom: 6 }}>
+                  <BarChart data={data} layout="vertical" margin={{ left: 12, right: 42, top: 6, bottom: 6 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                     <XAxis type="number" stroke="#94a3b8" fontSize={11} allowDecimals={false} />
                     <YAxis type="category" dataKey="condominio" width={150} stroke="#94a3b8" fontSize={10} interval={0} />
@@ -77,7 +77,14 @@ const CancelamentosCondominiosModal = ({
                         return [fmt(item?.payload?.totalValor ?? 0), "Valor total"];
                       }}
                     />
-                    <Bar dataKey="contratos" name="Cancelamentos" fill="#fb923c" radius={[0, 6, 6, 0]} />
+                    <Bar dataKey="contratos" name="Cancelamentos" fill="#fb923c" radius={[0, 6, 6, 0]}>
+                      <LabelList
+                        dataKey="contratos"
+                        position="right"
+                        formatter={(v: number) => v.toLocaleString("pt-BR")}
+                        style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                      />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               )}
