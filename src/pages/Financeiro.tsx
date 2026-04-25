@@ -33,7 +33,7 @@ const Financeiro = () => {
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["financeiro-recebimentos"] }),
-        queryClient.invalidateQueries({ queryKey: ["financeiro-cancelamentos"] }),
+        queryClient.invalidateQueries({ queryKey: ["cancelamentos-mes"] }),
         queryClient.invalidateQueries({ queryKey: ["projecao-faturamento"] }),
       ]);
       toast.success("Informações atualizadas");
