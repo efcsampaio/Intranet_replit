@@ -21,7 +21,8 @@ interface AggregateInput {
   endDate: string;
   rankingStartDate: string;
   rankingEndDate: string;
-  mode?: "summary" | "full" | "instaladasAguardando";
+  mode?: "summary" | "full" | "instaladasAguardando" | "comparativoCondominios";
+  targetCondominios?: string[];
 }
 
 interface QtdAgg {
