@@ -21,7 +21,7 @@ interface AggregateInput {
   endDate: string;
   rankingStartDate: string;
   rankingEndDate: string;
-  mode?: "full" | "instaladasAguardando";
+  mode?: "summary" | "full" | "instaladasAguardando";
 }
 
 interface QtdAgg {
@@ -337,6 +337,7 @@ async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesF
 
 async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
+  const isFullMode = input.mode === "full";
 
   // Período expandido para cobrir tanto data_ativacao quanto data_cadastro_sistema/ranking
   const minStart = [startDate, rankingStartDate].sort()[0];
@@ -370,22 +371,22 @@ async function aggregate(apiToken: string, input: AggregateInput) {
         rp: "1000", page: "1", grid_param: "[]",
       }),
     ),
-    ixcListar(apiToken, "/usuarios", {
+    isFullMode ? ixcListar(apiToken, "/usuarios", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
-    }).catch(() => ({ registros: [] })),
-    ixcListar(apiToken, "/su_ticket_assunto", {
+    }).catch(() => ({ registros: [] })) : Promise.resolve({ registros: [] }),
+    isFullMode ? ixcListar(apiToken, "/su_ticket_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
-    }),
-    ixcListar(apiToken, "/su_oss_assunto", {
+    }) : Promise.resolve({ registros: [] }),
+    isFullMode ? ixcListar(apiToken, "/su_oss_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
-    }).catch(() => ({ registros: [] })),
-    fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd),
+    }).catch(() => ({ registros: [] })) : Promise.resolve({ registros: [] }),
+    isFullMode ? fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd) : Promise.resolve([]),
   ]);
 
   // Dedup contratos por id (mesmo registro pode vir nas duas buscas)
@@ -443,7 +444,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const ordensAgendamentoHoje = await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []);
+  const ordensAgendamentoHoje = isFullMode ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
 
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
@@ -606,11 +607,30 @@ async function aggregate(apiToken: string, input: AggregateInput) {
 
   if (input.mode === "instaladasAguardando") {
     return {
+      mode: "instaladasAguardando",
       instaladasAguardandoCount,
       instaladasAguardandoTotalValor,
       instaladasAguardandoTicketMedio,
       instaladasAguardandoPorCondominio,
       instaladasAguardandoPorPlano,
+      anoMesReferenciaInstaladas: anoMesAtual,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  if (!isFullMode) {
+    return {
+      mode: "summary",
+      totalVendas,
+      instalacoesNoPeriodoCount,
+      vendasNoPeriodoCount,
+      instalacoesDoDiaCount,
+      instaladasAguardandoCount,
+      instaladasAguardandoTotalValor,
+      instaladasAguardandoTicketMedio,
+      instaladasAguardandoPorCondominio,
+      instaladasAguardandoPorPlano,
+      totalVendasMesAtual,
       anoMesReferenciaInstaladas: anoMesAtual,
       generatedAt: new Date().toISOString(),
     };
@@ -770,6 +790,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     .sort((a, b) => b.totalSales - a.totalSales);
 
   return {
+    mode: "full",
     totalVendas,
     instalacoesNoPeriodoCount,
     vendasNoPeriodoCount,
@@ -813,7 +834,7 @@ Deno.serve(async (req) => {
         endDate: u.searchParams.get("endDate") ?? "",
         rankingStartDate: u.searchParams.get("rankingStartDate") ?? "",
         rankingEndDate: u.searchParams.get("rankingEndDate") ?? "",
-        mode: u.searchParams.get("mode") === "instaladasAguardando" ? "instaladasAguardando" : "full",
+        mode: u.searchParams.get("mode") === "full" ? "full" : u.searchParams.get("mode") === "instaladasAguardando" ? "instaladasAguardando" : "summary",
       };
     } else {
       input = await req.json();
@@ -829,7 +850,7 @@ Deno.serve(async (req) => {
     // Inclui a data de hoje (timezone São Paulo) na chave para que os contadores
     // "do dia" zerem automaticamente na virada do dia, sem servir cache antigo.
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${input.mode ?? "full"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${hojeSP}`;
+    const cacheKey = `${input.mode ?? "summary"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
