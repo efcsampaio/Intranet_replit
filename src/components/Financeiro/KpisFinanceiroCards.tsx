@@ -20,7 +20,8 @@ import { toast } from "sonner";
 import RecebimentosFiliaisModal from "./RecebimentosFiliaisModal";
 import CancelamentosCondominiosModal from "./CancelamentosCondominiosModal";
 import type { CancelamentosMesData } from "@/hooks/useCancelamentosMes";
-import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 
 interface Props {
@@ -68,14 +69,26 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [cancelamentosDetalhesOpen, setCancelamentosDetalhesOpen] = useState(false);
 
   const { data: gastosMes, isLoading: loadingGastos } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
-  const { data: comercialFastData, loading: loadingComparativoEntradas } = useComercialDashboardFast({
-    startDate,
-    endDate,
-    rankingStartDate: startDate,
-    rankingEndDate: format(today, "yyyy-MM-dd"),
-    currentUserId: user?.ixcFuncionarioId ?? null,
-    role: user?.role ?? null,
-    mode: "instaladasAguardando",
+  const topCondominiosCancelamento = cancelamentosData.porCondominio.slice(0, 12).map((item) => item.condominio);
+  const { data: comparativoEntradas = [], isLoading: loadingComparativoEntradas } = useQuery({
+    queryKey: ["comparativo-cancelamentos-condominios", startDate, endDate, topCondominiosCancelamento],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+        body: {
+          startDate,
+          endDate,
+          rankingStartDate: startDate,
+          rankingEndDate: format(today, "yyyy-MM-dd"),
+          mode: "comparativoCondominios",
+          targetCondominios: topCondominiosCancelamento,
+        },
+      });
+      if (error) throw error;
+      return Array.isArray(data?.instaladasAguardandoPorCondominio) ? data.instaladasAguardandoPorCondominio : [];
+    },
+    enabled: topCondominiosCancelamento.length > 0,
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
@@ -387,7 +400,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         totalValor={cancelamentosData.totalValor}
         ticketMedio={cancelamentosData.ticketMedio}
         porCondominio={cancelamentosData.porCondominio}
-        comparativoEntradasPorCondominio={(comercialFastData as any)?.instaladasAguardandoPorCondominio ?? []}
+        comparativoEntradasPorCondominio={comparativoEntradas}
         loading={loadingCancelamentos}
         loadingComparativo={loadingComparativoEntradas}
       />
