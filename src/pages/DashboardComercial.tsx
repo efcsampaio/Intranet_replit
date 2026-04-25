@@ -61,7 +61,7 @@ const DashboardComercial = () => {
   // listas detalhadas dos modais continuam vindo do hook legado.
   const data = (fastResult.data ?? legacyResult.data) as typeof legacyResult.data;
   const loading = fastResult.loading && !legacyResult.data;
-  const error = fastResult.error ?? legacyResult.error;
+  const error = !data ? (fastResult.error ?? legacyResult.error) : legacyResult.error;
 
   const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
   const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
