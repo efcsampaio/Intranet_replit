@@ -837,7 +837,7 @@ Deno.serve(async (req) => {
         endDate: u.searchParams.get("endDate") ?? "",
         rankingStartDate: u.searchParams.get("rankingStartDate") ?? "",
         rankingEndDate: u.searchParams.get("rankingEndDate") ?? "",
-        mode: u.searchParams.get("mode") === "instaladasAguardando" ? "instaladasAguardando" : "full",
+        mode: u.searchParams.get("mode") === "full" ? "full" : u.searchParams.get("mode") === "instaladasAguardando" ? "instaladasAguardando" : "summary",
       };
     } else {
       input = await req.json();
@@ -853,7 +853,7 @@ Deno.serve(async (req) => {
     // Inclui a data de hoje (timezone São Paulo) na chave para que os contadores
     // "do dia" zerem automaticamente na virada do dia, sem servir cache antigo.
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${input.mode ?? "full"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${hojeSP}`;
+    const cacheKey = `${input.mode ?? "summary"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
