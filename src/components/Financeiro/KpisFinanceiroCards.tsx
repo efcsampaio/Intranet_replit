@@ -25,10 +25,8 @@ interface Props {
   loadingCancelamentos: boolean;
 }
 
-const tetoSchema = z.object({
-  gastos: z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto"),
-  cancelamentos: z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto"),
-});
+const tetoGastosSchema = z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto");
+const tetoCancelamentosSchema = z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto");
 
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
@@ -94,7 +92,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [val1, setVal1] = useState("");
   const [val9, setVal9] = useState("");
   const [val10, setVal10] = useState("");
-  const [tetosOpen, setTetosOpen] = useState(false);
+  const [gastosOpen, setGastosOpen] = useState(false);
+  const [cancelamentosOpen, setCancelamentosOpen] = useState(false);
   const [valGastos, setValGastos] = useState("");
   const [valCancelamentos, setValCancelamentos] = useState("");
   const gastosAlert = pctGastos >= 90;
@@ -109,11 +108,16 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   }, [modalOpen, projF1, projF9, projF10]);
 
   useEffect(() => {
-    if (tetosOpen) {
+    if (gastosOpen) {
       setValGastos(projecaoGastos > 0 ? String(projecaoGastos) : "");
+    }
+  }, [gastosOpen, projecaoGastos]);
+
+  useEffect(() => {
+    if (cancelamentosOpen) {
       setValCancelamentos(projecaoCanc > 0 ? String(projecaoCanc) : "");
     }
-  }, [tetosOpen, projecaoGastos, projecaoCanc]);
+  }, [cancelamentosOpen, projecaoCanc]);
 
   const parseNum = (s: string) => {
     const n = parseFloat(s.replace(",", "."));
