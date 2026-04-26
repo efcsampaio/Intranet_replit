@@ -971,11 +971,15 @@ const DashboardComercial = () => {
                     const projecao = Math.round(totalInst + mediaDia * diasUteisRestantes);
                     const mostrarProjecao = mediaDia > 0 && diasUteisRestantes > 0;
                     return (
+                      <div
+                        className={cardClass + (showInstalacoesPeriodoCharts ? " md:col-span-2" : "") + " group text-left animate-fade-in"}
+                        style={{ animationDelay: "0.5s" }}
+                      >
                       <button
                         type="button"
-                        onClick={() => setIsInstalacoesPeriodoOpen(true)}
-                        className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
-                        style={{ animationDelay: "0.5s" }}
+                        onClick={() => setShowInstalacoesPeriodoCharts((v) => !v)}
+                        className="w-full text-left cursor-pointer"
+                        aria-expanded={showInstalacoesPeriodoCharts}
                       >
                         <div className="flex items-center justify-between mb-3">
                           <div>
@@ -986,8 +990,13 @@ const DashboardComercial = () => {
                               Contratos ativados de {fmtBr(startDate)} a {fmtBr(endDate)}
                             </p>
                           </div>
-                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
-                            <CheckCircle className="h-4 w-4 text-teal-400" />
+                          <div className="flex items-center gap-2">
+                            <ChevronDown
+                              className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${showInstalacoesPeriodoCharts ? "rotate-180" : ""}`}
+                            />
+                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
+                              <CheckCircle className="h-4 w-4 text-teal-400" />
+                            </div>
                           </div>
                         </div>
                         <p className="text-3xl font-semibold leading-tight">{totalInst}</p>
@@ -1021,8 +1030,18 @@ const DashboardComercial = () => {
                             </div>
                           );
                         })()}
-                        <ModalHint label="Clique para ver gráfico diário" />
+                        <ModalHint label={showInstalacoesPeriodoCharts ? "Clique para recolher" : "Clique para ver gráfico diário"} expanded={showInstalacoesPeriodoCharts} />
                       </button>
+                      <InstalacoesPeriodoModal
+                        isOpen={showInstalacoesPeriodoCharts}
+                        onClose={() => setShowInstalacoesPeriodoCharts(false)}
+                        inline
+                        startDate={startDate}
+                        endDate={endDate}
+                        instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
+                        meta={data?.metaMes ?? 0}
+                      />
+                    </div>
                     );
                   })()}
                 </>
