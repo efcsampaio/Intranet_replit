@@ -745,9 +745,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
     // Debug PAP: dados brutos
 
-    const hoje = new Date();
-    const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-
     // Vendas do dia: mesma lógica de "Vendas no período" (atendimentos de Instalação
     // com status válido), porém fixando a data de abertura no dia atual.
     const vendasDoDia = atendimentos.filter((a) => {
