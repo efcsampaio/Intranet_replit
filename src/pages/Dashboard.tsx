@@ -25,6 +25,8 @@ import {
   cardDescClass,
   sectionTitleClass,
 } from "@/lib/theme";
+import ModalHint from "@/components/ModalHint";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -166,7 +168,7 @@ const Dashboard = () => {
                       setLiqInputValue(String(metaLiquidez));
                       setLiqModalOpen(true);
                     }}
-                    className={glassCardClass + " text-left animate-fade-in"}
+                    className={glassCardClass + " group text-left animate-fade-in"}
                     disabled={!canEditGoal}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -213,6 +215,7 @@ const Dashboard = () => {
                         <>Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosCount})</>
                       )}
                     </p>
+                    {canEditGoal && <ModalHint label="ajustar meta" />}
                   </button>
 
                   <div className={glassCardClass + " text-left animate-fade-in"}>
@@ -262,7 +265,7 @@ const Dashboard = () => {
                       setGoalInputValue(String(metaMes));
                       setGoalModalOpen(true);
                     }}
-                    className={glassCardClass + " text-left animate-fade-in"}
+                    className={glassCardClass + " group text-left animate-fade-in"}
                     disabled={!canEditGoal}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -307,6 +310,7 @@ const Dashboard = () => {
                         "Meta global do time · instalações no período"
                       )}
                     </p>
+                    {canEditGoal && <ModalHint label="ajustar meta" />}
                   </button>
                 )}
 
