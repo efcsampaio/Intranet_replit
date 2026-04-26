@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
+import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import NoticiasMercado from "@/components/NoticiasMercado";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
@@ -38,7 +39,7 @@ const Dashboard = () => {
   const startDate = format(startOfMonth(today), "yyyy-MM-dd");
   const endDate = format(endOfMonth(today), "yyyy-MM-dd");
 
-  const { data, loading } = useComercialDashboardFast({
+  const legacyResult = useComercialDashboard({
     startDate,
     endDate,
     rankingStartDate: startDate,
@@ -46,6 +47,16 @@ const Dashboard = () => {
     currentUserId: user?.ixcFuncionarioId ?? null,
     role: user?.role ?? null,
   });
+  const fastResult = useComercialDashboardFast({
+    startDate,
+    endDate,
+    rankingStartDate: startDate,
+    rankingEndDate: format(today, "yyyy-MM-dd"),
+    currentUserId: user?.ixcFuncionarioId ?? null,
+    role: user?.role ?? null,
+  }, legacyResult.data as Record<string, unknown> | undefined);
+  const data = fastResult.data ?? legacyResult.data;
+  const loading = fastResult.loading && !legacyResult.data;
 
   const metaMes = (data?.metaMes as number | undefined) ?? 0;
   const instalacoesPeriodo = (data?.instalacoesNoPeriodoCount as number | undefined) ?? 0;
