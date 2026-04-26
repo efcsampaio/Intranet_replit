@@ -1054,7 +1054,8 @@ const DashboardComercial = () => {
                   if (!d || d === "0000-00-00") return false;
                   return d >= vStart && d <= vEnd;
                 });
-                const totalVendas = listaMes.length;
+                const totalVendasBackend = Number(data?.vendasPeriodoNovoCount ?? 0) || Number(data?.vendasNoPeriodoCount ?? 0);
+                const totalVendas = listaMes.length > 0 ? listaMes.length : totalVendasBackend;
                 // Média considera apenas dias úteis (seg-sáb) com vendas registradas
                 const diasComVenda = (() => {
                   const set = new Set<string>();
@@ -1066,7 +1067,14 @@ const DashboardComercial = () => {
                     if (dt.getDay() === 0) continue;
                     set.add(d);
                   }
-                  return set.size;
+                  if (set.size > 0 || totalVendas === 0) return set.size;
+                  const inicio = new Date(`${vStart}T00:00:00`);
+                  const fim = new Date(`${format(today, "yyyy-MM-dd")}T00:00:00`);
+                  let diasUteis = 0;
+                  for (const cursor = new Date(inicio); cursor <= fim; cursor.setDate(cursor.getDate() + 1)) {
+                    if (cursor.getDay() !== 0) diasUteis++;
+                  }
+                  return diasUteis;
                 })();
                 const mediaDiaVendas = diasComVenda > 0 ? totalVendas / diasComVenda : 0;
                 const hojeStr = format(today, "yyyy-MM-dd");
