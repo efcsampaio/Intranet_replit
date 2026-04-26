@@ -412,28 +412,6 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         </div>
       </div>
 
-      <RecebimentosFiliaisModal
-        open={filiaisOpen}
-        onOpenChange={setFiliaisOpen}
-        porFilial={porFilial}
-        porTipoRecebimento={porTipoRecebimento}
-        porContaBancaria={porContaBancaria}
-        projecaoPorFilial={projecaoPorFilial}
-        loading={loadingRecebimentos}
-      />
-
-      <CancelamentosCondominiosModal
-        open={cancelamentosDetalhesOpen}
-        onOpenChange={setCancelamentosDetalhesOpen}
-        count={cancelamentosCount}
-        totalValor={cancelamentosData.totalValor}
-        ticketMedio={cancelamentosData.ticketMedio}
-        porCondominio={cancelamentosData.porCondominio}
-        comparativoEntradasPorCondominio={comparativoEntradas}
-        loading={loadingCancelamentos}
-        loadingComparativo={comercialDashboard.loading}
-      />
-
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
           <DialogHeader>
