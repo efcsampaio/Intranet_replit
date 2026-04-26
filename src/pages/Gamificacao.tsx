@@ -238,7 +238,6 @@ const Gamificacao = () => {
                     { rank: 3, medal: "🥉", height: "h-28 md:h-32", color: "from-orange-400/85 to-orange-800", icon: Medal, glow: "shadow-[0_0_20px_rgba(249,115,22,0.15)]" },
                   ];
                   const pos = positions[idx];
-                  const Icon = pos.icon;
                   const isMe = entry.user_id === user?.id;
                   return (
                     <div key={entry.user_id} className="flex flex-col items-center">
@@ -318,7 +317,7 @@ const Gamificacao = () => {
           <TabsContent value="missoes" className="space-y-4">
             {missions.isLoading && <div className="text-slate-400">Carregando missões...</div>}
             {!missions.isLoading && (missions.data?.length ?? 0) === 0 && (
-              <Card className="p-8 text-center bg-slate-900/40 border-white/5 backdrop-blur">
+              <Card className={emptyStateClass}>
                 <Target className="mx-auto h-12 w-12 text-slate-600 mb-3" />
                 <div className="text-slate-400">Nenhuma missão ativa no momento.</div>
                 <div className="text-xs text-slate-500 mt-1">Aguarde novos desafios em breve! 🎯</div>
@@ -405,8 +404,9 @@ const Gamificacao = () => {
           <TabsContent value="extrato">
             <Card className="bg-k2-header/60 border-k2-cyan/10 backdrop-blur divide-y divide-k2-cyan/10">
               {(history.data?.length ?? 0) === 0 && (
-                <div className="p-8 text-center text-slate-400">
-                  Você ainda não tem movimentações de pontos.
+                <div className={emptyStateClass}>
+                  <p className="text-sm font-medium text-slate-300">Sem movimentações</p>
+                  <p className="text-xs text-slate-500 mt-1">Você ainda não tem movimentações de pontos.</p>
                 </div>
               )}
               {(history.data ?? []).map((entry) => {
