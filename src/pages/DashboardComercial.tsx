@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw, ChevronDown } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, Wrench, Share2, RefreshCw, ChevronDown } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -14,6 +14,8 @@ import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPe
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
 import InstalacoesPeriodoModal from "@/components/ComercialDashboard/InstalacoesPeriodoModal";
 import VendasPeriodoModal from "@/components/ComercialDashboard/VendasPeriodoModal";
+import ModalHint from "@/components/ModalHint";
+import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
@@ -532,7 +534,7 @@ const DashboardComercial = () => {
                       setGoalInputValue(String(data?.metaMes ?? ""));
                       setGoalModalOpen(true);
                     }}
-                    className={cardClass + " text-left cursor-pointer animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer animate-fade-in"}
                     style={{ animationDelay: "0s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -547,6 +549,7 @@ const DashboardComercial = () => {
                     <p className="text-xs text-slate-400 mt-1">
                       {data?.canEditGoal ? "Clique para ajustar" : "Meta global do time"}
                     </p>
+                    {data?.canEditGoal && <ModalHint label="ajustar meta" />}
                   </button>
 
                   {/* % da meta atingida */}
@@ -598,7 +601,7 @@ const DashboardComercial = () => {
                       if ((data?.vendasDoDiaCount ?? 0) === 0) return;
                       setShowVendasDia(true);
                     }}
-                    className={cardClass + " text-left cursor-pointer animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer animate-fade-in"}
                     style={{ animationDelay: "0.2s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -611,6 +614,7 @@ const DashboardComercial = () => {
                     </div>
                     <p className="text-3xl font-semibold leading-tight">{data?.vendasDoDiaCount ?? 0}</p>
                     <p className="text-xs text-slate-400 mt-1">Pré-contratos de hoje</p>
+                    {(data?.vendasDoDiaCount ?? 0) > 0 && <ModalHint />}
                   </button>
 
                   {/* Instalações do dia */}
@@ -970,7 +974,7 @@ const DashboardComercial = () => {
                       <button
                         type="button"
                         onClick={() => setIsInstalacoesPeriodoOpen(true)}
-                        className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                        className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                         style={{ animationDelay: "0.5s" }}
                       >
                         <div className="flex items-center justify-between mb-3">
@@ -1017,7 +1021,7 @@ const DashboardComercial = () => {
                             </div>
                           );
                         })()}
-                        <p className="text-[10px] text-cyan-400/70 mt-2">Clique para ver gráfico diário</p>
+                        <ModalHint label="ver gráfico diário" />
                       </button>
                     );
                   })()}
