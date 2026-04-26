@@ -119,7 +119,7 @@ function getChaveContrato(c: IxcContrato): string {
 
 export function useComercialDashboard({ startDate, endDate: endDateProp, rankingStartDate, rankingEndDate, currentUserId, role }: ComercialDashboardFilters) {
   // Recalcula sempre o "hoje" para nunca ficar defasado em relação ao IXC
-  const hojeStr = new Date().toISOString().split("T")[0];
+  const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const endDate = endDateProp < hojeStr ? endDateProp : hojeStr;
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
@@ -305,6 +305,53 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       } catch (err) {
         console.error("[su_ticket_assunto] Erro:", err);
         return new Set<string>();
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const ordensAgendamentoHojeQuery = useQuery({
+    queryKey: ["ixc_ordens_servico_instalacao_hoje", hojeStr],
+    queryFn: async () => {
+      try {
+        const data = await devlem1.ordensServico({
+          qtype: "data_agenda",
+          rp: 5000,
+          pagina: 1,
+          sortname: "data_agenda",
+          sortorder: "desc",
+          grid_param: JSON.stringify([
+            { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${hojeStr} 00:00:00` },
+            { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${hojeStr} 23:59:59` },
+          ]),
+        });
+
+        return data.registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar OS agendadas de hoje:", err);
+        return [];
+      }
+    },
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  const assuntosOrdensServicoQuery = useQuery({
+    queryKey: ["ixc_su_oss_assunto_instalacao"],
+    queryFn: async () => {
+      try {
+        const data = await devlem1.assuntosOrdensServico({
+          qtype: "id",
+          rp: 1000,
+          pagina: 1,
+          sortname: "id",
+          sortorder: "asc",
+        });
+
+        return data.registros ?? [];
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar assuntos de OS:", err);
+        return [];
       }
     },
     staleTime: 10 * 60 * 1000,
