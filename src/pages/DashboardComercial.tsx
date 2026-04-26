@@ -1459,36 +1459,6 @@ const DashboardComercial = () => {
         startDate={startDate}
         endDate={endDate}
       />
-      {/* Instalações no período (gráfico diário) */}
-      <InstalacoesPeriodoModal
-        isOpen={isInstalacoesPeriodoOpen}
-        onClose={() => setIsInstalacoesPeriodoOpen(false)}
-        startDate={startDate}
-        endDate={endDate}
-        instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
-        meta={data?.metaMes ?? 0}
-      />
-      {/* Vendas no período (gráfico diário com projeção e gap) — sempre mês atual completo */}
-      {(() => {
-        const _now = new Date();
-        const _y = _now.getFullYear();
-        const _m = _now.getMonth();
-        const _pad = (n: number) => String(n).padStart(2, "0");
-        const _firstDay = `${_y}-${_pad(_m + 1)}-01`;
-        const _lastDate = new Date(_y, _m + 1, 0).getDate();
-        const _lastDay = `${_y}-${_pad(_m + 1)}-${_pad(_lastDate)}`;
-        return (
-          <VendasPeriodoModal
-            isOpen={isVendasPeriodoOpen}
-            onClose={() => setIsVendasPeriodoOpen(false)}
-            startDate={_firstDay}
-            endDate={_lastDay}
-            vendas={(data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>}
-            meta={data?.metaMes ?? 0}
-            jaContratado={instaladasAguardandoCountUi}
-          />
-        );
-      })()}
     </div>
   );
 };
