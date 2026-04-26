@@ -812,24 +812,12 @@ const DashboardComercial = () => {
                       const top8Cond = porCondominio.reduce((s, x) => s + x.qtd, 0);
                       const semCondCount = porCondominioFull.semCond;
 
-                      const tooltipStyle = {
-                        contentStyle: {
-                          backgroundColor: "rgba(15, 23, 42, 0.95)",
-                          border: "1px solid rgba(255,255,255,0.1)",
-                          borderRadius: "8px",
-                          fontSize: "11px",
-                          color: "#e2e8f0",
-                        },
-                        labelStyle: { color: "#e2e8f0" },
-                        itemStyle: { color: "#e2e8f0" },
-                        cursor: { fill: "rgba(255,255,255,0.04)" },
-                      };
-
                       if (lista.length === 0 && porPlanoFull.length === 0 && porCondominioFull.lista.length === 0) {
                         return (
-                          <p className="mt-4 text-[11px] text-slate-500 text-center py-6">
-                            Sem dados para exibir nos gráficos.
-                          </p>
+                          <div className={emptyStateClass + " mt-4 py-6"}>
+                            <p className="text-sm font-medium text-slate-300">Sem dados para exibir</p>
+                            <p className="text-xs text-slate-500 mt-1">Os gráficos aparecerão quando houver registros no período.</p>
+                          </div>
                         );
                       }
 
