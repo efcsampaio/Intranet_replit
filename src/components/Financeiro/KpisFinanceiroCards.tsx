@@ -420,7 +420,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         porCondominio={cancelamentosData.porCondominio}
         comparativoEntradasPorCondominio={comparativoEntradas}
         loading={loadingCancelamentos}
-        loadingComparativo={loadingComparativoEntradas}
+        loadingComparativo={comercialDashboard.loading}
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
