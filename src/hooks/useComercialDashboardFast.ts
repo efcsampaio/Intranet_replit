@@ -80,7 +80,10 @@ export function useComercialDashboardFast(
     },
     staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
-    enabled: filters.mode !== "instaladasAguardando",
+    // A função agregadora está excedendo o limite de CPU em produção.
+    // Mantemos este hook como camada de merge/fallback, mas não acionamos
+    // a função pesada até ela ser reestruturada para processamento incremental.
+    enabled: false,
   });
 
   const instaladasQuery = useQuery<InstaladasAguardandoPayload>({
