@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  inline?: boolean;
   count: number;
   totalValor: number;
   ticketMedio: number;
@@ -33,6 +34,7 @@ const isCondominioValido = (value: string) => {
 const CancelamentosCondominiosModal = ({
   open,
   onOpenChange,
+  inline = false,
   count,
   totalValor,
   ticketMedio,
@@ -63,12 +65,13 @@ const CancelamentosCondominiosModal = ({
   const yAxisWidth = isMobile ? 28 : 170;
   const yAxisMaxChars = isMobile ? 14 : 26;
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+  const content = (
+    <div className={inline ? "mt-5 border-t border-white/10 pt-4 animate-fade-in" : "space-y-4"}>
+      {!inline && (
         <DialogHeader>
           <DialogTitle>Cancelamentos por condomínio</DialogTitle>
         </DialogHeader>
+      )}
 
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -187,6 +190,15 @@ const CancelamentosCondominiosModal = ({
             )}
           </div>
         </div>
+    </div>
+  );
+
+  if (inline) return open ? content : null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+        {content}
       </DialogContent>
     </Dialog>
   );

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { DollarSign, UserMinus, Pencil, Users, Receipt } from "lucide-react";
+import { ChevronDown, DollarSign, UserMinus, Pencil, Users, Receipt } from "lucide-react";
 import { glassCardClass, cardLabelClass, cardDescClass } from "@/lib/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjecaoFaturamento, useUpsertProjecaoFaturamento } from "@/hooks/useProjecaoFaturamento";
@@ -254,19 +254,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   return (
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          className={glassCardClass + " group text-left animate-fade-in cursor-pointer hover:border-cyan-400/40 transition-colors"}
-          onClick={() => setFiliaisOpen(true)}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setFiliaisOpen(true);
-            }
-          }}
-          title="Ver recebimentos por filial"
-        >
+        <div className={glassCardClass + ` group text-left animate-fade-in transition-colors ${filiaisOpen ? "lg:col-span-3" : ""}`}>
+          <button type="button" onClick={() => setFiliaisOpen((v) => !v)} className="w-full text-left cursor-pointer" aria-expanded={filiaisOpen}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de faturamento</span>
@@ -280,8 +269,11 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
                 </button>
               )}
             </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
-              <DollarSign className="h-4 w-4 text-emerald-400" />
+            <div className="flex items-center gap-2">
+              <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${filiaisOpen ? "rotate-180" : ""}`} />
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                <DollarSign className="h-4 w-4 text-emerald-400" />
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-2">
@@ -323,7 +315,18 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           </div>
 
           <p className={cardDescClass}>Recebimentos do mês (IXC) vs. projeção.</p>
-          <ModalHint label="Clique para ver por filial" />
+          <ModalHint label={filiaisOpen ? "Clique para recolher" : "Clique para ver por filial"} expanded={filiaisOpen} />
+          </button>
+          <RecebimentosFiliaisModal
+            open={filiaisOpen}
+            onOpenChange={setFiliaisOpen}
+            inline
+            porFilial={porFilial}
+            porTipoRecebimento={porTipoRecebimento}
+            porContaBancaria={porContaBancaria}
+            projecaoPorFilial={projecaoPorFilial}
+            loading={loadingRecebimentos}
+          />
         </div>
 
         <div className={`${glassCardClass} text-left animate-fade-in ${gastosAlert ? "k2-alert-red" : ""}`}>
@@ -358,19 +361,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
         </div>
 
-        <div
-          className={`${glassCardClass} group text-left animate-fade-in cursor-pointer hover:border-orange-400/40 transition-colors ${cancAlert ? "k2-alert-red" : ""}`}
-          onClick={() => setCancelamentosDetalhesOpen(true)}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setCancelamentosDetalhesOpen(true);
-            }
-          }}
-          title="Ver detalhes dos cancelamentos"
-        >
+        <div className={`${glassCardClass} group text-left animate-fade-in transition-colors ${cancelamentosDetalhesOpen ? "lg:col-span-3" : ""} ${cancAlert ? "k2-alert-red" : ""}`}>
+          <button type="button" onClick={() => setCancelamentosDetalhesOpen((v) => !v)} className="w-full text-left cursor-pointer" aria-expanded={cancelamentosDetalhesOpen}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de cancelamentos</span>
@@ -380,8 +372,11 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
                 </button>
               )}
             </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
-              <UserMinus className="h-4 w-4 text-orange-400" />
+            <div className="flex items-center gap-2">
+              <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${cancelamentosDetalhesOpen ? "rotate-180" : ""}`} />
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
+                <UserMinus className="h-4 w-4 text-orange-400" />
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-2">
@@ -400,31 +395,22 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className={`h-full rounded-full transition-all duration-500 ${cancBar}`} style={{ width: `${pctCanc}%` }} />
           </div>
           <p className={cardDescClass}>Cancelamentos elegíveis no mês vs. teto.</p>
-          <ModalHint label="Clique para ver condomínios" />
+          <ModalHint label={cancelamentosDetalhesOpen ? "Clique para recolher" : "Clique para ver condomínios"} expanded={cancelamentosDetalhesOpen} />
+          </button>
+          <CancelamentosCondominiosModal
+            open={cancelamentosDetalhesOpen}
+            onOpenChange={setCancelamentosDetalhesOpen}
+            inline
+            count={cancelamentosCount}
+            totalValor={cancelamentosData.totalValor}
+            ticketMedio={cancelamentosData.ticketMedio}
+            porCondominio={cancelamentosData.porCondominio}
+            comparativoEntradasPorCondominio={comparativoEntradas}
+            loading={loadingCancelamentos}
+            loadingComparativo={comercialDashboard.loading}
+          />
         </div>
       </div>
-
-      <RecebimentosFiliaisModal
-        open={filiaisOpen}
-        onOpenChange={setFiliaisOpen}
-        porFilial={porFilial}
-        porTipoRecebimento={porTipoRecebimento}
-        porContaBancaria={porContaBancaria}
-        projecaoPorFilial={projecaoPorFilial}
-        loading={loadingRecebimentos}
-      />
-
-      <CancelamentosCondominiosModal
-        open={cancelamentosDetalhesOpen}
-        onOpenChange={setCancelamentosDetalhesOpen}
-        count={cancelamentosCount}
-        totalValor={cancelamentosData.totalValor}
-        ticketMedio={cancelamentosData.ticketMedio}
-        porCondominio={cancelamentosData.porCondominio}
-        comparativoEntradasPorCondominio={comparativoEntradas}
-        loading={loadingCancelamentos}
-        loadingComparativo={comercialDashboard.loading}
-      />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>

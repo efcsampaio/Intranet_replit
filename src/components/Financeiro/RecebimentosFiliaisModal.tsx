@@ -18,6 +18,7 @@ import type { ContaBancariaAgg, FilialAgg, TipoRecebAgg } from "@/hooks/useReceb
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  inline?: boolean;
   porFilial: FilialAgg[];
   porTipoRecebimento?: TipoRecebAgg[];
   porContaBancaria?: ContaBancariaAgg[];
@@ -76,6 +77,7 @@ const fmt = (v: number) =>
 const RecebimentosFiliaisModal = ({
   open,
   onOpenChange,
+  inline = false,
   porFilial,
   porTipoRecebimento = [],
   porContaBancaria = [],
@@ -134,12 +136,13 @@ const RecebimentosFiliaisModal = ({
       return a.banco.localeCompare(b.banco, "pt-BR");
     });
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto">
+  const content = (
+    <div className={inline ? "mt-5 border-t border-white/10 pt-4 animate-fade-in" : "space-y-4"}>
+      {!inline && (
         <DialogHeader>
           <DialogTitle>Recebimentos por filial — projetado vs atual</DialogTitle>
         </DialogHeader>
+      )}
 
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
@@ -405,6 +408,15 @@ const RecebimentosFiliaisModal = ({
             )}
           </div>
         </div>
+    </div>
+  );
+
+  if (inline) return open ? content : null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-3xl bg-[#020617] border-white/10 max-h-[90vh] overflow-y-auto">
+        {content}
       </DialogContent>
     </Dialog>
   );
