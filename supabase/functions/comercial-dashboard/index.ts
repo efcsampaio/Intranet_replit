@@ -422,6 +422,7 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
 async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
   const isFullMode = input.mode === "full";
+  const isInstaladasAguardandoMode = input.mode === "instaladasAguardando";
 
   if (input.mode === "comparativoCondominios") {
     const targetCondominios = Array.isArray(input.targetCondominios)
@@ -454,12 +455,12 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   ] = await Promise.all([
     fetchContratosComFiltro(apiToken, "data_ativacao", minStart, maxEnd),
     fetchContratosComFiltro(apiToken, "data_cadastro_sistema", minStart, maxEnd),
-    ixcListar(apiToken, "/vendedor", {
+    isFullMode ? ixcListar(apiToken, "/vendedor", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
-    }),
-    ixcListar(apiToken, "/funcionarios", {
+    }) : Promise.resolve({ registros: [] }),
+    isFullMode ? ixcListar(apiToken, "/funcionarios", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
@@ -469,7 +470,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
         sortname: "id", sortorder: "asc",
         rp: "1000", page: "1", grid_param: "[]",
       }),
-    ),
+    ) : Promise.resolve({ registros: [] }),
     isFullMode ? ixcListar(apiToken, "/usuarios", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
@@ -675,7 +676,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const idsClientesInstaladas = new Set(
     instaladasAguardandoBase.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean),
   );
-  const deveCarregarMapasInstaladas = input.mode === "instaladasAguardando" || isFullMode;
+  const deveCarregarMapasInstaladas = isInstaladasAguardandoMode || isFullMode;
   const { clienteCondominioMap, planoInfoMap } = deveCarregarMapasInstaladas
     ? await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas)
     : { clienteCondominioMap: new Map<string, string>(), planoInfoMap: new Map<string, { nome: string; valor: number }>() };
