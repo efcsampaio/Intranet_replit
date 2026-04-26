@@ -92,7 +92,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           endDate: format(today, "yyyy-MM-dd"),
           rankingStartDate: startDate,
           rankingEndDate: format(today, "yyyy-MM-dd"),
-          mode: "instaladasAguardando",
+          mode: "comparativoCondominios",
+          targetCondominios: topCondominiosCancelamento,
         },
       });
       if (error) throw error;
