@@ -169,6 +169,43 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+const addMs = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+async function sha256(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function readInstaladasDbCache(cacheKey: string): Promise<InstaladasCachePayload | null> {
+  if (!supabaseAdmin) return null;
+  const { data, error } = await supabaseAdmin
+    .from("comercial_instaladas_cache")
+    .select("payload, expires_at")
+    .eq("cache_key", cacheKey)
+    .maybeSingle();
+  if (error || !data) return null;
+  if (new Date(String(data.expires_at)).getTime() <= Date.now()) return null;
+  return data.payload as InstaladasCachePayload;
+}
+
+async function upsertInstaladasDbCache(cacheKey: string, mesReferencia: string, sourceHash: string, payload: InstaladasCachePayload) {
+  if (!supabaseAdmin) return;
+  await supabaseAdmin
+    .from("comercial_instaladas_cache")
+    .upsert({
+      cache_key: cacheKey,
+      mes_referencia: mesReferencia,
+      payload,
+      source_hash: sourceHash,
+      expires_at: addMs(INSTALADAS_DB_CACHE_TTL_MS),
+      refreshed_at: new Date().toISOString(),
+    })
+    .then(({ error }) => {
+      if (error) console.error("[comercial-dashboard] cache persistente instaladas:", error.message);
+    });
+}
+
 // Pagina contratos com filtro de data NO SERVIDOR IXC
 async function fetchContratosComFiltro(
   apiToken: string,
