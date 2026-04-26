@@ -443,7 +443,7 @@ const Gamificacao = () => {
 const KpiCard = ({
   icon: Icon, label, value, gradient, border, glow, iconColor, accent,
 }: any) => (
-  <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4`}>
+  <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4 animate-fade-in transition-all duration-300 hover:-translate-y-0.5 hover:border-k2-cyan/30`}>
     <div className={`h-10 w-10 md:h-11 md:w-11 rounded-xl ${accent ?? "bg-k2-header/60 border border-k2-cyan/15"} border flex items-center justify-center shrink-0`}>
       <Icon className={`h-5 w-5 ${iconColor}`} />
     </div>
