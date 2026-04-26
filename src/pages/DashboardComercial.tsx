@@ -1088,7 +1088,7 @@ const DashboardComercial = () => {
                   <button
                     type="button"
                     onClick={() => setIsVendasPeriodoOpen(true)}
-                    className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                     style={{ animationDelay: "0.55s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -1136,7 +1136,7 @@ const DashboardComercial = () => {
                         </div>
                       );
                     })()}
-                    <p className="text-[10px] text-cyan-400/70 mt-2">Clique para ver gráfico diário</p>
+                    <ModalHint label="ver gráfico diário" />
                   </button>
                 );
               })()}
@@ -1359,12 +1359,7 @@ const DashboardComercial = () => {
                   {data?.vendasDoDiaCount ?? 0} pré-contrato(s) hoje
                 </p>
               </div>
-              <button
-                onClick={() => setShowVendasDia(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <ModalCloseButton onClick={() => setShowVendasDia(false)} />
             </div>
 
             {(data?.vendasDoDia ?? []).length === 0 ? (
