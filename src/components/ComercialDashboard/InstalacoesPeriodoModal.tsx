@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { X, BarChart3, TrendingUp } from "lucide-react";
+import { BarChart3, TrendingUp } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -11,6 +11,7 @@ import {
   LabelList,
 } from "recharts";
 import type { IxcContrato } from "@/hooks/useComercialDashboard";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 type IxcContratoComCond = IxcContrato & {
   condominio?: string | null;
@@ -160,12 +161,7 @@ const InstalacoesPeriodoModal = ({
               {totalRealizado !== 1 ? "ões" : "ão"} realizada{totalRealizado !== 1 ? "s" : ""} em {diasComInst} dia{diasComInst !== 1 ? "s" : ""} úte{diasComInst !== 1 ? "is" : "l"} ({totalDias} dia{totalDias !== 1 ? "s" : ""} no período)
             </p>
           </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} />
         </div>
 
         {/* Resumo: média + projeção/gap */}
