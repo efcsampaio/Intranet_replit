@@ -31,6 +31,16 @@ interface Props {
 
 const tetoGastosSchema = z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto");
 const tetoCancelamentosSchema = z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto");
+const normalizeCondominio = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+const isCondominioValido = (value: string) => {
+  const normalized = normalizeCondominio(value);
+  return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
+};
 
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
@@ -69,22 +79,38 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [cancelamentosDetalhesOpen, setCancelamentosDetalhesOpen] = useState(false);
 
   const { data: gastosMes, isLoading: loadingGastos } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
-  const topCondominiosCancelamento = cancelamentosData.porCondominio.slice(0, 12).map((item) => item.condominio);
+  const topCondominiosCancelamento = cancelamentosData.porCondominio
+    .filter((item) => isCondominioValido(item.condominio))
+    .slice(0, 12)
+    .map((item) => item.condominio);
   const { data: comparativoEntradas = [], isLoading: loadingComparativoEntradas } = useQuery({
     queryKey: ["comparativo-cancelamentos-condominios", startDate, endDate, topCondominiosCancelamento],
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
         body: {
           startDate,
-          endDate,
+          endDate: format(today, "yyyy-MM-dd"),
           rankingStartDate: startDate,
           rankingEndDate: format(today, "yyyy-MM-dd"),
-          mode: "comparativoCondominios",
-          targetCondominios: topCondominiosCancelamento,
+          mode: "instaladasAguardando",
         },
       });
       if (error) throw error;
-      return Array.isArray(data?.instaladasAguardandoPorCondominio) ? data.instaladasAguardandoPorCondominio : [];
+      const normalize = (value: string) =>
+        value
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toLowerCase();
+      const entradasMap = new Map<string, number>();
+      const origem = Array.isArray(data?.instaladasAguardandoPorCondominio) ? data.instaladasAguardandoPorCondominio : [];
+      origem.forEach((item: { nome?: string; qtd?: number }) => {
+        entradasMap.set(normalize(String(item.nome ?? "")), Number(item.qtd ?? 0));
+      });
+      return topCondominiosCancelamento.map((nome) => ({
+        nome,
+        qtd: entradasMap.get(normalize(nome)) ?? 0,
+      }));
     },
     enabled: topCondominiosCancelamento.length > 0,
     staleTime: 2 * 60 * 1000,

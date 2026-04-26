@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CancelamentoCondominioAgg } from "@/hooks/useCancelamentosMes";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,10 @@ const normalizeName = (value: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase();
+const isCondominioValido = (value: string) => {
+  const normalized = normalizeName(value);
+  return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
+};
 
 const CancelamentosCondominiosModal = ({
   open,
@@ -46,9 +50,10 @@ const CancelamentosCondominiosModal = ({
     });
     return map;
   }, [comparativoEntradasPorCondominio]);
-  const data = porCondominio.slice(0, 12).map((item, index) => ({
+  const data = porCondominio.filter((item) => isCondominioValido(item.condominio)).slice(0, 12).map((item, index) => ({
     ...item,
     entradas: entradasMap.get(normalizeName(item.condominio)) ?? 0,
+    saldo: (entradasMap.get(normalizeName(item.condominio)) ?? 0) - item.contratos,
     rank: index + 1,
     rankLabel: `${index + 1}`,
     ticketMedio: item.contratos > 0 ? item.totalValor / item.contratos : 0,
@@ -123,6 +128,9 @@ const CancelamentosCondominiosModal = ({
                         if (name === "Cancelamentos") {
                           return [`${value.toLocaleString("pt-BR")} contratos`, name];
                         }
+                        if (name === "Entradas" || name === "Saldo da base") {
+                          return [`${value > 0 && name === "Saldo da base" ? "+" : ""}${value.toLocaleString("pt-BR")} contratos`, name];
+                        }
                         return [fmt(item?.payload?.totalValor ?? 0), "Valor total"];
                       }}
                     />
@@ -135,6 +143,7 @@ const CancelamentosCondominiosModal = ({
                       />
                     </Bar>
                     {showComparativo && (
+                      <>
                       <Bar dataKey="entradas" name="Entradas" fill="#22d3ee" radius={[0, 6, 6, 0]}>
                         <LabelList
                           dataKey="entradas"
@@ -143,6 +152,18 @@ const CancelamentosCondominiosModal = ({
                           style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
                         />
                       </Bar>
+                      <Bar dataKey="saldo" name="Saldo da base" fill="#34d399" radius={[0, 6, 6, 0]}>
+                        {data.map((item) => (
+                          <Cell key={`saldo-${item.rank}-${item.condominio}`} fill={item.saldo >= 0 ? "#34d399" : "#fb7185"} />
+                        ))}
+                        <LabelList
+                          dataKey="saldo"
+                          position="right"
+                          formatter={(v: number) => (v > 0 ? `+${v.toLocaleString("pt-BR")}` : v.toLocaleString("pt-BR"))}
+                          style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                        />
+                      </Bar>
+                      </>
                     )}
                   </BarChart>
                 </ResponsiveContainer>
