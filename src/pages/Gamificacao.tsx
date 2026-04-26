@@ -18,6 +18,7 @@ import {
 import * as LucideIcons from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { emptyStateClass, progressTrackClass, progressFillClass, primaryButtonClass } from "@/lib/theme";
 
 const sourceIcons: Record<string, any> = {
   venda: ShoppingCart,
@@ -112,7 +113,7 @@ const Gamificacao = () => {
           {user?.role === "admin" && (
             <Button
               onClick={() => navigate("/gamificacao/admin")}
-              className="bg-k2-green text-primary-foreground hover:bg-k2-emerald border border-k2-lime/40"
+              className={primaryButtonClass}
             >
               <Settings className="h-4 w-4 mr-2" /> Admin · Missões
             </Button>
@@ -196,9 +197,9 @@ const Gamificacao = () => {
               </div>
             </div>
           </div>
-          <div className="relative h-3 bg-k2-dark/60 rounded-full overflow-hidden">
+          <div className={progressTrackClass}>
             <div
-              className="absolute inset-y-0 left-0 bg-gradient-to-r from-k2-lime via-k2-cyan to-k2-green rounded-full transition-all shadow-md"
+              className={`${progressFillClass} from-k2-lime via-k2-cyan to-k2-green text-k2-cyan`}
               style={{ width: `${levelInfo.progress}%` }}
             />
           </div>
@@ -232,12 +233,11 @@ const Gamificacao = () => {
               <div className="grid grid-cols-3 gap-3 md:gap-6 mb-2">
                 {[podium[1], podium[0], podium[2]].filter(Boolean).map((entry, idx) => {
                   const positions = [
-                    { rank: 2, height: "h-32 md:h-40", color: "from-slate-300 to-slate-500", icon: Medal, glow: "shadow-[0_0_30px_rgba(148,163,184,0.5)]" },
-                    { rank: 1, height: "h-40 md:h-52", color: "from-yellow-300 to-amber-500", icon: Crown, glow: "shadow-[0_0_40px_rgba(250,204,21,0.6)]" },
-                    { rank: 3, height: "h-28 md:h-32", color: "from-orange-400 to-orange-700", icon: Medal, glow: "shadow-[0_0_30px_rgba(249,115,22,0.5)]" },
+                    { rank: 2, medal: "🥈", height: "h-32 md:h-40", color: "from-cyan-400/80 to-slate-700", icon: Medal, glow: "shadow-[0_0_20px_rgba(34,211,238,0.15)]" },
+                    { rank: 1, medal: "🥇", height: "h-40 md:h-52", color: "from-amber-300/90 to-amber-700", icon: Crown, glow: "shadow-[0_0_20px_rgba(251,191,36,0.15)]" },
+                    { rank: 3, medal: "🥉", height: "h-28 md:h-32", color: "from-orange-400/85 to-orange-800", icon: Medal, glow: "shadow-[0_0_20px_rgba(249,115,22,0.15)]" },
                   ];
                   const pos = positions[idx];
-                  const Icon = pos.icon;
                   const isMe = entry.user_id === user?.id;
                   return (
                     <div key={entry.user_id} className="flex flex-col items-center">
@@ -252,7 +252,7 @@ const Gamificacao = () => {
                       </div>
                       <div className={`w-full ${pos.height} rounded-t-xl bg-gradient-to-b ${pos.color} ${pos.glow} flex items-start justify-center pt-3 relative overflow-hidden`}>
                         <div className="absolute inset-0 bg-gradient-to-b from-white/20 to-transparent" />
-                        <Icon className="h-6 w-6 md:h-8 md:w-8 text-white relative z-10 drop-shadow" />
+                          <span className="relative z-10 text-2xl md:text-3xl drop-shadow">{pos.medal}</span>
                         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 text-2xl md:text-4xl font-black text-white/90 drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
                           {pos.rank}
                         </div>
@@ -317,7 +317,7 @@ const Gamificacao = () => {
           <TabsContent value="missoes" className="space-y-4">
             {missions.isLoading && <div className="text-slate-400">Carregando missões...</div>}
             {!missions.isLoading && (missions.data?.length ?? 0) === 0 && (
-              <Card className="p-8 text-center bg-slate-900/40 border-white/5 backdrop-blur">
+              <Card className={emptyStateClass}>
                 <Target className="mx-auto h-12 w-12 text-slate-600 mb-3" />
                 <div className="text-slate-400">Nenhuma missão ativa no momento.</div>
                 <div className="text-xs text-slate-500 mt-1">Aguarde novos desafios em breve! 🎯</div>
@@ -404,8 +404,9 @@ const Gamificacao = () => {
           <TabsContent value="extrato">
             <Card className="bg-k2-header/60 border-k2-cyan/10 backdrop-blur divide-y divide-k2-cyan/10">
               {(history.data?.length ?? 0) === 0 && (
-                <div className="p-8 text-center text-slate-400">
-                  Você ainda não tem movimentações de pontos.
+                <div className={emptyStateClass}>
+                  <p className="text-sm font-medium text-slate-300">Sem movimentações</p>
+                  <p className="text-xs text-slate-500 mt-1">Você ainda não tem movimentações de pontos.</p>
                 </div>
               )}
               {(history.data ?? []).map((entry) => {
@@ -442,7 +443,7 @@ const Gamificacao = () => {
 const KpiCard = ({
   icon: Icon, label, value, gradient, border, glow, iconColor, accent,
 }: any) => (
-  <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4`}>
+  <Card className={`p-4 md:p-5 bg-gradient-to-br ${gradient} ${border} backdrop-blur ${glow} flex items-center gap-4 animate-fade-in transition-all duration-300 hover:-translate-y-0.5 hover:border-k2-cyan/30`}>
     <div className={`h-10 w-10 md:h-11 md:w-11 rounded-xl ${accent ?? "bg-k2-header/60 border border-k2-cyan/15"} border flex items-center justify-center shrink-0`}>
       <Icon className={`h-5 w-5 ${iconColor}`} />
     </div>

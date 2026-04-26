@@ -19,12 +19,7 @@ import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
-
-const cardClass =
-  "rounded-2xl bg-white/5 border border-white/10 px-5 py-4 md:px-6 md:py-5 shadow-[0_18px_45px_rgba(0,0,0,0.45)] backdrop-blur-md hover:bg-white/[0.07] hover:border-cyan-400/40 transition-all duration-300";
-
-const inputDateClass =
-  "rounded-lg bg-slate-900/80 border border-white/10 px-2 py-1 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-400";
+import { cardClass, inputDateClass, progressTrackClass, progressFillClass, modalPanelClass, primaryButtonClass, secondaryButtonClass, emptyStateClass, tooltipStyle } from "@/lib/theme";
 
 const DashboardComercial = () => {
   const { user } = useAuth();
@@ -535,7 +530,7 @@ const DashboardComercial = () => {
                       setGoalInputValue(String(data?.metaMes ?? ""));
                       setGoalModalOpen(true);
                     }}
-                    className={cardClass + " group text-left cursor-pointer animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer animate-fade-in bg-gradient-to-br from-amber-500/5 to-slate-900/60 border-amber-400/20"}
                     style={{ animationDelay: "0s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -555,7 +550,7 @@ const DashboardComercial = () => {
 
                   {/* % da meta atingida */}
                   <div
-                    className={cardClass + " animate-fade-in"}
+                    className={cardClass + " animate-fade-in bg-gradient-to-br from-emerald-500/5 to-slate-900/60 border-emerald-400/20"}
                     style={{ animationDelay: "0.1s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -575,9 +570,9 @@ const DashboardComercial = () => {
                       </span>
                     </div>
                     {data?.metaMes ? (
-                      <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                      <div className={progressTrackClass}>
                         <div
-                          className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                          className={`${progressFillClass} from-emerald-400 to-cyan-400 text-emerald-400`}
                           style={{ width: `${percentualMetaUi}%` }}
                         />
                       </div>
@@ -602,7 +597,7 @@ const DashboardComercial = () => {
                       if ((data?.vendasDoDiaCount ?? 0) === 0) return;
                       setShowVendasDia(true);
                     }}
-                    className={cardClass + " group text-left cursor-pointer animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer animate-fade-in bg-gradient-to-br from-orange-500/5 to-slate-900/60 border-orange-400/20"}
                     style={{ animationDelay: "0.2s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -620,7 +615,7 @@ const DashboardComercial = () => {
 
                   {/* Instalações do dia */}
                   <div
-                    className={cardClass + " animate-fade-in"}
+                    className={cardClass + " animate-fade-in bg-gradient-to-br from-teal-500/5 to-slate-900/60 border-teal-400/20"}
                     style={{ animationDelay: "0.3s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -747,7 +742,7 @@ const DashboardComercial = () => {
                               {instaladasAguardandoCountUi} / {metaMesUi}
                             </span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div className={progressTrackClass}>
                             <div
                               className="h-full rounded-full bg-orange-400 transition-all duration-500"
                               style={{ width: `${percentualInstAgUi}%` }}
@@ -817,24 +812,12 @@ const DashboardComercial = () => {
                       const top8Cond = porCondominio.reduce((s, x) => s + x.qtd, 0);
                       const semCondCount = porCondominioFull.semCond;
 
-                      const tooltipStyle = {
-                        contentStyle: {
-                          backgroundColor: "rgba(15, 23, 42, 0.95)",
-                          border: "1px solid rgba(255,255,255,0.1)",
-                          borderRadius: "8px",
-                          fontSize: "11px",
-                          color: "#e2e8f0",
-                        },
-                        labelStyle: { color: "#e2e8f0" },
-                        itemStyle: { color: "#e2e8f0" },
-                        cursor: { fill: "rgba(255,255,255,0.04)" },
-                      };
-
                       if (lista.length === 0 && porPlanoFull.length === 0 && porCondominioFull.lista.length === 0) {
                         return (
-                          <p className="mt-4 text-[11px] text-slate-500 text-center py-6">
-                            Sem dados para exibir nos gráficos.
-                          </p>
+                          <div className={emptyStateClass + " mt-4 py-6"}>
+                            <p className="text-sm font-medium text-slate-300">Sem dados para exibir</p>
+                            <p className="text-xs text-slate-500 mt-1">Os gráficos aparecerão quando houver registros no período.</p>
+                          </div>
                         );
                       }
 
@@ -1292,7 +1275,7 @@ const DashboardComercial = () => {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-slate-500 py-4 text-center">Nenhuma venda de backoffice no período.</p>
+                    <div className={emptyStateClass}><p className="text-sm font-medium text-slate-300">Nenhuma venda de backoffice</p><p className="text-xs text-slate-500 mt-1">Não há registros no período selecionado.</p></div>
                   )}
                 </div>
 
@@ -1347,7 +1330,7 @@ const DashboardComercial = () => {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-slate-500 py-4 text-center">Nenhuma venda PAP no período selecionado.</p>
+                    <div className={emptyStateClass}><p className="text-sm font-medium text-slate-300">Nenhuma venda PAP</p><p className="text-xs text-slate-500 mt-1">Não há registros no período selecionado.</p></div>
                   )}
                 </div>
               </div>
@@ -1358,8 +1341,8 @@ const DashboardComercial = () => {
 
       {/* Goal modal */}
       {goalModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-white/10 p-6 shadow-2xl animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-md animate-fade-in">
+          <div className={`max-w-md ${modalPanelClass}`}>
             <div className="mb-2 flex items-start justify-between gap-3">
               <h3 className="text-lg font-semibold text-slate-100">
                 Meta de vendas — {format(new Date(endDate + "T12:00:00"), "MMMM yyyy", { locale: ptBR })}
@@ -1375,20 +1358,20 @@ const DashboardComercial = () => {
               value={goalInputValue}
               onChange={(e) => setGoalInputValue(e.target.value)}
               placeholder="Ex: 200"
-              className="w-full rounded-lg bg-slate-800 border border-white/10 px-3 py-2 text-sm text-slate-100 mb-4 focus:outline-none focus:ring-1 focus:ring-cyan-400 transition-shadow"
+              className="w-full rounded-lg bg-slate-900/60 border border-white/10 px-3 py-2 text-sm text-slate-200 mb-4 focus:outline-none focus:ring-1 focus:ring-cyan-400 transition-shadow"
               autoFocus
             />
             <div className="flex gap-3 justify-end mt-4">
               <button
                 onClick={() => setGoalModalOpen(false)}
-                className="px-4 py-2 text-sm rounded-lg border border-white/10 text-slate-400 hover:bg-white/5 transition-colors"
+                className={secondaryButtonClass}
               >
                 Cancelar
               </button>
               <button
                 onClick={handleSaveGoal}
                 disabled={upsertGoal.isPending}
-                className="px-4 py-2 text-sm rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-900 font-medium transition-colors disabled:opacity-50"
+                className={primaryButtonClass}
               >
                 {upsertGoal.isPending ? "Salvando..." : "Salvar meta"}
               </button>
@@ -1399,8 +1382,8 @@ const DashboardComercial = () => {
 
       {/* Vendas do dia modal */}
       {showVendasDia && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-white/10 p-6 shadow-2xl max-h-[80vh] overflow-y-auto animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-md animate-fade-in">
+          <div className={`max-w-lg max-h-[80vh] overflow-y-auto ${modalPanelClass}`}>
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-lg font-semibold text-slate-100">
@@ -1414,7 +1397,7 @@ const DashboardComercial = () => {
             </div>
 
             {(data?.vendasDoDia ?? []).length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">Nenhuma instalação aberta hoje.</p>
+              <div className={emptyStateClass}><p className="text-sm font-medium text-slate-300">Nenhuma instalação aberta hoje</p><p className="text-xs text-slate-500 mt-1">Os atendimentos aparecerão aqui quando houver registros.</p></div>
             ) : (
               <div className="space-y-2">
                 {(data?.vendasDoDia ?? []).map((a) => {

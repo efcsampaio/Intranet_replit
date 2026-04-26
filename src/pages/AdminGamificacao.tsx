@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { emptyStateClass, primaryButtonClass, secondaryButtonClass, destructiveButtonClass } from "@/lib/theme";
 
 const ICON_OPTIONS = [
   "target", "trophy", "zap", "rocket", "flame", "star",
@@ -217,7 +218,7 @@ const AdminGamificacao = () => {
           </div>
           <Button
             onClick={openCreate}
-            className="bg-gradient-to-r from-fuchsia-500 to-cyan-500 hover:opacity-90 text-white border-0 shadow-[0_0_20px_-5px_rgba(217,70,239,0.6)]"
+            className={primaryButtonClass}
           >
             <Plus className="h-4 w-4 mr-2" /> Nova missão
           </Button>
@@ -260,7 +261,7 @@ const AdminGamificacao = () => {
         )}
 
         {!missionsQuery.isLoading && filtered.length === 0 && (
-          <Card className="p-10 text-center bg-slate-900/40 border-white/5 backdrop-blur">
+          <Card className={emptyStateClass}>
             <Target className="mx-auto h-12 w-12 text-slate-600 mb-3" />
             <div className="text-slate-400">Nenhuma missão encontrada.</div>
             <Button onClick={openCreate} variant="outline" className="mt-4 border-fuchsia-500/40 text-fuchsia-300 hover:bg-fuchsia-500/10">
@@ -275,7 +276,7 @@ const AdminGamificacao = () => {
               key={m.id}
               className={`p-5 backdrop-blur transition-all border ${
                 m.active
-                  ? "bg-gradient-to-br from-slate-900/80 to-purple-900/20 border-purple-500/20 hover:border-fuchsia-500/40"
+                  ? "bg-gradient-to-br from-slate-900/80 to-cyan-900/10 border-cyan-500/20 hover:border-cyan-400/40"
                   : "bg-slate-900/40 border-white/5 opacity-70"
               }`}
             >
@@ -291,11 +292,13 @@ const AdminGamificacao = () => {
                         +{m.points_reward}
                       </Badge>
                       {m.active ? (
-                        <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
+                        <Badge className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                          <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
                           ativa
                         </Badge>
                       ) : (
-                        <Badge className="bg-yellow-500/20 text-yellow-300 border-yellow-500/30">
+                        <Badge className="bg-slate-700/50 border border-slate-600/50 text-slate-400">
+                          <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-slate-400" />
                           pausada
                         </Badge>
                       )}
@@ -325,7 +328,7 @@ const AdminGamificacao = () => {
                   size="sm"
                   variant="outline"
                   onClick={() => openEdit(m)}
-                  className="border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10"
+                  className={secondaryButtonClass + " border-cyan-500/30 text-cyan-300"}
                 >
                   <Pencil className="h-3.5 w-3.5 mr-1.5" /> Editar
                 </Button>
@@ -335,8 +338,8 @@ const AdminGamificacao = () => {
                   onClick={() => toggleMut.mutate({ id: m.id, active: !m.active })}
                   className={
                     m.active
-                      ? "border-yellow-500/30 text-yellow-300 hover:bg-yellow-500/10"
-                      : "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+                      ? "border border-slate-600/50 bg-slate-700/50 text-slate-400 hover:bg-slate-700"
+                      : "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20"
                   }
                 >
                   {m.active ? (
@@ -353,7 +356,7 @@ const AdminGamificacao = () => {
                       deleteMut.mutate(m.id);
                     }
                   }}
-                  className="border-red-500/30 text-red-300 hover:bg-red-500/10 ml-auto"
+                  className={destructiveButtonClass + " ml-auto px-3"}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
@@ -457,7 +460,7 @@ const AdminGamificacao = () => {
               <Button
                 type="submit"
                 disabled={createMut.isPending || updateMut.isPending}
-                className="bg-gradient-to-r from-fuchsia-500 to-cyan-500 hover:opacity-90 text-white border-0"
+                className={primaryButtonClass}
               >
                 {form.id ? "Salvar alterações" : "Criar missão"}
               </Button>

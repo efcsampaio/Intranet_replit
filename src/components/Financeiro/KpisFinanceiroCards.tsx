@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { ChevronDown, DollarSign, UserMinus, Pencil, Users, Receipt } from "lucide-react";
-import { glassCardClass, cardLabelClass, cardDescClass } from "@/lib/theme";
+import { glassCardClass, cardLabelClass, cardDescClass, progressTrackClass, progressFillClass } from "@/lib/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjecaoFaturamento, useUpsertProjecaoFaturamento } from "@/hooks/useProjecaoFaturamento";
 import { useRecebimentosMes } from "@/hooks/useRecebimentosMes";
@@ -290,8 +290,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
               )}
             </div>
           </div>
-          <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-            <div className="h-full rounded-full bg-cyan-400 transition-all duration-500" style={{ width: `${pct}%` }} />
+          <div className={`mt-3 ${progressTrackClass}`}>
+            <div className={`${progressFillClass} from-cyan-400 to-emerald-400 text-cyan-400`} style={{ width: `${pct}%` }} />
           </div>
 
           {/* Totais do período */}
@@ -355,8 +355,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
               <span className="text-xs text-slate-400">({pctGastos.toFixed(1)}%)</span>
             </div>
           </div>
-          <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-            <div className={`h-full rounded-full transition-all duration-500 ${gastosBarColor}`} style={{ width: `${pctGastos}%` }} />
+          <div className={`mt-3 ${progressTrackClass}`}>
+            <div className={`${progressFillClass} ${gastosBarColor} text-emerald-400`} style={{ width: `${pctGastos}%` }} />
           </div>
           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
         </div>
@@ -391,8 +391,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
               <span className="text-xs text-slate-400">({pctCanc.toFixed(1)}%)</span>
             </div>
           </div>
-          <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-            <div className={`h-full rounded-full transition-all duration-500 ${cancBar}`} style={{ width: `${pctCanc}%` }} />
+          <div className={`mt-3 ${progressTrackClass}`}>
+            <div className={`${progressFillClass} ${cancBar} text-orange-400`} style={{ width: `${pctCanc}%` }} />
           </div>
           <p className={cardDescClass}>Cancelamentos elegíveis no mês vs. teto.</p>
           <ModalHint label={cancelamentosDetalhesOpen ? "Clique para recolher" : "Clique para ver condomínios"} expanded={cancelamentosDetalhesOpen} />
