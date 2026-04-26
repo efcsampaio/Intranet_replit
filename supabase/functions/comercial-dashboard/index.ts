@@ -446,6 +446,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
   const isFullMode = input.mode === "full";
   const isInstaladasAguardandoMode = input.mode === "instaladasAguardando";
+  const shouldLoadAgendamentosDia = !isInstaladasAguardandoMode;
 
   if (input.mode === "comparativoCondominios") {
     const targetCondominios = Array.isArray(input.targetCondominios)
@@ -504,7 +505,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }) : Promise.resolve({ registros: [] }),
-    isFullMode ? ixcListar(apiToken, "/su_oss_assunto", {
+    shouldLoadAgendamentosDia ? ixcListar(apiToken, "/su_oss_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
@@ -567,7 +568,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const ordensAgendamentoHoje = isFullMode ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
+  const ordensAgendamentoHoje = shouldLoadAgendamentosDia ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
 
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
@@ -754,7 +755,9 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       totalVendas,
       instalacoesNoPeriodoCount,
       vendasNoPeriodoCount,
+      vendasDoDiaCount,
       instalacoesDoDiaCount,
+      agendamentosDoDiaCount,
       instaladasAguardandoCount,
       instaladasAguardandoTotalValor,
       instaladasAguardandoTicketMedio,
