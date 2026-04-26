@@ -336,36 +336,74 @@ async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesF
   return { clienteCondominioMap, planoInfoMap };
 }
 
-async function carregarClientesCondominiosTop(apiToken: string, targetCondominios: string[]) {
-  const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
-  const clientesPorCondominio = new Map<string, number>();
-  if (targets.size === 0) return clientesPorCondominio;
-
+async function carregarClienteCondominioMap(apiToken: string, idsClientesFiltro: Set<string>) {
   const condominiosResp = await ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] }));
-  const condominioIdParaNome = new Map<string, string>();
+  const condominioNomeMap = new Map<string, string>();
   for (const cond of condominiosResp.registros ?? []) {
     const id = String(cond.id ?? "").trim();
     const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? "").trim();
-    if (id && nome && targets.has(normalizarTexto(nome))) condominioIdParaNome.set(id, nome);
-  }
-  if (condominioIdParaNome.size === 0) return clientesPorCondominio;
-
-  for (const [idCondominio, nome] of condominioIdParaNome.entries()) {
-    const resp = await ixcListar(apiToken, "/cliente", {
-      qtype: "cliente.id_condominio",
-      query: idCondominio,
-      session: "1",
-      sortname: "id",
-      sortorder: "asc",
-      rp: "1",
-      page: "1",
-      grid_param: gridParam([{ TB: "cliente.id_condominio", OP: "=", P: idCondominio }]),
-    }).catch(() => ({ total: 0, registros: [] }));
-    const total = Number(resp.total ?? resp.registros?.length ?? 0);
-    clientesPorCondominio.set(nome, Number.isFinite(total) ? total : 0);
+    if (id && nome) condominioNomeMap.set(id, nome);
   }
 
-  return clientesPorCondominio;
+  const clienteCondominioMap = new Map<string, string>();
+  const idsPendentes = new Set([...idsClientesFiltro].filter(Boolean));
+  let page = 1;
+  while (page <= 20 && idsPendentes.size > 0) {
+    const clientesResp = await ixcListar(apiToken, "/cliente", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: String(page), grid_param: "[]" }).catch(() => ({ registros: [] }));
+    const registros = clientesResp.registros ?? [];
+    if (registros.length === 0) break;
+    for (const cli of registros) {
+      const id = String(cli.id ?? "").trim();
+      if (!id || !idsPendentes.has(id)) continue;
+      const idCondom = String(cli.id_condominio ?? "").trim();
+      const nomeCond = idCondom && idCondom !== "0" ? condominioNomeMap.get(idCondom) : "";
+      const bairro = String(cli.bairro ?? "").trim();
+      if (nomeCond) clienteCondominioMap.set(id, nomeCond);
+      else if (bairro) clienteCondominioMap.set(id, bairro);
+      idsPendentes.delete(id);
+    }
+    if (registros.length < 5000) break;
+    page += 1;
+  }
+
+  return clienteCondominioMap;
+}
+
+async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondominios: string[], startDate: string, endDate: string) {
+  const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
+  const entradasPorCondominio = new Map<string, number>();
+  if (targets.size === 0) return entradasPorCondominio;
+
+  const [contratosAtivacao, contratosCadastro] = await Promise.all([
+    fetchContratosComFiltro(apiToken, "data_ativacao", startDate, endDate),
+    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", startDate, endDate),
+  ]);
+
+  const entradasMap = new Map<string, Record<string, unknown>>();
+  for (const c of contratosAtivacao) {
+    if (c.status !== "A" || !isDateWithin(getDataAtivacaoContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k) entradasMap.set(k, c);
+  }
+  for (const c of contratosCadastro) {
+    if (c.status !== "P" || !isDateWithin(getDataBaseContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k && !entradasMap.has(k)) entradasMap.set(k, c);
+  }
+
+  const entradas = [...entradasMap.values()];
+  const idsClientes = new Set(entradas.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean));
+  const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientes);
+
+  for (const item of entradas) {
+    const idCliente = String(item.id_cliente ?? "").trim();
+    const nome = clienteCondominioMap.get(idCliente) ?? "Não informado";
+    const chaveNormalizada = normalizarTexto(nome);
+    if (!targets.has(chaveNormalizada)) continue;
+    entradasPorCondominio.set(nome, (entradasPorCondominio.get(nome) ?? 0) + 1);
+  }
+
+  return entradasPorCondominio;
 }
 
 async function aggregate(apiToken: string, input: AggregateInput) {
@@ -376,7 +414,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const targetCondominios = Array.isArray(input.targetCondominios)
       ? input.targetCondominios.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 12)
       : [];
-    const mapa = await carregarClientesCondominiosTop(apiToken, targetCondominios);
+    const mapa = await carregarEntradasCondominiosPeriodo(apiToken, targetCondominios, startDate, endDate);
     return {
       mode: "comparativoCondominios",
       instaladasAguardandoPorCondominio: targetCondominios.map((nome) => ({
@@ -905,7 +943,10 @@ Deno.serve(async (req) => {
     // Inclui a data de hoje (timezone São Paulo) na chave para que os contadores
     // "do dia" zerem automaticamente na virada do dia, sem servir cache antigo.
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${input.mode ?? "summary"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${hojeSP}`;
+    const targetsCacheKey = input.mode === "comparativoCondominios" && Array.isArray(input.targetCondominios)
+      ? input.targetCondominios.map(normalizarTexto).filter(Boolean).sort().join(",")
+      : "";
+    const cacheKey = `${input.mode ?? "summary"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${targetsCacheKey}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
