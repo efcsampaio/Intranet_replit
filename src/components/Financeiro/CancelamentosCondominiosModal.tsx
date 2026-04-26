@@ -124,6 +124,9 @@ const CancelamentosCondominiosModal = ({
                         if (name === "Cancelamentos") {
                           return [`${value.toLocaleString("pt-BR")} contratos`, name];
                         }
+                        if (name === "Entradas" || name === "Saldo da base") {
+                          return [`${value > 0 && name === "Saldo da base" ? "+" : ""}${value.toLocaleString("pt-BR")} contratos`, name];
+                        }
                         return [fmt(item?.payload?.totalValor ?? 0), "Valor total"];
                       }}
                     />
