@@ -15,7 +15,7 @@ const ModalCloseButton = ({ onClick, className, label = "Fechar modal" }: ModalC
     aria-label={label}
     title={label}
     className={cn(
-      "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/40 bg-background/20 text-muted-foreground transition-colors hover:bg-accent/10 hover:text-accent focus:outline-none focus:ring-2 focus:ring-ring/70",
+      "absolute right-3 top-3 z-20 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-destructive/60 bg-destructive/15 text-destructive shadow-[0_0_18px_hsl(var(--destructive)/0.25)] transition-colors hover:bg-destructive/25 hover:text-destructive focus:outline-none focus:ring-2 focus:ring-destructive/70",
       className,
     )}
   >
