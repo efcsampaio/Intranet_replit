@@ -391,31 +391,6 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
   const contratosAtivacao = contratosAtivacaoResp.registros ?? [];
   const contratosCadastro = contratosCadastroResp.registros ?? [];
   const condominioNomeMap = await carregarCondominiosNomeMap(apiToken);
-  const targetIdsPorNome = new Map<string, string[]>();
-  for (const [id, nome] of condominioNomeMap.entries()) {
-    const chave = normalizarTexto(nome);
-    if (!targets.has(chave)) continue;
-    targetIdsPorNome.set(chave, [...(targetIdsPorNome.get(chave) ?? []), id]);
-  }
-  const clienteTargetMap = new Map<string, string>();
-  await Promise.all([...targetIdsPorNome.entries()].flatMap(([chave, ids]) =>
-    ids.map(async (idCond) => {
-      const resp = await ixcListar(apiToken, "/cliente", {
-        qtype: "id_condominio",
-        query: idCond,
-        session: "1",
-        sortname: "id",
-        sortorder: "asc",
-        rp: "5000",
-        page: "1",
-        grid_param: "[]",
-      }).catch(() => ({ registros: [] }));
-      for (const cli of resp.registros ?? []) {
-        const idCliente = String(cli.id ?? "").trim();
-        if (idCliente) clienteTargetMap.set(idCliente, chave);
-      }
-    })
-  ));
 
   const anoMesAtual = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).substring(0, 7);
   const instaladasMes = contratosAtivacao.filter((c) => {
@@ -443,11 +418,14 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
     return out;
   })();
   const entradas = [...instaladasMes, ...preMesDedup];
+  const idsClientesEntradas = new Set(entradas.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean));
+  const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientesEntradas);
 
   for (const item of entradas) {
     const idCliente = String(item.id_cliente ?? "").trim();
-    const chavePorCliente = idCliente ? clienteTargetMap.get(idCliente) : undefined;
-    if (chavePorCliente) {
+    const nomePorCliente = idCliente ? clienteCondominioMap.get(idCliente) : undefined;
+    const chavePorCliente = normalizarTexto(nomePorCliente);
+    if (targets.has(chavePorCliente)) {
       entradasPorCondominio.set(chavePorCliente, (entradasPorCondominio.get(chavePorCliente) ?? 0) + 1);
       continue;
     }
