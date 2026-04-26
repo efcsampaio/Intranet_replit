@@ -124,7 +124,10 @@ export function useComercialDashboardFast(
         vendasNoPeriodoCount: agg?.vendasNoPeriodoCount ?? 0,
         vendasDoDiaCount: agg?.vendasDoDiaCount ?? (legacyData as any)?.vendasDoDiaCount ?? 0,
         instalacoesDoDiaCount: agg?.instalacoesDoDiaCount ?? (legacyData as any)?.instalacoesDoDiaCount ?? 0,
-        agendamentosDoDiaCount: agg?.agendamentosDoDiaCount ?? (legacyData as any)?.agendamentosDoDiaCount ?? 0,
+        agendamentosDoDiaCount: Math.max(
+          Number(agg?.agendamentosDoDiaCount ?? 0),
+          Number((legacyData as any)?.agendamentosDoDiaCount ?? 0),
+        ),
         vendasPeriodoNovoCount: agg?.vendasPeriodoNovoCount ?? (legacyData as any)?.vendasPeriodoNovoCount ?? 0,
         instaladasAguardandoCount: instaladasAgg?.instaladasAguardandoCount ?? base.instaladasAguardandoCount,
         instaladasAguardandoTotalValor: instaladasAgg?.instaladasAguardandoTotalValor ?? base.instaladasAguardandoTotalValor ?? (legacyData as any)?.instaladasAguardandoTotalValor ?? 0,
