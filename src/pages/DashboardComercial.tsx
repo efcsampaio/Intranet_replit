@@ -1112,11 +1112,15 @@ const DashboardComercial = () => {
                 const projecaoVendas = Math.round(totalVendas + mediaDiaVendas * diasUteisRestantesV);
                 const mostrarProjecaoVendas = mediaDiaVendas > 0 && diasUteisRestantesV > 0;
                 return (
+                  <div
+                    className={cardClass + (showVendasPeriodoCharts ? " md:col-span-2" : "") + " group text-left animate-fade-in"}
+                    style={{ animationDelay: "0.55s" }}
+                  >
                   <button
                     type="button"
-                    onClick={() => setIsVendasPeriodoOpen(true)}
-                    className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
-                    style={{ animationDelay: "0.55s" }}
+                    onClick={() => setShowVendasPeriodoCharts((v) => !v)}
+                    className="w-full text-left cursor-pointer"
+                    aria-expanded={showVendasPeriodoCharts}
                   >
                     <div className="flex items-center justify-between mb-3">
                       <div>
@@ -1127,8 +1131,13 @@ const DashboardComercial = () => {
                           Atendimentos de instalação abertos de {fmtBr(vStart)} a {fmtBr(vEnd)}
                         </p>
                       </div>
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
-                        <Wrench className="h-4 w-4 text-emerald-400" />
+                      <div className="flex items-center gap-2">
+                        <ChevronDown
+                          className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${showVendasPeriodoCharts ? "rotate-180" : ""}`}
+                        />
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                          <Wrench className="h-4 w-4 text-emerald-400" />
+                        </div>
                       </div>
                     </div>
                     <p className="text-3xl font-semibold leading-tight">{totalVendas}</p>
@@ -1163,8 +1172,19 @@ const DashboardComercial = () => {
                         </div>
                       );
                     })()}
-                    <ModalHint label="Clique para ver gráfico diário" />
+                    <ModalHint label={showVendasPeriodoCharts ? "Clique para recolher" : "Clique para ver gráfico diário"} expanded={showVendasPeriodoCharts} />
                   </button>
+                  <VendasPeriodoModal
+                    isOpen={showVendasPeriodoCharts}
+                    onClose={() => setShowVendasPeriodoCharts(false)}
+                    inline
+                    startDate={vStart}
+                    endDate={vEnd}
+                    vendas={(data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>}
+                    meta={data?.metaMes ?? 0}
+                    jaContratado={instaladasAguardandoCountUi}
+                  />
+                </div>
                 );
               })()}
             </div>
