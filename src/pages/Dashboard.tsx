@@ -64,7 +64,6 @@ const Dashboard = () => {
   const canEditGoal = Boolean(data?.canEditGoal);
   const vendasDoDia = (data?.vendasDoDiaCount as number | undefined) ?? 0;
   const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
-  const agendamentosDoDia = Number((data as any)?.agendamentosDoDiaCount ?? (data as any)?.agendamentosDiaCount ?? (data as any)?.ordensAgendamentoHojeCount ?? 0);
   const vendasPeriodo = (data?.vendasNoPeriodoCount as number | undefined) ?? 0;
 
   const { data: cancelamentosAtual, isLoading: loadingCancelamentos } = useCancelamentosMes({
@@ -337,15 +336,7 @@ const Dashboard = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-baseline gap-6 flex-wrap">
-                      <div className="flex flex-col">
-                        <span className="text-[11px] uppercase tracking-wide text-slate-400 flex items-center gap-1">
-                          <CalendarRange className="h-3 w-3" /> Agendamentos
-                        </span>
-                        <p className="text-4xl md:text-5xl font-bold leading-none text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.35)]">
-                          {agendamentosDoDia}
-                        </p>
-                      </div>
+                    <div className="flex items-baseline gap-8 flex-wrap">
                       <div className="flex flex-col">
                         <span className="text-[11px] uppercase tracking-wide text-slate-400 flex items-center gap-1">
                           <ShoppingCart className="h-3 w-3" /> Vendas
@@ -364,7 +355,7 @@ const Dashboard = () => {
                       </div>
                     </div>
 
-                    <p className={cardDescClass}>OS agendadas, vendas e contratos ativados hoje.</p>
+                    <p className={cardDescClass}>Vendas e contratos ativados hoje.</p>
                   </div>
                 )}
 
