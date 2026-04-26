@@ -310,44 +310,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
-  const ordensAgendamentoHojeQuery = useQuery({
-    queryKey: ["ixc_os_agendamentos_dia", hojeStr],
-    queryFn: async () => {
-      const grid_param = JSON.stringify([
-        { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${hojeStr} 00:00:00` },
-        { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${hojeStr} 23:59:59` },
-      ]);
-      try {
-        const resultado = await devlem1.ordensServico({
-          rp: 5000,
-          sortname: "data_agenda",
-          sortorder: "desc",
-          grid_param,
-        });
-        return resultado.registros ?? [];
-      } catch (err) {
-        console.error("[su_oss_chamado] Erro ao buscar agendamentos do dia:", err);
-        return [];
-      }
-    },
-    staleTime: 2 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-  const assuntosOrdensServicoQuery = useQuery({
-    queryKey: ["ixc_su_oss_assunto_instalacao"],
-    queryFn: async () => {
-      try {
-        const resultado = await devlem1.assuntosOrdensServico({ rp: 1000, sortname: "id", sortorder: "asc" });
-        return resultado.registros ?? [];
-      } catch (err) {
-        console.error("[su_oss_assunto] Erro ao buscar assuntos de OS:", err);
-        return [];
-      }
-    },
-    staleTime: 10 * 60 * 1000,
-  });
-
   const clientesQuery = useQuery({
     queryKey: ["ixc_clientes_comercial"],
     queryFn: async () => {
