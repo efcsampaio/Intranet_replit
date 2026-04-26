@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { X, BarChart3, MapPin, DollarSign } from "lucide-react";
+import { BarChart3, MapPin, DollarSign } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -14,6 +14,7 @@ import {
   Legend,
 } from "recharts";
 import type { IxcContrato } from "@/hooks/useComercialDashboard";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 interface VendasPeriodoDetalhesModalProps {
   isOpen: boolean;
@@ -96,9 +97,7 @@ const VendasPeriodoDetalhesModal = ({
               Análise de {startDate} a {endDate} — {vendasData.length} venda{vendasData.length !== 1 ? "s" : ""}
             </p>
           </div>
-          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors">
-            <X className="h-4 w-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} />
         </div>
 
         {/* Ticket Médio destaque */}
