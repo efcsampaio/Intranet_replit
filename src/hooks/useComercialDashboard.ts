@@ -310,6 +310,30 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
+  const ordensAgendamentoHojeQuery = useQuery({
+    queryKey: ["ixc_os_agendamentos_dia", hojeStr],
+    queryFn: async () => {
+      const grid_param = JSON.stringify([
+        { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${hojeStr} 00:00:00` },
+        { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${hojeStr} 23:59:59` },
+      ]);
+      try {
+        const resultado = await devlem1.ordensServico({
+          rp: 5000,
+          sortname: "data_agenda",
+          sortorder: "desc",
+          grid_param,
+        });
+        return resultado.registros ?? [];
+      } catch (err) {
+        console.error("[su_oss_chamado] Erro ao buscar agendamentos do dia:", err);
+        return [];
+      }
+    },
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
   const clientesQuery = useQuery({
     queryKey: ["ixc_clientes_comercial"],
     queryFn: async () => {
@@ -393,6 +417,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const usuariosIxc = (usuariosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
+    const ordensAgendamentoHoje = (ordensAgendamentoHojeQuery.data ?? []) as Array<Record<string, unknown>>;
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
@@ -1120,7 +1145,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       rankingBackofficeVendasPeriodo,
       rankingVendedoresPap,
       instalacoesDoDiaCount,
-      agendamentosDoDiaCount: 0,
+      agendamentosDoDiaCount: ordensAgendamentoHoje.length,
       instalacoesDoDia,
       vendasNoPeriodoCount,
       vendasCombinadasPeriodo,
@@ -1136,11 +1161,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoTicketMedio,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, ordensAgendamentoHojeQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || ordensAgendamentoHojeQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || ordensAgendamentoHojeQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
   };
 }
