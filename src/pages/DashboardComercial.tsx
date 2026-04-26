@@ -85,8 +85,8 @@ const DashboardComercial = () => {
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
   const [showInstAgCharts, setShowInstAgCharts] = useState(false);
   const [showInstAgCondominiosFull, setShowInstAgCondominiosFull] = useState(false);
-  const [isInstalacoesPeriodoOpen, setIsInstalacoesPeriodoOpen] = useState(false);
-  const [isVendasPeriodoOpen, setIsVendasPeriodoOpen] = useState(false);
+  const [showInstalacoesPeriodoCharts, setShowInstalacoesPeriodoCharts] = useState(false);
+  const [showVendasPeriodoCharts, setShowVendasPeriodoCharts] = useState(false);
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
