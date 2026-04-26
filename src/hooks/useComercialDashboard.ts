@@ -1096,6 +1096,10 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       if (chave && !mapaMesAtual.has(chave)) mapaMesAtual.set(chave, c);
     }
     const totalVendasMesAtual = mapaMesAtual.size;
+    const agendamentosAguardandoHoje = preContratosMesAtualDedup.filter(
+      (pc) => getDataAgendamentoPreContrato(pc) === hojeStr
+    ).length;
+    const agendamentosDoDiaCount = agendamentosAguardandoHoje + instalacoesDoDiaCount;
 
     // % da meta agora usa "Instaladas + Aguardando no período" (data_reservada no mês atual).
     const instalacoesPeriodoCount = totalVendas;
@@ -1120,11 +1124,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       rankingBackofficeVendasPeriodo,
       rankingVendedoresPap,
       instalacoesDoDiaCount,
-      agendamentosDoDiaCount: ordensAgendamentoHoje.filter((os) => {
-        const idAssunto = String(os.id_assunto ?? "").trim();
-        const texto = normalizarTexto(String(assuntoOsMap.get(idAssunto) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? ""));
-        return /ativacao\s+de\s+servico|instalacao/.test(texto);
-      }).length,
+      agendamentosDoDiaCount,
       instalacoesDoDia,
       vendasNoPeriodoCount,
       vendasCombinadasPeriodo,
@@ -1140,11 +1140,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoTicketMedio,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, ordensAgendamentoHojeQuery.data, assuntosOrdensServicoQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || ordensAgendamentoHojeQuery.isLoading || assuntosOrdensServicoQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || ordensAgendamentoHojeQuery.error || assuntosOrdensServicoQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
   };
 }
