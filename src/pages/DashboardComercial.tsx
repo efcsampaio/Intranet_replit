@@ -85,8 +85,8 @@ const DashboardComercial = () => {
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
   const [showInstAgCharts, setShowInstAgCharts] = useState(false);
   const [showInstAgCondominiosFull, setShowInstAgCondominiosFull] = useState(false);
-  const [isInstalacoesPeriodoOpen, setIsInstalacoesPeriodoOpen] = useState(false);
-  const [isVendasPeriodoOpen, setIsVendasPeriodoOpen] = useState(false);
+  const [showInstalacoesPeriodoCharts, setShowInstalacoesPeriodoCharts] = useState(false);
+  const [showVendasPeriodoCharts, setShowVendasPeriodoCharts] = useState(false);
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -971,11 +971,15 @@ const DashboardComercial = () => {
                     const projecao = Math.round(totalInst + mediaDia * diasUteisRestantes);
                     const mostrarProjecao = mediaDia > 0 && diasUteisRestantes > 0;
                     return (
+                      <div
+                        className={cardClass + (showInstalacoesPeriodoCharts ? " md:col-span-2" : "") + " group text-left animate-fade-in"}
+                        style={{ animationDelay: "0.5s" }}
+                      >
                       <button
                         type="button"
-                        onClick={() => setIsInstalacoesPeriodoOpen(true)}
-                        className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
-                        style={{ animationDelay: "0.5s" }}
+                        onClick={() => setShowInstalacoesPeriodoCharts((v) => !v)}
+                        className="w-full text-left cursor-pointer"
+                        aria-expanded={showInstalacoesPeriodoCharts}
                       >
                         <div className="flex items-center justify-between mb-3">
                           <div>
@@ -986,8 +990,13 @@ const DashboardComercial = () => {
                               Contratos ativados de {fmtBr(startDate)} a {fmtBr(endDate)}
                             </p>
                           </div>
-                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
-                            <CheckCircle className="h-4 w-4 text-teal-400" />
+                          <div className="flex items-center gap-2">
+                            <ChevronDown
+                              className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${showInstalacoesPeriodoCharts ? "rotate-180" : ""}`}
+                            />
+                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10">
+                              <CheckCircle className="h-4 w-4 text-teal-400" />
+                            </div>
                           </div>
                         </div>
                         <p className="text-3xl font-semibold leading-tight">{totalInst}</p>
@@ -1021,8 +1030,18 @@ const DashboardComercial = () => {
                             </div>
                           );
                         })()}
-                        <ModalHint label="Clique para ver gráfico diário" />
+                        <ModalHint label={showInstalacoesPeriodoCharts ? "Clique para recolher" : "Clique para ver gráfico diário"} expanded={showInstalacoesPeriodoCharts} />
                       </button>
+                      <InstalacoesPeriodoModal
+                        isOpen={showInstalacoesPeriodoCharts}
+                        onClose={() => setShowInstalacoesPeriodoCharts(false)}
+                        inline
+                        startDate={startDate}
+                        endDate={endDate}
+                        instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
+                        meta={data?.metaMes ?? 0}
+                      />
+                    </div>
                     );
                   })()}
                 </>
@@ -1093,11 +1112,15 @@ const DashboardComercial = () => {
                 const projecaoVendas = Math.round(totalVendas + mediaDiaVendas * diasUteisRestantesV);
                 const mostrarProjecaoVendas = mediaDiaVendas > 0 && diasUteisRestantesV > 0;
                 return (
+                  <div
+                    className={cardClass + (showVendasPeriodoCharts ? " md:col-span-2" : "") + " group text-left animate-fade-in"}
+                    style={{ animationDelay: "0.55s" }}
+                  >
                   <button
                     type="button"
-                    onClick={() => setIsVendasPeriodoOpen(true)}
-                    className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
-                    style={{ animationDelay: "0.55s" }}
+                    onClick={() => setShowVendasPeriodoCharts((v) => !v)}
+                    className="w-full text-left cursor-pointer"
+                    aria-expanded={showVendasPeriodoCharts}
                   >
                     <div className="flex items-center justify-between mb-3">
                       <div>
@@ -1108,8 +1131,13 @@ const DashboardComercial = () => {
                           Atendimentos de instalação abertos de {fmtBr(vStart)} a {fmtBr(vEnd)}
                         </p>
                       </div>
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
-                        <Wrench className="h-4 w-4 text-emerald-400" />
+                      <div className="flex items-center gap-2">
+                        <ChevronDown
+                          className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${showVendasPeriodoCharts ? "rotate-180" : ""}`}
+                        />
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+                          <Wrench className="h-4 w-4 text-emerald-400" />
+                        </div>
                       </div>
                     </div>
                     <p className="text-3xl font-semibold leading-tight">{totalVendas}</p>
@@ -1144,8 +1172,19 @@ const DashboardComercial = () => {
                         </div>
                       );
                     })()}
-                    <ModalHint label="Clique para ver gráfico diário" />
+                    <ModalHint label={showVendasPeriodoCharts ? "Clique para recolher" : "Clique para ver gráfico diário"} expanded={showVendasPeriodoCharts} />
                   </button>
+                  <VendasPeriodoModal
+                    isOpen={showVendasPeriodoCharts}
+                    onClose={() => setShowVendasPeriodoCharts(false)}
+                    inline
+                    startDate={vStart}
+                    endDate={vEnd}
+                    vendas={(data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>}
+                    meta={data?.metaMes ?? 0}
+                    jaContratado={instaladasAguardandoCountUi}
+                  />
+                </div>
                 );
               })()}
             </div>
@@ -1420,36 +1459,6 @@ const DashboardComercial = () => {
         startDate={startDate}
         endDate={endDate}
       />
-      {/* Instalações no período (gráfico diário) */}
-      <InstalacoesPeriodoModal
-        isOpen={isInstalacoesPeriodoOpen}
-        onClose={() => setIsInstalacoesPeriodoOpen(false)}
-        startDate={startDate}
-        endDate={endDate}
-        instalacoes={(data?.vendasEfetivadas ?? []) as IxcContrato[]}
-        meta={data?.metaMes ?? 0}
-      />
-      {/* Vendas no período (gráfico diário com projeção e gap) — sempre mês atual completo */}
-      {(() => {
-        const _now = new Date();
-        const _y = _now.getFullYear();
-        const _m = _now.getMonth();
-        const _pad = (n: number) => String(n).padStart(2, "0");
-        const _firstDay = `${_y}-${_pad(_m + 1)}-01`;
-        const _lastDate = new Date(_y, _m + 1, 0).getDate();
-        const _lastDay = `${_y}-${_pad(_m + 1)}-${_pad(_lastDate)}`;
-        return (
-          <VendasPeriodoModal
-            isOpen={isVendasPeriodoOpen}
-            onClose={() => setIsVendasPeriodoOpen(false)}
-            startDate={_firstDay}
-            endDate={_lastDay}
-            vendas={(data?.vendasPeriodoNovoLista ?? []) as Array<Record<string, unknown>>}
-            meta={data?.metaMes ?? 0}
-            jaContratado={instaladasAguardandoCountUi}
-          />
-        );
-      })()}
     </div>
   );
 };
