@@ -215,7 +215,7 @@ const Dashboard = () => {
                         <>Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosCount})</>
                       )}
                     </p>
-                    {canEditGoal && <ModalHint label="ajustar meta" />}
+                    {canEditGoal && <ModalHint label="Clique para ajustar meta" />}
                   </button>
 
                   <div className={glassCardClass + " text-left animate-fade-in"}>
@@ -310,7 +310,7 @@ const Dashboard = () => {
                         "Meta global do time · instalações no período"
                       )}
                     </p>
-                    {canEditGoal && <ModalHint label="ajustar meta" />}
+                    {canEditGoal && <ModalHint label="Clique para ajustar meta" />}
                   </button>
                 )}
 

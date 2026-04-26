@@ -614,7 +614,7 @@ const DashboardComercial = () => {
                     </div>
                     <p className="text-3xl font-semibold leading-tight">{data?.vendasDoDiaCount ?? 0}</p>
                     <p className="text-xs text-slate-400 mt-1">Pré-contratos de hoje</p>
-                    {(data?.vendasDoDiaCount ?? 0) > 0 && <ModalHint />}
+                    {(data?.vendasDoDiaCount ?? 0) > 0 && <ModalHint label="Clique para ver detalhes" />}
                   </button>
 
                   {/* Instalações do dia */}
@@ -1021,7 +1021,7 @@ const DashboardComercial = () => {
                             </div>
                           );
                         })()}
-                        <ModalHint label="ver gráfico diário" />
+                        <ModalHint label="Clique para ver gráfico diário" />
                       </button>
                     );
                   })()}
@@ -1144,7 +1144,7 @@ const DashboardComercial = () => {
                         </div>
                       );
                     })()}
-                    <ModalHint label="ver gráfico diário" />
+                    <ModalHint label="Clique para ver gráfico diário" />
                   </button>
                 );
               })()}
