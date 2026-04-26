@@ -1149,13 +1149,25 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       if (chave && !mapaMesAtual.has(chave)) mapaMesAtual.set(chave, c);
     }
     const totalVendasMesAtual = mapaMesAtual.size;
-    const agendamentosDoDiaCount = ordensAgendamentoHoje.filter((os) => {
+    const ordensInstalacaoAgendadasHoje = ordensAgendamentoHoje.filter((os) => {
       const idAssunto = String(os.id_assunto ?? "").trim();
       const assunto = normalizarTexto(
         String(assuntoOsMap.get(idAssunto) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? ""),
       );
       return /ativacao\s+de\s+servico|instalacao/.test(assunto);
-    }).length;
+    });
+    const getChaveInstalacaoDia = (item: Record<string, unknown>) => {
+      const idContrato = String(item.id_contrato ?? item.id_cliente_contrato ?? "").trim();
+      if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
+      const idCliente = String(item.id_cliente ?? item.cliente_id ?? "").trim();
+      if (idCliente && idCliente !== "0") return `cliente:${idCliente}`;
+      return `registro:${String(item.id ?? item.id_os ?? crypto.randomUUID()).trim()}`;
+    };
+    const chavesAgendadasHoje = new Set(ordensInstalacaoAgendadasHoje.map(getChaveInstalacaoDia));
+    const instalacoesExecutadasForaDaAgenda = instalacoesDoDia.filter(
+      (c) => !chavesAgendadasHoje.has(getChaveInstalacaoDia(c as unknown as Record<string, unknown>)),
+    ).length;
+    const agendamentosDoDiaCount = ordensInstalacaoAgendadasHoje.length + instalacoesExecutadasForaDaAgenda;
 
     // % da meta agora usa "Instaladas + Aguardando no período" (data_reservada no mês atual).
     const instalacoesPeriodoCount = totalVendas;
