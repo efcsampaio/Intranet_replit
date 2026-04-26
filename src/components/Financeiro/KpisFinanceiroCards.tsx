@@ -20,8 +20,7 @@ import { toast } from "sonner";
 import RecebimentosFiliaisModal from "./RecebimentosFiliaisModal";
 import CancelamentosCondominiosModal from "./CancelamentosCondominiosModal";
 import type { CancelamentosMesData } from "@/hooks/useCancelamentosMes";
-import { supabase } from "@/integrations/supabase/client";
-import { useQuery } from "@tanstack/react-query";
+import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { z } from "zod";
 
 interface Props {
@@ -41,10 +40,17 @@ const isCondominioValido = (value: string) => {
   const normalized = normalizeCondominio(value);
   return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
 };
+const getNomeCondominioEntrada = (item: Record<string, unknown>) => {
+  const real = String(item.condominio_real ?? "").trim();
+  const fallback = String(item.condominio ?? "").trim();
+  return real || (isCondominioValido(fallback) ? fallback : "");
+};
 
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "financeiro";
+  const role = user?.role ?? null;
+  const currentUserId = user?.ixcFuncionarioId ?? null;
   const cancelamentosData: CancelamentosMesData = !cancelamentosAtual || typeof cancelamentosAtual === "number"
     ? { count: typeof cancelamentosAtual === "number" ? cancelamentosAtual : 0, totalValor: 0, ticketMedio: 0, porCondominio: [] }
     : cancelamentosAtual;
@@ -79,44 +85,29 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [cancelamentosDetalhesOpen, setCancelamentosDetalhesOpen] = useState(false);
 
   const { data: gastosMes, isLoading: loadingGastos } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
+  const comercialDashboard = useComercialDashboard({
+    startDate,
+    endDate: format(today, "yyyy-MM-dd"),
+    rankingStartDate: startDate,
+    rankingEndDate: format(today, "yyyy-MM-dd"),
+    currentUserId,
+    role,
+  });
   const topCondominiosCancelamento = cancelamentosData.porCondominio
     .filter((item) => isCondominioValido(item.condominio))
     .slice(0, 12)
     .map((item) => item.condominio);
-  const { data: comparativoEntradas = [], isLoading: loadingComparativoEntradas } = useQuery({
-    queryKey: ["comparativo-cancelamentos-condominios", startDate, endDate, topCondominiosCancelamento],
-    queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
-        body: {
-          startDate,
-          endDate: format(today, "yyyy-MM-dd"),
-          rankingStartDate: startDate,
-          rankingEndDate: format(today, "yyyy-MM-dd"),
-          mode: "comparativoCondominios",
-          targetCondominios: topCondominiosCancelamento,
-        },
-      });
-      if (error) throw error;
-      const normalize = (value: string) =>
-        value
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .trim()
-          .toLowerCase();
-      const entradasMap = new Map<string, number>();
-      const origem = Array.isArray(data?.instaladasAguardandoPorCondominio) ? data.instaladasAguardandoPorCondominio : [];
-      origem.forEach((item: { nome?: string; qtd?: number }) => {
-        entradasMap.set(normalize(String(item.nome ?? "")), Number(item.qtd ?? 0));
-      });
-      return topCondominiosCancelamento.map((nome) => ({
-        nome,
-        qtd: entradasMap.get(normalize(nome)) ?? 0,
-      }));
-    },
-    enabled: topCondominiosCancelamento.length > 0,
-    staleTime: 2 * 60 * 1000,
-    refetchOnWindowFocus: false,
+  const entradasPorCondominioMap = new Map<string, number>();
+  (((comercialDashboard.data as any)?.instaladasAguardandoLista ?? []) as Array<Record<string, unknown>>).forEach((item) => {
+    const nome = getNomeCondominioEntrada(item);
+    if (!nome) return;
+    const chave = normalizeCondominio(nome);
+    entradasPorCondominioMap.set(chave, (entradasPorCondominioMap.get(chave) ?? 0) + 1);
   });
+  const comparativoEntradas = topCondominiosCancelamento.map((nome) => ({
+    nome,
+    qtd: entradasPorCondominioMap.get(normalizeCondominio(nome)) ?? 0,
+  }));
 
   const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
 
@@ -429,7 +420,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         porCondominio={cancelamentosData.porCondominio}
         comparativoEntradasPorCondominio={comparativoEntradas}
         loading={loadingCancelamentos}
-        loadingComparativo={loadingComparativoEntradas}
+        loadingComparativo={comercialDashboard.loading}
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
