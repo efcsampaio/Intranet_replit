@@ -446,6 +446,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
   const isFullMode = input.mode === "full";
   const isInstaladasAguardandoMode = input.mode === "instaladasAguardando";
+  const shouldLoadVendasDia = !isInstaladasAguardandoMode;
   const shouldLoadAgendamentosDia = !isInstaladasAguardandoMode;
 
   if (input.mode === "comparativoCondominios") {
@@ -500,7 +501,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }).catch(() => ({ registros: [] })) : Promise.resolve({ registros: [] }),
-    isFullMode ? ixcListar(apiToken, "/su_ticket_assunto", {
+    shouldLoadVendasDia ? ixcListar(apiToken, "/su_ticket_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
@@ -569,6 +570,9 @@ async function aggregate(apiToken: string, input: AggregateInput) {
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const ordensAgendamentoHoje = shouldLoadAgendamentosDia ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
+  const atendimentosVendasDia = isFullMode || !shouldLoadVendasDia
+    ? []
+    : await fetchAtendimentosPeriodoComFiltro(apiToken, hojeStr, hojeStr).catch(() => []);
 
   const contratosNoPeriodo = contratos.filter((c) =>
     isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
@@ -626,7 +630,12 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const d = getDataAbertura(a);
     return Boolean(d && d >= startDate && d <= endDate);
   });
-  const vendasDoDiaCount = vendasPeriodoNovoLista.filter((a) => getDataAbertura(a) === hojeStr).length;
+  const vendasDiaBase = isFullMode ? vendasPeriodoNovoLista : atendimentosVendasDia;
+  const vendasDoDiaCount = vendasDiaBase.filter((a) => {
+    if (!matchInstalacao(a)) return false;
+    if (!isStatusValido(a)) return false;
+    return getDataAbertura(a) === hojeStr;
+  }).length;
   const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
 
   const mapaPeriodo = new Map<string, Record<string, unknown>>();
