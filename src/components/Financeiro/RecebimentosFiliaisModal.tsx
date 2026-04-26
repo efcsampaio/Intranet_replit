@@ -34,9 +34,9 @@ const FILIAL_NAMES: Record<string, string> = {
 };
 const FILIAIS_VISIVEIS = ["1", "9", "10"];
 
-// Paleta inspirada no relatório: azul escuro (faturado/atual) + azul claro (projetado)
-const COLOR_ATUAL = "#1e3a8a"; // azul escuro
-const COLOR_PROJ = "#60a5fa"; // azul claro
+// Paleta do comparativo: atual em ciano vivo para maior contraste no tema escuro
+const COLOR_ATUAL = "#22d3ee"; // cyan-400
+const COLOR_PROJ = "#60a5fa"; // blue-400
 
 // Paleta para os tipos de recebimento (segue o tema do app — ciano/azul/emerald/violet)
 const TIPO_COLORS = [
@@ -145,22 +145,22 @@ const RecebimentosFiliaisModal = ({
       )}
 
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {data.map((d) => (
               <div
                 key={d.id}
-                className="rounded-lg border border-white/10 bg-white/[0.02] p-3"
+                className="min-w-0 rounded-lg border border-white/10 bg-white/[0.02] p-3"
               >
                 <div className="text-sm font-bold uppercase tracking-wider text-white">
                   {d.nome}
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5">
                   <span className="text-[10px] uppercase text-slate-500">Atual</span>
-                  <span className="text-base font-semibold" style={{ color: COLOR_ATUAL }}>
+                  <span className="break-words text-lg font-bold leading-tight drop-shadow-[0_0_10px_rgba(34,211,238,0.35)] sm:text-base" style={{ color: COLOR_ATUAL }}>
                     {fmt(d.atual)}
                   </span>
                   <span className="text-[10px] uppercase text-slate-500 mt-1">Projetado</span>
-                  <span className="text-sm font-semibold" style={{ color: COLOR_PROJ }}>
+                  <span className="break-words text-sm font-semibold" style={{ color: COLOR_PROJ }}>
                     {d.projetado > 0 ? fmt(d.projetado) : "—"}
                   </span>
                 </div>
@@ -173,14 +173,14 @@ const RecebimentosFiliaisModal = ({
             ))}
           </div>
 
-          <div className="h-72 w-full rounded-lg border border-white/10 bg-[#020617] p-3">
+          <div className="h-72 w-full min-w-0 rounded-lg border border-white/10 bg-[#020617] p-2 sm:p-3">
             {loading ? (
               <div className="flex h-full items-center justify-center text-sm text-slate-400">
                 Carregando…
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data} margin={{ top: 10, right: 16, left: 0, bottom: 8 }}>
+                <BarChart data={data} margin={{ top: 10, right: 8, left: -14, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                   <XAxis dataKey="nome" stroke="#94a3b8" fontSize={12} />
                   <YAxis
@@ -214,7 +214,7 @@ const RecebimentosFiliaisModal = ({
                       dataKey="pct"
                       position="top"
                       formatter={(v: number) => (v > 0 ? `${v.toFixed(1)}%` : "")}
-                      style={{ fill: "#93c5fd", fontSize: 11, fontWeight: 600 }}
+                      style={{ fill: COLOR_ATUAL, fontSize: 11, fontWeight: 700 }}
                     />
                   </Bar>
                 </BarChart>
@@ -222,14 +222,14 @@ const RecebimentosFiliaisModal = ({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-3 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-sm text-slate-400">Total atual</span>
-              <span className="text-base font-semibold" style={{ color: COLOR_ATUAL }}>{fmt(totalAtual)}</span>
+              <span className="break-words text-lg font-bold leading-tight sm:text-base" style={{ color: COLOR_ATUAL }}>{fmt(totalAtual)}</span>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] p-3">
+            <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-3 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-sm text-slate-400">Total projetado</span>
-              <span className="text-base font-semibold" style={{ color: COLOR_PROJ }}>
+              <span className="break-words text-lg font-semibold leading-tight sm:text-base" style={{ color: COLOR_PROJ }}>
                 {fmt(totalProj)}
                 {totalProj > 0 && (
                   <span className="ml-2 text-xs text-slate-400">
