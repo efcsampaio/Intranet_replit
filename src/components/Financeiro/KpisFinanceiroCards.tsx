@@ -76,15 +76,28 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
         body: {
           startDate,
-          endDate,
+          endDate: format(today, "yyyy-MM-dd"),
           rankingStartDate: startDate,
           rankingEndDate: format(today, "yyyy-MM-dd"),
-          mode: "comparativoCondominios",
-          targetCondominios: topCondominiosCancelamento,
+          mode: "instaladasAguardando",
         },
       });
       if (error) throw error;
-      return Array.isArray(data?.instaladasAguardandoPorCondominio) ? data.instaladasAguardandoPorCondominio : [];
+      const normalize = (value: string) =>
+        value
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toLowerCase();
+      const entradasMap = new Map<string, number>();
+      const origem = Array.isArray(data?.instaladasAguardandoPorCondominio) ? data.instaladasAguardandoPorCondominio : [];
+      origem.forEach((item: { nome?: string; qtd?: number }) => {
+        entradasMap.set(normalize(String(item.nome ?? "")), Number(item.qtd ?? 0));
+      });
+      return topCondominiosCancelamento.map((nome) => ({
+        nome,
+        qtd: entradasMap.get(normalize(nome)) ?? 0,
+      }));
     },
     enabled: topCondominiosCancelamento.length > 0,
     staleTime: 2 * 60 * 1000,
