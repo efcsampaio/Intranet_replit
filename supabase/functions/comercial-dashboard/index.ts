@@ -336,6 +336,39 @@ async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesF
   return { clienteCondominioMap, planoInfoMap };
 }
 
+async function carregarClienteCondominioMap(apiToken: string, idsClientesFiltro: Set<string>) {
+  const condominiosResp = await ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] }));
+  const condominioNomeMap = new Map<string, string>();
+  for (const cond of condominiosResp.registros ?? []) {
+    const id = String(cond.id ?? "").trim();
+    const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? "").trim();
+    if (id && nome) condominioNomeMap.set(id, nome);
+  }
+
+  const clienteCondominioMap = new Map<string, string>();
+  const idsPendentes = new Set([...idsClientesFiltro].filter(Boolean));
+  let page = 1;
+  while (page <= 20 && idsPendentes.size > 0) {
+    const clientesResp = await ixcListar(apiToken, "/cliente", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: String(page), grid_param: "[]" }).catch(() => ({ registros: [] }));
+    const registros = clientesResp.registros ?? [];
+    if (registros.length === 0) break;
+    for (const cli of registros) {
+      const id = String(cli.id ?? "").trim();
+      if (!id || !idsPendentes.has(id)) continue;
+      const idCondom = String(cli.id_condominio ?? "").trim();
+      const nomeCond = idCondom && idCondom !== "0" ? condominioNomeMap.get(idCondom) : "";
+      const bairro = String(cli.bairro ?? "").trim();
+      if (nomeCond) clienteCondominioMap.set(id, nomeCond);
+      else if (bairro) clienteCondominioMap.set(id, bairro);
+      idsPendentes.delete(id);
+    }
+    if (registros.length < 5000) break;
+    page += 1;
+  }
+
+  return clienteCondominioMap;
+}
+
 async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondominios: string[], startDate: string, endDate: string) {
   const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
   const entradasPorCondominio = new Map<string, number>();
@@ -360,7 +393,7 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
 
   const entradas = [...entradasMap.values()];
   const idsClientes = new Set(entradas.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean));
-  const { clienteCondominioMap } = await carregarClientesCondominiosEPlanos(apiToken, idsClientes);
+  const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientes);
 
   for (const item of entradas) {
     const idCliente = String(item.id_cliente ?? "").trim();
