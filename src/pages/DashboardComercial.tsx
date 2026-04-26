@@ -1312,9 +1312,12 @@ const DashboardComercial = () => {
       {goalModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-white/10 p-6 shadow-2xl animate-fade-in">
-            <h3 className="text-lg font-semibold text-slate-100 mb-2">
-              Meta de vendas — {format(new Date(endDate + "T12:00:00"), "MMMM yyyy", { locale: ptBR })}
-            </h3>
+            <div className="mb-2 flex items-start justify-between gap-3">
+              <h3 className="text-lg font-semibold text-slate-100">
+                Meta de vendas — {format(new Date(endDate + "T12:00:00"), "MMMM yyyy", { locale: ptBR })}
+              </h3>
+              <ModalCloseButton onClick={() => setGoalModalOpen(false)} />
+            </div>
             <p className="text-sm text-slate-400 mb-4">
               Defina a quantidade de contratos a ativar neste mês.
             </p>
