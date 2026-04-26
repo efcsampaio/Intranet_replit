@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, X, Wrench, Share2, RefreshCw, ChevronDown } from "lucide-react";
+import { Target, TrendingUp, AlertCircle, Trophy, ShoppingCart, CheckCircle, Wrench, Share2, RefreshCw, ChevronDown } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -14,6 +14,8 @@ import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPe
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
 import InstalacoesPeriodoModal from "@/components/ComercialDashboard/InstalacoesPeriodoModal";
 import VendasPeriodoModal from "@/components/ComercialDashboard/VendasPeriodoModal";
+import ModalHint from "@/components/ModalHint";
+import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
@@ -532,7 +534,7 @@ const DashboardComercial = () => {
                       setGoalInputValue(String(data?.metaMes ?? ""));
                       setGoalModalOpen(true);
                     }}
-                    className={cardClass + " text-left cursor-pointer animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer animate-fade-in"}
                     style={{ animationDelay: "0s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -547,6 +549,7 @@ const DashboardComercial = () => {
                     <p className="text-xs text-slate-400 mt-1">
                       {data?.canEditGoal ? "Clique para ajustar" : "Meta global do time"}
                     </p>
+                    {data?.canEditGoal && <ModalHint label="ajustar meta" />}
                   </button>
 
                   {/* % da meta atingida */}
@@ -598,7 +601,7 @@ const DashboardComercial = () => {
                       if ((data?.vendasDoDiaCount ?? 0) === 0) return;
                       setShowVendasDia(true);
                     }}
-                    className={cardClass + " text-left cursor-pointer animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer animate-fade-in"}
                     style={{ animationDelay: "0.2s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -611,6 +614,7 @@ const DashboardComercial = () => {
                     </div>
                     <p className="text-3xl font-semibold leading-tight">{data?.vendasDoDiaCount ?? 0}</p>
                     <p className="text-xs text-slate-400 mt-1">Pré-contratos de hoje</p>
+                    {(data?.vendasDoDiaCount ?? 0) > 0 && <ModalHint />}
                   </button>
 
                   {/* Instalações do dia */}
@@ -970,7 +974,7 @@ const DashboardComercial = () => {
                       <button
                         type="button"
                         onClick={() => setIsInstalacoesPeriodoOpen(true)}
-                        className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                        className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                         style={{ animationDelay: "0.5s" }}
                       >
                         <div className="flex items-center justify-between mb-3">
@@ -1017,7 +1021,7 @@ const DashboardComercial = () => {
                             </div>
                           );
                         })()}
-                        <p className="text-[10px] text-cyan-400/70 mt-2">Clique para ver gráfico diário</p>
+                        <ModalHint label="ver gráfico diário" />
                       </button>
                     );
                   })()}
@@ -1084,7 +1088,7 @@ const DashboardComercial = () => {
                   <button
                     type="button"
                     onClick={() => setIsVendasPeriodoOpen(true)}
-                    className={cardClass + " text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
+                    className={cardClass + " group text-left cursor-pointer hover:scale-[1.02] transition-transform animate-fade-in"}
                     style={{ animationDelay: "0.55s" }}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -1132,7 +1136,7 @@ const DashboardComercial = () => {
                         </div>
                       );
                     })()}
-                    <p className="text-[10px] text-cyan-400/70 mt-2">Clique para ver gráfico diário</p>
+                    <ModalHint label="ver gráfico diário" />
                   </button>
                 );
               })()}
@@ -1308,9 +1312,12 @@ const DashboardComercial = () => {
       {goalModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-white/10 p-6 shadow-2xl animate-fade-in">
-            <h3 className="text-lg font-semibold text-slate-100 mb-2">
-              Meta de vendas — {format(new Date(endDate + "T12:00:00"), "MMMM yyyy", { locale: ptBR })}
-            </h3>
+            <div className="mb-2 flex items-start justify-between gap-3">
+              <h3 className="text-lg font-semibold text-slate-100">
+                Meta de vendas — {format(new Date(endDate + "T12:00:00"), "MMMM yyyy", { locale: ptBR })}
+              </h3>
+              <ModalCloseButton onClick={() => setGoalModalOpen(false)} />
+            </div>
             <p className="text-sm text-slate-400 mb-4">
               Defina a quantidade de contratos a ativar neste mês.
             </p>
@@ -1355,12 +1362,7 @@ const DashboardComercial = () => {
                   {data?.vendasDoDiaCount ?? 0} pré-contrato(s) hoje
                 </p>
               </div>
-              <button
-                onClick={() => setShowVendasDia(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <ModalCloseButton onClick={() => setShowVendasDia(false)} />
             </div>
 
             {(data?.vendasDoDia ?? []).length === 0 ? (

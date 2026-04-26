@@ -22,6 +22,7 @@ import CancelamentosCondominiosModal from "./CancelamentosCondominiosModal";
 import type { CancelamentosMesData } from "@/hooks/useCancelamentosMes";
 import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { z } from "zod";
+import ModalHint from "@/components/ModalHint";
 
 interface Props {
   cancelamentosAtual?: number | CancelamentosMesData;
@@ -254,7 +255,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div
-          className={glassCardClass + " text-left animate-fade-in cursor-pointer hover:border-cyan-400/40 transition-colors"}
+          className={glassCardClass + " group text-left animate-fade-in cursor-pointer hover:border-cyan-400/40 transition-colors"}
           onClick={() => setFiliaisOpen(true)}
           role="button"
           tabIndex={0}
@@ -322,6 +323,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           </div>
 
           <p className={cardDescClass}>Recebimentos do mês (IXC) vs. projeção.</p>
+          <ModalHint label="ver por filial" />
         </div>
 
         <div className={`${glassCardClass} text-left animate-fade-in ${gastosAlert ? "k2-alert-red" : ""}`}>
@@ -357,7 +359,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
         </div>
 
         <div
-          className={`${glassCardClass} text-left animate-fade-in cursor-pointer hover:border-orange-400/40 transition-colors ${cancAlert ? "k2-alert-red" : ""}`}
+          className={`${glassCardClass} group text-left animate-fade-in cursor-pointer hover:border-orange-400/40 transition-colors ${cancAlert ? "k2-alert-red" : ""}`}
           onClick={() => setCancelamentosDetalhesOpen(true)}
           role="button"
           tabIndex={0}
@@ -398,6 +400,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className={`h-full rounded-full transition-all duration-500 ${cancBar}`} style={{ width: `${pctCanc}%` }} />
           </div>
           <p className={cardDescClass}>Cancelamentos elegíveis no mês vs. teto.</p>
+          <ModalHint label="ver condomínios" />
         </div>
       </div>
 

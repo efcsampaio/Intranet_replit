@@ -25,6 +25,8 @@ import {
   cardDescClass,
   sectionTitleClass,
 } from "@/lib/theme";
+import ModalHint from "@/components/ModalHint";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -166,7 +168,7 @@ const Dashboard = () => {
                       setLiqInputValue(String(metaLiquidez));
                       setLiqModalOpen(true);
                     }}
-                    className={glassCardClass + " text-left animate-fade-in"}
+                    className={glassCardClass + " group text-left animate-fade-in"}
                     disabled={!canEditGoal}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -213,6 +215,7 @@ const Dashboard = () => {
                         <>Instalações ({instalacoesPeriodo}) − Cancelamentos ({loadingCancelamentos ? "…" : cancelamentosCount})</>
                       )}
                     </p>
+                    {canEditGoal && <ModalHint label="ajustar meta" />}
                   </button>
 
                   <div className={glassCardClass + " text-left animate-fade-in"}>
@@ -262,7 +265,7 @@ const Dashboard = () => {
                       setGoalInputValue(String(metaMes));
                       setGoalModalOpen(true);
                     }}
-                    className={glassCardClass + " text-left animate-fade-in"}
+                    className={glassCardClass + " group text-left animate-fade-in"}
                     disabled={!canEditGoal}
                   >
                     <div className="flex items-center justify-between mb-3">
@@ -307,6 +310,7 @@ const Dashboard = () => {
                         "Meta global do time · instalações no período"
                       )}
                     </p>
+                    {canEditGoal && <ModalHint label="ajustar meta" />}
                   </button>
                 )}
 
@@ -413,7 +417,10 @@ const Dashboard = () => {
             onClick={() => setGoalModalOpen(false)}
           />
           <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:w-full md:max-w-sm z-50 rounded-2xl bg-[#050916] border border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)] p-5 animate-scale-in">
-            <h3 className="text-sm font-semibold text-slate-100 mb-1">Editar meta do mês</h3>
+            <div className="mb-1 flex items-start justify-between gap-3">
+              <h3 className="text-sm font-semibold text-slate-100">Editar meta do mês</h3>
+              <ModalCloseButton onClick={() => setGoalModalOpen(false)} />
+            </div>
             <p className="text-xs text-slate-400 mb-4">
               Defina o número de instalações alvo para este mês.
             </p>
@@ -453,7 +460,10 @@ const Dashboard = () => {
             onClick={() => setLiqModalOpen(false)}
           />
           <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:w-full md:max-w-sm z-50 rounded-2xl bg-[#050916] border border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)] p-5 animate-scale-in">
-            <h3 className="text-sm font-semibold text-slate-100 mb-1">Editar meta de liquidez</h3>
+            <div className="mb-1 flex items-start justify-between gap-3">
+              <h3 className="text-sm font-semibold text-slate-100">Editar meta de liquidez</h3>
+              <ModalCloseButton onClick={() => setLiqModalOpen(false)} />
+            </div>
             <p className="text-xs text-slate-400 mb-4">
               Instalações no período menos cancelamentos atuais.
             </p>
