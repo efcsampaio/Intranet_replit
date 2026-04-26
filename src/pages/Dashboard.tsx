@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
+import { useComercialDashboard } from "@/hooks/useComercialDashboard";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import NoticiasMercado from "@/components/NoticiasMercado";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
@@ -38,7 +39,7 @@ const Dashboard = () => {
   const startDate = format(startOfMonth(today), "yyyy-MM-dd");
   const endDate = format(endOfMonth(today), "yyyy-MM-dd");
 
-  const { data, loading } = useComercialDashboardFast({
+  const legacyResult = useComercialDashboard({
     startDate,
     endDate,
     rankingStartDate: startDate,
@@ -46,6 +47,16 @@ const Dashboard = () => {
     currentUserId: user?.ixcFuncionarioId ?? null,
     role: user?.role ?? null,
   });
+  const fastResult = useComercialDashboardFast({
+    startDate,
+    endDate,
+    rankingStartDate: startDate,
+    rankingEndDate: format(today, "yyyy-MM-dd"),
+    currentUserId: user?.ixcFuncionarioId ?? null,
+    role: user?.role ?? null,
+  }, legacyResult.data as Record<string, unknown> | undefined);
+  const data = fastResult.data ?? legacyResult.data;
+  const loading = fastResult.loading && !legacyResult.data;
 
   const metaMes = (data?.metaMes as number | undefined) ?? 0;
   const instalacoesPeriodo = (data?.instalacoesNoPeriodoCount as number | undefined) ?? 0;
@@ -53,6 +64,7 @@ const Dashboard = () => {
   const canEditGoal = Boolean(data?.canEditGoal);
   const vendasDoDia = (data?.vendasDoDiaCount as number | undefined) ?? 0;
   const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
+  const agendamentosDoDia = Number((data as any)?.agendamentosDoDiaCount ?? (data as any)?.agendamentosDiaCount ?? (data as any)?.ordensAgendamentoHojeCount ?? 0);
   const vendasPeriodo = (data?.vendasNoPeriodoCount as number | undefined) ?? 0;
 
   const { data: cancelamentosAtual, isLoading: loadingCancelamentos } = useCancelamentosMes({
@@ -328,6 +340,14 @@ const Dashboard = () => {
                     <div className="flex items-baseline gap-6 flex-wrap">
                       <div className="flex flex-col">
                         <span className="text-[11px] uppercase tracking-wide text-slate-400 flex items-center gap-1">
+                          <CalendarRange className="h-3 w-3" /> Agendamentos
+                        </span>
+                        <p className="text-4xl md:text-5xl font-bold leading-none text-sky-400 drop-shadow-[0_0_12px_rgba(56,189,248,0.35)]">
+                          {agendamentosDoDia}
+                        </p>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-[11px] uppercase tracking-wide text-slate-400 flex items-center gap-1">
                           <ShoppingCart className="h-3 w-3" /> Vendas
                         </span>
                         <p className="text-4xl md:text-5xl font-bold leading-none text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]">
@@ -344,7 +364,7 @@ const Dashboard = () => {
                       </div>
                     </div>
 
-                    <p className={cardDescClass}>Totais consolidados do dia atual.</p>
+                    <p className={cardDescClass}>OS agendadas, vendas e contratos ativados hoje.</p>
                   </div>
                 )}
 
