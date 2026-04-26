@@ -404,8 +404,39 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
 
   const entradas = [...entradasMap.values()];
   const condominioNomeMap = await carregarCondominiosNomeMap(apiToken);
+  const targetIdsPorNome = new Map<string, string[]>();
+  for (const [id, nome] of condominioNomeMap.entries()) {
+    const chave = normalizarTexto(nome);
+    if (!targets.has(chave)) continue;
+    targetIdsPorNome.set(chave, [...(targetIdsPorNome.get(chave) ?? []), id]);
+  }
+  const clienteTargetMap = new Map<string, string>();
+  await Promise.all([...targetIdsPorNome.entries()].flatMap(([chave, ids]) =>
+    ids.map(async (idCond) => {
+      const resp = await ixcListar(apiToken, "/cliente", {
+        qtype: "id_condominio",
+        query: idCond,
+        session: "1",
+        sortname: "id",
+        sortorder: "asc",
+        rp: "5000",
+        page: "1",
+        grid_param: "[]",
+      }).catch(() => ({ registros: [] }));
+      for (const cli of resp.registros ?? []) {
+        const idCliente = String(cli.id ?? "").trim();
+        if (idCliente) clienteTargetMap.set(idCliente, chave);
+      }
+    })
+  ));
 
   for (const item of entradas) {
+    const idCliente = String(item.id_cliente ?? "").trim();
+    const chavePorCliente = idCliente ? clienteTargetMap.get(idCliente) : undefined;
+    if (chavePorCliente) {
+      entradasPorCondominio.set(chavePorCliente, (entradasPorCondominio.get(chavePorCliente) ?? 0) + 1);
+      continue;
+    }
     const idCondominio = String(item.id_condominio ?? item.condominio_id ?? item.id_cliente_condominio ?? "").trim();
     const nome =
       (idCondominio && idCondominio !== "0" ? condominioNomeMap.get(idCondominio) : "") ||
