@@ -417,6 +417,33 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
     })
   ));
 
+  const anoMesAtual = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).substring(0, 7);
+  const instaladasMes = contratosAtivacao.filter((c) => {
+    const d = getDataAtivacaoContrato(c);
+    return c.status === "A" && Boolean(d && d.substring(0, 7) === anoMesAtual);
+  });
+  const isPreAguardando = (pc: Record<string, unknown>) => {
+    const sc = String(pc.status_contrato ?? "").toLowerCase();
+    if (sc.includes("pré-contrato") || sc.includes("pre-contrato") || sc.includes("pre_contrato")) return true;
+    const d = String(pc.data_ativacao ?? "").substring(0, 10);
+    return !d || d === "0000-00-00";
+  };
+  const preMesDedup = (() => {
+    const vistos = new Set<string>();
+    const out: Array<Record<string, unknown>> = [];
+    for (const pc of contratosCadastro) {
+      if (!isPreAguardando(pc)) continue;
+      const d = getDataBaseContrato(pc);
+      if (!d || d.substring(0, 7) !== anoMesAtual) continue;
+      const k = getChaveContrato(pc);
+      if (k && vistos.has(k)) continue;
+      if (k) vistos.add(k);
+      out.push(pc);
+    }
+    return out;
+  })();
+  const entradas = [...instaladasMes, ...preMesDedup];
+
   for (const item of entradas) {
     const idCliente = String(item.id_cliente ?? "").trim();
     const chavePorCliente = idCliente ? clienteTargetMap.get(idCliente) : undefined;
