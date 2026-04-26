@@ -49,6 +49,7 @@ const CancelamentosCondominiosModal = ({
   const data = porCondominio.slice(0, 12).map((item, index) => ({
     ...item,
     entradas: entradasMap.get(normalizeName(item.condominio)) ?? 0,
+    saldo: (entradasMap.get(normalizeName(item.condominio)) ?? 0) - item.contratos,
     rank: index + 1,
     rankLabel: `${index + 1}`,
     ticketMedio: item.contratos > 0 ? item.totalValor / item.contratos : 0,
@@ -135,6 +136,7 @@ const CancelamentosCondominiosModal = ({
                       />
                     </Bar>
                     {showComparativo && (
+                      <>
                       <Bar dataKey="entradas" name="Entradas" fill="#22d3ee" radius={[0, 6, 6, 0]}>
                         <LabelList
                           dataKey="entradas"
@@ -143,6 +145,15 @@ const CancelamentosCondominiosModal = ({
                           style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
                         />
                       </Bar>
+                      <Bar dataKey="saldo" name="Saldo da base" fill="#34d399" radius={[0, 6, 6, 0]}>
+                        <LabelList
+                          dataKey="saldo"
+                          position="right"
+                          formatter={(v: number) => (v > 0 ? `+${v.toLocaleString("pt-BR")}` : v.toLocaleString("pt-BR"))}
+                          style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                        />
+                      </Bar>
+                      </>
                     )}
                   </BarChart>
                 </ResponsiveContainer>
