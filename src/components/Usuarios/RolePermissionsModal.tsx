@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { X, Save, Shield } from "lucide-react";
+import { Save, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -10,6 +10,7 @@ import {
 import { useAllRolePermissions, useUpsertRolePermissions } from "@/hooks/useRolePermissions";
 import type { UserRole } from "@/contexts/AuthContext";
 import { glassCardClass, pillButtonClass } from "@/lib/theme";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 const ROLES: { value: UserRole; label: string }[] = [
   { value: "admin", label: "Admin" },
@@ -80,13 +81,7 @@ const RolePermissionsModal = ({ open, onClose }: Props) => {
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
-            aria-label="Fechar"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} label="Fechar" />
         </div>
 
         {/* Seletor de role */}
