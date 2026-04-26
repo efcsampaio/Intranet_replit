@@ -21,6 +21,7 @@ type IxcContratoComCond = IxcContrato & {
 interface InstalacoesPeriodoModalProps {
   isOpen: boolean;
   onClose: () => void;
+  inline?: boolean;
   startDate: string;
   endDate: string;
   instalacoes: IxcContratoComCond[];
@@ -38,6 +39,7 @@ const todayIso = () =>
 const InstalacoesPeriodoModal = ({
   isOpen,
   onClose,
+  inline = false,
   startDate,
   endDate,
   instalacoes,
@@ -143,11 +145,11 @@ const InstalacoesPeriodoModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"
-      onClick={onClose}
+      className={inline ? "mt-5 border-t border-white/10 pt-4" : "fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"}
+      onClick={inline ? undefined : onClose}
     >
       <div
-        className="w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"
+        className={inline ? "w-full animate-fade-in" : "w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -161,7 +163,7 @@ const InstalacoesPeriodoModal = ({
               {totalRealizado !== 1 ? "ões" : "ão"} realizada{totalRealizado !== 1 ? "s" : ""} em {diasComInst} dia{diasComInst !== 1 ? "s" : ""} úte{diasComInst !== 1 ? "is" : "l"} ({totalDias} dia{totalDias !== 1 ? "s" : ""} no período)
             </p>
           </div>
-          <ModalCloseButton onClick={onClose} />
+          {!inline && <ModalCloseButton onClick={onClose} />}
         </div>
 
         {/* Resumo: média + projeção/gap */}
