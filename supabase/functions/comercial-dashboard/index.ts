@@ -177,16 +177,16 @@ async function sha256(input: string): Promise<string> {
   return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function readInstaladasDbCache(cacheKey: string): Promise<InstaladasCachePayload | null> {
+async function readInstaladasDbCache(cacheKey: string): Promise<{ payload: InstaladasCachePayload; sourceHash: string } | null> {
   if (!supabaseAdmin) return null;
   const { data, error } = await supabaseAdmin
     .from("comercial_instaladas_cache")
-    .select("payload, expires_at")
+    .select("payload, source_hash, expires_at")
     .eq("cache_key", cacheKey)
     .maybeSingle();
   if (error || !data) return null;
   if (new Date(String(data.expires_at)).getTime() <= Date.now()) return null;
-  return data.payload as InstaladasCachePayload;
+  return { payload: data.payload as InstaladasCachePayload, sourceHash: String(data.source_hash ?? "") };
 }
 
 async function upsertInstaladasDbCache(cacheKey: string, mesReferencia: string, sourceHash: string, payload: InstaladasCachePayload) {
