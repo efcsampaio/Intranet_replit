@@ -441,6 +441,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
+    const ordensAgendamentoHoje = (ordensAgendamentoHojeQuery.data ?? []) as Array<Record<string, unknown>>;
+    const assuntosOrdensServico = (assuntosOrdensServicoQuery.data ?? []) as Array<Record<string, unknown>>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const planosVenda = (planosVendaQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
@@ -489,6 +491,13 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     for (const [idCli, bairro] of clienteBairroMap.entries()) {
       if (!clienteCondominioMap.has(idCli)) clienteCondominioMap.set(idCli, bairro);
+    }
+
+    const assuntoOsMap = new Map<string, string>();
+    for (const assunto of assuntosOrdensServico) {
+      const id = String(assunto.id ?? assunto.id_assunto ?? "").trim();
+      const nome = String(assunto.assunto ?? assunto.descricao ?? assunto.titulo ?? "").trim();
+      if (id && nome) assuntoOsMap.set(id, nome);
     }
 
     function getDataAbertura(a: IxcAtendimento): string | undefined {
@@ -1143,10 +1152,13 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       if (chave && !mapaMesAtual.has(chave)) mapaMesAtual.set(chave, c);
     }
     const totalVendasMesAtual = mapaMesAtual.size;
-    const agendamentosAguardandoHoje = preContratosMesAtualDedup.filter(
-      (pc) => getDataAgendamentoPreContrato(pc) === hojeStr
-    ).length;
-    const agendamentosDoDiaCount = agendamentosAguardandoHoje + instalacoesDoDiaCount;
+    const agendamentosDoDiaCount = ordensAgendamentoHoje.filter((os) => {
+      const idAssunto = String(os.id_assunto ?? "").trim();
+      const assunto = normalizarTexto(
+        String(assuntoOsMap.get(idAssunto) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? ""),
+      );
+      return /ativacao\s+de\s+servico|instalacao/.test(assunto);
+    }).length;
 
     // % da meta agora usa "Instaladas + Aguardando no período" (data_reservada no mês atual).
     const instalacoesPeriodoCount = totalVendas;
@@ -1187,11 +1199,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoTicketMedio,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, ordensAgendamentoHojeQuery.data, assuntosOrdensServicoQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate, hojeStr]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || ordensAgendamentoHojeQuery.isLoading || assuntosOrdensServicoQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || ordensAgendamentoHojeQuery.error || assuntosOrdensServicoQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
   };
 }
