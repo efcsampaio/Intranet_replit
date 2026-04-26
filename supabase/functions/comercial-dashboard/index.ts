@@ -369,6 +369,17 @@ async function carregarClienteCondominioMap(apiToken: string, idsClientesFiltro:
   return clienteCondominioMap;
 }
 
+async function carregarCondominiosNomeMap(apiToken: string) {
+  const condominiosResp = await ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] }));
+  const condominioNomeMap = new Map<string, string>();
+  for (const cond of condominiosResp.registros ?? []) {
+    const id = String(cond.id ?? cond.id_condominio ?? "").trim();
+    const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? cond.razao ?? cond.fantasia ?? "").trim();
+    if (id && nome) condominioNomeMap.set(id, nome);
+  }
+  return condominioNomeMap;
+}
+
 async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondominios: string[], startDate: string, endDate: string) {
   const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
   const entradasPorCondominio = new Map<string, number>();
@@ -392,15 +403,17 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
   }
 
   const entradas = [...entradasMap.values()];
-  const idsClientes = new Set(entradas.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean));
-  const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientes);
+  const condominioNomeMap = await carregarCondominiosNomeMap(apiToken);
 
   for (const item of entradas) {
-    const idCliente = String(item.id_cliente ?? "").trim();
-    const nome = clienteCondominioMap.get(idCliente) ?? "Não informado";
+    const idCondominio = String(item.id_condominio ?? item.condominio_id ?? item.id_cliente_condominio ?? "").trim();
+    const nome =
+      (idCondominio && idCondominio !== "0" ? condominioNomeMap.get(idCondominio) : "") ||
+      String(item.condominio ?? item.nome_condominio ?? item.cliente_condominio ?? item.condominio_nome ?? "").trim() ||
+      "Não informado";
     const chaveNormalizada = normalizarTexto(nome);
     if (!targets.has(chaveNormalizada)) continue;
-    entradasPorCondominio.set(nome, (entradasPorCondominio.get(nome) ?? 0) + 1);
+    entradasPorCondominio.set(chaveNormalizada, (entradasPorCondominio.get(chaveNormalizada) ?? 0) + 1);
   }
 
   return entradasPorCondominio;
@@ -419,7 +432,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       mode: "comparativoCondominios",
       instaladasAguardandoPorCondominio: targetCondominios.map((nome) => ({
         nome,
-        qtd: mapa.get(nome) ?? mapa.get([...mapa.keys()].find((k) => normalizarTexto(k) === normalizarTexto(nome)) ?? "") ?? 0,
+        qtd: mapa.get(normalizarTexto(nome)) ?? 0,
       })),
       generatedAt: new Date().toISOString(),
     };
