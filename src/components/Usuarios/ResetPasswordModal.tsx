@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { KeyRound, X, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { KeyRound, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { ProfileRecord } from "@/services/profiles";
 import { filterInputClass, pillButtonClass } from "@/lib/theme";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 interface ResetPasswordModalProps {
   profile: ProfileRecord | null;
@@ -67,13 +68,7 @@ const ResetPasswordModal = ({ profile, onClose }: ResetPasswordModalProps) => {
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-white/5"
-            aria-label="Fechar"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} label="Fechar" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
