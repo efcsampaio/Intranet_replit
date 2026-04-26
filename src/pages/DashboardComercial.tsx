@@ -19,12 +19,7 @@ import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
-
-const cardClass =
-  "rounded-2xl bg-white/5 border border-white/10 px-5 py-4 md:px-6 md:py-5 shadow-[0_18px_45px_rgba(0,0,0,0.45)] backdrop-blur-md hover:bg-white/[0.07] hover:border-cyan-400/40 transition-all duration-300";
-
-const inputDateClass =
-  "rounded-lg bg-slate-900/80 border border-white/10 px-2 py-1 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-400";
+import { cardClass, inputDateClass, progressTrackClass, progressFillClass, modalPanelClass, primaryButtonClass, secondaryButtonClass, emptyStateClass, tooltipStyle } from "@/lib/theme";
 
 const DashboardComercial = () => {
   const { user } = useAuth();
