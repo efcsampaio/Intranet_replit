@@ -31,6 +31,16 @@ interface Props {
 
 const tetoGastosSchema = z.number().min(1, "Informe um teto de gastos maior que zero").max(999999999, "Valor muito alto");
 const tetoCancelamentosSchema = z.number().min(1, "Informe um teto de cancelamentos maior que zero").max(999999, "Valor muito alto");
+const normalizeCondominio = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+const isCondominioValido = (value: string) => {
+  const normalized = normalizeCondominio(value);
+  return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
+};
 
 const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props) => {
   const { user } = useAuth();
@@ -69,7 +79,10 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [cancelamentosDetalhesOpen, setCancelamentosDetalhesOpen] = useState(false);
 
   const { data: gastosMes, isLoading: loadingGastos } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
-  const topCondominiosCancelamento = cancelamentosData.porCondominio.slice(0, 12).map((item) => item.condominio);
+  const topCondominiosCancelamento = cancelamentosData.porCondominio
+    .filter((item) => isCondominioValido(item.condominio))
+    .slice(0, 12)
+    .map((item) => item.condominio);
   const { data: comparativoEntradas = [], isLoading: loadingComparativoEntradas } = useQuery({
     queryKey: ["comparativo-cancelamentos-condominios", startDate, endDate, topCondominiosCancelamento],
     queryFn: async () => {

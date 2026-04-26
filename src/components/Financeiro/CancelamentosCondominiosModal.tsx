@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CancelamentoCondominioAgg } from "@/hooks/useCancelamentosMes";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,10 @@ const normalizeName = (value: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase();
+const isCondominioValido = (value: string) => {
+  const normalized = normalizeName(value);
+  return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
+};
 
 const CancelamentosCondominiosModal = ({
   open,
@@ -46,7 +50,7 @@ const CancelamentosCondominiosModal = ({
     });
     return map;
   }, [comparativoEntradasPorCondominio]);
-  const data = porCondominio.slice(0, 12).map((item, index) => ({
+  const data = porCondominio.filter((item) => isCondominioValido(item.condominio)).slice(0, 12).map((item, index) => ({
     ...item,
     entradas: entradasMap.get(normalizeName(item.condominio)) ?? 0,
     saldo: (entradasMap.get(normalizeName(item.condominio)) ?? 0) - item.contratos,
@@ -149,6 +153,9 @@ const CancelamentosCondominiosModal = ({
                         />
                       </Bar>
                       <Bar dataKey="saldo" name="Saldo da base" fill="#34d399" radius={[0, 6, 6, 0]}>
+                        {data.map((item) => (
+                          <Cell key={`saldo-${item.rank}-${item.condominio}`} fill={item.saldo >= 0 ? "#34d399" : "#fb7185"} />
+                        ))}
                         <LabelList
                           dataKey="saldo"
                           position="right"
