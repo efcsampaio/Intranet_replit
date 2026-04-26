@@ -323,7 +323,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           </div>
 
           <p className={cardDescClass}>Recebimentos do mês (IXC) vs. projeção.</p>
-          <ModalHint label="ver por filial" />
+          <ModalHint label="Clique para ver por filial" />
         </div>
 
         <div className={`${glassCardClass} text-left animate-fade-in ${gastosAlert ? "k2-alert-red" : ""}`}>
@@ -400,7 +400,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className={`h-full rounded-full transition-all duration-500 ${cancBar}`} style={{ width: `${pctCanc}%` }} />
           </div>
           <p className={cardDescClass}>Cancelamentos elegíveis no mês vs. teto.</p>
-          <ModalHint label="ver condomínios" />
+          <ModalHint label="Clique para ver condomínios" />
         </div>
       </div>
 
