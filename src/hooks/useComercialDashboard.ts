@@ -393,8 +393,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const usuariosIxc = (usuariosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const goals = salesGoalsQuery.data ?? [];
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
-    const ordensAgendamentoHoje = (ordensAgendamentoHojeQuery.data ?? []) as Array<Record<string, unknown>>;
-    const assuntosOrdensServico = (assuntosOrdensServicoQuery.data ?? []) as Array<Record<string, unknown>>;
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
@@ -444,13 +442,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     for (const [idCli, bairro] of clienteBairroMap.entries()) {
       if (!clienteCondominioMap.has(idCli)) clienteCondominioMap.set(idCli, bairro);
-    }
-
-    const assuntoOsMap = new Map<string, string>();
-    for (const assuntoOs of assuntosOrdensServico) {
-      const id = String(assuntoOs.id ?? assuntoOs.id_assunto ?? "").trim();
-      const nome = String(assuntoOs.assunto ?? assuntoOs.descricao ?? assuntoOs.titulo ?? "").trim();
-      if (id && nome) assuntoOsMap.set(id, nome);
     }
 
     function getDataAbertura(a: IxcAtendimento): string | undefined {
