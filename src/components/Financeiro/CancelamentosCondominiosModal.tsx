@@ -58,6 +58,7 @@ const CancelamentosCondominiosModal = ({
     rankLabel: `${index + 1}`,
     ticketMedio: item.contratos > 0 ? item.totalValor / item.contratos : 0,
   }));
+  const totalTop12Cancelamentos = data.reduce((total, item) => total + Number(item.contratos ?? 0), 0);
   const chartHeight = Math.max(isMobile ? 360 : 320, data.length * (isMobile ? 38 : 34));
   const yAxisWidth = isMobile ? 28 : 170;
   const yAxisMaxChars = isMobile ? 14 : 26;
@@ -91,15 +92,20 @@ const CancelamentosCondominiosModal = ({
                 <h3 className="text-sm font-bold uppercase tracking-wider text-white">Top condomínios</h3>
                 <span className="text-xs text-slate-400">por quantidade de cancelamentos</span>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant={showComparativo ? "default" : "outline"}
-                onClick={() => setShowComparativo((v) => !v)}
-                className="h-8 self-start border-cyan-500/30 bg-cyan-500/10 px-3 text-xs text-cyan-200 hover:bg-cyan-500/20 sm:self-auto"
-              >
-                {loadingComparativo && showComparativo ? "Carregando…" : "Comparativo"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="rounded-md border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-xs font-semibold text-orange-200">
+                  Top 12: {loading ? "…" : totalTop12Cancelamentos.toLocaleString("pt-BR")} cancelamentos
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showComparativo ? "default" : "outline"}
+                  onClick={() => setShowComparativo((v) => !v)}
+                  className="h-8 border-cyan-500/30 bg-cyan-500/10 px-3 text-xs text-cyan-200 hover:bg-cyan-500/20"
+                >
+                  {loadingComparativo && showComparativo ? "Carregando…" : "Comparativo"}
+                </Button>
+              </div>
             </div>
             <div className="w-full overflow-hidden" style={{ height: chartHeight }}>
               {loading ? (
