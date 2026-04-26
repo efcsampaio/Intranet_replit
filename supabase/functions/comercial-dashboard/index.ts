@@ -727,6 +727,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const totalVendasMesAtual = mapaMes.size;
 
   const anoMesAtual = hojeStr.substring(0, 7);
+  const instaladasCacheKey = `instaladas-aguardando|${anoMesAtual}`;
   const instaladasMes = contratos.filter((c) => {
     const d = String(c.data_ativacao ?? "").substring(0, 10);
     return d && d !== "0000-00-00" && d.substring(0, 7) === anoMesAtual;
@@ -761,13 +762,30 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
   const instaladasAguardandoBase = [...instaladasMes, ...preMesDedup];
+  const instaladasSourceHash = await sha256(JSON.stringify(
+    instaladasAguardandoBase
+      .map((item) => ({
+        id: getChaveContrato(item),
+        status: item.status,
+        cliente: item.id_cliente,
+        plano: item.id_vd_contrato,
+        ativacao: getDataAtivacaoContrato(item),
+        base: getDataBaseContrato(item),
+        valor: item.valor_contrato ?? item.valor_plano,
+      }))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+  ));
+  const cachedInstaladas = await readInstaladasDbCache(instaladasCacheKey);
+  let instaladasAguardandoPorCondominio = cachedInstaladas?.payload.instaladasAguardandoPorCondominio ?? [];
+  let instaladasAguardandoPorPlano = cachedInstaladas?.payload.instaladasAguardandoPorPlano ?? [];
+  let instaladasAguardandoTotalValor = cachedInstaladas?.payload.instaladasAguardandoTotalValor ?? 0;
+  let instaladasAguardandoTicketMedio = cachedInstaladas?.payload.instaladasAguardandoTicketMedio ?? 0;
+
+  if (!cachedInstaladas || cachedInstaladas.sourceHash !== instaladasSourceHash) {
   const idsClientesInstaladas = new Set(
     instaladasAguardandoBase.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean),
   );
-  const deveCarregarMapasInstaladas = isInstaladasAguardandoMode || isFullMode;
-  const { clienteCondominioMap, planoInfoMap } = deveCarregarMapasInstaladas
-    ? await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas)
-    : { clienteCondominioMap: new Map<string, string>(), planoInfoMap: new Map<string, { nome: string; valor: number }>() };
+  const { clienteCondominioMap, planoInfoMap } = await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas);
   const agruparTop = (items: Array<Record<string, unknown>>, getNome: (item: Record<string, unknown>) => string): QtdAgg[] => {
     const m = new Map<string, number>();
     for (const item of items) {
@@ -776,19 +794,15 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
     return Array.from(m.entries()).map(([nome, qtd]) => ({ nome, qtd })).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, "pt-BR"));
   };
-  const instaladasAguardandoPorCondominio = deveCarregarMapasInstaladas
-    ? agruparTop(instaladasAguardandoBase, (item) => {
+  instaladasAguardandoPorCondominio = agruparTop(instaladasAguardandoBase, (item) => {
         const idCliente = String(item.id_cliente ?? "").trim();
         return clienteCondominioMap.get(idCliente) ?? "Não informado";
-      })
-    : [];
-  const instaladasAguardandoPorPlano = deveCarregarMapasInstaladas
-    ? agruparTop(instaladasAguardandoBase, (item) => {
+      });
+  instaladasAguardandoPorPlano = agruparTop(instaladasAguardandoBase, (item) => {
         const idPlano = String(item.id_vd_contrato ?? "").trim();
         return (idPlano && planoInfoMap.get(idPlano)?.nome) || String(item.contrato ?? "Sem plano");
-      })
-    : [];
-  let instaladasAguardandoTotalValor = 0;
+      });
+  instaladasAguardandoTotalValor = 0;
   let instaladasAguardandoItensComValor = 0;
   for (const item of instaladasAguardandoBase) {
     const idPlano = String(item.id_vd_contrato ?? "").trim();
@@ -798,7 +812,17 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       instaladasAguardandoItensComValor += 1;
     }
   }
-  const instaladasAguardandoTicketMedio = instaladasAguardandoItensComValor > 0 ? instaladasAguardandoTotalValor / instaladasAguardandoItensComValor : 0;
+  instaladasAguardandoTicketMedio = instaladasAguardandoItensComValor > 0 ? instaladasAguardandoTotalValor / instaladasAguardandoItensComValor : 0;
+  await upsertInstaladasDbCache(instaladasCacheKey, anoMesAtual, instaladasSourceHash, {
+    instaladasAguardandoCount,
+    instaladasAguardandoTotalValor,
+    instaladasAguardandoTicketMedio,
+    instaladasAguardandoPorCondominio,
+    instaladasAguardandoPorPlano,
+    anoMesReferenciaInstaladas: anoMesAtual,
+    generatedAt: new Date().toISOString(),
+  });
+  }
 
   if (input.mode === "instaladasAguardando") {
     return {
