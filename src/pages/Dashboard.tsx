@@ -25,6 +25,13 @@ import {
   cardValueClass,
   cardDescClass,
   sectionTitleClass,
+  progressTrackClass,
+  progressFillClass,
+  modalBackdropClass,
+  modalPanelClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+  filterInputClass,
 } from "@/lib/theme";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
@@ -206,9 +213,9 @@ const Dashboard = () => {
                     </div>
 
                     {metaLiquidez > 0 ? (
-                      <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                      <div className={`mt-3 ${progressTrackClass}`}>
                         <div
-                          className="h-full rounded-full bg-sky-400 transition-all duration-500"
+                          className={`${progressFillClass} from-sky-400 to-cyan-400 text-sky-400`}
                           style={{ width: `${pctLiquidez}%` }}
                         />
                       </div>
@@ -243,9 +250,9 @@ const Dashboard = () => {
                       </p>
                     </div>
 
-                    <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div className={`mt-3 ${progressTrackClass}`}>
                       <div
-                        className={`h-full rounded-full ${finBarColor} transition-all duration-500`}
+                        className={`${progressFillClass} ${finBarColor} text-emerald-400`}
                         style={{ width: `${pctMetaFinanceira}%` }}
                       />
                     </div>
@@ -301,9 +308,9 @@ const Dashboard = () => {
                     </div>
 
                     {metaMes > 0 ? (
-                      <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                      <div className={`mt-3 ${progressTrackClass}`}>
                         <div
-                          className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                          className={`${progressFillClass} from-emerald-400 to-cyan-400 text-emerald-400`}
                           style={{ width: `${percentual}%` }}
                         />
                       </div>
