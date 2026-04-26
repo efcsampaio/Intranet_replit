@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { X, BarChart3, TrendingUp, Building2, Users } from "lucide-react";
+import { BarChart3, TrendingUp, Building2, Users } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -11,6 +11,7 @@ import {
   LabelList,
   Cell,
 } from "recharts";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 interface VendasPeriodoModalProps {
   isOpen: boolean;
@@ -196,12 +197,7 @@ const VendasPeriodoModal = ({
               {totalRealizado !== 1 ? "s" : ""} realizada{totalRealizado !== 1 ? "s" : ""} em {diasComVenda} dia{diasComVenda !== 1 ? "s" : ""} úte{diasComVenda !== 1 ? "is" : "l"} ({totalDias} dia{totalDias !== 1 ? "s" : ""} no período)
             </p>
           </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <ModalCloseButton onClick={onClose} />
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 mb-6">
@@ -362,12 +358,7 @@ const VendasPeriodoModal = ({
                   {vendasDoDia.length} venda{vendasDoDia.length !== 1 ? "s" : ""} realizada{vendasDoDia.length !== 1 ? "s" : ""} no dia
                 </p>
               </div>
-              <button
-                onClick={() => setDiaSelecionado(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <ModalCloseButton onClick={() => setDiaSelecionado(null)} />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
