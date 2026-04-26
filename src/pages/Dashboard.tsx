@@ -431,10 +431,10 @@ const Dashboard = () => {
       {goalModalOpen && (
         <>
           <div
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-fade-in"
+            className={modalBackdropClass}
             onClick={() => setGoalModalOpen(false)}
           />
-          <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:w-full md:max-w-sm z-50 rounded-2xl bg-[#050916] border border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)] p-5 animate-scale-in">
+          <div className={`fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:w-full md:max-w-sm z-50 ${modalPanelClass}`}>
             <div className="mb-1 flex items-start justify-between gap-3">
               <h3 className="text-sm font-semibold text-slate-100">Editar meta do mês</h3>
               <ModalCloseButton onClick={() => setGoalModalOpen(false)} />
@@ -447,21 +447,21 @@ const Dashboard = () => {
               min={0}
               value={goalInputValue}
               onChange={(e) => setGoalInputValue(e.target.value)}
-              className="w-full rounded-lg bg-slate-900/80 border border-white/10 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+              className={filterInputClass + " w-full py-2 text-sm"}
               placeholder="Ex: 200"
               autoFocus
             />
             <div className="flex gap-2 justify-end mt-4">
               <button
                 onClick={() => setGoalModalOpen(false)}
-                className="rounded-lg px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5 transition"
+                className={secondaryButtonClass + " px-3 py-1.5 text-xs"}
               >
                 Cancelar
               </button>
               <button
                 onClick={handleSaveGoal}
                 disabled={upsertGoal.isPending}
-                className="rounded-lg bg-cyan-500/20 border border-cyan-400/40 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/30 transition disabled:opacity-60"
+                className={primaryButtonClass + " px-3 py-1.5 text-xs"}
               >
                 {upsertGoal.isPending ? "Salvando..." : "Salvar"}
               </button>
@@ -474,10 +474,10 @@ const Dashboard = () => {
       {liqModalOpen && (
         <>
           <div
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-fade-in"
+            className={modalBackdropClass}
             onClick={() => setLiqModalOpen(false)}
           />
-          <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:w-full md:max-w-sm z-50 rounded-2xl bg-[#050916] border border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)] p-5 animate-scale-in">
+          <div className={`fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:w-full md:max-w-sm z-50 ${modalPanelClass}`}>
             <div className="mb-1 flex items-start justify-between gap-3">
               <h3 className="text-sm font-semibold text-slate-100">Editar meta de liquidez</h3>
               <ModalCloseButton onClick={() => setLiqModalOpen(false)} />
@@ -490,21 +490,21 @@ const Dashboard = () => {
               min={0}
               value={liqInputValue}
               onChange={(e) => setLiqInputValue(e.target.value)}
-              className="w-full rounded-lg bg-slate-900/80 border border-white/10 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className={filterInputClass + " w-full py-2 text-sm"}
               placeholder="Ex: 150"
               autoFocus
             />
             <div className="flex gap-2 justify-end mt-4">
               <button
                 onClick={() => setLiqModalOpen(false)}
-                className="rounded-lg px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5 transition"
+                className={secondaryButtonClass + " px-3 py-1.5 text-xs"}
               >
                 Cancelar
               </button>
               <button
                 onClick={handleSaveLiquidez}
                 disabled={upsertLiquidez.isPending}
-                className="rounded-lg bg-sky-500/20 border border-sky-400/40 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/30 transition disabled:opacity-60"
+                className={primaryButtonClass + " px-3 py-1.5 text-xs"}
               >
                 {upsertLiquidez.isPending ? "Salvando..." : "Salvar"}
               </button>
