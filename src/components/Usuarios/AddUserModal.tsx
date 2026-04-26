@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { UserRole } from "@/contexts/AuthContext";
 import { glassCardClass, filterInputClass, pillButtonClass } from "@/lib/theme";
+import ModalCloseButton from "@/components/ModalCloseButton";
 
 const ROLES: { value: UserRole; label: string }[] = [
   { value: "admin", label: "Admin" },
@@ -85,13 +86,7 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
         className={glassCardClass + " w-full max-w-md relative"}
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          className="absolute right-3 top-3 text-slate-400 hover:text-slate-100 transition-colors"
-          aria-label="Fechar"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <ModalCloseButton onClick={onClose} label="Fechar" />
 
         <div className="flex items-center gap-3 mb-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10">
