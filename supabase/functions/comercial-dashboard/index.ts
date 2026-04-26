@@ -459,19 +459,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const targetCondominios = Array.isArray(input.targetCondominios)
       ? input.targetCondominios.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 12)
       : [];
-    const instaladasAguardando = await aggregate(apiToken, {
-      ...input,
-      mode: "instaladasAguardando",
-    });
-    const mapa = new Map<string, number>();
-    const origem = Array.isArray((instaladasAguardando as Record<string, unknown>).instaladasAguardandoPorCondominio)
-      ? ((instaladasAguardando as Record<string, unknown>).instaladasAguardandoPorCondominio as QtdAgg[])
-      : [];
-    for (const item of origem) {
-      const chave = normalizarTexto(item.nome);
-      if (!chave) continue;
-      mapa.set(chave, (mapa.get(chave) ?? 0) + Number(item.qtd ?? 0));
-    }
+    const mapa = await carregarEntradasCondominiosPeriodo(apiToken, targetCondominios, startDate, endDate);
     return {
       mode: "comparativoCondominios",
       instaladasAguardandoPorCondominio: targetCondominios.map((nome) => ({
