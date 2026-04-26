@@ -1,3 +1,5 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
 // Edge function: agrega métricas do Dashboard Comercial direto no backend.
 // - Filtra por data NO SERVIDOR IXC (grid_param) para evitar baixar histórico inteiro.
 // - Cache em memória de 2 min por (startDate|endDate|rankingStartDate|rankingEndDate).
@@ -9,6 +11,12 @@ const corsHeaders = {
 
 const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const CACHE_TTL_MS = 2 * 60 * 1000;
+const INSTALADAS_DB_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const supabaseAdmin = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+  : null;
 
 interface CacheEntry {
   expiresAt: number;
@@ -28,6 +36,16 @@ interface AggregateInput {
 interface QtdAgg {
   nome: string;
   qtd: number;
+}
+
+interface InstaladasCachePayload {
+  instaladasAguardandoCount: number;
+  instaladasAguardandoTotalValor: number;
+  instaladasAguardandoTicketMedio: number;
+  instaladasAguardandoPorCondominio: QtdAgg[];
+  instaladasAguardandoPorPlano: QtdAgg[];
+  anoMesReferenciaInstaladas: string;
+  generatedAt: string;
 }
 
 const STATUS_LABELS: Record<string, string> = {
