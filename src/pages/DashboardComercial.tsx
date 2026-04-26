@@ -67,6 +67,7 @@ const DashboardComercial = () => {
 
   const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
   const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
+  const agendamentosDoDiaUi = Number((data as any)?.agendamentosDoDiaCount ?? (data as any)?.agendamentosDiaCount ?? (data as any)?.ordensAgendamentoHojeCount ?? 0);
   const metaMesUi = data?.metaMes ?? 0;
   const percentualMetaUi = metaMesUi > 0
     ? Math.min(100, (instalacoesPeriodoUi / metaMesUi) * 100)
@@ -633,7 +634,7 @@ const DashboardComercial = () => {
                     <div className="grid grid-cols-2 gap-4">
                       <div className="border-r border-white/10 pr-4">
                         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Agendamentos</p>
-                        <p className="text-3xl font-semibold leading-tight">{data?.agendamentosDoDiaCount ?? 0}</p>
+                        <p className="text-3xl font-semibold leading-tight">{agendamentosDoDiaUi}</p>
                       </div>
                       <div className="pl-1 text-right">
                         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Instaladas</p>
