@@ -44,6 +44,39 @@ export type Database = {
         }
         Relationships: []
       }
+      comercial_instaladas_cache: {
+        Row: {
+          cache_key: string
+          created_at: string
+          expires_at: string
+          mes_referencia: string
+          payload: Json
+          refreshed_at: string
+          source_hash: string
+          updated_at: string
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          expires_at: string
+          mes_referencia: string
+          payload?: Json
+          refreshed_at?: string
+          source_hash?: string
+          updated_at?: string
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          expires_at?: string
+          mes_referencia?: string
+          payload?: Json
+          refreshed_at?: string
+          source_hash?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       financeiro_projecoes: {
         Row: {
           created_at: string
