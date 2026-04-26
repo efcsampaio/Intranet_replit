@@ -910,7 +910,10 @@ Deno.serve(async (req) => {
     // Inclui a data de hoje (timezone São Paulo) na chave para que os contadores
     // "do dia" zerem automaticamente na virada do dia, sem servir cache antigo.
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${input.mode ?? "summary"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${hojeSP}`;
+    const targetsCacheKey = input.mode === "comparativoCondominios" && Array.isArray(input.targetCondominios)
+      ? input.targetCondominios.map(normalizarTexto).filter(Boolean).sort().join(",")
+      : "";
+    const cacheKey = `${input.mode ?? "summary"}|${input.startDate}|${input.endDate}|${input.rankingStartDate}|${input.rankingEndDate}|${targetsCacheKey}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
