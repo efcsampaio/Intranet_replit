@@ -1,3 +1,5 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
 // Edge function: agrega métricas do Dashboard Comercial direto no backend.
 // - Filtra por data NO SERVIDOR IXC (grid_param) para evitar baixar histórico inteiro.
 // - Cache em memória de 2 min por (startDate|endDate|rankingStartDate|rankingEndDate).
@@ -9,6 +11,12 @@ const corsHeaders = {
 
 const DEVLEM1_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const CACHE_TTL_MS = 2 * 60 * 1000;
+const INSTALADAS_DB_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const supabaseAdmin = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+  : null;
 
 interface CacheEntry {
   expiresAt: number;
@@ -28,6 +36,16 @@ interface AggregateInput {
 interface QtdAgg {
   nome: string;
   qtd: number;
+}
+
+interface InstaladasCachePayload {
+  instaladasAguardandoCount: number;
+  instaladasAguardandoTotalValor: number;
+  instaladasAguardandoTicketMedio: number;
+  instaladasAguardandoPorCondominio: QtdAgg[];
+  instaladasAguardandoPorPlano: QtdAgg[];
+  anoMesReferenciaInstaladas: string;
+  generatedAt: string;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -150,6 +168,43 @@ const num = (v: unknown): number => {
   const n = parseFloat(s);
   return Number.isFinite(n) ? n : 0;
 };
+
+const addMs = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+async function sha256(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function readInstaladasDbCache(cacheKey: string): Promise<{ payload: InstaladasCachePayload; sourceHash: string } | null> {
+  if (!supabaseAdmin) return null;
+  const { data, error } = await supabaseAdmin
+    .from("comercial_instaladas_cache")
+    .select("payload, source_hash, expires_at")
+    .eq("cache_key", cacheKey)
+    .maybeSingle();
+  if (error || !data) return null;
+  if (new Date(String(data.expires_at)).getTime() <= Date.now()) return null;
+  return { payload: data.payload as InstaladasCachePayload, sourceHash: String(data.source_hash ?? "") };
+}
+
+async function upsertInstaladasDbCache(cacheKey: string, mesReferencia: string, sourceHash: string, payload: InstaladasCachePayload) {
+  if (!supabaseAdmin) return;
+  await supabaseAdmin
+    .from("comercial_instaladas_cache")
+    .upsert({
+      cache_key: cacheKey,
+      mes_referencia: mesReferencia,
+      payload,
+      source_hash: sourceHash,
+      expires_at: addMs(INSTALADAS_DB_CACHE_TTL_MS),
+      refreshed_at: new Date().toISOString(),
+    })
+    .then(({ error }) => {
+      if (error) console.error("[comercial-dashboard] cache persistente instaladas:", error.message);
+    });
+}
 
 // Pagina contratos com filtro de data NO SERVIDOR IXC
 async function fetchContratosComFiltro(
@@ -672,6 +727,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const totalVendasMesAtual = mapaMes.size;
 
   const anoMesAtual = hojeStr.substring(0, 7);
+  const instaladasCacheKey = `instaladas-aguardando|${anoMesAtual}`;
   const instaladasMes = contratos.filter((c) => {
     const d = String(c.data_ativacao ?? "").substring(0, 10);
     return d && d !== "0000-00-00" && d.substring(0, 7) === anoMesAtual;
@@ -706,13 +762,30 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
 
   const instaladasAguardandoBase = [...instaladasMes, ...preMesDedup];
+  const instaladasSourceHash = await sha256(JSON.stringify(
+    instaladasAguardandoBase
+      .map((item) => ({
+        id: getChaveContrato(item),
+        status: item.status,
+        cliente: item.id_cliente,
+        plano: item.id_vd_contrato,
+        ativacao: getDataAtivacaoContrato(item),
+        base: getDataBaseContrato(item),
+        valor: item.valor_contrato ?? item.valor_plano,
+      }))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+  ));
+  const cachedInstaladas = await readInstaladasDbCache(instaladasCacheKey);
+  let instaladasAguardandoPorCondominio = cachedInstaladas?.payload.instaladasAguardandoPorCondominio ?? [];
+  let instaladasAguardandoPorPlano = cachedInstaladas?.payload.instaladasAguardandoPorPlano ?? [];
+  let instaladasAguardandoTotalValor = cachedInstaladas?.payload.instaladasAguardandoTotalValor ?? 0;
+  let instaladasAguardandoTicketMedio = cachedInstaladas?.payload.instaladasAguardandoTicketMedio ?? 0;
+
+  if (!cachedInstaladas || cachedInstaladas.sourceHash !== instaladasSourceHash) {
   const idsClientesInstaladas = new Set(
     instaladasAguardandoBase.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean),
   );
-  const deveCarregarMapasInstaladas = isInstaladasAguardandoMode || isFullMode;
-  const { clienteCondominioMap, planoInfoMap } = deveCarregarMapasInstaladas
-    ? await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas)
-    : { clienteCondominioMap: new Map<string, string>(), planoInfoMap: new Map<string, { nome: string; valor: number }>() };
+  const { clienteCondominioMap, planoInfoMap } = await carregarClientesCondominiosEPlanos(apiToken, idsClientesInstaladas);
   const agruparTop = (items: Array<Record<string, unknown>>, getNome: (item: Record<string, unknown>) => string): QtdAgg[] => {
     const m = new Map<string, number>();
     for (const item of items) {
@@ -721,19 +794,15 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
     return Array.from(m.entries()).map(([nome, qtd]) => ({ nome, qtd })).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, "pt-BR"));
   };
-  const instaladasAguardandoPorCondominio = deveCarregarMapasInstaladas
-    ? agruparTop(instaladasAguardandoBase, (item) => {
+  instaladasAguardandoPorCondominio = agruparTop(instaladasAguardandoBase, (item) => {
         const idCliente = String(item.id_cliente ?? "").trim();
         return clienteCondominioMap.get(idCliente) ?? "Não informado";
-      })
-    : [];
-  const instaladasAguardandoPorPlano = deveCarregarMapasInstaladas
-    ? agruparTop(instaladasAguardandoBase, (item) => {
+      });
+  instaladasAguardandoPorPlano = agruparTop(instaladasAguardandoBase, (item) => {
         const idPlano = String(item.id_vd_contrato ?? "").trim();
         return (idPlano && planoInfoMap.get(idPlano)?.nome) || String(item.contrato ?? "Sem plano");
-      })
-    : [];
-  let instaladasAguardandoTotalValor = 0;
+      });
+  instaladasAguardandoTotalValor = 0;
   let instaladasAguardandoItensComValor = 0;
   for (const item of instaladasAguardandoBase) {
     const idPlano = String(item.id_vd_contrato ?? "").trim();
@@ -743,7 +812,17 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       instaladasAguardandoItensComValor += 1;
     }
   }
-  const instaladasAguardandoTicketMedio = instaladasAguardandoItensComValor > 0 ? instaladasAguardandoTotalValor / instaladasAguardandoItensComValor : 0;
+  instaladasAguardandoTicketMedio = instaladasAguardandoItensComValor > 0 ? instaladasAguardandoTotalValor / instaladasAguardandoItensComValor : 0;
+  await upsertInstaladasDbCache(instaladasCacheKey, anoMesAtual, instaladasSourceHash, {
+    instaladasAguardandoCount,
+    instaladasAguardandoTotalValor,
+    instaladasAguardandoTicketMedio,
+    instaladasAguardandoPorCondominio,
+    instaladasAguardandoPorPlano,
+    anoMesReferenciaInstaladas: anoMesAtual,
+    generatedAt: new Date().toISOString(),
+  });
+  }
 
   if (input.mode === "instaladasAguardando") {
     return {
