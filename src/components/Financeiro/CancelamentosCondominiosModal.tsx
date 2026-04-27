@@ -1,9 +1,10 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { CancelamentoCondominioAgg } from "@/hooks/useCancelamentosMes";
+import type { CancelamentoClienteDetalhe, CancelamentoCondominioAgg } from "@/hooks/useCancelamentosMes";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Users } from "lucide-react";
 
 interface Props {
   open: boolean;
@@ -13,6 +14,7 @@ interface Props {
   totalValor: number;
   ticketMedio: number;
   porCondominio: CancelamentoCondominioAgg[];
+  cancelados?: CancelamentoClienteDetalhe[];
   comparativoEntradasPorCondominio?: Array<{ nome: string; qtd: number }>;
   loading?: boolean;
   loadingComparativo?: boolean;
@@ -69,12 +71,15 @@ const CancelamentosCondominiosModal = ({
   totalValor,
   ticketMedio,
   porCondominio,
+  cancelados = [],
   comparativoEntradasPorCondominio = [],
   loading,
   loadingComparativo,
 }: Props) => {
   const isMobile = useIsMobile();
   const [showComparativo, setShowComparativo] = useState(false);
+  const [clientesOpen, setClientesOpen] = useState(false);
+  const [clientesPage, setClientesPage] = useState(1);
   const entradasMap = useMemo(() => {
     const map = new Map<string, number>();
     comparativoEntradasPorCondominio.forEach((item) => {
@@ -94,6 +99,10 @@ const CancelamentosCondominiosModal = ({
   const chartHeight = Math.max(isMobile ? 360 : 320, data.length * (isMobile ? 38 : 34));
   const yAxisWidth = isMobile ? 28 : 170;
   const yAxisMaxChars = isMobile ? 14 : 26;
+  const clientesPageSize = 8;
+  const clientesTotalPages = Math.max(1, Math.ceil(cancelados.length / clientesPageSize));
+  const clientesPaginaAtual = Math.min(clientesPage, clientesTotalPages);
+  const clientesPaginados = cancelados.slice((clientesPaginaAtual - 1) * clientesPageSize, clientesPaginaAtual * clientesPageSize);
 
   const content = (
     <div className={inline ? "mt-5 border-t border-white/10 pt-4 animate-fade-in" : "space-y-4"}>
@@ -107,7 +116,20 @@ const CancelamentosCondominiosModal = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
               <span className="text-[10px] uppercase tracking-wide text-slate-400">Cancelamentos</span>
-              <p className="mt-1 text-2xl font-bold text-orange-400">{loading ? "…" : count.toLocaleString("pt-BR")}</p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-2xl font-bold text-orange-400">{loading ? "…" : count.toLocaleString("pt-BR")}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setClientesOpen(true)}
+                  disabled={loading || cancelados.length === 0}
+                  className="h-8 border-orange-500/30 bg-orange-500/10 px-2.5 text-xs text-orange-200 hover:bg-orange-500/20"
+                >
+                  <Users className="mr-1.5 h-3.5 w-3.5" />
+                  Relação
+                </Button>
+              </div>
             </div>
             <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
               <span className="text-[10px] uppercase tracking-wide text-slate-400">Valor total</span>
@@ -208,6 +230,53 @@ const CancelamentosCondominiosModal = ({
             )}
           </div>
         </div>
+        <Dialog open={clientesOpen} onOpenChange={setClientesOpen}>
+          <DialogContent className="w-[calc(100vw-1rem)] max-w-5xl border-white/10 bg-[#020617] p-4 text-slate-100 sm:p-6">
+            <DialogHeader>
+              <DialogTitle>Usuários cancelados</DialogTitle>
+            </DialogHeader>
+            <div className="overflow-hidden rounded-lg border border-white/10">
+              <div className="hidden grid-cols-[1.2fr_1fr_1fr_140px] gap-3 border-b border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400 md:grid">
+                <span>Nome</span>
+                <span>Plano</span>
+                <span>Condomínio</span>
+                <span className="text-right">Mensalidade</span>
+              </div>
+              <div className="max-h-[56vh] overflow-y-auto">
+                {clientesPaginados.map((cliente) => (
+                  <div key={cliente.id} className="grid gap-2 border-b border-white/5 px-3 py-3 text-sm last:border-0 md:grid-cols-[1.2fr_1fr_1fr_140px] md:gap-3">
+                    <div className="min-w-0 font-semibold text-slate-100 md:font-medium">
+                      <span className="md:hidden text-[10px] uppercase tracking-wide text-slate-500">Nome · </span>
+                      <span className="break-words">{cliente.nome}</span>
+                    </div>
+                    <div className="min-w-0 text-slate-300">
+                      <span className="md:hidden text-[10px] uppercase tracking-wide text-slate-500">Plano · </span>
+                      <span className="break-words">{cliente.plano}</span>
+                    </div>
+                    <div className="min-w-0 text-slate-300">
+                      <span className="md:hidden text-[10px] uppercase tracking-wide text-slate-500">Condomínio · </span>
+                      <span className="break-words">{cliente.condominio}</span>
+                    </div>
+                    <div className="font-bold text-cyan-300 md:text-right">{fmt(Number(cliente.mensalidade ?? 0))}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-xs text-slate-400">
+                Página {clientesPaginaAtual} de {clientesTotalPages} · {cancelados.length.toLocaleString("pt-BR")} usuários
+              </span>
+              <div className="flex items-center gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => setClientesPage((p) => Math.max(1, p - 1))} disabled={clientesPaginaAtual <= 1} className="border-white/10 bg-white/[0.03]">
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setClientesPage((p) => Math.min(clientesTotalPages, p + 1))} disabled={clientesPaginaAtual >= clientesTotalPages} className="border-white/10 bg-white/[0.03]">
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
     </div>
   );
 
