@@ -114,6 +114,26 @@ const deveIgnorarCancelamento = (nome: string, condominio: string, valor: number
   return texto.includes("rede brasil") && valor >= 7000;
 };
 
+async function carregarNomeClientePorId(apiToken: string, idCliente: string): Promise<string> {
+  if (!idCliente) return "";
+  try {
+    const data = await ixcListar(apiToken, "/cliente", {
+      qtype: "id",
+      query: idCliente,
+      session: "1",
+      sortname: "id",
+      sortorder: "asc",
+      rp: "1",
+      page: "1",
+      grid_param: "[]",
+    });
+    const cliente = data.registros?.find((item) => String(item.id ?? "").trim() === idCliente) ?? data.registros?.[0];
+    return cliente ? primeiroTexto(cliente, ["razao", "razao_social", "nome", "fantasia", "cliente"]) : "";
+  } catch {
+    return "";
+  }
+}
+
 async function carregarCondominiosMap(apiToken: string): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   try {
@@ -217,7 +237,7 @@ async function contarCancelamentos(
         num((r as any).valor_contrato);
 
       const idCliente = String((r as any).id_cliente ?? (r as any).cliente_id ?? "").trim();
-      const nomeCliente = primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado");
+      const nomeClienteContrato = primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]);
       const idCondominio = String(
         (r as any).id_condominio ?? (r as any).condominio_id ?? (r as any).id_cliente_condominio ?? "",
       ).trim();
@@ -225,6 +245,8 @@ async function contarCancelamentos(
         (idCondominio && condominiosMap.get(idCondominio)) ||
         primeiroTexto(r, ["condominio", "nome_condominio", "cliente_condominio", "condominio_nome"]) ||
         "Não informado";
+      const nomeClienteLookup = valor >= 7000 && idCliente ? await carregarNomeClientePorId(apiToken, idCliente) : "";
+      const nomeCliente = nomeClienteContrato || nomeClienteLookup || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado");
       if (deveIgnorarCancelamento(nomeCliente, nomeCondominio, valor)) {
         count -= 1;
         continue;
@@ -291,7 +313,7 @@ Deno.serve(async (req) => {
     }
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${startDate}|${endDate}|${hojeSP}|v2`;
+    const cacheKey = `${startDate}|${endDate}|${hojeSP}|v3`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
