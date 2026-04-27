@@ -102,6 +102,16 @@ const primeiroTexto = (obj: Record<string, unknown>, campos: string[]) => {
   return "";
 };
 
+const textoNormalizado = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+const deveIgnorarCancelamento = (nome: string, valor: number) =>
+  textoNormalizado(nome).includes("rede brasil") && valor >= 7000;
+
 async function carregarCondominiosMap(apiToken: string): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   try {
@@ -203,9 +213,15 @@ async function contarCancelamentos(
         num((r as any).valor_servico) ||
         num((r as any).mensalidade) ||
         num((r as any).valor_contrato);
-      totalValor += valor;
 
       const idCliente = String((r as any).id_cliente ?? (r as any).cliente_id ?? "").trim();
+      const nomeCliente = primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado");
+      if (deveIgnorarCancelamento(nomeCliente, valor)) {
+        count -= 1;
+        continue;
+      }
+
+      totalValor += valor;
       const idCondominio = String(
         (r as any).id_condominio ?? (r as any).condominio_id ?? (r as any).id_cliente_condominio ?? "",
       ).trim();
@@ -221,7 +237,7 @@ async function contarCancelamentos(
       cancelados.push({
         id: String((r as any).id ?? idCliente ?? count).trim() || String(count),
         idCliente,
-        nome: primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado"),
+        nome: nomeCliente,
         plano: planoInfo?.nome || primeiroTexto(r, ["contrato", "plano", "nome_plano", "descricao_plano"]) || "Plano não informado",
         condominio: nomeCondominio,
         mensalidade: valor,
