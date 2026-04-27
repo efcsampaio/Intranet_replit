@@ -14,6 +14,7 @@ export interface CancelamentoCondominioAgg {
 
 export interface CancelamentoClienteDetalhe {
   id: string;
+  idCliente?: string;
   nome: string;
   plano: string;
   condominio: string;
