@@ -192,9 +192,10 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
   });
 
   const atendimentosQuery = useQuery({
-    queryKey: ["ixc_atendimentos_su_ticket", startDate, endDate],
+    queryKey: ["ixc_atendimentos_su_ticket", startDate, endDate, rankingStartDate, rankingEndDate],
     queryFn: async () => {
       try {
+        const menorDataNecessaria = rankingStartDate < startDate ? rankingStartDate : startDate;
         let pagina = 1;
         const rp = 10000;
         let totalApi = Number.POSITIVE_INFINITY;
@@ -239,7 +240,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
           if (registros.length === 0) break;
 
-          // Como vem ordenado por id desc (≈ data desc), guardamos só o que está dentro do período.
+          // Como vem ordenado por id desc (≈ data desc), guardamos só o necessário
+          // para atender os cards e o filtro independente dos rankings.
           const datasPagina = registros
             .map((item) => String((item as Record<string, unknown>).criado_em ?? (item as Record<string, unknown>).data_abertura ?? (item as Record<string, unknown>).data_criacao ?? (item as Record<string, unknown>).data_cadastro ?? "").substring(0, 10))
             .filter((d) => d && d !== "0000-00-00")
@@ -247,12 +249,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
           const dentroDoPeriodo = registros.filter((item) => {
             const d = String((item as Record<string, unknown>).criado_em ?? (item as Record<string, unknown>).data_abertura ?? (item as Record<string, unknown>).data_criacao ?? (item as Record<string, unknown>).data_cadastro ?? "").substring(0, 10);
-            return d && d !== "0000-00-00" && d >= startDate;
+            return d && d !== "0000-00-00" && d >= menorDataNecessaria;
           });
           todosList.push(...dentroDoPeriodo);
 
           const maiorDataPagina = datasPagina[datasPagina.length - 1];
-          if (maiorDataPagina && maiorDataPagina < startDate) {
+          if (maiorDataPagina && maiorDataPagina < menorDataNecessaria) {
             break;
           }
 
