@@ -109,8 +109,10 @@ const textoNormalizado = (value: string) =>
     .trim()
     .toLowerCase();
 
-const deveIgnorarCancelamento = (nome: string, valor: number) =>
-  textoNormalizado(nome).includes("rede brasil") && valor >= 7000;
+const deveIgnorarCancelamento = (nome: string, condominio: string, valor: number) => {
+  const texto = `${textoNormalizado(nome)} ${textoNormalizado(condominio)}`;
+  return texto.includes("rede brasil") && valor >= 7000;
+};
 
 async function carregarCondominiosMap(apiToken: string): Promise<Map<string, string>> {
   const map = new Map<string, string>();
@@ -216,12 +218,6 @@ async function contarCancelamentos(
 
       const idCliente = String((r as any).id_cliente ?? (r as any).cliente_id ?? "").trim();
       const nomeCliente = primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado");
-      if (deveIgnorarCancelamento(nomeCliente, valor)) {
-        count -= 1;
-        continue;
-      }
-
-      totalValor += valor;
       const idCondominio = String(
         (r as any).id_condominio ?? (r as any).condominio_id ?? (r as any).id_cliente_condominio ?? "",
       ).trim();
@@ -229,6 +225,12 @@ async function contarCancelamentos(
         (idCondominio && condominiosMap.get(idCondominio)) ||
         primeiroTexto(r, ["condominio", "nome_condominio", "cliente_condominio", "condominio_nome"]) ||
         "Não informado";
+      if (deveIgnorarCancelamento(nomeCliente, nomeCondominio, valor)) {
+        count -= 1;
+        continue;
+      }
+
+      totalValor += valor;
       const agg = porCondominio.get(nomeCondominio) ?? { contratos: 0, totalValor: 0 };
       agg.contratos += 1;
       agg.totalValor += valor;
@@ -289,7 +291,7 @@ Deno.serve(async (req) => {
     }
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `${startDate}|${endDate}|${hojeSP}|v2`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
