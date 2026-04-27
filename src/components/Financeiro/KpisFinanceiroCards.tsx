@@ -53,7 +53,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const role = user?.role ?? null;
   const currentUserId = user?.ixcFuncionarioId ?? null;
   const cancelamentosData: CancelamentosMesData = !cancelamentosAtual || typeof cancelamentosAtual === "number"
-    ? { count: typeof cancelamentosAtual === "number" ? cancelamentosAtual : 0, totalValor: 0, ticketMedio: 0, porCondominio: [] }
+    ? { count: typeof cancelamentosAtual === "number" ? cancelamentosAtual : 0, totalValor: 0, ticketMedio: 0, porCondominio: [], cancelados: [] }
     : cancelamentosAtual;
   const cancelamentosCount = Number(cancelamentosData.count ?? 0);
 
@@ -405,6 +405,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             totalValor={cancelamentosData.totalValor}
             ticketMedio={cancelamentosData.ticketMedio}
             porCondominio={cancelamentosData.porCondominio}
+            cancelados={cancelamentosData.cancelados}
             comparativoEntradasPorCondominio={comparativoEntradas}
             loading={loadingCancelamentos}
             loadingComparativo={comercialDashboard.loading}
