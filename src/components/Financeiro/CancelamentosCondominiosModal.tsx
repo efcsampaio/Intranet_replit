@@ -31,6 +31,36 @@ const isCondominioValido = (value: string) => {
   return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
 };
 
+const CancelamentosTooltip = ({ active, payload }: any) => {
+  if (!active || !payload?.length) return null;
+
+  const item = payload[0]?.payload;
+  if (!item) return null;
+
+  return (
+    <div className="min-w-52 rounded-lg border border-white/10 bg-slate-950/95 p-3 text-sm text-slate-200 shadow-2xl backdrop-blur">
+      <p className="mb-2 max-w-64 truncate font-semibold text-white">{item.condominio}</p>
+      <div className="space-y-1.5">
+        {payload.map((entry: any) => (
+          <div key={entry.name} className="flex items-center justify-between gap-4">
+            <span className="text-slate-400">{entry.name}</span>
+            <span className="font-bold text-slate-100">
+              {entry.name === "Saldo da base" && entry.value > 0 ? "+" : ""}
+              {Number(entry.value ?? 0).toLocaleString("pt-BR")} contratos
+            </span>
+          </div>
+        ))}
+        <div className="mt-2 border-t border-white/10 pt-2">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-cyan-200">Ticket médio cancelado</span>
+            <span className="font-bold text-cyan-300">{fmt(Number(item.ticketMedio ?? 0))}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const CancelamentosCondominiosModal = ({
   open,
   onOpenChange,
@@ -130,19 +160,7 @@ const CancelamentosCondominiosModal = ({
                       tickLine={false}
                       tickFormatter={(value) => (isMobile ? String(value) : truncate(String(value), yAxisMaxChars))}
                     />
-                    <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                      contentStyle={{ background: "#0b1220", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#e2e8f0" }}
-                      formatter={(value: number, name: string, item: any) => {
-                        if (name === "Cancelamentos") {
-                          return [`${value.toLocaleString("pt-BR")} contratos`, name];
-                        }
-                        if (name === "Entradas" || name === "Saldo da base") {
-                          return [`${value > 0 && name === "Saldo da base" ? "+" : ""}${value.toLocaleString("pt-BR")} contratos`, name];
-                        }
-                        return [fmt(item?.payload?.totalValor ?? 0), "Valor total"];
-                      }}
-                    />
+                    <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<CancelamentosTooltip />} />
                     <Bar dataKey="contratos" name="Cancelamentos" fill="#fb923c" radius={[0, 6, 6, 0]}>
                       <LabelList
                         dataKey="contratos"
