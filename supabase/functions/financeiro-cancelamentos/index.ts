@@ -313,7 +313,7 @@ Deno.serve(async (req) => {
     }
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `${startDate}|${endDate}|${hojeSP}|v2`;
+    const cacheKey = `${startDate}|${endDate}|${hojeSP}|v3`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
