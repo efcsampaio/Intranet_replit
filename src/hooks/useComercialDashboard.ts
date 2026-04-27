@@ -828,6 +828,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         vendedorMap.get(id) ??
         `#${id}`
       );
+    const PAP_NOMES = ["ordilei", "douglas", "shirle", "shirley", "jenifer", "jeniffer", "jennifer", "kelly", "jean", "mauricio"];
+    const isPapName = (nome: string) => {
+      const n = normalizeNome(nome);
+      if (!n) return false;
+      return PAP_NOMES.some((pn) => n.includes(pn));
+    };
     const getNomeBackoffice = (id: string) =>
       String(vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`);
     const getNomeBackofficeAtendimento = (a: IxcAtendimento) => {
@@ -900,15 +906,18 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     })();
 
-    // PAP: vendedor de rua. id_vendedor com fallback p/ id_vendedor_ativ.
+    // PAP: vendedor de rua = campo "Vendedor ativação" (id_vendedor_ativ).
+    // Ignora vendedor padrão (id 1) e nomes fora da equipe PAP.
     // Nem toda venda é feita por PAP (balcão etc.), então a soma pode ser
     // menor que o total de vendas — isso é esperado.
     const rankingVendedoresPap = (() => {
       const contagem = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
-        const idRaw = c.id_vendedor || c.id_vendedor_ativ;
+        const idRaw = c.id_vendedor_ativ;
         const id = idRaw ? String(idRaw) : "";
-        if (!id || id === "0") continue;
+        if (!id || id === "0" || id === "1") continue;
+        const nome = getNomePap(id);
+        if (!isPapName(nome)) continue;
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
