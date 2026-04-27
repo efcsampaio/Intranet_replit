@@ -27,11 +27,20 @@ interface CancelamentoCondominioAgg {
   totalValor: number;
 }
 
+interface CancelamentoClienteDetalhe {
+  id: string;
+  nome: string;
+  plano: string;
+  condominio: string;
+  mensalidade: number;
+}
+
 interface CancelamentosPayload {
   count: number;
   totalValor: number;
   ticketMedio: number;
   porCondominio: CancelamentoCondominioAgg[];
+  cancelados: CancelamentoClienteDetalhe[];
 }
 
 interface IxcResp {
@@ -116,8 +125,8 @@ async function carregarCondominiosMap(apiToken: string): Promise<Map<string, str
   return map;
 }
 
-async function carregarPlanosValorMap(apiToken: string): Promise<Map<string, number>> {
-  const map = new Map<string, number>();
+async function carregarPlanosInfoMap(apiToken: string): Promise<Map<string, { nome: string; valor: number }>> {
+  const map = new Map<string, { nome: string; valor: number }>();
   try {
     const data = await ixcListar(apiToken, "/vd_contratos", {
       qtype: "id",
@@ -131,8 +140,9 @@ async function carregarPlanosValorMap(apiToken: string): Promise<Map<string, num
     });
     for (const p of data.registros ?? []) {
       const id = String(p.id ?? "").trim();
+      const nome = primeiroTexto(p, ["nome", "contrato", "descricao", "plano"]);
       const valor = num(p.valor_contrato) || num(p.valor) || num(p.valor_plano);
-      if (id && valor > 0) map.set(id, valor);
+      if (id) map.set(id, { nome: nome || `Plano #${id}`, valor });
     }
   } catch (error) {
     console.warn("[financeiro-cancelamentos] não foi possível carregar planos de venda", error);
@@ -146,7 +156,7 @@ async function contarCancelamentos(
   endDate: string,
 ): Promise<CancelamentosPayload> {
   const condominiosMap = await carregarCondominiosMap(apiToken);
-  const planosValorMap = await carregarPlanosValorMap(apiToken);
+  const planosInfoMap = await carregarPlanosInfoMap(apiToken);
   const grid = JSON.stringify([
     { TB: "cliente_contrato.data_cancelamento", OP: ">=", P: startDate },
     { TB: "cliente_contrato.data_cancelamento", OP: "<=", P: endDate },
@@ -159,6 +169,7 @@ async function contarCancelamentos(
   let count = 0;
   let totalValor = 0;
   const porCondominio = new Map<string, { contratos: number; totalValor: number }>();
+  const cancelados: CancelamentoClienteDetalhe[] = [];
 
   while (acumulados < total && pagina <= 10) {
     const data = await ixcListar(apiToken, "/cliente_contrato", {
@@ -182,8 +193,9 @@ async function contarCancelamentos(
     for (const r of registros) {
       count += 1;
       const idVdContrato = String((r as any).id_vd_contrato ?? "").trim();
+      const planoInfo = idVdContrato && idVdContrato !== "0" ? planosInfoMap.get(idVdContrato) : undefined;
       const valor =
-        (idVdContrato && idVdContrato !== "0" ? (planosValorMap.get(idVdContrato) ?? 0) : 0) ||
+        (planoInfo?.valor ?? 0) ||
         num((r as any).valor) ||
         num((r as any).valor_mensal) ||
         num((r as any).valor_plano) ||
@@ -203,6 +215,15 @@ async function contarCancelamentos(
       agg.contratos += 1;
       agg.totalValor += valor;
       porCondominio.set(nomeCondominio, agg);
+
+      const idCliente = String((r as any).id_cliente ?? (r as any).cliente_id ?? "").trim();
+      cancelados.push({
+        id: String((r as any).id ?? idCliente ?? count).trim() || String(count),
+        nome: primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado"),
+        plano: planoInfo?.nome || primeiroTexto(r, ["contrato", "plano", "nome_plano", "descricao_plano"]) || "Plano não informado",
+        condominio: nomeCondominio,
+        mensalidade: valor,
+      });
     }
     acumulados += registros.length;
     if (registros.length < rp) break;
@@ -216,6 +237,7 @@ async function contarCancelamentos(
     porCondominio: Array.from(porCondominio.entries())
       .map(([condominio, v]) => ({ condominio, contratos: v.contratos, totalValor: v.totalValor }))
       .sort((a, b) => b.contratos - a.contratos || b.totalValor - a.totalValor),
+    cancelados: cancelados.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
   };
 }
 
