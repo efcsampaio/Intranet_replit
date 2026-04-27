@@ -117,23 +117,23 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const pctGastos = projecaoGastos > 0 ? Math.min(100, (gastosAtuais / projecaoGastos) * 100) : 0;
   const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-  const gastosBarColor = pctGastos >= 90 ? "bg-rose-400" : pctGastos >= 75 ? "bg-amber-400" : "bg-emerald-400";
-  const gastosTextColor = pctGastos >= 90 ? "text-rose-400" : pctGastos >= 75 ? "text-amber-400" : "text-emerald-400";
+  const gastosBarColor = pctGastos >= 90 ? "bg-rose-400" : pctGastos >= 80 ? "bg-amber-400" : "bg-emerald-400";
+  const gastosTextColor = pctGastos >= 90 ? "text-rose-400" : pctGastos >= 80 ? "text-amber-400" : "text-emerald-400";
   const gastosGlow =
     pctGastos >= 90
       ? "drop-shadow-[0_0_12px_rgba(251,113,133,0.35)]"
-      : pctGastos >= 75
+      : pctGastos >= 80
       ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
   const projecaoCanc = Number((projecaoRow as any)?.projecao_cancelamentos ?? 500);
   const pctCanc = projecaoCanc > 0 ? Math.min(100, (cancelamentosCount / projecaoCanc) * 100) : 0;
-  const cancBar = pctCanc >= 90 ? "bg-rose-400" : pctCanc >= 75 ? "bg-amber-400" : "bg-emerald-400";
-  const cancText = pctCanc >= 90 ? "text-rose-400" : pctCanc >= 75 ? "text-amber-400" : "text-emerald-400";
+  const cancBar = pctCanc >= 90 ? "bg-rose-400" : pctCanc >= 80 ? "bg-amber-400" : "bg-emerald-400";
+  const cancText = pctCanc >= 90 ? "text-rose-400" : pctCanc >= 80 ? "text-amber-400" : "text-emerald-400";
   const cancGlow =
     pctCanc >= 90
       ? "drop-shadow-[0_0_12px_rgba(251,113,133,0.35)]"
-      : pctCanc >= 75
+      : pctCanc >= 80
       ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
@@ -145,8 +145,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const [cancelamentosOpen, setCancelamentosOpen] = useState(false);
   const [valGastos, setValGastos] = useState("");
   const [valCancelamentos, setValCancelamentos] = useState("");
-  const gastosAlert = pctGastos >= 90;
-  const cancAlert = pctCanc >= 90;
+  const gastosAlertClass = pctGastos >= 90 ? "k2-alert-red" : pctGastos >= 80 ? "k2-alert-yellow" : "";
+  const cancAlertClass = pctCanc >= 90 ? "k2-alert-red" : pctCanc >= 80 ? "k2-alert-yellow" : "";
 
   useEffect(() => {
     if (modalOpen) {
@@ -329,7 +329,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           />
         </div>
 
-        <div className={`${glassCardClass} text-left animate-fade-in ${gastosAlert ? "k2-alert-red" : ""}`}>
+        <div className={`${glassCardClass} text-left animate-fade-in ${gastosAlertClass}`}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de gastos</span>
@@ -361,7 +361,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
         </div>
 
-        <div className={`${glassCardClass} group text-left animate-fade-in transition-colors ${cancelamentosDetalhesOpen ? "lg:col-span-3" : ""} ${cancAlert ? "k2-alert-red" : ""}`}>
+        <div className={`${glassCardClass} group text-left animate-fade-in transition-colors ${cancelamentosDetalhesOpen ? "lg:col-span-3" : ""} ${cancAlertClass}`}>
           <button type="button" onClick={() => setCancelamentosDetalhesOpen((v) => !v)} className="w-full text-left cursor-pointer" aria-expanded={cancelamentosDetalhesOpen}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
