@@ -876,13 +876,19 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const vendasRankingPeriodo = Array.from(rankingMap.values());
 
-    // Backoffice: o ranking precisa acompanhar exatamente o card "Vendas no
-    // período". Por isso ele usa a mesma base de atendimentos de instalação do
-    // card, agrupando pelo usuário que finalizou o atendimento. IDs fora do
-    // time de backoffice são consolidados em "Sem responsável definido".
+    // Backoffice: segue o período independente do ranking, não o período dos cards.
+    const vendasBackofficeRankingPeriodo = atendimentos.filter((a) => {
+      if (!matchInstalacao(a)) return false;
+      if (!isStatusValido(a)) return false;
+      const dataAb = getDataAbertura(a);
+      return Boolean(dataAb && dataAb >= rankingStartDate && dataAb <= rankingEndDate);
+    });
+
+    // Agrupa pelo usuário que finalizou o atendimento. IDs fora do time de
+    // backoffice são consolidados em "Sem responsável definido".
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
-      for (const a of vendasPeriodoNovoLista) {
+      for (const a of vendasBackofficeRankingPeriodo) {
         const idRaw = getAtendimentoBackofficeId(a);
         const nome = getNomeBackofficeAtendimento(a);
         const id = nome && isBackofficeName(nome)
