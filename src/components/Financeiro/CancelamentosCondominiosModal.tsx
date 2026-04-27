@@ -184,6 +184,25 @@ const CancelamentosCondominiosModal = ({
                 </Button>
               </div>
             </div>
+            <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-slate-300">
+              <span className="font-semibold text-slate-200">Legenda:</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-orange-400" /> Cancelamentos
+              </span>
+              {showComparativo && (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-cyan-400" /> Entradas
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" /> Saldo positivo
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-rose-400" /> Saldo negativo
+                  </span>
+                </>
+              )}
+            </div>
             <div className="w-full overflow-hidden" style={{ height: chartHeight }}>
               {loading ? (
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">Carregando…</div>
