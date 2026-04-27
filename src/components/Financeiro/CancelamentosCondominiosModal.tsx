@@ -5,6 +5,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import devlem1 from "@/services/devlem1";
 
 interface Props {
   open: boolean;
@@ -31,6 +33,13 @@ const normalizeName = (value: string) =>
 const isCondominioValido = (value: string) => {
   const normalized = normalizeName(value);
   return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
+};
+const isClienteFallback = (value: string) => /^cliente #\d+$/i.test(value.trim());
+
+const fetchClienteNome = async (idCliente: string) => {
+  const data = await devlem1.clientes({ qtype: "id", query: idCliente, rp: 1, sortname: "id", sortorder: "asc" });
+  const cliente = data.registros?.find((item) => String(item.id ?? "").trim() === idCliente) ?? data.registros?.[0];
+  return String(cliente?.razao ?? cliente?.razao_social ?? cliente?.nome ?? cliente?.fantasia ?? cliente?.cliente ?? "").trim();
 };
 
 const CancelamentosTooltip = ({ active, payload }: any) => {
@@ -103,6 +112,19 @@ const CancelamentosCondominiosModal = ({
   const clientesTotalPages = Math.max(1, Math.ceil(cancelados.length / clientesPageSize));
   const clientesPaginaAtual = Math.min(clientesPage, clientesTotalPages);
   const clientesPaginados = cancelados.slice((clientesPaginaAtual - 1) * clientesPageSize, clientesPaginaAtual * clientesPageSize);
+  const idsClientesPagina = clientesPaginados
+    .filter((cliente) => cliente.idCliente && isClienteFallback(cliente.nome))
+    .map((cliente) => String(cliente.idCliente));
+  const { data: nomesClientes = {}, isFetching: loadingNomesClientes } = useQuery({
+    queryKey: ["cancelamentos-clientes-nomes", idsClientesPagina],
+    enabled: clientesOpen && idsClientesPagina.length > 0,
+    queryFn: async () => {
+      const entries = await Promise.all(idsClientesPagina.map(async (id) => [id, await fetchClienteNome(id)] as const));
+      return Object.fromEntries(entries.filter(([, nome]) => Boolean(nome)));
+    },
+    staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
 
   const content = (
     <div className={inline ? "mt-5 border-t border-white/10 pt-4 animate-fade-in" : "space-y-4"}>
@@ -247,7 +269,7 @@ const CancelamentosCondominiosModal = ({
                   <div key={cliente.id} className="grid gap-2 border-b border-white/5 px-3 py-3 text-sm last:border-0 md:grid-cols-[1.2fr_1fr_1fr_140px] md:gap-3">
                     <div className="min-w-0 font-semibold text-slate-100 md:font-medium">
                       <span className="md:hidden text-[10px] uppercase tracking-wide text-slate-500">Nome · </span>
-                      <span className="break-words">{cliente.nome}</span>
+                      <span className="break-words">{nomesClientes[String(cliente.idCliente)] || (loadingNomesClientes && isClienteFallback(cliente.nome) ? "Carregando nome…" : cliente.nome)}</span>
                     </div>
                     <div className="min-w-0 text-slate-300">
                       <span className="md:hidden text-[10px] uppercase tracking-wide text-slate-500">Plano · </span>
