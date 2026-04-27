@@ -12,11 +12,20 @@ export interface CancelamentoCondominioAgg {
   totalValor: number;
 }
 
+export interface CancelamentoClienteDetalhe {
+  id: string;
+  nome: string;
+  plano: string;
+  condominio: string;
+  mensalidade: number;
+}
+
 export interface CancelamentosMesData {
   count: number;
   totalValor: number;
   ticketMedio: number;
   porCondominio: CancelamentoCondominioAgg[];
+  cancelados: CancelamentoClienteDetalhe[];
 }
 
 export function useCancelamentosMes({ startDate, endDate }: Params) {
@@ -32,6 +41,7 @@ export function useCancelamentosMes({ startDate, endDate }: Params) {
         totalValor: Number(data?.totalValor ?? 0),
         ticketMedio: Number(data?.ticketMedio ?? 0),
         porCondominio: Array.isArray(data?.porCondominio) ? data.porCondominio : [],
+        cancelados: Array.isArray(data?.cancelados) ? data.cancelados : [],
       };
     },
     staleTime: 2 * 60 * 1000,
