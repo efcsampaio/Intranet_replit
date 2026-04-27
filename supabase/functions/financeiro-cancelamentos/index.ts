@@ -29,15 +29,11 @@ interface CancelamentoCondominioAgg {
 
 interface CancelamentoClienteDetalhe {
   id: string;
+  idCliente: string;
   nome: string;
   plano: string;
   condominio: string;
   mensalidade: number;
-}
-
-interface ClienteInfo {
-  nome: string;
-  condominio: string;
 }
 
 interface CancelamentosPayload {
@@ -155,51 +151,6 @@ async function carregarPlanosInfoMap(apiToken: string): Promise<Map<string, { no
   return map;
 }
 
-async function carregarClientesInfoMap(
-  apiToken: string,
-  idsClientesFiltro: Set<string>,
-  condominiosMap: Map<string, string>,
-): Promise<Map<string, ClienteInfo>> {
-  const map = new Map<string, ClienteInfo>();
-  const idsPendentes = new Set([...idsClientesFiltro].filter(Boolean));
-  let page = 1;
-
-  while (page <= 20 && idsPendentes.size > 0) {
-    const data = await ixcListar(apiToken, "/cliente", {
-      qtype: "id",
-      query: "",
-      session: "1",
-      sortname: "id",
-      sortorder: "asc",
-      rp: "5000",
-      page: String(page),
-      grid_param: "[]",
-    }).catch(() => ({ total: 0, registros: [] }));
-
-    const registros = Array.isArray(data?.registros) ? data.registros : [];
-    if (registros.length === 0) break;
-
-    for (const cliente of registros) {
-      const id = String(cliente.id ?? "").trim();
-      if (!id || !idsPendentes.has(id)) continue;
-
-      const idCondominio = String((cliente as any).id_condominio ?? (cliente as any).condominio_id ?? "").trim();
-      const condominio =
-        (idCondominio && idCondominio !== "0" ? condominiosMap.get(idCondominio) : "") ||
-        primeiroTexto(cliente, ["condominio", "nome_condominio", "cliente_condominio", "bairro"]);
-      const nome = primeiroTexto(cliente, ["razao", "razao_social", "nome", "fantasia", "cliente"]);
-
-      map.set(id, { nome, condominio });
-      idsPendentes.delete(id);
-    }
-
-    if (registros.length < 5000) break;
-    page += 1;
-  }
-
-  return map;
-}
-
 async function contarCancelamentos(
   apiToken: string,
   startDate: string,
@@ -220,8 +171,6 @@ async function contarCancelamentos(
   let totalValor = 0;
   const porCondominio = new Map<string, { contratos: number; totalValor: number }>();
   const cancelados: CancelamentoClienteDetalhe[] = [];
-  const registrosCancelados: Array<Record<string, unknown>> = [];
-  const idsClientes = new Set<string>();
 
   while (acumulados < total && pagina <= 10) {
     const data = await ixcListar(apiToken, "/cliente_contrato", {
@@ -243,18 +192,6 @@ async function contarCancelamentos(
     if (registros.length === 0) break;
 
     for (const r of registros) {
-      registrosCancelados.push(r);
-      const idCliente = String((r as any).id_cliente ?? (r as any).cliente_id ?? "").trim();
-      if (idCliente) idsClientes.add(idCliente);
-    }
-    acumulados += registros.length;
-    if (registros.length < rp) break;
-    pagina += 1;
-  }
-
-  const clientesInfoMap = await carregarClientesInfoMap(apiToken, idsClientes, condominiosMap);
-
-  for (const r of registrosCancelados) {
       count += 1;
       const idVdContrato = String((r as any).id_vd_contrato ?? "").trim();
       const planoInfo = idVdContrato && idVdContrato !== "0" ? planosInfoMap.get(idVdContrato) : undefined;
@@ -269,14 +206,12 @@ async function contarCancelamentos(
       totalValor += valor;
 
       const idCliente = String((r as any).id_cliente ?? (r as any).cliente_id ?? "").trim();
-      const clienteInfo = idCliente ? clientesInfoMap.get(idCliente) : undefined;
       const idCondominio = String(
         (r as any).id_condominio ?? (r as any).condominio_id ?? (r as any).id_cliente_condominio ?? "",
       ).trim();
       const nomeCondominio =
         (idCondominio && condominiosMap.get(idCondominio)) ||
         primeiroTexto(r, ["condominio", "nome_condominio", "cliente_condominio", "condominio_nome"]) ||
-        clienteInfo?.condominio ||
         "Não informado";
       const agg = porCondominio.get(nomeCondominio) ?? { contratos: 0, totalValor: 0 };
       agg.contratos += 1;
@@ -285,11 +220,16 @@ async function contarCancelamentos(
 
       cancelados.push({
         id: String((r as any).id ?? idCliente ?? count).trim() || String(count),
-        nome: clienteInfo?.nome || primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado"),
+        idCliente,
+        nome: primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) || (idCliente ? `Cliente #${idCliente}` : "Cliente não informado"),
         plano: planoInfo?.nome || primeiroTexto(r, ["contrato", "plano", "nome_plano", "descricao_plano"]) || "Plano não informado",
         condominio: nomeCondominio,
         mensalidade: valor,
       });
+    }
+    acumulados += registros.length;
+    if (registros.length < rp) break;
+    pagina += 1;
   }
 
   const porCondominioOrdenado = Array.from(porCondominio.entries())
