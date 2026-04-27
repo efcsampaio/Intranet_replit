@@ -87,6 +87,9 @@
   .k2-alert-red {
     animation: k2-alert-red-pulse 0.9s ease-in-out infinite;
   }
+  .k2-alert-yellow {
+    animation: k2-alert-yellow-pulse 0.9s ease-in-out infinite;
+  }
   .sidebar-glow {
     box-shadow: 4px 0 15px rgba(0, 217, 163, 0.15);
   }
@@ -95,6 +98,11 @@
 @keyframes k2-alert-red-pulse {
   0%, 100% { border-color: hsl(var(--destructive) / 0.35); box-shadow: 0 0 0 hsl(var(--destructive) / 0); }
   50% { border-color: hsl(var(--destructive) / 0.95); box-shadow: 0 0 24px hsl(var(--destructive) / 0.45); }
+}
+
+@keyframes k2-alert-yellow-pulse {
+  0%, 100% { border-color: hsl(var(--k2-orange) / 0.35); box-shadow: 0 0 0 hsl(var(--k2-orange) / 0); }
+  50% { border-color: hsl(var(--k2-orange) / 0.95); box-shadow: 0 0 26px hsl(var(--k2-orange) / 0.55); }
 }
 
 @keyframes marquee {
