@@ -192,9 +192,10 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
   });
 
   const atendimentosQuery = useQuery({
-    queryKey: ["ixc_atendimentos_su_ticket", startDate, endDate],
+    queryKey: ["ixc_atendimentos_su_ticket", startDate, endDate, rankingStartDate, rankingEndDate],
     queryFn: async () => {
       try {
+        const menorDataNecessaria = rankingStartDate < startDate ? rankingStartDate : startDate;
         let pagina = 1;
         const rp = 10000;
         let totalApi = Number.POSITIVE_INFINITY;
@@ -239,7 +240,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
           if (registros.length === 0) break;
 
-          // Como vem ordenado por id desc (≈ data desc), guardamos só o que está dentro do período.
+          // Como vem ordenado por id desc (≈ data desc), guardamos só o necessário
+          // para atender os cards e o filtro independente dos rankings.
           const datasPagina = registros
             .map((item) => String((item as Record<string, unknown>).criado_em ?? (item as Record<string, unknown>).data_abertura ?? (item as Record<string, unknown>).data_criacao ?? (item as Record<string, unknown>).data_cadastro ?? "").substring(0, 10))
             .filter((d) => d && d !== "0000-00-00")
@@ -247,12 +249,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
           const dentroDoPeriodo = registros.filter((item) => {
             const d = String((item as Record<string, unknown>).criado_em ?? (item as Record<string, unknown>).data_abertura ?? (item as Record<string, unknown>).data_criacao ?? (item as Record<string, unknown>).data_cadastro ?? "").substring(0, 10);
-            return d && d !== "0000-00-00" && d >= startDate;
+            return d && d !== "0000-00-00" && d >= menorDataNecessaria;
           });
           todosList.push(...dentroDoPeriodo);
 
           const maiorDataPagina = datasPagina[datasPagina.length - 1];
-          if (maiorDataPagina && maiorDataPagina < startDate) {
+          if (maiorDataPagina && maiorDataPagina < menorDataNecessaria) {
             break;
           }
 
@@ -826,6 +828,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         vendedorMap.get(id) ??
         `#${id}`
       );
+    const PAP_NOMES = ["ordilei", "douglas", "shirle", "shirley", "jenifer", "jeniffer", "jennifer", "kelly", "jean", "mauricio"];
+    const isPapName = (nome: string) => {
+      const n = normalizeNome(nome);
+      if (!n) return false;
+      return PAP_NOMES.some((pn) => n.includes(pn));
+    };
     const getNomeBackoffice = (id: string) =>
       String(vendedorMap.get(id) ?? usuarioMap.get(id) ?? `#${id}`);
     const getNomeBackofficeAtendimento = (a: IxcAtendimento) => {
@@ -868,13 +876,19 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const vendasRankingPeriodo = Array.from(rankingMap.values());
 
-    // Backoffice: o ranking precisa acompanhar exatamente o card "Vendas no
-    // período". Por isso ele usa a mesma base de atendimentos de instalação do
-    // card, agrupando pelo usuário que finalizou o atendimento. IDs fora do
-    // time de backoffice são consolidados em "Sem responsável definido".
+    // Backoffice: segue o período independente do ranking, não o período dos cards.
+    const vendasBackofficeRankingPeriodo = atendimentos.filter((a) => {
+      if (!matchInstalacao(a)) return false;
+      if (!isStatusValido(a)) return false;
+      const dataAb = getDataAbertura(a);
+      return Boolean(dataAb && dataAb >= rankingStartDate && dataAb <= rankingEndDate);
+    });
+
+    // Agrupa pelo usuário que finalizou o atendimento. IDs fora do time de
+    // backoffice são consolidados em "Sem responsável definido".
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
-      for (const a of vendasPeriodoNovoLista) {
+      for (const a of vendasBackofficeRankingPeriodo) {
         const idRaw = getAtendimentoBackofficeId(a);
         const nome = getNomeBackofficeAtendimento(a);
         const id = nome && isBackofficeName(nome)
@@ -898,15 +912,18 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     })();
 
-    // PAP: vendedor de rua. id_vendedor com fallback p/ id_vendedor_ativ.
+    // PAP: vendedor de rua = campo "Vendedor ativação" (id_vendedor_ativ).
+    // Ignora vendedor padrão (id 1) e nomes fora da equipe PAP.
     // Nem toda venda é feita por PAP (balcão etc.), então a soma pode ser
     // menor que o total de vendas — isso é esperado.
     const rankingVendedoresPap = (() => {
       const contagem = new Map<string, number>();
       for (const c of vendasRankingPeriodo) {
-        const idRaw = c.id_vendedor || c.id_vendedor_ativ;
+        const idRaw = c.id_vendedor_ativ;
         const id = idRaw ? String(idRaw) : "";
-        if (!id || id === "0") continue;
+        if (!id || id === "0" || id === "1") continue;
+        const nome = getNomePap(id);
+        if (!isPapName(nome)) continue;
         contagem.set(id, (contagem.get(id) ?? 0) + 1);
       }
 
