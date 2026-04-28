@@ -540,7 +540,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const isInstaladasAguardandoMode = input.mode === "instaladasAguardando";
   const shouldLoadVendasDia = !isInstaladasAguardandoMode;
   const shouldLoadAgendamentosDia = !isInstaladasAguardandoMode;
-  const shouldLoadAssuntosOs = shouldLoadAgendamentosDia || isInstaladasAguardandoMode;
+  const shouldLoadAguardandoRestanteMes = true;
+  const shouldLoadAssuntosOs = shouldLoadAgendamentosDia || shouldLoadAguardandoRestanteMes;
 
   if (input.mode === "comparativoCondominios") {
     const targetCondominios = Array.isArray(input.targetCondominios)
@@ -665,7 +666,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const [anoHoje, mesHoje] = hojeStr.split("-");
   const ultimoDiaMesStr = `${anoHoje}-${mesHoje}-${String(new Date(Number(anoHoje), Number(mesHoje), 0).getDate()).padStart(2, "0")}`;
   const ordensAgendamentoHoje = shouldLoadAgendamentosDia ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
-  const ordensAgendamentoRestanteMes = isInstaladasAguardandoMode ? await fetchOrdensServicoAgendamentoPeriodo(apiToken, hojeStr, ultimoDiaMesStr).catch(() => []) : [];
+  const ordensAgendamentoRestanteMes = shouldLoadAguardandoRestanteMes ? await fetchOrdensServicoAgendamentoPeriodo(apiToken, hojeStr, ultimoDiaMesStr).catch(() => []) : [];
   const atendimentosVendasDia = isFullMode || !shouldLoadVendasDia
     ? []
     : await fetchAtendimentosPeriodoComFiltro(apiToken, hojeStr, hojeStr).catch(() => []);
