@@ -89,7 +89,7 @@ const OS_AGENDAMENTO_STATUS_VALIDOS = new Set([
   "agendada",
 ]);
 const OS_ASSUNTO_AGENDAMENTO = "ativacao de servico";
-const OS_ASSUNTO_AGENDAMENTO_REGEX = /ativacao\s+de\s+servico/;
+const OS_ASSUNTO_AGENDAMENTO_REGEX = /ativacao\s+de\s+servico|instalacao/;
 
 const normalizarTexto = (s: unknown) =>
   String(s ?? "")
