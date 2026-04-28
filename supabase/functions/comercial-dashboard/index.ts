@@ -89,7 +89,7 @@ const OS_AGENDAMENTO_STATUS_VALIDOS = new Set([
   "agendada",
 ]);
 const OS_ASSUNTO_AGENDAMENTO = "ativacao de servico";
-const OS_ASSUNTO_AGENDAMENTO_REGEX = /ativacao\s+de\s+servico/;
+const OS_ASSUNTO_AGENDAMENTO_REGEX = /ativacao\s+de\s+servico|instalacao/;
 
 const normalizarTexto = (s: unknown) =>
   String(s ?? "")
@@ -345,6 +345,43 @@ async function fetchOrdensServicoAgendamentoHoje(
   return todos;
 }
 
+async function fetchOrdensServicoAgendamentoPeriodo(
+  apiToken: string,
+  startDate: string,
+  endDate: string,
+): Promise<Array<Record<string, unknown>>> {
+  const rp = 5000;
+  const todos: Array<Record<string, unknown>> = [];
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
+
+  while (todos.length < total && pagina <= 10) {
+    const data = await ixcListar(apiToken, "/su_oss_chamado", {
+      qtype: "data_agenda",
+      query: "",
+      session: "1",
+      sortname: "data_agenda",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: gridParam([
+        { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${startDate} 00:00:00` },
+        { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${endDate} 23:59:59` },
+      ]),
+    });
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      total = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
+    if (registros.length === 0) break;
+    todos.push(...registros);
+    if (registros.length < rp) break;
+    pagina += 1;
+  }
+  return todos;
+}
+
 async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesFiltro?: Set<string>) {
   const [condominiosResp, planosResp] = await Promise.all([
     ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
@@ -503,6 +540,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const isInstaladasAguardandoMode = input.mode === "instaladasAguardando";
   const shouldLoadVendasDia = !isInstaladasAguardandoMode;
   const shouldLoadAgendamentosDia = !isInstaladasAguardandoMode;
+  const shouldLoadAguardandoRestanteMes = true;
+  const shouldLoadAssuntosOs = shouldLoadAgendamentosDia || shouldLoadAguardandoRestanteMes;
 
   if (input.mode === "comparativoCondominios") {
     const targetCondominios = Array.isArray(input.targetCondominios)
@@ -561,7 +600,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }) : Promise.resolve({ registros: [] }),
-    shouldLoadAgendamentosDia ? ixcListar(apiToken, "/su_oss_assunto", {
+    shouldLoadAssuntosOs ? ixcListar(apiToken, "/su_oss_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
@@ -624,7 +663,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [anoHoje, mesHoje] = hojeStr.split("-");
+  const ultimoDiaMesStr = `${anoHoje}-${mesHoje}-${String(new Date(Number(anoHoje), Number(mesHoje), 0).getDate()).padStart(2, "0")}`;
   const ordensAgendamentoHoje = shouldLoadAgendamentosDia ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
+  const ordensAgendamentoRestanteMes = shouldLoadAguardandoRestanteMes ? await fetchOrdensServicoAgendamentoPeriodo(apiToken, hojeStr, ultimoDiaMesStr).catch(() => []) : [];
   const atendimentosVendasDia = isFullMode || !shouldLoadVendasDia
     ? []
     : await fetchAtendimentosPeriodoComFiltro(apiToken, hojeStr, hojeStr).catch(() => []);
@@ -645,6 +687,13 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     // Mantém a contagem da agenda original do dia, mesmo após a OS ser executada/solucionada.
     return OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto);
   }).length;
+
+  const isOsAtivacaoServico = (os: Record<string, unknown>) => {
+    const idAssuntoOs = String(os.id_assunto ?? "").trim();
+    const assunto = normalizarTexto(assuntoOsMap.get(idAssuntoOs) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
+    return OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto);
+  };
+  const getDataAgendamentoOs = (os: Record<string, unknown>) => normalizeIxcDate(os.data_agenda ?? os.data_reservada ?? os.data_agendamento ?? os.data_abertura);
 
   const matchInstalacao = (a: Record<string, unknown>) => {
     const idAssunto = String(a.id_assunto ?? "").trim();
@@ -727,41 +776,21 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const totalVendasMesAtual = mapaMes.size;
 
   const anoMesAtual = hojeStr.substring(0, 7);
-  const instaladasCacheKey = `instaladas-aguardando|${startDate}|${endDate}|${anoMesAtual}`;
-  const instaladasMes = contratos.filter((c) => {
-    const d = String(c.data_ativacao ?? "").substring(0, 10);
-    return d && d !== "0000-00-00" && d.substring(0, 7) === anoMesAtual;
-  });
-  const getDataAgPre = (pc: Record<string, unknown>) => {
-    const raw = pc.data_base ?? pc.data ?? pc.data_cadastro_sistema;
-    if (!raw) return undefined;
-    const m = String(raw).match(/^(\d{4}-\d{2}-\d{2})/);
-    const d = m ? m[1] : String(raw).replace("T", " ").substring(0, 10).trim();
-    return !d || d === "0000-00-00" ? undefined : d;
-  };
-  const isPreAguardando = (pc: Record<string, unknown>) => {
-    const sc = String(pc.status_contrato ?? "").toLowerCase();
-    if (sc.includes("pré-contrato") || sc.includes("pre-contrato") || sc.includes("pre_contrato")) return true;
-    const d = String(pc.data_ativacao ?? "").substring(0, 10);
-    return !d || d === "0000-00-00";
-  };
-  const prePeriodoDedup = (() => {
-    const vistos = new Set<string>();
+  const instaladasCacheKey = `instaladas-aguardando|os-agenda-v2|${startDate}|${endDate}|${hojeStr}|${ultimoDiaMesStr}`;
+  const instaladasMes = contratos.filter((c) => c.status === "A" && isDateWithin(getDataAtivacaoContrato(c), startDate, endDate));
+  const aguardandoOs = (() => {
     const out: Array<Record<string, unknown>> = [];
-    for (const pc of preContratos) {
-      if (!isPreAguardando(pc)) continue;
-      const d = getDataAgPre(pc);
-      if (!d || d.substring(0, 7) !== anoMesAtual || d < startDate || d > endDate) continue;
-      const k = getChaveContrato(pc);
-      if (k && vistos.has(k)) continue;
-      if (k) vistos.add(k);
-      out.push(pc);
+    for (const os of ordensAgendamentoRestanteMes) {
+      if (!isOsAtivacaoServico(os)) continue;
+      const d = getDataAgendamentoOs(os);
+      if (!d || d.substring(0, 7) !== anoMesAtual || d < hojeStr || d > ultimoDiaMesStr) continue;
+      out.push(os);
     }
     return out;
   })();
-  const instaladasAguardandoCount = instaladasMes.length + prePeriodoDedup.length;
+  const instaladasAguardandoCount = instaladasMes.length + aguardandoOs.length;
 
-  const instaladasAguardandoBase = [...instaladasMes, ...prePeriodoDedup];
+  const instaladasAguardandoBase = [...instaladasMes, ...aguardandoOs];
   const instaladasSourceHash = await sha256(JSON.stringify(
     instaladasAguardandoBase
       .map((item) => ({

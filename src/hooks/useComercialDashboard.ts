@@ -1065,20 +1065,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual && dAg >= hojeStr && dAg <= ultimoDiaMesStr);
     });
 
-    // Dedup apenas por contrato/negócio exato.
-    // Não remover por cliente, pois os relatórios do IXC mostram negócios válidos
-    // do mesmo cliente em fontes diferentes no mesmo mês.
-    const ordensAguardandoNoPeriodoDedup = (() => {
-      const vistos = new Set<string>();
-      return ordensAguardandoNoPeriodo.filter((os) => {
-        const chave = getChaveInstalacaoDia(os);
-        if (!chave) return true;
-        if (vistos.has(chave)) return false;
-        vistos.add(chave);
-        return true;
-      });
-    })();
-
     const getValorPlanoContrato = (c: IxcContrato): number => {
       const idVd = String(c.id_vd_contrato ?? "").trim();
       if (idVd && idVd !== "0") {
@@ -1115,7 +1101,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
-      ...ordensAguardandoNoPeriodoDedup.map((os) => {
+      ...ordensAguardandoNoPeriodo.map((os) => {
         const idCliente = String(os.id_cliente ?? os.cliente_id ?? "").trim();
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dAg = getDataAgendamentoOs(os) ?? "";
@@ -1182,11 +1168,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     }
     const totalVendasMesAtual = mapaMesAtual.size;
     const ordensInstalacaoAgendadasHoje = ordensAgendamentoHoje.filter((os) => {
-      const idAssunto = String(os.id_assunto ?? "").trim();
-      const assunto = normalizarTexto(
-        String(assuntoOsMap.get(idAssunto) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? ""),
-      );
-      return /ativacao\s+de\s+servico|instalacao/.test(assunto);
+      return isOsAtivacaoServico(os);
     });
     const chavesAgendadasHoje = new Set(ordensInstalacaoAgendadasHoje.map(getChaveInstalacaoDia));
     const instalacoesExecutadasForaDaAgenda = instalacoesDoDia.filter(
