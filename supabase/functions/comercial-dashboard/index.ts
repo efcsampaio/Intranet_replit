@@ -662,7 +662,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   }
 
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [anoHoje, mesHoje] = hojeStr.split("-");
+  const ultimoDiaMesStr = `${anoHoje}-${mesHoje}-${String(new Date(Number(anoHoje), Number(mesHoje), 0).getDate()).padStart(2, "0")}`;
   const ordensAgendamentoHoje = shouldLoadAgendamentosDia ? await fetchOrdensServicoAgendamentoHoje(apiToken, hojeStr).catch(() => []) : [];
+  const ordensAgendamentoRestanteMes = isInstaladasAguardandoMode ? await fetchOrdensServicoAgendamentoPeriodo(apiToken, hojeStr, ultimoDiaMesStr).catch(() => []) : [];
   const atendimentosVendasDia = isFullMode || !shouldLoadVendasDia
     ? []
     : await fetchAtendimentosPeriodoComFiltro(apiToken, hojeStr, hojeStr).catch(() => []);
@@ -683,6 +686,24 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     // Mantém a contagem da agenda original do dia, mesmo após a OS ser executada/solucionada.
     return OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto);
   }).length;
+
+  const isOsAtivacaoServico = (os: Record<string, unknown>) => {
+    const idAssuntoOs = String(os.id_assunto ?? "").trim();
+    const assunto = normalizarTexto(assuntoOsMap.get(idAssuntoOs) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
+    return OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto);
+  };
+  const isOsFinalizada = (os: Record<string, unknown>) => {
+    const status = normalizarTexto(os.status ?? os.status_os ?? os.status_os_cod ?? os.su_status ?? os.novo_status ?? os.situacao ?? "");
+    return status === "f" || status === "s" || status.includes("finaliz") || status.includes("solucionad");
+  };
+  const getDataAgendamentoOs = (os: Record<string, unknown>) => normalizeIxcDate(os.data_agenda ?? os.data_reservada ?? os.data_agendamento ?? os.data_abertura);
+  const getChaveOs = (os: Record<string, unknown>) => {
+    const idContrato = String(os.id_contrato ?? os.id_cliente_contrato ?? "").trim();
+    if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
+    const idCliente = String(os.id_cliente ?? os.cliente_id ?? "").trim();
+    if (idCliente && idCliente !== "0") return `cliente:${idCliente}`;
+    return `os:${String(os.id ?? os.id_os ?? "").trim()}`;
+  };
 
   const matchInstalacao = (a: Record<string, unknown>) => {
     const idAssunto = String(a.id_assunto ?? "").trim();
