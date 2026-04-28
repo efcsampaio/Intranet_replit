@@ -60,7 +60,7 @@ const DashboardComercial = () => {
   const loading = fastResult.loading && !legacyResult.data;
   const error = !data ? (fastResult.error ?? legacyResult.error) : legacyResult.error;
 
-  const instaladasAguardandoCountUi = data?.instaladasAguardandoLista?.length ?? data?.instaladasAguardandoCount ?? 0;
+  const instaladasAguardandoCountUi = data?.instaladasAguardandoCount ?? data?.instaladasAguardandoLista?.length ?? 0;
   const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
   const agendamentosDoDiaUi = Number((data as any)?.agendamentosDoDiaCount ?? (data as any)?.agendamentosDiaCount ?? (data as any)?.ordensAgendamentoHojeCount ?? 0);
   const metaMesUi = data?.metaMes ?? 0;
