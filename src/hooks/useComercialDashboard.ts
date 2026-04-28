@@ -1238,11 +1238,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoTicketMedio,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, ordensAgendamentoHojeQuery.data, assuntosOrdensServicoQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate, hojeStr]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, ordensAgendamentoHojeQuery.data, ordensAgendamentoPeriodoQuery.data, assuntosOrdensServicoQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate, hojeStr]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || ordensAgendamentoHojeQuery.isLoading || assuntosOrdensServicoQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || ordensAgendamentoHojeQuery.error || assuntosOrdensServicoQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || ordensAgendamentoHojeQuery.isLoading || ordensAgendamentoPeriodoQuery.isLoading || assuntosOrdensServicoQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || ordensAgendamentoHojeQuery.error || ordensAgendamentoPeriodoQuery.error || assuntosOrdensServicoQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
   };
 }
