@@ -27,11 +27,21 @@ const getDataReservada = (item: IxcAtendimento) => {
 
 const isAguardando = (item: IxcAtendimento) => {
   const rec = item as Record<string, unknown>;
-  const status = String(rec.novo_status ?? rec.status ?? rec.assunto ?? "")
+  const normalizar = (value: unknown) => String(value ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  return status.includes("aguardando");
+    .toLowerCase()
+    .trim();
+  const statusOriginal = [
+    rec.os_status_original,
+    rec.os_status_os_original,
+    rec.os_status_cod_original,
+    rec.os_situacao_original,
+    rec.os_novo_status_original,
+  ].map(normalizar).join(" ");
+  const statusExibicao = normalizar(rec.novo_status ?? rec.status ?? rec.assunto);
+  const finalizada = /\b(f|s|osf|osfi)\b/.test(statusOriginal) || statusOriginal.includes("finaliz") || statusOriginal.includes("solucionad") || statusOriginal.includes("encerrad");
+  return statusExibicao.includes("aguardando") && !finalizada;
 };
 
 export default function AgendamentosAguardandoModal({ isOpen, onClose, atendimentos }: AgendamentosAguardandoModalProps) {
