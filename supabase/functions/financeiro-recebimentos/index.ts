@@ -210,8 +210,8 @@ async function agregarRecebimentos(
   // Como a API não aceita >=/<= em campos datetime, usamos um range fechado por hora.
   // IXC trata datetime com OP ">=" e "<=" inclusivos. Usamos o range completo do dia.
   const grid = JSON.stringify([
-    { TB: `fn_areceber.${dateField}`, OP: ">=", P: `${startDate} 00:00:00` },
-    { TB: `fn_areceber.${dateField}`, OP: "<=", P: `${endDate} 23:59:59` },
+    { TB: `fn_areceber.${dateField}`, OP: ">=", P: campoDataParam(dateField, startDate, "start") },
+    { TB: `fn_areceber.${dateField}`, OP: "<=", P: campoDataParam(dateField, endDate, "end") },
     { TB: "fn_areceber.status", OP: "=", P: "R" },
   ]);
 
@@ -224,6 +224,9 @@ async function agregarRecebimentos(
   let totalRecebido = 0;
   const clientesSet = new Set<string>();
   const filiais = new Map<string, { clientes: Set<string>; titulos: number; total: number }>();
+  const fiveTituloIds = new Set<string>();
+  const fiveClientes = new Set<string>();
+  let fiveTotal = 0;
   const tipos = new Map<string, { nome: string; titulos: number; total: number }>();
   const contas = new Map<string, { banco: string; empresa: string; agencia: string; conta: string; titular: string; titulos: number; total: number }>();
 
@@ -257,6 +260,20 @@ async function agregarRecebimentos(
       if (cli) clientesSet.add(cli);
 
       const filialId = String((r as any).filial_id ?? (r as any).id_filial ?? (r as any).filial ?? "").trim() || "0";
+      const carteiraId = String(
+        (r as any).id_carteira_cobranca ??
+        (r as any).carteira_cobranca_id ??
+        (r as any).id_carteira ??
+        (r as any).carteira ??
+        ""
+      ).trim();
+      const tituloId = String((r as any).id ?? "").trim();
+      const entraFive = filialId === FIVE_FILIAL_ID || FIVE_CARTEIRAS.has(carteiraId);
+      if (entraFive) {
+        if (tituloId) fiveTituloIds.add(tituloId);
+        if (cli) fiveClientes.add(cli);
+        fiveTotal += valor;
+      }
       let f = filiais.get(filialId);
       if (!f) {
         f = { clientes: new Set<string>(), titulos: 0, total: 0 };
@@ -296,13 +313,6 @@ async function agregarRecebimentos(
       t.titulos += 1;
       t.total += valor;
 
-      const carteiraId = String(
-        (r as any).id_carteira_cobranca ??
-        (r as any).carteira_cobranca_id ??
-        (r as any).id_carteira ??
-        (r as any).carteira ??
-        ""
-      ).trim();
       if (carteiraId) {
         let c = contas.get(carteiraId);
         if (!c) {
