@@ -693,18 +693,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const assunto = normalizarTexto(assuntoOsMap.get(idAssuntoOs) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? "");
     return OS_ASSUNTO_AGENDAMENTO_REGEX.test(assunto);
   };
-  const isOsFinalizada = (os: Record<string, unknown>) => {
-    const status = normalizarTexto(os.status ?? os.status_os ?? os.status_os_cod ?? os.su_status ?? os.novo_status ?? os.situacao ?? "");
-    return status === "f" || status === "s" || status === "osf" || status === "osfi" || status.includes("finaliz") || status.includes("solucionad");
-  };
   const getDataAgendamentoOs = (os: Record<string, unknown>) => normalizeIxcDate(os.data_agenda ?? os.data_reservada ?? os.data_agendamento ?? os.data_abertura);
-  const getChaveOs = (os: Record<string, unknown>) => {
-    const idContrato = String(os.id_contrato ?? os.id_cliente_contrato ?? "").trim();
-    if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
-    const idCliente = String(os.id_cliente ?? os.cliente_id ?? "").trim();
-    if (idCliente && idCliente !== "0") return `cliente:${idCliente}`;
-    return `os:${String(os.id ?? os.id_os ?? "").trim()}`;
-  };
 
   const matchInstalacao = (a: Record<string, unknown>) => {
     const idAssunto = String(a.id_assunto ?? "").trim();
@@ -789,23 +778,19 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const anoMesAtual = hojeStr.substring(0, 7);
   const instaladasCacheKey = `instaladas-aguardando|os-agenda-v2|${startDate}|${endDate}|${hojeStr}|${ultimoDiaMesStr}`;
   const instaladasMes = contratos.filter((c) => c.status === "A" && isDateWithin(getDataAtivacaoContrato(c), startDate, endDate));
-  const aguardandoOsDedup = (() => {
-    const vistos = new Set<string>();
+  const aguardandoOs = (() => {
     const out: Array<Record<string, unknown>> = [];
     for (const os of ordensAgendamentoRestanteMes) {
-      if (!isOsAtivacaoServico(os) || isOsFinalizada(os)) continue;
+      if (!isOsAtivacaoServico(os)) continue;
       const d = getDataAgendamentoOs(os);
       if (!d || d.substring(0, 7) !== anoMesAtual || d < hojeStr || d > ultimoDiaMesStr) continue;
-      const k = getChaveOs(os);
-      if (k && vistos.has(k)) continue;
-      if (k) vistos.add(k);
       out.push(os);
     }
     return out;
   })();
-  const instaladasAguardandoCount = instaladasMes.length + aguardandoOsDedup.length;
+  const instaladasAguardandoCount = instaladasMes.length + aguardandoOs.length;
 
-  const instaladasAguardandoBase = [...instaladasMes, ...aguardandoOsDedup];
+  const instaladasAguardandoBase = [...instaladasMes, ...aguardandoOs];
   const instaladasSourceHash = await sha256(JSON.stringify(
     instaladasAguardandoBase
       .map((item) => ({
