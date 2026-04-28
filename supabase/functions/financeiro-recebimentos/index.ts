@@ -1,5 +1,5 @@
 // Edge function: agrega recebimentos do IXC no período (relatório de recebimentos).
-// Filtra fn_areceber por pagamento_data entre startDate e endDate, status = 'R' (recebido).
+// Filtra fn_areceber por baixa_data entre startDate e endDate, status = 'R' (recebido).
 // Retorna: { clientes, titulosRecebidos, totalRecebido }
 
 const corsHeaders = {
@@ -194,7 +194,7 @@ async function agregarRecebimentos(
   apiToken: string,
   startDate: string,
   endDate: string,
-  dateField: DateField = "credito_data",
+  dateField: DateField = "baixa_data",
 ) {
   // O relatório de recebimentos do IXC considera a data de recebimento/pagamento.
   // Como a API não aceita >=/<= em campos datetime, usamos um range fechado por hora.
@@ -413,10 +413,10 @@ Deno.serve(async (req) => {
     }
 
     const allowedFields: DateField[] = ["baixa_data", "pagamento_data", "credito_data"];
-    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
+    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "baixa_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v14|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v15|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
