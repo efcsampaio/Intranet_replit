@@ -34,6 +34,16 @@ interface IxcResp {
 
 type DateField = "baixa_data" | "pagamento_data" | "credito_data";
 
+const FIVE_FILIAL_ID = "9";
+const FIVE_CARTEIRAS = new Set(["12", "28"]);
+
+const campoDataParam = (dateField: DateField, date: string, boundary: "start" | "end") => {
+  if (dateField === "baixa_data") return `${date} ${boundary === "start" ? "00:00:00" : "23:59:59"}`;
+  return date;
+};
+
+const minDate = (a: string, b: string) => (a > b ? b : a);
+
 async function ixcListar(
   apiToken: string,
   endpoint: string,
