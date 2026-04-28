@@ -843,10 +843,17 @@ const DashboardComercial = () => {
                               <p className="text-[10px] uppercase tracking-[0.12em] text-teal-300/80">Já executadas</p>
                               <p className="mt-1 text-2xl font-semibold text-teal-300">{instaladasExecutadas}</p>
                             </div>
-                            <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setIsAgendamentosAguardandoModalOpen(true);
+                              }}
+                              className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-left transition-colors hover:bg-amber-500/15 focus:outline-none focus:ring-1 focus:ring-amber-300/60"
+                            >
                               <p className="text-[10px] uppercase tracking-[0.12em] text-amber-300/80">Aguardando</p>
                               <p className="mt-1 text-2xl font-semibold text-amber-300">{instaladasAguardando}</p>
-                            </div>
+                            </button>
                           </div>
 
                           <div className="grid gap-4 md:grid-cols-2">
