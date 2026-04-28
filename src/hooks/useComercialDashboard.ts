@@ -1056,17 +1056,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return /ativacao\s+de\s+servico|instalacao/.test(assunto);
     };
 
-    // Considera "pré-contrato" qualquer registro que ainda não foi ativado
-    // (sem data_ativacao válida). Cobre os campos textuais e o critério prático.
-    const isPreContratoAguardando = (pc: IxcContrato): boolean => {
-      const rec = pc as unknown as Record<string, unknown>;
-      const statusContrato = String(rec.status_contrato ?? "").toLowerCase();
-      if (statusContrato.includes("pré-contrato") || statusContrato.includes("pre-contrato") || statusContrato.includes("pre_contrato")) {
-        return true;
-      }
-      // Fallback: sem data de ativação válida → ainda aguardando
-      const dAtiv = String(pc.data_ativacao ?? "").substring(0, 10);
-      return !dAtiv || dAtiv === "0000-00-00";
+    const getChaveInstalacaoDia = (item: Record<string, unknown>) => {
+      const idContrato = String(item.id_contrato ?? item.id_cliente_contrato ?? "").trim();
+      if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
+      const idCliente = String(item.id_cliente ?? item.cliente_id ?? "").trim();
+      if (idCliente && idCliente !== "0") return `cliente:${idCliente}`;
+      return `registro:${String(item.id ?? item.id_os ?? crypto.randomUUID()).trim()}`;
     };
 
     const ordensAguardandoNoPeriodo = ordensAgendamentoPeriodo.filter((os) => {
@@ -1088,24 +1083,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         return true;
       });
     })();
-
-    const idsClientesInstalados = new Set<string>(
-      contratosInstaladosMesAtual
-        .map((c) => (c.id_cliente != null ? String(c.id_cliente) : ""))
-        .filter((x) => x !== "")
-    );
-
-    const preContratosMesmoClienteInstalado = []
-      .filter((pc) => {
-        const idCli = pc.id_cliente != null ? String(pc.id_cliente) : "";
-        return idCli !== "" && idsClientesInstalados.has(idCli);
-      })
-      .map((pc) => ({
-        id: pc.id,
-        id_contrato: pc.id_contrato,
-        id_cliente: pc.id_cliente,
-        data_base: getDataAgendamentoPreContrato(pc),
-      }));
 
     const getValorPlanoContrato = (c: IxcContrato): number => {
       const idVd = String(c.id_vd_contrato ?? "").trim();
