@@ -540,6 +540,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const isInstaladasAguardandoMode = input.mode === "instaladasAguardando";
   const shouldLoadVendasDia = !isInstaladasAguardandoMode;
   const shouldLoadAgendamentosDia = !isInstaladasAguardandoMode;
+  const shouldLoadAssuntosOs = shouldLoadAgendamentosDia || isInstaladasAguardandoMode;
 
   if (input.mode === "comparativoCondominios") {
     const targetCondominios = Array.isArray(input.targetCondominios)
@@ -598,7 +599,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }) : Promise.resolve({ registros: [] }),
-    shouldLoadAgendamentosDia ? ixcListar(apiToken, "/su_oss_assunto", {
+    shouldLoadAssuntosOs ? ixcListar(apiToken, "/su_oss_assunto", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
