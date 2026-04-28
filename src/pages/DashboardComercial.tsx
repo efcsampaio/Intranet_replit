@@ -1478,6 +1478,11 @@ const DashboardComercial = () => {
         startDate={startDate}
         endDate={endDate}
       />
+      <AgendamentosAguardandoModal
+        isOpen={isAgendamentosAguardandoModalOpen}
+        onClose={() => setIsAgendamentosAguardandoModalOpen(false)}
+        atendimentos={data?.instaladasAguardandoLista ?? []}
+      />
     </div>
   );
 };
