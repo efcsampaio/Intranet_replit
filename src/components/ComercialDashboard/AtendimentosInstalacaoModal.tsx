@@ -35,6 +35,17 @@ function getDataAbertura(a: IxcAtendimento): string {
   return (a.data_abertura || rec.criado_em || rec.data_criacao || "").substring(0, 10);
 }
 
+function getDataPeriodo(a: IxcAtendimento): string {
+  const rec = a as unknown as Record<string, string | undefined>;
+  return (rec.data_reservada || rec.data_ativacao || a.data_abertura || rec.criado_em || rec.data_criacao || "").substring(0, 10);
+}
+
+function isInstalacaoExecutada(a: IxcAtendimento): boolean {
+  const rec = a as unknown as Record<string, unknown>;
+  const status = normalizar(String(rec.novo_status ?? a.status ?? a.assunto ?? ""));
+  return status.includes("instalada") || status.includes("executada") || status.includes("finalizada") || status === "s" || status === "f";
+}
+
 function formatarData(data: string): string {
   if (!data) return "—";
   const [ano, mes, dia] = data.split("-");
@@ -63,10 +74,26 @@ export default function AtendimentosInstalacaoModal({
     }
   }, [isOpen]);
 
-  const atendimentosFiltrados = useMemo(() => {
-    if (!busca.trim()) return atendimentos;
-    const termo = normalizar(busca);
+  const atendimentosNoPeriodo = useMemo(() => {
+    const mesReferencia = startDate.substring(0, 7);
     return atendimentos.filter((a) => {
+      const data = getDataPeriodo(a);
+      return data >= startDate && data <= endDate && data.startsWith(mesReferencia);
+    });
+  }, [atendimentos, startDate, endDate]);
+
+  const resumoPeriodo = useMemo(() => {
+    const executadas = atendimentosNoPeriodo.filter(isInstalacaoExecutada).length;
+    return {
+      executadas,
+      aguardando: Math.max(0, atendimentosNoPeriodo.length - executadas),
+    };
+  }, [atendimentosNoPeriodo]);
+
+  const atendimentosFiltrados = useMemo(() => {
+    if (!busca.trim()) return atendimentosNoPeriodo;
+    const termo = normalizar(busca);
+    return atendimentosNoPeriodo.filter((a) => {
       const rec = a as unknown as Record<string, unknown>;
       const texto = normalizar(
         [
@@ -85,7 +112,7 @@ export default function AtendimentosInstalacaoModal({
       );
       return texto.includes(termo);
     });
-  }, [atendimentos, busca]);
+  }, [atendimentosNoPeriodo, busca]);
 
   const totalPaginas = Math.max(1, Math.ceil(atendimentosFiltrados.length / PAGE_SIZE));
   const paginaAtual = Math.min(pagina, totalPaginas);
@@ -146,6 +173,21 @@ export default function AtendimentosInstalacaoModal({
           </div>
         </DialogHeader>
 
+        <div className="grid gap-3 py-2 sm:grid-cols-3">
+          <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+            <p className="text-[11px] uppercase tracking-wide text-slate-400">Total no período</p>
+            <p className="mt-1 text-2xl font-semibold text-slate-100">{atendimentosNoPeriodo.length}</p>
+          </div>
+          <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3">
+            <p className="text-[11px] uppercase tracking-wide text-emerald-300/80">Já executadas</p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-300">{resumoPeriodo.executadas}</p>
+          </div>
+          <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
+            <p className="text-[11px] uppercase tracking-wide text-amber-300/80">Aguardando</p>
+            <p className="mt-1 text-2xl font-semibold text-amber-300">{resumoPeriodo.aguardando}</p>
+          </div>
+        </div>
+
         <div className="py-2">
           <Input
             type="text"
@@ -168,6 +210,7 @@ export default function AtendimentosInstalacaoModal({
                 <TableHead className="text-slate-300">Assunto</TableHead>
                 <TableHead className="text-slate-300">Status</TableHead>
                 <TableHead className="text-slate-300">Setor</TableHead>
+                <TableHead className="text-slate-300">Reservada</TableHead>
                 <TableHead className="text-slate-300">Abertura</TableHead>
                 <TableHead className="text-slate-300">Protocolo</TableHead>
               </TableRow>
@@ -175,7 +218,7 @@ export default function AtendimentosInstalacaoModal({
             <TableBody>
               {atendimentosPagina.length === 0 ? (
                 <TableRow className="border-white/10 hover:bg-transparent">
-                  <TableCell colSpan={7} className="text-center text-slate-400 py-8">
+                  <TableCell colSpan={8} className="text-center text-slate-400 py-8">
                     Nenhum atendimento encontrado.
                   </TableCell>
                 </TableRow>
@@ -199,6 +242,7 @@ export default function AtendimentosInstalacaoModal({
                         </span>
                       </TableCell>
                       <TableCell className="text-slate-300">{a.setor || "—"}</TableCell>
+                      <TableCell className="text-slate-300">{formatarData(getDataPeriodo(a))}</TableCell>
                       <TableCell className="text-slate-300">{formatarData(getDataAbertura(a))}</TableCell>
                       <TableCell className="font-mono text-xs text-slate-400">
                         {String(rec.protocolo ?? "—")}
