@@ -768,7 +768,19 @@ const DashboardComercial = () => {
                           .toLowerCase();
                         return status.includes("instalada") || status.includes("executada") || status.includes("finalizada") || status === "s" || status === "f";
                       }).length;
-                      const instaladasAguardando = Math.max(0, lista.length - instaladasExecutadas);
+                      const isAguardandoPendente = (item: unknown) => {
+                        const rec = item as Record<string, unknown>;
+                        const normalizar = (value: unknown) => String(value ?? "")
+                          .normalize("NFD")
+                          .replace(/[\u0300-\u036f]/g, "")
+                          .toLowerCase()
+                          .trim();
+                        const statusOriginal = [rec.os_status_original, rec.os_status_os_original, rec.os_status_cod_original, rec.os_situacao_original, rec.os_novo_status_original].map(normalizar).join(" ");
+                        const statusExibicao = normalizar(rec.novo_status ?? rec.status ?? rec.assunto);
+                        const finalizada = /\b(f|s|osf|osfi)\b/.test(statusOriginal) || statusOriginal.includes("finaliz") || statusOriginal.includes("solucionad") || statusOriginal.includes("encerrad");
+                        return statusExibicao.includes("aguardando") && !finalizada;
+                      };
+                      const instaladasAguardando = lista.filter(isAguardandoPendente).length;
                       const COLORS_PLANO = ["#06b6d4", "#22d3ee", "#67e8f9", "#0891b2", "#0e7490", "#155e75", "#164e63"];
                       const COLORS_COND = ["#f59e0b", "#fbbf24", "#fcd34d", "#d97706", "#b45309", "#92400e", "#78350f"];
 
