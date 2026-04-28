@@ -338,6 +338,44 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     refetchOnWindowFocus: false,
   });
 
+  const ordensAgendamentoPeriodoQuery = useQuery({
+    queryKey: ["ixc_ordens_servico_instalacao_periodo", startDate, endDate],
+    queryFn: async () => {
+      try {
+        const PAGE_SIZE = 5000;
+        const acumulado: Array<Record<string, unknown>> = [];
+        let pagina = 1;
+        let total = Infinity;
+
+        while (pagina <= 5 && acumulado.length < total) {
+          const data = await devlem1.ordensServico({
+            qtype: "data_agenda",
+            rp: PAGE_SIZE,
+            pagina,
+            sortname: "data_agenda",
+            sortorder: "desc",
+            grid_param: JSON.stringify([
+              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${startDate} 00:00:00` },
+              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${endDate} 23:59:59` },
+            ]),
+          });
+          const registros = (data.registros ?? []) as Array<Record<string, unknown>>;
+          total = Number(data.total ?? 0) || registros.length;
+          acumulado.push(...registros);
+          if (registros.length < PAGE_SIZE) break;
+          pagina += 1;
+        }
+
+        return acumulado;
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar OS agendadas do período:", err);
+        return [];
+      }
+    },
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
   const assuntosOrdensServicoQuery = useQuery({
     queryKey: ["ixc_su_oss_assunto_instalacao"],
     queryFn: async () => {
@@ -444,6 +482,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const ordensAgendamentoHoje = (ordensAgendamentoHojeQuery.data ?? []) as Array<Record<string, unknown>>;
+    const ordensAgendamentoPeriodo = (ordensAgendamentoPeriodoQuery.data ?? []) as Array<Record<string, unknown>>;
     const assuntosOrdensServico = (assuntosOrdensServicoQuery.data ?? []) as Array<Record<string, unknown>>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
@@ -998,73 +1037,52 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dataAtivacao.substring(0, 7) === anoMesAtual;
     });
 
-    // FONTE 2 — Aguardando (pré-contratos agendados no período selecionado,
-    // obrigatoriamente dentro do mesmo mês de referência do filtro).
-    // Usa data_base do pré-contrato (mesmo campo das "Vendas do dia/período")
-    const getDataAgendamentoPreContrato = (pc: IxcContrato): string | undefined => {
-      const rec = pc as unknown as Record<string, unknown>;
-      const raw =
-        (rec.data_base as string | undefined) ??
-        (rec.data as string | undefined) ??
-        (rec.data_cadastro_sistema as string | undefined);
+    // FONTE 2 — Aguardando: OS de ativação de serviço com data_agenda no
+    // período selecionado, obrigatoriamente dentro do mês de referência.
+    const getDataAgendamentoOs = (os: Record<string, unknown>): string | undefined => {
+      const raw = os.data_agenda ?? os.data_reservada ?? os.data_agendamento ?? os.data_abertura;
       if (!raw) return undefined;
-      // Normaliza: extrai YYYY-MM-DD ignorando hora e timezone
       const s = String(raw);
       const match = s.match(/^(\d{4}-\d{2}-\d{2})/);
       const d = match ? match[1] : s.replace("T", " ").substring(0, 10).trim();
       return !d || d === "0000-00-00" ? undefined : d;
     };
 
-    // Considera "pré-contrato" qualquer registro que ainda não foi ativado
-    // (sem data_ativacao válida). Cobre os campos textuais e o critério prático.
-    const isPreContratoAguardando = (pc: IxcContrato): boolean => {
-      const rec = pc as unknown as Record<string, unknown>;
-      const statusContrato = String(rec.status_contrato ?? "").toLowerCase();
-      if (statusContrato.includes("pré-contrato") || statusContrato.includes("pre-contrato") || statusContrato.includes("pre_contrato")) {
-        return true;
-      }
-      // Fallback: sem data de ativação válida → ainda aguardando
-      const dAtiv = String(pc.data_ativacao ?? "").substring(0, 10);
-      return !dAtiv || dAtiv === "0000-00-00";
+    const isOsAtivacaoServico = (os: Record<string, unknown>) => {
+      const idAssunto = String(os.id_assunto ?? "").trim();
+      const assunto = normalizarTexto(
+        String(assuntoOsMap.get(idAssunto) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? ""),
+      );
+      return /ativacao\s+de\s+servico|instalacao/.test(assunto);
     };
 
-    const preContratosNoPeriodo = preContratos.filter((pc) => {
-      if (!isPreContratoAguardando(pc)) return false;
-      const dAg = getDataAgendamentoPreContrato(pc);
+    const getChaveInstalacaoDia = (item: Record<string, unknown>) => {
+      const idContrato = String(item.id_contrato ?? item.id_cliente_contrato ?? "").trim();
+      if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
+      const idCliente = String(item.id_cliente ?? item.cliente_id ?? "").trim();
+      if (idCliente && idCliente !== "0") return `cliente:${idCliente}`;
+      return `registro:${String(item.id ?? item.id_os ?? crypto.randomUUID()).trim()}`;
+    };
+
+    const ordensAguardandoNoPeriodo = ordensAgendamentoPeriodo.filter((os) => {
+      if (!isOsAtivacaoServico(os)) return false;
+      const dAg = getDataAgendamentoOs(os);
       return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual && dAg >= startDate && dAg <= endDate);
     });
 
     // Dedup apenas por contrato/negócio exato.
     // Não remover por cliente, pois os relatórios do IXC mostram negócios válidos
     // do mesmo cliente em fontes diferentes no mesmo mês.
-    const preContratosNoPeriodoDedup = (() => {
+    const ordensAguardandoNoPeriodoDedup = (() => {
       const vistos = new Set<string>();
-      return preContratosNoPeriodo.filter((pc) => {
-        const chave = getChaveContrato(pc);
+      return ordensAguardandoNoPeriodo.filter((os) => {
+        const chave = getChaveInstalacaoDia(os);
         if (!chave) return true;
         if (vistos.has(chave)) return false;
         vistos.add(chave);
         return true;
       });
     })();
-
-    const idsClientesInstalados = new Set<string>(
-      contratosInstaladosMesAtual
-        .map((c) => (c.id_cliente != null ? String(c.id_cliente) : ""))
-        .filter((x) => x !== "")
-    );
-
-    const preContratosMesmoClienteInstalado = preContratosNoPeriodoDedup
-      .filter((pc) => {
-        const idCli = pc.id_cliente != null ? String(pc.id_cliente) : "";
-        return idCli !== "" && idsClientesInstalados.has(idCli);
-      })
-      .map((pc) => ({
-        id: pc.id,
-        id_contrato: pc.id_contrato,
-        id_cliente: pc.id_cliente,
-        data_base: getDataAgendamentoPreContrato(pc),
-      }));
 
     const getValorPlanoContrato = (c: IxcContrato): number => {
       const idVd = String(c.id_vd_contrato ?? "").trim();
@@ -1102,18 +1120,19 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
-      ...preContratosNoPeriodoDedup.map((pc) => {
-        const idCliente = pc.id_cliente != null ? String(pc.id_cliente) : "";
+      ...ordensAguardandoNoPeriodoDedup.map((os) => {
+        const idCliente = String(os.id_cliente ?? os.cliente_id ?? "").trim();
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
-        const dAg = getDataAgendamentoPreContrato(pc) ?? "";
-        const plano = String(pc.contrato ?? "").trim() || "Sem plano";
+        const dAg = getDataAgendamentoOs(os) ?? "";
+        const contratoCli = idCliente ? contratoPorCliente.get(idCliente) : undefined;
+        const plano = String(os.contrato ?? contratoCli?.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
         const idCondRealPc = clienteIdCondominioMap.get(idCliente);
         const condominioRealPc = idCondRealPc ? (condominioNomeMap.get(idCondRealPc) ?? "") : "";
-        const valorPlano = getValorPlanoContrato(pc);
+        const valorPlano = contratoCli ? getValorPlanoContrato(contratoCli) : 0;
         return {
-          id: pc.id,
-          id_contrato: pc.id_contrato,
+          id: os.id ?? os.id_os ?? getChaveInstalacaoDia(os),
+          id_contrato: os.id_contrato ?? os.id_cliente_contrato,
           id_cliente: idCliente,
           assunto: "Instalação (aguardando)",
           novo_status: "Aguardando",
@@ -1174,13 +1193,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       );
       return /ativacao\s+de\s+servico|instalacao/.test(assunto);
     });
-    const getChaveInstalacaoDia = (item: Record<string, unknown>) => {
-      const idContrato = String(item.id_contrato ?? item.id_cliente_contrato ?? "").trim();
-      if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
-      const idCliente = String(item.id_cliente ?? item.cliente_id ?? "").trim();
-      if (idCliente && idCliente !== "0") return `cliente:${idCliente}`;
-      return `registro:${String(item.id ?? item.id_os ?? crypto.randomUUID()).trim()}`;
-    };
     const chavesAgendadasHoje = new Set(ordensInstalacaoAgendadasHoje.map(getChaveInstalacaoDia));
     const instalacoesExecutadasForaDaAgenda = instalacoesDoDia.filter(
       (c) => !chavesAgendadasHoje.has(getChaveInstalacaoDia(c as unknown as Record<string, unknown>)),
@@ -1226,11 +1238,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       instaladasAguardandoTicketMedio,
       anoMesReferenciaInstaladas: anoMesAtual,
     };
-  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, ordensAgendamentoHojeQuery.data, assuntosOrdensServicoQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate, hojeStr]);
+  }, [contratosQuery.data, preContratosQuery.data, funcionariosQuery.data, vendedoresQuery.data, usuariosQuery.data, salesGoalsQuery.data, atendimentosQuery.data, assuntosQuery.data, ordensAgendamentoHojeQuery.data, ordensAgendamentoPeriodoQuery.data, assuntosOrdensServicoQuery.data, clientesQuery.data, condominiosQuery.data, planosVendaQuery.data, currentUserId, role, startDate, endDate, rankingStartDate, rankingEndDate, hojeStr]);
 
   return {
     data,
-    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || ordensAgendamentoHojeQuery.isLoading || assuntosOrdensServicoQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
-    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || ordensAgendamentoHojeQuery.error || assuntosOrdensServicoQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
+    loading: contratosQuery.isLoading || preContratosQuery.isLoading || funcionariosQuery.isLoading || vendedoresQuery.isLoading || usuariosQuery.isLoading || salesGoalsQuery.isLoading || atendimentosQuery.isLoading || ordensAgendamentoHojeQuery.isLoading || ordensAgendamentoPeriodoQuery.isLoading || assuntosOrdensServicoQuery.isLoading || clientesQuery.isLoading || condominiosQuery.isLoading || planosVendaQuery.isLoading,
+    error: contratosQuery.error || preContratosQuery.error || funcionariosQuery.error || vendedoresQuery.error || usuariosQuery.error || salesGoalsQuery.error || atendimentosQuery.error || ordensAgendamentoHojeQuery.error || ordensAgendamentoPeriodoQuery.error || assuntosOrdensServicoQuery.error || clientesQuery.error || condominiosQuery.error || planosVendaQuery.error,
   };
 }
