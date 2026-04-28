@@ -786,41 +786,25 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const totalVendasMesAtual = mapaMes.size;
 
   const anoMesAtual = hojeStr.substring(0, 7);
-  const instaladasCacheKey = `instaladas-aguardando|${startDate}|${endDate}|${anoMesAtual}`;
-  const instaladasMes = contratos.filter((c) => {
-    const d = String(c.data_ativacao ?? "").substring(0, 10);
-    return d && d !== "0000-00-00" && d.substring(0, 7) === anoMesAtual;
-  });
-  const getDataAgPre = (pc: Record<string, unknown>) => {
-    const raw = pc.data_base ?? pc.data ?? pc.data_cadastro_sistema;
-    if (!raw) return undefined;
-    const m = String(raw).match(/^(\d{4}-\d{2}-\d{2})/);
-    const d = m ? m[1] : String(raw).replace("T", " ").substring(0, 10).trim();
-    return !d || d === "0000-00-00" ? undefined : d;
-  };
-  const isPreAguardando = (pc: Record<string, unknown>) => {
-    const sc = String(pc.status_contrato ?? "").toLowerCase();
-    if (sc.includes("pré-contrato") || sc.includes("pre-contrato") || sc.includes("pre_contrato")) return true;
-    const d = String(pc.data_ativacao ?? "").substring(0, 10);
-    return !d || d === "0000-00-00";
-  };
-  const prePeriodoDedup = (() => {
+  const instaladasCacheKey = `instaladas-aguardando|os-agenda-v2|${startDate}|${endDate}|${hojeStr}|${ultimoDiaMesStr}`;
+  const instaladasMes = contratos.filter((c) => c.status === "A" && isDateWithin(getDataAtivacaoContrato(c), startDate, endDate));
+  const aguardandoOsDedup = (() => {
     const vistos = new Set<string>();
     const out: Array<Record<string, unknown>> = [];
-    for (const pc of preContratos) {
-      if (!isPreAguardando(pc)) continue;
-      const d = getDataAgPre(pc);
-      if (!d || d.substring(0, 7) !== anoMesAtual || d < startDate || d > endDate) continue;
-      const k = getChaveContrato(pc);
+    for (const os of ordensAgendamentoRestanteMes) {
+      if (!isOsAtivacaoServico(os) || isOsFinalizada(os)) continue;
+      const d = getDataAgendamentoOs(os);
+      if (!d || d.substring(0, 7) !== anoMesAtual || d < hojeStr || d > ultimoDiaMesStr) continue;
+      const k = getChaveOs(os);
       if (k && vistos.has(k)) continue;
       if (k) vistos.add(k);
-      out.push(pc);
+      out.push(os);
     }
     return out;
   })();
-  const instaladasAguardandoCount = instaladasMes.length + prePeriodoDedup.length;
+  const instaladasAguardandoCount = instaladasMes.length + aguardandoOsDedup.length;
 
-  const instaladasAguardandoBase = [...instaladasMes, ...prePeriodoDedup];
+  const instaladasAguardandoBase = [...instaladasMes, ...aguardandoOsDedup];
   const instaladasSourceHash = await sha256(JSON.stringify(
     instaladasAguardandoBase
       .map((item) => ({
