@@ -727,7 +727,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const totalVendasMesAtual = mapaMes.size;
 
   const anoMesAtual = hojeStr.substring(0, 7);
-  const instaladasCacheKey = `instaladas-aguardando|${anoMesAtual}`;
+  const instaladasCacheKey = `instaladas-aguardando|${startDate}|${endDate}|${anoMesAtual}`;
   const instaladasMes = contratos.filter((c) => {
     const d = String(c.data_ativacao ?? "").substring(0, 10);
     return d && d !== "0000-00-00" && d.substring(0, 7) === anoMesAtual;
@@ -745,13 +745,13 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const d = String(pc.data_ativacao ?? "").substring(0, 10);
     return !d || d === "0000-00-00";
   };
-  const preMesDedup = (() => {
+  const prePeriodoDedup = (() => {
     const vistos = new Set<string>();
     const out: Array<Record<string, unknown>> = [];
     for (const pc of preContratos) {
       if (!isPreAguardando(pc)) continue;
       const d = getDataAgPre(pc);
-      if (!d || d.substring(0, 7) !== anoMesAtual) continue;
+      if (!d || d.substring(0, 7) !== anoMesAtual || d < startDate || d > endDate) continue;
       const k = getChaveContrato(pc);
       if (k && vistos.has(k)) continue;
       if (k) vistos.add(k);
@@ -759,9 +759,9 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
     return out;
   })();
-  const instaladasAguardandoCount = instaladasMes.length + preMesDedup.length;
+  const instaladasAguardandoCount = instaladasMes.length + prePeriodoDedup.length;
 
-  const instaladasAguardandoBase = [...instaladasMes, ...preMesDedup];
+  const instaladasAguardandoBase = [...instaladasMes, ...prePeriodoDedup];
   const instaladasSourceHash = await sha256(JSON.stringify(
     instaladasAguardandoBase
       .map((item) => ({

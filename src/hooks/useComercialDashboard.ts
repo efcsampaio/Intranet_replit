@@ -998,7 +998,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dataAtivacao.substring(0, 7) === anoMesAtual;
     });
 
-    // FONTE 2 — Aguardando (pré-contratos agendados no mês atual)
+    // FONTE 2 — Aguardando (pré-contratos agendados no período selecionado,
+    // obrigatoriamente dentro do mesmo mês de referência do filtro).
     // Usa data_base do pré-contrato (mesmo campo das "Vendas do dia/período")
     const getDataAgendamentoPreContrato = (pc: IxcContrato): string | undefined => {
       const rec = pc as unknown as Record<string, unknown>;
@@ -1027,18 +1028,18 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return !dAtiv || dAtiv === "0000-00-00";
     };
 
-    const preContratosMesAtual = preContratos.filter((pc) => {
+    const preContratosNoPeriodo = preContratos.filter((pc) => {
       if (!isPreContratoAguardando(pc)) return false;
       const dAg = getDataAgendamentoPreContrato(pc);
-      return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual);
+      return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual && dAg >= startDate && dAg <= endDate);
     });
 
     // Dedup apenas por contrato/negócio exato.
     // Não remover por cliente, pois os relatórios do IXC mostram negócios válidos
     // do mesmo cliente em fontes diferentes no mesmo mês.
-    const preContratosMesAtualDedup = (() => {
+    const preContratosNoPeriodoDedup = (() => {
       const vistos = new Set<string>();
-      return preContratosMesAtual.filter((pc) => {
+      return preContratosNoPeriodo.filter((pc) => {
         const chave = getChaveContrato(pc);
         if (!chave) return true;
         if (vistos.has(chave)) return false;
@@ -1053,7 +1054,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .filter((x) => x !== "")
     );
 
-    const preContratosMesmoClienteInstalado = preContratosMesAtualDedup
+    const preContratosMesmoClienteInstalado = preContratosNoPeriodoDedup
       .filter((pc) => {
         const idCli = pc.id_cliente != null ? String(pc.id_cliente) : "";
         return idCli !== "" && idsClientesInstalados.has(idCli);
@@ -1101,7 +1102,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
-      ...preContratosMesAtualDedup.map((pc) => {
+      ...preContratosNoPeriodoDedup.map((pc) => {
         const idCliente = pc.id_cliente != null ? String(pc.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dAg = getDataAgendamentoPreContrato(pc) ?? "";
