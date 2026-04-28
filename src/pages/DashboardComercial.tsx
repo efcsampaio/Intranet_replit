@@ -13,6 +13,7 @@ import { MetricSkeleton } from "@/components/Skeletons";
 import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPeriodoDetalhesModal";
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
 import InstalacoesPeriodoModal from "@/components/ComercialDashboard/InstalacoesPeriodoModal";
+import AgendamentosAguardandoModal from "@/components/ComercialDashboard/AgendamentosAguardandoModal";
 import VendasPeriodoModal from "@/components/ComercialDashboard/VendasPeriodoModal";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
@@ -80,6 +81,7 @@ const DashboardComercial = () => {
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
   const [showInstAgCharts, setShowInstAgCharts] = useState(false);
+  const [isAgendamentosAguardandoModalOpen, setIsAgendamentosAguardandoModalOpen] = useState(false);
   const [showInstAgCondominiosFull, setShowInstAgCondominiosFull] = useState(false);
   const [showInstalacoesPeriodoCharts, setShowInstalacoesPeriodoCharts] = useState(false);
   const [showVendasPeriodoCharts, setShowVendasPeriodoCharts] = useState(false);
@@ -841,10 +843,17 @@ const DashboardComercial = () => {
                               <p className="text-[10px] uppercase tracking-[0.12em] text-teal-300/80">Já executadas</p>
                               <p className="mt-1 text-2xl font-semibold text-teal-300">{instaladasExecutadas}</p>
                             </div>
-                            <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setIsAgendamentosAguardandoModalOpen(true);
+                              }}
+                              className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-left transition-colors hover:bg-amber-500/15 focus:outline-none focus:ring-1 focus:ring-amber-300/60"
+                            >
                               <p className="text-[10px] uppercase tracking-[0.12em] text-amber-300/80">Aguardando</p>
                               <p className="mt-1 text-2xl font-semibold text-amber-300">{instaladasAguardando}</p>
-                            </div>
+                            </button>
                           </div>
 
                           <div className="grid gap-4 md:grid-cols-2">
@@ -1468,6 +1477,11 @@ const DashboardComercial = () => {
         atendimentos={atendimentosModalSource === "vendasPeriodoNovo" ? (data?.vendasPeriodoNovoLista ?? []) : (data?.instaladasAguardandoLista ?? [])}
         startDate={startDate}
         endDate={endDate}
+      />
+      <AgendamentosAguardandoModal
+        isOpen={isAgendamentosAguardandoModalOpen}
+        onClose={() => setIsAgendamentosAguardandoModalOpen(false)}
+        atendimentos={data?.instaladasAguardandoLista ?? []}
       />
     </div>
   );
