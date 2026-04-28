@@ -1120,18 +1120,19 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
-      ...preContratosNoPeriodoDedup.map((pc) => {
-        const idCliente = pc.id_cliente != null ? String(pc.id_cliente) : "";
+      ...ordensAguardandoNoPeriodoDedup.map((os) => {
+        const idCliente = String(os.id_cliente ?? os.cliente_id ?? "").trim();
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
-        const dAg = getDataAgendamentoPreContrato(pc) ?? "";
-        const plano = String(pc.contrato ?? "").trim() || "Sem plano";
+        const dAg = getDataAgendamentoOs(os) ?? "";
+        const contratoCli = idCliente ? contratoPorCliente.get(idCliente) : undefined;
+        const plano = String(os.contrato ?? contratoCli?.contrato ?? "").trim() || "Sem plano";
         const condominio = clienteCondominioMap.get(idCliente) ?? "Não informado";
         const idCondRealPc = clienteIdCondominioMap.get(idCliente);
         const condominioRealPc = idCondRealPc ? (condominioNomeMap.get(idCondRealPc) ?? "") : "";
-        const valorPlano = getValorPlanoContrato(pc);
+        const valorPlano = contratoCli ? getValorPlanoContrato(contratoCli) : 0;
         return {
-          id: pc.id,
-          id_contrato: pc.id_contrato,
+          id: os.id ?? os.id_os ?? getChaveInstalacaoDia(os),
+          id_contrato: os.id_contrato ?? os.id_cliente_contrato,
           id_cliente: idCliente,
           assunto: "Instalação (aguardando)",
           novo_status: "Aguardando",
@@ -1192,13 +1193,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       );
       return /ativacao\s+de\s+servico|instalacao/.test(assunto);
     });
-    const getChaveInstalacaoDia = (item: Record<string, unknown>) => {
-      const idContrato = String(item.id_contrato ?? item.id_cliente_contrato ?? "").trim();
-      if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
-      const idCliente = String(item.id_cliente ?? item.cliente_id ?? "").trim();
-      if (idCliente && idCliente !== "0") return `cliente:${idCliente}`;
-      return `registro:${String(item.id ?? item.id_os ?? crypto.randomUUID()).trim()}`;
-    };
     const chavesAgendadasHoje = new Set(ordensInstalacaoAgendadasHoje.map(getChaveInstalacaoDia));
     const instalacoesExecutadasForaDaAgenda = instalacoesDoDia.filter(
       (c) => !chavesAgendadasHoje.has(getChaveInstalacaoDia(c as unknown as Record<string, unknown>)),
