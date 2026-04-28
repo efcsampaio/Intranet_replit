@@ -13,6 +13,7 @@ import { MetricSkeleton } from "@/components/Skeletons";
 import VendasPeriodoDetalhesModal from "@/components/ComercialDashboard/VendasPeriodoDetalhesModal";
 import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/AtendimentosInstalacaoModal";
 import InstalacoesPeriodoModal from "@/components/ComercialDashboard/InstalacoesPeriodoModal";
+import AgendamentosAguardandoModal from "@/components/ComercialDashboard/AgendamentosAguardandoModal";
 import VendasPeriodoModal from "@/components/ComercialDashboard/VendasPeriodoModal";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
@@ -80,6 +81,7 @@ const DashboardComercial = () => {
   const [isAtendimentosModalOpen, setIsAtendimentosModalOpen] = useState(false);
   const [atendimentosModalSource, setAtendimentosModalSource] = useState<"instaladasAguardando" | "vendasPeriodoNovo">("instaladasAguardando");
   const [showInstAgCharts, setShowInstAgCharts] = useState(false);
+  const [isAgendamentosAguardandoModalOpen, setIsAgendamentosAguardandoModalOpen] = useState(false);
   const [showInstAgCondominiosFull, setShowInstAgCondominiosFull] = useState(false);
   const [showInstalacoesPeriodoCharts, setShowInstalacoesPeriodoCharts] = useState(false);
   const [showVendasPeriodoCharts, setShowVendasPeriodoCharts] = useState(false);
