@@ -695,7 +695,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   };
   const isOsFinalizada = (os: Record<string, unknown>) => {
     const status = normalizarTexto(os.status ?? os.status_os ?? os.status_os_cod ?? os.su_status ?? os.novo_status ?? os.situacao ?? "");
-    return status === "f" || status === "s" || status.includes("finaliz") || status.includes("solucionad");
+    return status === "f" || status === "s" || status === "osf" || status === "osfi" || status.includes("finaliz") || status.includes("solucionad");
   };
   const getDataAgendamentoOs = (os: Record<string, unknown>) => normalizeIxcDate(os.data_agenda ?? os.data_reservada ?? os.data_agendamento ?? os.data_abertura);
   const getChaveOs = (os: Record<string, unknown>) => {
