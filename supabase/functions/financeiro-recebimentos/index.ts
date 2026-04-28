@@ -34,6 +34,16 @@ interface IxcResp {
 
 type DateField = "baixa_data" | "pagamento_data" | "credito_data";
 
+const FIVE_FILIAL_ID = "9";
+const FIVE_CARTEIRAS = new Set(["12", "28"]);
+
+const campoDataParam = (dateField: DateField, date: string, boundary: "start" | "end") => {
+  if (dateField === "baixa_data") return `${date} ${boundary === "start" ? "00:00:00" : "23:59:59"}`;
+  return date;
+};
+
+const minDate = (a: string, b: string) => (a > b ? b : a);
+
 async function ixcListar(
   apiToken: string,
   endpoint: string,
@@ -200,8 +210,8 @@ async function agregarRecebimentos(
   // Como a API não aceita >=/<= em campos datetime, usamos um range fechado por hora.
   // IXC trata datetime com OP ">=" e "<=" inclusivos. Usamos o range completo do dia.
   const grid = JSON.stringify([
-    { TB: `fn_areceber.${dateField}`, OP: ">=", P: `${startDate} 00:00:00` },
-    { TB: `fn_areceber.${dateField}`, OP: "<=", P: `${endDate} 23:59:59` },
+    { TB: `fn_areceber.${dateField}`, OP: ">=", P: campoDataParam(dateField, startDate, "start") },
+    { TB: `fn_areceber.${dateField}`, OP: "<=", P: campoDataParam(dateField, endDate, "end") },
     { TB: "fn_areceber.status", OP: "=", P: "R" },
   ]);
 
@@ -214,6 +224,9 @@ async function agregarRecebimentos(
   let totalRecebido = 0;
   const clientesSet = new Set<string>();
   const filiais = new Map<string, { clientes: Set<string>; titulos: number; total: number }>();
+  const fiveTituloIds = new Set<string>();
+  const fiveClientes = new Set<string>();
+  let fiveTotal = 0;
   const tipos = new Map<string, { nome: string; titulos: number; total: number }>();
   const contas = new Map<string, { banco: string; empresa: string; agencia: string; conta: string; titular: string; titulos: number; total: number }>();
 
@@ -247,6 +260,20 @@ async function agregarRecebimentos(
       if (cli) clientesSet.add(cli);
 
       const filialId = String((r as any).filial_id ?? (r as any).id_filial ?? (r as any).filial ?? "").trim() || "0";
+      const carteiraId = String(
+        (r as any).id_carteira_cobranca ??
+        (r as any).carteira_cobranca_id ??
+        (r as any).id_carteira ??
+        (r as any).carteira ??
+        ""
+      ).trim();
+      const tituloId = String((r as any).id ?? "").trim();
+      const entraFive = filialId === FIVE_FILIAL_ID || FIVE_CARTEIRAS.has(carteiraId);
+      if (entraFive) {
+        if (tituloId) fiveTituloIds.add(tituloId);
+        if (cli) fiveClientes.add(cli);
+        fiveTotal += valor;
+      }
       let f = filiais.get(filialId);
       if (!f) {
         f = { clientes: new Set<string>(), titulos: 0, total: 0 };
@@ -286,13 +313,6 @@ async function agregarRecebimentos(
       t.titulos += 1;
       t.total += valor;
 
-      const carteiraId = String(
-        (r as any).id_carteira_cobranca ??
-        (r as any).carteira_cobranca_id ??
-        (r as any).id_carteira ??
-        (r as any).carteira ??
-        ""
-      ).trim();
       if (carteiraId) {
         let c = contas.get(carteiraId);
         if (!c) {
@@ -315,6 +335,14 @@ async function agregarRecebimentos(
     acumulados += registros.length;
     if (registros.length < rp) break;
     pagina += 1;
+  }
+
+  if (dateField === "credito_data" && fiveTituloIds.size > 0) {
+    filiais.set(FIVE_FILIAL_ID, {
+      clientes: fiveClientes,
+      titulos: fiveTituloIds.size,
+      total: fiveTotal,
+    });
   }
 
   const porFilial: FilialAgg[] = Array.from(filiais.entries()).map(([id, v]) => ({
@@ -413,10 +441,11 @@ Deno.serve(async (req) => {
     }
 
     const allowedFields: DateField[] = ["baixa_data", "pagamento_data", "credito_data"];
-    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "baixa_data";
+    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v15|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const effectiveEndDate = selectedField === "credito_data" ? minDate(endDate, hojeSP) : endDate;
+    const cacheKey = `v16|${selectedField}|${startDate}|${effectiveEndDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
@@ -429,7 +458,7 @@ Deno.serve(async (req) => {
     if (debug) {
       const comparacao = Object.fromEntries(
         await Promise.all(
-          allowedFields.map(async (field) => [field, await agregarRecebimentos(apiToken, startDate, endDate, field)]),
+          allowedFields.map(async (field) => [field, await agregarRecebimentos(apiToken, startDate, field === "credito_data" ? effectiveEndDate : endDate, field)]),
         ),
       );
 
@@ -439,7 +468,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const payload = await agregarRecebimentos(apiToken, startDate, endDate, selectedField);
+    const payload = await agregarRecebimentos(apiToken, startDate, effectiveEndDate, selectedField);
     cache.set(cacheKey, { payload, expiresAt: now + CACHE_TTL_MS });
 
     return new Response(
