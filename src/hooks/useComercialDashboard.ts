@@ -120,6 +120,8 @@ function getChaveContrato(c: IxcContrato): string {
 export function useComercialDashboard({ startDate, endDate: endDateProp, rankingStartDate, rankingEndDate, currentUserId, role }: ComercialDashboardFilters) {
   // Recalcula sempre o "hoje" para nunca ficar defasado em relação ao IXC
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [anoHoje, mesHoje] = hojeStr.split("-");
+  const ultimoDiaMesStr = `${anoHoje}-${mesHoje}-${String(new Date(Number(anoHoje), Number(mesHoje), 0).getDate()).padStart(2, "0")}`;
   const endDate = endDateProp < hojeStr ? endDateProp : hojeStr;
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
@@ -339,7 +341,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
   });
 
   const ordensAgendamentoPeriodoQuery = useQuery({
-    queryKey: ["ixc_ordens_servico_instalacao_periodo", startDate, endDate],
+    queryKey: ["ixc_ordens_servico_instalacao_restante_mes", hojeStr, ultimoDiaMesStr],
     queryFn: async () => {
       try {
         const PAGE_SIZE = 5000;
@@ -355,8 +357,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
             sortname: "data_agenda",
             sortorder: "desc",
             grid_param: JSON.stringify([
-              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${startDate} 00:00:00` },
-              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${endDate} 23:59:59` },
+              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${hojeStr} 00:00:00` },
+              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${ultimoDiaMesStr} 23:59:59` },
             ]),
           });
           const registros = (data.registros ?? []) as Array<Record<string, unknown>>;
