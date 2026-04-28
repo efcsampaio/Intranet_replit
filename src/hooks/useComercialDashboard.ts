@@ -482,6 +482,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const atendimentos = (atendimentosQuery.data ?? []) as unknown as IxcAtendimento[];
     const idsAssuntoInstalacao = (assuntosQuery.data ?? new Set<string>()) as Set<string>;
     const ordensAgendamentoHoje = (ordensAgendamentoHojeQuery.data ?? []) as Array<Record<string, unknown>>;
+    const ordensAgendamentoPeriodo = (ordensAgendamentoPeriodoQuery.data ?? []) as Array<Record<string, unknown>>;
     const assuntosOrdensServico = (assuntosOrdensServicoQuery.data ?? []) as Array<Record<string, unknown>>;
     const clientes = (clientesQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
     const condominios = (condominiosQuery.data ?? []) as unknown as Array<Record<string, unknown>>;
@@ -1036,21 +1037,23 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return dataAtivacao.substring(0, 7) === anoMesAtual;
     });
 
-    // FONTE 2 — Aguardando (pré-contratos agendados no período selecionado,
-    // obrigatoriamente dentro do mesmo mês de referência do filtro).
-    // Usa data_base do pré-contrato (mesmo campo das "Vendas do dia/período")
-    const getDataAgendamentoPreContrato = (pc: IxcContrato): string | undefined => {
-      const rec = pc as unknown as Record<string, unknown>;
-      const raw =
-        (rec.data_base as string | undefined) ??
-        (rec.data as string | undefined) ??
-        (rec.data_cadastro_sistema as string | undefined);
+    // FONTE 2 — Aguardando: OS de ativação de serviço com data_agenda no
+    // período selecionado, obrigatoriamente dentro do mês de referência.
+    const getDataAgendamentoOs = (os: Record<string, unknown>): string | undefined => {
+      const raw = os.data_agenda ?? os.data_reservada ?? os.data_agendamento ?? os.data_abertura;
       if (!raw) return undefined;
-      // Normaliza: extrai YYYY-MM-DD ignorando hora e timezone
       const s = String(raw);
       const match = s.match(/^(\d{4}-\d{2}-\d{2})/);
       const d = match ? match[1] : s.replace("T", " ").substring(0, 10).trim();
       return !d || d === "0000-00-00" ? undefined : d;
+    };
+
+    const isOsAtivacaoServico = (os: Record<string, unknown>) => {
+      const idAssunto = String(os.id_assunto ?? "").trim();
+      const assunto = normalizarTexto(
+        String(assuntoOsMap.get(idAssunto) ?? os.assunto ?? os.assunto_os ?? os.descricao_assunto ?? os.titulo ?? os.mensagem ?? ""),
+      );
+      return /ativacao\s+de\s+servico|instalacao/.test(assunto);
     };
 
     // Considera "pré-contrato" qualquer registro que ainda não foi ativado
@@ -1066,19 +1069,19 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return !dAtiv || dAtiv === "0000-00-00";
     };
 
-    const preContratosNoPeriodo = preContratos.filter((pc) => {
-      if (!isPreContratoAguardando(pc)) return false;
-      const dAg = getDataAgendamentoPreContrato(pc);
+    const ordensAguardandoNoPeriodo = ordensAgendamentoPeriodo.filter((os) => {
+      if (!isOsAtivacaoServico(os)) return false;
+      const dAg = getDataAgendamentoOs(os);
       return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual && dAg >= startDate && dAg <= endDate);
     });
 
     // Dedup apenas por contrato/negócio exato.
     // Não remover por cliente, pois os relatórios do IXC mostram negócios válidos
     // do mesmo cliente em fontes diferentes no mesmo mês.
-    const preContratosNoPeriodoDedup = (() => {
+    const ordensAguardandoNoPeriodoDedup = (() => {
       const vistos = new Set<string>();
-      return preContratosNoPeriodo.filter((pc) => {
-        const chave = getChaveContrato(pc);
+      return ordensAguardandoNoPeriodo.filter((os) => {
+        const chave = getChaveInstalacaoDia(os);
         if (!chave) return true;
         if (vistos.has(chave)) return false;
         vistos.add(chave);
@@ -1092,7 +1095,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .filter((x) => x !== "")
     );
 
-    const preContratosMesmoClienteInstalado = preContratosNoPeriodoDedup
+    const preContratosMesmoClienteInstalado = []
       .filter((pc) => {
         const idCli = pc.id_cliente != null ? String(pc.id_cliente) : "";
         return idCli !== "" && idsClientesInstalados.has(idCli);
