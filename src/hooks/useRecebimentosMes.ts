@@ -42,7 +42,7 @@ interface Params {
   enabled?: boolean;
 }
 
-const STORAGE_PREFIX = "recebimentos-mes-cache:v3:";
+const STORAGE_PREFIX = "recebimentos-mes-cache:v4:";
 
 function readCache(key: string): RecebimentosMesData | undefined {
   try {
