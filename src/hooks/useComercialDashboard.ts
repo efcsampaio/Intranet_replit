@@ -1055,7 +1055,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const status = normalizarTexto(
         String(os.status ?? os.status_os ?? os.status_os_cod ?? os.su_status ?? os.novo_status ?? os.situacao ?? ""),
       );
-      return status === "f" || status === "s" || status.includes("finaliz") || status.includes("solucionad");
+      return status === "f" || status === "s" || status === "osf" || status === "osfi" || status.includes("finaliz") || status.includes("solucionad");
     };
 
     const getChaveInstalacaoDia = (item: Record<string, unknown>) => {
