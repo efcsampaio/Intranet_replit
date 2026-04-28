@@ -337,6 +337,14 @@ async function agregarRecebimentos(
     pagina += 1;
   }
 
+  if (dateField === "credito_data" && fiveTituloIds.size > 0) {
+    filiais.set(FIVE_FILIAL_ID, {
+      clientes: fiveClientes,
+      titulos: fiveTituloIds.size,
+      total: fiveTotal,
+    });
+  }
+
   const porFilial: FilialAgg[] = Array.from(filiais.entries()).map(([id, v]) => ({
     id,
     clientes: v.clientes.size,
@@ -433,10 +441,11 @@ Deno.serve(async (req) => {
     }
 
     const allowedFields: DateField[] = ["baixa_data", "pagamento_data", "credito_data"];
-    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "baixa_data";
+    const selectedField: DateField = allowedFields.includes(dateField) ? dateField : "credito_data";
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v15|${selectedField}|${startDate}|${endDate}|${hojeSP}`;
+    const effectiveEndDate = selectedField === "credito_data" ? minDate(endDate, hojeSP) : endDate;
+    const cacheKey = `v16|${selectedField}|${startDate}|${effectiveEndDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
@@ -449,7 +458,7 @@ Deno.serve(async (req) => {
     if (debug) {
       const comparacao = Object.fromEntries(
         await Promise.all(
-          allowedFields.map(async (field) => [field, await agregarRecebimentos(apiToken, startDate, endDate, field)]),
+          allowedFields.map(async (field) => [field, await agregarRecebimentos(apiToken, startDate, field === "credito_data" ? effectiveEndDate : endDate, field)]),
         ),
       );
 
@@ -459,7 +468,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const payload = await agregarRecebimentos(apiToken, startDate, endDate, selectedField);
+    const payload = await agregarRecebimentos(apiToken, startDate, effectiveEndDate, selectedField);
     cache.set(cacheKey, { payload, expiresAt: now + CACHE_TTL_MS });
 
     return new Response(
