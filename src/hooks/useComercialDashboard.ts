@@ -1051,13 +1051,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return /ativacao\s+de\s+servico|instalacao/.test(assunto);
     };
 
-    const isOsFinalizada = (os: Record<string, unknown>) => {
-      const status = normalizarTexto(
-        String(os.status ?? os.status_os ?? os.status_os_cod ?? os.su_status ?? os.novo_status ?? os.situacao ?? ""),
-      );
-      return status === "f" || status === "s" || status === "osf" || status === "osfi" || status.includes("finaliz") || status.includes("solucionad");
-    };
-
     const getChaveInstalacaoDia = (item: Record<string, unknown>) => {
       const idContrato = String(item.id_contrato ?? item.id_cliente_contrato ?? "").trim();
       if (idContrato && idContrato !== "0") return `contrato:${idContrato}`;
@@ -1068,24 +1061,9 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
     const ordensAguardandoNoPeriodo = ordensAgendamentoPeriodo.filter((os) => {
       if (!isOsAtivacaoServico(os)) return false;
-      if (isOsFinalizada(os)) return false;
       const dAg = getDataAgendamentoOs(os);
       return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual && dAg >= hojeStr && dAg <= ultimoDiaMesStr);
     });
-
-    // Dedup apenas por contrato/negócio exato.
-    // Não remover por cliente, pois os relatórios do IXC mostram negócios válidos
-    // do mesmo cliente em fontes diferentes no mesmo mês.
-    const ordensAguardandoNoPeriodoDedup = (() => {
-      const vistos = new Set<string>();
-      return ordensAguardandoNoPeriodo.filter((os) => {
-        const chave = getChaveInstalacaoDia(os);
-        if (!chave) return true;
-        if (vistos.has(chave)) return false;
-        vistos.add(chave);
-        return true;
-      });
-    })();
 
     const getValorPlanoContrato = (c: IxcContrato): number => {
       const idVd = String(c.id_vd_contrato ?? "").trim();
@@ -1123,7 +1101,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           valor_plano: valorPlano,
         } as unknown as IxcAtendimento;
       }),
-      ...ordensAguardandoNoPeriodoDedup.map((os) => {
+      ...ordensAguardandoNoPeriodo.map((os) => {
         const idCliente = String(os.id_cliente ?? os.cliente_id ?? "").trim();
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dAg = getDataAgendamentoOs(os) ?? "";
