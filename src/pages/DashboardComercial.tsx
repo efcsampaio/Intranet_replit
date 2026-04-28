@@ -781,6 +781,7 @@ const DashboardComercial = () => {
                         return statusExibicao.includes("aguardando") && !finalizada;
                       };
                       const instaladasAguardando = lista.filter(isAguardandoPendente).length;
+                      const totalPeriodoAjustado = instaladasExecutadas + instaladasAguardando;
                       const COLORS_PLANO = ["#06b6d4", "#22d3ee", "#67e8f9", "#0891b2", "#0e7490", "#155e75", "#164e63"];
                       const COLORS_COND = ["#f59e0b", "#fbbf24", "#fcd34d", "#d97706", "#b45309", "#92400e", "#78350f"];
 
@@ -849,7 +850,7 @@ const DashboardComercial = () => {
                           <div className="grid gap-3 sm:grid-cols-3">
                             <div className="rounded-xl border border-white/5 bg-slate-900/40 p-3">
                               <p className="text-[10px] uppercase tracking-[0.12em] text-slate-400">Total no período</p>
-                              <p className="mt-1 text-2xl font-semibold text-slate-100">{lista.length}</p>
+                              <p className="mt-1 text-2xl font-semibold text-slate-100">{totalPeriodoAjustado}</p>
                             </div>
                             <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-3">
                               <p className="text-[10px] uppercase tracking-[0.12em] text-teal-300/80">Já executadas</p>
