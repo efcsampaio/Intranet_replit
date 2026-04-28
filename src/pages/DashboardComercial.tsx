@@ -61,7 +61,27 @@ const DashboardComercial = () => {
   const loading = fastResult.loading && !legacyResult.data;
   const error = !data ? (fastResult.error ?? legacyResult.error) : legacyResult.error;
 
-  const instaladasAguardandoCountUi = data?.instaladasAguardandoCount ?? data?.instaladasAguardandoLista?.length ?? 0;
+  const normalizarStatusInstalacao = (value: unknown) => String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const instaladasAguardandoListaUi = data?.instaladasAguardandoLista ?? [];
+  const instaladasExecutadasUi = instaladasAguardandoListaUi.filter((item) => {
+    const rec = item as Record<string, unknown>;
+    const status = normalizarStatusInstalacao(rec.novo_status ?? rec.status ?? rec.assunto);
+    return status.includes("instalada") || status.includes("executada") || status.includes("finalizada") || status === "s" || status === "f";
+  }).length;
+  const aguardandoPendenteUi = instaladasAguardandoListaUi.filter((item) => {
+    const rec = item as Record<string, unknown>;
+    const statusOriginal = [rec.os_status_original, rec.os_status_os_original, rec.os_status_cod_original, rec.os_situacao_original, rec.os_novo_status_original].map(normalizarStatusInstalacao).join(" ");
+    const statusExibicao = normalizarStatusInstalacao(rec.novo_status ?? rec.status ?? rec.assunto);
+    const finalizada = /\b(f|s|osf|osfi)\b/.test(statusOriginal) || statusOriginal.includes("finaliz") || statusOriginal.includes("solucionad") || statusOriginal.includes("encerrad");
+    return statusExibicao.includes("aguardando") && !finalizada;
+  }).length;
+  const instaladasAguardandoCountUi = instaladasAguardandoListaUi.length > 0
+    ? instaladasExecutadasUi + aguardandoPendenteUi
+    : data?.instaladasAguardandoCount ?? 0;
   const instalacoesPeriodoUi = data?.instalacoesNoPeriodoCount ?? 0;
   const agendamentosDoDiaUi = Number((data as any)?.agendamentosDoDiaCount ?? (data as any)?.agendamentosDiaCount ?? (data as any)?.ordensAgendamentoHojeCount ?? 0);
   const metaMesUi = data?.metaMes ?? 0;
