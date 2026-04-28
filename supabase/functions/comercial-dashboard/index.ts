@@ -345,6 +345,43 @@ async function fetchOrdensServicoAgendamentoHoje(
   return todos;
 }
 
+async function fetchOrdensServicoAgendamentoPeriodo(
+  apiToken: string,
+  startDate: string,
+  endDate: string,
+): Promise<Array<Record<string, unknown>>> {
+  const rp = 5000;
+  const todos: Array<Record<string, unknown>> = [];
+  let pagina = 1;
+  let total = Number.POSITIVE_INFINITY;
+
+  while (todos.length < total && pagina <= 10) {
+    const data = await ixcListar(apiToken, "/su_oss_chamado", {
+      qtype: "data_agenda",
+      query: "",
+      session: "1",
+      sortname: "data_agenda",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: gridParam([
+        { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${startDate} 00:00:00` },
+        { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${endDate} 23:59:59` },
+      ]),
+    });
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? registros.length), 10);
+      total = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
+    if (registros.length === 0) break;
+    todos.push(...registros);
+    if (registros.length < rp) break;
+    pagina += 1;
+  }
+  return todos;
+}
+
 async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesFiltro?: Set<string>) {
   const [condominiosResp, planosResp] = await Promise.all([
     ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] })),
