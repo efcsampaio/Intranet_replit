@@ -120,6 +120,8 @@ function getChaveContrato(c: IxcContrato): string {
 export function useComercialDashboard({ startDate, endDate: endDateProp, rankingStartDate, rankingEndDate, currentUserId, role }: ComercialDashboardFilters) {
   // Recalcula sempre o "hoje" para nunca ficar defasado em relação ao IXC
   const hojeStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [anoHoje, mesHoje] = hojeStr.split("-");
+  const ultimoDiaMesStr = `${anoHoje}-${mesHoje}-${String(new Date(Number(anoHoje), Number(mesHoje), 0).getDate()).padStart(2, "0")}`;
   const endDate = endDateProp < hojeStr ? endDateProp : hojeStr;
   const contratosQuery = useQuery({
     queryKey: ["ixc_contratos_comercial", startDate, endDate],
@@ -339,7 +341,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
   });
 
   const ordensAgendamentoPeriodoQuery = useQuery({
-    queryKey: ["ixc_ordens_servico_instalacao_periodo", startDate, endDate],
+    queryKey: ["ixc_ordens_servico_instalacao_restante_mes", hojeStr, ultimoDiaMesStr],
     queryFn: async () => {
       try {
         const PAGE_SIZE = 5000;
@@ -355,8 +357,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
             sortname: "data_agenda",
             sortorder: "desc",
             grid_param: JSON.stringify([
-              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${startDate} 00:00:00` },
-              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${endDate} 23:59:59` },
+              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${hojeStr} 00:00:00` },
+              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${ultimoDiaMesStr} 23:59:59` },
             ]),
           });
           const registros = (data.registros ?? []) as Array<Record<string, unknown>>;
@@ -1018,23 +1020,16 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       .sort((a, b) => b.totalSales - a.totalSales);
 
     // ============================================================
-    // INSTALADAS + AGUARDANDO NO PERÍODO (MÊS ATUAL)
-    // Soma duas fontes (regra de negócio):
-    //  FONTE 1 — INSTALADAS: contratos com data_ativacao no mês atual
-    //            (mesma base do card "INSTALAÇÕES NO PERÍODO")
-    //  FONTE 2 — AGUARDANDO: pré-contratos (status_contrato = "Pré-contrato"
-    //            ou registros sem data_ativacao) com data_base no mês atual
-    //  Dedup: se o cliente já está em INSTALADAS, remove de AGUARDANDO.
-    //  Atendimentos /su_ticket NÃO entram mais neste card.
+    // INSTALADAS + AGUARDANDO
+    // Regra: instalações executadas no período selecionado + OS de ativação
+    // agendadas de hoje até o fim do mês atual.
     // ============================================================
-    const hojeRefMeta = new Date();
-    const anoMesAtual = `${hojeRefMeta.getFullYear()}-${String(hojeRefMeta.getMonth() + 1).padStart(2, "0")}`;
+    const anoMesAtual = hojeStr.substring(0, 7);
 
-    // FONTE 1 — Instaladas (contratos ativados no mês atual)
-    const contratosInstaladosMesAtual = contratosAtivos.filter((c) => {
+    const contratosInstaladosNoPeriodo = contratosAtivos.filter((c) => {
       const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
       if (!dataAtivacao || dataAtivacao === "0000-00-00") return false;
-      return dataAtivacao.substring(0, 7) === anoMesAtual;
+      return dataAtivacao >= startDate && dataAtivacao <= endDate;
     });
 
     // FONTE 2 — Aguardando: OS de ativação de serviço com data_agenda no
@@ -1067,7 +1062,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     const ordensAguardandoNoPeriodo = ordensAgendamentoPeriodo.filter((os) => {
       if (!isOsAtivacaoServico(os)) return false;
       const dAg = getDataAgendamentoOs(os);
-      return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual && dAg >= startDate && dAg <= endDate);
+      return Boolean(dAg && dAg.substring(0, 7) === anoMesAtual && dAg >= hojeStr && dAg <= ultimoDiaMesStr);
     });
 
     // Dedup apenas por contrato/negócio exato.
@@ -1096,7 +1091,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     };
 
     const instaladasAguardandoLista: IxcAtendimento[] = [
-      ...contratosInstaladosMesAtual.map((c) => {
+      ...contratosInstaladosNoPeriodo.map((c) => {
         const idCliente = c.id_cliente != null ? String(c.id_cliente) : "";
         const clienteNome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
         const dataAtivacao = String(c.data_ativacao ?? "").substring(0, 10);
