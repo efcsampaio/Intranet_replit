@@ -758,6 +758,15 @@ const DashboardComercial = () => {
                     {/* Gráficos (apenas quando expandido) */}
                     {showInstAgCharts && (() => {
                       const lista = data?.instaladasAguardandoLista ?? [];
+                      const instaladasExecutadas = lista.filter((item) => {
+                        const rec = item as Record<string, unknown>;
+                        const status = String(rec.novo_status ?? rec.status ?? rec.assunto ?? "")
+                          .normalize("NFD")
+                          .replace(/[\u0300-\u036f]/g, "")
+                          .toLowerCase();
+                        return status.includes("instalada") || status.includes("executada") || status.includes("finalizada") || status === "s" || status === "f";
+                      }).length;
+                      const instaladasAguardando = Math.max(0, lista.length - instaladasExecutadas);
                       const COLORS_PLANO = ["#06b6d4", "#22d3ee", "#67e8f9", "#0891b2", "#0e7490", "#155e75", "#164e63"];
                       const COLORS_COND = ["#f59e0b", "#fbbf24", "#fcd34d", "#d97706", "#b45309", "#92400e", "#78350f"];
 
@@ -822,7 +831,23 @@ const DashboardComercial = () => {
                       }
 
                       return (
-                        <div className="mt-5 grid gap-4 md:grid-cols-2 animate-fade-in">
+                        <div className="mt-5 space-y-4 animate-fade-in">
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            <div className="rounded-xl border border-white/5 bg-slate-900/40 p-3">
+                              <p className="text-[10px] uppercase tracking-[0.12em] text-slate-400">Total no período</p>
+                              <p className="mt-1 text-2xl font-semibold text-slate-100">{lista.length}</p>
+                            </div>
+                            <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-3">
+                              <p className="text-[10px] uppercase tracking-[0.12em] text-teal-300/80">Já executadas</p>
+                              <p className="mt-1 text-2xl font-semibold text-teal-300">{instaladasExecutadas}</p>
+                            </div>
+                            <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3">
+                              <p className="text-[10px] uppercase tracking-[0.12em] text-amber-300/80">Aguardando</p>
+                              <p className="mt-1 text-2xl font-semibold text-amber-300">{instaladasAguardando}</p>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-4 md:grid-cols-2">
                           {/* Por plano */}
                           <div className="rounded-xl bg-slate-900/40 border border-white/5 p-3">
                              <h4 className="text-xs font-semibold text-slate-200 mb-2 flex items-center justify-between gap-2">
@@ -909,6 +934,7 @@ const DashboardComercial = () => {
                                  </ResponsiveContainer>
                                </div>
                              )}
+                          </div>
                           </div>
                         </div>
                       );
