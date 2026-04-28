@@ -338,6 +338,44 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     refetchOnWindowFocus: false,
   });
 
+  const ordensAgendamentoPeriodoQuery = useQuery({
+    queryKey: ["ixc_ordens_servico_instalacao_periodo", startDate, endDate],
+    queryFn: async () => {
+      try {
+        const PAGE_SIZE = 5000;
+        const acumulado: Array<Record<string, unknown>> = [];
+        let pagina = 1;
+        let total = Infinity;
+
+        while (pagina <= 5 && acumulado.length < total) {
+          const data = await devlem1.ordensServico({
+            qtype: "data_agenda",
+            rp: PAGE_SIZE,
+            pagina,
+            sortname: "data_agenda",
+            sortorder: "desc",
+            grid_param: JSON.stringify([
+              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${startDate} 00:00:00` },
+              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${endDate} 23:59:59` },
+            ]),
+          });
+          const registros = (data.registros ?? []) as Array<Record<string, unknown>>;
+          total = Number(data.total ?? 0) || registros.length;
+          acumulado.push(...registros);
+          if (registros.length < PAGE_SIZE) break;
+          pagina += 1;
+        }
+
+        return acumulado;
+      } catch (err) {
+        console.error("[Comercial] Erro ao buscar OS agendadas do período:", err);
+        return [];
+      }
+    },
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
   const assuntosOrdensServicoQuery = useQuery({
     queryKey: ["ixc_su_oss_assunto_instalacao"],
     queryFn: async () => {
