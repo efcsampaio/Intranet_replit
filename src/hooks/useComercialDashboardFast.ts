@@ -143,7 +143,7 @@ export function useComercialDashboardFast(
         rankingVendedoresPap: agg?.rankingVendedoresPap ?? (legacyData as any)?.rankingVendedoresPap ?? [],
         anoMesReferenciaInstaladas: base.anoMesReferenciaInstaladas,
         metaMes,
-        percentualMeta: metaMes > 0 ? Math.min(100, ((instaladasAgg?.instaladasAguardandoCount ?? base.instaladasAguardandoCount) / metaMes) * 100) : 0,
+        percentualMeta: metaMes > 0 ? ((instaladasAgg?.instaladasAguardandoCount ?? base.instaladasAguardandoCount) / metaMes) * 100 : 0,
         goals,
         isSupervisor,
         isBackoffice,

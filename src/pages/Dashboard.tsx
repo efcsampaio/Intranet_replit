@@ -67,7 +67,8 @@ const Dashboard = () => {
 
   const metaMes = (data?.metaMes as number | undefined) ?? 0;
   const instalacoesPeriodo = (data?.instalacoesNoPeriodoCount as number | undefined) ?? 0;
-  const percentual = metaMes > 0 ? Math.min(100, (instalacoesPeriodo / metaMes) * 100) : 0;
+  const percentual = metaMes > 0 ? (instalacoesPeriodo / metaMes) * 100 : 0;
+  const percentualBar = Math.min(100, Math.max(0, percentual));
   const canEditGoal = Boolean(data?.canEditGoal);
   const vendasDoDia = (data?.vendasDoDiaCount as number | undefined) ?? 0;
   const instalacoesDoDia = (data?.instalacoesDoDiaCount as number | undefined) ?? 0;
@@ -94,12 +95,14 @@ const Dashboard = () => {
   const [liqModalOpen, setLiqModalOpen] = useState(false);
   const [liqInputValue, setLiqInputValue] = useState("");
   const liquidezAtual = instalacoesPeriodo - cancelamentosCount;
-  const pctLiquidez = metaLiquidez > 0 ? Math.min(100, (liquidezAtual / metaLiquidez) * 100) : 0;
+  const pctLiquidez = metaLiquidez > 0 ? (liquidezAtual / metaLiquidez) * 100 : 0;
+  const pctLiquidezBar = Math.min(100, Math.max(0, pctLiquidez));
 
   // Meta Financeira (mesmo cálculo do card "Projeção de gastos" da seção Financeiro)
   const projecaoGastosGlobal = Number((projecaoFinanceiraRow as any)?.projecao_gastos ?? 1300000);
   const gastosAtuaisGlobal = gastosMes?.totalPago ?? 0;
-  const pctMetaFinanceira = projecaoGastosGlobal > 0 ? Math.min(100, (gastosAtuaisGlobal / projecaoGastosGlobal) * 100) : 0;
+  const pctMetaFinanceira = projecaoGastosGlobal > 0 ? (gastosAtuaisGlobal / projecaoGastosGlobal) * 100 : 0;
+  const pctMetaFinanceiraBar = Math.min(100, Math.max(0, pctMetaFinanceira));
   const finBarColor =
     pctMetaFinanceira >= 90 ? "bg-rose-400" : pctMetaFinanceira >= 75 ? "bg-amber-400" : "bg-emerald-400";
   const finTextColor =
@@ -216,7 +219,7 @@ const Dashboard = () => {
                       <div className={`mt-3 ${progressTrackClass}`}>
                         <div
                           className={`${progressFillClass} from-sky-400 to-cyan-400 text-sky-400`}
-                          style={{ width: `${pctLiquidez}%` }}
+                          style={{ width: `${pctLiquidezBar}%` }}
                         />
                       </div>
                     ) : (
@@ -253,7 +256,7 @@ const Dashboard = () => {
                     <div className={`mt-3 ${progressTrackClass}`}>
                       <div
                         className={`${progressFillClass} ${finBarColor} text-emerald-400`}
-                        style={{ width: `${pctMetaFinanceira}%` }}
+                        style={{ width: `${pctMetaFinanceiraBar}%` }}
                       />
                     </div>
 
@@ -311,7 +314,7 @@ const Dashboard = () => {
                       <div className={`mt-3 ${progressTrackClass}`}>
                         <div
                           className={`${progressFillClass} from-emerald-400 to-cyan-400 text-emerald-400`}
-                          style={{ width: `${percentual}%` }}
+                          style={{ width: `${percentualBar}%` }}
                         />
                       </div>
                     ) : (
