@@ -110,11 +110,13 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
     qtd: entradasPorCondominioMap.get(normalizeCondominio(nome)) ?? 0,
   }));
 
-  const pct = projecao > 0 ? Math.min(100, (faturamento / projecao) * 100) : 0;
+  const pct = projecao > 0 ? (faturamento / projecao) * 100 : 0;
+  const pctBar = Math.min(100, Math.max(0, pct));
 
   const projecaoGastos = Number((projecaoRow as any)?.projecao_gastos ?? 1300000);
   const gastosAtuais = gastosMes?.totalPago ?? 0;
-  const pctGastos = projecaoGastos > 0 ? Math.min(100, (gastosAtuais / projecaoGastos) * 100) : 0;
+  const pctGastos = projecaoGastos > 0 ? (gastosAtuais / projecaoGastos) * 100 : 0;
+  const pctGastosBar = Math.min(100, Math.max(0, pctGastos));
   const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   const gastosBarColor = pctGastos >= 90 ? "bg-rose-400" : pctGastos >= 80 ? "bg-amber-400" : "bg-emerald-400";
@@ -127,7 +129,8 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
       : "drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]";
 
   const projecaoCanc = Number((projecaoRow as any)?.projecao_cancelamentos ?? 500);
-  const pctCanc = projecaoCanc > 0 ? Math.min(100, (cancelamentosCount / projecaoCanc) * 100) : 0;
+  const pctCanc = projecaoCanc > 0 ? (cancelamentosCount / projecaoCanc) * 100 : 0;
+  const pctCancBar = Math.min(100, Math.max(0, pctCanc));
   const cancBar = pctCanc >= 90 ? "bg-rose-400" : pctCanc >= 80 ? "bg-amber-400" : "bg-emerald-400";
   const cancText = pctCanc >= 90 ? "text-rose-400" : pctCanc >= 80 ? "text-amber-400" : "text-emerald-400";
   const cancGlow =
@@ -291,7 +294,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             </div>
           </div>
           <div className={`mt-3 ${progressTrackClass}`}>
-            <div className={`${progressFillClass} from-cyan-400 to-emerald-400 text-cyan-400`} style={{ width: `${pct}%` }} />
+            <div className={`${progressFillClass} from-cyan-400 to-emerald-400 text-cyan-400`} style={{ width: `${pctBar}%` }} />
           </div>
 
           {/* Totais do período */}
@@ -356,7 +359,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             </div>
           </div>
           <div className={`mt-3 ${progressTrackClass}`}>
-            <div className={`${progressFillClass} ${gastosBarColor} text-emerald-400`} style={{ width: `${pctGastos}%` }} />
+            <div className={`${progressFillClass} ${gastosBarColor} text-emerald-400`} style={{ width: `${pctGastosBar}%` }} />
           </div>
           <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
         </div>
@@ -392,7 +395,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             </div>
           </div>
           <div className={`mt-3 ${progressTrackClass}`}>
-            <div className={`${progressFillClass} ${cancBar} text-orange-400`} style={{ width: `${pctCanc}%` }} />
+            <div className={`${progressFillClass} ${cancBar} text-orange-400`} style={{ width: `${pctCancBar}%` }} />
           </div>
           <p className={cardDescClass}>Cancelamentos elegíveis no mês vs. teto.</p>
           <ModalHint label={cancelamentosDetalhesOpen ? "Clique para recolher" : "Clique para ver condomínios"} expanded={cancelamentosDetalhesOpen} />

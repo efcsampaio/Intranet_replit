@@ -86,11 +86,13 @@ const DashboardComercial = () => {
   const agendamentosDoDiaUi = Number((data as any)?.agendamentosDoDiaCount ?? (data as any)?.agendamentosDiaCount ?? (data as any)?.ordensAgendamentoHojeCount ?? 0);
   const metaMesUi = data?.metaMes ?? 0;
   const percentualMetaUi = metaMesUi > 0
-    ? Math.min(100, (instalacoesPeriodoUi / metaMesUi) * 100)
+    ? (instalacoesPeriodoUi / metaMesUi) * 100
     : 0;
+  const percentualMetaBarUi = Math.min(100, Math.max(0, percentualMetaUi));
   const percentualInstAgUi = metaMesUi > 0
-    ? Math.min(100, (instaladasAguardandoCountUi / metaMesUi) * 100)
+    ? (instaladasAguardandoCountUi / metaMesUi) * 100
     : 0;
+  const percentualInstAgBarUi = Math.min(100, Math.max(0, percentualInstAgUi));
 
   const upsertGoal = useUpsertSalesGoal();
 
@@ -595,7 +597,7 @@ const DashboardComercial = () => {
                       <div className={progressTrackClass}>
                         <div
                           className={`${progressFillClass} from-emerald-400 to-cyan-400 text-emerald-400`}
-                          style={{ width: `${percentualMetaUi}%` }}
+                          style={{ width: `${percentualMetaBarUi}%` }}
                         />
                       </div>
                     ) : (
@@ -767,7 +769,7 @@ const DashboardComercial = () => {
                           <div className={progressTrackClass}>
                             <div
                               className="h-full rounded-full bg-orange-400 transition-all duration-500"
-                              style={{ width: `${percentualInstAgUi}%` }}
+                              style={{ width: `${percentualInstAgBarUi}%` }}
                             />
                           </div>
                         </div>
