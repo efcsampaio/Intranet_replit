@@ -18,6 +18,7 @@ import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
 import { useLiquidezGoal, useUpsertLiquidezGoal } from "@/hooks/useLiquidezGoal";
 import { useProjecaoFaturamento } from "@/hooks/useProjecaoFaturamento";
 import { useGastosMes } from "@/hooks/useGastosMes";
+import { useRecebimentosMes } from "@/hooks/useRecebimentosMes";
 import {
   glassCardClass,
   pageBgClass,
