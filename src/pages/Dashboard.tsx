@@ -100,7 +100,18 @@ const Dashboard = () => {
   const pctLiquidezBar = Math.min(100, Math.max(0, pctLiquidez));
 
   // Meta Financeira (mesmo cálculo do card "Projeção de gastos" da seção Financeiro)
-  const projecaoGastosGlobal = Number((projecaoFinanceiraRow as any)?.projecao_gastos ?? 1300000);
+  // Teto = 70% da projeção de faturamento; no último dia do mês, se faturamento real < projeção, usa 70% do real.
+  const { data: recebimentosGlobal } = useRecebimentosMes({ startDate, endDate });
+  const projF1G = Number((projecaoFinanceiraRow as any)?.projecao_filial_1 ?? 0);
+  const projF9G = Number((projecaoFinanceiraRow as any)?.projecao_filial_9 ?? 0);
+  const projF10G = Number((projecaoFinanceiraRow as any)?.projecao_filial_10 ?? 0);
+  const somaFiliaisG = projF1G + projF9G + projF10G;
+  const projecaoFaturamentoGlobal = somaFiliaisG > 0 ? somaFiliaisG : Number((projecaoFinanceiraRow as any)?.projecao_faturamento ?? 0);
+  const faturamentoRealGlobal = Number(recebimentosGlobal?.totalRecebido ?? 0);
+  const ultimoDiaMesG = endOfMonth(today).getDate();
+  const isUltimoDiaG = today.getDate() === ultimoDiaMesG;
+  const baseTetoG = isUltimoDiaG && faturamentoRealGlobal < projecaoFaturamentoGlobal ? faturamentoRealGlobal : projecaoFaturamentoGlobal;
+  const projecaoGastosGlobal = baseTetoG * 0.7;
   const gastosAtuaisGlobal = gastosMes?.totalPago ?? 0;
   const pctMetaFinanceira = projecaoGastosGlobal > 0 ? (gastosAtuaisGlobal / projecaoGastosGlobal) * 100 : 0;
   const pctMetaFinanceiraBar = Math.min(100, Math.max(0, pctMetaFinanceira));
