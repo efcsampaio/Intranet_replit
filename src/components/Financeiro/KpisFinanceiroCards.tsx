@@ -113,7 +113,13 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const pct = projecao > 0 ? (faturamento / projecao) * 100 : 0;
   const pctBar = Math.min(100, Math.max(0, pct));
 
-  const projecaoGastos = Number((projecaoRow as any)?.projecao_gastos ?? 1300000);
+  // Teto de gastos = 70% da projeção de faturamento (30% de liquidez).
+  // No último dia do mês, se o faturamento real não atingiu a projeção,
+  // o teto é recalculado sobre o recebimento real (70% do realizado).
+  const ultimoDiaMes = endOfMonth(today).getDate();
+  const isUltimoDia = today.getDate() === ultimoDiaMes;
+  const baseTeto = isUltimoDia && faturamento < projecao ? faturamento : projecao;
+  const projecaoGastos = baseTeto * 0.7;
   const gastosAtuais = gastosMes?.totalPago ?? 0;
   const pctGastos = projecaoGastos > 0 ? (gastosAtuais / projecaoGastos) * 100 : 0;
   const pctGastosBar = Math.min(100, Math.max(0, pctGastos));
