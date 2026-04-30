@@ -367,7 +367,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <div className={`mt-3 ${progressTrackClass}`}>
             <div className={`${progressFillClass} ${gastosBarColor} text-emerald-400`} style={{ width: `${pctGastosBar}%` }} />
           </div>
-          <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
+          <p className={cardDescClass}>Teto = 70% da projeção de faturamento (30% de liquidez). No último dia do mês ajusta para 70% do recebimento real.</p>
         </div>
 
         <div className={`${glassCardClass} group text-left animate-fade-in transition-colors ${cancelamentosDetalhesOpen ? "lg:col-span-3" : ""} ${cancAlertClass}`}>
