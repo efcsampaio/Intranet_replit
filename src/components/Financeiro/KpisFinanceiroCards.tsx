@@ -113,7 +113,13 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
   const pct = projecao > 0 ? (faturamento / projecao) * 100 : 0;
   const pctBar = Math.min(100, Math.max(0, pct));
 
-  const projecaoGastos = Number((projecaoRow as any)?.projecao_gastos ?? 1300000);
+  // Teto de gastos = 70% da projeção de faturamento (30% de liquidez).
+  // No último dia do mês, se o faturamento real não atingiu a projeção,
+  // o teto é recalculado sobre o recebimento real (70% do realizado).
+  const ultimoDiaMes = endOfMonth(today).getDate();
+  const isUltimoDia = today.getDate() === ultimoDiaMes;
+  const baseTeto = isUltimoDia && faturamento < projecao ? faturamento : projecao;
+  const projecaoGastos = baseTeto * 0.7;
   const gastosAtuais = gastosMes?.totalPago ?? 0;
   const pctGastos = projecaoGastos > 0 ? (gastosAtuais / projecaoGastos) * 100 : 0;
   const pctGastosBar = Math.min(100, Math.max(0, pctGastos));
@@ -337,9 +343,9 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de gastos</span>
               {canEdit && (
-                <button onClick={() => setGastosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
+                <span className="text-[10px] text-slate-500" title="Calculado automaticamente: 70% da projeção de faturamento">
+                  auto
+                </span>
               )}
             </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10">
@@ -361,7 +367,7 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
           <div className={`mt-3 ${progressTrackClass}`}>
             <div className={`${progressFillClass} ${gastosBarColor} text-emerald-400`} style={{ width: `${pctGastosBar}%` }} />
           </div>
-          <p className={cardDescClass}>Consumo em relação ao teto de gastos do mês.</p>
+          <p className={cardDescClass}>Teto = 70% da projeção de faturamento (30% de liquidez). No último dia do mês ajusta para 70% do recebimento real.</p>
         </div>
 
         <div className={`${glassCardClass} group text-left animate-fade-in transition-colors ${cancelamentosDetalhesOpen ? "lg:col-span-3" : ""} ${cancAlertClass}`}>
