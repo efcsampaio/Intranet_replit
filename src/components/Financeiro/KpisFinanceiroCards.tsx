@@ -343,9 +343,9 @@ const KpisFinanceiroCards = ({ cancelamentosAtual, loadingCancelamentos }: Props
             <div className="flex items-center gap-2">
               <span className={cardLabelClass}>Projeção de gastos</span>
               {canEdit && (
-                <button onClick={() => setGastosOpen(true)} className="text-slate-400 hover:text-rose-400 transition-colors" title="Editar teto de gastos">
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
+                <span className="text-[10px] text-slate-500" title="Calculado automaticamente: 70% da projeção de faturamento">
+                  auto
+                </span>
               )}
             </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10">
