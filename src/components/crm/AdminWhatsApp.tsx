@@ -9,8 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { Send, Save, MessageCircle, RefreshCw } from "lucide-react";
-import { EvolutionHealthcheck } from
-"@/components/admin/EvolutionHealthcheck";
+import { EvolutionHealthcheck } from "@/components/admin/EvolutionHealthcheck";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 interface Settings {
@@ -40,14 +39,7 @@ const [manualMessage, setManualMessage] = useState("");
 const [sending, setSending] = useState(false);
 const loadAll = async () => {
 setLoading(true);
-const [s, o] = await Promise.all([
-supabase.from("whatsapp_settings").select("*").limit(1).maybeSingle(),
-supabase
-.from("whatsapp_outreach")
-.select("*")
-.order("created_at", { ascending: false })
-.limit(100),
-]);
+const [s, o] = await Promise.all([ supabase.from("whatsapp_settings").select("*").limit(1).maybeSingle(), supabase .from("whatsapp_outreach") .select("*") .order("created_at", { ascending: false }) .limit(100), ]);
 if (s.data) setSettings(s.data as Settings);
 if (o.data) setOutreach(o.data as OutreachRow[]);
 setLoading(false);
@@ -58,19 +50,12 @@ loadAll();
 const saveSettings = async () => {
 if (!settings) return;
 setSaving(true);
-const { error } = await supabase
-.from("whatsapp_settings")
-.update({
-message_template: settings.message_template,
-cooldown_days: settings.cooldown_days,
-score_threshold: settings.score_threshold,
-auto_send_enabled: settings.auto_send_enabled,
-})
-.eq("id", settings.id);
+const { error } = await supabase .from("whatsapp_settings") .update({
+message_template: settings.message_template, cooldown_days: settings.cooldown_days, score_threshold: settings.score_threshold, auto_send_enabled: settings.auto_send_enabled,
+}) .eq("id", settings.id);
 setSaving(false);
 if (error) {
-toast({ title: "Erro", description: error.message, variant:
-"destructive" });
+toast({ title: "Erro", description: error.message, variant: "destructive" });
 } else {
 toast({ title: "Configurações salvas" });
 }
@@ -81,19 +66,15 @@ toast({ title: "Informe o telefone", variant: "destructive" });
 return;
 }
 setSending(true);
-const { data, error } = await
-supabase.functions.invoke("whatsapp-outreach", {
+const { data, error } = await supabase.functions.invoke("whatsapp-outreach", {
 body: {
-phone: manualPhone,
-message: manualMessage || undefined,
-mode: "manual",
+phone: manualPhone, message: manualMessage || undefined, mode: "manual",
 },
 });
 setSending(false);
 if (error || (data && (data as any).error)) {
 toast({
-title: "Falha no envio",
-description: error?.message || (data as any)?.error,
+title: "Falha no envio", description: error?.message || (data as any)?.error,
 variant: "destructive",
 });
 } else if ((data as any)?.skipped) {
@@ -108,10 +89,7 @@ loadAll();
 if (loading) return <div
 className="text-muted-foreground">Carregando...</div>;
 const stats = {
-total: outreach.length,
-success: outreach.filter((o) => o.status === "success").length,
-failed: outreach.filter((o) => o.status === "failed").length,
-auto: outreach.filter((o) => o.mode === "auto").length,
+total: outreach.length, success: outreach.filter((o) => o.status === "success").length, failed: outreach.filter((o) => o.status === "failed").length, auto: outreach.filter((o) => o.mode === "auto").length,
 };
 return (
 <div className="space-y-6">
@@ -123,13 +101,11 @@ return (
 </Card>
 <Card className="p-4">
 <div className="text-xs text-muted-foreground">Sucesso</div>
-<div className="text-2xl font-bold
-text-accent">{stats.success}</div>
+<div className="text-2xl font-bold text-accent">{stats.success}</div>
 </Card>
 <Card className="p-4">
 <div className="text-xs text-muted-foreground">Falhas</div>
-<div className="text-2xl font-bold
-text-destructive">{stats.failed}</div>
+<div className="text-2xl font-bold text-destructive">{stats.failed}</div>
 </Card>
 <Card className="p-4">
 <div className="text-xs text-muted-foreground">Automáticos</div>
@@ -149,10 +125,8 @@ text-destructive">{stats.failed}</div>
 Dispara mensagem ao detectar lead com score abaixo do limite
 </p>
 </div>
-<Switch
-checked={settings.auto_send_enabled}
-onCheckedChange={(v) =>
-setSettings({ ...settings, auto_send_enabled: v })
+<Switch checked={settings.auto_send_enabled}
+onCheckedChange={(v) => setSettings({ ...settings, auto_send_enabled: v })
 }
 />
 </div>
@@ -160,12 +134,9 @@ setSettings({ ...settings, auto_send_enabled: v })
 <div>
 <Label>Score mínimo (limite)</Label>
 <Input
-type="number"
-value={settings.score_threshold}
-onChange={(e) =>
-setSettings({
-...settings,
-score_threshold: parseInt(e.target.value) || 70,
+type="number" value={settings.score_threshold}
+onChange={(e) => setSettings({
+...settings, score_threshold: parseInt(e.target.value) || 70,
 })
 }
 />
@@ -173,12 +144,9 @@ score_threshold: parseInt(e.target.value) || 70,
 <div>
 <Label>Cooldown (dias)</Label>
 <Input
-type="number"
-value={settings.cooldown_days}
-onChange={(e) =>
-setSettings({
-...settings,
-cooldown_days: parseInt(e.target.value) || 7,
+type="number" value={settings.cooldown_days}
+onChange={(e) => setSettings({
+...settings, cooldown_days: parseInt(e.target.value) || 7,
 })
 }
 />
@@ -191,11 +159,9 @@ Variáveis: {"{nome}"}, {"{provedor}"}, {"{download}"},
 {"{upload}"},{" "}
 {"{ping}"}, {"{plano}"}, {"{score}"}
 </p>
-<Textarea
-rows={6}
+<Textarea rows={6}
 value={settings.message_template}
-onChange={(e) =>
-setSettings({ ...settings, message_template: e.target.value })
+onChange={(e) => setSettings({ ...settings, message_template: e.target.value })
 }
 />
 </div>
@@ -213,17 +179,14 @@ setSettings({ ...settings, message_template: e.target.value })
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 <div>
 <Label>Telefone (com DDD)</Label>
-<Input
-placeholder="11999999999"
-value={manualPhone}
+<Input placeholder="11999999999" value={manualPhone}
 onChange={(e) => setManualPhone(e.target.value)}
 />
 </div>
 </div>
 <div>
 <Label>Mensagem (opcional --- usa template se vazio)</Label>
-<Textarea
-rows={4}
+<Textarea rows={4}
 value={manualMessage}
 onChange={(e) => setManualMessage(e.target.value)}
 />
@@ -244,14 +207,11 @@ Atualizar
 </div>
 <div className="space-y-2 max-h-[480px] overflow-y-auto">
 {outreach.length === 0 && (
-<p className="text-sm text-muted-foreground">Nenhum envio
-ainda.</p>
+<p className="text-sm text-muted-foreground">Nenhum envio ainda.</p>
 )}
 {outreach.map((o) => (
-<div
-key={o.id}
-className="flex items-start justify-between gap-4 border border-border
-rounded-lg p-3 text-sm"
+<div key={o.id}
+className="flex items-start justify-between gap-4 border border-border rounded-lg p-3 text-sm"
 >
 <div className="flex-1 min-w-0">
 <div className="flex items-center gap-2 mb-1">
@@ -263,8 +223,7 @@ variant={o.status === "success" ? "default" : "destructive"}
 </Badge>
 <Badge variant="outline">{o.mode}</Badge>
 </div>
-<p className="text-muted-foreground line-clamp-2
-whitespace-pre-line">
+<p className="text-muted-foreground line-clamp-2 whitespace-pre-line">
 {o.message}
 </p>
 {o.error && (

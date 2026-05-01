@@ -7,19 +7,13 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from
-"@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
+Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import {
-Bot, Save, RefreshCw, MessageCircle, BookOpen, Sliders, BarChart3,
-Plus, Trash2, UserCheck, Send,
+Bot, Save, RefreshCw, MessageCircle, BookOpen, Sliders, BarChart3, Plus, Trash2, UserCheck, Send,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -63,19 +57,13 @@ active: boolean;
 created_at: string;
 }
 const MODELS = [
-{ value: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash (rápido
-e barato)" },
-{ value: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro (mais
-inteligente)" },
-{ value: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash
-Lite (mais barato)" },
-];
+{ value: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash (rápido e barato)" },
+{ value: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro (mais inteligente)" },
+{ value: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite (mais barato)" }, ];
 export function AdminBotIA() {
 const [config, setConfig] = useState<AIConfig | null>(null);
-const [conversations, setConversations] =
-useState<Conversation[]>([]);
-const [selectedConv, setSelectedConv] = useState<Conversation |
-null>(null);
+const [conversations, setConversations] = useState<Conversation[]>([]);
+const [selectedConv, setSelectedConv] = useState<Conversation | null>(null);
 const [messages, setMessages] = useState<Message[]>([]);
 const [kb, setKb] = useState<KBItem[]>([]);
 const [loading, setLoading] = useState(true);
@@ -87,19 +75,7 @@ const [kbContent, setKbContent] = useState("");
 const [kbAdding, setKbAdding] = useState(false);
 async function loadAll() {
 setLoading(true);
-const [cfgRes, convRes, kbRes] = await Promise.all([
-supabase.from("whatsapp_ai_config").select("*").limit(1).maybeSingle(),
-supabase
-.from("whatsapp_conversations")
-.select("*")
-.order("last_message_at", { ascending: false })
-.limit(100),
-supabase
-.from("whatsapp_knowledge_base")
-.select("id, source, category, title, content, active, created_at")
-.order("created_at", { ascending: false })
-.limit(200),
-]);
+const [cfgRes, convRes, kbRes] = await Promise.all([ supabase.from("whatsapp_ai_config").select("*").limit(1).maybeSingle(), supabase .from("whatsapp_conversations") .select("*") .order("last_message_at", { ascending: false }) .limit(100), supabase .from("whatsapp_knowledge_base") .select("id, source, category, title, content, active, created_at") .order("created_at", { ascending: false }) .limit(200), ]);
 if (cfgRes.data) setConfig(cfgRes.data as AIConfig);
 if (convRes.data) setConversations(convRes.data as Conversation[]);
 if (kbRes.data) setKb(kbRes.data as KBItem[]);
@@ -110,54 +86,33 @@ loadAll();
 }, []);
 async function loadMessages(conv: Conversation) {
 setSelectedConv(conv);
-const { data } = await supabase
-.from("whatsapp_messages")
-.select("*")
-.eq("conversation_id", conv.id)
-.order("created_at", { ascending: true });
+const { data } = await supabase .from("whatsapp_messages") .select("*") .eq("conversation_id", conv.id) .order("created_at", { ascending: true });
 setMessages((data ?? []) as Message[]);
 }
 async function saveConfig() {
 if (!config) return;
 setSaving(true);
-const { error } = await supabase
-.from("whatsapp_ai_config")
-.update({
-enabled: config.enabled,
-model: config.model,
-system_prompt: config.system_prompt,
-temperature: config.temperature,
-rag_top_k: config.rag_top_k,
-rag_threshold: config.rag_threshold,
-handoff_keywords: config.handoff_keywords,
-max_messages_per_conversation: config.max_messages_per_conversation,
-})
-.eq("id", config.id);
+const { error } = await supabase .from("whatsapp_ai_config") .update({
+enabled: config.enabled, model: config.model, system_prompt: config.system_prompt, temperature: config.temperature, rag_top_k: config.rag_top_k, rag_threshold: config.rag_threshold, handoff_keywords: config.handoff_keywords, max_messages_per_conversation: config.max_messages_per_conversation,
+}) .eq("id", config.id);
 setSaving(false);
 if (error) {
-toast({ title: "Erro ao salvar", description: error.message, variant:
-"destructive" });
+toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
 } else {
 toast({ title: "Configuração salva! 🤖" });
 }
 }
 async function toggleHandoff(conv: Conversation) {
 const newVal = !conv.human_handoff;
-const { error } = await supabase
-.from("whatsapp_conversations")
-.update({
-human_handoff: newVal,
-status: newVal ? "handoff" : "open",
-})
-.eq("id", conv.id);
+const { error } = await supabase .from("whatsapp_conversations") .update({
+human_handoff: newVal, status: newVal ? "handoff" : "open",
+}) .eq("id", conv.id);
 if (error) {
-toast({ title: "Erro", description: error.message, variant:
-"destructive" });
+toast({ title: "Erro", description: error.message, variant: "destructive" });
 return;
 }
 toast({
-title: newVal ? "🙋 Bot pausado nesta conversa" : "🤖 Bot
-reativado",
+title: newVal ? "🙋 Bot pausado nesta conversa" : "🤖 Bot reativado",
 });
 await loadAll();
 if (selectedConv?.id === conv.id) {
@@ -170,24 +125,18 @@ toast({ title: "Conteúdo é obrigatório", variant: "destructive" });
 return;
 }
 setKbAdding(true);
-const { data, error } = await
-supabase.functions.invoke("opasuite-ingest", {
+const { data, error } = await supabase.functions.invoke("opasuite-ingest", {
 body: {
 items: [
 {
-title: kbTitle || null,
-category: kbCategory || null,
-content: kbContent,
-source: "manual",
-},
-],
+title: kbTitle || null, category: kbCategory || null, content: kbContent, source: "manual",
+}, ],
 },
 });
 setKbAdding(false);
 if (error || (data as any)?.error) {
 toast({
-title: "Erro ao adicionar",
-description: error?.message || (data as any)?.error,
+title: "Erro ao adicionar", description: error?.message || (data as any)?.error,
 variant: "destructive",
 });
 return;
@@ -199,21 +148,16 @@ setKbContent("");
 await loadAll();
 }
 async function deleteKB(id: string) {
-const { error } = await
-supabase.from("whatsapp_knowledge_base").delete().eq("id", id);
+const { error } = await supabase.from("whatsapp_knowledge_base").delete().eq("id", id);
 if (error) {
-toast({ title: "Erro", description: error.message, variant:
-"destructive" });
+toast({ title: "Erro", description: error.message, variant: "destructive" });
 return;
 }
 toast({ title: "Removido" });
 await loadAll();
 }
 async function toggleKB(item: KBItem) {
-await supabase
-.from("whatsapp_knowledge_base")
-.update({ active: !item.active })
-.eq("id", item.id);
+await supabase .from("whatsapp_knowledge_base") .update({ active: !item.active }) .eq("id", item.id);
 await loadAll();
 }
 // Métricas
@@ -235,8 +179,7 @@ return (
 <div className="space-y-6">
 <div className="flex items-center justify-between flex-wrap gap-3">
 <div className="flex items-center gap-3">
-<div className="w-10 h-10 rounded-full bg-primary/10 flex items-center
-justify-center">
+<div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
 <Bot className="w-5 h-5 text-primary" />
 </div>
 <div>
@@ -268,13 +211,11 @@ Atualizar
 </Card>
 <Card className="p-4">
 <p className="text-xs text-muted-foreground">Em handoff humano</p>
-<p className="text-2xl font-bold
-text-orange-500">{metrics.handoff}</p>
+<p className="text-2xl font-bold text-orange-500">{metrics.handoff}</p>
 </Card>
 <Card className="p-4">
 <p className="text-xs text-muted-foreground">Vinculadas a lead</p>
-<p className="text-2xl font-bold
-text-green-500">{metrics.linkedToLead}</p>
+<p className="text-2xl font-bold text-green-500">{metrics.linkedToLead}</p>
 </Card>
 </div>
 <Tabs defaultValue="conversas">
@@ -314,14 +255,10 @@ Nenhuma conversa ainda. Configure o webhook na Evolution API. 👇
 )}
 <div className="space-y-1">
 {conversations.map((c) => (
-<button
-key={c.id}
+<button key={c.id}
 onClick={() => loadMessages(c)}
-className={`w-full text-left p-2 rounded-lg text-xs transition-colors
-${
-selectedConv?.id === c.id
-? "bg-primary/10 border border-primary/30"
-: "hover:bg-muted"
+className={`w-full text-left p-2 rounded-lg text-xs transition-colors ${
+selectedConv?.id === c.id ? "bg-primary/10 border border-primary/30" : "hover:bg-muted"
 }`}
 >
 <div className="flex items-center justify-between">
@@ -344,8 +281,7 @@ selectedConv?.id === c.id
 <Card className="p-4 md:col-span-2 max-h-[600px] flex flex-col">
 {selectedConv ? (
 <>
-<div className="flex items-center justify-between border-b
-border-border pb-2 mb-3">
+<div className="flex items-center justify-between border-b border-border pb-2 mb-3">
 <div>
 <p className="font-semibold text-sm">{selectedConv.phone}</p>
 <p className="text-xs text-muted-foreground">
@@ -355,8 +291,7 @@ locale: ptBR,
 })}
 </p>
 </div>
-<Button
-size="sm"
+<Button size="sm"
 variant={selectedConv.human_handoff ? "default" : "outline"}
 onClick={() => toggleHandoff(selectedConv)}
 >
@@ -366,20 +301,15 @@ onClick={() => toggleHandoff(selectedConv)}
 </div>
 <div className="flex-1 overflow-y-auto space-y-3 pr-2">
 {messages.map((m) => (
-<div
-key={m.id}
-className={`flex ${m.role === "user" ? "justify-start" :
-"justify-end"}`}
+<div key={m.id}
+className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}
 >
 <div
 className={`max-w-[80%] p-3 rounded-2xl text-sm ${
-m.role === "user"
-? "bg-muted rounded-bl-sm"
-: "bg-primary text-primary-foreground rounded-br-sm"
+m.role === "user" ? "bg-muted rounded-bl-sm" : "bg-primary text-primary-foreground rounded-br-sm"
 }`}
 >
-<div className="prose prose-sm dark:prose-invert max-w-none
-[&>*]:m-0 [&>*+*]:mt-2">
+<div className="prose prose-sm dark:prose-invert max-w-none [&>*]:m-0 [&>*+*]:mt-2">
 <ReactMarkdown>{m.content}</ReactMarkdown>
 </div>
 <p className="text-[10px] opacity-60 mt-1">
@@ -397,8 +327,7 @@ Sem mensagens ainda
 </div>
 </>
 ) : (
-<div className="flex-1 flex items-center justify-center
-text-muted-foreground text-sm">
+<div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
 ← Selecione uma conversa
 </div>
 )}
@@ -414,28 +343,21 @@ text-muted-foreground text-sm">
 <div className="grid md:grid-cols-2 gap-3 mb-3">
 <div>
 <Label className="text-xs">Título (opcional)</Label>
-<Input
-value={kbTitle}
+<Input value={kbTitle}
 onChange={(e) => setKbTitle(e.target.value)}
-placeholder="Ex: Plano Fibra 600MB"
-/>
+placeholder="Ex: Plano Fibra 600MB" />
 </div>
 <div>
 <Label className="text-xs">Categoria (opcional)</Label>
-<Input
-value={kbCategory}
+<Input value={kbCategory}
 onChange={(e) => setKbCategory(e.target.value)}
-placeholder="Ex: planos, suporte, faq"
-/>
+placeholder="Ex: planos, suporte, faq" />
 </div>
 </div>
 <Label className="text-xs">Conteúdo *</Label>
-<Textarea
-value={kbContent}
+<Textarea value={kbContent}
 onChange={(e) => setKbContent(e.target.value)}
-placeholder="Cole aqui informações sobre planos, FAQ, processos
-comerciais, scripts de vendas..."
-rows={5}
+placeholder="Cole aqui informações sobre planos, FAQ, processos comerciais, scripts de vendas..." rows={5}
 />
 <Button onClick={addKB} disabled={kbAdding} className="mt-3">
 {kbAdding ? (
@@ -447,8 +369,7 @@ Adicionar à base
 </Button>
 </Card>
 <Card className="p-4">
-<h3 className="font-semibold mb-3">Base de conhecimento
-({kb.length})</h3>
+<h3 className="font-semibold mb-3">Base de conhecimento ({kb.length})</h3>
 {kb.length === 0 && (
 <p className="text-sm text-muted-foreground py-4 text-center">
 Vazia. Adicione informações acima para o bot aprender. 📚
@@ -456,14 +377,12 @@ Vazia. Adicione informações acima para o bot aprender. 📚
 )}
 <div className="space-y-2 max-h-[500px] overflow-y-auto">
 {kb.map((item) => (
-<div
-key={item.id}
+<div key={item.id}
 className="border border-border rounded-lg p-3 flex items-start gap-3"
 >
 <div className="flex-1 min-w-0">
 <div className="flex items-center gap-2 flex-wrap">
-{item.title && <span className="font-semibold
-text-sm">{item.title}</span>}
+{item.title && <span className="font-semibold text-sm">{item.title}</span>}
 {item.category && (
 <Badge variant="outline" className="text-[10px]">
 {item.category}
@@ -483,12 +402,10 @@ inativo
 </p>
 </div>
 <div className="flex items-center gap-1 shrink-0">
-<Switch
-checked={item.active}
+<Switch checked={item.active}
 onCheckedChange={() => toggleKB(item)}
 />
-<Button size="icon" variant="ghost" onClick={() =>
-deleteKB(item.id)}>
+<Button size="icon" variant="ghost" onClick={() => deleteKB(item.id)}>
 <Trash2 className="w-4 h-4 text-destructive" />
 </Button>
 </div>
@@ -508,15 +425,13 @@ deleteKB(item.id)}>
 Quando desligado, mensagens recebidas não geram resposta automática
 </p>
 </div>
-<Switch
-checked={config.enabled}
+<Switch checked={config.enabled}
 onCheckedChange={(v) => setConfig({ ...config, enabled: v })}
 />
 </div>
 <div>
 <Label>Modelo de IA</Label>
-<Select
-value={config.model}
+<Select value={config.model}
 onValueChange={(v) => setConfig({ ...config, model: v })}
 >
 <SelectTrigger>
@@ -533,25 +448,18 @@ onValueChange={(v) => setConfig({ ...config, model: v })}
 </div>
 <div>
 <Label>Prompt do sistema (personalidade do bot)</Label>
-<Textarea
-value={config.system_prompt}
+<Textarea value={config.system_prompt}
 onChange={(e) => setConfig({ ...config, system_prompt: e.target.value
 })}
 rows={12}
-className="font-mono text-xs"
-/>
+className="font-mono text-xs" />
 </div>
 <div className="grid md:grid-cols-2 gap-3">
 <div>
 <Label>Temperatura ({config.temperature})</Label>
 <Input
-type="number"
-step="0.1"
-min="0"
-max="2"
-value={config.temperature}
-onChange={(e) =>
-setConfig({ ...config, temperature: Number(e.target.value) })
+type="number" step="0.1" min="0" max="2" value={config.temperature}
+onChange={(e) => setConfig({ ...config, temperature: Number(e.target.value) })
 }
 />
 <p className="text-[10px] text-muted-foreground mt-1">
@@ -561,14 +469,9 @@ setConfig({ ...config, temperature: Number(e.target.value) })
 <div>
 <Label>Histórico máximo de mensagens</Label>
 <Input
-type="number"
-min="5"
-max="100"
-value={config.max_messages_per_conversation}
-onChange={(e) =>
-setConfig({
-...config,
-max_messages_per_conversation: Number(e.target.value),
+type="number" min="5" max="100" value={config.max_messages_per_conversation}
+onChange={(e) => setConfig({
+...config, max_messages_per_conversation: Number(e.target.value),
 })
 }
 />
@@ -576,45 +479,28 @@ max_messages_per_conversation: Number(e.target.value),
 <div>
 <Label>RAG: top K resultados</Label>
 <Input
-type="number"
-min="1"
-max="20"
-value={config.rag_top_k}
-onChange={(e) =>
-setConfig({ ...config, rag_top_k: Number(e.target.value) })
+type="number" min="1" max="20" value={config.rag_top_k}
+onChange={(e) => setConfig({ ...config, rag_top_k: Number(e.target.value) })
 }
 />
 </div>
 <div>
 <Label>RAG: similaridade mínima ({config.rag_threshold})</Label>
 <Input
-type="number"
-step="0.05"
-min="0"
-max="1"
-value={config.rag_threshold}
-onChange={(e) =>
-setConfig({ ...config, rag_threshold: Number(e.target.value) })
+type="number" step="0.05" min="0" max="1" value={config.rag_threshold}
+onChange={(e) => setConfig({ ...config, rag_threshold: Number(e.target.value) })
 }
 />
 </div>
 </div>
 <div>
-<Label>Palavras-chave para handoff humano (separadas por
-vírgula)</Label>
-<Input
-value={(config.handoff_keywords ?? []).join(", ")}
-onChange={(e) =>
-setConfig({
-...config,
-handoff_keywords: e.target.value
-.split(",")
-.map((s) => s.trim())
-.filter(Boolean),
+<Label>Palavras-chave para handoff humano (separadas por vírgula)</Label>
+<Input value={(config.handoff_keywords ?? []).join(", ")}
+onChange={(e) => setConfig({
+...config, handoff_keywords: e.target.value .split(",") .map((s) => s.trim()) .filter(Boolean),
 })
 }
-placeholder="humano, atendente, pessoa, falar com alguém"
-/>
+placeholder="humano, atendente, pessoa, falar com alguém" />
 </div>
 <Button onClick={saveConfig} disabled={saving}>
 {saving ? (
@@ -637,31 +523,25 @@ Salvar configuração
 <p className="text-xs text-muted-foreground">Conversas totais</p>
 </div>
 <div>
-<p className="text-3xl font-bold
-text-green-500">{metrics.linkedToLead}</p>
+<p className="text-3xl font-bold text-green-500">{metrics.linkedToLead}</p>
 <p className="text-xs text-muted-foreground">Vinculadas a lead</p>
 </div>
 <div>
-<p className="text-3xl font-bold
-text-orange-500">{metrics.handoff}</p>
+<p className="text-3xl font-bold text-orange-500">{metrics.handoff}</p>
 <p className="text-xs text-muted-foreground">Em handoff</p>
 </div>
 <div>
 <p className="text-3xl font-bold">
-{metrics.total > 0
-? `${Math.round((metrics.linkedToLead / metrics.total) * 100)}%`
-: "---"}
+{metrics.total > 0 ? `${Math.round((metrics.linkedToLead / metrics.total) * 100)}%` : "---"}
 </p>
-<p className="text-xs text-muted-foreground">Taxa de
-qualificação</p>
+<p className="text-xs text-muted-foreground">Taxa de qualificação</p>
 </div>
 </div>
 </Card>
 <Card className="p-4">
 <h3 className="font-semibold mb-2">🔌 Configuração do Webhook</h3>
 <p className="text-sm text-muted-foreground mb-3">
-No painel da Evolution API, configure o webhook da instância apontando
-para:
+No painel da Evolution API, configure o webhook da instância apontando para:
 </p>
 <code className="block bg-muted p-3 rounded text-xs break-all">
 https://gbmcwnaidgnnihriqebk.supabase.co/functions/v1/whatsapp-webhook

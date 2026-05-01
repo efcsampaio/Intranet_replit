@@ -14,10 +14,8 @@ Connect:
 //
 ============================================================================
 import { useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from
-"@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Database, Activity,
-Inbox } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MessageSquare, Bot, BookOpen, UserMinus, Database, Activity, Inbox } from "lucide-react";
 // ⚠️ Copiar estes componentes do pacote (frontend/components e
 frontend/components-admin):
 import AdminWhatsApp from "@/components/crm/AdminWhatsApp";
@@ -26,35 +24,25 @@ import AdminMessages from "@/components/crm/AdminMessages";
 import AdminKnowledgeBase from "@/components/crm/AdminKnowledgeBase";
 import AdminChurnCampaign from "@/components/crm/AdminChurnCampaign";
 import AdminIXC from "@/components/crm/AdminIXC";
-import EvolutionHealthcheck from
-"@/components/crm/EvolutionHealthcheck";
+import EvolutionHealthcheck from "@/components/crm/EvolutionHealthcheck";
 const TABS = [
-{ value: "whatsapp", label: "WhatsApp", icon: MessageSquare,
-Component: AdminWhatsApp },
+{ value: "whatsapp", label: "WhatsApp", icon: MessageSquare, Component: AdminWhatsApp },
 { value: "bot-ia", label: "Bot IA", icon: Bot, Component: AdminBotIA
 },
-{ value: "mensagens", label: "Mensagens", icon: Inbox, Component:
-AdminMessages },
-{ value: "conhecimento", label: "Conhecimento", icon: BookOpen,
-Component: AdminKnowledgeBase },
-{ value: "winback", label: "Win-back", icon: UserMinus, Component:
-AdminChurnCampaign },
+{ value: "mensagens", label: "Mensagens", icon: Inbox, Component: AdminMessages },
+{ value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
+{ value: "winback", label: "Win-back", icon: UserMinus, Component: AdminChurnCampaign },
 { value: "ixc", label: "IXC", icon: Database, Component: AdminIXC },
-{ value: "healthcheck", label: "Healthcheck", icon: Activity,
-Component: EvolutionHealthcheck },
-] as const;
+{ value: "healthcheck", label: "Healthcheck", icon: Activity, Component: EvolutionHealthcheck }, ] as const;
 export default function CRM() {
-const [tab, setTab] = useState<typeof
-TABS[number]["value"]>("whatsapp");
+const [tab, setTab] = useState<typeof TABS[number]["value"]>("whatsapp");
 return (
 <div className="min-h-screen bg-background">
 <div className="max-w-7xl mx-auto px-4 py-6">
 <header className="mb-6">
-<h1 className="font-display text-2xl tracking-tight">CRM K2
-Network</h1>
+<h1 className="font-display text-2xl tracking-tight">CRM K2 Network</h1>
 <p className="text-sm text-muted-foreground">
-Atendimento WhatsApp, Bot IA, base de conhecimento e win-back de
-cancelados.
+Atendimento WhatsApp, Bot IA, base de conhecimento e win-back de cancelados.
 </p>
 </header>
 <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>

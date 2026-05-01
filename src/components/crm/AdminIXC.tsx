@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from
-"@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from
-"@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, XCircle, Search, RefreshCw, Database }
 from "lucide-react";
@@ -31,11 +29,7 @@ const [logs, setLogs] = useState<LogRow[]>([]);
 const [loadingLogs, setLoadingLogs] = useState(false);
 const loadLogs = async () => {
 setLoadingLogs(true);
-const { data, error } = await supabase
-.from("ixc_query_log")
-.select("*")
-.order("created_at", { ascending: false })
-.limit(50);
+const { data, error } = await supabase .from("ixc_query_log") .select("*") .order("created_at", { ascending: false }) .limit(50);
 if (error) {
 toast.error("Erro ao carregar logs: " + error.message);
 } else {
@@ -58,8 +52,7 @@ toast.error("Conexão falhou: " + error.message);
 } else {
 setPingResult(data);
 if (data?.ok) toast.success("Conexão IXC OK!");
-else toast.error("Conexão falhou: " + (data?.error ?? "erro
-desconhecido"));
+else toast.error("Conexão falhou: " + (data?.error ?? "erro desconhecido"));
 }
 setPinging(false);
 loadLogs();
@@ -96,12 +89,10 @@ const handleLoadContracts = async () => {
 if (!searchResult?.client?.id) return;
 setSearching(true);
 const { data, error } = await supabase.functions.invoke("ixc-query", {
-body: { action: "get_contracts", client_id:
-String(searchResult.client.id) },
+body: { action: "get_contracts", client_id: String(searchResult.client.id) },
 });
 if (error) toast.error(error.message);
-else setSearchResult({ ...searchResult, contracts: data?.contracts ??
-[] });
+else setSearchResult({ ...searchResult, contracts: data?.contracts ?? [] });
 setSearching(false);
 loadLogs();
 };
@@ -109,8 +100,7 @@ const handleLoadTickets = async () => {
 if (!searchResult?.client?.id) return;
 setSearching(true);
 const { data, error } = await supabase.functions.invoke("ixc-query", {
-body: { action: "get_tickets", client_id:
-String(searchResult.client.id), limit: 10 },
+body: { action: "get_tickets", client_id: String(searchResult.client.id), limit: 10 },
 });
 if (error) toast.error(error.message);
 else setSearchResult({ ...searchResult, tickets: data?.tickets ?? []
@@ -150,9 +140,7 @@ Testar conexão
 {pingResult && (
 <div
 className={`p-4 rounded-lg border ${
-pingResult.ok
-? "bg-green-500/10 border-green-500/30"
-: "bg-destructive/10 border-destructive/30"
+pingResult.ok ? "bg-green-500/10 border-green-500/30" : "bg-destructive/10 border-destructive/30"
 }`}
 >
 <div className="flex items-center gap-2 font-medium">
@@ -174,9 +162,7 @@ pingResult.ok
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 <div>
 <Label>WhatsApp</Label>
-<Input
-placeholder="11999998888 ou +5511999998888"
-value={whatsapp}
+<Input placeholder="11999998888 ou +5511999998888" value={whatsapp}
 onChange={(e) => {
 setWhatsapp(e.target.value);
 if (e.target.value) setCpf("");
@@ -185,9 +171,7 @@ if (e.target.value) setCpf("");
 </div>
 <div>
 <Label>CPF</Label>
-<Input
-placeholder="00011122233"
-value={cpf}
+<Input placeholder="00011122233" value={cpf}
 onChange={(e) => {
 setCpf(e.target.value);
 if (e.target.value) setWhatsapp("");
@@ -212,8 +196,7 @@ Buscar cliente
 ID #{searchResult.client.id} · CPF {searchResult.client.cnpj_cpf}
 </p>
 </div>
-<Badge variant={searchResult.client.ativo === "S" ? "default" :
-"secondary"}>
+<Badge variant={searchResult.client.ativo === "S" ? "default" : "secondary"}>
 {searchResult.client.ativo === "S" ? "Ativo" : "Inativo"}
 </Badge>
 </div>
@@ -239,8 +222,7 @@ Ver chamados
 </div>
 {searchResult.contracts && (
 <div className="border-t pt-3">
-<h4 className="font-medium mb-2">Contratos
-({searchResult.contracts.length})</h4>
+<h4 className="font-medium mb-2">Contratos ({searchResult.contracts.length})</h4>
 <div className="space-y-2">
 {searchResult.contracts.map((c: any) => (
 <div key={c.id} className="text-xs p-2 bg-muted/40 rounded">
@@ -260,8 +242,7 @@ Ativação: {c.data_ativacao ?? "---"}
 )}
 {searchResult.tickets && (
 <div className="border-t pt-3">
-<h4 className="font-medium mb-2">Chamados
-({searchResult.tickets.length})</h4>
+<h4 className="font-medium mb-2">Chamados ({searchResult.tickets.length})</h4>
 <div className="space-y-2">
 {searchResult.tickets.map((t: any) => (
 <div key={t.id} className="text-xs p-2 bg-muted/40 rounded">
@@ -273,8 +254,7 @@ Ativação: {c.data_ativacao ?? "---"}
 Aberto: {t.data_abertura ?? "---"}
 {t.data_finalizacao && ` · Finalizado: ${t.data_finalizacao}`}
 </div>
-{t.mensagem && <div className="mt-1
-line-clamp-2">{t.mensagem}</div>}
+{t.mensagem && <div className="mt-1 line-clamp-2">{t.mensagem}</div>}
 </div>
 ))}
 </div>
@@ -283,16 +263,13 @@ line-clamp-2">{t.mensagem}</div>}
 </div>
 )}
 {searchResult && !searchResult.found && searchResult.ok && (
-<div className="p-4 rounded-lg border bg-yellow-500/10
-border-yellow-500/30">
+<div className="p-4 rounded-lg border bg-yellow-500/10 border-yellow-500/30">
 Nenhum cliente encontrado.
 </div>
 )}
 {searchResult && !searchResult.ok && (
-<div className="p-4 rounded-lg border bg-destructive/10
-border-destructive/30">
-<pre className="text-xs">{JSON.stringify(searchResult, null,
-2)}</pre>
+<div className="p-4 rounded-lg border bg-destructive/10 border-destructive/30">
+<pre className="text-xs">{JSON.stringify(searchResult, null, 2)}</pre>
 </div>
 )}
 </TabsContent>
@@ -304,8 +281,7 @@ border-destructive/30">
 </p>
 <Button size="sm" variant="outline" onClick={loadLogs}
 disabled={loadingLogs}>
-<RefreshCw className={`w-4 h-4 mr-2 ${loadingLogs ? "animate-spin"
-: ""}`} />
+<RefreshCw className={`w-4 h-4 mr-2 ${loadingLogs ? "animate-spin" : ""}`} />
 Atualizar
 </Button>
 </div>
