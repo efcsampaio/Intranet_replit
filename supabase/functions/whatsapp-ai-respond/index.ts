@@ -378,7 +378,78 @@ async function sendWhatsApp(
   }
 }
 
-// ============ TTS via ElevenLabs (voz Roberta — PT-BR conversacional) ============
+// Envia mídia (imagem/PDF/vídeo) via Evolution API
+async function sendWhatsAppMedia(
+  evoUrl: string,
+  evoKey: string,
+  evoInstance: string,
+  phone: string,
+  opts: { mediaUrl: string; kind: "image" | "document" | "video"; mimeType?: string; fileName?: string; caption?: string },
+): Promise<{ ok: boolean; status: number; response: any }> {
+  const url = `${evoBaseUrl(evoUrl)}/message/sendMedia/${evoInstance}`;
+  const body = JSON.stringify({
+    number: phone,
+    mediatype: opts.kind,
+    media: opts.mediaUrl,
+    mimetype: opts.mimeType,
+    fileName: opts.fileName ?? "arquivo",
+    caption: opts.caption ?? "",
+  });
+  console.log("evolution sendMedia →", url, "phone:", phone, "kind:", opts.kind);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: evoKey },
+      body,
+    });
+    const raw = await res.text();
+    let json: any = {};
+    try { json = JSON.parse(raw); } catch { json = { raw }; }
+    return { ok: res.ok, status: res.status, response: json };
+  } catch (e) {
+    console.error("evolution sendMedia EXCEPTION", e);
+    return { ok: false, status: 0, response: { error: String(e) } };
+  }
+}
+
+// Executor da tool send_marketing_material
+async function executeSendMarketingMaterial(args: {
+  admin: any;
+  evoUrl: string;
+  evoKey: string;
+  evoInstance: string;
+  phone: string;
+  toolArgs: { kind: "planos_default" | "by_id"; material_id?: string };
+}): Promise<{ ok: boolean; reason?: string; material?: any }> {
+  const { admin, evoUrl, evoKey, evoInstance, phone, toolArgs } = args;
+  let query = admin.from("bot_marketing_materials").select("*").eq("active", true);
+  if (toolArgs.kind === "planos_default") {
+    query = query.eq("is_default_for_plans", true);
+  } else if (toolArgs.material_id) {
+    query = query.eq("id", toolArgs.material_id);
+  } else {
+    return { ok: false, reason: "material_id obrigatório quando kind=by_id" };
+  }
+  const { data: mat, error } = await query.maybeSingle();
+  if (error || !mat) return { ok: false, reason: "material não encontrado" };
+
+  const kindMap: Record<string, "image" | "document" | "video"> = {
+    image: "image", pdf: "document", document: "document", video: "video",
+  };
+  const mediaKind = kindMap[mat.kind] ?? "document";
+  const ext = (mat.mime_type ?? "").split("/")[1] ?? "bin";
+  const fileName = `${(mat.title ?? "material").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.${ext}`;
+
+  const instanceName = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
+  const sent = await sendWhatsAppMedia(evoUrl, evoKey, instanceName, phone, {
+    mediaUrl: mat.file_url,
+    kind: mediaKind,
+    mimeType: mat.mime_type,
+    fileName,
+    caption: mat.caption ?? "",
+  });
+  return { ok: sent.ok, reason: sent.ok ? undefined : `evolution status ${sent.status}`, material: { id: mat.id, title: mat.title } };
+}
 const ELEVENLABS_VOICE_ID_ROBERTA = "RGymW84CSmfVugnA5tvA";
 
 // Limpa o texto pra ficar falável e natural na voz:
