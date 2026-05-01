@@ -18,8 +18,9 @@ import {
 import { toast } from "@/hooks/use-toast";
 import {
   Bot, Save, RefreshCw, MessageCircle, BookOpen, Sliders, BarChart3,
-  Plus, Trash2, UserCheck, Send,
+  Plus, Trash2, UserCheck, Send, FileImage,
 } from "lucide-react";
+import { AdminMarketingMaterials } from "./AdminMarketingMaterials";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import ReactMarkdown from "react-markdown";
