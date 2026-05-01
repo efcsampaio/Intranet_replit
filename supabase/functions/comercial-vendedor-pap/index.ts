@@ -129,28 +129,36 @@ async function carregarPlanosMap(apiToken: string): Promise<Map<string, { nome: 
   return map;
 }
 
-async function carregarClienteCondominioMap(apiToken: string): Promise<Map<string, string>> {
-  // map id_cliente -> id_condominio (para fallback quando contrato não tem condominio)
+async function buscarCondominioDosClientes(
+  apiToken: string,
+  idsClientes: string[],
+): Promise<Map<string, string>> {
   const map = new Map<string, string>();
-  try {
-    let pagina = 1;
-    while (pagina <= 6) {
+  const ids = Array.from(new Set(idsClientes.filter(Boolean)));
+  if (!ids.length) return map;
+  // chunks de 50 para query IN
+  const chunkSize = 50;
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize);
+    try {
       const data = await ixcListar(apiToken, "/cliente", {
-        qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc",
-        rp: "5000", page: String(pagina), grid_param: "[]",
+        qtype: "cliente.id",
+        query: chunk.join(","),
+        session: "1",
+        sortname: "id",
+        sortorder: "asc",
+        rp: String(chunk.length),
+        page: "1",
+        grid_param: JSON.stringify([{ TB: "cliente.id", OP: "IN", P: chunk.join(",") }]),
       });
-      const regs = data.registros ?? [];
-      if (!regs.length) break;
-      for (const c of regs) {
+      for (const c of data.registros ?? []) {
         const id = String(c.id ?? "").trim();
         const idCond = String(c.id_condominio ?? "").trim();
         if (id && idCond && idCond !== "0") map.set(id, idCond);
       }
-      if (regs.length < 5000) break;
-      pagina++;
+    } catch (e) {
+      console.warn("[comercial-vendedor-pap] erro lookup clientes", e);
     }
-  } catch (e) {
-    console.warn("[comercial-vendedor-pap] erro clientes", e);
   }
   return map;
 }
