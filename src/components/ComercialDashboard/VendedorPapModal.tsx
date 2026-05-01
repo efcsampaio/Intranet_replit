@@ -318,8 +318,8 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                             </div>
                             <p className="mt-1 text-lg font-bold text-slate-100 leading-tight">
                               {d.value}
-                              <span className="ml-1.5 text-xs font-medium text-slate-400">
-                                ({pct.toFixed(0)}%)
+                              <span className={`ml-1.5 text-xs font-bold ${isCancel ? "text-red-400" : "text-emerald-400"}`}>
+                                ({pct.toFixed(1).replace(".", ",")}%)
                               </span>
                             </p>
                           </div>
