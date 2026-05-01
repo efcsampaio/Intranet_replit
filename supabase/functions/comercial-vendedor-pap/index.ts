@@ -276,9 +276,6 @@ async function buscarVendas(
           "",
       });
     }
-    acumulados += regs.length;
-    if (regs.length < rp) break;
-    pagina++;
   }
 
   const count = vendas.length;
