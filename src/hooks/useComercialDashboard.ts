@@ -852,12 +852,23 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         .sort((a, b) => b.totalSales - a.totalSales);
     };
 
+    const equipeBackofficePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
     const BACKOFFICE_NOMES = ["adila", "jeniffer", "jennifer", "analia", "laressa"];
     const normalizeNome = (s: string) =>
       s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
     const isBackofficeName = (nome: string) => {
       const n = normalizeNome(nome);
       return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
+    };
+    const resolveBackofficeCanonico = (nomeRaw: string): string => {
+      const n = normalizeNome(nomeRaw);
+      if (!n) return "";
+      for (const canon of equipeBackofficePadronizada) {
+        const cn = normalizeNome(canon);
+        if (n.includes(cn) || cn.includes(n)) return canon;
+      }
+      if (n.includes("jennifer")) return "Jeniffer";
+      return "";
     };
 
     const getNomePap = (id: string) =>
@@ -941,31 +952,24 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
       const idRaw = getAtendimentoBackofficeId(a);
       const nome = getNomeBackofficeAtendimento(a);
-      const id = nome && isBackofficeName(nome)
-        ? nome
-        : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
-          ? getNomeBackoffice(idRaw)
-          : "";
-      if (id) backofficesAtivos10d.add(id);
+      const canon = resolveBackofficeCanonico(nome) || (idRaw ? resolveBackofficeCanonico(getNomeBackoffice(idRaw)) : "");
+      if (canon) backofficesAtivos10d.add(canon);
     }
 
     // Agrupa pelo usuário que finalizou o atendimento. IDs fora do time de
     // backoffice são consolidados em "Sem responsável definido".
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
-      // Inicializa toda a equipe backoffice com 0 para garantir que apareçam
-      // mesmo sem vendas no período selecionado.
-      const equipePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
-      for (const nome of equipePadronizada) mapa.set(nome, 0);
+      // Inicializa apenas a equipe ativa nos últimos 10 dias com 0 para garantir
+      // que apareça mesmo sem vendas no período selecionado.
+      for (const nome of equipeBackofficePadronizada) {
+        if (backofficesAtivos10d.has(nome)) mapa.set(nome, 0);
+      }
 
       for (const a of vendasBackofficeRankingPeriodo) {
         const idRaw = getAtendimentoBackofficeId(a);
         const nome = getNomeBackofficeAtendimento(a);
-        const id = nome && isBackofficeName(nome)
-          ? nome
-          : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
-            ? getNomeBackoffice(idRaw)
-            : "__sem__";
+        const id = resolveBackofficeCanonico(nome) || (idRaw ? resolveBackofficeCanonico(getNomeBackoffice(idRaw)) : "") || "__sem__";
         mapa.set(id, (mapa.get(id) ?? 0) + 1);
       }
       return Array.from(mapa.entries())
