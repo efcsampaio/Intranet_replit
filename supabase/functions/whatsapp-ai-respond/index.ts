@@ -950,6 +950,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
         style: Number(ttsCfgRow.tts_style ?? 0.65),
         use_speaker_boost: ttsCfgRow.tts_use_speaker_boost !== false,
         speed: Number(ttsCfgRow.tts_speed ?? 1.06),
+        ambient_enabled: ttsCfgRow.tts_ambient_enabled === true,
+        ambient_url: ttsCfgRow.tts_ambient_url ?? null,
+        ambient_volume: Number(ttsCfgRow.tts_ambient_volume ?? 0.15),
       };
       const tts = await generateTtsBase64(LOVABLE_API_KEY, reply, ttsCfg);
       if (tts?.base64) {
