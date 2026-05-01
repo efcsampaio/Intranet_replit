@@ -638,9 +638,16 @@ Você está conduzindo uma **pesquisa win-back** com ex-clientes da K2 que cance
 Tom: humano, empático, curto (1-3 frases por mensagem), no máximo 1 emoji.
 Língua: sempre português do Brasil, informal e gentil.`;
 
-    const systemPrompt = isChurnConversation
+    // Capacidade técnica: o sistema converte automaticamente sua resposta em áudio
+    // quando o cliente pede ou quando ele mandou um áudio. Você NUNCA deve dizer
+    // que "não consegue mandar áudio", "é um sistema de texto" ou similar — isso é falso.
+    // Apenas escreva a resposta normalmente; o backend cuida da conversão em voz.
+    const audioCapabilityNote = `\n\n[CAPACIDADE TÉCNICA — IMPORTANTE]
+Você PODE responder em áudio. Quando o cliente pedir resposta em áudio (ex: "manda em áudio", "responde por voz") ou quando ele mesmo mandar um áudio, o sistema converte automaticamente sua resposta de texto em voz e envia como mensagem de áudio no WhatsApp. Você NÃO precisa fazer nada diferente — apenas escreva a resposta normalmente, mantendo-a natural pra ser ouvida (frases curtas, sem markdown, sem emojis em excesso, no máximo ~600 caracteres pra áudio). NUNCA diga que "não consegue gravar áudio", que é "um sistema de texto" ou que "não tem essa funcionalidade" — isso é FALSO e quebra a experiência do cliente.`;
+
+    const systemPrompt = (isChurnConversation
       ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
-      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`;
+      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + audioCapabilityNote;
 
     // ============ LOOP DE TOOL CALLING ============
     const chatMessages: any[] = [
