@@ -1,22 +1,13 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, startOfMonth, startOfWeek, startOfDay, subYears } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend,
 } from "recharts";
 import { TrendingUp, DollarSign, Receipt, ShoppingBag, Building2, Calendar as CalendarIcon } from "lucide-react";
-import devlem1 from "@/services/devlem1";
+import { supabase } from "@/integrations/supabase/client";
 import ModalCloseButton from "@/components/ModalCloseButton";
 
 interface VendedorPapModalProps {
@@ -28,7 +19,32 @@ interface VendedorPapModalProps {
 
 type Preset = "ano" | "mes" | "semana" | "dia" | "custom";
 
-const COLORS = ["#06b6d4", "#f59e0b", "#10b981", "#8b5cf6", "#ef4444", "#3b82f6", "#ec4899", "#14b8a6", "#f97316", "#6366f1"];
+interface VendaDetalhe {
+  id: string;
+  idCliente: string;
+  nome: string;
+  plano: string;
+  condominio: string;
+  mensalidade: number;
+  status: string;
+  dataReferencia: string;
+}
+
+interface CondAgg {
+  condominio: string;
+  vendas: number;
+  totalValor: number;
+}
+
+interface PapPayload {
+  count: number;
+  totalValor: number;
+  ticketMedio: number;
+  ativas: number;
+  canceladas: number;
+  porCondominio: CondAgg[];
+  vendas: VendaDetalhe[];
+}
 
 const tooltipStyle = {
   contentStyle: {
@@ -42,23 +58,6 @@ const tooltipStyle = {
 
 const fmtMoeda = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
-
-const normalizeIxcDate = (value?: string | null) => {
-  if (!value) return undefined;
-  const n = String(value).substring(0, 10);
-  if (n === "0000-00-00") return undefined;
-  return n;
-};
-
-const getDataBase = (c: any): string | undefined =>
-  normalizeIxcDate(c.data_base) ??
-  normalizeIxcDate(c.data) ??
-  normalizeIxcDate(c.data_cadastro_sistema) ??
-  normalizeIxcDate(c.data_primeira_assinatura);
-
-const getDataAtivacao = (c: any) => normalizeIxcDate(c.data_ativacao);
-
-const getDataReferencia = (c: any) => getDataAtivacao(c) ?? getDataBase(c);
 
 const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPapModalProps) => {
   const today = new Date();
@@ -88,108 +87,39 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
     }
   };
 
-  // Busca todos os contratos do vendedor no último ano (para suportar filtros internos sem refazer requisição).
-  const contratosQuery = useQuery({
+  const dadosQuery = useQuery<PapPayload>({
     enabled: isOpen && Boolean(sellerId),
-    queryKey: ["pap_vendedor_contratos", sellerId],
+    queryKey: ["pap-vendedor-historico", sellerId, startDate, endDate],
     queryFn: async () => {
-      const res = await devlem1.contratos({
-        rp: 5000,
-        sortname: "data_ativacao",
-        sortorder: "desc",
+      const { data, error } = await supabase.functions.invoke("comercial-vendedor-pap", {
+        body: { sellerId, startDate, endDate },
       });
-      return res.registros ?? [];
+      if (error) throw error;
+      return {
+        count: Number(data?.count ?? 0),
+        totalValor: Number(data?.totalValor ?? 0),
+        ticketMedio: Number(data?.ticketMedio ?? 0),
+        ativas: Number(data?.ativas ?? 0),
+        canceladas: Number(data?.canceladas ?? 0),
+        porCondominio: Array.isArray(data?.porCondominio) ? data.porCondominio : [],
+        vendas: Array.isArray(data?.vendas) ? data.vendas : [],
+      };
     },
     staleTime: 2 * 60 * 1000,
   });
 
-  // Busca clientes/condomínios para enriquecer (lazy)
-  const condominiosQuery = useQuery({
-    enabled: isOpen && Boolean(sellerId),
-    queryKey: ["pap_vendedor_condominios"],
-    queryFn: async () => {
-      const [clientes, condominios] = await Promise.all([
-        devlem1.clientes({ rp: 5000 }).catch(() => ({ registros: [] as any[] })),
-        devlem1.condominios({ rp: 2000 }).catch(() => ({ registros: [] as any[] })),
-      ]);
-      const condMap = new Map<string, string>();
-      for (const cd of condominios.registros ?? []) {
-        if (cd?.id != null) condMap.set(String(cd.id), String(cd.condominio ?? cd.nome ?? `Cond #${cd.id}`));
-      }
-      const clienteCondMap = new Map<string, string>();
-      for (const cli of clientes.registros ?? []) {
-        const idCliente = String(cli?.id ?? "").trim();
-        if (!idCliente) continue;
-        const idCond = String(cli?.id_condominio ?? "").trim();
-        const nomeCond = idCond && idCond !== "0" ? condMap.get(idCond) ?? "" : "";
-        if (nomeCond) clienteCondMap.set(idCliente, nomeCond);
-      }
-      return clienteCondMap;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
+  const dados = dadosQuery.data;
+  const loading = dadosQuery.isLoading;
 
-  const clienteCondominioMap = condominiosQuery.data ?? new Map<string, string>();
-
-  const todasVendas = useMemo(() => {
-    const arr = contratosQuery.data ?? [];
-    return arr.filter((c: any) => String(c.id_vendedor_ativ ?? "") === String(sellerId));
-  }, [contratosQuery.data, sellerId]);
-
-  const vendasFiltradas = useMemo(() => {
-    return todasVendas.filter((c: any) => {
-      const d = getDataReferencia(c);
-      return Boolean(d && d >= startDate && d <= endDate);
-    });
-  }, [todasVendas, startDate, endDate]);
-
-  // Métricas
-  const numeroVendas = vendasFiltradas.length;
-
-  const valorTotalMensalidades = useMemo(() => {
-    return vendasFiltradas.reduce((sum: number, c: any) => {
-      const raw = c.valor_contrato ?? c.valor_plano ?? c.mensalidade ?? c.comissao ?? "0";
-      const n = parseFloat(String(raw).replace(",", "."));
-      return sum + (Number.isFinite(n) ? n : 0);
-    }, 0);
-  }, [vendasFiltradas]);
-
-  const ticketMedio = numeroVendas > 0 ? valorTotalMensalidades / numeroVendas : 0;
-
-  const vendasPorCondominio = useMemo(() => {
-    const mapa = new Map<string, number>();
-    for (const c of vendasFiltradas) {
-      const idCli = String((c as any).id_cliente ?? "").trim();
-      const cond = clienteCondominioMap.get(idCli) || "Sem condomínio";
-      mapa.set(cond, (mapa.get(cond) ?? 0) + 1);
-    }
-    return Array.from(mapa.entries())
-      .map(([condominio, vendas]) => ({ condominio, vendas }))
-      .sort((a, b) => b.vendas - a.vendas)
-      .slice(0, 10);
-  }, [vendasFiltradas, clienteCondominioMap]);
-
-  const ativasVsCanceladas = useMemo(() => {
-    let ativas = 0;
-    let canceladas = 0;
-    for (const c of vendasFiltradas) {
-      const status = String((c as any).status ?? "").toUpperCase();
-      // A = ativo, D/I/C = inativo/cancelado/desativado/inadimplente
-      if (status === "A") ativas++;
-      else canceladas++;
-    }
-    return [
-      { name: "Vendas ativas", value: ativas, color: "#10b981" },
-      { name: "Cancelados / inativos", value: canceladas, color: "#ef4444" },
-    ];
-  }, [vendasFiltradas]);
-
+  const ativasVsCanceladas = [
+    { name: "Vendas ativas", value: dados?.ativas ?? 0, color: "#10b981" },
+    { name: "Cancelados / inativos", value: dados?.canceladas ?? 0, color: "#ef4444" },
+  ];
   const totalParaPercent = ativasVsCanceladas.reduce((s, x) => s + x.value, 0);
   const taxaAtivos = totalParaPercent > 0 ? (ativasVsCanceladas[0].value / totalParaPercent) * 100 : 0;
+  const vendasPorCondominio = (dados?.porCondominio ?? []).slice(0, 10);
 
   if (!isOpen) return null;
-
-  const loading = contratosQuery.isLoading || condominiosQuery.isLoading;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm" onClick={onClose}>
@@ -197,7 +127,6 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
         className="w-full max-w-6xl max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-start justify-between mb-5 gap-4">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wider text-cyan-400">Vendedor PAP</p>
@@ -210,7 +139,6 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
           <ModalCloseButton onClick={onClose} />
         </div>
 
-        {/* Filtros de período */}
         <div className="rounded-xl bg-slate-800/40 border border-white/5 p-3 mb-5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1.5">
@@ -236,26 +164,14 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
             ))}
             <div className="flex items-center gap-2 ml-auto">
               <input
-                type="date"
-                min={minDate}
-                max={maxDate}
-                value={startDate}
-                onChange={(e) => {
-                  setPreset("custom");
-                  setStartDate(e.target.value);
-                }}
+                type="date" min={minDate} max={maxDate} value={startDate}
+                onChange={(e) => { setPreset("custom"); setStartDate(e.target.value); }}
                 className="bg-slate-900/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/40"
               />
               <span className="text-xs text-slate-500">até</span>
               <input
-                type="date"
-                min={minDate}
-                max={maxDate}
-                value={endDate}
-                onChange={(e) => {
-                  setPreset("custom");
-                  setEndDate(e.target.value);
-                }}
+                type="date" min={minDate} max={maxDate} value={endDate}
+                onChange={(e) => { setPreset("custom"); setEndDate(e.target.value); }}
                 className="bg-slate-900/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/40"
               />
             </div>
@@ -273,28 +189,27 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
           </div>
         ) : (
           <>
-            {/* KPIs */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
               <div className="rounded-xl bg-gradient-to-br from-cyan-500/10 to-blue-500/10 border border-cyan-500/20 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <ShoppingBag className="h-4 w-4 text-cyan-400" />
                   <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Nº de vendas</p>
                 </div>
-                <p className="text-2xl font-bold text-cyan-300">{numeroVendas}</p>
+                <p className="text-2xl font-bold text-cyan-300">{dados?.count ?? 0}</p>
               </div>
               <div className="rounded-xl bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 border border-emerald-500/20 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <DollarSign className="h-4 w-4 text-emerald-400" />
                   <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Total mensalidades</p>
                 </div>
-                <p className="text-xl font-bold text-emerald-300">{fmtMoeda(valorTotalMensalidades)}</p>
+                <p className="text-xl font-bold text-emerald-300">{fmtMoeda(dados?.totalValor ?? 0)}</p>
               </div>
               <div className="rounded-xl bg-gradient-to-br from-amber-500/10 to-orange-500/10 border border-amber-500/20 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Receipt className="h-4 w-4 text-amber-400" />
                   <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Ticket médio</p>
                 </div>
-                <p className="text-xl font-bold text-amber-300">{fmtMoeda(ticketMedio)}</p>
+                <p className="text-xl font-bold text-amber-300">{fmtMoeda(dados?.ticketMedio ?? 0)}</p>
               </div>
               <div className="rounded-xl bg-gradient-to-br from-violet-500/10 to-fuchsia-500/10 border border-violet-500/20 p-4">
                 <div className="flex items-center gap-2 mb-2">
@@ -305,7 +220,6 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
               </div>
             </div>
 
-            {/* Charts */}
             <div className="grid gap-5 md:grid-cols-2">
               <div className="rounded-xl bg-slate-800/40 border border-white/5 p-4">
                 <div className="flex items-center gap-2 mb-3">
@@ -337,11 +251,7 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                     <PieChart>
                       <Pie
                         data={ativasVsCanceladas}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={100}
-                        dataKey="value"
+                        cx="50%" cy="50%" innerRadius={60} outerRadius={100} dataKey="value"
                         label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                         labelLine={false}
                       >
