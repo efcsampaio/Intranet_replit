@@ -380,7 +380,7 @@ export function AdminBotIA() {
         <TabsContent value="conversas" className="mt-4">
           <div className="grid md:grid-cols-3 gap-4">
             {/* Lista */}
-            <Card className="p-3 md:col-span-1 max-h-[600px] overflow-y-auto">
+            <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-3 md:col-span-1 max-h-[600px] overflow-y-auto">
               <h3 className="font-semibold mb-2 text-sm">
                 Conversas recentes ({conversations.length})
               </h3>
@@ -418,7 +418,7 @@ export function AdminBotIA() {
             </Card>
 
             {/* Chat */}
-            <Card className="p-4 md:col-span-2 max-h-[600px] flex flex-col">
+            <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4 md:col-span-2 max-h-[600px] flex flex-col">
               {selectedConv ? (
                 <>
                   <div className="flex items-center justify-between border-b border-border pb-2 mb-3">
@@ -481,7 +481,7 @@ export function AdminBotIA() {
 
         {/* CONHECIMENTO */}
         <TabsContent value="conhecimento" className="mt-4 space-y-4">
-          <Card className="p-4">
+          <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4">
             <h3 className="font-semibold mb-3 flex items-center gap-2">
               <Plus className="w-4 h-4" /> Adicionar conhecimento
             </h3>
@@ -520,7 +520,7 @@ export function AdminBotIA() {
             </Button>
           </Card>
 
-          <Card className="p-4">
+          <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4">
             <h3 className="font-semibold mb-3">Base de conhecimento ({kb.length})</h3>
             {kb.length === 0 && (
               <p className="text-sm text-muted-foreground py-4 text-center">
@@ -574,7 +574,7 @@ export function AdminBotIA() {
           {config && (
             <>
               {/* === GERAL === */}
-              <Card className="p-4 space-y-4">
+              <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4 space-y-4">
                 <div className="flex items-center gap-2 border-b border-border pb-2">
                   <Sliders className="w-4 h-4 text-primary" />
                   <h3 className="font-semibold">Geral</h3>
@@ -696,7 +696,7 @@ export function AdminBotIA() {
               </Card>
 
               {/* === PROMPTS / PERSONAS === */}
-              <Card className="p-4 space-y-4">
+              <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4 space-y-4">
                 <div className="flex items-center gap-2 border-b border-border pb-2">
                   <Bot className="w-4 h-4 text-primary" />
                   <h3 className="font-semibold">Prompts e personas</h3>
@@ -740,7 +740,7 @@ export function AdminBotIA() {
               </Card>
 
               {/* === ÁUDIO / TTS === */}
-              <Card className="p-4 space-y-4">
+              <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4 space-y-4">
                 <div className="flex items-center gap-2 border-b border-border pb-2">
                   <MessageCircle className="w-4 h-4 text-primary" />
                   <h3 className="font-semibold">Resposta em áudio (ElevenLabs)</h3>
@@ -957,7 +957,7 @@ export function AdminBotIA() {
         </TabsContent>
 
         <TabsContent value="metricas" className="mt-4 space-y-4">
-          <Card className="p-4">
+          <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4">
             <h3 className="font-semibold mb-3">📊 Resumo</h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
               <div>
@@ -983,7 +983,7 @@ export function AdminBotIA() {
             </div>
           </Card>
 
-          <Card className="p-4">
+          <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4">
             <h3 className="font-semibold mb-2">🔌 Configuração do Webhook</h3>
             <p className="text-sm text-muted-foreground mb-3">
               No painel da Evolution API, configure o webhook da instância apontando para:

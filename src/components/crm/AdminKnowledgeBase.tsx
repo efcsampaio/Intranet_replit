@@ -202,19 +202,19 @@ export const AdminKnowledgeBase = () => {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
+        <Card className="bg-slate-900/60 border-white/10 backdrop-blur">
           <CardContent className="p-4">
             <div className="text-xs text-muted-foreground">Total</div>
             <div className="text-2xl font-bold">{stats.total}</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-slate-900/60 border-white/10 backdrop-blur">
           <CardContent className="p-4">
             <div className="text-xs text-muted-foreground">Ativos</div>
             <div className="text-2xl font-bold text-k2-cyan">{stats.active}</div>
           </CardContent>
         </Card>
-        <Card className="col-span-2">
+        <Card className="bg-slate-900/60 border-white/10 backdrop-blur col-span-2">
           <CardContent className="p-4">
             <div className="text-xs text-muted-foreground mb-2">Por categoria</div>
             <div className="flex flex-wrap gap-1.5">

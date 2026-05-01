@@ -134,7 +134,7 @@ export function AdminMarketingMaterials() {
 
   return (
     <div className="space-y-6">
-      <Card className="p-4 space-y-4">
+      <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-4 space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-semibold">Novo material</h3>
