@@ -931,39 +931,87 @@ export type Database = {
       }
       whatsapp_ai_config: {
         Row: {
+          churn_model: string | null
+          elis_base_prompt: string
           enabled: boolean
           handoff_keywords: string[] | null
+          humanization_guide: string
           id: string
           max_messages_per_conversation: number
+          max_response_chars: number
           model: string
           rag_threshold: number
           rag_top_k: number
           system_prompt: string
           temperature: number
+          tts_enabled: boolean
+          tts_max_chars: number
+          tts_model_id: string
+          tts_provider: string
+          tts_similarity_boost: number
+          tts_speed: number
+          tts_stability: number
+          tts_style: number
+          tts_trigger: string
+          tts_use_speaker_boost: boolean
+          tts_voice_id: string
+          tts_voice_name: string
           updated_at: string
         }
         Insert: {
+          churn_model?: string | null
+          elis_base_prompt?: string
           enabled?: boolean
           handoff_keywords?: string[] | null
+          humanization_guide?: string
           id?: string
           max_messages_per_conversation?: number
+          max_response_chars?: number
           model?: string
           rag_threshold?: number
           rag_top_k?: number
           system_prompt: string
           temperature?: number
+          tts_enabled?: boolean
+          tts_max_chars?: number
+          tts_model_id?: string
+          tts_provider?: string
+          tts_similarity_boost?: number
+          tts_speed?: number
+          tts_stability?: number
+          tts_style?: number
+          tts_trigger?: string
+          tts_use_speaker_boost?: boolean
+          tts_voice_id?: string
+          tts_voice_name?: string
           updated_at?: string
         }
         Update: {
+          churn_model?: string | null
+          elis_base_prompt?: string
           enabled?: boolean
           handoff_keywords?: string[] | null
+          humanization_guide?: string
           id?: string
           max_messages_per_conversation?: number
+          max_response_chars?: number
           model?: string
           rag_threshold?: number
           rag_top_k?: number
           system_prompt?: string
           temperature?: number
+          tts_enabled?: boolean
+          tts_max_chars?: number
+          tts_model_id?: string
+          tts_provider?: string
+          tts_similarity_boost?: number
+          tts_speed?: number
+          tts_stability?: number
+          tts_style?: number
+          tts_trigger?: string
+          tts_use_speaker_boost?: boolean
+          tts_voice_id?: string
+          tts_voice_name?: string
           updated_at?: string
         }
         Relationships: []
