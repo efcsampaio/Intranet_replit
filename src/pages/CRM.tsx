@@ -105,7 +105,8 @@ export default function CRM() {
             </TabsContent>
           ))}
         </Tabs>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
