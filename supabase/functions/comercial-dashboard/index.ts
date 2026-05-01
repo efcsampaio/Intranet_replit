@@ -973,6 +973,12 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   });
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
+    // Inicializa toda a equipe backoffice com 0 para garantir que apareçam
+    // mesmo sem vendas no período selecionado.
+    const formatNome = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+    const equipePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
+    for (const nome of equipePadronizada) contagem.set(nome, 0);
+
     for (const a of vendasBackofficeRankingPeriodo) {
       const idRaw = getAtendimentoBackofficeId(a);
       const nome = getNomeBackofficeAtendimento(a);
@@ -993,7 +999,12 @@ async function aggregate(apiToken: string, input: AggregateInput) {
             : id,
         totalSales,
       }))
-      .sort((a, b) => b.totalSales - a.totalSales);
+      // Esconde "Sem responsável definido" se for 0
+      .filter((r) => !(r.sellerId === "__sem__" && r.totalSales === 0))
+      .sort((a, b) => {
+        if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
+        return a.sellerName.localeCompare(b.sellerName);
+      });
   })();
 
 
