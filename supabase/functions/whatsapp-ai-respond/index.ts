@@ -572,6 +572,12 @@ Língua: sempre português do Brasil, informal e gentil.`;
     const toolCallsMade: any[] = [];
     const MAX_ITERATIONS = 4;
 
+    // Modelo híbrido: Pro para campanha de churn (Elis, prompt complexo + ticket alto),
+    // Flash (cfg.model) para o resto. Override via secret WHATSAPP_CHURN_MODEL se quiser.
+    const churnModel = Deno.env.get("WHATSAPP_CHURN_MODEL") || "google/gemini-2.5-pro";
+    const activeModel = isChurnConversation ? churnModel : cfg.model;
+    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : "CECILIA"} model=${activeModel}`);
+
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -580,7 +586,7 @@ Língua: sempre português do Brasil, informal e gentil.`;
           Authorization: `Bearer ${LOVABLE_API_KEY}`,
         },
         body: JSON.stringify({
-          model: cfg.model,
+          model: activeModel,
           temperature: Number(cfg.temperature),
           messages: chatMessages,
           tools: IXC_TOOLS,
