@@ -282,6 +282,12 @@ async function buscarVendas(
           normalizeIxcDate((r as any).data) ||
           normalizeIxcDate((r as any).data_cadastro_sistema) ||
           "",
+        dataCancelamento:
+          normalizeIxcDate((r as any).data_cancelamento) ||
+          normalizeIxcDate((r as any).data_desativacao) ||
+          normalizeIxcDate((r as any).data_cancela) ||
+          normalizeIxcDate((r as any).data_inativacao) ||
+          "",
       });
     }
   }
