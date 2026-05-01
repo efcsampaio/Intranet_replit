@@ -44,6 +44,51 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_marketing_materials: {
+        Row: {
+          active: boolean
+          caption: string | null
+          created_at: string
+          description: string | null
+          file_url: string
+          id: string
+          is_default_for_plans: boolean
+          kind: string
+          mime_type: string | null
+          tags: string[] | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          caption?: string | null
+          created_at?: string
+          description?: string | null
+          file_url: string
+          id?: string
+          is_default_for_plans?: boolean
+          kind?: string
+          mime_type?: string | null
+          tags?: string[] | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          caption?: string | null
+          created_at?: string
+          description?: string | null
+          file_url?: string
+          id?: string
+          is_default_for_plans?: boolean
+          kind?: string
+          mime_type?: string | null
+          tags?: string[] | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       churn_campaigns: {
         Row: {
           activation_date: string | null
