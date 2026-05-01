@@ -28,6 +28,7 @@ interface VendaDetalhe {
   mensalidade: number;
   status: string;
   dataReferencia: string;
+  dataCancelamento: string;
 }
 
 interface CondAgg {
