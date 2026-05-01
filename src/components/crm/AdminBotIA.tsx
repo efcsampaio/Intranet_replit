@@ -965,11 +965,11 @@ export function AdminBotIA() {
                 <p className="text-xs text-muted-foreground">Conversas totais</p>
               </div>
               <div>
-                <p className="text-3xl font-bold text-green-500">{metrics.linkedToLead}</p>
+                <p className="text-3xl font-bold text-k2-cyan">{metrics.linkedToLead}</p>
                 <p className="text-xs text-muted-foreground">Vinculadas a lead</p>
               </div>
               <div>
-                <p className="text-3xl font-bold text-orange-500">{metrics.handoff}</p>
+                <p className="text-3xl font-bold text-amber-400">{metrics.handoff}</p>
                 <p className="text-xs text-muted-foreground">Em handoff</p>
               </div>
               <div>

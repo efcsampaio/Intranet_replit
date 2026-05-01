@@ -311,17 +311,17 @@ export function AdminChurnCampaign() {
 
       {/* Prontos para o comercial */}
       {readyForSales.length > 0 && (
-        <Card className="p-6 border-emerald-500/40 bg-emerald-500/5">
+        <Card className="p-6 border-k2-cyan/30 bg-k2-cyan/5">
           <div className="flex items-center gap-2 mb-4">
-            <Briefcase className="w-5 h-5 text-emerald-400" />
+            <Briefcase className="w-5 h-5 text-k2-cyan" />
             <h3 className="text-lg font-semibold">Prontos para o comercial ({readyForSales.length})</h3>
-            <Badge variant="outline" className="ml-2 text-[10px] border-emerald-500/40 text-emerald-400">
+            <Badge variant="outline" className="ml-2 text-[10px] border-k2-cyan/30 text-k2-cyan">
               briefing enviado por WhatsApp
             </Badge>
           </div>
           <div className="space-y-3">
             {readyForSales.map((c) => (
-              <div key={c.id} className="border border-emerald-500/30 rounded-lg p-4 bg-card">
+              <div key={c.id} className="border border-k2-cyan/30 rounded-lg p-4 bg-card">
                 <div className="flex items-start justify-between gap-3 flex-wrap mb-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -610,7 +610,7 @@ export function AdminChurnCampaign() {
                               {/* Tickets últimos 12 meses */}
                               <div>
                                 <div className="flex items-center gap-2 mb-2">
-                                  <Ticket className="w-4 h-4 text-amber-500" />
+                                  <Ticket className="w-4 h-4 text-amber-400" />
                                   <h4 className="font-semibold text-sm">
                                     Chamados técnicos (últimos 12 meses)
                                     {ticketsState && !ticketsState.loading && (
