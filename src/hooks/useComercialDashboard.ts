@@ -758,13 +758,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       usuarioMap.set(idStr, nome);
     }
 
-    // Debug: IDs usados nos contratos vs IDs no map
-    const idsNosContratos = new Set<string>();
-    for (const c of contratosAtivos.slice(0, 50)) {
-      if (c.id_vendedor) idsNosContratos.add(String(c.id_vendedor));
-      if (c.id_vendedor_ativ) idsNosContratos.add(String(c.id_vendedor_ativ));
-      if (c.id_responsavel) idsNosContratos.add(String(c.id_responsavel));
-    }
     const vendasEfetivadas = contratosNoPeriodo
       .filter((c) => c.status === "A")
       .map((c) => {
