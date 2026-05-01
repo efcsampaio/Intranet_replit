@@ -104,6 +104,29 @@ const IXC_TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "send_marketing_material",
+      description:
+        "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: {
+            type: "string",
+            enum: ["planos_default", "by_id"],
+            description: "'planos_default' = material marcado como padrão de planos no CRM. 'by_id' = usa material_id.",
+          },
+          material_id: {
+            type: "string",
+            description: "ID do material (obrigatório se kind='by_id').",
+          },
+        },
+        required: ["kind"],
+      },
+    },
+  },
 ];
 
 let coverageCache: { data: any; expires: number } | null = null;
