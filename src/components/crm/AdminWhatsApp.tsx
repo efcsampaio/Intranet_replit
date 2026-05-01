@@ -249,38 +249,43 @@ export function AdminWhatsApp() {
       <Card className="p-6 bg-slate-900/60 border-white/10 backdrop-blur animate-fade-in">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-slate-100">Histórico de envios</h3>
-          <Button variant="ghost" size="sm" onClick={loadAll}>
+          <Button variant="ghost" size="sm" onClick={loadAll} className="text-slate-300 hover:text-k2-cyan hover:bg-k2-cyan/5">
             <RefreshCw className="w-4 h-4 mr-2" />
             Atualizar
           </Button>
         </div>
         <div className="space-y-2 max-h-[480px] overflow-y-auto">
           {outreach.length === 0 && (
-            <p className="text-sm text-muted-foreground">Nenhum envio ainda.</p>
+            <p className="text-sm text-slate-400">Nenhum envio ainda.</p>
           )}
-          {outreach.map((o) => (
+          {outreach.map((o, idx) => (
             <div
               key={o.id}
-              className="flex items-start justify-between gap-4 border border-border rounded-lg p-3 text-sm"
+              className="flex items-start justify-between gap-4 border border-white/10 bg-slate-900/40 rounded-lg p-3 text-sm hover:border-k2-cyan/20 hover:bg-slate-900/60 transition-all duration-200 animate-fade-in"
+              style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
             >
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="font-mono">{o.phone}</span>
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <span className="font-mono text-slate-200">{o.phone}</span>
                   <Badge
-                    variant={o.status === "success" ? "default" : "destructive"}
+                    className={
+                      o.status === "success"
+                        ? "bg-k2-cyan/10 border border-k2-cyan/30 text-k2-cyan"
+                        : "bg-destructive/10 border border-destructive/30 text-destructive"
+                    }
                   >
                     {o.status}
                   </Badge>
-                  <Badge variant="outline">{o.mode}</Badge>
+                  <Badge variant="outline" className="border-white/15 text-slate-300">{o.mode}</Badge>
                 </div>
-                <p className="text-muted-foreground line-clamp-2 whitespace-pre-line">
+                <p className="text-slate-300 line-clamp-2 whitespace-pre-line">
                   {o.message}
                 </p>
                 {o.error && (
                   <p className="text-destructive text-xs mt-1">{o.error}</p>
                 )}
               </div>
-              <div className="text-xs text-muted-foreground whitespace-nowrap">
+              <div className="text-xs text-slate-400 whitespace-nowrap">
                 {format(new Date(o.created_at), "dd/MM HH:mm", { locale: ptBR })}
               </div>
             </div>

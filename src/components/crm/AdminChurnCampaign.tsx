@@ -395,7 +395,7 @@ export function AdminChurnCampaign() {
       )}
 
       {/* Busca de cancelados */}
-      <Card className="p-6 space-y-4">
+      <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6 space-y-4">
         <div className="flex items-center gap-2">
           <UserMinus className="w-5 h-5 text-destructive" />
           <h3 className="text-lg font-semibold">Buscar cancelados no IXC</h3>
@@ -467,7 +467,7 @@ export function AdminChurnCampaign() {
 
       {/* Lista de cancelados */}
       {items.length > 0 && (
-        <Card className="p-6 space-y-4">
+        <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold">
               {items.length} cancelados elegíveis · {selected.size} selecionados
@@ -694,7 +694,7 @@ export function AdminChurnCampaign() {
       )}
 
       {/* Histórico */}
-      <Card className="p-6">
+      <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5" />

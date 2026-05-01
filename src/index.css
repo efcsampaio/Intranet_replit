@@ -302,3 +302,28 @@
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
   animation: shimmer 1.6s infinite;
 }
+
+/* ===== CRM dark-glass scope ===== */
+.crm-scope label { color: rgb(226 232 240); }
+.crm-scope h1, .crm-scope h2, .crm-scope h3, .crm-scope h4 { color: rgb(241 245 249); }
+.crm-scope p { color: rgb(203 213 225); }
+.crm-scope .text-muted-foreground { color: rgb(148 163 184) !important; }
+.crm-scope input:not([type="checkbox"]):not([type="radio"]),
+.crm-scope textarea,
+.crm-scope select,
+.crm-scope [role="combobox"] {
+  background-color: rgba(2, 6, 23, 0.6) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: rgb(241 245 249) !important;
+}
+.crm-scope input::placeholder,
+.crm-scope textarea::placeholder { color: rgb(100 116 139) !important; }
+.crm-scope input:focus,
+.crm-scope textarea:focus,
+.crm-scope select:focus {
+  border-color: rgba(0, 217, 163, 0.5) !important;
+  box-shadow: 0 0 0 2px rgba(0, 217, 163, 0.2) !important;
+  outline: none !important;
+}
+.crm-scope table { color: rgb(226 232 240); }
+.crm-scope th { color: rgb(148 163 184); }
