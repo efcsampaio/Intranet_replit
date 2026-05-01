@@ -22,14 +22,13 @@ import {
   Inbox,
 } from "lucide-react";
 
-// ⚠️ Copiar estes componentes do pacote (frontend/components e frontend/components/admin):
-import AdminWhatsApp from "@/components/crm/AdminWhatsApp";
-import AdminBotIA from "@/components/crm/AdminBotIA";
-import AdminMessages from "@/components/crm/AdminMessages";
-import AdminKnowledgeBase from "@/components/crm/AdminKnowledgeBase";
-import AdminChurnCampaign from "@/components/crm/AdminChurnCampaign";
-import AdminIXC from "@/components/crm/AdminIXC";
-import EvolutionHealthcheck from "@/components/crm/EvolutionHealthcheck";
+import { AdminWhatsApp } from "@/components/crm/AdminWhatsApp";
+import { AdminBotIA } from "@/components/crm/AdminBotIA";
+import { AdminMessages } from "@/components/crm/AdminMessages";
+import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
+import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
+import { AdminIXC } from "@/components/crm/AdminIXC";
+import { EvolutionHealthcheck } from "@/components/crm/EvolutionHealthcheck";
 
 const TABS = [
   { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, Component: AdminWhatsApp },
