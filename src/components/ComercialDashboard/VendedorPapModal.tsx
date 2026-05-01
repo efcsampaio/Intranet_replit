@@ -200,13 +200,19 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
         ) : (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-              <div className="rounded-xl bg-gradient-to-br from-cyan-500/10 to-blue-500/10 border border-cyan-500/20 p-4">
+              <button
+                type="button"
+                onClick={() => setShowVendasModal(true)}
+                className="text-left rounded-xl bg-gradient-to-br from-cyan-500/10 to-blue-500/10 border border-cyan-500/20 p-4 hover:border-cyan-400/60 hover:from-cyan-500/20 hover:to-blue-500/20 transition-all cursor-pointer group"
+                title="Ver lista de vendas"
+              >
                 <div className="flex items-center gap-2 mb-2">
                   <ShoppingBag className="h-4 w-4 text-cyan-400" />
                   <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Nº de vendas</p>
                 </div>
-                <p className="text-2xl font-bold text-cyan-300">{dados?.count ?? 0}</p>
-              </div>
+                <p className="text-2xl font-bold text-cyan-300 group-hover:text-cyan-200">{dados?.count ?? 0}</p>
+                <p className="text-[10px] text-cyan-400/70 mt-1 group-hover:text-cyan-300">Clique para ver detalhes →</p>
+              </button>
               <div className="rounded-xl bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 border border-emerald-500/20 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <DollarSign className="h-4 w-4 text-emerald-400" />
