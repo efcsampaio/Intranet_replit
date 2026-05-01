@@ -553,6 +553,30 @@ export type Database = {
           },
         ]
       }
+      ixc_query_log: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json | null
+          id: string
+          ok: boolean
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          ok?: boolean
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          ok?: boolean
+        }
+        Relationships: []
+      }
       leads: {
         Row: {
           cdn_disney: boolean | null
@@ -1073,6 +1097,7 @@ export type Database = {
           id: string
           lead_id: string | null
           message: string
+          mode: string
           phone: string
           sent_at: string | null
           status: string
@@ -1084,6 +1109,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           message: string
+          mode?: string
           phone: string
           sent_at?: string | null
           status?: string
@@ -1095,6 +1121,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           message?: string
+          mode?: string
           phone?: string
           sent_at?: string | null
           status?: string
@@ -1111,21 +1138,33 @@ export type Database = {
       }
       whatsapp_settings: {
         Row: {
+          auto_send_enabled: boolean
+          cooldown_days: number
           default_outreach_template: string | null
           id: string
+          message_template: string
           outreach_enabled: boolean
+          score_threshold: number
           updated_at: string
         }
         Insert: {
+          auto_send_enabled?: boolean
+          cooldown_days?: number
           default_outreach_template?: string | null
           id?: string
+          message_template?: string
           outreach_enabled?: boolean
+          score_threshold?: number
           updated_at?: string
         }
         Update: {
+          auto_send_enabled?: boolean
+          cooldown_days?: number
           default_outreach_template?: string | null
           id?: string
+          message_template?: string
           outreach_enabled?: boolean
+          score_threshold?: number
           updated_at?: string
         }
         Relationships: []
