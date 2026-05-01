@@ -362,6 +362,10 @@ export function AdminBotIA() {
             <Sliders className="w-4 h-4" />
             Configuração
           </TabsTrigger>
+          <TabsTrigger value="materiais" className="gap-2">
+            <FileImage className="w-4 h-4" />
+            Materiais
+          </TabsTrigger>
           <TabsTrigger value="metricas" className="gap-2">
             <BarChart3 className="w-4 h-4" />
             Métricas
