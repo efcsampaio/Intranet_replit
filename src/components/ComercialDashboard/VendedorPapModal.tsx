@@ -256,12 +256,19 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
               </div>
 
               <div className="rounded-xl bg-slate-800/40 border border-white/5 p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp className="h-4 w-4 text-emerald-400" />
-                  <h4 className="text-sm font-semibold text-slate-200">Qualidade das vendas</h4>
+                <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-emerald-400" />
+                    <h4 className="text-sm font-semibold text-slate-200">Qualidade das vendas</h4>
+                  </div>
+                  {totalParaPercent > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-400">
+                      {pctCanceladosFmt.toFixed(1).replace(".", ",")}% cancelados
+                    </span>
+                  )}
                 </div>
                 {totalParaPercent > 0 ? (
-                  <>
+                  <></>
                     <ResponsiveContainer width="100%" height={240}>
                       <PieChart>
                         <Pie
