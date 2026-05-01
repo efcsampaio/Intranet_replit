@@ -211,7 +211,7 @@ export const AdminKnowledgeBase = () => {
         <Card>
           <CardContent className="p-4">
             <div className="text-xs text-muted-foreground">Ativos</div>
-            <div className="text-2xl font-bold text-emerald-500">{stats.active}</div>
+            <div className="text-2xl font-bold text-k2-cyan">{stats.active}</div>
           </CardContent>
         </Card>
         <Card className="col-span-2">
