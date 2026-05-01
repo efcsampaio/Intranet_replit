@@ -140,9 +140,7 @@ const DashboardComercial = () => {
       return;
     }
     try {
-      const d = new Date(endDate);
-      const year = d.getFullYear();
-      const month = d.getMonth() + 1;
+      const [year, month] = endDate.split("-").map(Number);
       const savedGoal = await upsertGoal.mutateAsync({
         year,
         month,

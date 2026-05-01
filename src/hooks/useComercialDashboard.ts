@@ -468,9 +468,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     staleTime: 10 * 60 * 1000,
   });
 
-  const parsedEnd = new Date(endDate);
-  const year = parsedEnd.getFullYear();
-  const month = parsedEnd.getMonth() + 1;
+  const [year, month] = endDate.split("-").map(Number);
   const salesGoalsQuery = useSalesGoals(year, month);
 
   const data = useMemo(() => {
