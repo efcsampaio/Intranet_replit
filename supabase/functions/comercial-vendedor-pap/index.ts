@@ -177,41 +177,66 @@ async function buscarVendas(
   startDate: string,
   endDate: string,
 ): Promise<Payload> {
-  // 1) Buscar contratos primeiro (resposta enxuta)
-  const grid = JSON.stringify([
-    { TB: "cliente_contrato.id_vendedor_ativ", OP: "=", P: sellerId },
-    { TB: "cliente_contrato.data_ativacao", OP: ">=", P: startDate },
-    { TB: "cliente_contrato.data_ativacao", OP: "<=", P: endDate },
+  // Busca contratos por data_ativacao (status A) E por data_cadastro_sistema (pré-contratos P).
+  // Mesma lógica usada no ranking do dashboard comercial (comercial-dashboard).
+  const buscarPorCampo = async (campo: "data_ativacao" | "data_cadastro_sistema") => {
+    const grid = JSON.stringify([
+      { TB: "cliente_contrato.id_vendedor_ativ", OP: "=", P: sellerId },
+      { TB: `cliente_contrato.${campo}`, OP: ">=", P: startDate },
+      { TB: `cliente_contrato.${campo}`, OP: "<=", P: endDate },
+    ]);
+    const rp = 2000;
+    let pagina = 1;
+    let total = Number.POSITIVE_INFINITY;
+    let acumulados = 0;
+    const out: Array<Record<string, unknown>> = [];
+    while (acumulados < total && pagina <= 5) {
+      const data = await ixcListar(apiToken, "/cliente_contrato", {
+        qtype: "cliente_contrato.id_vendedor_ativ",
+        query: sellerId,
+        session: "1",
+        sortname: `cliente_contrato.${campo}`,
+        sortorder: "desc",
+        rp: String(rp),
+        page: String(pagina),
+        grid_param: grid,
+      });
+      const regs = data.registros ?? [];
+      if (pagina === 1) {
+        const t = parseInt(String(data?.total ?? regs.length), 10);
+        total = Number.isFinite(t) && t > 0 ? t : regs.length;
+      }
+      if (!regs.length) break;
+      out.push(...regs);
+      acumulados += regs.length;
+      if (regs.length < rp) break;
+      pagina++;
+    }
+    return out;
+  };
+
+  const [porAtivacao, porCadastro] = await Promise.all([
+    buscarPorCampo("data_ativacao"),
+    buscarPorCampo("data_cadastro_sistema"),
   ]);
 
-  const rp = 2000;
-  let pagina = 1;
-  let total = Number.POSITIVE_INFINITY;
-  let acumulados = 0;
-  const contratos: Array<Record<string, unknown>> = [];
-
-  while (acumulados < total && pagina <= 5) {
-    const data = await ixcListar(apiToken, "/cliente_contrato", {
-      qtype: "cliente_contrato.id_vendedor_ativ",
-      query: sellerId,
-      session: "1",
-      sortname: "cliente_contrato.data_ativacao",
-      sortorder: "desc",
-      rp: String(rp),
-      page: String(pagina),
-      grid_param: grid,
-    });
-    const regs = data.registros ?? [];
-    if (pagina === 1) {
-      const t = parseInt(String(data?.total ?? regs.length), 10);
-      total = Number.isFinite(t) && t > 0 ? t : regs.length;
-    }
-    if (!regs.length) break;
-    contratos.push(...regs);
-    acumulados += regs.length;
-    if (regs.length < rp) break;
-    pagina++;
+  // Deduplica priorizando contratos ativados (A) sobre pré-contratos (P)
+  const dedupMap = new Map<string, Record<string, unknown>>();
+  for (const r of porAtivacao) {
+    const status = String((r as any).status ?? "").toUpperCase();
+    if (status !== "A") continue;
+    const id = String((r as any).id ?? "").trim();
+    if (id) dedupMap.set(id, r);
   }
+  for (const r of porCadastro) {
+    const status = String((r as any).status ?? "").toUpperCase();
+    const id = String((r as any).id ?? "").trim();
+    if (!id || dedupMap.has(id)) continue;
+    // aceita pré-contratos (P) e ativos que não vieram pela primeira busca
+    if (status === "P" || status === "A") dedupMap.set(id, r);
+  }
+  const contratos = Array.from(dedupMap.values());
+  console.log(`[pap] vendedor=${sellerId} ${startDate}→${endDate}: ativacao=${porAtivacao.length} cadastro=${porCadastro.length} dedup=${contratos.length}`);
 
   // 2) Carregar condomínios + planos em paralelo, e clientes apenas dos necessários
   const idsClientesContratos = contratos
