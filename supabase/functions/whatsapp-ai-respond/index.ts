@@ -486,24 +486,32 @@ async function sendWhatsAppAudio(
   }
 }
 
-function shouldRespondWithAudio(messages: any[]): boolean {
+type TtsTrigger = "cliente_pediu" | "cliente_mandou_audio" | "ambos" | "nunca";
+
+function shouldRespondWithAudio(
+  messages: any[],
+  trigger: TtsTrigger = "ambos",
+): boolean {
+  if (trigger === "nunca") return false;
   // Pega última mensagem do usuário
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   if (!lastUser) return false;
   const text = (lastUser.content || "").toLowerCase();
 
-  // Triggers explícitos
+  // Triggers explícitos (pedido textual)
   const audioRequests = [
     "manda em áudio", "manda em audio", "manda audio", "manda áudio",
     "responde em áudio", "responde em audio", "responde por audio", "responde por áudio",
     "manda por áudio", "manda por audio", "envia em áudio", "envia em audio",
     "prefiro áudio", "prefiro audio", "pode mandar áudio", "pode mandar audio",
   ];
-  if (audioRequests.some((p) => text.includes(p))) return true;
+  const askedForAudio = audioRequests.some((p) => text.includes(p));
+  if (askedForAudio && (trigger === "cliente_pediu" || trigger === "ambos")) return true;
 
   // Auto-detect: cliente mandou áudio (transcrito)
   const md = lastUser.metadata as { audio_transcribed?: boolean } | null;
-  if (md?.audio_transcribed === true) return true;
+  const sentAudio = md?.audio_transcribed === true;
+  if (sentAudio && (trigger === "cliente_mandou_audio" || trigger === "ambos")) return true;
 
   return false;
 }
