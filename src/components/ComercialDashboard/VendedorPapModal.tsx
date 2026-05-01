@@ -67,6 +67,8 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
   const [preset, setPreset] = useState<Preset>("mes");
   const [startDate, setStartDate] = useState<string>(format(startOfMonth(today), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState<string>(maxDate);
+  const [showVendasModal, setShowVendasModal] = useState(false);
+  const [filtroStatus, setFiltroStatus] = useState<"todos" | "ativos" | "inativos">("todos");
 
   const aplicarPreset = (p: Preset) => {
     setPreset(p);
