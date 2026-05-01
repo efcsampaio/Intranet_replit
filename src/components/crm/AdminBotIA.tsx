@@ -155,6 +155,25 @@ export function AdminBotIA() {
         rag_threshold: config.rag_threshold,
         handoff_keywords: config.handoff_keywords,
         max_messages_per_conversation: config.max_messages_per_conversation,
+
+        // Avançados
+        churn_model: config.churn_model || null,
+        elis_base_prompt: config.elis_base_prompt,
+        humanization_guide: config.humanization_guide,
+        max_response_chars: config.max_response_chars,
+
+        tts_enabled: config.tts_enabled,
+        tts_provider: config.tts_provider,
+        tts_voice_id: config.tts_voice_id,
+        tts_voice_name: config.tts_voice_name,
+        tts_model_id: config.tts_model_id,
+        tts_stability: config.tts_stability,
+        tts_similarity_boost: config.tts_similarity_boost,
+        tts_style: config.tts_style,
+        tts_use_speaker_boost: config.tts_use_speaker_boost,
+        tts_speed: config.tts_speed,
+        tts_max_chars: config.tts_max_chars,
+        tts_trigger: config.tts_trigger,
       })
       .eq("id", config.id);
     setSaving(false);
