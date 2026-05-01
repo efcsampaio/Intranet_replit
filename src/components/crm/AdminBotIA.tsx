@@ -1,0 +1,557 @@
+import { useEffect, useState, useMemo } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { toast } from "@/hooks/use-toast";
+import {
+Bot, Save, RefreshCw, MessageCircle, BookOpen, Sliders, BarChart3, Plus, Trash2, UserCheck, Send,
+} from "lucide-react";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import ReactMarkdown from "react-markdown";
+interface AIConfig {
+id: string;
+enabled: boolean;
+model: string;
+system_prompt: string;
+temperature: number;
+rag_top_k: number;
+rag_threshold: number;
+handoff_keywords: string[] | null;
+max_messages_per_conversation: number;
+}
+interface Conversation {
+id: string;
+phone: string;
+status: string;
+human_handoff: boolean;
+last_message_at: string;
+created_at: string;
+interest_score: number | null;
+summary: string | null;
+lead_id: string | null;
+}
+interface Message {
+id: string;
+role: string;
+content: string;
+created_at: string;
+metadata: any;
+}
+interface KBItem {
+id: string;
+source: string;
+category: string | null;
+title: string | null;
+content: string;
+active: boolean;
+created_at: string;
+}
+const MODELS = [
+{ value: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash (rápido e barato)" },
+{ value: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro (mais inteligente)" },
+{ value: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite (mais barato)" }, ];
+export function AdminBotIA() {
+const [config, setConfig] = useState<AIConfig | null>(null);
+const [conversations, setConversations] = useState<Conversation[]>([]);
+const [selectedConv, setSelectedConv] = useState<Conversation | null>(null);
+const [messages, setMessages] = useState<Message[]>([]);
+const [kb, setKb] = useState<KBItem[]>([]);
+const [loading, setLoading] = useState(true);
+const [saving, setSaving] = useState(false);
+// KB add form
+const [kbTitle, setKbTitle] = useState("");
+const [kbCategory, setKbCategory] = useState("");
+const [kbContent, setKbContent] = useState("");
+const [kbAdding, setKbAdding] = useState(false);
+async function loadAll() {
+setLoading(true);
+const [cfgRes, convRes, kbRes] = await Promise.all([ supabase.from("whatsapp_ai_config").select("*").limit(1).maybeSingle(), supabase .from("whatsapp_conversations") .select("*") .order("last_message_at", { ascending: false }) .limit(100), supabase .from("whatsapp_knowledge_base") .select("id, source, category, title, content, active, created_at") .order("created_at", { ascending: false }) .limit(200), ]);
+if (cfgRes.data) setConfig(cfgRes.data as AIConfig);
+if (convRes.data) setConversations(convRes.data as Conversation[]);
+if (kbRes.data) setKb(kbRes.data as KBItem[]);
+setLoading(false);
+}
+useEffect(() => {
+loadAll();
+}, []);
+async function loadMessages(conv: Conversation) {
+setSelectedConv(conv);
+const { data } = await supabase .from("whatsapp_messages") .select("*") .eq("conversation_id", conv.id) .order("created_at", { ascending: true });
+setMessages((data ?? []) as Message[]);
+}
+async function saveConfig() {
+if (!config) return;
+setSaving(true);
+const { error } = await supabase .from("whatsapp_ai_config") .update({
+enabled: config.enabled, model: config.model, system_prompt: config.system_prompt, temperature: config.temperature, rag_top_k: config.rag_top_k, rag_threshold: config.rag_threshold, handoff_keywords: config.handoff_keywords, max_messages_per_conversation: config.max_messages_per_conversation,
+}) .eq("id", config.id);
+setSaving(false);
+if (error) {
+toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
+} else {
+toast({ title: "Configuração salva! 🤖" });
+}
+}
+async function toggleHandoff(conv: Conversation) {
+const newVal = !conv.human_handoff;
+const { error } = await supabase .from("whatsapp_conversations") .update({
+human_handoff: newVal, status: newVal ? "handoff" : "open",
+}) .eq("id", conv.id);
+if (error) {
+toast({ title: "Erro", description: error.message, variant: "destructive" });
+return;
+}
+toast({
+title: newVal ? "🙋 Bot pausado nesta conversa" : "🤖 Bot reativado",
+});
+await loadAll();
+if (selectedConv?.id === conv.id) {
+setSelectedConv({ ...conv, human_handoff: newVal });
+}
+}
+async function addKB() {
+if (!kbContent.trim()) {
+toast({ title: "Conteúdo é obrigatório", variant: "destructive" });
+return;
+}
+setKbAdding(true);
+const { data, error } = await supabase.functions.invoke("opasuite-ingest", {
+body: {
+items: [
+{
+title: kbTitle || null, category: kbCategory || null, content: kbContent, source: "manual",
+}, ],
+},
+});
+setKbAdding(false);
+if (error || (data as any)?.error) {
+toast({
+title: "Erro ao adicionar", description: error?.message || (data as any)?.error,
+variant: "destructive",
+});
+return;
+}
+toast({ title: "📚 Conhecimento adicionado!" });
+setKbTitle("");
+setKbCategory("");
+setKbContent("");
+await loadAll();
+}
+async function deleteKB(id: string) {
+const { error } = await supabase.from("whatsapp_knowledge_base").delete().eq("id", id);
+if (error) {
+toast({ title: "Erro", description: error.message, variant: "destructive" });
+return;
+}
+toast({ title: "Removido" });
+await loadAll();
+}
+async function toggleKB(item: KBItem) {
+await supabase .from("whatsapp_knowledge_base") .update({ active: !item.active }) .eq("id", item.id);
+await loadAll();
+}
+// Métricas
+const metrics = useMemo(() => {
+const total = conversations.length;
+const open = conversations.filter((c) => c.status === "open").length;
+const handoff = conversations.filter((c) => c.human_handoff).length;
+const linkedToLead = conversations.filter((c) => c.lead_id).length;
+return { total, open, handoff, linkedToLead };
+}, [conversations]);
+if (loading) {
+return (
+<div className="flex items-center justify-center py-12">
+<RefreshCw className="w-6 h-6 animate-spin text-primary" />
+</div>
+);
+}
+return (
+<div className="space-y-6">
+<div className="flex items-center justify-between flex-wrap gap-3">
+<div className="flex items-center gap-3">
+<div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+<Bot className="w-5 h-5 text-primary" />
+</div>
+<div>
+<h2 className="text-xl font-bold">Bot IA --- Cecília</h2>
+<p className="text-sm text-muted-foreground">
+Consultora virtual via WhatsApp (Gemini + RAG)
+</p>
+</div>
+</div>
+<div className="flex items-center gap-2">
+<Badge variant={config?.enabled ? "default" : "secondary"}>
+{config?.enabled ? "🟢 Ativo" : "⚫ Pausado"}
+</Badge>
+<Button onClick={loadAll} variant="outline" size="sm">
+<RefreshCw className="w-4 h-4 mr-2" />
+Atualizar
+</Button>
+</div>
+</div>
+{/* KPIs */}
+<div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+<Card className="p-4">
+<p className="text-xs text-muted-foreground">Conversas totais</p>
+<p className="text-2xl font-bold">{metrics.total}</p>
+</Card>
+<Card className="p-4">
+<p className="text-xs text-muted-foreground">Abertas</p>
+<p className="text-2xl font-bold text-primary">{metrics.open}</p>
+</Card>
+<Card className="p-4">
+<p className="text-xs text-muted-foreground">Em handoff humano</p>
+<p className="text-2xl font-bold text-orange-500">{metrics.handoff}</p>
+</Card>
+<Card className="p-4">
+<p className="text-xs text-muted-foreground">Vinculadas a lead</p>
+<p className="text-2xl font-bold text-green-500">{metrics.linkedToLead}</p>
+</Card>
+</div>
+<Tabs defaultValue="conversas">
+<TabsList>
+<TabsTrigger value="conversas" className="gap-2">
+<MessageCircle className="w-4 h-4" />
+Conversas
+</TabsTrigger>
+<TabsTrigger value="conhecimento" className="gap-2">
+<BookOpen className="w-4 h-4" />
+Conhecimento
+<Badge variant="secondary" className="ml-1 h-5">
+{kb.length}
+</Badge>
+</TabsTrigger>
+<TabsTrigger value="config" className="gap-2">
+<Sliders className="w-4 h-4" />
+Configuração
+</TabsTrigger>
+<TabsTrigger value="metricas" className="gap-2">
+<BarChart3 className="w-4 h-4" />
+Métricas
+</TabsTrigger>
+</TabsList>
+{/* CONVERSAS */}
+<TabsContent value="conversas" className="mt-4">
+<div className="grid md:grid-cols-3 gap-4">
+{/* Lista */}
+<Card className="p-3 md:col-span-1 max-h-[600px] overflow-y-auto">
+<h3 className="font-semibold mb-2 text-sm">
+Conversas recentes ({conversations.length})
+</h3>
+{conversations.length === 0 && (
+<p className="text-xs text-muted-foreground py-4 text-center">
+Nenhuma conversa ainda. Configure o webhook na Evolution API. 👇
+</p>
+)}
+<div className="space-y-1">
+{conversations.map((c) => (
+<button key={c.id}
+onClick={() => loadMessages(c)}
+className={`w-full text-left p-2 rounded-lg text-xs transition-colors ${
+selectedConv?.id === c.id ? "bg-primary/10 border border-primary/30" : "hover:bg-muted"
+}`}
+>
+<div className="flex items-center justify-between">
+<span className="font-mono">{c.phone}</span>
+{c.human_handoff && (
+<Badge variant="outline" className="text-[10px] h-4">
+🙋 humano
+</Badge>
+)}
+</div>
+<p className="text-muted-foreground mt-0.5">
+{format(new Date(c.last_message_at), "dd/MM HH:mm", { locale: ptBR })}
+{c.lead_id && " · 🎯 lead"}
+</p>
+</button>
+))}
+</div>
+</Card>
+{/* Chat */}
+<Card className="p-4 md:col-span-2 max-h-[600px] flex flex-col">
+{selectedConv ? (
+<>
+<div className="flex items-center justify-between border-b border-border pb-2 mb-3">
+<div>
+<p className="font-semibold text-sm">{selectedConv.phone}</p>
+<p className="text-xs text-muted-foreground">
+Iniciada{" "}
+{format(new Date(selectedConv.created_at), "dd/MM/yyyy HH:mm", {
+locale: ptBR,
+})}
+</p>
+</div>
+<Button size="sm"
+variant={selectedConv.human_handoff ? "default" : "outline"}
+onClick={() => toggleHandoff(selectedConv)}
+>
+<UserCheck className="w-4 h-4 mr-2" />
+{selectedConv.human_handoff ? "Reativar bot" : "Pausar bot"}
+</Button>
+</div>
+<div className="flex-1 overflow-y-auto space-y-3 pr-2">
+{messages.map((m) => (
+<div key={m.id}
+className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}
+>
+<div
+className={`max-w-[80%] p-3 rounded-2xl text-sm ${
+m.role === "user" ? "bg-muted rounded-bl-sm" : "bg-primary text-primary-foreground rounded-br-sm"
+}`}
+>
+<div className="prose prose-sm dark:prose-invert max-w-none [&>*]:m-0 [&>*+*]:mt-2">
+<ReactMarkdown>{m.content}</ReactMarkdown>
+</div>
+<p className="text-[10px] opacity-60 mt-1">
+{format(new Date(m.created_at), "HH:mm", { locale: ptBR })}
+{m.metadata?.rag_hits && " · 📚 RAG"}
+</p>
+</div>
+</div>
+))}
+{messages.length === 0 && (
+<p className="text-center text-xs text-muted-foreground py-8">
+Sem mensagens ainda
+</p>
+)}
+</div>
+</>
+) : (
+<div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
+← Selecione uma conversa
+</div>
+)}
+</Card>
+</div>
+</TabsContent>
+{/* CONHECIMENTO */}
+<TabsContent value="conhecimento" className="mt-4 space-y-4">
+<Card className="p-4">
+<h3 className="font-semibold mb-3 flex items-center gap-2">
+<Plus className="w-4 h-4" /> Adicionar conhecimento
+</h3>
+<div className="grid md:grid-cols-2 gap-3 mb-3">
+<div>
+<Label className="text-xs">Título (opcional)</Label>
+<Input value={kbTitle}
+onChange={(e) => setKbTitle(e.target.value)}
+placeholder="Ex: Plano Fibra 600MB" />
+</div>
+<div>
+<Label className="text-xs">Categoria (opcional)</Label>
+<Input value={kbCategory}
+onChange={(e) => setKbCategory(e.target.value)}
+placeholder="Ex: planos, suporte, faq" />
+</div>
+</div>
+<Label className="text-xs">Conteúdo *</Label>
+<Textarea value={kbContent}
+onChange={(e) => setKbContent(e.target.value)}
+placeholder="Cole aqui informações sobre planos, FAQ, processos comerciais, scripts de vendas..." rows={5}
+/>
+<Button onClick={addKB} disabled={kbAdding} className="mt-3">
+{kbAdding ? (
+<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+) : (
+<Plus className="w-4 h-4 mr-2" />
+)}
+Adicionar à base
+</Button>
+</Card>
+<Card className="p-4">
+<h3 className="font-semibold mb-3">Base de conhecimento ({kb.length})</h3>
+{kb.length === 0 && (
+<p className="text-sm text-muted-foreground py-4 text-center">
+Vazia. Adicione informações acima para o bot aprender. 📚
+</p>
+)}
+<div className="space-y-2 max-h-[500px] overflow-y-auto">
+{kb.map((item) => (
+<div key={item.id}
+className="border border-border rounded-lg p-3 flex items-start gap-3"
+>
+<div className="flex-1 min-w-0">
+<div className="flex items-center gap-2 flex-wrap">
+{item.title && <span className="font-semibold text-sm">{item.title}</span>}
+{item.category && (
+<Badge variant="outline" className="text-[10px]">
+{item.category}
+</Badge>
+)}
+<Badge variant="secondary" className="text-[10px]">
+{item.source}
+</Badge>
+{!item.active && (
+<Badge variant="destructive" className="text-[10px]">
+inativo
+</Badge>
+)}
+</div>
+<p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+{item.content}
+</p>
+</div>
+<div className="flex items-center gap-1 shrink-0">
+<Switch checked={item.active}
+onCheckedChange={() => toggleKB(item)}
+/>
+<Button size="icon" variant="ghost" onClick={() => deleteKB(item.id)}>
+<Trash2 className="w-4 h-4 text-destructive" />
+</Button>
+</div>
+</div>
+))}
+</div>
+</Card>
+</TabsContent>
+{/* CONFIGURAÇÃO */}
+<TabsContent value="config" className="mt-4">
+{config && (
+<Card className="p-4 space-y-4">
+<div className="flex items-center justify-between">
+<div>
+<Label className="text-base">Bot ativo</Label>
+<p className="text-xs text-muted-foreground">
+Quando desligado, mensagens recebidas não geram resposta automática
+</p>
+</div>
+<Switch checked={config.enabled}
+onCheckedChange={(v) => setConfig({ ...config, enabled: v })}
+/>
+</div>
+<div>
+<Label>Modelo de IA</Label>
+<Select value={config.model}
+onValueChange={(v) => setConfig({ ...config, model: v })}
+>
+<SelectTrigger>
+<SelectValue />
+</SelectTrigger>
+<SelectContent>
+{MODELS.map((m) => (
+<SelectItem key={m.value} value={m.value}>
+{m.label}
+</SelectItem>
+))}
+</SelectContent>
+</Select>
+</div>
+<div>
+<Label>Prompt do sistema (personalidade do bot)</Label>
+<Textarea value={config.system_prompt}
+onChange={(e) => setConfig({ ...config, system_prompt: e.target.value
+})}
+rows={12}
+className="font-mono text-xs" />
+</div>
+<div className="grid md:grid-cols-2 gap-3">
+<div>
+<Label>Temperatura ({config.temperature})</Label>
+<Input
+type="number" step="0.1" min="0" max="2" value={config.temperature}
+onChange={(e) => setConfig({ ...config, temperature: Number(e.target.value) })
+}
+/>
+<p className="text-[10px] text-muted-foreground mt-1">
+0 = determinístico, 1 = criativo
+</p>
+</div>
+<div>
+<Label>Histórico máximo de mensagens</Label>
+<Input
+type="number" min="5" max="100" value={config.max_messages_per_conversation}
+onChange={(e) => setConfig({
+...config, max_messages_per_conversation: Number(e.target.value),
+})
+}
+/>
+</div>
+<div>
+<Label>RAG: top K resultados</Label>
+<Input
+type="number" min="1" max="20" value={config.rag_top_k}
+onChange={(e) => setConfig({ ...config, rag_top_k: Number(e.target.value) })
+}
+/>
+</div>
+<div>
+<Label>RAG: similaridade mínima ({config.rag_threshold})</Label>
+<Input
+type="number" step="0.05" min="0" max="1" value={config.rag_threshold}
+onChange={(e) => setConfig({ ...config, rag_threshold: Number(e.target.value) })
+}
+/>
+</div>
+</div>
+<div>
+<Label>Palavras-chave para handoff humano (separadas por vírgula)</Label>
+<Input value={(config.handoff_keywords ?? []).join(", ")}
+onChange={(e) => setConfig({
+...config, handoff_keywords: e.target.value .split(",") .map((s) => s.trim()) .filter(Boolean),
+})
+}
+placeholder="humano, atendente, pessoa, falar com alguém" />
+</div>
+<Button onClick={saveConfig} disabled={saving}>
+{saving ? (
+<RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+) : (
+<Save className="w-4 h-4 mr-2" />
+)}
+Salvar configuração
+</Button>
+</Card>
+)}
+</TabsContent>
+{/* MÉTRICAS */}
+<TabsContent value="metricas" className="mt-4 space-y-4">
+<Card className="p-4">
+<h3 className="font-semibold mb-3">📊 Resumo</h3>
+<div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+<div>
+<p className="text-3xl font-bold text-primary">{metrics.total}</p>
+<p className="text-xs text-muted-foreground">Conversas totais</p>
+</div>
+<div>
+<p className="text-3xl font-bold text-green-500">{metrics.linkedToLead}</p>
+<p className="text-xs text-muted-foreground">Vinculadas a lead</p>
+</div>
+<div>
+<p className="text-3xl font-bold text-orange-500">{metrics.handoff}</p>
+<p className="text-xs text-muted-foreground">Em handoff</p>
+</div>
+<div>
+<p className="text-3xl font-bold">
+{metrics.total > 0 ? `${Math.round((metrics.linkedToLead / metrics.total) * 100)}%` : "---"}
+</p>
+<p className="text-xs text-muted-foreground">Taxa de qualificação</p>
+</div>
+</div>
+</Card>
+<Card className="p-4">
+<h3 className="font-semibold mb-2">🔌 Configuração do Webhook</h3>
+<p className="text-sm text-muted-foreground mb-3">
+No painel da Evolution API, configure o webhook da instância apontando para:
+</p>
+<code className="block bg-muted p-3 rounded text-xs break-all">
+https://gbmcwnaidgnnihriqebk.supabase.co/functions/v1/whatsapp-webhook
+</code>
+<p className="text-xs text-muted-foreground mt-2">
+Eventos necessários: <code>MESSAGES_UPSERT</code>
+</p>
+</Card>
+</TabsContent>
+</Tabs>
+</div>
+);
+}

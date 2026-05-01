@@ -1,0 +1,303 @@
+// Webhook receptor para Evolution API.
+// Configure na Evolution: Webhook URL = https://gbmcwnaidgnnihriqebk.supabase.co/functions/v1/whatsapp-webhook
+// Eventos: MESSAGES_UPSERT
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { resolveEvolutionInstance } from "../_shared/evolution.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+function extractText(msg: any): string {
+  if (!msg) return "";
+  return (
+    msg.conversation ??
+    msg.extendedTextMessage?.text ??
+    msg.imageMessage?.caption ??
+    msg.videoMessage?.caption ??
+    msg.documentMessage?.caption ??
+    ""
+  );
+}
+
+function extractAudio(msg: any): { base64?: string; mimetype?: string; hasAudio: boolean } {
+  if (!msg) return { hasAudio: false };
+  const audio = msg.audioMessage ?? msg.pttMessage;
+  if (!audio) return { hasAudio: false };
+  // Evolution às vezes anexa o base64 em msg.base64 (configurável no webhook)
+  return {
+    base64: msg.base64 ?? audio.base64,
+    mimetype: audio.mimetype ?? "audio/ogg",
+    hasAudio: true,
+  };
+}
+
+async function fetchAudioBase64FromEvolution(
+  evoUrl: string,
+  evoKey: string,
+  instance: string,
+  messageKey: any,
+): Promise<string | null> {
+  try {
+    const base = (/^https?:\/\//i.test(evoUrl) ? evoUrl : `https://${evoUrl}`).replace(/\/$/, "");
+    const r = await fetch(`${base}/chat/getBase64FromMediaMessage/${instance}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: evoKey },
+      body: JSON.stringify({ message: { key: messageKey }, convertToMp4: false }),
+    });
+    if (!r.ok) {
+      console.error("getBase64FromMediaMessage fail:", r.status, (await r.text()).slice(0, 200));
+      return null;
+    }
+    const j = await r.json();
+    return j.base64 ?? j.body?.base64 ?? null;
+  } catch (e) {
+    console.error("getBase64FromMediaMessage exception:", e);
+    return null;
+  }
+}
+
+async function transcribeAudio(
+  apiKey: string,
+  base64: string,
+  mimetype: string,
+): Promise<string | null> {
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "Transcreva fielmente este áudio em português. Retorne APENAS o texto transcrito, sem comentários." },
+              { type: "input_audio", input_audio: { data: base64, format: mimetype.includes("mp3") ? "mp3" : "ogg" } },
+            ],
+          },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      console.error("transcribe fail:", res.status, (await res.text()).slice(0, 300));
+      return null;
+    }
+    const j = await res.json();
+    return j.choices?.[0]?.message?.content?.trim() ?? null;
+  } catch (e) {
+    console.error("transcribe exception:", e);
+    return null;
+  }
+}
+
+function normalizePhone(jid: string): string {
+  // 5511999999999@s.whatsapp.net -> 5511999999999
+  return (jid || "").replace(/@.*$/, "").replace(/\D/g, "");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+    const payload = await req.json().catch(() => ({}));
+    console.log("webhook received:", JSON.stringify(payload).slice(0, 500));
+
+    // Evolution v2 envelope
+    const event = payload.event || payload.type;
+    const data = payload.data || payload;
+
+    if (event !== "messages.upsert" && event !== "MESSAGES_UPSERT") {
+      return new Response(JSON.stringify({ ignored: event }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const key = data.key || {};
+    const fromMe = key.fromMe === true;
+    const remoteJid: string = key.remoteJid || "";
+    const phone = normalizePhone(remoteJid);
+    let text = extractText(data.message);
+    let audioTranscribed = false;
+
+    // Ignora grupos, status e mensagens enviadas pelo próprio bot
+    if (!phone || remoteJid.includes("@g.us") || remoteJid.includes("status@") || fromMe) {
+      return new Response(JSON.stringify({ ignored: "filtered" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Se não tem texto, tenta tratar como áudio
+    if (!text.trim()) {
+      const audio = extractAudio(data.message);
+      if (audio.hasAudio) {
+        const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+        const EVO_URL = Deno.env.get("EVOLUTION_API_URL");
+        const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
+        // Prefere o nome de instância vindo do próprio webhook (ex: "Bot_Vendas_k1").
+        // Se nada válido, faz auto-discovery via fetchInstances.
+        let EVO_INSTANCE: string | undefined =
+          (typeof payload.instance === "string" && payload.instance) ||
+          (typeof data.instance === "string" && data.instance) ||
+          Deno.env.get("EVOLUTION_INSTANCE") || undefined;
+
+        if (EVO_URL && EVO_KEY) {
+          try {
+            const r = await resolveEvolutionInstance({
+              url: EVO_URL, apiKey: EVO_KEY, hint: EVO_INSTANCE,
+            });
+            EVO_INSTANCE = r.instance;
+          } catch (e) {
+            console.warn("resolveEvolutionInstance fail:", e);
+          }
+        }
+
+        let b64 = audio.base64;
+        if (!b64 && EVO_URL && EVO_KEY && EVO_INSTANCE) {
+          b64 = await fetchAudioBase64FromEvolution(EVO_URL, EVO_KEY, EVO_INSTANCE, key) ?? undefined;
+        }
+        if (b64 && LOVABLE_API_KEY) {
+          const transcript = await transcribeAudio(LOVABLE_API_KEY, b64, audio.mimetype ?? "audio/ogg");
+          if (transcript) {
+            text = transcript;
+            audioTranscribed = true;
+            console.log("audio transcrito (len):", transcript.length);
+          }
+        }
+        if (!text.trim()) {
+          console.warn("audio recebido mas não foi possível transcrever");
+          return new Response(JSON.stringify({ ignored: "audio_untranscribed" }), {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      } else {
+        return new Response(JSON.stringify({ ignored: "empty" }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+
+    // Encontra ou cria conversa
+    const { data: existing } = await admin
+      .from("whatsapp_conversations")
+      .select("id, status, human_handoff, lead_id")
+      .eq("phone", phone)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let conversationId = existing?.id;
+    let humanHandoff = existing?.human_handoff ?? false;
+
+    if (!conversationId) {
+      // Tenta vincular a um lead existente pelo whatsapp
+      const { data: lead } = await admin
+        .from("leads")
+        .select("id")
+        .eq("whatsapp", phone)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const { data: created, error: convErr } = await admin
+        .from("whatsapp_conversations")
+        .insert({
+          phone,
+          lead_id: lead?.id ?? null,
+          status: "open",
+        })
+        .select("id")
+        .single();
+
+      if (convErr) throw convErr;
+      conversationId = created.id;
+    } else {
+      await admin
+        .from("whatsapp_conversations")
+        .update({ last_message_at: new Date().toISOString(), status: "open" })
+        .eq("id", conversationId);
+    }
+
+    // Persiste mensagem do usuário
+    await admin.from("whatsapp_messages").insert({
+      conversation_id: conversationId,
+      role: "user",
+      content: text,
+      metadata: { evolution_key: key, push_name: data.pushName, audio_transcribed: audioTranscribed },
+    });
+
+    if (humanHandoff) {
+      const { data: latestAssistant } = await admin
+        .from("whatsapp_messages")
+        .select("id, metadata, content")
+        .eq("conversation_id", conversationId)
+        .eq("role", "assistant")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const handoffMetadata = latestAssistant?.metadata as { handoff?: boolean; evolution_ok?: boolean } | null;
+      const staleAutoHandoff = handoffMetadata?.handoff === true && handoffMetadata?.evolution_ok !== true;
+
+      if (staleAutoHandoff) {
+        console.warn("clearing stale handoff after failed transfer message", conversationId);
+        humanHandoff = false;
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: false, status: "open", last_message_at: new Date().toISOString() })
+          .eq("id", conversationId);
+      }
+    }
+
+    // Se a conversa está em handoff humano, NÃO responde com IA
+    if (humanHandoff) {
+      return new Response(
+        JSON.stringify({ ok: true, handoff: true, conversation_id: conversationId }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Dispara o respond em background (waitUntil mantém a execução viva após retornar a Response)
+    const respondUrl = `${SUPABASE_URL}/functions/v1/whatsapp-ai-respond`;
+    const dispatch = fetch(respondUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${SERVICE_ROLE}`,
+      },
+      body: JSON.stringify({ conversation_id: conversationId, phone }),
+    })
+      .then(async (r) => {
+        const body = await r.text().catch(() => "");
+        console.log("respond dispatch status:", r.status, body.slice(0, 300));
+      })
+      .catch((e) => console.error("respond dispatch error:", e));
+
+    // @ts-ignore - EdgeRuntime é global no Deno Deploy do Supabase
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(dispatch);
+    else await dispatch;
+
+    return new Response(
+      JSON.stringify({ ok: true, conversation_id: conversationId }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("whatsapp-webhook error:", msg);
+    return new Response(JSON.stringify({ error: msg }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
