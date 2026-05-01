@@ -1046,6 +1046,27 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     if (!n) return false;
     return PAP_NOMES.some((pn) => n.includes(pn));
   };
+  // PAPs ativos nos últimos 10 dias (qualquer venda atribuída no período)
+  const papsAtivos10d = new Set<string>();
+  for (const c of contratos) {
+    if (c.status !== "A") continue;
+    const d = getDataAtivacaoContrato(c);
+    if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
+    const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+    if (!id || id === "0" || id === "1") continue;
+    if (!isPapName(getNomePap(id))) continue;
+    papsAtivos10d.add(id);
+  }
+  for (const c of preContratos) {
+    if (c.status !== "P") continue;
+    const d = getDataBaseContrato(c);
+    if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
+    const id = (c as any).id_vendedor_ativ ? String((c as any).id_vendedor_ativ) : "";
+    if (!id || id === "0" || id === "1") continue;
+    if (!isPapName(getNomePap(id))) continue;
+    papsAtivos10d.add(id);
+  }
+
   const rankingVendedoresPap = (() => {
     const contagem = new Map<string, number>();
     // Inicializa com TODA a equipe PAP encontrada nos cadastros (vendedores IXC + funcionários),
@@ -1071,6 +1092,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
     return Array.from(contagem.entries())
       .map(([id, total]) => ({ sellerId: id, sellerName: getNomePap(id), totalSales: total }))
+      // Remove quem não teve nenhuma venda nos últimos 10 dias
+      .filter((r) => papsAtivos10d.has(r.sellerId))
       .sort((a, b) => {
         if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
         return a.sellerName.localeCompare(b.sellerName);
