@@ -381,11 +381,11 @@ export function AdminBotIA() {
           <div className="grid md:grid-cols-3 gap-4">
             {/* Lista */}
             <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-3 md:col-span-1 max-h-[600px] overflow-y-auto">
-              <h3 className="font-semibold mb-2 text-sm">
+              <h3 className="font-semibold mb-2 text-sm text-slate-100">
                 Conversas recentes ({conversations.length})
               </h3>
               {conversations.length === 0 && (
-                <p className="text-xs text-muted-foreground py-4 text-center">
+                <p className="text-xs text-slate-400 py-4 text-center">
                   Nenhuma conversa ainda. Configure o webhook na Evolution API. 👇
                 </p>
               )}
@@ -394,21 +394,21 @@ export function AdminBotIA() {
                   <button
                     key={c.id}
                     onClick={() => loadMessages(c)}
-                    className={`w-full text-left p-2 rounded-lg text-xs transition-colors ${
+                    className={`w-full text-left p-2 rounded-lg text-xs transition-all duration-200 ${
                       selectedConv?.id === c.id
-                        ? "bg-primary/10 border border-primary/30"
-                        : "hover:bg-muted"
+                        ? "bg-k2-cyan/10 border border-k2-cyan/30 text-k2-cyan"
+                        : "border border-transparent text-slate-200 hover:bg-white/5 hover:border-white/10"
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-mono">{c.phone}</span>
                       {c.human_handoff && (
-                        <Badge variant="outline" className="text-[10px] h-4">
+                        <Badge variant="outline" className="text-[10px] h-4 border-amber-400/30 text-amber-400">
                           🙋 humano
                         </Badge>
                       )}
                     </div>
-                    <p className="text-muted-foreground mt-0.5">
+                    <p className={`mt-0.5 ${selectedConv?.id === c.id ? "text-k2-cyan/80" : "text-slate-400"}`}>
                       {format(new Date(c.last_message_at), "dd/MM HH:mm", { locale: ptBR })}
                       {c.lead_id && " · 🎯 lead"}
                     </p>
