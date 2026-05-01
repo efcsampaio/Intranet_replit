@@ -15,6 +15,7 @@ import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/Atendim
 import InstalacoesPeriodoModal from "@/components/ComercialDashboard/InstalacoesPeriodoModal";
 import AgendamentosAguardandoModal from "@/components/ComercialDashboard/AgendamentosAguardandoModal";
 import VendasPeriodoModal from "@/components/ComercialDashboard/VendasPeriodoModal";
+import VendedorPapModal from "@/components/ComercialDashboard/VendedorPapModal";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
