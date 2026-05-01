@@ -15,6 +15,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Search, BookOpen, Power } from "lucide-react";
+import { EmptyState } from "@/components/crm/EmptyState";
+import { cn } from "@/lib/utils";
 
 const CATEGORIES = [
   "Planos e Preços",
@@ -262,49 +264,68 @@ export const AdminKnowledgeBase = () => {
       {/* Lista */}
       <div className="space-y-3">
         {loading ? (
-          <Card><CardContent className="p-6 text-center text-muted-foreground">Carregando…</CardContent></Card>
+          <div className="space-y-2">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-28 bg-slate-900/40 rounded-2xl border border-white/5 skeleton-shimmer"
+              />
+            ))}
+          </div>
         ) : filtered.length === 0 ? (
-          <Card>
-            <CardContent className="p-10 text-center text-muted-foreground">
-              <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              Nenhum conhecimento cadastrado{search || filterCategory !== "all" ? " com esses filtros" : ""}.
-              <div className="mt-4">
-                <Button onClick={openNew} variant="outline" className="gap-2">
-                  <Plus className="w-4 h-4" /> Adicionar primeiro
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <EmptyState
+            icon={BookOpen}
+            title={`Nenhum conhecimento ${search || filterCategory !== "all" ? "com esses filtros" : "cadastrado"}`}
+            description="A IA usa estes textos para responder no WhatsApp. Quanto mais específicos e atualizados, melhores as respostas."
+            action={
+              <Button onClick={openNew} className="gap-2 bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium shadow-[0_0_20px_rgba(0,217,163,0.25)] transition-all duration-200 active:scale-95">
+                <Plus className="w-4 h-4" /> Adicionar primeiro
+              </Button>
+            }
+          />
         ) : (
-          filtered.map((e) => (
-            <Card key={e.id} className={!e.active ? "opacity-60" : ""}>
+          filtered.map((e, idx) => (
+            <Card
+              key={e.id}
+              className={cn(
+                "rounded-2xl bg-slate-900/60 border-white/10 backdrop-blur transition-all duration-200 animate-fade-in hover:border-k2-cyan/30 hover:bg-slate-900/80",
+                !e.active && "opacity-60",
+              )}
+              style={{ animationDelay: `${Math.min(idx * 0.04, 0.3)}s` }}
+            >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <Badge variant="outline" className="text-xs">{e.category ?? "Sem categoria"}</Badge>
-                      {!e.active && <Badge variant="secondary" className="text-xs">Inativo</Badge>}
-                      <span className="text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                      <Badge className="bg-k2-blue-accent/10 border border-k2-blue-accent/30 text-k2-blue-accent text-[10px]">
+                        {e.category ?? "Sem categoria"}
+                      </Badge>
+                      {!e.active && (
+                        <Badge className="bg-slate-800/60 border border-white/10 text-slate-400 text-[10px]">
+                          Inativo
+                        </Badge>
+                      )}
+                      <span className="text-xs text-slate-500">
                         atualizado em {new Date(e.updated_at).toLocaleDateString("pt-BR")}
                       </span>
                     </div>
-                    <CardTitle className="text-base">{e.title}</CardTitle>
+                    <CardTitle className="text-base text-slate-100">{e.title}</CardTitle>
                   </div>
                   <div className="flex gap-1">
-                    <Button size="icon" variant="ghost" onClick={() => toggleActive(e)} title={e.active ? "Desativar" : "Ativar"}>
+                    <Button size="icon" variant="ghost" onClick={() => toggleActive(e)} title={e.active ? "Desativar" : "Ativar"} className="hover:bg-k2-cyan/10 hover:text-k2-cyan">
                       <Power className="w-4 h-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => openEdit(e)} title="Editar">
+                    <Button size="icon" variant="ghost" onClick={() => openEdit(e)} title="Editar" className="hover:bg-k2-blue-accent/10 hover:text-k2-blue-accent">
                       <Pencil className="w-4 h-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => remove(e)} title="Excluir">
+                    <Button size="icon" variant="ghost" onClick={() => remove(e)} title="Excluir" className="hover:bg-destructive/10 hover:text-destructive">
                       <Trash2 className="w-4 h-4 text-destructive" />
                     </Button>
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap line-clamp-4">
+                <p className="text-sm text-slate-400 whitespace-pre-wrap line-clamp-4">
                   {e.content}
                 </p>
               </CardContent>
@@ -315,20 +336,29 @@ export const AdminKnowledgeBase = () => {
 
       {/* Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-950/95 border border-k2-cyan/20 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl">
           <DialogHeader>
-            <DialogTitle>{editing.id ? "Editar conhecimento" : "Novo conhecimento"}</DialogTitle>
-            <DialogDescription>
+            <div className="flex items-center gap-3 mb-1">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-k2-cyan/10 border border-k2-cyan/30 shadow-[0_0_16px_rgba(0,217,163,0.15)]">
+                <BookOpen className="h-5 w-5 text-k2-cyan" />
+              </div>
+              <DialogTitle className="text-slate-100 text-lg">
+                {editing.id ? "Editar conhecimento" : "Novo conhecimento"}
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-slate-400">
               Escreva como se estivesse explicando para um colega novo. A Cecília vai usar isso para responder os leads.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <Label>Categoria</Label>
+              <Label className="text-slate-300">Categoria</Label>
               <Select value={editing.category} onValueChange={(v) => setEditing({ ...editing, category: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger className="bg-slate-900/80 border-white/10 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-slate-900 border-white/10">
                   {CATEGORIES.map((c) => (
                     <SelectItem key={c} value={c}>{c}</SelectItem>
                   ))}
@@ -337,43 +367,56 @@ export const AdminKnowledgeBase = () => {
             </div>
 
             <div>
-              <Label>Título</Label>
+              <Label className="text-slate-300">Título</Label>
               <Input
                 value={editing.title}
                 onChange={(e) => setEditing({ ...editing, title: e.target.value })}
                 placeholder="Ex: Plano 600MB residencial"
+                className="bg-slate-900/80 border-white/10 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200"
               />
             </div>
 
             <div>
-              <Label>Conteúdo</Label>
+              <Label className="text-slate-300">Conteúdo</Label>
               <Textarea
                 value={editing.content}
                 onChange={(e) => setEditing({ ...editing, content: e.target.value })}
                 rows={10}
                 placeholder="Ex: A K2 oferece o plano 600MB por R$ 99,90/mês com Wi-Fi 6, instalação grátis, suporte 24/7 e SLA de 4h..."
+                className="bg-slate-900/80 border-white/10 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200"
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-slate-500 mt-1.5">
                 💡 Dica: inclua palavras-chave que o lead provavelmente usaria (ex: "preço", "valor",
                 "cobertura", "bairro X").
               </p>
             </div>
 
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-900/60 border border-white/5">
               <Switch
                 checked={editing.active}
                 onCheckedChange={(v) => setEditing({ ...editing, active: v })}
               />
               <div>
-                <div className="text-sm font-medium">Ativo</div>
-                <div className="text-xs text-muted-foreground">Quando desativado, a IA ignora este conteúdo.</div>
+                <div className="text-sm font-medium text-slate-200">Ativo</div>
+                <div className="text-xs text-slate-400">Quando desativado, a IA ignora este conteúdo.</div>
               </div>
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>Cancelar</Button>
-            <Button onClick={save} disabled={saving}>
+            <Button
+              variant="outline"
+              onClick={() => setDialogOpen(false)}
+              disabled={saving}
+              className="border-white/10 hover:bg-white/5 hover:border-white/20 transition-all duration-200 active:scale-95"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={save}
+              disabled={saving}
+              className="bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium shadow-[0_0_20px_rgba(0,217,163,0.25)] hover:shadow-[0_0_28px_rgba(0,217,163,0.4)] transition-all duration-200 active:scale-95"
+            >
               {saving ? "Salvando…" : "Salvar"}
             </Button>
           </DialogFooter>
