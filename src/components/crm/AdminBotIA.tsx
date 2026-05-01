@@ -597,8 +597,8 @@ export function AdminBotIA() {
                   <div>
                     <Label>Modelo da campanha de churn (Elis)</Label>
                     <Select
-                      value={config.churn_model || ""}
-                      onValueChange={(v) => setConfig({ ...config, churn_model: v || null })}
+                      value={config.churn_model || "auto"}
+                      onValueChange={(v) => setConfig({ ...config, churn_model: v === "auto" ? null : v })}
                     >
                       <SelectTrigger><SelectValue placeholder="Padrão" /></SelectTrigger>
                       <SelectContent>
