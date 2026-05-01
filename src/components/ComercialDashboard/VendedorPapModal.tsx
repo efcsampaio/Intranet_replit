@@ -280,7 +280,11 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                           dataKey="value"
                           stroke="rgba(15,23,42,0.8)"
                           strokeWidth={2}
-                          label={({ percent }) => (percent > 0.05 ? `${(percent * 100).toFixed(0)}%` : "")}
+                          label={({ name, percent }) => {
+                            if (percent <= 0.05) return "";
+                            const v = (pctMap[name as string] ?? percent * 100);
+                            return `${v.toFixed(1).replace(".", ",")}%`;
+                          }}
                           labelLine={false}
                           isAnimationActive={false}
                         >
