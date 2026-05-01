@@ -18,9 +18,10 @@ import {
 import { toast } from "@/hooks/use-toast";
 import {
   Bot, Save, RefreshCw, MessageCircle, BookOpen, Sliders, BarChart3,
-  Plus, Trash2, UserCheck, Send, FileImage,
+  Plus, Trash2, UserCheck, Send, FileImage, MessagesSquare, DoorOpen, UserCog, Link2,
 } from "lucide-react";
 import { AdminMarketingMaterials } from "./AdminMarketingMaterials";
+import { KpiCard } from "./KpiCard";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import ReactMarkdown from "react-markdown";
@@ -328,22 +329,10 @@ export function AdminBotIA() {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Conversas totais</p>
-          <p className="text-2xl font-bold">{metrics.total}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Abertas</p>
-          <p className="text-2xl font-bold text-primary">{metrics.open}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Em handoff humano</p>
-          <p className="text-2xl font-bold text-orange-500">{metrics.handoff}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Vinculadas a lead</p>
-          <p className="text-2xl font-bold text-green-500">{metrics.linkedToLead}</p>
-        </Card>
+        <KpiCard label="Conversas totais" value={metrics.total} icon={MessagesSquare} tone="neutral" delay={0} />
+        <KpiCard label="Abertas" value={metrics.open} icon={DoorOpen} tone="info" delay={0.05} />
+        <KpiCard label="Em handoff humano" value={metrics.handoff} icon={UserCog} tone="warning" delay={0.1} />
+        <KpiCard label="Vinculadas a lead" value={metrics.linkedToLead} icon={Link2} tone="success" delay={0.15} />
       </div>
 
       <Tabs defaultValue="conversas">
