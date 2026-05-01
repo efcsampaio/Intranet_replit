@@ -617,7 +617,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }).catch(() => ({ registros: [] })) : Promise.resolve({ registros: [] }),
-    isFullMode ? fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd) : Promise.resolve([]),
+    isFullMode ? fetchAtendimentosPeriodoComFiltro(apiToken, atendStart, atendEnd) : Promise.resolve([]),
   ]);
 
   // Dedup contratos por id (mesmo registro pode vir nas duas buscas)
