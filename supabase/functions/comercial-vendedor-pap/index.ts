@@ -143,7 +143,7 @@ async function buscarCondominioDosClientes(
     try {
       const data = await ixcListar(apiToken, "/cliente", {
         qtype: "cliente.id",
-        query: chunk.join(","),
+        query: "",
         session: "1",
         sortname: "id",
         sortorder: "asc",
@@ -151,15 +151,22 @@ async function buscarCondominioDosClientes(
         page: "1",
         grid_param: JSON.stringify([{ TB: "cliente.id", OP: "IN", P: chunk.join(",") }]),
       });
-      for (const c of data.registros ?? []) {
+      const regs = data.registros ?? [];
+      let comCond = 0;
+      for (const c of regs) {
         const id = String(c.id ?? "").trim();
         const idCond = String(c.id_condominio ?? "").trim();
-        if (id && idCond && idCond !== "0") map.set(id, idCond);
+        if (id && idCond && idCond !== "0") {
+          map.set(id, idCond);
+          comCond++;
+        }
       }
+      console.log(`[pap] lookup chunk ${chunk.length} ids -> ${regs.length} regs, ${comCond} com condomínio`);
     } catch (e) {
       console.warn("[comercial-vendedor-pap] erro lookup clientes", e);
     }
   }
+  console.log(`[pap] clienteCondMap final: ${map.size} entries`);
   return map;
 }
 
