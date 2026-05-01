@@ -197,7 +197,12 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     queryKey: ["ixc_atendimentos_su_ticket", startDate, endDate, rankingStartDate, rankingEndDate],
     queryFn: async () => {
       try {
-        const menorDataNecessaria = rankingStartDate < startDate ? rankingStartDate : startDate;
+        const dezDiasAtrasStr = (() => {
+          const d = new Date();
+          d.setDate(d.getDate() - 10);
+          return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+        })();
+        const menorDataNecessaria = [startDate, rankingStartDate, dezDiasAtrasStr].sort()[0];
         let pagina = 1;
         const rp = 10000;
         let totalApi = Number.POSITIVE_INFINITY;
@@ -853,13 +858,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     };
 
     const equipeBackofficePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
-    const BACKOFFICE_NOMES = ["adila", "jeniffer", "jennifer", "analia", "laressa"];
     const normalizeNome = (s: string) =>
       s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-    const isBackofficeName = (nome: string) => {
-      const n = normalizeNome(nome);
-      return BACKOFFICE_NOMES.some((bn) => n.includes(normalizeNome(bn)));
-    };
     const resolveBackofficeCanonico = (nomeRaw: string): string => {
       const n = normalizeNome(nomeRaw);
       if (!n) return "";
