@@ -758,10 +758,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       usuarioMap.set(idStr, nome);
     }
 
-    // Debug: ver estrutura real do funcionário e sample do map
-    if (funcionarios.length > 0) {
-    }
-
     // Debug: IDs usados nos contratos vs IDs no map
     const idsNosContratos = new Set<string>();
     for (const c of contratosAtivos.slice(0, 50)) {
@@ -769,11 +765,6 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       if (c.id_vendedor_ativ) idsNosContratos.add(String(c.id_vendedor_ativ));
       if (c.id_responsavel) idsNosContratos.add(String(c.id_responsavel));
     }
-    const idsEncontrados = Array.from(idsNosContratos).filter(id => vendedorMap.has(id));
-    const idsNaoEncontrados = Array.from(idsNosContratos).filter(id => !vendedorMap.has(id));
-    if (idsNaoEncontrados.length > 0) {
-    }
-
     const vendasEfetivadas = contratosNoPeriodo
       .filter((c) => c.status === "A")
       .map((c) => {
@@ -1006,7 +997,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       if (c.status !== "P") continue;
       const d = getDataBaseContrato(c);
       if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
-      const id = (c as any).id_vendedor_ativ ? String((c as any).id_vendedor_ativ) : "";
+      const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
       if (!id || id === "0" || id === "1") continue;
       if (!isPapName(getNomePap(id))) continue;
       papsAtivos10d.add(id);
