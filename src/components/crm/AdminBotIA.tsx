@@ -196,6 +196,9 @@ export function AdminBotIA() {
         tts_speed: config.tts_speed,
         tts_max_chars: config.tts_max_chars,
         tts_trigger: config.tts_trigger,
+        tts_ambient_enabled: config.tts_ambient_enabled,
+        tts_ambient_volume: config.tts_ambient_volume,
+        tts_ambient_url: config.tts_ambient_url,
       })
       .eq("id", config.id);
     setSaving(false);
