@@ -4,7 +4,7 @@ import { format, startOfMonth, startOfWeek, startOfDay, subYears } from "date-fn
 import { ptBR } from "date-fns/locale";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend,
+  PieChart, Pie, Cell, Legend, LabelList,
 } from "recharts";
 import { TrendingUp, DollarSign, Receipt, ShoppingBag, Building2, Calendar as CalendarIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -227,13 +227,19 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                   <h4 className="text-sm font-semibold text-slate-200">Vendas em condomínios</h4>
                 </div>
                 {vendasPorCondominio.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={280}>
-                    <BarChart data={vendasPorCondominio} layout="vertical" margin={{ left: 10, right: 20 }}>
+                  <ResponsiveContainer width="100%" height={Math.max(280, vendasPorCondominio.length * 28)}>
+                    <BarChart data={vendasPorCondominio} layout="vertical" margin={{ left: 10, right: 40 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                       <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
                       <YAxis type="category" dataKey="condominio" width={140} tick={{ fill: "#94a3b8", fontSize: 10 }} />
                       <Tooltip {...tooltipStyle} />
-                      <Bar dataKey="vendas" fill="#06b6d4" radius={[0, 6, 6, 0]} />
+                      <Bar dataKey="vendas" fill="#06b6d4" radius={[0, 6, 6, 0]}>
+                        <LabelList
+                          dataKey="vendas"
+                          position="right"
+                          style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                        />
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (
@@ -252,7 +258,7 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                       <Pie
                         data={ativasVsCanceladas}
                         cx="50%" cy="50%" innerRadius={60} outerRadius={100} dataKey="value"
-                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        label={({ name, value, percent }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
                         labelLine={false}
                       >
                         {ativasVsCanceladas.map((d, i) => (
