@@ -44,6 +44,99 @@ export type Database = {
         }
         Relationships: []
       }
+      churn_campaigns: {
+        Row: {
+          activation_date: string | null
+          cancellation_category: string | null
+          cancellation_date: string
+          cancellation_reason: string | null
+          city: string | null
+          client_name: string
+          conversation_id: string | null
+          converted_at: string | null
+          created_at: string
+          detected_pain_points: Json | null
+          detected_sentiment: string | null
+          handoff_briefing: string | null
+          handoff_sent_at: string | null
+          id: string
+          ixc_client_id: string
+          ixc_contract_id: string
+          offer_presented: Json | null
+          offer_used: string | null
+          old_plan_name: string | null
+          old_plan_value: number | null
+          phone: string
+          responded_at: string | null
+          selected_by: string | null
+          sent_at: string | null
+          status: string
+          suggested_plan: string | null
+          tenure_days: number | null
+          updated_at: string
+        }
+        Insert: {
+          activation_date?: string | null
+          cancellation_category?: string | null
+          cancellation_date: string
+          cancellation_reason?: string | null
+          city?: string | null
+          client_name: string
+          conversation_id?: string | null
+          converted_at?: string | null
+          created_at?: string
+          detected_pain_points?: Json | null
+          detected_sentiment?: string | null
+          handoff_briefing?: string | null
+          handoff_sent_at?: string | null
+          id?: string
+          ixc_client_id: string
+          ixc_contract_id: string
+          offer_presented?: Json | null
+          offer_used?: string | null
+          old_plan_name?: string | null
+          old_plan_value?: number | null
+          phone: string
+          responded_at?: string | null
+          selected_by?: string | null
+          sent_at?: string | null
+          status?: string
+          suggested_plan?: string | null
+          tenure_days?: number | null
+          updated_at?: string
+        }
+        Update: {
+          activation_date?: string | null
+          cancellation_category?: string | null
+          cancellation_date?: string
+          cancellation_reason?: string | null
+          city?: string | null
+          client_name?: string
+          conversation_id?: string | null
+          converted_at?: string | null
+          created_at?: string
+          detected_pain_points?: Json | null
+          detected_sentiment?: string | null
+          handoff_briefing?: string | null
+          handoff_sent_at?: string | null
+          id?: string
+          ixc_client_id?: string
+          ixc_contract_id?: string
+          offer_presented?: Json | null
+          offer_used?: string | null
+          old_plan_name?: string | null
+          old_plan_value?: number | null
+          phone?: string
+          responded_at?: string | null
+          selected_by?: string | null
+          sent_at?: string | null
+          status?: string
+          suggested_plan?: string | null
+          tenure_days?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       comercial_instaladas_cache: {
         Row: {
           cache_key: string
@@ -460,6 +553,87 @@ export type Database = {
           },
         ]
       }
+      leads: {
+        Row: {
+          cdn_disney: boolean | null
+          cdn_globoplay: boolean | null
+          cdn_netflix: boolean | null
+          cdn_youtube: boolean | null
+          cep: string
+          city: string | null
+          created_at: string
+          download: number | null
+          gaming_servers: Json | null
+          has_ipv6: boolean | null
+          hops: number | null
+          id: string
+          ip_owner: string | null
+          ipv4: string | null
+          jitter: number | null
+          name: string
+          packet_loss: number | null
+          ping: number | null
+          plan: string | null
+          price: string | null
+          provider: string
+          region: string | null
+          upload: number | null
+          whatsapp: string
+        }
+        Insert: {
+          cdn_disney?: boolean | null
+          cdn_globoplay?: boolean | null
+          cdn_netflix?: boolean | null
+          cdn_youtube?: boolean | null
+          cep: string
+          city?: string | null
+          created_at?: string
+          download?: number | null
+          gaming_servers?: Json | null
+          has_ipv6?: boolean | null
+          hops?: number | null
+          id?: string
+          ip_owner?: string | null
+          ipv4?: string | null
+          jitter?: number | null
+          name: string
+          packet_loss?: number | null
+          ping?: number | null
+          plan?: string | null
+          price?: string | null
+          provider: string
+          region?: string | null
+          upload?: number | null
+          whatsapp: string
+        }
+        Update: {
+          cdn_disney?: boolean | null
+          cdn_globoplay?: boolean | null
+          cdn_netflix?: boolean | null
+          cdn_youtube?: boolean | null
+          cep?: string
+          city?: string | null
+          created_at?: string
+          download?: number | null
+          gaming_servers?: Json | null
+          has_ipv6?: boolean | null
+          hops?: number | null
+          id?: string
+          ip_owner?: string | null
+          ipv4?: string | null
+          jitter?: number | null
+          name?: string
+          packet_loss?: number | null
+          ping?: number | null
+          plan?: string | null
+          price?: string | null
+          provider?: string
+          region?: string | null
+          upload?: number | null
+          whatsapp?: string
+        }
+        Relationships: []
+      }
       liquidez_goals: {
         Row: {
           created_at: string
@@ -669,6 +843,293 @@ export type Database = {
         }
         Relationships: []
       }
+      user_messages: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          lead_id: string | null
+          message: string
+          name: string
+          phone: string | null
+          subject: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          lead_id?: string | null
+          message: string
+          name: string
+          phone?: string | null
+          subject: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          lead_id?: string | null
+          message?: string
+          name?: string
+          phone?: string | null
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_messages_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      whatsapp_ai_config: {
+        Row: {
+          enabled: boolean
+          handoff_keywords: string[] | null
+          id: string
+          max_messages_per_conversation: number
+          model: string
+          rag_threshold: number
+          rag_top_k: number
+          system_prompt: string
+          temperature: number
+          updated_at: string
+        }
+        Insert: {
+          enabled?: boolean
+          handoff_keywords?: string[] | null
+          id?: string
+          max_messages_per_conversation?: number
+          model?: string
+          rag_threshold?: number
+          rag_top_k?: number
+          system_prompt: string
+          temperature?: number
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          handoff_keywords?: string[] | null
+          id?: string
+          max_messages_per_conversation?: number
+          model?: string
+          rag_threshold?: number
+          rag_top_k?: number
+          system_prompt?: string
+          temperature?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      whatsapp_conversations: {
+        Row: {
+          created_at: string
+          human_handoff: boolean
+          id: string
+          interest_score: number | null
+          last_message_at: string
+          lead_id: string | null
+          phone: string
+          status: string
+          summary: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          human_handoff?: boolean
+          id?: string
+          interest_score?: number | null
+          last_message_at?: string
+          lead_id?: string | null
+          phone: string
+          status?: string
+          summary?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          human_handoff?: boolean
+          id?: string
+          interest_score?: number | null
+          last_message_at?: string
+          lead_id?: string | null
+          phone?: string
+          status?: string
+          summary?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_conversations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_knowledge_base: {
+        Row: {
+          active: boolean
+          category: string | null
+          content: string
+          created_at: string
+          embedding: string | null
+          id: string
+          metadata: Json | null
+          source: string
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          category?: string | null
+          content: string
+          created_at?: string
+          embedding?: string | null
+          id?: string
+          metadata?: Json | null
+          source?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          category?: string | null
+          content?: string
+          created_at?: string
+          embedding?: string | null
+          id?: string
+          metadata?: Json | null
+          source?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      whatsapp_messages: {
+        Row: {
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          metadata: Json | null
+          role: string
+        }
+        Insert: {
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          role: string
+        }
+        Update: {
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_outreach: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          error: string | null
+          id: string
+          lead_id: string | null
+          message: string
+          phone: string
+          sent_at: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          lead_id?: string | null
+          message: string
+          phone: string
+          sent_at?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          lead_id?: string | null
+          message?: string
+          phone?: string
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_outreach_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_settings: {
+        Row: {
+          default_outreach_template: string | null
+          id: string
+          outreach_enabled: boolean
+          updated_at: string
+        }
+        Insert: {
+          default_outreach_template?: string | null
+          id?: string
+          outreach_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          default_outreach_template?: string | null
+          id?: string
+          outreach_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -691,10 +1152,32 @@ export type Database = {
         Returns: number
       }
       get_user_total_points: { Args: { _user_id: string }; Returns: number }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_leader_of: {
         Args: { _leader_id: string; _target_user_id: string }
         Returns: boolean
+      }
+      match_knowledge: {
+        Args: {
+          match_count?: number
+          match_threshold?: number
+          query_embedding: string
+        }
+        Returns: {
+          category: string
+          content: string
+          id: string
+          similarity: number
+          source: string
+          title: string
+        }[]
       }
     }
     Enums: {
