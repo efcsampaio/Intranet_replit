@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { Send, Save, MessageCircle, RefreshCw } from "lucide-react";
-import { EvolutionHealthcheck } from "@/components/admin/EvolutionHealthcheck";
+import { EvolutionHealthcheck } from "@/components/crm/EvolutionHealthcheck";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
