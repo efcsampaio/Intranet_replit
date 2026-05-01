@@ -744,7 +744,10 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
 
     // Modelo híbrido: Pro para campanha de churn (Elis, prompt complexo + ticket alto),
     // Flash (cfg.model) para o resto. Override via secret WHATSAPP_CHURN_MODEL se quiser.
-    const churnModel = Deno.env.get("WHATSAPP_CHURN_MODEL") || "google/gemini-2.5-pro";
+    // Modelo da campanha de churn vem da config (cfg.churn_model). Fallback: secret > default.
+    const churnModel = (cfg as any).churn_model ||
+      Deno.env.get("WHATSAPP_CHURN_MODEL") ||
+      "google/gemini-2.5-pro";
     const activeModel = isChurnConversation ? churnModel : cfg.model;
     console.log(`[ai] persona=${isChurnConversation ? "ELIS" : "CECILIA"} model=${activeModel}`);
 
