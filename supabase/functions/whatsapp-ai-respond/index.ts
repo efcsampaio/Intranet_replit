@@ -450,6 +450,8 @@ async function executeSendMarketingMaterial(args: {
   });
   return { ok: sent.ok, reason: sent.ok ? undefined : `evolution status ${sent.status}`, material: { id: mat.id, title: mat.title } };
 }
+
+// ============ TTS via ElevenLabs (voz Roberta — PT-BR conversacional) ============
 const ELEVENLABS_VOICE_ID_ROBERTA = "RGymW84CSmfVugnA5tvA";
 
 // Limpa o texto pra ficar falável e natural na voz:
