@@ -91,6 +91,25 @@ const MODELS = [
   { value: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite (mais barato)" },
 ];
 
+// Mesmas opções, mas inclui "auto" pra usar o modelo padrão.
+const CHURN_MODELS = [
+  { value: "", label: "Padrão (mesmo modelo geral)" },
+  ...MODELS,
+];
+
+const TTS_MODELS = [
+  { value: "eleven_turbo_v2_5", label: "Turbo v2.5 (mais natural em PT-BR, recomendado)" },
+  { value: "eleven_multilingual_v2", label: "Multilingual v2 (mais estável, menos expressivo)" },
+  { value: "eleven_turbo_v2", label: "Turbo v2 (legado)" },
+];
+
+const TTS_TRIGGERS = [
+  { value: "ambos", label: "Quando o cliente pedir OU mandar áudio" },
+  { value: "cliente_pediu", label: "Só quando o cliente pedir explicitamente" },
+  { value: "cliente_mandou_audio", label: "Só quando o cliente mandar áudio" },
+  { value: "nunca", label: "Nunca (sempre responder em texto)" },
+];
+
 export function AdminBotIA() {
   const [config, setConfig] = useState<AIConfig | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
