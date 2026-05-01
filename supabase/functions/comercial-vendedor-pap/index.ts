@@ -169,29 +169,18 @@ async function buscarVendas(
   startDate: string,
   endDate: string,
 ): Promise<Payload> {
-  const [condominiosMap, planosMap, clienteCondMap] = await Promise.all([
-    carregarCondominiosMap(apiToken),
-    carregarPlanosMap(apiToken),
-    carregarClienteCondominioMap(apiToken),
-  ]);
-
-  // Filtra por vendedor + data_ativacao no período
+  // 1) Buscar contratos primeiro (resposta enxuta)
   const grid = JSON.stringify([
     { TB: "cliente_contrato.id_vendedor_ativ", OP: "=", P: sellerId },
     { TB: "cliente_contrato.data_ativacao", OP: ">=", P: startDate },
     { TB: "cliente_contrato.data_ativacao", OP: "<=", P: endDate },
   ]);
 
-  const rp = 5000;
+  const rp = 2000;
   let pagina = 1;
   let total = Number.POSITIVE_INFINITY;
   let acumulados = 0;
-
-  const vendas: VendaDetalhe[] = [];
-  let totalValor = 0;
-  let ativas = 0;
-  let canceladas = 0;
-  const porCondominio = new Map<string, { vendas: number; totalValor: number }>();
+  const contratos: Array<Record<string, unknown>> = [];
 
   while (acumulados < total && pagina <= 5) {
     const data = await ixcListar(apiToken, "/cliente_contrato", {
@@ -204,14 +193,36 @@ async function buscarVendas(
       page: String(pagina),
       grid_param: grid,
     });
-
     const regs = data.registros ?? [];
     if (pagina === 1) {
       const t = parseInt(String(data?.total ?? regs.length), 10);
       total = Number.isFinite(t) && t > 0 ? t : regs.length;
     }
     if (!regs.length) break;
+    contratos.push(...regs);
+    acumulados += regs.length;
+    if (regs.length < rp) break;
+    pagina++;
+  }
 
+  // 2) Carregar condomínios + planos em paralelo, e clientes apenas dos necessários
+  const idsClientesContratos = contratos
+    .map((r) => String((r as any).id_cliente ?? "").trim())
+    .filter(Boolean);
+  const [condominiosMap, planosMap, clienteCondMap] = await Promise.all([
+    carregarCondominiosMap(apiToken),
+    carregarPlanosMap(apiToken),
+    buscarCondominioDosClientes(apiToken, idsClientesContratos),
+  ]);
+
+  const vendas: VendaDetalhe[] = [];
+  let totalValor = 0;
+  let ativas = 0;
+  let canceladas = 0;
+  const porCondominio = new Map<string, { vendas: number; totalValor: number }>();
+
+  {
+    const regs = contratos;
     for (const r of regs) {
       const idVdContrato = String((r as any).id_vd_contrato ?? "").trim();
       const planoInfo = idVdContrato && idVdContrato !== "0" ? planosMap.get(idVdContrato) : undefined;
