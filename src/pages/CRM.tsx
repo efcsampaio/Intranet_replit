@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageSquare, Bot, BookOpen, UserMinus, Activity, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { pageBgClass } from "@/lib/theme";
+import DashboardHeader from "@/components/DashboardHeader";
+import DashboardSidebar from "@/components/DashboardSidebar";
 
 import { AdminWhatsApp } from "@/components/crm/AdminWhatsApp";
 import { AdminBotIA } from "@/components/crm/AdminBotIA";
@@ -44,16 +45,21 @@ const TABS = [
 
 export default function CRM() {
   const [tab, setTab] = useState<typeof TABS[number]["value"]>("whatsapp");
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className={pageBgClass}>
-      {/* Ambient glow background */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-k2-cyan/10 blur-3xl" />
-        <div className="absolute top-1/3 -right-40 h-96 w-96 rounded-full bg-k2-blue-accent/10 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-[#02060f] text-slate-100">
+      <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
+      <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
-      <div className="relative max-w-7xl mx-auto px-4 py-8">
+      <main className="md:pl-16 pt-14 relative">
+        {/* Ambient glow background */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-k2-cyan/10 blur-3xl" />
+          <div className="absolute top-1/3 -right-40 h-96 w-96 rounded-full bg-k2-blue-accent/10 blur-3xl" />
+        </div>
+
+        <div className="relative max-w-7xl mx-auto px-4 md:px-8 py-6">
         <header className="mb-8 animate-fade-in">
           <div className="flex items-center gap-3 mb-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-k2-cyan/20 to-k2-blue-accent/10 border border-k2-cyan/30 shadow-[0_0_20px_rgba(0,217,163,0.15)]">
@@ -99,7 +105,8 @@ export default function CRM() {
             </TabsContent>
           ))}
         </Tabs>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
