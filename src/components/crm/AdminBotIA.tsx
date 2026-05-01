@@ -556,136 +556,328 @@ export function AdminBotIA() {
         </TabsContent>
 
         {/* CONFIGURAÇÃO */}
-        <TabsContent value="config" className="mt-4">
+        <TabsContent value="config" className="mt-4 space-y-4">
           {config && (
-            <Card className="p-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-base">Bot ativo</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Quando desligado, mensagens recebidas não geram resposta automática
-                  </p>
+            <>
+              {/* === GERAL === */}
+              <Card className="p-4 space-y-4">
+                <div className="flex items-center gap-2 border-b border-border pb-2">
+                  <Sliders className="w-4 h-4 text-primary" />
+                  <h3 className="font-semibold">Geral</h3>
                 </div>
-                <Switch
-                  checked={config.enabled}
-                  onCheckedChange={(v) => setConfig({ ...config, enabled: v })}
-                />
-              </div>
 
-              <div>
-                <Label>Modelo de IA</Label>
-                <Select
-                  value={config.model}
-                  onValueChange={(v) => setConfig({ ...config, model: v })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MODELS.map((m) => (
-                      <SelectItem key={m.value} value={m.value}>
-                        {m.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label>Prompt do sistema (personalidade do bot)</Label>
-                <Textarea
-                  value={config.system_prompt}
-                  onChange={(e) => setConfig({ ...config, system_prompt: e.target.value })}
-                  rows={12}
-                  className="font-mono text-xs"
-                />
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-3">
-                <div>
-                  <Label>Temperatura ({config.temperature})</Label>
-                  <Input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="2"
-                    value={config.temperature}
-                    onChange={(e) =>
-                      setConfig({ ...config, temperature: Number(e.target.value) })
-                    }
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-base">Bot ativo</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Quando desligado, mensagens recebidas não geram resposta automática
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.enabled}
+                    onCheckedChange={(v) => setConfig({ ...config, enabled: v })}
                   />
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    0 = determinístico, 1 = criativo
-                  </p>
                 </div>
+
+                <div className="grid md:grid-cols-2 gap-3">
+                  <div>
+                    <Label>Modelo padrão (Cecília / atendimento geral)</Label>
+                    <Select
+                      value={config.model}
+                      onValueChange={(v) => setConfig({ ...config, model: v })}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {MODELS.map((m) => (
+                          <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Modelo da campanha de churn (Elis)</Label>
+                    <Select
+                      value={config.churn_model || ""}
+                      onValueChange={(v) => setConfig({ ...config, churn_model: v || null })}
+                    >
+                      <SelectTrigger><SelectValue placeholder="Padrão" /></SelectTrigger>
+                      <SelectContent>
+                        {CHURN_MODELS.map((m) => (
+                          <SelectItem key={m.value || "auto"} value={m.value || "auto"}>
+                            {m.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Recomendado: Gemini 2.5 Pro (prompt mais complexo, ticket maior)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-3">
+                  <div>
+                    <Label>Temperatura ({config.temperature})</Label>
+                    <Input
+                      type="number" step="0.1" min="0" max="2"
+                      value={config.temperature}
+                      onChange={(e) => setConfig({ ...config, temperature: Number(e.target.value) })}
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      0 = determinístico · 1 = criativo
+                    </p>
+                  </div>
+                  <div>
+                    <Label>Histórico máximo de mensagens</Label>
+                    <Input
+                      type="number" min="5" max="100"
+                      value={config.max_messages_per_conversation}
+                      onChange={(e) => setConfig({ ...config, max_messages_per_conversation: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <Label>RAG: top K resultados</Label>
+                    <Input
+                      type="number" min="1" max="20"
+                      value={config.rag_top_k}
+                      onChange={(e) => setConfig({ ...config, rag_top_k: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <Label>RAG: similaridade mínima ({config.rag_threshold})</Label>
+                    <Input
+                      type="number" step="0.05" min="0" max="1"
+                      value={config.rag_threshold}
+                      onChange={(e) => setConfig({ ...config, rag_threshold: Number(e.target.value) })}
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <Label>Histórico máximo de mensagens</Label>
+                  <Label>Palavras-chave para handoff humano (separadas por vírgula)</Label>
                   <Input
-                    type="number"
-                    min="5"
-                    max="100"
-                    value={config.max_messages_per_conversation}
+                    value={(config.handoff_keywords ?? []).join(", ")}
                     onChange={(e) =>
                       setConfig({
                         ...config,
-                        max_messages_per_conversation: Number(e.target.value),
+                        handoff_keywords: e.target.value
+                          .split(",").map((s) => s.trim()).filter(Boolean),
                       })
                     }
+                    placeholder="humano, atendente, pessoa, falar com alguém"
                   />
                 </div>
-                <div>
-                  <Label>RAG: top K resultados</Label>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="20"
-                    value={config.rag_top_k}
-                    onChange={(e) =>
-                      setConfig({ ...config, rag_top_k: Number(e.target.value) })
-                    }
-                  />
-                </div>
-                <div>
-                  <Label>RAG: similaridade mínima ({config.rag_threshold})</Label>
-                  <Input
-                    type="number"
-                    step="0.05"
-                    min="0"
-                    max="1"
-                    value={config.rag_threshold}
-                    onChange={(e) =>
-                      setConfig({ ...config, rag_threshold: Number(e.target.value) })
-                    }
-                  />
-                </div>
-              </div>
 
-              <div>
-                <Label>Palavras-chave para handoff humano (separadas por vírgula)</Label>
-                <Input
-                  value={(config.handoff_keywords ?? []).join(", ")}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      handoff_keywords: e.target.value
-                        .split(",")
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                  placeholder="humano, atendente, pessoa, falar com alguém"
-                />
-              </div>
+                <div>
+                  <Label>Limite de caracteres por resposta de texto ({config.max_response_chars})</Label>
+                  <Input
+                    type="number" min="50" max="2000"
+                    value={config.max_response_chars}
+                    onChange={(e) => setConfig({ ...config, max_response_chars: Number(e.target.value) })}
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Orienta o modelo. Padrão: 280 (mensagens curtas estilo WhatsApp).
+                  </p>
+                </div>
+              </Card>
 
-              <Button onClick={saveConfig} disabled={saving}>
+              {/* === PROMPTS / PERSONAS === */}
+              <Card className="p-4 space-y-4">
+                <div className="flex items-center gap-2 border-b border-border pb-2">
+                  <Bot className="w-4 h-4 text-primary" />
+                  <h3 className="font-semibold">Prompts e personas</h3>
+                </div>
+
+                <div>
+                  <Label>Prompt do sistema — Cecília (atendimento geral)</Label>
+                  <Textarea
+                    value={config.system_prompt}
+                    onChange={(e) => setConfig({ ...config, system_prompt: e.target.value })}
+                    rows={10}
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div>
+                  <Label>Prompt base — Elis (campanha de win-back)</Label>
+                  <Textarea
+                    value={config.elis_base_prompt}
+                    onChange={(e) => setConfig({ ...config, elis_base_prompt: e.target.value })}
+                    rows={6}
+                    className="font-mono text-xs"
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Identidade da Elis. O contexto do cliente cancelado é injetado automaticamente abaixo deste texto.
+                  </p>
+                </div>
+
+                <div>
+                  <Label>Guia de humanização (aplicado às duas personas)</Label>
+                  <Textarea
+                    value={config.humanization_guide}
+                    onChange={(e) => setConfig({ ...config, humanization_guide: e.target.value })}
+                    rows={14}
+                    className="font-mono text-xs"
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Regras de tom, vocabulário, ritmo e anti-tom-de-bot.
+                  </p>
+                </div>
+              </Card>
+
+              {/* === ÁUDIO / TTS === */}
+              <Card className="p-4 space-y-4">
+                <div className="flex items-center gap-2 border-b border-border pb-2">
+                  <MessageCircle className="w-4 h-4 text-primary" />
+                  <h3 className="font-semibold">Resposta em áudio (ElevenLabs)</h3>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-base">Áudio habilitado</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Quando desligado, o bot sempre responde em texto.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.tts_enabled}
+                    onCheckedChange={(v) => setConfig({ ...config, tts_enabled: v })}
+                  />
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-3">
+                  <div>
+                    <Label>Quando responder em áudio</Label>
+                    <Select
+                      value={config.tts_trigger}
+                      onValueChange={(v) => setConfig({ ...config, tts_trigger: v as AIConfig["tts_trigger"] })}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {TTS_TRIGGERS.map((t) => (
+                          <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Modelo do ElevenLabs</Label>
+                    <Select
+                      value={config.tts_model_id}
+                      onValueChange={(v) => setConfig({ ...config, tts_model_id: v })}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {TTS_MODELS.map((m) => (
+                          <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-3">
+                  <div>
+                    <Label>Nome da voz (exibição)</Label>
+                    <Input
+                      value={config.tts_voice_name}
+                      onChange={(e) => setConfig({ ...config, tts_voice_name: e.target.value })}
+                      placeholder="Roberta"
+                    />
+                  </div>
+                  <div>
+                    <Label>Voice ID (ElevenLabs)</Label>
+                    <Input
+                      value={config.tts_voice_id}
+                      onChange={(e) => setConfig({ ...config, tts_voice_id: e.target.value })}
+                      placeholder="RGymW84CSmfVugnA5tvA"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-3">
+                  <div>
+                    <Label>Estabilidade ({config.tts_stability})</Label>
+                    <Input
+                      type="number" step="0.05" min="0" max="1"
+                      value={config.tts_stability}
+                      onChange={(e) => setConfig({ ...config, tts_stability: Number(e.target.value) })}
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Menor = mais expressiva (recomendado 0.30 pra conversa)
+                    </p>
+                  </div>
+                  <div>
+                    <Label>Similaridade ({config.tts_similarity_boost})</Label>
+                    <Input
+                      type="number" step="0.05" min="0" max="1"
+                      value={config.tts_similarity_boost}
+                      onChange={(e) => setConfig({ ...config, tts_similarity_boost: Number(e.target.value) })}
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Quão fiel à voz original (recomendado 0.72)
+                    </p>
+                  </div>
+                  <div>
+                    <Label>Estilo ({config.tts_style})</Label>
+                    <Input
+                      type="number" step="0.05" min="0" max="1"
+                      value={config.tts_style}
+                      onChange={(e) => setConfig({ ...config, tts_style: Number(e.target.value) })}
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Maior = mais "personalidade" (recomendado 0.65)
+                    </p>
+                  </div>
+                  <div>
+                    <Label>Velocidade ({config.tts_speed}x)</Label>
+                    <Input
+                      type="number" step="0.02" min="0.7" max="1.2"
+                      value={config.tts_speed}
+                      onChange={(e) => setConfig({ ...config, tts_speed: Number(e.target.value) })}
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      1.0 = normal · 1.06 = ligeiramente coloquial
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Reforço de clareza (speaker boost)</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Melhora a inteligibilidade — manter ligado em quase todos os casos.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.tts_use_speaker_boost}
+                    onCheckedChange={(v) => setConfig({ ...config, tts_use_speaker_boost: v })}
+                  />
+                </div>
+
+                <div>
+                  <Label>Tamanho máximo de texto que vira áudio ({config.tts_max_chars} caracteres)</Label>
+                  <Input
+                    type="number" min="50" max="2000"
+                    value={config.tts_max_chars}
+                    onChange={(e) => setConfig({ ...config, tts_max_chars: Number(e.target.value) })}
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Acima deste limite, a resposta vai como texto pra evitar áudios longos demais.
+                  </p>
+                </div>
+              </Card>
+
+              <Button onClick={saveConfig} disabled={saving} size="lg" className="w-full md:w-auto">
                 {saving ? (
                   <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
                 ) : (
                   <Save className="w-4 h-4 mr-2" />
                 )}
-                Salvar configuração
+                Salvar todas as configurações
               </Button>
-            </Card>
+            </>
           )}
         </TabsContent>
 
