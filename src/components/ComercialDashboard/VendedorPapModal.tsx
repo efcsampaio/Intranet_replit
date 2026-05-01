@@ -259,7 +259,12 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                           <Cell key={i} fill={d.color} />
                         ))}
                       </Pie>
-                      <Tooltip {...tooltipStyle} />
+                      <Tooltip
+                        {...tooltipStyle}
+                        itemStyle={{ color: "#e2e8f0" }}
+                        labelStyle={{ color: "#f1f5f9", fontWeight: 600 }}
+                        formatter={(value: number, name: string) => [`${value} venda${value === 1 ? "" : "s"}`, name]}
+                      />
                       <Legend wrapperStyle={{ fontSize: "11px", color: "#94a3b8" }} />
                     </PieChart>
                   </ResponsiveContainer>
