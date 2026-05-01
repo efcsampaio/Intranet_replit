@@ -980,7 +980,21 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   })();
   const hojeRefStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
-  // Backoffices ativos nos últimos 10 dias
+  // Mapa de nomes da equipe backoffice padronizados (canônicos)
+  const equipePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
+  // Resolve qualquer nome encontrado para o nome canônico da equipe.
+  const resolveBackofficeCanonico = (nomeRaw: string): string => {
+    const n = normalizeName(nomeRaw);
+    for (const canon of equipePadronizada) {
+      const cn = normalizeName(canon);
+      if (n.includes(cn) || cn.includes(n)) return canon;
+    }
+    // tenta variações conhecidas
+    if (n.includes("jennifer")) return "Jeniffer";
+    return "";
+  };
+
+  // Backoffices ativos nos últimos 10 dias (usando nome canônico)
   const backofficesAtivos10d = new Set<string>();
   for (const a of atendimentos) {
     if (!matchInstalacao(a)) continue;
@@ -989,39 +1003,39 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
     const idRaw = getAtendimentoBackofficeId(a);
     const nome = getNomeBackofficeAtendimento(a);
-    const id = nome && isBackofficeName(nome)
-      ? nome
-      : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
-        ? getNomeBackoffice(idRaw)
-        : "";
-    if (id) backofficesAtivos10d.add(id);
+    let canon = "";
+    if (nome) canon = resolveBackofficeCanonico(nome);
+    if (!canon && idRaw) {
+      const nomeMapa = getNomeBackoffice(idRaw);
+      canon = resolveBackofficeCanonico(nomeMapa);
+    }
+    if (canon) backofficesAtivos10d.add(canon);
   }
 
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
-    // Inicializa toda a equipe backoffice com 0 para garantir que apareçam
-    // mesmo sem vendas no período selecionado.
-    const equipePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
-    for (const nome of equipePadronizada) contagem.set(nome, 0);
+    // Inicializa apenas os backoffices ativos nos últimos 10 dias com 0,
+    // garantindo que apareçam mesmo sem vendas no período selecionado.
+    for (const nome of equipePadronizada) {
+      if (backofficesAtivos10d.has(nome)) contagem.set(nome, 0);
+    }
 
     for (const a of vendasBackofficeRankingPeriodo) {
       const idRaw = getAtendimentoBackofficeId(a);
       const nome = getNomeBackofficeAtendimento(a);
-      const id = nome && isBackofficeName(nome)
-        ? nome
-        : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
-          ? getNomeBackoffice(idRaw)
-          : "__sem__";
+      let canon = "";
+      if (nome) canon = resolveBackofficeCanonico(nome);
+      if (!canon && idRaw) {
+        const nomeMapa = getNomeBackoffice(idRaw);
+        canon = resolveBackofficeCanonico(nomeMapa);
+      }
+      const id = canon || "__sem__";
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     return Array.from(contagem.entries())
       .map(([id, totalSales]) => ({
         sellerId: id,
-        sellerName: id === "__sem__"
-          ? "Sem responsável definido"
-          : id.startsWith("id:")
-            ? getNomeBackoffice(id.replace("id:", ""))
-            : id,
+        sellerName: id === "__sem__" ? "Sem responsável definido" : id,
         totalSales,
       }))
       // Esconde "Sem responsável definido" se for 0
