@@ -217,11 +217,13 @@ async function buscarVendas(
   const idsClientesContratos = contratos
     .map((r) => String((r as any).id_cliente ?? "").trim())
     .filter(Boolean);
-  const [condominiosMap, planosMap, clienteCondMap] = await Promise.all([
+  const [condominiosMap, planosMap, clientesData] = await Promise.all([
     carregarCondominiosMap(apiToken),
     carregarPlanosMap(apiToken),
-    buscarCondominioDosClientes(apiToken, idsClientesContratos),
+    buscarDadosClientes(apiToken, idsClientesContratos),
   ]);
+  const clienteCondMap = clientesData.condMap;
+  const clienteNomeMap = clientesData.nomeMap;
 
   const vendas: VendaDetalhe[] = [];
   let totalValor = 0;
