@@ -147,6 +147,14 @@ const DashboardComercial = () => {
         seller_id: null,
         goal_value: value,
       });
+      // Garante refetch imediato dos cards que usam metaMes
+      await queryClient.invalidateQueries({
+        predicate: (q) => {
+          const k = q.queryKey?.[0];
+          return k === "sales_goals" || k === "comercial-dashboard-fast" || k === "comercial-dashboard-instaladas-aguardando";
+        },
+      });
+      await queryClient.refetchQueries({ queryKey: ["sales_goals", d.getFullYear(), d.getMonth() + 1] });
       toast.success("Meta atualizada com sucesso!");
       setGoalModalOpen(false);
     } catch {
