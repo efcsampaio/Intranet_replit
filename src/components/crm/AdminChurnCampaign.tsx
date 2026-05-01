@@ -321,7 +321,7 @@ export function AdminChurnCampaign() {
           </div>
           <div className="space-y-3">
             {readyForSales.map((c) => (
-              <div key={c.id} className="border border-k2-cyan/30 rounded-lg p-4 bg-card">
+              <div key={c.id} className="border border-k2-cyan/30 rounded-lg p-4 bg-slate-900/60">
                 <div className="flex items-start justify-between gap-3 flex-wrap mb-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -479,7 +479,7 @@ export function AdminChurnCampaign() {
 
           <div className="border border-border rounded-lg overflow-hidden max-h-[480px] overflow-y-auto">
             <Table>
-              <TableHeader className="sticky top-0 bg-card z-10">
+              <TableHeader className="sticky top-0 bg-slate-900/80 backdrop-blur z-10">
                 <TableRow>
                   <TableHead className="w-10"></TableHead>
                   <TableHead className="w-8"></TableHead>
@@ -600,7 +600,7 @@ export function AdminChurnCampaign() {
                                   </div>
                                   <div className="col-span-2 md:col-span-4">
                                     <p className="text-muted-foreground">Motivo completo</p>
-                                    <p className="bg-card border border-border rounded p-2 mt-1 whitespace-pre-wrap">
+                                    <p className="bg-slate-900/60 border border-white/10 rounded p-2 mt-1 text-slate-200 whitespace-pre-wrap">
                                       {item.cancellation_reason ?? "Sem motivo registrado"}
                                     </p>
                                   </div>
@@ -631,7 +631,7 @@ export function AdminChurnCampaign() {
                                 ) : (
                                   <div className="space-y-1.5 max-h-[260px] overflow-y-auto">
                                     {ticketsState.tickets.map((t: any) => (
-                                      <div key={t.id} className="bg-card border border-border rounded p-2 text-xs">
+                                      <div key={t.id} className="bg-slate-900/60 border border-white/10 rounded p-2 text-xs text-slate-200">
                                         <div className="flex items-center justify-between gap-2 mb-1">
                                           <span className="font-medium">{t.titulo || t.assunto || `Chamado #${t.id}`}</span>
                                           <div className="flex items-center gap-1.5 flex-shrink-0">
