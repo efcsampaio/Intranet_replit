@@ -290,7 +290,7 @@ export function AdminMarketingMaterials() {
                   <Button
                     size="sm"
                     onClick={() => remove(m)}
-                    className="ml-auto bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-300 hover:text-red-200 transition-all duration-200 active:scale-95"
+                    className="ml-auto bg-destructive/10 border border-destructive/30 hover:bg-destructive/20 text-destructive hover:text-destructive transition-all duration-200 active:scale-95"
                   >
                     <Trash2 className="h-3 w-3" />
                   </Button>
