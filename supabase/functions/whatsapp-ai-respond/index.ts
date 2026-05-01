@@ -358,6 +358,28 @@ async function sendWhatsApp(
 // ============ TTS via ElevenLabs (voz Roberta — PT-BR conversacional) ============
 const ELEVENLABS_VOICE_ID_ROBERTA = "RGymW84CSmfVugnA5tvA";
 
+// Limpa o texto pra ficar falável e natural na voz:
+// remove markdown, emoji, URLs, bullets, e adiciona pausas naturais.
+function sanitizeForTts(raw: string): string {
+  let t = raw;
+  // remove URLs
+  t = t.replace(/https?:\/\/\S+/gi, "");
+  // remove markdown de negrito/itálico/inline-code
+  t = t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1").replace(/`(.+?)`/g, "$1");
+  // remove headings markdown
+  t = t.replace(/^#{1,6}\s+/gm, "");
+  // remove bullets de lista no começo da linha
+  t = t.replace(/^\s*[-•*]\s+/gm, "");
+  t = t.replace(/^\s*\d+\.\s+/gm, "");
+  // remove emojis (faixa unicode comum) — TTS lê "carinha sorrindo" etc.
+  t = t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/gu, "");
+  // colapsa espaços múltiplos e quebras
+  t = t.replace(/\n{2,}/g, ". ").replace(/\n/g, ", ").replace(/\s{2,}/g, " ").trim();
+  // garante pontuação final pra evitar corte seco
+  if (t && !/[.!?…]$/.test(t)) t += ".";
+  return t;
+}
+
 async function generateTtsBase64(
   _apiKey: string, // legado (Lovable AI key) — não usado, mantido por compat
   text: string,
@@ -365,6 +387,11 @@ async function generateTtsBase64(
   const elevenKey = Deno.env.get("ELEVENLABS_API_KEY");
   if (!elevenKey) {
     console.error("tts: ELEVENLABS_API_KEY não configurada");
+    return null;
+  }
+  const cleanText = sanitizeForTts(text);
+  if (!cleanText) {
+    console.error("tts: texto vazio após sanitização");
     return null;
   }
   try {
@@ -377,14 +404,17 @@ async function generateTtsBase64(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          text,
-          model_id: "eleven_multilingual_v2",
+          text: cleanText,
+          // v2.5 turbo tem prosódia melhor pra conversação curta em PT-BR
+          model_id: "eleven_turbo_v2_5",
           voice_settings: {
-            stability: 0.45,
-            similarity_boost: 0.8,
-            style: 0.35,
+            // stability mais baixa = entonação mais variada/expressiva (menos robô)
+            stability: 0.35,
+            similarity_boost: 0.75,
+            // style alto = mais "personalidade" da Roberta
+            style: 0.55,
             use_speaker_boost: true,
-            speed: 1.0,
+            speed: 1.02,
           },
         }),
       },
