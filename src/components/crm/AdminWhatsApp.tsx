@@ -132,9 +132,9 @@ export function AdminWhatsApp() {
 
       {/* Settings */}
       {settings && (
-        <Card className="p-6 space-y-4">
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <MessageCircle className="w-5 h-5" /> Configurações do Bot
+        <Card className="p-6 space-y-4 bg-slate-900/60 border-white/10 backdrop-blur animate-fade-in">
+          <h3 className="text-lg font-semibold flex items-center gap-2 text-slate-100">
+            <MessageCircle className="w-5 h-5 text-k2-cyan" /> Configurações do Bot
           </h3>
 
           <div className="flex items-center justify-between">
@@ -204,9 +204,9 @@ export function AdminWhatsApp() {
       )}
 
       {/* Manual send */}
-      <Card className="p-6 space-y-4">
-        <h3 className="text-lg font-semibold flex items-center gap-2">
-          <Send className="w-5 h-5" /> Envio manual
+      <Card className="p-6 space-y-4 bg-slate-900/60 border-white/10 backdrop-blur animate-fade-in">
+        <h3 className="text-lg font-semibold flex items-center gap-2 text-slate-100">
+          <Send className="w-5 h-5 text-k2-cyan" /> Envio manual
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -233,9 +233,9 @@ export function AdminWhatsApp() {
       </Card>
 
       {/* History */}
-      <Card className="p-6">
+      <Card className="p-6 bg-slate-900/60 border-white/10 backdrop-blur animate-fade-in">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold">Histórico de envios</h3>
+          <h3 className="text-lg font-semibold text-slate-100">Histórico de envios</h3>
           <Button variant="ghost" size="sm" onClick={loadAll}>
             <RefreshCw className="w-4 h-4 mr-2" />
             Atualizar
