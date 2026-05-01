@@ -971,11 +971,36 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const d = getDataAbertura(a);
     return Boolean(d && d >= rankingStartDate && d <= rankingEndDate);
   });
+  // Janela "ativos nos últimos 10 dias" — quem não tiver venda nesse intervalo
+  // é removido do ranking, independente do período selecionado.
+  const dezDiasAtras = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 10);
+    return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  })();
+  const hojeRefStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+  // Backoffices ativos nos últimos 10 dias
+  const backofficesAtivos10d = new Set<string>();
+  for (const a of atendimentos) {
+    if (!matchInstalacao(a)) continue;
+    if (!isStatusValido(a)) continue;
+    const d = getDataAbertura(a);
+    if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
+    const idRaw = getAtendimentoBackofficeId(a);
+    const nome = getNomeBackofficeAtendimento(a);
+    const id = nome && isBackofficeName(nome)
+      ? nome
+      : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
+        ? getNomeBackoffice(idRaw)
+        : "";
+    if (id) backofficesAtivos10d.add(id);
+  }
+
   const rankingBackofficeVendasPeriodo = (() => {
     const contagem = new Map<string, number>();
     // Inicializa toda a equipe backoffice com 0 para garantir que apareçam
     // mesmo sem vendas no período selecionado.
-    const formatNome = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
     const equipePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
     for (const nome of equipePadronizada) contagem.set(nome, 0);
 
@@ -1001,6 +1026,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       }))
       // Esconde "Sem responsável definido" se for 0
       .filter((r) => !(r.sellerId === "__sem__" && r.totalSales === 0))
+      // Remove quem não teve nenhuma venda nos últimos 10 dias
+      .filter((r) => r.sellerId === "__sem__" || backofficesAtivos10d.has(r.sellerId))
       .sort((a, b) => {
         if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
         return a.sellerName.localeCompare(b.sellerName);
