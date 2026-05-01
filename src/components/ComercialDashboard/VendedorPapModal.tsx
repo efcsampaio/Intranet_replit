@@ -418,6 +418,9 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                       <tr className="text-left border-b border-white/10">
                         <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Cliente</th>
                         <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Status</th>
+                        {filtroStatus === "inativos" && (
+                          <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Cancelado em</th>
+                        )}
                         <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Condomínio</th>
                         <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Plano</th>
                         <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400 text-right">Mensalidade</th>
@@ -426,9 +429,17 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                     <tbody>
                       {lista.map((v) => {
                         const ativo = v.status === "A";
+                        const dataCanc = v.dataCancelamento
+                          ? format(new Date(v.dataCancelamento + "T12:00:00"), "dd/MM/yyyy", { locale: ptBR })
+                          : "—";
                         return (
                           <tr key={v.id} className="border-b border-white/5 hover:bg-slate-800/40">
-                            <td className="px-4 py-2.5 text-slate-200 text-xs">{v.nome}</td>
+                            <td className="px-4 py-2.5 text-xs">
+                              <div className="text-slate-200 font-medium">{v.nome}</div>
+                              {v.idCliente && (
+                                <div className="text-[10px] text-slate-500 mt-0.5">ID: {v.idCliente}</div>
+                              )}
+                            </td>
                             <td className="px-4 py-2.5">
                               <span
                                 className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -443,6 +454,9 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                                 {ativo ? "Ativo" : "Inativo"}
                               </span>
                             </td>
+                            {filtroStatus === "inativos" && (
+                              <td className="px-4 py-2.5 text-red-300 text-xs tabular-nums">{dataCanc}</td>
+                            )}
                             <td className="px-4 py-2.5 text-slate-300 text-xs">{v.condominio}</td>
                             <td className="px-4 py-2.5 text-slate-300 text-xs">{v.plano}</td>
                             <td className="px-4 py-2.5 text-emerald-300 text-xs font-semibold text-right tabular-nums">
@@ -454,7 +468,7 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                     </tbody>
                     <tfoot className="sticky bottom-0 bg-slate-900/95 backdrop-blur">
                       <tr className="border-t border-white/10">
-                        <td colSpan={4} className="px-4 py-2.5 text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+                        <td colSpan={filtroStatus === "inativos" ? 5 : 4} className="px-4 py-2.5 text-[11px] uppercase tracking-wider text-slate-400 font-medium">
                           Total ({lista.length} venda{lista.length === 1 ? "" : "s"})
                         </td>
                         <td className="px-4 py-2.5 text-emerald-300 text-sm font-bold text-right tabular-nums">
