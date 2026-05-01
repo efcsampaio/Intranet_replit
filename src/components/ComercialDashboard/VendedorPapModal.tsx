@@ -301,9 +301,10 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      {ativasVsCanceladas.map((d) => {
-                        const pct = totalParaPercent > 0 ? (d.value / totalParaPercent) * 100 : 0;
-                        return (
+                       {ativasVsCanceladas.map((d) => {
+                         const pct = pctMap[d.name] ?? 0;
+                         const isCancel = d.name === "Cancelados / inativos";
+                         return (
                           <div
                             key={d.name}
                             className="rounded-lg border border-white/5 bg-slate-900/40 px-3 py-2"
