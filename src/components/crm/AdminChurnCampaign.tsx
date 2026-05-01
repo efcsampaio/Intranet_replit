@@ -13,7 +13,8 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy } from "lucide-react";
+import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy } from "lucide-react";
+import { KpiCard } from "@/components/crm/KpiCard";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -301,28 +302,11 @@ export function AdminChurnCampaign() {
     <div className="space-y-6">
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Campanhas totais</div>
-          <div className="text-2xl font-bold">{stats.total}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Enviadas</div>
-          <div className="text-2xl font-bold text-blue-500">{stats.sent}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Responderam</div>
-          <div className="text-2xl font-bold text-amber-500">{stats.responded}</div>
-        </Card>
-        <Card className="p-4 border-emerald-500/40 bg-emerald-500/5">
-          <div className="text-xs text-emerald-400 flex items-center gap-1">
-            <Briefcase className="w-3 h-3" /> Pro comercial
-          </div>
-          <div className="text-2xl font-bold text-emerald-400">{stats.ready}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Conversões</div>
-          <div className="text-2xl font-bold text-accent">{stats.converted}</div>
-        </Card>
+        <KpiCard label="Campanhas totais" value={stats.total} icon={Megaphone} tone="neutral" delay={0} />
+        <KpiCard label="Enviadas" value={stats.sent} icon={SendHorizonal} tone="info" delay={0.05} />
+        <KpiCard label="Responderam" value={stats.responded} icon={MessageSquare} tone="warning" delay={0.1} />
+        <KpiCard label="Pro comercial" value={stats.ready} icon={Briefcase} tone="highlight" delay={0.15} description="briefing enviado" />
+        <KpiCard label="Conversões" value={stats.converted} icon={Trophy} tone="success" delay={0.2} />
       </div>
 
       {/* Prontos para o comercial */}
