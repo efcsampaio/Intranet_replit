@@ -253,31 +253,64 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                   <h4 className="text-sm font-semibold text-slate-200">Qualidade das vendas</h4>
                 </div>
                 {totalParaPercent > 0 ? (
-                  <ResponsiveContainer width="100%" height={280}>
-                    <PieChart>
-                      <Pie
-                        data={ativasVsCanceladas}
-                        cx="50%" cy="50%" innerRadius={60} outerRadius={100} dataKey="value"
-                        label={({ name, value, percent }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
-                        labelLine={false}
-                      >
-                        {ativasVsCanceladas.map((d, i) => (
-                          <Cell key={i} fill={d.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        {...tooltipStyle}
-                        itemStyle={{ color: "#e2e8f0" }}
-                        labelStyle={{ color: "#f1f5f9", fontWeight: 600 }}
-                        formatter={(value: number, name: string) => [`${value} venda${value === 1 ? "" : "s"}`, name]}
-                      />
-                      <Legend wrapperStyle={{ fontSize: "11px", color: "#94a3b8" }} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <>
+                    <ResponsiveContainer width="100%" height={240}>
+                      <PieChart>
+                        <Pie
+                          data={ativasVsCanceladas}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius="55%"
+                          outerRadius="80%"
+                          dataKey="value"
+                          stroke="rgba(15,23,42,0.8)"
+                          strokeWidth={2}
+                          label={({ percent }) => (percent > 0.05 ? `${(percent * 100).toFixed(0)}%` : "")}
+                          labelLine={false}
+                          isAnimationActive={false}
+                        >
+                          {ativasVsCanceladas.map((d, i) => (
+                            <Cell key={i} fill={d.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          {...tooltipStyle}
+                          itemStyle={{ color: "#e2e8f0" }}
+                          labelStyle={{ color: "#f1f5f9", fontWeight: 600 }}
+                          formatter={(value: number, name: string) => [`${value} venda${value === 1 ? "" : "s"}`, name]}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      {ativasVsCanceladas.map((d) => {
+                        const pct = totalParaPercent > 0 ? (d.value / totalParaPercent) * 100 : 0;
+                        return (
+                          <div
+                            key={d.name}
+                            className="rounded-lg border border-white/5 bg-slate-900/40 px-3 py-2"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="inline-block h-2.5 w-2.5 rounded-sm shrink-0"
+                                style={{ backgroundColor: d.color }}
+                              />
+                              <span className="text-[11px] font-medium text-slate-300 truncate">{d.name}</span>
+                            </div>
+                            <p className="mt-1 text-lg font-bold text-slate-100 leading-tight">
+                              {d.value}
+                              <span className="ml-1.5 text-xs font-medium text-slate-400">
+                                ({pct.toFixed(0)}%)
+                              </span>
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 ) : (
                   <p className="text-xs text-slate-500 text-center py-12">Sem vendas no período.</p>
                 )}
-                <p className="text-[11px] text-slate-500 text-center mt-2">
+                <p className="text-[11px] text-slate-500 text-center mt-3">
                   Vendas ativas vs canceladas/inativas no período (status do contrato no IXC).
                 </p>
               </div>
