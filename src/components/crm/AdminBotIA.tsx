@@ -21,6 +21,7 @@ import {
   Plus, Trash2, UserCheck, Send, FileImage, MessagesSquare, DoorOpen, UserCog, Link2,
 } from "lucide-react";
 import { AdminMarketingMaterials } from "./AdminMarketingMaterials";
+import { cn } from "@/lib/utils";
 import { KpiCard } from "./KpiCard";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -304,23 +305,36 @@ export function AdminBotIA() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex items-center justify-between flex-wrap gap-3 animate-fade-in">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-            <Bot className="w-5 h-5 text-primary" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-k2-cyan/20 to-k2-blue-accent/10 border border-k2-cyan/30 shadow-[0_0_20px_rgba(0,217,163,0.15)]">
+            <Bot className="w-5 h-5 text-k2-cyan" />
           </div>
           <div>
-            <h2 className="text-xl font-bold">Bot IA — Cecília</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-xl font-bold text-slate-100">Bot IA — Cecília</h2>
+            <p className="text-sm text-slate-400">
               Consultora virtual via WhatsApp (Gemini + RAG)
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={config?.enabled ? "default" : "secondary"}>
-            {config?.enabled ? "🟢 Ativo" : "⚫ Pausado"}
+          <Badge
+            className={cn(
+              "font-medium border",
+              config?.enabled
+                ? "bg-k2-cyan/10 border-k2-cyan/30 text-k2-cyan"
+                : "bg-slate-800/60 border-white/10 text-slate-400",
+            )}
+          >
+            <div
+              className={cn(
+                "h-1.5 w-1.5 rounded-full mr-1.5",
+                config?.enabled ? "bg-k2-cyan animate-pulse shadow-[0_0_8px_rgba(0,217,163,0.6)]" : "bg-slate-500",
+              )}
+            />
+            {config?.enabled ? "Ativo" : "Pausado"}
           </Badge>
-          <Button onClick={loadAll} variant="outline" size="sm">
+          <Button onClick={loadAll} variant="outline" size="sm" className="border-white/10 hover:bg-white/5 hover:border-k2-cyan/30 transition-all duration-200 active:scale-95">
             <RefreshCw className="w-4 h-4 mr-2" />
             Atualizar
           </Button>

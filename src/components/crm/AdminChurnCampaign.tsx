@@ -706,43 +706,59 @@ export function AdminChurnCampaign() {
           </Button>
         </div>
         {campaigns.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhuma campanha ainda. Busque cancelados acima e dispare a primeira pesquisa.</p>
+          <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-800/60 border border-white/10">
+              <MessageCircle className="h-6 w-6 text-slate-500" />
+            </div>
+            <p className="text-sm text-slate-300 font-medium">Nenhuma campanha ainda</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Busque cancelados acima e dispare a primeira pesquisa.
+            </p>
+          </div>
         ) : (
-          <div className="space-y-2 max-h-[480px] overflow-y-auto">
-            {campaigns.map((c) => (
-              <div key={c.id} className="flex items-center justify-between border border-border rounded-lg p-3 text-sm">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="font-medium">{c.client_name}</span>
-                    <span className="font-mono text-xs text-muted-foreground">{c.phone}</span>
-                    <Badge
-                      variant={
-                        c.status === "converted" ? "default" :
-                        c.status === "ready_for_sales" ? "default" :
-                        c.status === "responded" ? "secondary" :
-                        c.status === "failed" ? "destructive" : "outline"
-                      }
-                      className={c.status === "ready_for_sales" ? "bg-emerald-600 hover:bg-emerald-600" : ""}
-                    >
-                      {c.status === "ready_for_sales" ? "📤 pro comercial" : c.status}
-                    </Badge>
-                    {c.detected_sentiment && (
-                      <Badge variant="outline" className="text-xs">
-                        {c.detected_sentiment}
+          <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
+            {campaigns.map((c, idx) => {
+              const statusStyles =
+                c.status === "converted"
+                  ? "bg-k2-cyan/10 border-k2-cyan/30 text-k2-cyan"
+                  : c.status === "ready_for_sales"
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                  : c.status === "responded"
+                  ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                  : c.status === "failed"
+                  ? "bg-destructive/10 border-destructive/30 text-destructive"
+                  : "bg-slate-800/60 border-white/10 text-slate-400";
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/20 animate-fade-in"
+                  style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <span className="font-medium text-slate-100">{c.client_name}</span>
+                      <span className="font-mono text-xs text-slate-400">{c.phone}</span>
+                      <Badge className={cn("font-medium border text-[10px]", statusStyles)}>
+                        {c.status === "ready_for_sales" ? "📤 pro comercial" : c.status}
                       </Badge>
-                    )}
+                      {c.detected_sentiment && (
+                        <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[10px]">
+                          {c.detected_sentiment}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
-                  </p>
+                  {c.sent_at && (
+                    <div className="text-xs text-slate-500 whitespace-nowrap">
+                      enviado {format(new Date(c.sent_at), "dd/MM HH:mm", { locale: ptBR })}
+                    </div>
+                  )}
                 </div>
-                {c.sent_at && (
-                  <div className="text-xs text-muted-foreground whitespace-nowrap">
-                    enviado {format(new Date(c.sent_at), "dd/MM HH:mm", { locale: ptBR })}
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Card>
