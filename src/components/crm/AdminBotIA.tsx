@@ -18,8 +18,9 @@ import {
 import { toast } from "@/hooks/use-toast";
 import {
   Bot, Save, RefreshCw, MessageCircle, BookOpen, Sliders, BarChart3,
-  Plus, Trash2, UserCheck, Send,
+  Plus, Trash2, UserCheck, Send, FileImage,
 } from "lucide-react";
+import { AdminMarketingMaterials } from "./AdminMarketingMaterials";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import ReactMarkdown from "react-markdown";
@@ -361,6 +362,10 @@ export function AdminBotIA() {
           <TabsTrigger value="config" className="gap-2">
             <Sliders className="w-4 h-4" />
             Configuração
+          </TabsTrigger>
+          <TabsTrigger value="materiais" className="gap-2">
+            <FileImage className="w-4 h-4" />
+            Materiais
           </TabsTrigger>
           <TabsTrigger value="metricas" className="gap-2">
             <BarChart3 className="w-4 h-4" />
@@ -943,6 +948,11 @@ export function AdminBotIA() {
         </TabsContent>
 
         {/* MÉTRICAS */}
+        {/* MATERIAIS */}
+        <TabsContent value="materiais" className="mt-4">
+          <AdminMarketingMaterials />
+        </TabsContent>
+
         <TabsContent value="metricas" className="mt-4 space-y-4">
           <Card className="p-4">
             <h3 className="font-semibold mb-3">📊 Resumo</h3>

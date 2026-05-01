@@ -104,6 +104,29 @@ const IXC_TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "send_marketing_material",
+      description:
+        "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: {
+            type: "string",
+            enum: ["planos_default", "by_id"],
+            description: "'planos_default' = material marcado como padrão de planos no CRM. 'by_id' = usa material_id.",
+          },
+          material_id: {
+            type: "string",
+            description: "ID do material (obrigatório se kind='by_id').",
+          },
+        },
+        required: ["kind"],
+      },
+    },
+  },
 ];
 
 let coverageCache: { data: any; expires: number } | null = null;
@@ -353,6 +376,79 @@ async function sendWhatsApp(
     console.error("evolution sendText EXCEPTION", e);
     return { ok: false, status: 0, response: { error: String(e) } };
   }
+}
+
+// Envia mídia (imagem/PDF/vídeo) via Evolution API
+async function sendWhatsAppMedia(
+  evoUrl: string,
+  evoKey: string,
+  evoInstance: string,
+  phone: string,
+  opts: { mediaUrl: string; kind: "image" | "document" | "video"; mimeType?: string; fileName?: string; caption?: string },
+): Promise<{ ok: boolean; status: number; response: any }> {
+  const url = `${evoBaseUrl(evoUrl)}/message/sendMedia/${evoInstance}`;
+  const body = JSON.stringify({
+    number: phone,
+    mediatype: opts.kind,
+    media: opts.mediaUrl,
+    mimetype: opts.mimeType,
+    fileName: opts.fileName ?? "arquivo",
+    caption: opts.caption ?? "",
+  });
+  console.log("evolution sendMedia →", url, "phone:", phone, "kind:", opts.kind);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: evoKey },
+      body,
+    });
+    const raw = await res.text();
+    let json: any = {};
+    try { json = JSON.parse(raw); } catch { json = { raw }; }
+    return { ok: res.ok, status: res.status, response: json };
+  } catch (e) {
+    console.error("evolution sendMedia EXCEPTION", e);
+    return { ok: false, status: 0, response: { error: String(e) } };
+  }
+}
+
+// Executor da tool send_marketing_material
+async function executeSendMarketingMaterial(args: {
+  admin: any;
+  evoUrl: string;
+  evoKey: string;
+  evoInstance: string;
+  phone: string;
+  toolArgs: { kind: "planos_default" | "by_id"; material_id?: string };
+}): Promise<{ ok: boolean; reason?: string; material?: any }> {
+  const { admin, evoUrl, evoKey, evoInstance, phone, toolArgs } = args;
+  let query = admin.from("bot_marketing_materials").select("*").eq("active", true);
+  if (toolArgs.kind === "planos_default") {
+    query = query.eq("is_default_for_plans", true);
+  } else if (toolArgs.material_id) {
+    query = query.eq("id", toolArgs.material_id);
+  } else {
+    return { ok: false, reason: "material_id obrigatório quando kind=by_id" };
+  }
+  const { data: mat, error } = await query.maybeSingle();
+  if (error || !mat) return { ok: false, reason: "material não encontrado" };
+
+  const kindMap: Record<string, "image" | "document" | "video"> = {
+    image: "image", pdf: "document", document: "document", video: "video",
+  };
+  const mediaKind = kindMap[mat.kind] ?? "document";
+  const ext = (mat.mime_type ?? "").split("/")[1] ?? "bin";
+  const fileName = `${(mat.title ?? "material").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.${ext}`;
+
+  const instanceName = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
+  const sent = await sendWhatsAppMedia(evoUrl, evoKey, instanceName, phone, {
+    mediaUrl: mat.file_url,
+    kind: mediaKind,
+    mimeType: mat.mime_type,
+    fileName,
+    caption: mat.caption ?? "",
+  });
+  return { ok: sent.ok, reason: sent.ok ? undefined : `evolution status ${sent.status}`, material: { id: mat.id, title: mat.title } };
 }
 
 // ============ TTS via ElevenLabs (voz Roberta — PT-BR conversacional) ============
@@ -828,9 +924,12 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       ? `\n\n[CAPACIDADE TÉCNICA — IMPORTANTE]\nVocê PODE responder em áudio. Quando o cliente pedir resposta em áudio ou quando ele mesmo mandar um áudio, o sistema converte automaticamente sua resposta de texto em voz e envia como mensagem de áudio no WhatsApp. Você NÃO precisa fazer nada diferente — apenas escreva a resposta normalmente, mantendo-a natural pra ser ouvida (frases curtas, sem markdown, sem emojis, no máximo ~${(cfg as any).tts_max_chars ?? 500} caracteres pra áudio). NUNCA diga que "não consegue gravar áudio", que é "um sistema de texto" ou que "não tem essa funcionalidade" — isso é FALSO e quebra a experiência do cliente.`
       : "";
 
+    // Material de marketing — instrução fixa
+    const marketingNote = `\n\n[MATERIAIS DE MARKETING]\nQuando o cliente pedir os planos, valores, preços, "uma tabela", "um folder" ou perguntar quanto custa cada plano, CHAME a tool **send_marketing_material** com kind="planos_default" — o sistema envia automaticamente o folder oficial atualizado da K2. Em paralelo, escreva uma frase CURTA acompanhando (ex.: "Olha aqui nossos planos atualizados 👇 qualquer dúvida me chama"). NUNCA recite a tabela inteira por texto — sempre prefira mandar o folder oficial.`;
+
     const systemPrompt = (isChurnConversation
       ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
-      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote;
+      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote;
 
     // ============ LOOP DE TOOL CALLING ============
     const chatMessages: any[] = [
@@ -904,6 +1003,16 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               commercialNumber: COMMERCIAL_NUMBER,
             });
             result = { ok: handoffRes.ok, reason: handoffRes.reason };
+          } else if (fname === "send_marketing_material") {
+            const matRes = await executeSendMarketingMaterial({
+              admin,
+              evoUrl: EVO_URL,
+              evoKey: EVO_KEY,
+              evoInstance: EVO_INSTANCE,
+              phone,
+              toolArgs: fargs,
+            });
+            result = { ok: matRes.ok, reason: matRes.reason, material: matRes.material };
           } else {
             result = await callIxcTool(fname, fargs, phone, SUPABASE_URL, SERVICE_ROLE);
           }
