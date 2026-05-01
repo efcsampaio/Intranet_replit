@@ -4,7 +4,7 @@ import { format, startOfMonth, startOfWeek, startOfDay, subYears } from "date-fn
 import { ptBR } from "date-fns/locale";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend,
+  PieChart, Pie, Cell, Legend, LabelList,
 } from "recharts";
 import { TrendingUp, DollarSign, Receipt, ShoppingBag, Building2, Calendar as CalendarIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
