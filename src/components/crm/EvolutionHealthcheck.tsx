@@ -8,6 +8,8 @@ import { toast } from "@/hooks/use-toast";
 
 interface HealthResult {
   configured: { url: boolean; key: boolean; instance_secret: boolean };
+  url_host?: string | null;
+  key_length?: number;
   secret_value_length: number;
   secret_looks_like_token: boolean;
   instances: Array<{ name: string; status: string; number?: string | null; profile?: string | null }>;
