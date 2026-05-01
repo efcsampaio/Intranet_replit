@@ -399,19 +399,19 @@ export function AdminChurnCampaign() {
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6 space-y-4">
         <div className="flex items-center gap-2">
           <UserMinus className="w-5 h-5 text-destructive" />
-          <h3 className="text-lg font-semibold">Buscar cancelados no IXC</h3>
+          <h3 className="text-lg font-semibold text-slate-100">Buscar cancelados no IXC</h3>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
           <div className="flex flex-col gap-2">
-            <Label>Período de cancelamento</Label>
+            <Label className="text-slate-200">Período de cancelamento</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
                   className={cn(
-                    "justify-start text-left font-normal",
-                    !dateRange && "text-muted-foreground"
+                    "justify-start text-left font-normal bg-slate-900/80 border-white/10 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/30 hover:text-k2-cyan",
+                    !dateRange && "text-slate-400"
                   )}
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
@@ -429,7 +429,7 @@ export function AdminChurnCampaign() {
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
+              <PopoverContent className="w-auto p-0 bg-slate-900 border-white/10" align="start">
                 <Calendar
                   mode="range"
                   selected={dateRange}
@@ -445,21 +445,25 @@ export function AdminChurnCampaign() {
           </div>
           <div className="flex items-center gap-2 pb-2">
             <Switch checked={excludeInad} onCheckedChange={setExcludeInad} id="excl-inad" />
-            <Label htmlFor="excl-inad" className="cursor-pointer">
+            <Label htmlFor="excl-inad" className="cursor-pointer text-slate-200">
               Excluir cancelamentos por inadimplência
             </Label>
           </div>
-          <Button onClick={fetchChurn} disabled={loading}>
+          <Button
+            onClick={fetchChurn}
+            disabled={loading}
+            className="bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium shadow-[0_0_18px_rgba(0,217,163,0.25)]"
+          >
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
             Buscar
           </Button>
         </div>
 
         {excludeInad && (
-          <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/30 rounded-lg p-3">
-            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+          <div className="flex items-start gap-2 text-xs text-slate-300 bg-slate-900/80 border border-white/10 rounded-lg p-3">
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-k2-cyan" />
             <span>
-              Filtro ativo: <strong>status I/N</strong> + <strong>acesso desativado D</strong> + cancelados no período selecionado.
+              Filtro ativo: <strong className="text-slate-100">status I/N</strong> + <strong className="text-slate-100">acesso desativado D</strong> + cancelados no período selecionado.
               Inadimplência (motivo "I" ou texto contendo "inadimpl/atras/débito") será removida automaticamente.
             </span>
           </div>
