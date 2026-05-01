@@ -12,6 +12,7 @@ import { useActiveAnnouncement } from "@/hooks/useAnnouncement";
 import { useAnnouncementTitle } from "@/hooks/useAnnouncementTitle";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { useComercialDashboard } from "@/hooks/useComercialDashboard";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import NoticiasMercado from "@/components/NoticiasMercado";
 import { useUpsertSalesGoal } from "@/hooks/useSalesGoals";
@@ -82,6 +83,7 @@ const Dashboard = () => {
   const cancelamentosCount = cancelamentosAtual?.count ?? 0;
 
   const upsertGoal = useUpsertSalesGoal();
+  const queryClient = useQueryClient();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputValue, setGoalInputValue] = useState("");
 
@@ -155,6 +157,13 @@ const Dashboard = () => {
         seller_id: null,
         goal_value: value,
       });
+      await queryClient.invalidateQueries({
+        predicate: (q) => {
+          const k = q.queryKey?.[0];
+          return k === "sales_goals" || k === "comercial-dashboard-fast" || k === "comercial-dashboard-instaladas-aguardando";
+        },
+      });
+      await queryClient.refetchQueries({ queryKey: ["sales_goals", d.getFullYear(), d.getMonth() + 1] });
       toast.success("Meta atualizada com sucesso!");
       setGoalModalOpen(false);
     } catch {
