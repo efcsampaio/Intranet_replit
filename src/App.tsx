@@ -17,6 +17,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const GerenciamentoUsuarios = lazy(() => import("./pages/GerenciamentoUsuarios"));
 const Gamificacao = lazy(() => import("./pages/Gamificacao"));
 const AdminGamificacao = lazy(() => import("./pages/AdminGamificacao"));
+const CRM = lazy(() => import("./pages/CRM"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
