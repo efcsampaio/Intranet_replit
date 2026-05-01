@@ -87,9 +87,7 @@ const Dashboard = () => {
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputValue, setGoalInputValue] = useState("");
 
-  const refDate = new Date(endDate);
-  const refYear = refDate.getFullYear();
-  const refMonth = refDate.getMonth() + 1;
+  const [refYear, refMonth] = endDate.split("-").map(Number);
   const { data: liquidezGoalRow } = useLiquidezGoal(refYear, refMonth);
   const { data: projecaoFinanceiraRow } = useProjecaoFaturamento(refYear, refMonth);
   const { data: gastosMes } = useGastosMes({ startDate, endDate: format(today, "yyyy-MM-dd") });
@@ -150,9 +148,7 @@ const Dashboard = () => {
       return;
     }
     try {
-      const d = new Date(endDate);
-      const year = d.getFullYear();
-      const month = d.getMonth() + 1;
+      const [year, month] = endDate.split("-").map(Number);
       const savedGoal = await upsertGoal.mutateAsync({
         year,
         month,
