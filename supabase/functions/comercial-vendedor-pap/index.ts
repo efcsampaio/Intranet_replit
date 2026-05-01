@@ -248,6 +248,7 @@ async function buscarVendas(
       const idCliente = String((r as any).id_cliente ?? "").trim();
       const nomeCliente =
         primeiroTexto(r, ["razao", "razao_social", "cliente", "nome", "fantasia"]) ||
+        (idCliente ? clienteNomeMap.get(idCliente) ?? "" : "") ||
         (idCliente ? `Cliente #${idCliente}` : "Cliente não informado");
 
       const idCondContrato = String(
