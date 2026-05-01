@@ -944,6 +944,9 @@ export type Database = {
           rag_top_k: number
           system_prompt: string
           temperature: number
+          tts_ambient_enabled: boolean
+          tts_ambient_url: string | null
+          tts_ambient_volume: number
           tts_enabled: boolean
           tts_max_chars: number
           tts_model_id: string
@@ -972,6 +975,9 @@ export type Database = {
           rag_top_k?: number
           system_prompt: string
           temperature?: number
+          tts_ambient_enabled?: boolean
+          tts_ambient_url?: string | null
+          tts_ambient_volume?: number
           tts_enabled?: boolean
           tts_max_chars?: number
           tts_model_id?: string
@@ -1000,6 +1006,9 @@ export type Database = {
           rag_top_k?: number
           system_prompt?: string
           temperature?: number
+          tts_ambient_enabled?: boolean
+          tts_ambient_url?: string | null
+          tts_ambient_volume?: number
           tts_enabled?: boolean
           tts_max_chars?: number
           tts_model_id?: string

@@ -53,6 +53,9 @@ interface AIConfig {
   tts_speed: number;
   tts_max_chars: number;
   tts_trigger: "cliente_pediu" | "cliente_mandou_audio" | "ambos" | "nunca";
+  tts_ambient_enabled: boolean;
+  tts_ambient_volume: number;
+  tts_ambient_url: string | null;
 }
 
 interface Conversation {
@@ -193,6 +196,9 @@ export function AdminBotIA() {
         tts_speed: config.tts_speed,
         tts_max_chars: config.tts_max_chars,
         tts_trigger: config.tts_trigger,
+        tts_ambient_enabled: config.tts_ambient_enabled,
+        tts_ambient_volume: config.tts_ambient_volume,
+        tts_ambient_url: config.tts_ambient_url,
       })
       .eq("id", config.id);
     setSaving(false);
@@ -866,6 +872,61 @@ export function AdminBotIA() {
                   <p className="text-[10px] text-muted-foreground mt-1">
                     Acima deste limite, a resposta vai como texto pra evitar áudios longos demais.
                   </p>
+                </div>
+
+                {/* Som ambiente de call center */}
+                <div className="border-t pt-4 mt-2 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-base">Som ambiente de call center</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Mistura um murmúrio de fundo no áudio para deixar mais natural (efeito sutil).
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.tts_ambient_enabled}
+                      onCheckedChange={(v) => setConfig({ ...config, tts_ambient_enabled: v })}
+                    />
+                  </div>
+
+                  <div>
+                    <Label>Volume do ambiente ({Math.round((config.tts_ambient_volume ?? 0.15) * 100)}%)</Label>
+                    <Input
+                      type="range" min="0" max="0.4" step="0.01"
+                      value={config.tts_ambient_volume ?? 0.15}
+                      onChange={(e) => setConfig({ ...config, tts_ambient_volume: Number(e.target.value) })}
+                      disabled={!config.tts_ambient_enabled}
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Recomendado entre 10% e 20%. Acima disso pode atrapalhar a fala.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        toast({ title: "Gerando áudio ambiente...", description: "Isso leva uns 15s." });
+                        const { data, error } = await supabase.functions.invoke("generate-call-center-ambient", {});
+                        if (error || !data?.url) {
+                          toast({ title: "Falhou", description: error?.message || "Tente novamente", variant: "destructive" });
+                          return;
+                        }
+                        setConfig({ ...config, tts_ambient_url: data.url });
+                        toast({ title: "Ambiente gerado! ✅", description: "Lembre de salvar as configurações." });
+                      }}
+                    >
+                      <RefreshCw className="w-3 h-3 mr-2" />
+                      {config.tts_ambient_url ? "Regenerar áudio ambiente" : "Gerar áudio ambiente"}
+                    </Button>
+                    {config.tts_ambient_url && (
+                      <span className="text-[10px] text-muted-foreground truncate">
+                        ✓ Áudio configurado
+                      </span>
+                    )}
+                  </div>
                 </div>
               </Card>
 

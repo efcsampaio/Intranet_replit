@@ -401,10 +401,98 @@ interface TtsConfig {
   style: number;
   use_speaker_boost: boolean;
   speed: number;
+  ambient_enabled?: boolean;
+  ambient_url?: string | null;
+  ambient_volume?: number;
+}
+
+const TTS_SAMPLE_RATE = 44100;
+
+function uint8ToBase64(buf: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < buf.length; i += chunk) {
+    binary += String.fromCharCode(...buf.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+// Mixa o ambiente (PCM 16-bit mono 44.1kHz) por baixo da voz (também PCM16 mono 44.1kHz),
+// fazendo loop e fade in/out de 200ms para não estourar.
+function mixAmbientIntoVoice(
+  voicePcm: Uint8Array,
+  ambientPcm: Uint8Array,
+  ambientGain: number,
+): Uint8Array {
+  const voiceView = new DataView(voicePcm.buffer, voicePcm.byteOffset, voicePcm.byteLength);
+  const ambView = new DataView(ambientPcm.buffer, ambientPcm.byteOffset, ambientPcm.byteLength);
+  const voiceSamples = Math.floor(voicePcm.length / 2);
+  const ambSamples = Math.floor(ambientPcm.length / 2);
+  if (ambSamples === 0) return voicePcm;
+
+  const out = new Uint8Array(voicePcm.length);
+  const outView = new DataView(out.buffer);
+
+  const fadeSamples = Math.min(Math.floor(0.2 * TTS_SAMPLE_RATE), Math.floor(voiceSamples / 4));
+
+  // offset aleatório no ambiente pra não começar sempre igual
+  const ambOffset = Math.floor(Math.random() * ambSamples);
+
+  for (let i = 0; i < voiceSamples; i++) {
+    const v = voiceView.getInt16(i * 2, true);
+    const a = ambView.getInt16(((i + ambOffset) % ambSamples) * 2, true);
+
+    let envelope = 1;
+    if (i < fadeSamples) envelope = i / fadeSamples;
+    else if (i > voiceSamples - fadeSamples) envelope = (voiceSamples - i) / fadeSamples;
+
+    const mixed = v + Math.round(a * ambientGain * envelope);
+    const clamped = Math.max(-32768, Math.min(32767, mixed));
+    outView.setInt16(i * 2, clamped, true);
+  }
+  return out;
+}
+
+async function fetchAmbientPcm(url: string): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) {
+      console.warn("[ambient] fetch fail:", r.status);
+      return null;
+    }
+    return new Uint8Array(await r.arrayBuffer());
+  } catch (e) {
+    console.warn("[ambient] fetch exception:", e);
+    return null;
+  }
+}
+
+async function pcmToMp3Base64(pcm: Uint8Array): Promise<string> {
+  // @ts-ignore - import dinâmico de lib JS
+  const lamejsMod: any = await import("https://esm.sh/@breezystack/lamejs@1.2.7");
+  const lamejs = lamejsMod.default ?? lamejsMod;
+  const encoder = new lamejs.Mp3Encoder(1, TTS_SAMPLE_RATE, 128);
+
+  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2));
+  const blockSize = 1152;
+  const mp3Chunks: Uint8Array[] = [];
+  for (let i = 0; i < samples.length; i += blockSize) {
+    const chunk = samples.subarray(i, i + blockSize);
+    const mp3buf = encoder.encodeBuffer(chunk);
+    if (mp3buf.length > 0) mp3Chunks.push(new Uint8Array(mp3buf));
+  }
+  const tail = encoder.flush();
+  if (tail.length > 0) mp3Chunks.push(new Uint8Array(tail));
+
+  const total = mp3Chunks.reduce((s, c) => s + c.length, 0);
+  const merged = new Uint8Array(total);
+  let off = 0;
+  for (const c of mp3Chunks) { merged.set(c, off); off += c.length; }
+  return uint8ToBase64(merged);
 }
 
 async function generateTtsBase64(
-  _apiKey: string, // legado (Lovable AI key) — não usado, mantido por compat
+  _apiKey: string, // legado
   text: string,
   ttsCfg: TtsConfig,
 ): Promise<{ base64: string; mimetype: string } | null> {
@@ -418,9 +506,14 @@ async function generateTtsBase64(
     console.error("tts: texto vazio após sanitização");
     return null;
   }
+
+  const wantsAmbient = !!ttsCfg.ambient_enabled && !!ttsCfg.ambient_url;
+  // Se quer ambiente, pede TTS em PCM pra mixar; senão, MP3 direto (caminho rápido).
+  const outputFormat = wantsAmbient ? "pcm_44100" : "mp3_44100_128";
+
   try {
     const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${ttsCfg.voice_id}?output_format=mp3_44100_128`,
+      `https://api.elevenlabs.io/v1/text-to-speech/${ttsCfg.voice_id}?output_format=${outputFormat}`,
       {
         method: "POST",
         headers: {
@@ -446,14 +539,24 @@ async function generateTtsBase64(
       console.error("tts fail:", res.status, (await res.text()).slice(0, 300));
       return null;
     }
-    const buf = new Uint8Array(await res.arrayBuffer());
-    let binary = "";
-    const chunk = 0x8000;
-    for (let i = 0; i < buf.length; i += chunk) {
-      binary += String.fromCharCode(...buf.subarray(i, i + chunk));
+    const audioBuf = new Uint8Array(await res.arrayBuffer());
+
+    if (!wantsAmbient) {
+      return { base64: uint8ToBase64(audioBuf), mimetype: "audio/mpeg" };
     }
-    const base64 = btoa(binary);
-    return { base64, mimetype: "audio/mpeg" };
+
+    // Mixa ambiente
+    console.log("[ambient] mixando — voz:", audioBuf.length, "bytes");
+    const ambient = await fetchAmbientPcm(ttsCfg.ambient_url!);
+    if (!ambient) {
+      console.warn("[ambient] indisponível, encodando voz pura");
+      const mp3Only = await pcmToMp3Base64(audioBuf);
+      return { base64: mp3Only, mimetype: "audio/mpeg" };
+    }
+    const gain = Math.max(0, Math.min(0.6, Number(ttsCfg.ambient_volume ?? 0.15)));
+    const mixed = mixAmbientIntoVoice(audioBuf, ambient, gain);
+    const mp3Base64 = await pcmToMp3Base64(mixed);
+    return { base64: mp3Base64, mimetype: "audio/mpeg" };
   } catch (e) {
     console.error("tts exception:", e);
     return null;
@@ -847,6 +950,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
         style: Number(ttsCfgRow.tts_style ?? 0.65),
         use_speaker_boost: ttsCfgRow.tts_use_speaker_boost !== false,
         speed: Number(ttsCfgRow.tts_speed ?? 1.06),
+        ambient_enabled: ttsCfgRow.tts_ambient_enabled === true,
+        ambient_url: ttsCfgRow.tts_ambient_url ?? null,
+        ambient_volume: Number(ttsCfgRow.tts_ambient_volume ?? 0.15),
       };
       const tts = await generateTtsBase64(LOVABLE_API_KEY, reply, ttsCfg);
       if (tts?.base64) {
