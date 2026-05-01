@@ -395,7 +395,7 @@ Deno.serve(async (req) => {
 
     const { data: history } = await admin
       .from("whatsapp_messages")
-      .select("role, content, created_at")
+      .select("role, content, created_at, metadata")
       .eq("conversation_id", conversation_id)
       .order("created_at", { ascending: false })
       .limit(cfg.max_messages_per_conversation);
