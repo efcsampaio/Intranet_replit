@@ -346,6 +346,128 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
           </>
         )}
       </div>
+
+      {showVendasModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setShowVendasModal(false)}
+        >
+          <div
+            className="w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col rounded-2xl bg-slate-900/95 border border-white/10 shadow-2xl animate-fade-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 p-5 border-b border-white/10">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-cyan-400">Detalhe das vendas</p>
+                <h3 className="text-lg font-semibold text-slate-100 mt-0.5">{sellerName}</h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  {format(new Date(startDate + "T12:00:00"), "dd/MM/yyyy", { locale: ptBR })} —{" "}
+                  {format(new Date(endDate + "T12:00:00"), "dd/MM/yyyy", { locale: ptBR })}
+                </p>
+              </div>
+              <ModalCloseButton onClick={() => setShowVendasModal(false)} />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-white/10 bg-slate-900/60">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 mr-1">Filtrar:</span>
+              {([
+                { k: "todos", l: `Todos (${dados?.vendas.length ?? 0})`, cls: "cyan" },
+                { k: "ativos", l: `Ativos (${dados?.ativas ?? 0})`, cls: "emerald" },
+                { k: "inativos", l: `Inativos (${dados?.canceladas ?? 0})`, cls: "red" },
+              ] as { k: typeof filtroStatus; l: string; cls: string }[]).map((b) => {
+                const active = filtroStatus === b.k;
+                const colorMap: Record<string, string> = {
+                  cyan: "bg-cyan-500/20 border-cyan-500/40 text-cyan-300",
+                  emerald: "bg-emerald-500/20 border-emerald-500/40 text-emerald-300",
+                  red: "bg-red-500/20 border-red-500/40 text-red-300",
+                };
+                return (
+                  <button
+                    key={b.k}
+                    onClick={() => setFiltroStatus(b.k)}
+                    className={`text-[11px] font-medium px-3 py-1.5 rounded-full border transition-colors ${
+                      active
+                        ? colorMap[b.cls]
+                        : "bg-slate-800/60 border-white/5 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {b.l}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="overflow-auto flex-1">
+              {(() => {
+                const lista = (dados?.vendas ?? []).filter((v) => {
+                  if (filtroStatus === "ativos") return v.status === "A";
+                  if (filtroStatus === "inativos") return v.status !== "A";
+                  return true;
+                });
+                if (!lista.length) {
+                  return (
+                    <p className="text-xs text-slate-500 text-center py-12">
+                      Nenhuma venda encontrada para este filtro.
+                    </p>
+                  );
+                }
+                return (
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-slate-900/95 backdrop-blur z-10">
+                      <tr className="text-left border-b border-white/10">
+                        <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Cliente</th>
+                        <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Status</th>
+                        <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Condomínio</th>
+                        <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Plano</th>
+                        <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400 text-right">Mensalidade</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lista.map((v) => {
+                        const ativo = v.status === "A";
+                        return (
+                          <tr key={v.id} className="border-b border-white/5 hover:bg-slate-800/40">
+                            <td className="px-4 py-2.5 text-slate-200 text-xs">{v.nome}</td>
+                            <td className="px-4 py-2.5">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  ativo
+                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                                    : "border-red-500/30 bg-red-500/10 text-red-400"
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${ativo ? "bg-emerald-400" : "bg-red-400"}`}
+                                />
+                                {ativo ? "Ativo" : "Inativo"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5 text-slate-300 text-xs">{v.condominio}</td>
+                            <td className="px-4 py-2.5 text-slate-300 text-xs">{v.plano}</td>
+                            <td className="px-4 py-2.5 text-emerald-300 text-xs font-semibold text-right tabular-nums">
+                              {fmtMoeda(v.mensalidade)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot className="sticky bottom-0 bg-slate-900/95 backdrop-blur">
+                      <tr className="border-t border-white/10">
+                        <td colSpan={4} className="px-4 py-2.5 text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+                          Total ({lista.length} venda{lista.length === 1 ? "" : "s"})
+                        </td>
+                        <td className="px-4 py-2.5 text-emerald-300 text-sm font-bold text-right tabular-nums">
+                          {fmtMoeda(lista.reduce((s, v) => s + (v.mensalidade ?? 0), 0))}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
