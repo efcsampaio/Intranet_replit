@@ -1535,6 +1535,12 @@ const DashboardComercial = () => {
         onClose={() => setIsAgendamentosAguardandoModalOpen(false)}
         atendimentos={data?.instaladasAguardandoLista ?? []}
       />
+      <VendedorPapModal
+        isOpen={Boolean(papModalSeller)}
+        onClose={() => setPapModalSeller(null)}
+        sellerId={papModalSeller?.id ?? ""}
+        sellerName={papModalSeller?.name ?? ""}
+      />
     </div>
   );
 };
