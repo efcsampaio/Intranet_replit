@@ -1389,7 +1389,7 @@ const DashboardComercial = () => {
                     </div>
                   ) : (data?.rankingVendedoresPap ?? []).length > 0 ? (
                     <ul className="space-y-1.5">
-                      {(data?.rankingVendedoresPap ?? []).slice(0, 10).map((item, index) => (
+                      {(data?.rankingVendedoresPap ?? []).map((item, index) => (
                         <li
                           key={item.sellerId}
                           onClick={() => setPapModalSeller({ id: String(item.sellerId), name: item.sellerName })}
