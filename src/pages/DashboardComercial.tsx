@@ -141,11 +141,18 @@ const DashboardComercial = () => {
     }
     try {
       const d = new Date(endDate);
-      await upsertGoal.mutateAsync({
-        year: d.getFullYear(),
-        month: d.getMonth() + 1,
+      const year = d.getFullYear();
+      const month = d.getMonth() + 1;
+      const savedGoal = await upsertGoal.mutateAsync({
+        year,
+        month,
         seller_id: null,
         goal_value: value,
+      });
+      queryClient.setQueryData(["sales_goals", year, month], (current: any[] | undefined) => {
+        const list = current ?? [];
+        const withoutGlobal = list.filter((goal) => goal.seller_id !== null);
+        return [{ ...savedGoal, goal_value: value, seller_id: null, year, month }, ...withoutGlobal];
       });
       // Garante refetch imediato dos cards que usam metaMes
       await queryClient.invalidateQueries({
@@ -154,7 +161,7 @@ const DashboardComercial = () => {
           return k === "sales_goals" || k === "comercial-dashboard-fast" || k === "comercial-dashboard-instaladas-aguardando";
         },
       });
-      await queryClient.refetchQueries({ queryKey: ["sales_goals", d.getFullYear(), d.getMonth() + 1] });
+      await queryClient.refetchQueries({ queryKey: ["sales_goals", year, month] });
       toast.success("Meta atualizada com sucesso!");
       setGoalModalOpen(false);
     } catch {
