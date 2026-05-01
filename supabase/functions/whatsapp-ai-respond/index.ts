@@ -660,7 +660,7 @@ Língua: sempre português do Brasil, informal e gentil.`;
       role: "assistant",
       content: reply,
       metadata: {
-        model: cfg.model,
+        model: activeModel,
         rag_hits: ragContext ? true : false,
         evolution_ok: sent.ok,
         tool_calls: toolCallsMade,
