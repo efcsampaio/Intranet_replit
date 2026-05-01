@@ -215,12 +215,13 @@ async function buscarVendas(
     return out;
   };
 
-  const [porAtivacao, porCadastro] = await Promise.all([
+  const [porAtivacao, porCadastro, porCancelamento] = await Promise.all([
     buscarPorCampo("data_ativacao"),
     buscarPorCampo("data_cadastro_sistema"),
+    buscarPorCampo("data_cancelamento"),
   ]);
 
-  // Deduplica priorizando contratos ativados (A) sobre pré-contratos (P)
+  // Deduplica priorizando contratos ativados (A) sobre pré-contratos (P) e cancelados (C/D/N)
   const dedupMap = new Map<string, Record<string, unknown>>();
   for (const r of porAtivacao) {
     const status = String((r as any).status ?? "").toUpperCase();
@@ -232,11 +233,17 @@ async function buscarVendas(
     const status = String((r as any).status ?? "").toUpperCase();
     const id = String((r as any).id ?? "").trim();
     if (!id || dedupMap.has(id)) continue;
-    // aceita pré-contratos (P) e ativos que não vieram pela primeira busca
     if (status === "P" || status === "A") dedupMap.set(id, r);
   }
+  // Inclui contratos cuja data_cancelamento caiu no período (capturando vendas
+  // canceladas cuja ativação ocorreu fora da janela selecionada)
+  for (const r of porCancelamento) {
+    const id = String((r as any).id ?? "").trim();
+    if (!id || dedupMap.has(id)) continue;
+    dedupMap.set(id, r);
+  }
   const contratos = Array.from(dedupMap.values());
-  console.log(`[pap] vendedor=${sellerId} ${startDate}→${endDate}: ativacao=${porAtivacao.length} cadastro=${porCadastro.length} dedup=${contratos.length}`);
+  console.log(`[pap] vendedor=${sellerId} ${startDate}→${endDate}: ativacao=${porAtivacao.length} cadastro=${porCadastro.length} cancelamento=${porCancelamento.length} dedup=${contratos.length}`);
 
   // 2) Carregar condomínios + planos em paralelo, e clientes apenas dos necessários
   const idsClientesContratos = contratos
