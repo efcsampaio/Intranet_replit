@@ -700,7 +700,7 @@ Você PODE responder em áudio. Quando o cliente pedir resposta em áudio (ex: "
 
     const systemPrompt = (isChurnConversation
       ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
-      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + audioCapabilityNote;
+      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote;
 
     // ============ LOOP DE TOOL CALLING ============
     const chatMessages: any[] = [
