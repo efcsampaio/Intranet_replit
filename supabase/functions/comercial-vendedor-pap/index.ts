@@ -329,7 +329,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const cacheKey = `${sellerId}|${startDate}|${endDate}|v2`;
+    const cacheKey = `${sellerId}|${startDate}|${endDate}|v3`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
