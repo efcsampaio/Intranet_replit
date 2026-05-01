@@ -53,6 +53,9 @@ interface AIConfig {
   tts_speed: number;
   tts_max_chars: number;
   tts_trigger: "cliente_pediu" | "cliente_mandou_audio" | "ambos" | "nunca";
+  tts_ambient_enabled: boolean;
+  tts_ambient_volume: number;
+  tts_ambient_url: string | null;
 }
 
 interface Conversation {
