@@ -1010,8 +1010,20 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   };
   const rankingVendedoresPap = (() => {
     const contagem = new Map<string, number>();
+    // Inicializa com TODA a equipe PAP encontrada nos cadastros (vendedores IXC + funcionários),
+    // garantindo que vendedores sem vendas no período apareçam com 0.
+    const idsPap = new Set<string>();
+    for (const [id] of vendedorIxcMap.entries()) {
+      if (!id || id === "0" || id === "1") continue;
+      if (isPapName(getNomePap(id))) idsPap.add(id);
+    }
+    for (const [id] of vendedorMap.entries()) {
+      if (!id || id === "0" || id === "1") continue;
+      if (isPapName(getNomePap(id))) idsPap.add(id);
+    }
+    for (const id of idsPap) contagem.set(id, 0);
+
     for (const c of vendasRankingPeriodo) {
-      // Prioriza Vendedor ativação (campo PAP correto). Ignora vendedor padrão (id 1).
       const idRaw = c.id_vendedor_ativ;
       const id = idRaw ? String(idRaw) : "";
       if (!id || id === "0" || id === "1") continue;
@@ -1021,7 +1033,10 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     }
     return Array.from(contagem.entries())
       .map(([id, total]) => ({ sellerId: id, sellerName: getNomePap(id), totalSales: total }))
-      .sort((a, b) => b.totalSales - a.totalSales);
+      .sort((a, b) => {
+        if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
+        return a.sellerName.localeCompare(b.sellerName);
+      });
   })();
 
   const vendasPorVendedor = new Map<string, number>();

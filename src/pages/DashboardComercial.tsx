@@ -15,6 +15,7 @@ import AtendimentosInstalacaoModal from "@/components/ComercialDashboard/Atendim
 import InstalacoesPeriodoModal from "@/components/ComercialDashboard/InstalacoesPeriodoModal";
 import AgendamentosAguardandoModal from "@/components/ComercialDashboard/AgendamentosAguardandoModal";
 import VendasPeriodoModal from "@/components/ComercialDashboard/VendasPeriodoModal";
+import VendedorPapModal from "@/components/ComercialDashboard/VendedorPapModal";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
@@ -107,6 +108,7 @@ const DashboardComercial = () => {
   const [showInstAgCondominiosFull, setShowInstAgCondominiosFull] = useState(false);
   const [showInstalacoesPeriodoCharts, setShowInstalacoesPeriodoCharts] = useState(false);
   const [showVendasPeriodoCharts, setShowVendasPeriodoCharts] = useState(false);
+  const [papModalSeller, setPapModalSeller] = useState<{ id: string; name: string } | null>(null);
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -1387,10 +1389,12 @@ const DashboardComercial = () => {
                     </div>
                   ) : (data?.rankingVendedoresPap ?? []).length > 0 ? (
                     <ul className="space-y-1.5">
-                      {(data?.rankingVendedoresPap ?? []).slice(0, 10).map((item, index) => (
+                      {(data?.rankingVendedoresPap ?? []).map((item, index) => (
                         <li
                           key={item.sellerId}
-                          className="flex items-center justify-between rounded-xl px-3 py-2 bg-[#02091a] border border-white/5 hover:bg-slate-800/60 transition-colors"
+                          onClick={() => setPapModalSeller({ id: String(item.sellerId), name: item.sellerName })}
+                          className="flex items-center justify-between rounded-xl px-3 py-2 bg-[#02091a] border border-white/5 hover:bg-slate-800/60 hover:border-cyan-500/30 transition-colors cursor-pointer"
+                          title="Ver histórico individual"
                         >
                           <div className="flex items-center gap-3">
                             <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold ${
@@ -1406,7 +1410,7 @@ const DashboardComercial = () => {
                               <span className="text-[11px] text-slate-500">Vendedor PAP</span>
                             </div>
                           </div>
-                          <span className="text-xs font-semibold text-emerald-300">
+                          <span className={`text-xs font-semibold ${item.totalSales > 0 ? "text-emerald-300" : "text-slate-500"}`}>
                             {item.totalSales} venda{item.totalSales !== 1 ? "s" : ""}
                           </span>
                         </li>
@@ -1530,6 +1534,12 @@ const DashboardComercial = () => {
         isOpen={isAgendamentosAguardandoModalOpen}
         onClose={() => setIsAgendamentosAguardandoModalOpen(false)}
         atendimentos={data?.instaladasAguardandoLista ?? []}
+      />
+      <VendedorPapModal
+        isOpen={Boolean(papModalSeller)}
+        onClose={() => setPapModalSeller(null)}
+        sellerId={papModalSeller?.id ?? ""}
+        sellerName={papModalSeller?.name ?? ""}
       />
     </div>
   );
