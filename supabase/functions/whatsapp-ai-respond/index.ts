@@ -924,9 +924,12 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       ? `\n\n[CAPACIDADE TÉCNICA — IMPORTANTE]\nVocê PODE responder em áudio. Quando o cliente pedir resposta em áudio ou quando ele mesmo mandar um áudio, o sistema converte automaticamente sua resposta de texto em voz e envia como mensagem de áudio no WhatsApp. Você NÃO precisa fazer nada diferente — apenas escreva a resposta normalmente, mantendo-a natural pra ser ouvida (frases curtas, sem markdown, sem emojis, no máximo ~${(cfg as any).tts_max_chars ?? 500} caracteres pra áudio). NUNCA diga que "não consegue gravar áudio", que é "um sistema de texto" ou que "não tem essa funcionalidade" — isso é FALSO e quebra a experiência do cliente.`
       : "";
 
+    // Material de marketing — instrução fixa
+    const marketingNote = `\n\n[MATERIAIS DE MARKETING]\nQuando o cliente pedir os planos, valores, preços, "uma tabela", "um folder" ou perguntar quanto custa cada plano, CHAME a tool **send_marketing_material** com kind="planos_default" — o sistema envia automaticamente o folder oficial atualizado da K2. Em paralelo, escreva uma frase CURTA acompanhando (ex.: "Olha aqui nossos planos atualizados 👇 qualquer dúvida me chama"). NUNCA recite a tabela inteira por texto — sempre prefira mandar o folder oficial.`;
+
     const systemPrompt = (isChurnConversation
       ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
-      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote;
+      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote;
 
     // ============ LOOP DE TOOL CALLING ============
     const chatMessages: any[] = [
