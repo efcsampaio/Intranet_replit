@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { MessageSquare, Reply, ChevronDown, ChevronUp, User, Mail, Phone } from "lucide-react";
+import { motion } from "framer-motion";
+import { MessageSquare, Reply, ChevronDown, ChevronUp, User, Mail, Phone, Inbox } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { EmptyState } from "@/components/crm/EmptyState";
 
 interface Message {
   id: string;
@@ -209,7 +210,10 @@ export function AdminMessages({ messages, leads, loading }: AdminMessagesProps) 
     return (
       <div className="space-y-3">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-24 bg-muted/30 rounded-2xl animate-pulse" />
+          <div
+            key={i}
+            className="h-24 bg-slate-900/40 rounded-2xl border border-white/5 skeleton-shimmer"
+          />
         ))}
       </div>
     );
@@ -217,9 +221,11 @@ export function AdminMessages({ messages, leads, loading }: AdminMessagesProps) 
 
   if (messages.length === 0) {
     return (
-      <div className="bg-card border border-border rounded-2xl p-12 text-center text-muted-foreground">
-        Nenhuma mensagem recebida ainda.
-      </div>
+      <EmptyState
+        icon={Inbox}
+        title="Nenhuma mensagem recebida"
+        description="Quando um lead enviar uma mensagem pelo formulário de contato, ela vai aparecer aqui agrupada por e-mail."
+      />
     );
   }
 
