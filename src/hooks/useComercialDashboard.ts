@@ -927,6 +927,11 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
     // backoffice são consolidados em "Sem responsável definido".
     const rankingBackofficeVendasPeriodo = (() => {
       const mapa = new Map<string, number>();
+      // Inicializa toda a equipe backoffice com 0 para garantir que apareçam
+      // mesmo sem vendas no período selecionado.
+      const equipePadronizada = ["Adila", "Jeniffer", "Analia", "Laressa"];
+      for (const nome of equipePadronizada) mapa.set(nome, 0);
+
       for (const a of vendasBackofficeRankingPeriodo) {
         const idRaw = getAtendimentoBackofficeId(a);
         const nome = getNomeBackofficeAtendimento(a);
@@ -948,15 +953,29 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
                 : id,
           totalSales: count,
         }))
-        .sort((a, b) => b.totalSales - a.totalSales);
+        .filter((r) => !(r.sellerId === "__sem__" && r.totalSales === 0))
+        .sort((a, b) => {
+          if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
+          return a.sellerName.localeCompare(b.sellerName);
+        });
     })();
 
     // PAP: vendedor de rua = campo "Vendedor ativação" (id_vendedor_ativ).
     // Ignora vendedor padrão (id 1) e nomes fora da equipe PAP.
-    // Nem toda venda é feita por PAP (balcão etc.), então a soma pode ser
-    // menor que o total de vendas — isso é esperado.
+    // Inicializa toda equipe PAP com 0 para que apareçam mesmo sem vendas.
     const rankingVendedoresPap = (() => {
       const contagem = new Map<string, number>();
+      const idsPap = new Set<string>();
+      for (const [id] of vendedorIxcMap.entries()) {
+        if (!id || id === "0" || id === "1") continue;
+        if (isPapName(getNomePap(id))) idsPap.add(id);
+      }
+      for (const [id] of vendedorMap.entries()) {
+        if (!id || id === "0" || id === "1") continue;
+        if (isPapName(getNomePap(id))) idsPap.add(id);
+      }
+      for (const id of idsPap) contagem.set(id, 0);
+
       for (const c of vendasRankingPeriodo) {
         const idRaw = c.id_vendedor_ativ;
         const id = idRaw ? String(idRaw) : "";
@@ -972,7 +991,10 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           sellerName: getNomePap(id),
           totalSales: total,
         }))
-        .sort((a, b) => b.totalSales - a.totalSales);
+        .sort((a, b) => {
+          if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
+          return a.sellerName.localeCompare(b.sellerName);
+        });
     })();
 
     // Visibility rules
