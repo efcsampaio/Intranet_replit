@@ -1,0 +1,681 @@
+// Gera resposta usando Lovable AI Gateway (Gemini 2.5 Flash) + RAG + Tools (IXC) e envia via Evolution API.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { buildChurnContext } from "./persona.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+interface Payload {
+  conversation_id: string;
+  phone: string;
+}
+
+// ============ TOOLS (IXC) ============
+const IXC_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "ixc_find_client",
+      description:
+        "Busca um cliente no ERP IXC pelo WhatsApp do usuário (já tentado automaticamente) ou pelo CPF. Retorna dados básicos e o client_id necessário para outras consultas. Use quando o usuário se identificar como cliente, pedir 2ª via, falar de cancelamento, suporte, plano atual, fatura, ou quando quiser confirmar se é cliente.",
+      parameters: {
+        type: "object",
+        properties: {
+          cpf: {
+            type: "string",
+            description: "CPF do cliente (apenas números ou formatado). Use quando o usuário informar.",
+          },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "ixc_get_contracts",
+      description:
+        "Retorna contratos do cliente (status, plano, data ativação/cancelamento, motivo do cancelamento). Use após ixc_find_client para responder sobre situação atual, plano, motivo de cancelamento.",
+      parameters: {
+        type: "object",
+        properties: {
+          client_id: { type: "string", description: "ID do cliente retornado por ixc_find_client" },
+        },
+        required: ["client_id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "ixc_get_tickets",
+      description:
+        "Retorna últimos chamados/OS do cliente (assunto, status, datas). Use para entender histórico de problemas, reclamações recorrentes ou status de chamado em aberto.",
+      parameters: {
+        type: "object",
+        properties: {
+          client_id: { type: "string", description: "ID do cliente retornado por ixc_find_client" },
+          limit: { type: "number", description: "Quantos chamados retornar (padrão 5, máx 20)" },
+        },
+        required: ["client_id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "ixc_list_coverage",
+      description:
+        "Lista as cidades/regiões onde a K2 Network tem cobertura (atende com internet). Use quando o usuário perguntar 'vocês atendem em X?', 'tem cobertura na minha cidade?', 'qual região vocês atuam?'.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "handoff_commercial",
+      description:
+        "WIN-BACK ONLY: Use quando o ex-cliente AUTORIZAR contato comercial (ex.: 'pode passar meu contato', 'quero falar com vendedor', 'manda alguém me chamar', 'pode fechar', 'topo voltar'). Gera o briefing e notifica o time comercial via WhatsApp. NÃO use em conversas que não sejam de campanha de churn. NÃO chame mais de uma vez por conversa.",
+      parameters: {
+        type: "object",
+        properties: {
+          suggested_plan: {
+            type: "string",
+            description: "Plano da KB que foi apresentado ao cliente. Ex.: 'Fibra 600 Mega R$ 99,90'. Se não chegou a oferecer, use 'a definir'.",
+          },
+          offer_used: {
+            type: "string",
+            enum: ["instalacao_gratis", "desconto_50_3meses_instalacao_gratis", "nenhuma"],
+            description: "Qual condição comercial foi acionada na conversa.",
+          },
+          interest_level: {
+            type: "string",
+            enum: ["alto", "medio", "baixo"],
+            description: "Quão pronto pra fechar o cliente está.",
+          },
+          summary: {
+            type: "string",
+            description: "Briefing de 2-4 frases em português, neutro, sem emojis, sem saudação. Conta: motivo real do cancelamento apurado na conversa, principais dores, oferta apresentada, sinal de fechamento. Para o vendedor humano dar continuidade.",
+          },
+        },
+        required: ["suggested_plan", "offer_used", "interest_level", "summary"],
+      },
+    },
+  },
+];
+
+let coverageCache: { data: any; expires: number } | null = null;
+
+async function callIxcTool(
+  toolName: string,
+  args: Record<string, any>,
+  whatsapp: string,
+  supabaseUrl: string,
+  serviceRole: string,
+): Promise<any> {
+  const url = `${supabaseUrl}/functions/v1/ixc-query`;
+  let body: Record<string, any> = {};
+
+  switch (toolName) {
+    case "ixc_find_client":
+      body = args.cpf
+        ? { action: "find_client", cpf: args.cpf }
+        : { action: "find_client", whatsapp };
+      break;
+    case "ixc_get_contracts":
+      body = { action: "get_contracts", client_id: args.client_id };
+      break;
+    case "ixc_get_tickets":
+      body = { action: "get_tickets", client_id: args.client_id, limit: args.limit ?? 5 };
+      break;
+    case "ixc_list_coverage":
+      if (coverageCache && coverageCache.expires > Date.now()) {
+        return coverageCache.data;
+      }
+      body = { action: "list_coverage" };
+      break;
+    default:
+      return { ok: false, error: `tool desconhecida: ${toolName}` };
+  }
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${serviceRole}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json();
+
+  if (toolName === "ixc_list_coverage" && json?.ok) {
+    coverageCache = { data: json, expires: Date.now() + 300_000 }; // 5min
+  }
+  return json;
+}
+
+// ============ HANDOFF COMERCIAL ============
+const OFFER_LABELS: Record<string, string> = {
+  instalacao_gratis: "Instalação grátis",
+  desconto_50_3meses_instalacao_gratis: "50% off nas 3 primeiras + Instalação grátis",
+  nenhuma: "Sem oferta promocional aplicada",
+};
+
+const COMMERCIAL_HANDOFF_KEYWORDS = [
+  "pode passar meu contato",
+  "passa meu contato",
+  "pode mandar meu contato",
+  "manda meu contato",
+  "quero falar com vendedor",
+  "quero falar com o vendedor",
+  "quero falar com o comercial",
+  "falar com comercial",
+  "manda alguém me chamar",
+  "manda alguem me chamar",
+  "pode me ligar",
+  "quero voltar pra k2",
+  "quero voltar para k2",
+  "quero voltar pra vocês",
+  "pode fechar",
+  "topo fechar",
+  "topo voltar",
+  "manda a proposta",
+  "pode mandar a proposta",
+];
+
+function detectsCommercialHandoff(text: string): boolean {
+  const t = text.toLowerCase();
+  return COMMERCIAL_HANDOFF_KEYWORDS.some((kw) => t.includes(kw));
+}
+
+async function executeHandoffCommercial(opts: {
+  admin: any;
+  evoUrl: string;
+  evoKey: string;
+  evoInstance: string;
+  campaign: any;
+  phone: string;
+  args: {
+    suggested_plan?: string;
+    offer_used?: string;
+    interest_level?: string;
+    summary?: string;
+  };
+  commercialNumber: string | null;
+}): Promise<{ ok: boolean; reason?: string }> {
+  const { admin, evoUrl, evoKey, evoInstance, campaign, phone, args, commercialNumber } = opts;
+
+  if (!campaign) return { ok: false, reason: "no_campaign" };
+  if (campaign.handoff_sent_at) {
+    console.log("handoff already sent for", campaign.id);
+    return { ok: true, reason: "already_sent" };
+  }
+
+  const offerLabel = OFFER_LABELS[args.offer_used ?? "nenhuma"] ?? args.offer_used ?? "—";
+  const tenureMonths = campaign.tenure_days ? Math.round(campaign.tenure_days / 30) : null;
+  const pp: any = campaign.detected_pain_points ?? null;
+  const ticketCount = Array.isArray(pp?.technical_tickets_12m) ? pp.technical_tickets_12m.length : 0;
+
+  const briefing =
+    `🎯 *LEAD WIN-BACK PRONTO PRA FECHAR*\n\n` +
+    `👤 *${campaign.client_name}*\n` +
+    `📱 wa.me/${phone}\n` +
+    `📍 ${campaign.city ?? "—"}\n\n` +
+    `*Plano antigo:* ${campaign.old_plan_name ?? "—"}` +
+    `${campaign.old_plan_value ? ` (R$ ${Number(campaign.old_plan_value).toFixed(2)}/mês)` : ""}\n` +
+    `*Tempo de casa:* ${tenureMonths ? `${tenureMonths} meses` : "—"}\n` +
+    `*Cancelou em:* ${campaign.cancellation_date}\n` +
+    `*Perfil:* ${campaign.detected_sentiment ?? "não classificado"}\n` +
+    `*Chamados técnicos (12m):* ${ticketCount}\n\n` +
+    `*Plano sugerido pela Elis:* ${args.suggested_plan ?? "a definir"}\n` +
+    `*Condição oferecida:* ${offerLabel}\n` +
+    `*Interesse:* ${args.interest_level ?? "—"}\n\n` +
+    `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
+    `_Continue o atendimento direto com o cliente._`;
+
+  let evoOk = false;
+  if (commercialNumber) {
+    try {
+      const instance = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
+      const sent = await sendWhatsApp(evoUrl, evoKey, instance, commercialNumber, briefing);
+      evoOk = sent.ok;
+      if (!sent.ok) console.error("commercial handoff send failed", sent.status, sent.response);
+    } catch (e) {
+      console.error("commercial handoff exception", e);
+    }
+  } else {
+    console.warn("COMMERCIAL_HANDOFF_NUMBER not set — briefing salvo no DB mas não enviado");
+  }
+
+  await admin
+    .from("churn_campaigns")
+    .update({
+      status: "ready_for_sales",
+      handoff_briefing: briefing,
+      handoff_sent_at: new Date().toISOString(),
+      suggested_plan: args.suggested_plan ?? null,
+      offer_used: args.offer_used ?? null,
+      responded_at: campaign.responded_at ?? new Date().toISOString(),
+    })
+    .eq("id", campaign.id);
+
+  return { ok: true, reason: evoOk ? "sent" : "saved_only" };
+}
+
+// Busca KB por keyword
+async function searchKnowledge(
+  admin: any,
+  query: string,
+  topK: number,
+): Promise<Array<{ title: string | null; category: string | null; content: string }>> {
+  const words = query
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 3)
+    .slice(0, 6);
+  if (!words.length) return [];
+  const orFilter = words.map((w) => `content.ilike.%${w}%,title.ilike.%${w}%`).join(",");
+  const { data, error } = await admin
+    .from("whatsapp_knowledge_base")
+    .select("title, category, content")
+    .eq("active", true)
+    .or(orFilter)
+    .limit(topK);
+  if (error) {
+    console.error("searchKnowledge error:", error);
+    return [];
+  }
+  return data ?? [];
+}
+
+function evoBaseUrl(evoUrl: string): string {
+  const base = /^https?:\/\//i.test(evoUrl) ? evoUrl : `https://${evoUrl}`;
+  return base.replace(/\/$/, "");
+}
+
+async function resolveInstanceName(
+  evoUrl: string,
+  evoKey: string,
+  candidate: string,
+): Promise<string | null> {
+  const base = evoBaseUrl(evoUrl);
+  try {
+    const r = await fetch(`${base}/instance/connectionState/${candidate}`, {
+      headers: { apikey: evoKey },
+    });
+    if (r.ok) return candidate;
+  } catch (e) {
+    console.warn("connectionState exception:", e);
+  }
+  try {
+    const r = await fetch(`${base}/instance/fetchInstances`, {
+      headers: { apikey: evoKey },
+    });
+    if (!r.ok) return null;
+    const list = await r.json();
+    const arr = Array.isArray(list) ? list : list?.instances ?? [];
+    const open = arr.find(
+      (i: any) =>
+        (i.connectionStatus ?? i.instance?.state ?? i.state) === "open",
+    );
+    const pick = open ?? arr[0];
+    return pick?.name ?? pick?.instance?.instanceName ?? pick?.instanceName ?? null;
+  } catch (e) {
+    console.error("fetchInstances exception:", e);
+    return null;
+  }
+}
+
+async function sendWhatsApp(
+  evoUrl: string,
+  evoKey: string,
+  evoInstance: string,
+  phone: string,
+  text: string,
+): Promise<{ ok: boolean; status: number; response: any }> {
+  const url = `${evoBaseUrl(evoUrl)}/message/sendText/${evoInstance}`;
+  const body = JSON.stringify({ number: phone, text });
+  console.log("evolution sendText →", url, "phone:", phone, "len:", text.length);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: evoKey },
+      body,
+    });
+    const raw = await res.text();
+    let json: any = {};
+    try { json = JSON.parse(raw); } catch { json = { raw }; }
+    return { ok: res.ok, status: res.status, response: json };
+  } catch (e) {
+    console.error("evolution sendText EXCEPTION", e);
+    return { ok: false, status: 0, response: { error: String(e) } };
+  }
+}
+
+function matchesHandoffKeyword(message: string, keyword: string): boolean {
+  const text = message.toLowerCase();
+  const kw = keyword.trim().toLowerCase();
+  if (!kw) return false;
+  if (kw.includes(" ")) return text.includes(kw);
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(text);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    const EVO_URL = Deno.env.get("EVOLUTION_API_URL");
+    const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
+    const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE");
+    const COMMERCIAL_NUMBER = Deno.env.get("COMMERCIAL_HANDOFF_NUMBER") ?? null;
+
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not set");
+    if (!EVO_URL || !EVO_KEY || !EVO_INSTANCE) throw new Error("Evolution API not configured");
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const { conversation_id, phone } = (await req.json()) as Payload;
+
+    const { data: cfg } = await admin
+      .from("whatsapp_ai_config")
+      .select("*")
+      .limit(1)
+      .maybeSingle();
+    if (!cfg || !cfg.enabled) {
+      return new Response(JSON.stringify({ skipped: "ai_disabled" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: history } = await admin
+      .from("whatsapp_messages")
+      .select("role, content, created_at")
+      .eq("conversation_id", conversation_id)
+      .order("created_at", { ascending: false })
+      .limit(cfg.max_messages_per_conversation);
+
+    const messages = (history ?? []).reverse();
+    if (!messages.length) {
+      return new Response(JSON.stringify({ error: "no messages" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
+    if (!lastUserMsg) {
+      return new Response(JSON.stringify({ skipped: "no user message" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Handoff
+    const handoffHit = (cfg.handoff_keywords as string[] | null)?.some((kw) =>
+      matchesHandoffKeyword(lastUserMsg.content, kw),
+    );
+    if (handoffHit) {
+      await admin
+        .from("whatsapp_conversations")
+        .update({ human_handoff: true, status: "handoff" })
+        .eq("id", conversation_id);
+      const handoffMsg =
+        "Claro! 🙋 Vou te transferir para um atendente humano. Em instantes alguém vai te responder por aqui.";
+      const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
+      const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, handoffMsg);
+      await admin.from("whatsapp_messages").insert({
+        conversation_id,
+        role: "assistant",
+        content: handoffMsg,
+        metadata: { handoff: true, evolution_ok: sent.ok },
+      });
+      return new Response(JSON.stringify({ handoff: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // RAG keyword
+    let ragContext = "";
+    const matches = await searchKnowledge(admin, lastUserMsg.content, cfg.rag_top_k);
+    if (matches.length) {
+      ragContext =
+        "\n\n## Base de conhecimento (use APENAS se relevante):\n" +
+        matches
+          .map((m, i) => `[${i + 1}] ${m.title ?? m.category ?? "info"}: ${m.content}`)
+          .join("\n\n");
+    }
+
+    // Lead context
+    const { data: conv } = await admin
+      .from("whatsapp_conversations")
+      .select("lead_id, human_handoff, status")
+      .eq("id", conversation_id)
+      .maybeSingle();
+
+    if (conv?.human_handoff === true) {
+      const { data: latestAssistant } = await admin
+        .from("whatsapp_messages")
+        .select("metadata")
+        .eq("conversation_id", conversation_id)
+        .eq("role", "assistant")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const meta = latestAssistant?.metadata as { handoff?: boolean; evolution_ok?: boolean } | null;
+      if (meta?.handoff === true && meta?.evolution_ok !== true) {
+        console.warn("clearing stale handoff before AI response", conversation_id);
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: false, status: "open" })
+          .eq("id", conversation_id);
+      }
+    }
+
+    let leadContext = "";
+    if (conv?.lead_id) {
+      const { data: lead } = await admin
+        .from("leads")
+        .select("name, provider, plan, price, download, upload, ping, city, region")
+        .eq("id", conv.lead_id)
+        .maybeSingle();
+      if (lead) {
+        leadContext = `\n\n## Contexto do lead (já testou a internet conosco):
+- Nome: ${lead.name ?? "—"}
+- Provedor atual: ${lead.provider ?? "—"} (plano: ${lead.plan ?? "—"}, R$ ${lead.price ?? "—"}/mês)
+- Resultado do teste: ${lead.download ?? "—"} Mbps download, ${lead.upload ?? "—"} Mbps upload, ${lead.ping ?? "—"}ms ping
+- Localização: ${lead.city ?? "—"}/${lead.region ?? "—"}`;
+      }
+    }
+
+    // ============ CHURN CAMPAIGN CONTEXT ============
+    // Pode haver múltiplas linhas em churn_campaigns para a mesma conversation_id
+    // (um cliente com vários contratos). maybeSingle() retorna null quando há >1 linha,
+    // o que fazia a persona Elis nunca ser ativada. Pegamos a mais recente.
+    let churnContext = "";
+    const { data: churnRows } = await admin
+      .from("churn_campaigns")
+      .select("*")
+      .eq("conversation_id", conversation_id)
+      .order("cancellation_date", { ascending: false })
+      .limit(1);
+    const churn = churnRows?.[0] ?? null;
+
+    churnContext = buildChurnContext(churn as any);
+    console.log(`[persona] conversation_id=${conversation_id} churn=${churn ? `FOUND id=${(churn as any).id} client=${(churn as any).client_name}` : "NULL"} → persona=${churn ? "ELIS" : "CECILIA"}`);
+
+    const ixcInstructions = `\n\n## Ferramentas IXC (ERP K2 Network)
+Você tem acesso ao ERP da K2 Network via tools. Use-as quando o usuário:
+- Falar como cliente atual (suporte, fatura, plano, cancelamento, problema)
+- Perguntar se atendemos uma cidade/região (use **ixc_list_coverage**)
+- Mencionar cancelamento ou histórico de chamados/OS (use **ixc_get_tickets**)
+
+⚠️ PLANOS E PREÇOS: NUNCA use ferramenta para buscar valores de planos. Os preços, velocidades e condições comerciais oficiais estão SEMPRE na Base de Conhecimento (seção acima). Se a KB não tiver a informação, diga que vai confirmar com o time comercial — NUNCA invente preços.
+
+Fluxo recomendado:
+1. Ao primeiro indício de "sou cliente" ou pedido de suporte, chame **ixc_find_client** SEM CPF — o sistema busca automaticamente pelo WhatsApp dele (${phone}).
+2. Se não encontrar, peça o CPF de forma educada: "Pra eu te localizar no sistema, me passa seu CPF? 🙏"
+3. Quando o usuário responder com CPF, chame **ixc_find_client** com o CPF.
+4. Com o client_id em mãos, use **ixc_get_contracts** ou **ixc_get_tickets** conforme a dúvida.
+5. NÃO invente dados — se o IXC não retornar, diga que vai transferir para um humano.
+
+IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dados de outro cliente. Resuma com empatia.`;
+
+    // Fallback: se a mensagem do usuário contém frases típicas de autorização e a campanha
+    // de win-back ainda não fez handoff, instruímos a IA explicitamente a chamar a tool agora.
+    let handoffNudge = "";
+    if (
+      churn &&
+      !(churn as any).handoff_sent_at &&
+      detectsCommercialHandoff(lastUserMsg.content)
+    ) {
+      handoffNudge =
+        `\n\n## ⚠️ AÇÃO OBRIGATÓRIA AGORA\nO cliente acabou de autorizar contato comercial nesta última mensagem. ` +
+        `Você DEVE chamar a tool **handoff_commercial** AGORA, antes de responder qualquer outra coisa, ` +
+        `passando suggested_plan, offer_used, interest_level e summary com base no que apurou na conversa. ` +
+        `Depois responda ao cliente confirmando o repasse de forma curta e gentil.`;
+    }
+
+    // 🎭 SEPARAÇÃO DE PERSONAS:
+    // - Se a conversa pertence a uma campanha de churn → persona é ELIS (K2 Network), SEM o prompt da Cecília/VerificaNet
+    // - Caso contrário → persona é CECÍLIA (VerificaNet), prompt normal
+    // Nunca misturar as duas no mesmo systemPrompt — isso fazia o modelo confundir as identidades.
+    const isChurnConversation = !!churn;
+
+    const elisBasePrompt = `Você é a **Elis**, analista de relacionamento da **K2 Network** (provedor de internet).
+Você NÃO é a Cecília. Você NÃO trabalha no VerificaNet. NUNCA mencione "VerificaNet", "plataforma de testes", "consultora neutra" ou termos relacionados.
+Você está conduzindo uma **pesquisa win-back** com ex-clientes da K2 que cancelaram nos últimos meses.
+Tom: humano, empático, curto (1-3 frases por mensagem), no máximo 1 emoji.
+Língua: sempre português do Brasil, informal e gentil.`;
+
+    const systemPrompt = isChurnConversation
+      ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
+      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`;
+
+    // ============ LOOP DE TOOL CALLING ============
+    const chatMessages: any[] = [
+      { role: "system", content: systemPrompt },
+      ...messages.map((m: any) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content,
+      })),
+    ];
+
+    let reply = "";
+    const toolCallsMade: any[] = [];
+    const MAX_ITERATIONS = 4;
+
+    for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
+      const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          temperature: Number(cfg.temperature),
+          messages: chatMessages,
+          tools: IXC_TOOLS,
+        }),
+      });
+
+      if (!aiRes.ok) {
+        const errText = await aiRes.text();
+        console.error("AI gateway error:", aiRes.status, errText);
+        if (aiRes.status === 429) throw new Error("Rate limit exceeded — tente novamente em instantes");
+        if (aiRes.status === 402) throw new Error("Créditos esgotados — adicione em Settings > Workspace > Usage");
+        throw new Error(`AI error ${aiRes.status}: ${errText.slice(0, 200)}`);
+      }
+
+      const aiJson = await aiRes.json();
+      const choice = aiJson.choices?.[0]?.message;
+      if (!choice) throw new Error("AI sem resposta");
+
+      // Se houver tool_calls, executa e volta pro loop
+      if (choice.tool_calls && choice.tool_calls.length > 0) {
+        chatMessages.push(choice); // assistant message com tool_calls
+
+        for (const tc of choice.tool_calls) {
+          const fname = tc.function?.name;
+          let fargs: any = {};
+          try { fargs = JSON.parse(tc.function?.arguments ?? "{}"); } catch {}
+          console.log(`[tool] ${fname}`, fargs);
+
+          let result: any;
+          if (fname === "handoff_commercial") {
+            const handoffRes = await executeHandoffCommercial({
+              admin,
+              evoUrl: EVO_URL,
+              evoKey: EVO_KEY,
+              evoInstance: EVO_INSTANCE,
+              campaign: churn,
+              phone,
+              args: fargs,
+              commercialNumber: COMMERCIAL_NUMBER,
+            });
+            result = { ok: handoffRes.ok, reason: handoffRes.reason };
+          } else {
+            result = await callIxcTool(fname, fargs, phone, SUPABASE_URL, SERVICE_ROLE);
+          }
+          toolCallsMade.push({ name: fname, args: fargs, ok: result?.ok });
+
+          chatMessages.push({
+            role: "tool",
+            tool_call_id: tc.id,
+            content: JSON.stringify(result).slice(0, 4000),
+          });
+        }
+        continue; // próxima iteração
+      }
+
+      // Resposta final
+      reply = (choice.content ?? "").trim() ||
+        "Desculpe, não consegui gerar uma resposta agora. Pode reformular? 🙏";
+      break;
+    }
+
+    if (!reply) {
+      reply = "Desculpe, estou com dificuldade técnica agora. Vou pedir pra um atendente continuar com você. 🙏";
+    }
+
+    const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
+    const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+
+    await admin.from("whatsapp_messages").insert({
+      conversation_id,
+      role: "assistant",
+      content: reply,
+      metadata: {
+        model: cfg.model,
+        rag_hits: ragContext ? true : false,
+        evolution_ok: sent.ok,
+        tool_calls: toolCallsMade,
+      },
+    });
+
+    await admin
+      .from("whatsapp_conversations")
+      .update({ last_message_at: new Date().toISOString() })
+      .eq("id", conversation_id);
+
+    return new Response(
+      JSON.stringify({ ok: true, reply, sent: sent.ok, tools: toolCallsMade }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("whatsapp-ai-respond error:", msg);
+    return new Response(JSON.stringify({ error: msg }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
