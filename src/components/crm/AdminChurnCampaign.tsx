@@ -1,1561 +1,831 @@
-import { useEffect, useMemo, useState, Fragment } from \"react\";
-
-import { supabase } from \"@/integrations/supabase/client\";
-
-import { Button } from \"@/components/ui/button\";
-
-import { Label } from \"@/components/ui/label\";
-
-import { Card } from \"@/components/ui/card\";
-
-import { Badge } from \"@/components/ui/badge\";
-
-import { Checkbox } from \"@/components/ui/checkbox\";
-
-import { Switch } from \"@/components/ui/switch\";
-
-import { Textarea } from \"@/components/ui/textarea\";
-
-import { Calendar } from \"@/components/ui/calendar\";
-
+import { useEffect, useMemo, useState, Fragment } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from
-\"@/components/ui/popover\";
-
+"@/components/ui/popover";
 import {
-
 Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-
-} from \"@/components/ui/table\";
-
-import { toast } from \"@/hooks/use-toast\";
-
+} from "@/components/ui/table";
+import { toast } from "@/hooks/use-toast";
 import { Loader2, RefreshCw, Send, UserMinus, AlertCircle,
 MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket,
 ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy } from
-\"lucide-react\";
-
-import { format } from \"date-fns\";
-
-import { ptBR } from \"date-fns/locale\";
-
-import { cn } from \"@/lib/utils\";
-
-import type { DateRange } from \"react-day-picker\";
-
+"lucide-react";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { cn } from "@/lib/utils";
+import type { DateRange } from "react-day-picker";
 interface ChurnItem {
-
 contract_id: string;
-
 client_id: string;
-
 client_name: string;
-
 phone: string;
-
 city: string;
-
-old_plan: string \| null;
-
-old_value: number \| null;
-
-activation_date: string \| null;
-
+old_plan: string | null;
+old_value: number | null;
+activation_date: string | null;
 cancellation_date: string;
-
-tenure_days: number \| null;
-
-cancellation_reason: string \| null;
-
-cancellation_category: string \| null;
-
-profile_name?: string \| null;
-
-profile_color?: string \| null;
-
+tenure_days: number | null;
+cancellation_reason: string | null;
+cancellation_category: string | null;
+profile_name?: string | null;
+profile_color?: string | null;
 }
-
 interface CampaignRow {
-
 id: string;
-
 client_name: string;
-
 phone: string;
-
-city: string \| null;
-
-old_plan_name: string \| null;
-
-old_plan_value: number \| null;
-
+city: string | null;
+old_plan_name: string | null;
+old_plan_value: number | null;
 cancellation_date: string;
-
-tenure_days: number \| null;
-
+tenure_days: number | null;
 status: string;
-
-conversation_id: string \| null;
-
-sent_at: string \| null;
-
-responded_at: string \| null;
-
-detected_sentiment: string \| null;
-
-handoff_briefing: string \| null;
-
-handoff_sent_at: string \| null;
-
-suggested_plan: string \| null;
-
-offer_used: string \| null;
-
+conversation_id: string | null;
+sent_at: string | null;
+responded_at: string | null;
+detected_sentiment: string | null;
+handoff_briefing: string | null;
+handoff_sent_at: string | null;
+suggested_plan: string | null;
+offer_used: string | null;
 }
-
 const DEFAULT_TEMPLATE =
-
-`Oi {nome}! 👋 Aqui é a Cecília, da K2 Network.\\n\\n` +
-
+`Oi {nome}! 👋 Aqui é a Cecília, da K2 Network.\n\n` +
 `Vi que você esteve com a gente até {mes_cancelamento} no plano
 {plano_antigo}. ` +
-
 `Estamos fazendo uma pesquisa rápida com quem deixou nossa base --- me
 ajuda com ` +
-
-`2 perguntinhas? Prometo ser breve 🙏\\n\\n` +
-
+`2 perguntinhas? Prometo ser breve 🙏\n\n` +
 `Como está sendo sua experiência com o provedor atual?`;
-
-const normalizeIxcMonthlyValue = (value: number \| null \| undefined):
-number \| null => {
-
-if (value === null \|\| value === undefined) return null;
-
+const normalizeIxcMonthlyValue = (value: number | null | undefined):
+number | null => {
+if (value === null || value === undefined) return null;
 const n = Number(value);
-
-if (!Number.isFinite(n) \|\| n <= 0) return null;
-
+if (!Number.isFinite(n) || n <= 0) return null;
 return Number((n >= 1000 ? n / 100 : n).toFixed(2));
-
 };
-
-const formatMonthlyValue = (value: number \| null \| undefined): string
+const formatMonthlyValue = (value: number | null | undefined): string
 => {
-
 const normalized = normalizeIxcMonthlyValue(value);
-
-return normalized ? normalized.toLocaleString(\"pt-BR\", {
-minimumFractionDigits: 2, maximumFractionDigits: 2 }) : \"\";
-
+return normalized ? normalized.toLocaleString("pt-BR", {
+minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
 };
-
 export function AdminChurnCampaign() {
-
 // Filtros de busca - range de datas
-
 const today = new Date();
-
 const ninetyDaysAgo = new Date(today.getTime() - 90 * 86400000);
-
-const [dateRange, setDateRange] = useState<DateRange \| undefined>({
+const [dateRange, setDateRange] = useState<DateRange | undefined>({
 from: ninetyDaysAgo, to: today });
-
 const [excludeInad, setExcludeInad] = useState(true);
-
 const [loading, setLoading] = useState(false);
-
 const [items, setItems] = useState<ChurnItem[]>([]);
-
 const [selected, setSelected] = useState<Set<string>>(new Set());
-
 // Ordenação da tabela de cancelados
-
-type SortKey = \"tenure\" \| \"cancel_date\" \| \"reason\" \|
-\"profile\";
-
-const [sortKey, setSortKey] = useState<SortKey>(\"cancel_date\");
-
-const [sortDir, setSortDir] = useState<\"asc\" \|
-\"desc\">(\"desc\");
-
+type SortKey = "tenure" | "cancel_date" | "reason" |
+"profile";
+const [sortKey, setSortKey] = useState<SortKey>("cancel_date");
+const [sortDir, setSortDir] = useState<"asc" |
+"desc">("desc");
 const toggleSort = (key: SortKey) => {
-
-if (sortKey === key) setSortDir((d) => (d === \"asc\" ? \"desc\" :
-\"asc\"));
-
-else { setSortKey(key); setSortDir(key === \"reason\" \|\| key ===
-\"profile\" ? \"asc\" : \"desc\"); }
-
+if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" :
+"asc"));
+else { setSortKey(key); setSortDir(key === "reason" || key ===
+"profile" ? "asc" : "desc"); }
 };
-
 const SortIcon = ({ k }: { k: SortKey }) =>
-
-sortKey !== k ? <ArrowUpDown className=\"w-3 h-3 inline ml-1
-opacity-50\" />
-
-: sortDir === \"asc\" ? <ArrowUp className=\"w-3 h-3 inline ml-1\" />
-
-: <ArrowDown className=\"w-3 h-3 inline ml-1\" />;
-
+sortKey !== k ? <ArrowUpDown className="w-3 h-3 inline ml-1
+opacity-50" />
+: sortDir === "asc" ? <ArrowUp className="w-3 h-3 inline ml-1" />
+: <ArrowDown className="w-3 h-3 inline ml-1" />;
 // Disparo
-
 const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
-
 const [sending, setSending] = useState(false);
-
 // Histórico
-
 const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
-
 // Expansão de detalhes do cancelado (motivo completo + tickets últimos
 12m)
-
-const [expandedId, setExpandedId] = useState<string \| null>(null);
-
+const [expandedId, setExpandedId] = useState<string | null>(null);
 const [ticketsCache, setTicketsCache] = useState<Record<string, {
 loading: boolean; tickets: any[]; error?: string }>>({});
-
 const toggleExpand = async (item: ChurnItem) => {
-
 const key = item.contract_id;
-
 if (expandedId === key) {
-
 setExpandedId(null);
-
 return;
-
 }
-
 setExpandedId(key);
-
 if (ticketsCache[item.client_id]) return; // já carregado
-
 setTicketsCache((prev) => ({ ...prev, [item.client_id]: { loading:
 true, tickets: [] } }));
-
-const { data, error } = await supabase.functions.invoke(\"ixc-query\", {
-
-body: { action: \"get_tickets\", client_id: item.client_id, limit: 50 },
-
+const { data, error } = await supabase.functions.invoke("ixc-query", {
+body: { action: "get_tickets", client_id: item.client_id, limit: 50 },
 });
-
-if (error \|\| !(data as any)?.ok) {
-
+if (error || !(data as any)?.ok) {
 setTicketsCache((prev) => ({
-
 ...prev,
-
 [item.client_id]: { loading: false, tickets: [], error:
-error?.message \|\| (data as any)?.error \|\| \"Falha\" },
-
+error?.message || (data as any)?.error || "Falha" },
 }));
-
 return;
-
 }
-
 const all = ((data as any).tickets ?? []) as any[];
-
 // Backend já filtra últimos 12 meses + apenas técnicos. Mantemos defesa
 em profundidade.
-
 const cutoff = Date.now() - 365 * 86400000;
-
 const last12m = all.filter((t) => {
-
 const raw = t.data_abertura ?? t.data;
-
 if (!raw) return true; // se sem data, mantém (já veio filtrado do
 backend)
-
 const ts = new Date(raw).getTime();
-
-return isNaN(ts) \|\| ts >= cutoff;
-
+return isNaN(ts) || ts >= cutoff;
 });
-
 setTicketsCache((prev) => ({ ...prev, [item.client_id]: { loading:
 false, tickets: last12m } }));
-
 };
-
 const loadCampaigns = async () => {
-
 const { data } = await supabase
-
-.from(\"churn_campaigns\")
-
-.select(\"id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used\")
-
-.order(\"created_at\", { ascending: false })
-
+.from("churn_campaigns")
+.select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used")
+.order("created_at", { ascending: false })
 .limit(200);
-
 if (data) setCampaigns(data as CampaignRow[]);
-
 };
-
 useEffect(() => { loadCampaigns(); }, []);
-
 const fetchChurn = async () => {
-
-if (!dateRange?.from \|\| !dateRange?.to) {
-
-toast({ title: \"Selecione o período\", description: \"Escolha data
-inicial e final no calendário\", variant: \"destructive\" });
-
+if (!dateRange?.from || !dateRange?.to) {
+toast({ title: "Selecione o período", description: "Escolha data
+inicial e final no calendário", variant: "destructive" });
 return;
-
 }
-
 setLoading(true);
-
 setItems([]);
-
 setSelected(new Set());
-
-const { data, error } = await supabase.functions.invoke(\"ixc-query\", {
-
+const { data, error } = await supabase.functions.invoke("ixc-query", {
 body: {
-
-action: \"list_churn\",
-
-date_from: format(dateRange.from, \"yyyy-MM-dd\"),
-
-date_to: format(dateRange.to, \"yyyy-MM-dd\"),
-
+action: "list_churn",
+date_from: format(dateRange.from, "yyyy-MM-dd"),
+date_to: format(dateRange.to, "yyyy-MM-dd"),
 exclude_inadimplencia: excludeInad,
-
 rp: 200,
-
 },
-
 });
-
 setLoading(false);
-
-if (error \|\| !(data as any)?.ok) {
-
+if (error || !(data as any)?.ok) {
 toast({
-
-title: \"Erro ao buscar cancelados\",
-
-description: error?.message \|\| (data as any)?.error \|\| \"Tente
-novamente\",
-
-variant: \"destructive\",
-
+title: "Erro ao buscar cancelados",
+description: error?.message || (data as any)?.error || "Tente
+novamente",
+variant: "destructive",
 });
-
 return;
-
 }
-
 const churn = ((data as any).churn ?? []) as ChurnItem[];
-
 setItems(churn);
-
 const withPhone = churn.filter((c) => c.phone &&
-c.phone.replace(/\\D/g, \"\").length >= 8).length;
-
+c.phone.replace(/\D/g, "").length >= 8).length;
 toast({
-
-title: `\${churn.length} cancelados encontrados`,
-
-description: `\${withPhone} com telefone válido\${excludeInad ? \" ·
-inadimplência excluída ✅\" : \"\"}`,
-
+title: `${churn.length} cancelados encontrados`,
+description: `${withPhone} com telefone válido${excludeInad ? " ·
+inadimplência excluída ✅" : ""}`,
 });
-
 };
-
 const launchCampaign = async () => {
-
 if (selected.size === 0) {
-
-toast({ title: \"Selecione ao menos 1 cliente\", variant:
-\"destructive\" });
-
+toast({ title: "Selecione ao menos 1 cliente", variant:
+"destructive" });
 return;
-
 }
-
 const payloadItems = items
-
 .filter((i) => selected.has(i.contract_id))
-
 .map((i) => ({ ...i, old_value: normalizeIxcMonthlyValue(i.old_value)
 }));
-
 setSending(true);
-
 const { data, error } = await
-supabase.functions.invoke(\"churn-campaign-launch\", {
-
+supabase.functions.invoke("churn-campaign-launch", {
 body: { items: payloadItems, message_template: template },
-
 });
-
 setSending(false);
-
-if (error \|\| !(data as any)?.ok) {
-
+if (error || !(data as any)?.ok) {
 toast({
-
-title: \"Falha no disparo\",
-
-description: error?.message \|\| (data as any)?.error,
-
-variant: \"destructive\",
-
+title: "Falha no disparo",
+description: error?.message || (data as any)?.error,
+variant: "destructive",
 });
-
 return;
-
 }
-
 const r = data as any;
-
 toast({
-
 title: `Campanha disparada 🚀`,
-
-description: `\${r.success} enviadas, \${r.failed} falharam`,
-
+description: `${r.success} enviadas, ${r.failed} falharam`,
 });
-
 setSelected(new Set());
-
 loadCampaigns();
-
 };
-
 const toggle = (id: string) => {
-
 const next = new Set(selected);
-
 next.has(id) ? next.delete(id) : next.add(id);
-
 setSelected(next);
-
 };
-
 const eligible = useMemo(
-
-() => items.filter((i) => i.phone && i.phone.replace(/\\D/g,
-\"\").length >= 8),
-
+() => items.filter((i) => i.phone && i.phone.replace(/\D/g,
+"").length >= 8),
 [items],
-
 );
-
 const sortedItems = useMemo(() => {
-
 const arr = [...items];
-
-const dir = sortDir === \"asc\" ? 1 : -1;
-
+const dir = sortDir === "asc" ? 1 : -1;
 arr.sort((a, b) => {
-
-if (sortKey === \"tenure\") return ((a.tenure_days ?? -1) -
+if (sortKey === "tenure") return ((a.tenure_days ?? -1) -
 (b.tenure_days ?? -1)) * dir;
-
-if (sortKey === \"cancel_date\") {
-
+if (sortKey === "cancel_date") {
 return (new Date(a.cancellation_date).getTime() - new
 Date(b.cancellation_date).getTime()) * dir;
-
 }
-
-if (sortKey === \"profile\") {
-
+if (sortKey === "profile") {
 // Sem perfil sempre vai pro fim, independente da direção
-
-const an = a.profile_name ?? \"\";
-
-const bn = b.profile_name ?? \"\";
-
+const an = a.profile_name ?? "";
+const bn = b.profile_name ?? "";
 if (!an && !bn) return 0;
-
 if (!an) return 1;
-
 if (!bn) return -1;
-
-return an.localeCompare(bn, \"pt-BR\") * dir;
-
+return an.localeCompare(bn, "pt-BR") * dir;
 }
-
 // reason
-
 return (a.cancellation_reason ??
-\"\").localeCompare(b.cancellation_reason ?? \"\", \"pt-BR\") * dir;
-
+"").localeCompare(b.cancellation_reason ?? "", "pt-BR") * dir;
 });
-
 return arr;
-
 }, [items, sortKey, sortDir]);
-
 const toggleAll = () => {
-
 if (selected.size === eligible.length) setSelected(new Set());
-
 else setSelected(new Set(eligible.map((i) => i.contract_id)));
-
 };
-
 const stats = useMemo(() => ({
-
 total: campaigns.length,
-
-sent: campaigns.filter((c) => c.status === \"sent\").length,
-
-responded: campaigns.filter((c) => c.status === \"responded\").length,
-
+sent: campaigns.filter((c) => c.status === "sent").length,
+responded: campaigns.filter((c) => c.status === "responded").length,
 ready: campaigns.filter((c) => c.status ===
-\"ready_for_sales\").length,
-
-converted: campaigns.filter((c) => c.status === \"converted\").length,
-
+"ready_for_sales").length,
+converted: campaigns.filter((c) => c.status === "converted").length,
 }), [campaigns]);
-
 const readyForSales = useMemo(
-
-() => campaigns.filter((c) => c.status === \"ready_for_sales\"),
-
+() => campaigns.filter((c) => c.status === "ready_for_sales"),
 [campaigns],
-
 );
-
-const offerLabel = (key: string \| null) => {
-
+const offerLabel = (key: string | null) => {
 switch (key) {
-
-case \"instalacao_gratis\": return \"Instalação grátis\";
-
-case \"desconto_50_3meses_instalacao_gratis\": return \"50% off 3
-meses + instalação grátis\";
-
-case \"nenhuma\": return \"Sem oferta\";
-
-default: return key ?? \"---\";
-
+case "instalacao_gratis": return "Instalação grátis";
+case "desconto_50_3meses_instalacao_gratis": return "50% off 3
+meses + instalação grátis";
+case "nenhuma": return "Sem oferta";
+default: return key ?? "---";
 }
-
 };
-
 const copyBriefing = async (text: string) => {
-
 try {
-
 await navigator.clipboard.writeText(text);
-
-toast({ title: \"Briefing copiado ✅\" });
-
+toast({ title: "Briefing copiado ✅" });
 } catch {
-
-toast({ title: \"Não consegui copiar\", variant: \"destructive\" });
-
+toast({ title: "Não consegui copiar", variant: "destructive" });
 }
-
 };
-
 const markAsConverted = async (id: string) => {
-
 const { error } = await supabase
-
-.from(\"churn_campaigns\")
-
-.update({ status: \"converted\", converted_at: new Date().toISOString()
+.from("churn_campaigns")
+.update({ status: "converted", converted_at: new Date().toISOString()
 })
-
-.eq(\"id\", id);
-
+.eq("id", id);
 if (error) {
-
-toast({ title: \"Erro ao marcar conversão\", description: error.message,
-variant: \"destructive\" });
-
+toast({ title: "Erro ao marcar conversão", description: error.message,
+variant: "destructive" });
 return;
-
 }
-
-toast({ title: \"Marcado como convertido 🎉\" });
-
+toast({ title: "Marcado como convertido 🎉" });
 loadCampaigns();
-
 };
-
 return (
-
-<div className=\"space-y-6\">
-
+<div className="space-y-6">
 {/* KPIs */}
-
-<div className=\"grid grid-cols-2 md:grid-cols-5 gap-4\">
-
-<Card className=\"p-4\">
-
-<div className=\"text-xs text-muted-foreground\">Campanhas
+<div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+<Card className="p-4">
+<div className="text-xs text-muted-foreground">Campanhas
 totais</div>
-
-<div className=\"text-2xl font-bold\">{stats.total}</div>
-
+<div className="text-2xl font-bold">{stats.total}</div>
 </Card>
-
-<Card className=\"p-4\">
-
-<div className=\"text-xs text-muted-foreground\">Enviadas</div>
-
-<div className=\"text-2xl font-bold
-text-blue-500\">{stats.sent}</div>
-
+<Card className="p-4">
+<div className="text-xs text-muted-foreground">Enviadas</div>
+<div className="text-2xl font-bold
+text-blue-500">{stats.sent}</div>
 </Card>
-
-<Card className=\"p-4\">
-
-<div className=\"text-xs text-muted-foreground\">Responderam</div>
-
-<div className=\"text-2xl font-bold
-text-amber-500\">{stats.responded}</div>
-
+<Card className="p-4">
+<div className="text-xs text-muted-foreground">Responderam</div>
+<div className="text-2xl font-bold
+text-amber-500">{stats.responded}</div>
 </Card>
-
-<Card className=\"p-4 border-emerald-500/40 bg-emerald-500/5\">
-
-<div className=\"text-xs text-emerald-400 flex items-center gap-1\">
-
-<Briefcase className=\"w-3 h-3\" /> Pro comercial
-
+<Card className="p-4 border-emerald-500/40 bg-emerald-500/5">
+<div className="text-xs text-emerald-400 flex items-center gap-1">
+<Briefcase className="w-3 h-3" /> Pro comercial
 </div>
-
-<div className=\"text-2xl font-bold
-text-emerald-400\">{stats.ready}</div>
-
+<div className="text-2xl font-bold
+text-emerald-400">{stats.ready}</div>
 </Card>
-
-<Card className=\"p-4\">
-
-<div className=\"text-xs text-muted-foreground\">Conversões</div>
-
-<div className=\"text-2xl font-bold
-text-accent\">{stats.converted}</div>
-
+<Card className="p-4">
+<div className="text-xs text-muted-foreground">Conversões</div>
+<div className="text-2xl font-bold
+text-accent">{stats.converted}</div>
 </Card>
-
 </div>
-
 {/* Prontos para o comercial */}
-
 {readyForSales.length > 0 && (
-
-<Card className=\"p-6 border-emerald-500/40 bg-emerald-500/5\">
-
-<div className=\"flex items-center gap-2 mb-4\">
-
-<Briefcase className=\"w-5 h-5 text-emerald-400\" />
-
-<h3 className=\"text-lg font-semibold\">Prontos para o comercial
+<Card className="p-6 border-emerald-500/40 bg-emerald-500/5">
+<div className="flex items-center gap-2 mb-4">
+<Briefcase className="w-5 h-5 text-emerald-400" />
+<h3 className="text-lg font-semibold">Prontos para o comercial
 ({readyForSales.length})</h3>
-
-<Badge variant=\"outline\" className=\"ml-2 text-[10px]
-border-emerald-500/40 text-emerald-400\">
-
+<Badge variant="outline" className="ml-2 text-[10px]
+border-emerald-500/40 text-emerald-400">
 briefing enviado por WhatsApp
-
 </Badge>
-
 </div>
-
-<div className=\"space-y-3\">
-
+<div className="space-y-3">
 {readyForSales.map((c) => (
-
-<div key={c.id} className=\"border border-emerald-500/30 rounded-lg p-4
-bg-card\">
-
-<div className=\"flex items-start justify-between gap-3 flex-wrap
-mb-2\">
-
+<div key={c.id} className="border border-emerald-500/30 rounded-lg p-4
+bg-card">
+<div className="flex items-start justify-between gap-3 flex-wrap
+mb-2">
 <div>
-
-<div className=\"flex items-center gap-2 flex-wrap\">
-
-<span className=\"font-semibold\">{c.client_name}</span>
-
-<span className=\"font-mono text-xs
-text-muted-foreground\">{c.phone}</span>
-
+<div className="flex items-center gap-2 flex-wrap">
+<span className="font-semibold">{c.client_name}</span>
+<span className="font-mono text-xs
+text-muted-foreground">{c.phone}</span>
 {c.detected_sentiment && (
-
-<Badge variant=\"outline\"
-className=\"text-[10px]\">{c.detected_sentiment}</Badge>
-
+<Badge variant="outline"
+className="text-[10px]">{c.detected_sentiment}</Badge>
 )}
-
 </div>
-
-<div className=\"text-xs text-muted-foreground mt-1\">
-
-{c.city ? `\${c.city} · ` : \"\"}
-
-Plano antigo: {c.old_plan_name ?? \"---\"}
-
-{c.old_plan_value ? ` · R\$ \${Number(c.old_plan_value).toFixed(2)}` :
-\"\"}
-
-{c.tenure_days ? ` · \${Math.round(c.tenure_days / 30)} meses de casa`
-: \"\"}
-
+<div className="text-xs text-muted-foreground mt-1">
+{c.city ? `${c.city} · ` : ""}
+Plano antigo: {c.old_plan_name ?? "---"}
+{c.old_plan_value ? ` · R$ ${Number(c.old_plan_value).toFixed(2)}` :
+""}
+{c.tenure_days ? ` · ${Math.round(c.tenure_days / 30)} meses de casa`
+: ""}
 </div>
-
 </div>
-
 {c.handoff_sent_at && (
-
-<span className=\"text-[10px] text-muted-foreground
-whitespace-nowrap\">
-
-repassado {format(new Date(c.handoff_sent_at), \"dd/MM HH:mm\", {
+<span className="text-[10px] text-muted-foreground
+whitespace-nowrap">
+repassado {format(new Date(c.handoff_sent_at), "dd/MM HH:mm", {
 locale: ptBR })}
-
 </span>
-
 )}
-
 </div>
-
-<div className=\"grid grid-cols-1 md:grid-cols-2 gap-2 mb-3 text-xs\">
-
-<div className=\"bg-muted/30 rounded p-2\">
-
-<div className=\"text-muted-foreground\">Plano sugerido</div>
-
-<div className=\"font-medium\">{c.suggested_plan ?? \"a
-definir\"}</div>
-
+<div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-3 text-xs">
+<div className="bg-muted/30 rounded p-2">
+<div className="text-muted-foreground">Plano sugerido</div>
+<div className="font-medium">{c.suggested_plan ?? "a
+definir"}</div>
 </div>
-
-<div className=\"bg-muted/30 rounded p-2\">
-
-<div className=\"text-muted-foreground\">Condição oferecida</div>
-
-<div className=\"font-medium\">{offerLabel(c.offer_used)}</div>
-
+<div className="bg-muted/30 rounded p-2">
+<div className="text-muted-foreground">Condição oferecida</div>
+<div className="font-medium">{offerLabel(c.offer_used)}</div>
 </div>
-
 </div>
-
 {c.handoff_briefing && (
-
-<div className=\"relative\">
-
-<pre className=\"text-xs bg-muted/40 border border-border rounded p-3
-whitespace-pre-wrap font-sans max-h-60 overflow-y-auto\">
-
+<div className="relative">
+<pre className="text-xs bg-muted/40 border border-border rounded p-3
+whitespace-pre-wrap font-sans max-h-60 overflow-y-auto">
 {c.handoff_briefing}
-
 </pre>
-
 <Button
-
-size=\"sm\"
-
-variant=\"ghost\"
-
-className=\"absolute top-2 right-2 h-7 px-2\"
-
+size="sm"
+variant="ghost"
+className="absolute top-2 right-2 h-7 px-2"
 onClick={() => copyBriefing(c.handoff_briefing!)}
-
 >
-
-<Copy className=\"w-3 h-3 mr-1\" /> Copiar
-
+<Copy className="w-3 h-3 mr-1" /> Copiar
 </Button>
-
 </div>
-
 )}
-
-<div className=\"flex gap-2 mt-3 flex-wrap\">
-
+<div className="flex gap-2 mt-3 flex-wrap">
 <Button
-
-size=\"sm\"
-
-variant=\"outline\"
-
-onClick={() => window.open(`https://wa.me/\${c.phone.replace(/\\D/g,
-\"\")}`, \"_blank\")}
-
+size="sm"
+variant="outline"
+onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g,
+"")}`, "_blank")}
 >
-
-<MessageCircle className=\"w-3 h-3 mr-1\" /> Abrir WhatsApp do cliente
-
+<MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp do cliente
 </Button>
-
 <Button
-
-size=\"sm\"
-
+size="sm"
 onClick={() => markAsConverted(c.id)}
-
-className=\"bg-accent hover:bg-accent/90\"
-
+className="bg-accent hover:bg-accent/90"
 >
-
-<CheckCircle2 className=\"w-3 h-3 mr-1\" /> Marcar como convertido
-
+<CheckCircle2 className="w-3 h-3 mr-1" /> Marcar como convertido
 </Button>
-
 </div>
-
 </div>
-
 ))}
-
 </div>
-
 </Card>
-
 )}
-
 {/* Busca de cancelados */}
-
-<Card className=\"p-6 space-y-4\">
-
-<div className=\"flex items-center gap-2\">
-
-<UserMinus className=\"w-5 h-5 text-destructive\" />
-
-<h3 className=\"text-lg font-semibold\">Buscar cancelados no
+<Card className="p-6 space-y-4">
+<div className="flex items-center gap-2">
+<UserMinus className="w-5 h-5 text-destructive" />
+<h3 className="text-lg font-semibold">Buscar cancelados no
 IXC</h3>
-
 </div>
-
-<div className=\"grid grid-cols-1 md:grid-cols-3 gap-4 items-end\">
-
-<div className=\"flex flex-col gap-2\">
-
+<div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+<div className="flex flex-col gap-2">
 <Label>Período de cancelamento</Label>
-
 <Popover>
-
 <PopoverTrigger asChild>
-
 <Button
-
-variant=\"outline\"
-
+variant="outline"
 className={cn(
-
-\"justify-start text-left font-normal\",
-
-!dateRange && \"text-muted-foreground\"
-
+"justify-start text-left font-normal",
+!dateRange && "text-muted-foreground"
 )}
-
 >
-
-<CalendarIcon className=\"mr-2 h-4 w-4\" />
-
+<CalendarIcon className="mr-2 h-4 w-4" />
 {dateRange?.from ? (
-
 dateRange.to ? (
-
 <>
-
-{format(dateRange.from, \"dd/MM/yy\", { locale: ptBR })} ---{\" \"}
-
-{format(dateRange.to, \"dd/MM/yy\", { locale: ptBR })}
-
+{format(dateRange.from, "dd/MM/yy", { locale: ptBR })} ---{" "}
+{format(dateRange.to, "dd/MM/yy", { locale: ptBR })}
 </>
-
 ) : (
-
-format(dateRange.from, \"dd/MM/yy\", { locale: ptBR })
-
+format(dateRange.from, "dd/MM/yy", { locale: ptBR })
 )
-
 ) : (
-
 <span>Selecione o período</span>
-
 )}
-
 </Button>
-
 </PopoverTrigger>
-
-<PopoverContent className=\"w-auto p-0\" align=\"start\">
-
+<PopoverContent className="w-auto p-0" align="start">
 <Calendar
-
-mode=\"range\"
-
+mode="range"
 selected={dateRange}
-
 onSelect={setDateRange}
-
 numberOfMonths={2}
-
 locale={ptBR}
-
 disabled={(date) => date > new Date()}
-
 initialFocus
-
-className={cn(\"p-3 pointer-events-auto\")}
-
+className={cn("p-3 pointer-events-auto")}
 />
-
 </PopoverContent>
-
 </Popover>
-
 </div>
-
-<div className=\"flex items-center gap-2 pb-2\">
-
+<div className="flex items-center gap-2 pb-2">
 <Switch checked={excludeInad} onCheckedChange={setExcludeInad}
-id=\"excl-inad\" />
-
-<Label htmlFor=\"excl-inad\" className=\"cursor-pointer\">
-
+id="excl-inad" />
+<Label htmlFor="excl-inad" className="cursor-pointer">
 Excluir cancelamentos por inadimplência
-
 </Label>
-
 </div>
-
 <Button onClick={fetchChurn} disabled={loading}>
-
-{loading ? <Loader2 className=\"w-4 h-4 mr-2 animate-spin\" /> :
-<RefreshCw className=\"w-4 h-4 mr-2\" />}
-
+{loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> :
+<RefreshCw className="w-4 h-4 mr-2" />}
 Buscar
-
 </Button>
-
 </div>
-
 {excludeInad && (
-
-<div className=\"flex items-start gap-2 text-xs text-muted-foreground
-bg-muted/30 rounded-lg p-3\">
-
-<AlertCircle className=\"w-4 h-4 mt-0.5 flex-shrink-0\" />
-
+<div className="flex items-start gap-2 text-xs text-muted-foreground
+bg-muted/30 rounded-lg p-3">
+<AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
 <span>
-
 Filtro ativo: <strong>status I/N</strong> + <strong>acesso
 desativado D</strong> + cancelados no período selecionado.
-
-Inadimplência (motivo \"I\" ou texto contendo \"inadimpl/atras/débito\")
+Inadimplência (motivo "I" ou texto contendo "inadimpl/atras/débito")
 será removida automaticamente.
-
 </span>
-
 </div>
-
 )}
-
 </Card>
-
 {/* Lista de cancelados */}
-
 {items.length > 0 && (
-
-<Card className=\"p-6 space-y-4\">
-
-<div className=\"flex items-center justify-between\">
-
-<h3 className=\"text-lg font-semibold\">
-
+<Card className="p-6 space-y-4">
+<div className="flex items-center justify-between">
+<h3 className="text-lg font-semibold">
 {items.length} cancelados elegíveis · {selected.size} selecionados
-
 </h3>
-
-<Button variant=\"outline\" size=\"sm\" onClick={toggleAll}>
-
-{selected.size === items.length ? \"Desmarcar todos\" : \"Selecionar
-todos\"}
-
+<Button variant="outline" size="sm" onClick={toggleAll}>
+{selected.size === items.length ? "Desmarcar todos" : "Selecionar
+todos"}
 </Button>
-
 </div>
-
-<div className=\"border border-border rounded-lg overflow-hidden
-max-h-[480px] overflow-y-auto\">
-
+<div className="border border-border rounded-lg overflow-hidden
+max-h-[480px] overflow-y-auto">
 <Table>
-
-<TableHeader className=\"sticky top-0 bg-card z-10\">
-
+<TableHeader className="sticky top-0 bg-card z-10">
 <TableRow>
-
-<TableHead className=\"w-10\"></TableHead>
-
-<TableHead className=\"w-8\"></TableHead>
-
-<TableHead className=\"w-16 cursor-pointer select-none\" onClick={()
-=> toggleSort(\"profile\")}>
-
-Perfil <SortIcon k=\"profile\" />
-
+<TableHead className="w-10"></TableHead>
+<TableHead className="w-8"></TableHead>
+<TableHead className="w-16 cursor-pointer select-none" onClick={()
+=> toggleSort("profile")}>
+Perfil <SortIcon k="profile" />
 </TableHead>
-
 <TableHead>Nome</TableHead>
-
 <TableHead>Telefone</TableHead>
-
 <TableHead>Plano antigo / valor</TableHead>
-
-<TableHead className=\"cursor-pointer select-none\" onClick={() =>
-toggleSort(\"tenure\")}>
-
-Tempo de casa <SortIcon k=\"tenure\" />
-
+<TableHead className="cursor-pointer select-none" onClick={() =>
+toggleSort("tenure")}>
+Tempo de casa <SortIcon k="tenure" />
 </TableHead>
-
-<TableHead className=\"cursor-pointer select-none\" onClick={() =>
-toggleSort(\"cancel_date\")}>
-
-Cancelou em <SortIcon k=\"cancel_date\" />
-
+<TableHead className="cursor-pointer select-none" onClick={() =>
+toggleSort("cancel_date")}>
+Cancelou em <SortIcon k="cancel_date" />
 </TableHead>
-
-<TableHead className=\"cursor-pointer select-none\" onClick={() =>
-toggleSort(\"reason\")}>
-
-Motivo <SortIcon k=\"reason\" />
-
+<TableHead className="cursor-pointer select-none" onClick={() =>
+toggleSort("reason")}>
+Motivo <SortIcon k="reason" />
 </TableHead>
-
 </TableRow>
-
 </TableHeader>
-
 <TableBody>
-
 {sortedItems.map((item) => {
-
 const isSel = selected.has(item.contract_id);
-
 const months = item.tenure_days ? Math.round(item.tenure_days / 30) :
 null;
-
-const hasPhone = item.phone && item.phone.replace(/\\D/g, \"\").length
+const hasPhone = item.phone && item.phone.replace(/\D/g, "").length
 >= 8;
-
 const isExpanded = expandedId === item.contract_id;
-
 const ticketsState = ticketsCache[item.client_id];
-
 return (
-
 <Fragment key={item.contract_id}>
-
 <TableRow
-
 className={cn(
-
-isSel && \"bg-primary/5\",
-
-!hasPhone && \"opacity-60\",
-
-\"cursor-pointer\",
-
+isSel && "bg-primary/5",
+!hasPhone && "opacity-60",
+"cursor-pointer",
 )}
-
 onClick={() => toggleExpand(item)}
-
 >
-
 <TableCell onClick={(e) => e.stopPropagation()}>
-
 <Checkbox
-
 checked={isSel}
-
 onCheckedChange={() => hasPhone && toggle(item.contract_id)}
-
 disabled={!hasPhone}
-
 />
-
 </TableCell>
-
 <TableCell>
-
-{isExpanded ? <ChevronDown className=\"w-4 h-4\" /> : <ChevronRight
-className=\"w-4 h-4\" />}
-
+{isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight
+className="w-4 h-4" />}
 </TableCell>
-
 <TableCell>
-
 {item.profile_color ? (
-
 <span
-
-className=\"inline-block w-3.5 h-3.5 rounded-full border
-border-border/50\"
-
+className="inline-block w-3.5 h-3.5 rounded-full border
+border-border/50"
 style={{ backgroundColor: item.profile_color }}
-
-title={item.profile_name ? `Perfil: \${item.profile_name}` : \"Perfil
-do cliente\"}
-
+title={item.profile_name ? `Perfil: ${item.profile_name}` : "Perfil
+do cliente"}
 />
-
 ) : (
-
 <span
-
-className=\"inline-block w-3.5 h-3.5 rounded-full border border-dashed
-border-muted-foreground/40\"
-
-title=\"Sem perfil cadastrado\"
-
+className="inline-block w-3.5 h-3.5 rounded-full border border-dashed
+border-muted-foreground/40"
+title="Sem perfil cadastrado"
 />
-
 )}
-
 </TableCell>
-
-<TableCell className=\"font-medium\">{item.client_name}</TableCell>
-
-<TableCell className=\"font-mono text-xs\">
-
+<TableCell className="font-medium">{item.client_name}</TableCell>
+<TableCell className="font-mono text-xs">
 {hasPhone ? item.phone : (
-
-<Badge variant=\"outline\" className=\"text-[10px]\">sem
+<Badge variant="outline" className="text-[10px]">sem
 contato</Badge>
-
 )}
-
 </TableCell>
-
 <TableCell>
-
-<span>{item.old_plan ?? \"---\"}</span>
-
+<span>{item.old_plan ?? "---"}</span>
 {item.old_value ? (
-
-<span className=\"ml-2 text-xs text-muted-foreground\">· R\$
+<span className="ml-2 text-xs text-muted-foreground">· R$
 {formatMonthlyValue(item.old_value)}</span>
-
 ) : null}
-
 </TableCell>
-
-<TableCell>{months ? `\${months} meses` : \"---\"}</TableCell>
-
-<TableCell>{format(new Date(item.cancellation_date), \"dd/MM/yy\", {
+<TableCell>{months ? `${months} meses` : "---"}</TableCell>
+<TableCell>{format(new Date(item.cancellation_date), "dd/MM/yy", {
 locale: ptBR })}</TableCell>
-
-<TableCell className=\"max-w-[200px] truncate text-xs
-text-muted-foreground\" title={item.cancellation_reason ?? \"\"}>
-
-{item.cancellation_reason ?? \"---\"}
-
+<TableCell className="max-w-[200px] truncate text-xs
+text-muted-foreground" title={item.cancellation_reason ?? ""}>
+{item.cancellation_reason ?? "---"}
 </TableCell>
-
 </TableRow>
-
 {isExpanded && (
-
-<TableRow className=\"bg-muted/30 hover:bg-muted/30\">
-
-<TableCell colSpan={8} className=\"p-4\">
-
-<div className=\"space-y-4\">
-
+<TableRow className="bg-muted/30 hover:bg-muted/30">
+<TableCell colSpan={8} className="p-4">
+<div className="space-y-4">
 {/* Detalhes do cancelamento */}
-
 <div>
-
-<div className=\"flex items-center gap-2 mb-2\">
-
-<UserMinus className=\"w-4 h-4 text-destructive\" />
-
-<h4 className=\"font-semibold text-sm\">Detalhes do
+<div className="flex items-center gap-2 mb-2">
+<UserMinus className="w-4 h-4 text-destructive" />
+<h4 className="font-semibold text-sm">Detalhes do
 cancelamento</h4>
-
 </div>
-
-<div className=\"grid grid-cols-2 md:grid-cols-4 gap-3 text-xs\">
-
+<div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
 <div>
-
-<p className=\"text-muted-foreground\">Cliente IXC</p>
-
-<p className=\"font-mono\">#{item.client_id}</p>
-
+<p className="text-muted-foreground">Cliente IXC</p>
+<p className="font-mono">#{item.client_id}</p>
 </div>
-
 <div>
-
-<p className=\"text-muted-foreground\">Contrato</p>
-
-<p className=\"font-mono\">#{item.contract_id}</p>
-
+<p className="text-muted-foreground">Contrato</p>
+<p className="font-mono">#{item.contract_id}</p>
 </div>
-
 <div>
-
-<p className=\"text-muted-foreground\">Cidade</p>
-
-<p>{item.city \|\| \"---\"}</p>
-
+<p className="text-muted-foreground">Cidade</p>
+<p>{item.city || "---"}</p>
 </div>
-
 <div>
-
-<p className=\"text-muted-foreground\">Categoria</p>
-
+<p className="text-muted-foreground">Categoria</p>
 <p>
-
-<Badge variant={item.cancellation_category === \"I\" ? \"destructive\"
-: \"secondary\"} className=\"text-[10px]\">
-
-{item.cancellation_category === \"I\" ? \"Inadimplência\" :
-item.cancellation_category \|\| \"---\"}
-
+<Badge variant={item.cancellation_category === "I" ? "destructive"
+: "secondary"} className="text-[10px]">
+{item.cancellation_category === "I" ? "Inadimplência" :
+item.cancellation_category || "---"}
 </Badge>
-
 </p>
-
 </div>
-
 <div>
-
-<p className=\"text-muted-foreground\">Ativação</p>
-
+<p className="text-muted-foreground">Ativação</p>
 <p>{item.activation_date ? format(new Date(item.activation_date),
-\"dd/MM/yyyy\", { locale: ptBR }) : \"---\"}</p>
-
+"dd/MM/yyyy", { locale: ptBR }) : "---"}</p>
 </div>
-
 <div>
-
-<p className=\"text-muted-foreground\">Cancelamento</p>
-
-<p>{format(new Date(item.cancellation_date), \"dd/MM/yyyy\", { locale:
+<p className="text-muted-foreground">Cancelamento</p>
+<p>{format(new Date(item.cancellation_date), "dd/MM/yyyy", { locale:
 ptBR })}</p>
-
 </div>
-
-<div className=\"col-span-2 md:col-span-4\">
-
-<p className=\"text-muted-foreground\">Motivo completo</p>
-
-<p className=\"bg-card border border-border rounded p-2 mt-1
-whitespace-pre-wrap\">
-
-{item.cancellation_reason ?? \"Sem motivo registrado\"}
-
+<div className="col-span-2 md:col-span-4">
+<p className="text-muted-foreground">Motivo completo</p>
+<p className="bg-card border border-border rounded p-2 mt-1
+whitespace-pre-wrap">
+{item.cancellation_reason ?? "Sem motivo registrado"}
 </p>
-
 </div>
-
 </div>
-
 </div>
-
 {/* Tickets últimos 12 meses */}
-
 <div>
-
-<div className=\"flex items-center gap-2 mb-2\">
-
-<Ticket className=\"w-4 h-4 text-amber-500\" />
-
-<h4 className=\"font-semibold text-sm\">
-
+<div className="flex items-center gap-2 mb-2">
+<Ticket className="w-4 h-4 text-amber-500" />
+<h4 className="font-semibold text-sm">
 Chamados técnicos (últimos 12 meses)
-
 {ticketsState && !ticketsState.loading && (
-
-<span className=\"ml-2 text-xs text-muted-foreground font-normal\">
-
+<span className="ml-2 text-xs text-muted-foreground font-normal">
 ({ticketsState.tickets.length})
-
 </span>
-
 )}
-
 </h4>
-
 </div>
-
-{!ticketsState \|\| ticketsState.loading ? (
-
-<div className=\"flex items-center gap-2 text-xs
-text-muted-foreground\">
-
-<Loader2 className=\"w-3 h-3 animate-spin\" /> Carregando chamados
+{!ticketsState || ticketsState.loading ? (
+<div className="flex items-center gap-2 text-xs
+text-muted-foreground">
+<Loader2 className="w-3 h-3 animate-spin" /> Carregando chamados
 técnicos...
-
 </div>
-
 ) : ticketsState.error ? (
-
-<p className=\"text-xs text-destructive\">Erro:
+<p className="text-xs text-destructive">Erro:
 {ticketsState.error}</p>
-
 ) : ticketsState.tickets.length === 0 ? (
-
-<p className=\"text-xs text-muted-foreground\">Nenhum chamado técnico
+<p className="text-xs text-muted-foreground">Nenhum chamado técnico
 nos últimos 12 meses ✅</p>
-
 ) : (
-
-<div className=\"space-y-1.5 max-h-[260px] overflow-y-auto\">
-
+<div className="space-y-1.5 max-h-[260px] overflow-y-auto">
 {ticketsState.tickets.map((t: any) => (
-
-<div key={t.id} className=\"bg-card border border-border rounded p-2
-text-xs\">
-
-<div className=\"flex items-center justify-between gap-2 mb-1\">
-
-<span className=\"font-medium\">{t.titulo \|\| t.assunto \|\|
-`Chamado #\${t.id}`}</span>
-
-<div className=\"flex items-center gap-1.5 flex-shrink-0\">
-
-<Badge variant=\"outline\" className=\"text-[10px]\">{t.status \|\|
-\"---\"}</Badge>
-
+<div key={t.id} className="bg-card border border-border rounded p-2
+text-xs">
+<div className="flex items-center justify-between gap-2 mb-1">
+<span className="font-medium">{t.titulo || t.assunto ||
+`Chamado #${t.id}`}</span>
+<div className="flex items-center gap-1.5 flex-shrink-0">
+<Badge variant="outline" className="text-[10px]">{t.status ||
+"---"}</Badge>
 {t.data_abertura && (
-
-<span className=\"text-muted-foreground text-[10px]\">
-
-{format(new Date(t.data_abertura), \"dd/MM/yy\", { locale: ptBR })}
-
+<span className="text-muted-foreground text-[10px]">
+{format(new Date(t.data_abertura), "dd/MM/yy", { locale: ptBR })}
 </span>
-
 )}
-
 </div>
-
 </div>
-
-{(t.assunto \|\| t.setor) && (
-
-<div className=\"flex flex-wrap gap-1 mb-1\">
-
+{(t.assunto || t.setor) && (
+<div className="flex flex-wrap gap-1 mb-1">
 {t.assunto && (
-
-<Badge variant=\"secondary\"
-className=\"text-[10px]\">{t.assunto}</Badge>
-
+<Badge variant="secondary"
+className="text-[10px]">{t.assunto}</Badge>
 )}
-
 {t.setor && (
-
-<Badge variant=\"outline\"
-className=\"text-[10px]\">{t.setor}</Badge>
-
+<Badge variant="outline"
+className="text-[10px]">{t.setor}</Badge>
 )}
-
 </div>
-
 )}
-
 {t.mensagem && (
-
-<p className=\"text-muted-foreground line-clamp-3\">{t.mensagem}</p>
-
+<p className="text-muted-foreground line-clamp-3">{t.mensagem}</p>
 )}
-
 </div>
-
 ))}
-
 </div>
-
 )}
-
 </div>
-
 </div>
-
 </TableCell>
-
 </TableRow>
-
 )}
-
 </Fragment>
-
 );
-
 })}
-
 </TableBody>
-
 </Table>
-
 </div>
-
-<div className=\"space-y-2\">
-
-<Label>Mensagem inicial (variáveis: {\"{nome}\"},
-{\"{plano_antigo}\"}, {\"{mes_cancelamento}\"},
-{\"{cidade}\"})</Label>
-
+<div className="space-y-2">
+<Label>Mensagem inicial (variáveis: {"{nome}"},
+{"{plano_antigo}"}, {"{mes_cancelamento}"},
+{"{cidade}"})</Label>
 <Textarea
-
 rows={5}
-
 value={template}
-
 onChange={(e) => setTemplate(e.target.value)}
-
 />
-
 </div>
-
 <Button
-
-size=\"lg\"
-
+size="lg"
 onClick={launchCampaign}
-
-disabled={sending \|\| selected.size === 0}
-
-className=\"w-full\"
-
+disabled={sending || selected.size === 0}
+className="w-full"
 >
-
-{sending ? <Loader2 className=\"w-4 h-4 mr-2 animate-spin\" /> :
-<Send className=\"w-4 h-4 mr-2\" />}
-
+{sending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> :
+<Send className="w-4 h-4 mr-2" />}
 Iniciar pesquisa Cecília ({selected.size})
-
 </Button>
-
 </Card>
-
 )}
-
 {/* Histórico */}
-
-<Card className=\"p-6\">
-
-<div className=\"flex items-center justify-between mb-4\">
-
-<div className=\"flex items-center gap-2\">
-
-<MessageCircle className=\"w-5 h-5\" />
-
-<h3 className=\"text-lg font-semibold\">Campanhas em andamento</h3>
-
+<Card className="p-6">
+<div className="flex items-center justify-between mb-4">
+<div className="flex items-center gap-2">
+<MessageCircle className="w-5 h-5" />
+<h3 className="text-lg font-semibold">Campanhas em andamento</h3>
 </div>
-
-<Button variant=\"ghost\" size=\"sm\" onClick={loadCampaigns}>
-
-<RefreshCw className=\"w-4 h-4 mr-2\" />
-
+<Button variant="ghost" size="sm" onClick={loadCampaigns}>
+<RefreshCw className="w-4 h-4 mr-2" />
 Atualizar
-
 </Button>
-
 </div>
-
 {campaigns.length === 0 ? (
-
-<p className=\"text-sm text-muted-foreground\">Nenhuma campanha ainda.
+<p className="text-sm text-muted-foreground">Nenhuma campanha ainda.
 Busque cancelados acima e dispare a primeira pesquisa.</p>
-
 ) : (
-
-<div className=\"space-y-2 max-h-[480px] overflow-y-auto\">
-
+<div className="space-y-2 max-h-[480px] overflow-y-auto">
 {campaigns.map((c) => (
-
-<div key={c.id} className=\"flex items-center justify-between border
-border-border rounded-lg p-3 text-sm\">
-
-<div className=\"flex-1 min-w-0\">
-
-<div className=\"flex items-center gap-2 mb-1 flex-wrap\">
-
-<span className=\"font-medium\">{c.client_name}</span>
-
-<span className=\"font-mono text-xs
-text-muted-foreground\">{c.phone}</span>
-
+<div key={c.id} className="flex items-center justify-between border
+border-border rounded-lg p-3 text-sm">
+<div className="flex-1 min-w-0">
+<div className="flex items-center gap-2 mb-1 flex-wrap">
+<span className="font-medium">{c.client_name}</span>
+<span className="font-mono text-xs
+text-muted-foreground">{c.phone}</span>
 <Badge
-
 variant={
-
-c.status === \"converted\" ? \"default\" :
-
-c.status === \"ready_for_sales\" ? \"default\" :
-
-c.status === \"responded\" ? \"secondary\" :
-
-c.status === \"failed\" ? \"destructive\" : \"outline\"
-
+c.status === "converted" ? "default" :
+c.status === "ready_for_sales" ? "default" :
+c.status === "responded" ? "secondary" :
+c.status === "failed" ? "destructive" : "outline"
 }
-
-className={c.status === \"ready_for_sales\" ? \"bg-emerald-600
-hover:bg-emerald-600\" : \"\"}
-
+className={c.status === "ready_for_sales" ? "bg-emerald-600
+hover:bg-emerald-600" : ""}
 >
-
-{c.status === \"ready_for_sales\" ? \"📤 pro comercial\" : c.status}
-
+{c.status === "ready_for_sales" ? "📤 pro comercial" : c.status}
 </Badge>
-
 {c.detected_sentiment && (
-
-<Badge variant=\"outline\" className=\"text-xs\">
-
+<Badge variant="outline" className="text-xs">
 {c.detected_sentiment}
-
 </Badge>
-
 )}
-
 </div>
-
-<p className=\"text-xs text-muted-foreground\">
-
-Plano antigo: {c.old_plan_name ?? \"---\"} · cancelou em {format(new
-Date(c.cancellation_date), \"dd/MM/yy\", { locale: ptBR })}
-
+<p className="text-xs text-muted-foreground">
+Plano antigo: {c.old_plan_name ?? "---"} · cancelou em {format(new
+Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
 </p>
-
 </div>
-
 {c.sent_at && (
-
-<div className=\"text-xs text-muted-foreground whitespace-nowrap\">
-
-enviado {format(new Date(c.sent_at), \"dd/MM HH:mm\", { locale: ptBR })}
-
+<div className="text-xs text-muted-foreground whitespace-nowrap">
+enviado {format(new Date(c.sent_at), "dd/MM HH:mm", { locale: ptBR })}
 </div>
-
 )}
-
 </div>
-
 ))}
-
 </div>
-
 )}
-
 </Card>
-
 </div>
-
 );
-
 }
