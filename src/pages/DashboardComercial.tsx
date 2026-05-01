@@ -108,6 +108,7 @@ const DashboardComercial = () => {
   const [showInstAgCondominiosFull, setShowInstAgCondominiosFull] = useState(false);
   const [showInstalacoesPeriodoCharts, setShowInstalacoesPeriodoCharts] = useState(false);
   const [showVendasPeriodoCharts, setShowVendasPeriodoCharts] = useState(false);
+  const [papModalSeller, setPapModalSeller] = useState<{ id: string; name: string } | null>(null);
 
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
