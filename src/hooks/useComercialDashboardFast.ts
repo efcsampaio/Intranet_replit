@@ -106,8 +106,8 @@ export function useComercialDashboardFast(
     enabled: filters.mode === "instaladasAguardando",
   });
 
-  const parsedEnd = new Date(endDate);
-  const salesGoalsQuery = useSalesGoals(parsedEnd.getFullYear(), parsedEnd.getMonth() + 1);
+  const [goalYear, goalMonth] = endDate.split("-").map(Number);
+  const salesGoalsQuery = useSalesGoals(goalYear, goalMonth);
   const goals = salesGoalsQuery.data ?? [];
   const metaGlobal = goals.find((g) => g.seller_id === null);
   const metaMes = metaGlobal?.goal_value ?? 0;
