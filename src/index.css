@@ -327,3 +327,20 @@
 }
 .crm-scope table { color: rgb(226 232 240); }
 .crm-scope th { color: rgb(148 163 184); }
+
+/* CRM scope — extra coverage for shadcn surfaces */
+.crm-scope [data-radix-popper-content-wrapper] > *,
+.crm-scope [role="dialog"],
+.crm-scope [role="menu"],
+.crm-scope [role="listbox"] {
+  background-color: rgb(15 23 42) !important;
+  border-color: rgba(255,255,255,0.1) !important;
+  color: rgb(241 245 249) !important;
+}
+.crm-scope tbody tr { color: rgb(226 232 240); }
+.crm-scope tbody td { color: rgb(226 232 240); }
+.crm-scope .bg-card { background-color: rgba(15, 23, 42, 0.6) !important; }
+.crm-scope .bg-background { background-color: transparent !important; }
+.crm-scope .bg-muted { background-color: rgba(30, 41, 59, 0.5) !important; }
+.crm-scope .text-foreground { color: rgb(241 245 249) !important; }
+.crm-scope .border-border { border-color: rgba(255,255,255,0.1) !important; }
