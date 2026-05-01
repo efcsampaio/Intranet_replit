@@ -258,7 +258,7 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                       <Pie
                         data={ativasVsCanceladas}
                         cx="50%" cy="50%" innerRadius={60} outerRadius={100} dataKey="value"
-                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        label={({ name, value, percent }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
                         labelLine={false}
                       >
                         {ativasVsCanceladas.map((d, i) => (
