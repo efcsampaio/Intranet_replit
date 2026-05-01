@@ -736,7 +736,31 @@ Língua: sempre português do Brasil, informal e gentil.`;
     }
 
     const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-    const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+
+    // Decide se responde com áudio (TTS) ou texto
+    const wantsAudio = shouldRespondWithAudio(messages);
+    let sent: { ok: boolean; status: number; response: any };
+    let audioSent = false;
+    let ttsFallback = false;
+
+    if (wantsAudio && LOVABLE_API_KEY && reply.length <= 1000) {
+      const tts = await generateTtsBase64(LOVABLE_API_KEY, reply);
+      if (tts?.base64) {
+        sent = await sendWhatsAppAudio(EVO_URL, EVO_KEY, instanceName, phone, tts.base64);
+        audioSent = sent.ok;
+        if (!sent.ok) {
+          console.warn("audio falhou, fallback pra texto");
+          ttsFallback = true;
+          sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+        }
+      } else {
+        console.warn("tts retornou vazio, fallback pra texto");
+        ttsFallback = true;
+        sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+      }
+    } else {
+      sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+    }
 
     await admin.from("whatsapp_messages").insert({
       conversation_id,
@@ -747,6 +771,8 @@ Língua: sempre português do Brasil, informal e gentil.`;
         rag_hits: ragContext ? true : false,
         evolution_ok: sent.ok,
         tool_calls: toolCallsMade,
+        sent_as_audio: audioSent,
+        tts_fallback_to_text: ttsFallback,
       },
     });
 
