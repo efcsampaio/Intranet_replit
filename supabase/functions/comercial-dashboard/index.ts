@@ -562,6 +562,18 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const minStart = [startDate, rankingStartDate].sort()[0];
   const maxEnd = [endDate, rankingEndDate].sort().reverse()[0];
 
+  // Garante que a janela de atendimentos sempre inclua os últimos 10 dias,
+  // necessário para detectar backoffices/PAPs ativos recentemente mesmo quando
+  // o período selecionado é curto (ex.: "Hoje").
+  const dezDiasAtrasStr = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 10);
+    return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  })();
+  const hojeAtendStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const atendStart = [minStart, dezDiasAtrasStr].sort()[0];
+  const atendEnd = [maxEnd, hojeAtendStr].sort().reverse()[0];
+
   const [
     contratosAtivacao,
     contratosCadastro,
@@ -572,8 +584,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     assuntosOsResp,
     atendimentos,
   ] = await Promise.all([
-    fetchContratosComFiltro(apiToken, "data_ativacao", minStart, maxEnd),
-    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", minStart, maxEnd),
+    fetchContratosComFiltro(apiToken, "data_ativacao", atendStart, atendEnd),
+    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", atendStart, atendEnd),
     isFullMode ? ixcListar(apiToken, "/vendedor", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
@@ -605,7 +617,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       sortname: "id", sortorder: "asc",
       rp: "1000", page: "1", grid_param: "[]",
     }).catch(() => ({ registros: [] })) : Promise.resolve({ registros: [] }),
-    isFullMode ? fetchAtendimentosPeriodoComFiltro(apiToken, minStart, maxEnd) : Promise.resolve([]),
+    isFullMode ? fetchAtendimentosPeriodoComFiltro(apiToken, atendStart, atendEnd) : Promise.resolve([]),
   ]);
 
   // Dedup contratos por id (mesmo registro pode vir nas duas buscas)
