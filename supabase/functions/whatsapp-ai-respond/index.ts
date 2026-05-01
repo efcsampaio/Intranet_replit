@@ -355,35 +355,53 @@ async function sendWhatsApp(
   }
 }
 
-// ============ TTS via Lovable AI Gateway (Gemini 2.5 Flash TTS) ============
+// ============ TTS via ElevenLabs (voz Roberta — PT-BR conversacional) ============
+const ELEVENLABS_VOICE_ID_ROBERTA = "RGymW84CSmfVugnA5tvA";
+
 async function generateTtsBase64(
-  apiKey: string,
+  _apiKey: string, // legado (Lovable AI key) — não usado, mantido por compat
   text: string,
 ): Promise<{ base64: string; mimetype: string } | null> {
+  const elevenKey = Deno.env.get("ELEVENLABS_API_KEY");
+  if (!elevenKey) {
+    console.error("tts: ELEVENLABS_API_KEY não configurada");
+    return null;
+  }
   try {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash-preview-tts",
-        modalities: ["audio"],
-        audio: { voice: "Kore", format: "mp3" },
-        messages: [
-          { role: "user", content: `Leia em português brasileiro com tom natural e amigável: ${text}` },
-        ],
-      }),
-    });
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID_ROBERTA}?output_format=mp3_44100_128`,
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": elevenKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          text,
+          model_id: "eleven_multilingual_v2",
+          voice_settings: {
+            stability: 0.45,
+            similarity_boost: 0.8,
+            style: 0.35,
+            use_speaker_boost: true,
+            speed: 1.0,
+          },
+        }),
+      },
+    );
     if (!res.ok) {
       console.error("tts fail:", res.status, (await res.text()).slice(0, 300));
       return null;
     }
-    const j = await res.json();
-    const audio = j.choices?.[0]?.message?.audio;
-    if (!audio?.data) {
-      console.error("tts: sem audio.data no retorno");
-      return null;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    // base64 encode sem estourar a stack
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < buf.length; i += chunk) {
+      binary += String.fromCharCode(...buf.subarray(i, i + chunk));
     }
-    return { base64: audio.data, mimetype: audio.mime_type ?? "audio/mp3" };
+    const base64 = btoa(binary);
+    return { base64, mimetype: "audio/mpeg" };
   } catch (e) {
     console.error("tts exception:", e);
     return null;
