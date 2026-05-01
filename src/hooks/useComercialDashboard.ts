@@ -923,6 +923,32 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       return Boolean(dataAb && dataAb >= rankingStartDate && dataAb <= rankingEndDate);
     });
 
+    // Janela "ativos nos últimos 10 dias" — quem não tiver venda nesse intervalo
+    // é removido do ranking, independente do período selecionado.
+    const dezDiasAtras = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 10);
+      return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    })();
+    const hojeRefStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+    // Backoffices ativos nos últimos 10 dias
+    const backofficesAtivos10d = new Set<string>();
+    for (const a of atendimentos) {
+      if (!matchInstalacao(a)) continue;
+      if (!isStatusValido(a)) continue;
+      const d = getDataAbertura(a);
+      if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
+      const idRaw = getAtendimentoBackofficeId(a);
+      const nome = getNomeBackofficeAtendimento(a);
+      const id = nome && isBackofficeName(nome)
+        ? nome
+        : idRaw && isBackofficeName(getNomeBackoffice(idRaw))
+          ? getNomeBackoffice(idRaw)
+          : "";
+      if (id) backofficesAtivos10d.add(id);
+    }
+
     // Agrupa pelo usuário que finalizou o atendimento. IDs fora do time de
     // backoffice são consolidados em "Sem responsável definido".
     const rankingBackofficeVendasPeriodo = (() => {
@@ -954,11 +980,33 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           totalSales: count,
         }))
         .filter((r) => !(r.sellerId === "__sem__" && r.totalSales === 0))
+        .filter((r) => r.sellerId === "__sem__" || backofficesAtivos10d.has(r.sellerId))
         .sort((a, b) => {
           if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
           return a.sellerName.localeCompare(b.sellerName);
         });
     })();
+
+    // PAPs ativos nos últimos 10 dias
+    const papsAtivos10d = new Set<string>();
+    for (const c of contratosAtivos) {
+      if (c.status !== "A") continue;
+      const d = getDataAtivacaoContrato(c);
+      if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
+      const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+      if (!id || id === "0" || id === "1") continue;
+      if (!isPapName(getNomePap(id))) continue;
+      papsAtivos10d.add(id);
+    }
+    for (const c of preContratos) {
+      if (c.status !== "P") continue;
+      const d = getDataBaseContrato(c);
+      if (!d || d < dezDiasAtras || d > hojeRefStr) continue;
+      const id = (c as any).id_vendedor_ativ ? String((c as any).id_vendedor_ativ) : "";
+      if (!id || id === "0" || id === "1") continue;
+      if (!isPapName(getNomePap(id))) continue;
+      papsAtivos10d.add(id);
+    }
 
     // PAP: vendedor de rua = campo "Vendedor ativação" (id_vendedor_ativ).
     // Ignora vendedor padrão (id 1) e nomes fora da equipe PAP.
@@ -991,6 +1039,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           sellerName: getNomePap(id),
           totalSales: total,
         }))
+        .filter((r) => papsAtivos10d.has(r.sellerId))
         .sort((a, b) => {
           if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
           return a.sellerName.localeCompare(b.sellerName);
