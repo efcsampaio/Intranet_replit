@@ -19,6 +19,7 @@ interface VendaDetalhe {
   mensalidade: number;
   status: string;
   dataReferencia: string;
+  dataCancelamento: string;
 }
 
 interface CondAgg {
@@ -281,6 +282,12 @@ async function buscarVendas(
           normalizeIxcDate((r as any).data) ||
           normalizeIxcDate((r as any).data_cadastro_sistema) ||
           "",
+        dataCancelamento:
+          normalizeIxcDate((r as any).data_cancelamento) ||
+          normalizeIxcDate((r as any).data_desativacao) ||
+          normalizeIxcDate((r as any).data_cancela) ||
+          normalizeIxcDate((r as any).data_inativacao) ||
+          "",
       });
     }
   }
@@ -319,7 +326,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const cacheKey = `${sellerId}|${startDate}|${endDate}|v1`;
+    const cacheKey = `${sellerId}|${startDate}|${endDate}|v2`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
