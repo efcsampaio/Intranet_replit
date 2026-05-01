@@ -268,7 +268,7 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                   )}
                 </div>
                 {totalParaPercent > 0 ? (
-                  <></>
+                  <>
                     <ResponsiveContainer width="100%" height={240}>
                       <PieChart>
                         <Pie
