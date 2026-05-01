@@ -83,6 +83,7 @@ const Dashboard = () => {
   const cancelamentosCount = cancelamentosAtual?.count ?? 0;
 
   const upsertGoal = useUpsertSalesGoal();
+  const queryClient = useQueryClient();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputValue, setGoalInputValue] = useState("");
 
