@@ -130,14 +130,14 @@ async function carregarPlanosMap(apiToken: string): Promise<Map<string, { nome: 
   return map;
 }
 
-async function buscarCondominioDosClientes(
+async function buscarDadosClientes(
   apiToken: string,
   idsClientes: string[],
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
+): Promise<{ condMap: Map<string, string>; nomeMap: Map<string, string> }> {
+  const condMap = new Map<string, string>();
+  const nomeMap = new Map<string, string>();
   const ids = Array.from(new Set(idsClientes.filter(Boolean)));
-  if (!ids.length) return map;
-  // chunks de 50 para query IN
+  if (!ids.length) return { condMap, nomeMap };
   const chunkSize = 50;
   for (let i = 0; i < ids.length; i += chunkSize) {
     const chunk = ids.slice(i, i + chunkSize);
@@ -153,22 +153,22 @@ async function buscarCondominioDosClientes(
         grid_param: JSON.stringify([{ TB: "cliente.id", OP: "IN", P: chunk.join(",") }]),
       });
       const regs = data.registros ?? [];
-      let comCond = 0;
       for (const c of regs) {
         const id = String(c.id ?? "").trim();
+        if (!id) continue;
         const idCond = String(c.id_condominio ?? "").trim();
-        if (id && idCond && idCond !== "0") {
-          map.set(id, idCond);
-          comCond++;
-        }
+        if (idCond && idCond !== "0") condMap.set(id, idCond);
+        const nome = primeiroTexto(c, [
+          "razao", "razao_social", "fantasia", "nome", "cliente",
+        ]);
+        if (nome) nomeMap.set(id, nome);
       }
-      console.log(`[pap] lookup chunk ${chunk.length} ids -> ${regs.length} regs, ${comCond} com condomínio`);
     } catch (e) {
       console.warn("[comercial-vendedor-pap] erro lookup clientes", e);
     }
   }
-  console.log(`[pap] clienteCondMap final: ${map.size} entries`);
-  return map;
+  console.log(`[pap] lookup clientes: ${nomeMap.size} nomes / ${condMap.size} condomínios`);
+  return { condMap, nomeMap };
 }
 
 async function buscarVendas(
