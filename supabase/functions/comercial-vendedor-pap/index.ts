@@ -147,7 +147,7 @@ async function buscarCondominioDosClientes(
         session: "1",
         sortname: "id",
         sortorder: "asc",
-        rp: String(chunk.length),
+        rp: "500",
         page: "1",
         grid_param: JSON.stringify([{ TB: "cliente.id", OP: "IN", P: chunk.join(",") }]),
       });
