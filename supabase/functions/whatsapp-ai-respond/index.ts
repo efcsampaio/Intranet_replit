@@ -827,14 +827,28 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
 
     const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
 
-    // Decide se responde com áudio (TTS) ou texto
-    const wantsAudio = shouldRespondWithAudio(messages);
+    // Decide se responde com áudio (TTS) ou texto — controles vêm da config.
+    const ttsCfgRow = cfg as any;
+    const ttsTrigger = (ttsCfgRow.tts_trigger ?? "ambos") as TtsTrigger;
+    const ttsEnabled = ttsCfgRow.tts_enabled !== false;
+    const ttsMaxChars = Number(ttsCfgRow.tts_max_chars ?? 500);
+
+    const wantsAudio = ttsEnabled && shouldRespondWithAudio(messages, ttsTrigger);
     let sent: { ok: boolean; status: number; response: any };
     let audioSent = false;
     let ttsFallback = false;
 
-    if (wantsAudio && LOVABLE_API_KEY && reply.length <= 1000) {
-      const tts = await generateTtsBase64(LOVABLE_API_KEY, reply);
+    if (wantsAudio && reply.length <= ttsMaxChars) {
+      const ttsCfg: TtsConfig = {
+        voice_id: ttsCfgRow.tts_voice_id ?? ELEVENLABS_VOICE_ID_ROBERTA,
+        model_id: ttsCfgRow.tts_model_id ?? "eleven_turbo_v2_5",
+        stability: Number(ttsCfgRow.tts_stability ?? 0.30),
+        similarity_boost: Number(ttsCfgRow.tts_similarity_boost ?? 0.72),
+        style: Number(ttsCfgRow.tts_style ?? 0.65),
+        use_speaker_boost: ttsCfgRow.tts_use_speaker_boost !== false,
+        speed: Number(ttsCfgRow.tts_speed ?? 1.06),
+      };
+      const tts = await generateTtsBase64(LOVABLE_API_KEY, reply, ttsCfg);
       if (tts?.base64) {
         sent = await sendWhatsAppAudio(EVO_URL, EVO_KEY, instanceName, phone, tts.base64);
         audioSent = sent.ok;
