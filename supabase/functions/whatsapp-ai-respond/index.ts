@@ -373,9 +373,22 @@ function sanitizeForTts(raw: string): string {
   t = t.replace(/^\s*\d+\.\s+/gm, "");
   // remove emojis (faixa unicode comum) — TTS lê "carinha sorrindo" etc.
   t = t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/gu, "");
-  // colapsa espaços múltiplos e quebras
-  t = t.replace(/\n{2,}/g, ". ").replace(/\n/g, ", ").replace(/\s{2,}/g, " ").trim();
-  // garante pontuação final pra evitar corte seco
+  // colapsa espaços e quebras — quebras de linha viram pausa CURTA (vírgula),
+  // não pausa longa (ponto), pra evitar a entonação "fim de frase" robótica.
+  t = t.replace(/\n{2,}/g, ", ").replace(/\n/g, ", ").replace(/\s{2,}/g, " ").trim();
+  // suaviza reticências longas (4+) pra evitar pausa exagerada do TTS
+  t = t.replace(/\.{4,}/g, "...");
+  // travessão e hífen entre palavras viram vírgula (pausa natural curta)
+  t = t.replace(/\s[—–-]\s/g, ", ");
+  // ponto-e-vírgula e dois-pontos viram vírgula (pausa mais curta e fluida)
+  t = t.replace(/[;:]/g, ",");
+  // colapsa vírgulas duplicadas que podem ter surgido das substituições acima
+  t = t.replace(/,\s*,/g, ",").replace(/\s+,/g, ",").replace(/,(?=\S)/g, ", ");
+  // ponto final seguido de espaço + minúscula é provavelmente abreviação ou
+  // continuação — vira vírgula pra fluir melhor
+  t = t.replace(/\.\s+([a-záéíóúâêôãõç])/g, ", $1");
+  // garante pontuação final pra evitar corte seco, mas evita ponto duro:
+  // prefere "..." que sinaliza encerramento mais natural na voz
   if (t && !/[.!?…]$/.test(t)) t += ".";
   return t;
 }
