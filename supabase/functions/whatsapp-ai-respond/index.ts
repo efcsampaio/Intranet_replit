@@ -355,6 +355,89 @@ async function sendWhatsApp(
   }
 }
 
+// ============ TTS via Lovable AI Gateway (Gemini 2.5 Flash TTS) ============
+async function generateTtsBase64(
+  apiKey: string,
+  text: string,
+): Promise<{ base64: string; mimetype: string } | null> {
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-preview-tts",
+        modalities: ["audio"],
+        audio: { voice: "Kore", format: "mp3" },
+        messages: [
+          { role: "user", content: `Leia em português brasileiro com tom natural e amigável: ${text}` },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      console.error("tts fail:", res.status, (await res.text()).slice(0, 300));
+      return null;
+    }
+    const j = await res.json();
+    const audio = j.choices?.[0]?.message?.audio;
+    if (!audio?.data) {
+      console.error("tts: sem audio.data no retorno");
+      return null;
+    }
+    return { base64: audio.data, mimetype: audio.mime_type ?? "audio/mp3" };
+  } catch (e) {
+    console.error("tts exception:", e);
+    return null;
+  }
+}
+
+async function sendWhatsAppAudio(
+  evoUrl: string,
+  evoKey: string,
+  evoInstance: string,
+  phone: string,
+  base64: string,
+): Promise<{ ok: boolean; status: number; response: any }> {
+  const url = `${evoBaseUrl(evoUrl)}/message/sendWhatsAppAudio/${evoInstance}`;
+  const body = JSON.stringify({ number: phone, audio: base64, encoding: true });
+  console.log("evolution sendAudio →", url, "phone:", phone, "len:", base64.length);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: evoKey },
+      body,
+    });
+    const raw = await res.text();
+    let json: any = {};
+    try { json = JSON.parse(raw); } catch { json = { raw }; }
+    return { ok: res.ok, status: res.status, response: json };
+  } catch (e) {
+    console.error("evolution sendAudio EXCEPTION", e);
+    return { ok: false, status: 0, response: { error: String(e) } };
+  }
+}
+
+function shouldRespondWithAudio(messages: any[]): boolean {
+  // Pega última mensagem do usuário
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  if (!lastUser) return false;
+  const text = (lastUser.content || "").toLowerCase();
+
+  // Triggers explícitos
+  const audioRequests = [
+    "manda em áudio", "manda em audio", "manda audio", "manda áudio",
+    "responde em áudio", "responde em audio", "responde por audio", "responde por áudio",
+    "manda por áudio", "manda por audio", "envia em áudio", "envia em audio",
+    "prefiro áudio", "prefiro audio", "pode mandar áudio", "pode mandar audio",
+  ];
+  if (audioRequests.some((p) => text.includes(p))) return true;
+
+  // Auto-detect: cliente mandou áudio (transcrito)
+  const md = lastUser.metadata as { audio_transcribed?: boolean } | null;
+  if (md?.audio_transcribed === true) return true;
+
+  return false;
+}
+
 function matchesHandoffKeyword(message: string, keyword: string): boolean {
   const text = message.toLowerCase();
   const kw = keyword.trim().toLowerCase();
@@ -395,7 +478,7 @@ Deno.serve(async (req) => {
 
     const { data: history } = await admin
       .from("whatsapp_messages")
-      .select("role, content, created_at")
+      .select("role, content, created_at, metadata")
       .eq("conversation_id", conversation_id)
       .order("created_at", { ascending: false })
       .limit(cfg.max_messages_per_conversation);
@@ -653,7 +736,31 @@ Língua: sempre português do Brasil, informal e gentil.`;
     }
 
     const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-    const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+
+    // Decide se responde com áudio (TTS) ou texto
+    const wantsAudio = shouldRespondWithAudio(messages);
+    let sent: { ok: boolean; status: number; response: any };
+    let audioSent = false;
+    let ttsFallback = false;
+
+    if (wantsAudio && LOVABLE_API_KEY && reply.length <= 1000) {
+      const tts = await generateTtsBase64(LOVABLE_API_KEY, reply);
+      if (tts?.base64) {
+        sent = await sendWhatsAppAudio(EVO_URL, EVO_KEY, instanceName, phone, tts.base64);
+        audioSent = sent.ok;
+        if (!sent.ok) {
+          console.warn("audio falhou, fallback pra texto");
+          ttsFallback = true;
+          sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+        }
+      } else {
+        console.warn("tts retornou vazio, fallback pra texto");
+        ttsFallback = true;
+        sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+      }
+    } else {
+      sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+    }
 
     await admin.from("whatsapp_messages").insert({
       conversation_id,
@@ -664,6 +771,8 @@ Língua: sempre português do Brasil, informal e gentil.`;
         rag_hits: ragContext ? true : false,
         evolution_ok: sent.ok,
         tool_calls: toolCallsMade,
+        sent_as_audio: audioSent,
+        tts_fallback_to_text: ttsFallback,
       },
     });
 
