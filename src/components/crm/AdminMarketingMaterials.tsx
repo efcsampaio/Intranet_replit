@@ -11,7 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { Upload, Trash2, Star, RefreshCw, FileImage, FileText, Video, Copy } from "lucide-react";
+import { Upload, Trash2, Star, RefreshCw, FileImage, FileText, Video, Copy, FolderOpen } from "lucide-react";
+import { EmptyState } from "@/components/crm/EmptyState";
 
 interface Material {
   id: string;
@@ -196,55 +197,101 @@ export function AdminMarketingMaterials() {
       </Card>
 
       <div className="space-y-3">
-        <h3 className="font-semibold">Materiais cadastrados ({items.length})</h3>
-        {loading && <p className="text-sm text-muted-foreground">Carregando...</p>}
+        <h3 className="font-semibold text-slate-100">Materiais cadastrados ({items.length})</h3>
+        {loading && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-36 bg-slate-900/40 rounded-2xl border border-white/5 skeleton-shimmer"
+              />
+            ))}
+          </div>
+        )}
         {!loading && items.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nenhum material ainda.</p>
+          <EmptyState
+            icon={FolderOpen}
+            title="Nenhum material cadastrado"
+            description="Faça upload de folders, tabelas de preço, PDFs e imagens promocionais que a Elis/Cecília vão enviar no WhatsApp."
+          />
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {items.map((m) => {
+          {items.map((m, idx) => {
             const Icon = KIND_ICON[m.kind] ?? FileText;
             return (
-              <Card key={m.id} className="p-4 space-y-3">
+              <Card
+                key={m.id}
+                className="rounded-2xl bg-slate-900/60 border-white/10 backdrop-blur p-4 space-y-3 transition-all duration-200 animate-fade-in hover:border-k2-cyan/30 hover:bg-slate-900/80 hover:-translate-y-0.5"
+                style={{ animationDelay: `${Math.min(idx * 0.04, 0.3)}s` }}
+              >
                 <div className="flex items-start gap-3">
                   {m.kind === "image" ? (
-                    <img src={m.file_url} alt={m.title} className="h-20 w-20 object-cover rounded border" />
+                    <img src={m.file_url} alt={m.title} className="h-20 w-20 object-cover rounded-xl border border-white/10" />
                   ) : (
-                    <div className="h-20 w-20 rounded border flex items-center justify-center bg-muted">
-                      <Icon className="h-8 w-8 text-muted-foreground" />
+                    <div className="h-20 w-20 rounded-xl border border-white/10 flex items-center justify-center bg-gradient-to-br from-slate-800/80 to-slate-900/60 shadow-[0_0_16px_rgba(0,217,163,0.06)]">
+                      <Icon className="h-8 w-8 text-k2-cyan/70" />
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-medium truncate">{m.title}</h4>
+                      <h4 className="font-medium truncate text-slate-100">{m.title}</h4>
                       {m.is_default_for_plans && (
-                        <Badge className="gap-1"><Star className="h-3 w-3" /> Padrão planos</Badge>
+                        <Badge className="gap-1 bg-k2-cyan/10 border border-k2-cyan/30 text-k2-cyan text-[10px]">
+                          <Star className="h-3 w-3" /> Padrão planos
+                        </Badge>
                       )}
-                      {!m.active && <Badge variant="outline">Inativo</Badge>}
+                      {!m.active && (
+                        <Badge className="bg-slate-800/60 border border-white/10 text-slate-400 text-[10px]">
+                          Inativo
+                        </Badge>
+                      )}
                     </div>
                     {m.description && (
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{m.description}</p>
+                      <p className="text-xs text-slate-400 mt-1 line-clamp-2">{m.description}</p>
                     )}
                     {m.tags && m.tags.length > 0 && (
-                      <div className="flex gap-1 flex-wrap mt-1">
-                        {m.tags.map(t => <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>)}
+                      <div className="flex gap-1 flex-wrap mt-1.5">
+                        {m.tags.map(t => (
+                          <Badge key={t} className="bg-k2-blue-accent/10 border border-k2-blue-accent/30 text-k2-blue-accent text-[10px]">
+                            {t}
+                          </Badge>
+                        ))}
                       </div>
                     )}
                   </div>
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                  <Button size="sm" variant="outline" onClick={() => window.open(m.file_url, "_blank")}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => window.open(m.file_url, "_blank")}
+                    className="border-white/10 hover:bg-white/5 hover:border-k2-cyan/30 transition-all duration-200 active:scale-95"
+                  >
                     Abrir
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => copy(m.file_url)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => copy(m.file_url)}
+                    className="border-white/10 hover:bg-white/5 hover:border-k2-cyan/30 transition-all duration-200 active:scale-95"
+                  >
                     <Copy className="h-3 w-3 mr-1" /> URL
                   </Button>
                   {!m.is_default_for_plans && (
-                    <Button size="sm" variant="outline" onClick={() => setDefault(m.id)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDefault(m.id)}
+                      className="border-white/10 hover:bg-k2-cyan/5 hover:border-k2-cyan/30 hover:text-k2-cyan transition-all duration-200 active:scale-95"
+                    >
                       <Star className="h-3 w-3 mr-1" /> Tornar padrão
                     </Button>
                   )}
-                  <Button size="sm" variant="destructive" className="ml-auto" onClick={() => remove(m)}>
+                  <Button
+                    size="sm"
+                    onClick={() => remove(m)}
+                    className="ml-auto bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-300 hover:text-red-200 transition-all duration-200 active:scale-95"
+                  >
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 </div>
