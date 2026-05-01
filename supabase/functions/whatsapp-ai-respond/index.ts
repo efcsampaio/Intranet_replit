@@ -393,9 +393,20 @@ function sanitizeForTts(raw: string): string {
   return t;
 }
 
+interface TtsConfig {
+  voice_id: string;
+  model_id: string;
+  stability: number;
+  similarity_boost: number;
+  style: number;
+  use_speaker_boost: boolean;
+  speed: number;
+}
+
 async function generateTtsBase64(
   _apiKey: string, // legado (Lovable AI key) — não usado, mantido por compat
   text: string,
+  ttsCfg: TtsConfig,
 ): Promise<{ base64: string; mimetype: string } | null> {
   const elevenKey = Deno.env.get("ELEVENLABS_API_KEY");
   if (!elevenKey) {
@@ -409,7 +420,7 @@ async function generateTtsBase64(
   }
   try {
     const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID_ROBERTA}?output_format=mp3_44100_128`,
+      `https://api.elevenlabs.io/v1/text-to-speech/${ttsCfg.voice_id}?output_format=mp3_44100_128`,
       {
         method: "POST",
         headers: {
@@ -418,25 +429,15 @@ async function generateTtsBase64(
         },
         body: JSON.stringify({
           text: cleanText,
-          // v2.5 turbo tem prosódia melhor pra conversação curta em PT-BR
-          model_id: "eleven_turbo_v2_5",
-          // language_code força o TTS a tratar como PT-BR (evita sotaque ruim
-          // e cadência "leitura de telejornal" que aparece quando ele fica em
-          // dúvida sobre a língua em frases muito curtas)
+          model_id: ttsCfg.model_id,
           language_code: "pt",
           voice_settings: {
-            // stability mais baixa = entonação mais variada/expressiva,
-            // essencial em frases curtas (que tendem a sair monótonas)
-            stability: 0.30,
-            similarity_boost: 0.72,
-            // style alto puxa a personalidade da voz e dá mais "vida"
-            style: 0.65,
-            use_speaker_boost: true,
-            // ligeiramente mais rápido = mais coloquial, menos "narrador"
-            speed: 1.06,
+            stability: ttsCfg.stability,
+            similarity_boost: ttsCfg.similarity_boost,
+            style: ttsCfg.style,
+            use_speaker_boost: ttsCfg.use_speaker_boost,
+            speed: ttsCfg.speed,
           },
-          // request stitching: como cada resposta é independente, deixar vazio
-          // mas o parâmetro abaixo melhora consistência de prosódia
           apply_text_normalization: "auto",
         }),
       },
@@ -446,7 +447,6 @@ async function generateTtsBase64(
       return null;
     }
     const buf = new Uint8Array(await res.arrayBuffer());
-    // base64 encode sem estourar a stack
     let binary = "";
     const chunk = 0x8000;
     for (let i = 0; i < buf.length; i += chunk) {
