@@ -511,9 +511,9 @@ export function AdminChurnCampaign() {
                     <Fragment key={item.contract_id}>
                       <TableRow
                         className={cn(
-                          isSel && "bg-primary/5",
+                          "transition-colors cursor-pointer hover:bg-k2-cyan/[0.04]",
+                          isSel && "bg-k2-cyan/[0.06] hover:bg-k2-cyan/[0.08]",
                           !hasPhone && "opacity-60",
-                          "cursor-pointer",
                         )}
                         onClick={() => toggleExpand(item)}
                       >
