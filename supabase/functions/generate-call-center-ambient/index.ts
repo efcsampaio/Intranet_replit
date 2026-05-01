@@ -2,8 +2,7 @@
 // converte para PCM 16-bit mono 44.1kHz e salva no Storage (bucket bot-audio).
 // A URL pública resultante é gravada em whatsapp_ai_config.tts_ambient_url.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-// Importa diretamente o build sem WebWorker (evita "node:vm" no edge runtime).
-import { MPEGDecoder } from "https://esm.sh/mpg123-decoder@1.0.3/dist/mpg123-decoder.min.js";
+import { MPEGDecoder } from "npm:mpg123-decoder@1.0.3";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
