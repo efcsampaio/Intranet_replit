@@ -139,8 +139,8 @@ export function AdminWhatsApp() {
 
           <div className="flex items-center justify-between">
             <div>
-              <Label>Envio automático</Label>
-              <p className="text-xs text-muted-foreground">
+              <Label className="text-slate-200">Envio automático</Label>
+              <p className="text-xs text-slate-400">
                 Dispara mensagem ao detectar lead com score abaixo do limite
               </p>
             </div>
@@ -154,7 +154,7 @@ export function AdminWhatsApp() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label>Score mínimo (limite)</Label>
+              <Label className="text-slate-200">Score mínimo (limite)</Label>
               <Input
                 type="number"
                 value={settings.score_threshold}
@@ -164,10 +164,11 @@ export function AdminWhatsApp() {
                     score_threshold: parseInt(e.target.value) || 70,
                   })
                 }
+                className="bg-slate-900/80 border-white/10 text-slate-100 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200"
               />
             </div>
             <div>
-              <Label>Cooldown (dias)</Label>
+              <Label className="text-slate-200">Cooldown (dias)</Label>
               <Input
                 type="number"
                 value={settings.cooldown_days}
@@ -177,13 +178,14 @@ export function AdminWhatsApp() {
                     cooldown_days: parseInt(e.target.value) || 7,
                   })
                 }
+                className="bg-slate-900/80 border-white/10 text-slate-100 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200"
               />
             </div>
           </div>
 
           <div>
-            <Label>Template da mensagem</Label>
-            <p className="text-xs text-muted-foreground mb-1">
+            <Label className="text-slate-200">Template da mensagem</Label>
+            <p className="text-xs text-slate-400 mb-1">
               Variáveis: {"{nome}"}, {"{provedor}"}, {"{download}"}, {"{upload}"},{" "}
               {"{ping}"}, {"{plano}"}, {"{score}"}
             </p>
@@ -193,10 +195,15 @@ export function AdminWhatsApp() {
               onChange={(e) =>
                 setSettings({ ...settings, message_template: e.target.value })
               }
+              className="bg-slate-900/80 border-white/10 text-slate-100 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200"
             />
           </div>
 
-          <Button onClick={saveSettings} disabled={saving}>
+          <Button
+            onClick={saveSettings}
+            disabled={saving}
+            className="bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium shadow-[0_0_20px_rgba(0,217,163,0.25)] hover:shadow-[0_0_28px_rgba(0,217,163,0.4)] transition-all duration-200 active:scale-95"
+          >
             <Save className="w-4 h-4 mr-2" />
             {saving ? "Salvando…" : "Salvar configurações"}
           </Button>
@@ -210,23 +217,29 @@ export function AdminWhatsApp() {
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <Label>Telefone (com DDD)</Label>
+            <Label className="text-slate-200">Telefone (com DDD)</Label>
             <Input
               placeholder="11999999999"
               value={manualPhone}
               onChange={(e) => setManualPhone(e.target.value)}
+              className="bg-slate-900/80 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200"
             />
           </div>
         </div>
         <div>
-          <Label>Mensagem (opcional — usa template se vazio)</Label>
+          <Label className="text-slate-200">Mensagem (opcional — usa template se vazio)</Label>
           <Textarea
             rows={4}
             value={manualMessage}
             onChange={(e) => setManualMessage(e.target.value)}
+            className="bg-slate-900/80 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-k2-cyan/50 focus:ring-2 focus:ring-k2-cyan/20 transition-all duration-200"
           />
         </div>
-        <Button onClick={sendManual} disabled={sending}>
+        <Button
+          onClick={sendManual}
+          disabled={sending}
+          className="bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium shadow-[0_0_20px_rgba(0,217,163,0.25)] hover:shadow-[0_0_28px_rgba(0,217,163,0.4)] transition-all duration-200 active:scale-95"
+        >
           <Send className="w-4 h-4 mr-2" />
           {sending ? "Enviando…" : "Enviar agora"}
         </Button>
