@@ -117,6 +117,14 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
   ];
   const totalParaPercent = ativasVsCanceladas.reduce((s, x) => s + x.value, 0);
   const taxaAtivos = totalParaPercent > 0 ? (ativasVsCanceladas[0].value / totalParaPercent) * 100 : 0;
+  const taxaCancelados = totalParaPercent > 0 ? 100 - taxaAtivos : 0;
+  // Garante que a soma dos percentuais exibidos seja exatamente 100% (evita 98% + 3% = 101%)
+  const pctAtivosFmt = totalParaPercent > 0 ? Number(taxaAtivos.toFixed(1)) : 0;
+  const pctCanceladosFmt = totalParaPercent > 0 ? Number((100 - pctAtivosFmt).toFixed(1)) : 0;
+  const pctMap: Record<string, number> = {
+    "Vendas ativas": pctAtivosFmt,
+    "Cancelados / inativos": pctCanceladosFmt,
+  };
   const vendasPorCondominio = (dados?.porCondominio ?? []).slice(0, 10);
 
   if (!isOpen) return null;
