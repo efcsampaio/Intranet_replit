@@ -95,6 +95,10 @@ const router = createBrowserRouter([
     element: <SuspenseWrap><ProtectedRoute><AdminGamificacao /></ProtectedRoute></SuspenseWrap>,
   },
   {
+    path: "/crm",
+    element: <SuspenseWrap><ProtectedRoute><CRM /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
     path: "*",
     element: <SuspenseWrap><NotFound /></SuspenseWrap>,
   },
