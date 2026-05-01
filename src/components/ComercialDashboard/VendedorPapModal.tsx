@@ -117,6 +117,14 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
   ];
   const totalParaPercent = ativasVsCanceladas.reduce((s, x) => s + x.value, 0);
   const taxaAtivos = totalParaPercent > 0 ? (ativasVsCanceladas[0].value / totalParaPercent) * 100 : 0;
+  const taxaCancelados = totalParaPercent > 0 ? 100 - taxaAtivos : 0;
+  // Garante que a soma dos percentuais exibidos seja exatamente 100% (evita 98% + 3% = 101%)
+  const pctAtivosFmt = totalParaPercent > 0 ? Number(taxaAtivos.toFixed(1)) : 0;
+  const pctCanceladosFmt = totalParaPercent > 0 ? Number((100 - pctAtivosFmt).toFixed(1)) : 0;
+  const pctMap: Record<string, number> = {
+    "Vendas ativas": pctAtivosFmt,
+    "Cancelados / inativos": pctCanceladosFmt,
+  };
   const vendasPorCondominio = (dados?.porCondominio ?? []).slice(0, 10);
 
   if (!isOpen) return null;
@@ -248,9 +256,16 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
               </div>
 
               <div className="rounded-xl bg-slate-800/40 border border-white/5 p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp className="h-4 w-4 text-emerald-400" />
-                  <h4 className="text-sm font-semibold text-slate-200">Qualidade das vendas</h4>
+                <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-emerald-400" />
+                    <h4 className="text-sm font-semibold text-slate-200">Qualidade das vendas</h4>
+                  </div>
+                  {totalParaPercent > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs font-bold text-red-400">
+                      {pctCanceladosFmt.toFixed(1).replace(".", ",")}% cancelados
+                    </span>
+                  )}
                 </div>
                 {totalParaPercent > 0 ? (
                   <>
@@ -265,7 +280,11 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                           dataKey="value"
                           stroke="rgba(15,23,42,0.8)"
                           strokeWidth={2}
-                          label={({ percent }) => (percent > 0.05 ? `${(percent * 100).toFixed(0)}%` : "")}
+                          label={({ name, percent }) => {
+                            if (percent <= 0.05) return "";
+                            const v = (pctMap[name as string] ?? percent * 100);
+                            return `${v.toFixed(1).replace(".", ",")}%`;
+                          }}
                           labelLine={false}
                           isAnimationActive={false}
                         >
@@ -282,9 +301,10 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      {ativasVsCanceladas.map((d) => {
-                        const pct = totalParaPercent > 0 ? (d.value / totalParaPercent) * 100 : 0;
-                        return (
+                       {ativasVsCanceladas.map((d) => {
+                         const pct = pctMap[d.name] ?? 0;
+                         const isCancel = d.name === "Cancelados / inativos";
+                         return (
                           <div
                             key={d.name}
                             className="rounded-lg border border-white/5 bg-slate-900/40 px-3 py-2"
@@ -298,8 +318,8 @@ const VendedorPapModal = ({ isOpen, onClose, sellerId, sellerName }: VendedorPap
                             </div>
                             <p className="mt-1 text-lg font-bold text-slate-100 leading-tight">
                               {d.value}
-                              <span className="ml-1.5 text-xs font-medium text-slate-400">
-                                ({pct.toFixed(0)}%)
+                              <span className={`ml-1.5 text-xs font-bold ${isCancel ? "text-red-400" : "text-emerald-400"}`}>
+                                ({pct.toFixed(1).replace(".", ",")}%)
                               </span>
                             </p>
                           </div>
