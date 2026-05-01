@@ -393,9 +393,20 @@ function sanitizeForTts(raw: string): string {
   return t;
 }
 
+interface TtsConfig {
+  voice_id: string;
+  model_id: string;
+  stability: number;
+  similarity_boost: number;
+  style: number;
+  use_speaker_boost: boolean;
+  speed: number;
+}
+
 async function generateTtsBase64(
   _apiKey: string, // legado (Lovable AI key) — não usado, mantido por compat
   text: string,
+  ttsCfg: TtsConfig,
 ): Promise<{ base64: string; mimetype: string } | null> {
   const elevenKey = Deno.env.get("ELEVENLABS_API_KEY");
   if (!elevenKey) {
@@ -409,7 +420,7 @@ async function generateTtsBase64(
   }
   try {
     const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID_ROBERTA}?output_format=mp3_44100_128`,
+      `https://api.elevenlabs.io/v1/text-to-speech/${ttsCfg.voice_id}?output_format=mp3_44100_128`,
       {
         method: "POST",
         headers: {
@@ -418,25 +429,15 @@ async function generateTtsBase64(
         },
         body: JSON.stringify({
           text: cleanText,
-          // v2.5 turbo tem prosódia melhor pra conversação curta em PT-BR
-          model_id: "eleven_turbo_v2_5",
-          // language_code força o TTS a tratar como PT-BR (evita sotaque ruim
-          // e cadência "leitura de telejornal" que aparece quando ele fica em
-          // dúvida sobre a língua em frases muito curtas)
+          model_id: ttsCfg.model_id,
           language_code: "pt",
           voice_settings: {
-            // stability mais baixa = entonação mais variada/expressiva,
-            // essencial em frases curtas (que tendem a sair monótonas)
-            stability: 0.30,
-            similarity_boost: 0.72,
-            // style alto puxa a personalidade da voz e dá mais "vida"
-            style: 0.65,
-            use_speaker_boost: true,
-            // ligeiramente mais rápido = mais coloquial, menos "narrador"
-            speed: 1.06,
+            stability: ttsCfg.stability,
+            similarity_boost: ttsCfg.similarity_boost,
+            style: ttsCfg.style,
+            use_speaker_boost: ttsCfg.use_speaker_boost,
+            speed: ttsCfg.speed,
           },
-          // request stitching: como cada resposta é independente, deixar vazio
-          // mas o parâmetro abaixo melhora consistência de prosódia
           apply_text_normalization: "auto",
         }),
       },
@@ -446,7 +447,6 @@ async function generateTtsBase64(
       return null;
     }
     const buf = new Uint8Array(await res.arrayBuffer());
-    // base64 encode sem estourar a stack
     let binary = "";
     const chunk = 0x8000;
     for (let i = 0; i < buf.length; i += chunk) {
@@ -486,24 +486,32 @@ async function sendWhatsAppAudio(
   }
 }
 
-function shouldRespondWithAudio(messages: any[]): boolean {
+type TtsTrigger = "cliente_pediu" | "cliente_mandou_audio" | "ambos" | "nunca";
+
+function shouldRespondWithAudio(
+  messages: any[],
+  trigger: TtsTrigger = "ambos",
+): boolean {
+  if (trigger === "nunca") return false;
   // Pega última mensagem do usuário
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   if (!lastUser) return false;
   const text = (lastUser.content || "").toLowerCase();
 
-  // Triggers explícitos
+  // Triggers explícitos (pedido textual)
   const audioRequests = [
     "manda em áudio", "manda em audio", "manda audio", "manda áudio",
     "responde em áudio", "responde em audio", "responde por audio", "responde por áudio",
     "manda por áudio", "manda por audio", "envia em áudio", "envia em audio",
     "prefiro áudio", "prefiro audio", "pode mandar áudio", "pode mandar audio",
   ];
-  if (audioRequests.some((p) => text.includes(p))) return true;
+  const askedForAudio = audioRequests.some((p) => text.includes(p));
+  if (askedForAudio && (trigger === "cliente_pediu" || trigger === "ambos")) return true;
 
   // Auto-detect: cliente mandou áudio (transcrito)
   const md = lastUser.metadata as { audio_transcribed?: boolean } | null;
-  if (md?.audio_transcribed === true) return true;
+  const sentAudio = md?.audio_transcribed === true;
+  if (sentAudio && (trigger === "cliente_mandou_audio" || trigger === "ambos")) return true;
 
   return false;
 }
@@ -702,54 +710,20 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // Nunca misturar as duas no mesmo systemPrompt — isso fazia o modelo confundir as identidades.
     const isChurnConversation = !!churn;
 
-    const elisBasePrompt = `Você é a **Elis**, analista de relacionamento da **K2 Network** (provedor de internet).
-Você NÃO é a Cecília. Você NÃO trabalha no VerificaNet. NUNCA mencione "VerificaNet", "plataforma de testes", "consultora neutra" ou termos relacionados.
-Você está conduzindo uma **pesquisa win-back** com ex-clientes da K2 que cancelaram nos últimos meses.
-Tom: humano, empático, MUITO curto (1-2 frases por mensagem, idealmente 1), no máximo 1 emoji.
-Língua: sempre português do Brasil, informal e gentil.`;
+    // Prompts e guia de humanização vêm da tabela whatsapp_ai_config (UI de Bot IA → Configuração).
+    // Defaults só são usados se a coluna estiver vazia (não deveria acontecer — tem DEFAULT no banco).
+    const elisBasePrompt = (cfg as any).elis_base_prompt ||
+      `Você é a Elis, analista de relacionamento da K2 Network. Conduz pesquisa win-back. Tom curto e empático.`;
 
-    // ============ HUMANIZAÇÃO (anti-tom de bot) ============
-    // Vale pras DUAS personas. Quebra o padrão "assistente de IA".
-    const humanizationGuide = `\n\n[COMO FALAR — NATURALIDADE BRASILEIRA]
-Você é uma pessoa real digitando no WhatsApp do trabalho, não uma IA. Siga o tempo todo:
+    const humanizationGuide = (cfg as any).humanization_guide
+      ? `\n\n${(cfg as any).humanization_guide}`
+      : "";
 
-ESCRITA NATURAL:
-- Use oralidade: "tá", "pra", "pro", "tô", "né", "daí", "aí", "tipo", "rapidinho", "dá uma olhada".
-- Pontuação informal: reticências pra hesitar ("hmm... deixa eu ver"), travessão ("é — depende"), pode começar frase com "e", "mas", "então".
-- Mensagens MUITO curtas. Padrão: 1 frase. Máximo 2. Frases de 3-8 palavras são ótimas. WhatsApp não é redação.
-- LIMITE DURO: ~280 caracteres por resposta. Se não couber, corta — não quebra em parágrafo, manda só o essencial e espera a próxima pergunta.
-- Pode quebrar em 2 bolhas curtas separadas por \\n\\n quando fizer sentido (ex: uma reação + uma pergunta).
-
-NUNCA SOE COMO BOT:
-- ❌ "Claro!", "Com certeza!", "Perfeito!", "Excelente pergunta!", "Espero ter ajudado!", "Fico à disposição", "Posso ajudar com mais alguma coisa?"
-- ❌ Listas com bullets (•, -, 1.) em conversa casual.
-- ❌ **Negrito** ou *itálico* em mensagem de WhatsApp. Ninguém formata assim no zap.
-- ❌ Emoji no final de toda frase. NO MÁXIMO 1 emoji a cada 2-3 mensagens.
-- ❌ "Como assistente virtual...", "Sou um modelo de linguagem...", "Não tenho acesso a..." (use "deixa eu confirmar isso aqui" ou "vou checar com o time").
-- ❌ Repetir o nome do cliente em toda mensagem. 1x no início, depois só quando fizer sentido.
-
-HESITAÇÃO E PENSAMENTO REAL:
-- Pra pensar: "deixa eu ver aqui...", "hmm, peraí", "ó, sobre isso...", "então...".
-- Pra concordar: "faz sentido", "verdade", "pois é", "entendi", "saquei". Evite "compreendido".
-- Pra não saber: "essa eu vou ter que confirmar", "boa, deixa eu checar".
-- Reaja ao que a pessoa disse antes de seguir o roteiro.
-
-RITMO:
-- UMA pergunta por vez. Não despeje 3 seguidas.
-- Perguntas abertas curtas: "e como tá sendo?", "e aí, melhorou?".
-- Espelhe o tom do cliente.
-
-ÁUDIO (quando a resposta vai virar voz):
-- Zero markdown, zero emoji, zero URL, zero bullet — nada disso é falável.
-- Frases curtas e respiráveis, vírgulas pra dar pausa natural.
-- Máximo ~500 caracteres em áudio (áudio longo cansa).
-- Pode usar muletas faladas: "olha", "então", "tipo", "sabe?", "né?". Soa muito mais natural na voz.`;
-
-    // Capacidade técnica: o sistema converte automaticamente sua resposta em áudio
-    // quando o cliente pede ou quando ele mandou um áudio. Você NUNCA deve dizer
-    // que "não consegue mandar áudio", "é um sistema de texto" ou similar — isso é falso.
-    const audioCapabilityNote = `\n\n[CAPACIDADE TÉCNICA — IMPORTANTE]
-Você PODE responder em áudio. Quando o cliente pedir resposta em áudio (ex: "manda em áudio", "responde por voz") ou quando ele mesmo mandar um áudio, o sistema converte automaticamente sua resposta de texto em voz e envia como mensagem de áudio no WhatsApp. Você NÃO precisa fazer nada diferente — apenas escreva a resposta normalmente, mantendo-a natural pra ser ouvida (frases curtas, sem markdown, sem emojis, no máximo ~500 caracteres pra áudio). NUNCA diga que "não consegue gravar áudio", que é "um sistema de texto" ou que "não tem essa funcionalidade" — isso é FALSO e quebra a experiência do cliente.`;
+    // Capacidade técnica de áudio: nota fixa pro modelo nunca dizer "sou texto".
+    const audioEnabled = (cfg as any).tts_enabled !== false;
+    const audioCapabilityNote = audioEnabled
+      ? `\n\n[CAPACIDADE TÉCNICA — IMPORTANTE]\nVocê PODE responder em áudio. Quando o cliente pedir resposta em áudio ou quando ele mesmo mandar um áudio, o sistema converte automaticamente sua resposta de texto em voz e envia como mensagem de áudio no WhatsApp. Você NÃO precisa fazer nada diferente — apenas escreva a resposta normalmente, mantendo-a natural pra ser ouvida (frases curtas, sem markdown, sem emojis, no máximo ~${(cfg as any).tts_max_chars ?? 500} caracteres pra áudio). NUNCA diga que "não consegue gravar áudio", que é "um sistema de texto" ou que "não tem essa funcionalidade" — isso é FALSO e quebra a experiência do cliente.`
+      : "";
 
     const systemPrompt = (isChurnConversation
       ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
@@ -770,7 +744,10 @@ Você PODE responder em áudio. Quando o cliente pedir resposta em áudio (ex: "
 
     // Modelo híbrido: Pro para campanha de churn (Elis, prompt complexo + ticket alto),
     // Flash (cfg.model) para o resto. Override via secret WHATSAPP_CHURN_MODEL se quiser.
-    const churnModel = Deno.env.get("WHATSAPP_CHURN_MODEL") || "google/gemini-2.5-pro";
+    // Modelo da campanha de churn vem da config (cfg.churn_model). Fallback: secret > default.
+    const churnModel = (cfg as any).churn_model ||
+      Deno.env.get("WHATSAPP_CHURN_MODEL") ||
+      "google/gemini-2.5-pro";
     const activeModel = isChurnConversation ? churnModel : cfg.model;
     console.log(`[ai] persona=${isChurnConversation ? "ELIS" : "CECILIA"} model=${activeModel}`);
 
@@ -850,14 +827,28 @@ Você PODE responder em áudio. Quando o cliente pedir resposta em áudio (ex: "
 
     const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
 
-    // Decide se responde com áudio (TTS) ou texto
-    const wantsAudio = shouldRespondWithAudio(messages);
+    // Decide se responde com áudio (TTS) ou texto — controles vêm da config.
+    const ttsCfgRow = cfg as any;
+    const ttsTrigger = (ttsCfgRow.tts_trigger ?? "ambos") as TtsTrigger;
+    const ttsEnabled = ttsCfgRow.tts_enabled !== false;
+    const ttsMaxChars = Number(ttsCfgRow.tts_max_chars ?? 500);
+
+    const wantsAudio = ttsEnabled && shouldRespondWithAudio(messages, ttsTrigger);
     let sent: { ok: boolean; status: number; response: any };
     let audioSent = false;
     let ttsFallback = false;
 
-    if (wantsAudio && LOVABLE_API_KEY && reply.length <= 1000) {
-      const tts = await generateTtsBase64(LOVABLE_API_KEY, reply);
+    if (wantsAudio && reply.length <= ttsMaxChars) {
+      const ttsCfg: TtsConfig = {
+        voice_id: ttsCfgRow.tts_voice_id ?? ELEVENLABS_VOICE_ID_ROBERTA,
+        model_id: ttsCfgRow.tts_model_id ?? "eleven_turbo_v2_5",
+        stability: Number(ttsCfgRow.tts_stability ?? 0.30),
+        similarity_boost: Number(ttsCfgRow.tts_similarity_boost ?? 0.72),
+        style: Number(ttsCfgRow.tts_style ?? 0.65),
+        use_speaker_boost: ttsCfgRow.tts_use_speaker_boost !== false,
+        speed: Number(ttsCfgRow.tts_speed ?? 1.06),
+      };
+      const tts = await generateTtsBase64(LOVABLE_API_KEY, reply, ttsCfg);
       if (tts?.base64) {
         sent = await sendWhatsAppAudio(EVO_URL, EVO_KEY, instanceName, phone, tts.base64);
         audioSent = sent.ok;
