@@ -8,8 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
-import { Send, Save, MessageCircle, RefreshCw } from "lucide-react";
+import { Send, Save, MessageCircle, RefreshCw, SendHorizonal, CheckCircle2, XCircle, Bot } from "lucide-react";
 import { EvolutionHealthcheck } from "@/components/crm/EvolutionHealthcheck";
+import { KpiCard } from "@/components/crm/KpiCard";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -123,22 +124,10 @@ export function AdminWhatsApp() {
     <div className="space-y-6">
       <EvolutionHealthcheck />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Total enviado</div>
-          <div className="text-2xl font-bold">{stats.total}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Sucesso</div>
-          <div className="text-2xl font-bold text-accent">{stats.success}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Falhas</div>
-          <div className="text-2xl font-bold text-destructive">{stats.failed}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Automáticos</div>
-          <div className="text-2xl font-bold">{stats.auto}</div>
-        </Card>
+        <KpiCard label="Total enviado" value={stats.total} icon={SendHorizonal} tone="neutral" delay={0} />
+        <KpiCard label="Sucesso" value={stats.success} icon={CheckCircle2} tone="success" delay={0.05} />
+        <KpiCard label="Falhas" value={stats.failed} icon={XCircle} tone="danger" delay={0.1} />
+        <KpiCard label="Automáticos" value={stats.auto} icon={Bot} tone="info" delay={0.15} />
       </div>
 
       {/* Settings */}
