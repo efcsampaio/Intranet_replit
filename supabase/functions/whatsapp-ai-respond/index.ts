@@ -1000,6 +1000,16 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               commercialNumber: COMMERCIAL_NUMBER,
             });
             result = { ok: handoffRes.ok, reason: handoffRes.reason };
+          } else if (fname === "send_marketing_material") {
+            const matRes = await executeSendMarketingMaterial({
+              admin,
+              evoUrl: EVO_URL,
+              evoKey: EVO_KEY,
+              evoInstance: EVO_INSTANCE,
+              phone,
+              toolArgs: fargs,
+            });
+            result = { ok: matRes.ok, reason: matRes.reason, material: matRes.material };
           } else {
             result = await callIxcTool(fname, fargs, phone, SUPABASE_URL, SERVICE_ROLE);
           }
