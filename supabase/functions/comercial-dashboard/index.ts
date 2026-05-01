@@ -584,8 +584,8 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     assuntosOsResp,
     atendimentos,
   ] = await Promise.all([
-    fetchContratosComFiltro(apiToken, "data_ativacao", minStart, maxEnd),
-    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", minStart, maxEnd),
+    fetchContratosComFiltro(apiToken, "data_ativacao", atendStart, atendEnd),
+    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", atendStart, atendEnd),
     isFullMode ? ixcListar(apiToken, "/vendedor", {
       qtype: "id", query: "", session: "1",
       sortname: "id", sortorder: "asc",
