@@ -34,6 +34,25 @@ interface AIConfig {
   rag_threshold: number;
   handoff_keywords: string[] | null;
   max_messages_per_conversation: number;
+
+  // Campos avançados (humanização + áudio)
+  churn_model: string | null;
+  elis_base_prompt: string;
+  humanization_guide: string;
+  max_response_chars: number;
+
+  tts_enabled: boolean;
+  tts_provider: string;
+  tts_voice_id: string;
+  tts_voice_name: string;
+  tts_model_id: string;
+  tts_stability: number;
+  tts_similarity_boost: number;
+  tts_style: number;
+  tts_use_speaker_boost: boolean;
+  tts_speed: number;
+  tts_max_chars: number;
+  tts_trigger: "cliente_pediu" | "cliente_mandou_audio" | "ambos" | "nunca";
 }
 
 interface Conversation {
