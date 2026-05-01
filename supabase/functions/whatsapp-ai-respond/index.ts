@@ -420,15 +420,24 @@ async function generateTtsBase64(
           text: cleanText,
           // v2.5 turbo tem prosódia melhor pra conversação curta em PT-BR
           model_id: "eleven_turbo_v2_5",
+          // language_code força o TTS a tratar como PT-BR (evita sotaque ruim
+          // e cadência "leitura de telejornal" que aparece quando ele fica em
+          // dúvida sobre a língua em frases muito curtas)
+          language_code: "pt",
           voice_settings: {
-            // stability mais baixa = entonação mais variada/expressiva (menos robô)
-            stability: 0.35,
-            similarity_boost: 0.75,
-            // style alto = mais "personalidade" da Roberta
-            style: 0.55,
+            // stability mais baixa = entonação mais variada/expressiva,
+            // essencial em frases curtas (que tendem a sair monótonas)
+            stability: 0.30,
+            similarity_boost: 0.72,
+            // style alto puxa a personalidade da voz e dá mais "vida"
+            style: 0.65,
             use_speaker_boost: true,
-            speed: 1.02,
+            // ligeiramente mais rápido = mais coloquial, menos "narrador"
+            speed: 1.06,
           },
+          // request stitching: como cada resposta é independente, deixar vazio
+          // mas o parâmetro abaixo melhora consistência de prosódia
+          apply_text_normalization: "auto",
         }),
       },
     );
