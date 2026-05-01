@@ -8,6 +8,8 @@ import { toast } from "@/hooks/use-toast";
 
 interface HealthResult {
   configured: { url: boolean; key: boolean; instance_secret: boolean };
+  url_host?: string | null;
+  key_length?: number;
   secret_value_length: number;
   secret_looks_like_token: boolean;
   instances: Array<{ name: string; status: string; number?: string | null; profile?: string | null }>;
@@ -97,7 +99,17 @@ export function EvolutionHealthcheck() {
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded bg-muted/30 p-2">
-                <div className="text-muted-foreground">Secret EVOLUTION_INSTANCE</div>
+                <div className="text-muted-foreground">EVOLUTION_API_URL</div>
+                <div className="font-mono">{result.url_host || "não configurado"}</div>
+              </div>
+              <div className="rounded bg-muted/30 p-2">
+                <div className="text-muted-foreground">EVOLUTION_API_KEY</div>
+                <div className="font-mono">
+                  {result.configured.key ? `${result.key_length} chars` : "não configurado"}
+                </div>
+              </div>
+              <div className="rounded bg-muted/30 p-2">
+                <div className="text-muted-foreground">EVOLUTION_INSTANCE</div>
                 <div className="font-mono">
                   {result.configured.instance_secret
                     ? `${result.secret_value_length} chars${
@@ -117,6 +129,13 @@ export function EvolutionHealthcheck() {
                 </div>
               </div>
             </div>
+
+            {result.fetch_error && (
+              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs">
+                <div className="font-medium mb-1">Erro ao consultar Evolution</div>
+                <div className="font-mono break-all">{result.fetch_error}</div>
+              </div>
+            )}
           </>
         )}
       </CardContent>

@@ -18,6 +18,8 @@ Deno.serve(async (req) => {
 
     const result: any = {
       configured: { url: !!EVO_URL, key: !!EVO_KEY, instance_secret: !!EVO_INSTANCE },
+      url_host: EVO_URL ? (() => { try { return new URL(/^https?:\/\//.test(EVO_URL) ? EVO_URL : `https://${EVO_URL}`).host; } catch { return "invalid"; } })() : null,
+      key_length: EVO_KEY.length,
       secret_value_length: EVO_INSTANCE.length,
       secret_looks_like_token: /^[A-Fa-f0-9]{32,}$/.test(EVO_INSTANCE),
       instances: [] as any[],
@@ -29,23 +31,37 @@ Deno.serve(async (req) => {
 
     if (EVO_URL && EVO_KEY) {
       const base = evoBaseUrl(EVO_URL);
-      const r = await fetch(`${base}/instance/fetchInstances`, { headers: { apikey: EVO_KEY } });
-      if (r.ok) {
-        const list = await r.json();
-        if (Array.isArray(list)) {
-          result.instances = list.map((i: any) => ({
-            name: i.name,
-            status: i.connectionStatus,
-            number: i.ownerJid?.replace(/@.*$/, "") ?? null,
-            profile: i.profileName ?? null,
-          }));
-          result.open_instance = result.instances.find((i: any) => i.status === "open") ?? null;
-          result.matched_instance =
-            result.instances.find((i: any) => i.name === EVO_INSTANCE) ?? null;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const r = await fetch(`${base}/instance/fetchInstances`, {
+          headers: { apikey: EVO_KEY },
+          signal: ctrl.signal,
+        });
+        if (r.ok) {
+          const list = await r.json();
+          if (Array.isArray(list)) {
+            result.instances = list.map((i: any) => ({
+              name: i.name,
+              status: i.connectionStatus,
+              number: i.ownerJid?.replace(/@.*$/, "") ?? null,
+              profile: i.profileName ?? null,
+            }));
+            result.open_instance = result.instances.find((i: any) => i.status === "open") ?? null;
+            result.matched_instance =
+              result.instances.find((i: any) => i.name === EVO_INSTANCE) ?? null;
+          }
+        } else {
+          const body = await r.text().catch(() => "");
+          result.fetch_error = `HTTP ${r.status}: ${body.slice(0, 200)}`;
         }
-      } else {
-        result.fetch_error = `HTTP ${r.status}`;
+      } catch (err) {
+        result.fetch_error = `Network: ${err instanceof Error ? err.message : String(err)}`;
+      } finally {
+        clearTimeout(timer);
       }
+    } else {
+      result.fetch_error = "EVOLUTION_API_URL ou EVOLUTION_API_KEY não configurados";
     }
 
     if (!result.matched_instance && result.open_instance) {

@@ -1,7 +1,7 @@
 // src/pages/CRM.tsx — Hub CRM (WhatsApp + IA + Win-back + IXC)
 import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Database, Activity, Inbox } from "lucide-react";
+import { MessageSquare, Bot, BookOpen, UserMinus, Activity, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 import { AdminWhatsApp } from "@/components/crm/AdminWhatsApp";
@@ -9,7 +9,6 @@ import { AdminBotIA } from "@/components/crm/AdminBotIA";
 import { AdminMessages } from "@/components/crm/AdminMessages";
 import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
-import { AdminIXC } from "@/components/crm/AdminIXC";
 import { EvolutionHealthcheck } from "@/components/crm/EvolutionHealthcheck";
 
 function AdminMessagesContainer() {
@@ -39,7 +38,6 @@ const TABS = [
   { value: "mensagens", label: "Mensagens", icon: Inbox, Component: AdminMessagesContainer },
   { value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
   { value: "winback", label: "Win-back", icon: UserMinus, Component: AdminChurnCampaign },
-  { value: "ixc", label: "IXC", icon: Database, Component: AdminIXC },
   { value: "healthcheck", label: "Healthcheck", icon: Activity, Component: EvolutionHealthcheck },
 ] as const;
 
@@ -57,7 +55,7 @@ export default function CRM() {
         </header>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
-          <TabsList className="grid grid-cols-7 w-full mb-4">
+          <TabsList className="grid grid-cols-6 w-full mb-4">
             {TABS.map(({ value, label, icon: Icon }) => (
               <TabsTrigger key={value} value={value} className="gap-2">
                 <Icon className="h-4 w-4" />
