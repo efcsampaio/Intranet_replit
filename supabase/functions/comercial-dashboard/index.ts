@@ -562,6 +562,18 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const minStart = [startDate, rankingStartDate].sort()[0];
   const maxEnd = [endDate, rankingEndDate].sort().reverse()[0];
 
+  // Garante que a janela de atendimentos sempre inclua os últimos 10 dias,
+  // necessário para detectar backoffices/PAPs ativos recentemente mesmo quando
+  // o período selecionado é curto (ex.: "Hoje").
+  const dezDiasAtrasStr = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 10);
+    return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  })();
+  const hojeAtendStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const atendStart = [minStart, dezDiasAtrasStr].sort()[0];
+  const atendEnd = [maxEnd, hojeAtendStr].sort().reverse()[0];
+
   const [
     contratosAtivacao,
     contratosCadastro,
