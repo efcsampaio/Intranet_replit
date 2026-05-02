@@ -777,6 +777,64 @@ Deno.serve(async (req) => {
       });
     }
 
+
+    // ============ HORÁRIO COMERCIAL ============
+    // Atendimento: seg-sáb 09h-20h (America/Sao_Paulo). Fora desse horário,
+    // o bot envia uma mensagem educada, registra a conversa na fila de
+    // follow-up e o cron `business-hours-followup` retorna no próximo dia útil.
+    if (!isWithinBusinessHours()) {
+      // Tenta buscar primeiro nome (de churn ou da conversa) para personalizar
+      let firstName: string | null = null;
+      try {
+        const { data: convForName } = await admin
+          .from("whatsapp_conversations")
+          .select("id, lead_id")
+          .eq("id", conversation_id)
+          .maybeSingle();
+        const { data: churnForName } = await admin
+          .from("churn_campaigns")
+          .select("client_name")
+          .eq("conversation_id", conversation_id)
+          .maybeSingle();
+        const fullName = churnForName?.client_name ?? null;
+        if (fullName) firstName = String(fullName).trim().split(/\s+/)[0];
+        void convForName;
+      } catch (_) { /* nome é opcional */ }
+
+      const offHoursMsg = offHoursReply(firstName);
+      const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
+      const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, offHoursMsg);
+
+      await admin.from("whatsapp_messages").insert({
+        conversation_id,
+        role: "assistant",
+        content: offHoursMsg,
+        metadata: { off_hours: true, evolution_ok: sent.ok },
+      });
+
+      // Registra na fila apenas se ainda não houver pendência aberta
+      const { data: existing } = await admin
+        .from("whatsapp_pending_followups")
+        .select("id")
+        .eq("conversation_id", conversation_id)
+        .eq("status", "pending")
+        .maybeSingle();
+
+      if (!existing) {
+        const scheduledFor = nextBusinessOpening();
+        await admin.from("whatsapp_pending_followups").insert({
+          conversation_id,
+          phone,
+          scheduled_for: scheduledFor.toISOString(),
+        });
+      }
+
+      return new Response(JSON.stringify({ off_hours: true, queued: !existing }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Handoff
     const handoffHit = (cfg.handoff_keywords as string[] | null)?.some((kw) =>
       matchesHandoffKeyword(lastUserMsg.content, kw),
