@@ -1175,6 +1175,33 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       .update({ last_message_at: new Date().toISOString() })
       .eq("id", conversation_id);
 
+    // === Notifica contato master (apenas em conversas de win-back/churn) ===
+    if (isChurnConversation) {
+      try {
+        const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
+        const clientName = (churn as any)?.client_name ?? "Cliente";
+        const masterMsg =
+          `🤖 *Elis · Win-back*\n` +
+          `👤 ${clientName} (${phone})\n\n` +
+          `💬 Cliente: ${(lastUser?.content ?? "").toString().slice(0, 220)}\n\n` +
+          `🗣️ Elis: ${reply.slice(0, 280)}`;
+        await fetch(`${SUPABASE_URL}/functions/v1/notify-master`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}` },
+          body: JSON.stringify({
+            kind: "client_response",
+            message: masterMsg,
+            conversation_id,
+            phone,
+            client_name: clientName,
+            meta: { tools: toolCallsMade.map((t) => t.name) },
+          }),
+        }).catch((e) => console.warn("notify-master failed:", e));
+      } catch (e) {
+        console.warn("notify-master block error:", e);
+      }
+    }
+
     return new Response(
       JSON.stringify({ ok: true, reply, sent: sent.ok, tools: toolCallsMade }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
