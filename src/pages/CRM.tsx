@@ -41,6 +41,7 @@ const TABS = [
   { value: "mensagens", label: "Mensagens", icon: Inbox, Component: AdminMessagesContainer },
   { value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
   { value: "winback", label: "Win-back", icon: UserMinus, Component: AdminChurnCampaign },
+  { value: "remarketing", label: "Remarketing", icon: Sparkles, Component: AdminRemarketing },
   { value: "healthcheck", label: "Healthcheck", icon: Activity, Component: EvolutionHealthcheck },
 ] as const;
 
