@@ -29,8 +29,19 @@ interface AggregateInput {
   endDate: string;
   rankingStartDate: string;
   rankingEndDate: string;
-  mode?: "summary" | "full" | "instaladasAguardando" | "comparativoCondominios";
+  mode?: "summary" | "full" | "instaladasAguardando" | "comparativoCondominios" | "historicoSummary" | "papHistorico";
   targetCondominios?: string[];
+}
+
+function normalizeMode(mode: string | null | undefined): AggregateInput["mode"] {
+  if (
+    mode === "full" ||
+    mode === "instaladasAguardando" ||
+    mode === "comparativoCondominios" ||
+    mode === "historicoSummary" ||
+    mode === "papHistorico"
+  ) return mode;
+  return "summary";
 }
 
 interface QtdAgg {
@@ -243,6 +254,37 @@ async function fetchContratosComFiltro(
     pagina += 1;
   }
   return todos;
+}
+
+async function fetchContratosPeriodoBasico(apiToken: string, startDate: string, endDate: string) {
+  const [contratosAtivacao, contratosCadastro] = await Promise.all([
+    fetchContratosComFiltro(apiToken, "data_ativacao", startDate, endDate),
+    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", startDate, endDate),
+  ]);
+
+  const contratoMap = new Map<string, Record<string, unknown>>();
+  for (const c of [...contratosAtivacao, ...contratosCadastro]) {
+    const id = String(c.id ?? "");
+    if (id) contratoMap.set(id, c);
+  }
+  return Array.from(contratoMap.values());
+}
+
+function contarVendasPeriodoBasico(contratos: Array<Record<string, unknown>>, startDate: string, endDate: string) {
+  const mapaPeriodo = new Map<string, Record<string, unknown>>();
+  for (const c of contratos) {
+    if (String(c.status ?? "") !== "P") continue;
+    if (!isDateWithin(getDataBaseContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k) mapaPeriodo.set(k, c);
+  }
+  for (const c of contratos) {
+    if (String(c.status ?? "") !== "A") continue;
+    if (!isDateWithin(getDataAtivacaoContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k && !mapaPeriodo.has(k)) mapaPeriodo.set(k, c);
+  }
+  return mapaPeriodo.size;
 }
 
 async function fetchAtendimentosPeriodoComFiltro(
@@ -538,6 +580,92 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   const { startDate, endDate, rankingStartDate, rankingEndDate } = input;
   const isFullMode = input.mode === "full";
   const isInstaladasAguardandoMode = input.mode === "instaladasAguardando";
+
+  if (input.mode === "historicoSummary") {
+    const contratos = await fetchContratosPeriodoBasico(apiToken, startDate, endDate);
+    const vendasNoPeriodoCount = contarVendasPeriodoBasico(contratos, startDate, endDate);
+    const instalacoesNoPeriodoCount = contratos.filter((c) =>
+      String(c.status ?? "") === "A" && isDateWithin(getDataAtivacaoContrato(c), startDate, endDate)
+    ).length;
+
+    return {
+      mode: "historicoSummary",
+      instalacoesNoPeriodoCount,
+      vendasNoPeriodoCount,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  if (input.mode === "papHistorico") {
+    const [contratos, vendedoresResp, funcionariosResp] = await Promise.all([
+      fetchContratosPeriodoBasico(apiToken, rankingStartDate, rankingEndDate),
+      ixcListar(apiToken, "/vendedor", {
+        qtype: "id", query: "", session: "1",
+        sortname: "id", sortorder: "asc",
+        rp: "1000", page: "1", grid_param: "[]",
+      }),
+      ixcListar(apiToken, "/funcionarios", {
+        qtype: "id", query: "", session: "1",
+        sortname: "id", sortorder: "asc",
+        rp: "1000", page: "1", grid_param: "[]",
+      }).catch(() => ixcListar(apiToken, "/funcionario", {
+        qtype: "id", query: "", session: "1",
+        sortname: "id", sortorder: "asc",
+        rp: "1000", page: "1", grid_param: "[]",
+      })),
+    ]);
+
+    const vendedorIxcMap = new Map<string, Record<string, unknown>>();
+    for (const v of vendedoresResp.registros ?? []) {
+      if (v?.id != null) vendedorIxcMap.set(String(v.id), v);
+    }
+    const vendedorMap = new Map<string, string>();
+    for (const f of funcionariosResp.registros ?? []) {
+      if (f?.id == null) continue;
+      const idStr = String(f.id);
+      vendedorMap.set(idStr, String(f.funcionario || f.nome || f.razao || f.nome_fantasia || `Vendedor #${idStr}`));
+    }
+
+    const normalizeName = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const PAP_NOMES = ["ordilei", "douglas", "shirle", "shirley", "jenifer", "jeniffer", "jennifer", "kelly", "jean", "mauricio"];
+    const getNomePap = (id: string) => String(
+      vendedorIxcMap.get(id)?.nome ??
+      vendedorIxcMap.get(id)?.vendedor ??
+      vendedorMap.get(id) ??
+      `#${id}`,
+    );
+    const isPapName = (nome: string) => {
+      const n = normalizeName(nome);
+      return Boolean(n) && PAP_NOMES.some((pn) => n.includes(pn));
+    };
+
+    const contagem = new Map<string, number>();
+    const rankingMap = new Map<string, Record<string, unknown>>();
+    for (const c of contratos) {
+      if (String(c.status ?? "") === "P" && isDateWithin(getDataBaseContrato(c), rankingStartDate, rankingEndDate)) {
+        const k = getChaveContrato(c);
+        if (k) rankingMap.set(k, c);
+      }
+      if (String(c.status ?? "") === "A" && isDateWithin(getDataAtivacaoContrato(c), rankingStartDate, rankingEndDate)) {
+        const k = getChaveContrato(c);
+        if (k && !rankingMap.has(k)) rankingMap.set(k, c);
+      }
+    }
+    for (const c of rankingMap.values()) {
+      const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
+      if (!id || id === "0" || id === "1" || !isPapName(getNomePap(id))) continue;
+      contagem.set(id, (contagem.get(id) ?? 0) + 1);
+    }
+
+    return {
+      mode: "papHistorico",
+      rankingVendedoresPap: Array.from(contagem.entries())
+        .map(([id, totalSales]) => ({ sellerId: id, sellerName: getNomePap(id), totalSales }))
+        .sort((a, b) => b.totalSales - a.totalSales || a.sellerName.localeCompare(b.sellerName)),
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   const shouldLoadVendasDia = !isInstaladasAguardandoMode;
   const shouldLoadAgendamentosDia = !isInstaladasAguardandoMode;
   const shouldLoadAguardandoRestanteMes = true;
@@ -1186,7 +1314,7 @@ Deno.serve(async (req) => {
         endDate: u.searchParams.get("endDate") ?? "",
         rankingStartDate: u.searchParams.get("rankingStartDate") ?? "",
         rankingEndDate: u.searchParams.get("rankingEndDate") ?? "",
-        mode: u.searchParams.get("mode") === "full" ? "full" : u.searchParams.get("mode") === "instaladasAguardando" ? "instaladasAguardando" : "summary",
+        mode: normalizeMode(u.searchParams.get("mode")),
       };
     } else {
       input = await req.json();
