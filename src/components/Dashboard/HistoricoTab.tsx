@@ -635,6 +635,10 @@ export default function HistoricoTab() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <HistoricoFinanceiroCard periodos={periodos} />
+        <HistoricoGastosCard periodos={periodos} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4">
         <HistoricoComercialCard periodos={periodos} />
       </div>
 
