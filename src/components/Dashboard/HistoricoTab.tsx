@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth } from "date-fns";
+import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth, startOfYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,7 +19,7 @@ import {
   filterInputClass,
 } from "@/lib/theme";
 
-type PresetKey = "3m" | "6m" | "12m" | "custom";
+type PresetKey = "3m" | "6m" | "12m" | "ano" | "custom";
 
 interface Periodo {
   key: string;
@@ -35,20 +35,30 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
   if (preset === "custom") {
     return [{ key: "custom", label: "Período selecionado", startDate: customStart, endDate: customEnd }];
   }
-  const months = preset === "3m" ? 3 : preset === "6m" ? 6 : 12;
-  const periodos: Periodo[] = [];
-  for (let i = months - 1; i >= 0; i--) {
-    const ref = subMonths(today, i);
-    periodos.push({
-      key: format(ref, "yyyy-MM"),
-      label: format(ref, "MMM/yy"),
-      startDate: format(startOfMonth(ref), "yyyy-MM-dd"),
-      endDate: format(endOfMonth(ref), "yyyy-MM-dd"),
-      isCurrent: isSameMonth(ref, today),
-      diasNoMes: getDaysInMonth(ref),
-    });
+
+  let monthsToShow: Date[] = [];
+  if (preset === "ano") {
+    // Janeiro até o mês atual (mês atual marcado como isCurrent e excluído dos cálculos)
+    const yearStart = startOfYear(today);
+    const currentMonthIndex = today.getMonth(); // 0..11
+    for (let i = 0; i <= currentMonthIndex; i++) {
+      monthsToShow.push(new Date(yearStart.getFullYear(), i, 1));
+    }
+  } else {
+    const months = preset === "3m" ? 3 : preset === "6m" ? 6 : 12;
+    for (let i = months - 1; i >= 0; i--) {
+      monthsToShow.push(subMonths(today, i));
+    }
   }
-  return periodos;
+
+  return monthsToShow.map((ref) => ({
+    key: format(ref, "yyyy-MM"),
+    label: format(ref, "MMM/yy"),
+    startDate: format(startOfMonth(ref), "yyyy-MM-dd"),
+    endDate: format(endOfMonth(ref), "yyyy-MM-dd"),
+    isCurrent: isSameMonth(ref, today),
+    diasNoMes: getDaysInMonth(ref),
+  }));
 }
 
 const fmtMoney = (n: number) =>
@@ -70,6 +80,26 @@ function useHistoricoFinanceiro(periodos: Periodo[]) {
           });
           if (error) throw error;
           return { ...p, totalRecebido: Number(data?.totalRecebido ?? 0) };
+        })
+      );
+      return results;
+    },
+  });
+}
+
+function useHistoricoGastos(periodos: Periodo[]) {
+  return useQuery({
+    queryKey: ["historico-gastos", periodos.map((p) => p.key).join(",")],
+    enabled: periodos.length > 0,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const results = await Promise.all(
+        periodos.map(async (p) => {
+          const { data, error } = await supabase.functions.invoke("financeiro-gastos", {
+            body: { startDate: p.startDate, endDate: p.endDate },
+          });
+          if (error) throw error;
+          return { ...p, totalPago: Number(data?.totalPago ?? 0) };
         })
       );
       return results;
@@ -135,6 +165,54 @@ function useHistoricoPap(periodos: Periodo[]) {
   });
 }
 
+function HistoricoGastosCard({ periodos }: { periodos: Periodo[] }) {
+  const { data, isLoading } = useHistoricoGastos(periodos);
+  const fechados = useMemo(() => (data ?? []).filter((d) => !d.isCurrent), [data]);
+  const total = useMemo(() => fechados.reduce((s, x) => s + x.totalPago, 0), [fechados]);
+  const media = fechados.length > 0 ? total / fechados.length : 0;
+  const mesAtual = (data ?? []).find((d) => d.isCurrent);
+
+  return (
+    <div className={glassCardClass + " animate-fade-in"}>
+      <div className="flex items-center justify-between mb-3">
+        <span className={cardLabelClass}>Histórico de Gastos</span>
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10">
+          <DollarSign className="h-4 w-4 text-rose-400" />
+        </div>
+      </div>
+      <div className="flex items-baseline gap-4 mb-3 flex-wrap">
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Total (meses fechados)</p>
+          <p className="text-2xl md:text-3xl font-bold text-rose-400 drop-shadow-[0_0_12px_rgba(251,113,133,0.35)]">
+            {fmtMoney(total)}
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Média / mês</p>
+          <p className="text-lg font-semibold text-slate-200">{fmtMoney(media)}</p>
+        </div>
+        {mesAtual && (
+          <div>
+            <p className="text-[10px] uppercase text-slate-400">Mês atual (parcial)</p>
+            <p className="text-lg font-semibold text-rose-300">{fmtMoney(mesAtual.totalPago)}</p>
+          </div>
+        )}
+      </div>
+      {isLoading ? (
+        <p className={cardDescClass}>Carregando histórico…</p>
+      ) : (
+        <MiniBarChart
+          data={fechados.map((d) => ({ label: d.label, value: d.totalPago }))}
+          format={fmtMoney}
+          color="#fb7185"
+        />
+      )}
+      <p className={cardDescClass + " mt-3"}>
+        Total de contas pagas (Contas a Pagar) por mês. Mês atual exibido apenas como parcial.
+      </p>
+    </div>
+  );
+}
 
 // ============= UI =============
 
@@ -157,6 +235,7 @@ function PeriodoSelector({
     { key: "3m", label: "3 meses" },
     { key: "6m", label: "6 meses" },
     { key: "12m", label: "12 meses" },
+    { key: "ano", label: "No Ano" },
     { key: "custom", label: "Personalizado" },
   ];
   return (
@@ -288,7 +367,7 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
   return (
     <div className={glassCardClass + " animate-fade-in"}>
       <div className="flex items-center justify-between mb-3">
-        <span className={cardLabelClass}>Histórico Financeiro</span>
+        <span className={cardLabelClass}>Histórico de Recebimentos</span>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
           <DollarSign className="h-4 w-4 text-emerald-400" />
         </div>
@@ -556,6 +635,10 @@ export default function HistoricoTab() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <HistoricoFinanceiroCard periodos={periodos} />
+        <HistoricoGastosCard periodos={periodos} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4">
         <HistoricoComercialCard periodos={periodos} />
       </div>
 
