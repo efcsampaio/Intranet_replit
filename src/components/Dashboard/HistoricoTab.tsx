@@ -88,7 +88,13 @@ function useHistoricoComercial(periodos: Periodo[]) {
       const results: Array<Periodo & { vendas: number; instalacoes: number }> = [];
       for (const p of periodos) {
         const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
-          body: { startDate: p.startDate, endDate: p.endDate, mode: "summary" },
+          body: {
+            startDate: p.startDate,
+            endDate: p.endDate,
+            rankingStartDate: p.startDate,
+            rankingEndDate: p.endDate,
+            mode: "summary",
+          },
         });
         if (error) throw error;
         results.push({
@@ -102,32 +108,34 @@ function useHistoricoComercial(periodos: Periodo[]) {
   });
 }
 
-// Hook dedicado para ranking PAP (modo full, mais pesado) — sequencial.
+// Ranking PAP: usa apenas 1 chamada "full" cobrindo o range completo
+// (evita N chamadas pesadas que estouram o WORKER_RESOURCE_LIMIT).
 function useHistoricoPap(periodos: Periodo[]) {
+  const fechados = periodos.filter((p) => !p.isCurrent);
+  const start = fechados[0]?.startDate;
+  const end = fechados[fechados.length - 1]?.endDate;
+
   return useQuery({
-    queryKey: ["historico-pap", periodos.map((p) => p.key).join(",")],
-    enabled: periodos.length > 0,
+    queryKey: ["historico-pap-range", start, end],
+    enabled: !!start && !!end,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-      const results: Array<Periodo & { rankingPap: Array<{ sellerId: string; sellerName: string; totalSales: number }> }> = [];
-      for (const p of periodos) {
-        const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
-          body: {
-            startDate: p.startDate,
-            endDate: p.endDate,
-            rankingStartDate: p.startDate,
-            rankingEndDate: p.endDate,
-            mode: "full",
-          },
-        });
-        if (error) throw error;
-        const rankingPap = Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [];
-        results.push({ ...p, rankingPap });
-      }
-      return results;
+      const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+        body: {
+          startDate: start,
+          endDate: end,
+          rankingStartDate: start,
+          rankingEndDate: end,
+          mode: "full",
+        },
+      });
+      if (error) throw error;
+      const rankingPap = Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [];
+      return rankingPap as Array<{ sellerId: string; sellerName: string; totalSales: number }>;
     },
   });
 }
+
 
 // ============= UI =============
 
@@ -451,25 +459,19 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
 }
 
 function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
-  const { data, isLoading } = useHistoricoPap(periodos);
+  const { data: ranking, isLoading } = useHistoricoPap(periodos);
 
-  // Agrega vendas PAP por vendedor ao longo dos períodos
-  const ranking = useMemo(() => {
-    const map = new Map<string, { sellerName: string; total: number; perPeriod: Record<string, number> }>();
-    for (const p of data ?? []) {
-      for (const r of p.rankingPap ?? []) {
-        const cur = map.get(r.sellerId) ?? { sellerName: r.sellerName, total: 0, perPeriod: {} };
-        cur.total += r.totalSales;
-        cur.perPeriod[p.key] = r.totalSales;
-        map.set(r.sellerId, cur);
-      }
-    }
-    return Array.from(map.entries())
-      .map(([id, v]) => ({ id, ...v }))
-      .sort((a, b) => b.total - a.total);
-  }, [data]);
+  const ordenado = useMemo(
+    () => [...(ranking ?? [])].sort((a, b) => b.totalSales - a.totalSales),
+    [ranking]
+  );
+  const totalGeral = ordenado.reduce((s, r) => s + r.totalSales, 0);
 
-  const totalGeral = ranking.reduce((s, r) => s + r.total, 0);
+  const fechados = periodos.filter((p) => !p.isCurrent);
+  const rangeLabel =
+    fechados.length > 0
+      ? `${fechados[0].label} → ${fechados[fechados.length - 1].label}`
+      : "—";
 
   return (
     <div className={glassCardClass + " animate-fade-in"}>
@@ -479,15 +481,18 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
           <Users className="h-4 w-4 text-amber-400" />
         </div>
       </div>
-      <div className="mb-3">
-        <p className="text-[10px] uppercase text-slate-400">Total de vendas PAP</p>
-        <p className="text-2xl md:text-3xl font-bold text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]">
-          {totalGeral}
-        </p>
+      <div className="mb-3 flex items-baseline gap-3 flex-wrap">
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Total PAP no período</p>
+          <p className="text-2xl md:text-3xl font-bold text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]">
+            {totalGeral}
+          </p>
+        </div>
+        <span className="text-[10px] text-slate-500">({rangeLabel})</span>
       </div>
       {isLoading ? (
-        <p className={cardDescClass}>Carregando histórico…</p>
-      ) : ranking.length === 0 ? (
+        <p className={cardDescClass}>Carregando ranking PAP…</p>
+      ) : ordenado.length === 0 ? (
         <p className={cardDescClass}>Sem vendas PAP no período.</p>
       ) : (
         <div className="overflow-x-auto -mx-2">
@@ -495,24 +500,16 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
             <thead>
               <tr className="text-slate-400 border-b border-white/5">
                 <th className="text-left py-1.5 px-2 font-medium">Vendedor</th>
-                {(data ?? []).map((p) => (
-                  <th key={p.key} className="text-right py-1.5 px-2 font-medium">
-                    {p.label}
-                  </th>
-                ))}
-                <th className="text-right py-1.5 px-2 font-semibold text-amber-300">Total</th>
+                <th className="text-right py-1.5 px-2 font-semibold text-amber-300">Vendas</th>
               </tr>
             </thead>
             <tbody>
-              {ranking.map((r) => (
-                <tr key={r.id} className="border-b border-white/5 last:border-0">
+              {ordenado.map((r) => (
+                <tr key={r.sellerId} className="border-b border-white/5 last:border-0">
                   <td className="py-1.5 px-2 text-slate-200 capitalize">{r.sellerName.toLowerCase()}</td>
-                  {(data ?? []).map((p) => (
-                    <td key={p.key} className="text-right py-1.5 px-2 text-slate-300 tabular-nums">
-                      {r.perPeriod[p.key] ?? 0}
-                    </td>
-                  ))}
-                  <td className="text-right py-1.5 px-2 font-semibold text-amber-300 tabular-nums">{r.total}</td>
+                  <td className="text-right py-1.5 px-2 font-semibold text-amber-300 tabular-nums">
+                    {r.totalSales}
+                  </td>
                 </tr>
               ))}
             </tbody>
