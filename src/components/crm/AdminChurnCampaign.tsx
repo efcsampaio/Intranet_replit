@@ -13,7 +13,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy } from "lucide-react";
+import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X } from "lucide-react";
 import { KpiCard } from "@/components/crm/KpiCard";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -110,6 +110,16 @@ export function AdminChurnCampaign() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [ticketsCache, setTicketsCache] = useState<Record<string, { loading: boolean; tickets: any[]; error?: string }>>({});
 
+  // Filtros pós-busca (perfil e motivo)
+  const [profileFilter, setProfileFilter] = useState<Set<string>>(new Set());
+  const [reasonFilter, setReasonFilter] = useState<Set<string>>(new Set());
+
+  const isInadimplenciaItem = (item: ChurnItem) => {
+    if (item.cancellation_category === "I") return true;
+    const txt = (item.cancellation_reason ?? "").toLowerCase();
+    return /inadimpl|atras|d[eé]bito|n[aã]o\s*pag/i.test(txt);
+  };
+
   const toggleExpand = async (item: ChurnItem) => {
     const key = item.contract_id;
     if (expandedId === key) {
@@ -161,6 +171,8 @@ export function AdminChurnCampaign() {
     setLoading(true);
     setItems([]);
     setSelected(new Set());
+    setProfileFilter(new Set());
+    setReasonFilter(new Set());
     const { data, error } = await supabase.functions.invoke("ixc-query", {
       body: {
         action: "list_churn",
@@ -193,7 +205,7 @@ export function AdminChurnCampaign() {
       toast({ title: "Selecione ao menos 1 cliente", variant: "destructive" });
       return;
     }
-    const payloadItems = items
+    const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
       .map((i) => ({ ...i, old_value: normalizeIxcMonthlyValue(i.old_value) }));
     setSending(true);
@@ -223,12 +235,47 @@ export function AdminChurnCampaign() {
     next.has(id) ? next.delete(id) : next.add(id);
     setSelected(next);
   };
+  // Defesa em profundidade: aplica novamente o filtro de inadimplência client-side,
+  // pois algumas finalidades vêm vazias do IXC e podem furar o filtro do backend.
+  const baseItems = useMemo(
+    () => (excludeInad ? items.filter((i) => !isInadimplenciaItem(i)) : items),
+    [items, excludeInad],
+  );
+
+  const profileOptions = useMemo(() => {
+    const set = new Set<string>();
+    baseItems.forEach((i) => set.add(i.profile_name ?? "__none__"));
+    return Array.from(set).sort((a, b) => {
+      if (a === "__none__") return 1;
+      if (b === "__none__") return -1;
+      return a.localeCompare(b, "pt-BR");
+    });
+  }, [baseItems]);
+
+  const reasonOptions = useMemo(() => {
+    const set = new Set<string>();
+    baseItems.forEach((i) => set.add(i.cancellation_reason ?? "__none__"));
+    return Array.from(set).sort((a, b) => {
+      if (a === "__none__") return 1;
+      if (b === "__none__") return -1;
+      return a.localeCompare(b, "pt-BR");
+    });
+  }, [baseItems]);
+
+  const filteredItems = useMemo(() => {
+    return baseItems.filter((i) => {
+      if (profileFilter.size > 0 && !profileFilter.has(i.profile_name ?? "__none__")) return false;
+      if (reasonFilter.size > 0 && !reasonFilter.has(i.cancellation_reason ?? "__none__")) return false;
+      return true;
+    });
+  }, [baseItems, profileFilter, reasonFilter]);
+
   const eligible = useMemo(
-    () => items.filter((i) => i.phone && i.phone.replace(/\D/g, "").length >= 8),
-    [items],
+    () => filteredItems.filter((i) => i.phone && i.phone.replace(/\D/g, "").length >= 8),
+    [filteredItems],
   );
   const sortedItems = useMemo(() => {
-    const arr = [...items];
+    const arr = [...filteredItems];
     const dir = sortDir === "asc" ? 1 : -1;
     arr.sort((a, b) => {
       if (sortKey === "tenure") return ((a.tenure_days ?? -1) - (b.tenure_days ?? -1)) * dir;
@@ -236,7 +283,6 @@ export function AdminChurnCampaign() {
         return (new Date(a.cancellation_date).getTime() - new Date(b.cancellation_date).getTime()) * dir;
       }
       if (sortKey === "profile") {
-        // Sem perfil sempre vai pro fim, independente da direção
         const an = a.profile_name ?? "";
         const bn = b.profile_name ?? "";
         if (!an && !bn) return 0;
@@ -244,14 +290,19 @@ export function AdminChurnCampaign() {
         if (!bn) return -1;
         return an.localeCompare(bn, "pt-BR") * dir;
       }
-      // reason
       return (a.cancellation_reason ?? "").localeCompare(b.cancellation_reason ?? "", "pt-BR") * dir;
     });
     return arr;
-  }, [items, sortKey, sortDir]);
+  }, [filteredItems, sortKey, sortDir]);
   const toggleAll = () => {
     if (selected.size === eligible.length) setSelected(new Set());
     else setSelected(new Set(eligible.map((i) => i.contract_id)));
+  };
+
+  const toggleFilterValue = (set: Set<string>, value: string, setter: (s: Set<string>) => void) => {
+    const next = new Set(set);
+    next.has(value) ? next.delete(value) : next.add(value);
+    setter(next);
   };
 
   const stats = useMemo(() => ({
@@ -487,13 +538,118 @@ export function AdminChurnCampaign() {
       {/* Lista de cancelados */}
       {items.length > 0 && (
         <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <h3 className="text-lg font-semibold">
-              {items.length} cancelados elegíveis · {selected.size} selecionados
+              {filteredItems.length} de {baseItems.length} cancelados · {selected.size} selecionados
+              {(profileFilter.size > 0 || reasonFilter.size > 0) && (
+                <span className="ml-2 text-xs font-normal text-k2-cyan">(filtros ativos)</span>
+              )}
             </h3>
-            <Button variant="outline" size="sm" onClick={toggleAll}>
-              {selected.size === items.length ? "Desmarcar todos" : "Selecionar todos"}
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Filtro de Perfil */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      "border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/30 hover:text-k2-cyan",
+                      profileFilter.size > 0 && "border-k2-cyan/50 text-k2-cyan",
+                    )}
+                  >
+                    <Filter className="w-3 h-3 mr-1.5" />
+                    Perfil {profileFilter.size > 0 && `(${profileFilter.size})`}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-2 bg-slate-900 border-white/10 text-slate-100 max-h-80 overflow-y-auto" align="end">
+                  <div className="flex items-center justify-between mb-2 px-1">
+                    <span className="text-xs text-slate-400">Filtrar por perfil</span>
+                    {profileFilter.size > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-1.5 text-xs text-slate-400 hover:text-k2-cyan"
+                        onClick={() => setProfileFilter(new Set())}
+                      >
+                        <X className="w-3 h-3 mr-1" /> Limpar
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    {profileOptions.map((opt) => {
+                      const checked = profileFilter.has(opt);
+                      const label = opt === "__none__" ? "(sem perfil)" : opt;
+                      return (
+                        <label
+                          key={opt}
+                          className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 cursor-pointer text-sm"
+                        >
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={() => toggleFilterValue(profileFilter, opt, setProfileFilter)}
+                          />
+                          <span className="flex-1 truncate" title={label}>{label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {/* Filtro de Motivo */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      "border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/30 hover:text-k2-cyan",
+                      reasonFilter.size > 0 && "border-k2-cyan/50 text-k2-cyan",
+                    )}
+                  >
+                    <Filter className="w-3 h-3 mr-1.5" />
+                    Motivo {reasonFilter.size > 0 && `(${reasonFilter.size})`}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-2 bg-slate-900 border-white/10 text-slate-100 max-h-80 overflow-y-auto" align="end">
+                  <div className="flex items-center justify-between mb-2 px-1">
+                    <span className="text-xs text-slate-400">Filtrar por motivo</span>
+                    {reasonFilter.size > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-1.5 text-xs text-slate-400 hover:text-k2-cyan"
+                        onClick={() => setReasonFilter(new Set())}
+                      >
+                        <X className="w-3 h-3 mr-1" /> Limpar
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    {reasonOptions.map((opt) => {
+                      const checked = reasonFilter.has(opt);
+                      const label = opt === "__none__" ? "(sem motivo)" : opt;
+                      return (
+                        <label
+                          key={opt}
+                          className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 cursor-pointer text-sm"
+                        >
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={() => toggleFilterValue(reasonFilter, opt, setReasonFilter)}
+                          />
+                          <span className="flex-1 truncate" title={label}>{label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              <Button variant="outline" size="sm" onClick={toggleAll}>
+                {selected.size === eligible.length && eligible.length > 0 ? "Desmarcar todos" : "Selecionar todos"}
+              </Button>
+            </div>
           </div>
 
           <div className="border border-border rounded-lg overflow-hidden max-h-[480px] overflow-y-auto">
