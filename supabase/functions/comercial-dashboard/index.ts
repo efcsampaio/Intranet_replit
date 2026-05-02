@@ -641,20 +641,40 @@ async function aggregate(apiToken: string, input: AggregateInput) {
 
     const contagem = new Map<string, number>();
     const rankingMap = new Map<string, Record<string, unknown>>();
+    const dataByKey = new Map<string, string | undefined>();
     for (const c of contratos) {
+      const k = getChaveContrato(c);
       if (String(c.status ?? "") === "P" && isDateWithin(getDataBaseContrato(c), rankingStartDate, rankingEndDate)) {
-        const k = getChaveContrato(c);
-        if (k) rankingMap.set(k, c);
+        if (k) {
+          rankingMap.set(k, c);
+          dataByKey.set(k, getDataBaseContrato(c));
+        }
       }
       if (String(c.status ?? "") === "A" && isDateWithin(getDataAtivacaoContrato(c), rankingStartDate, rankingEndDate)) {
-        const k = getChaveContrato(c);
-        if (k && !rankingMap.has(k)) rankingMap.set(k, c);
+        if (k && !rankingMap.has(k)) {
+          rankingMap.set(k, c);
+          dataByKey.set(k, getDataAtivacaoContrato(c));
+        }
       }
     }
-    for (const c of rankingMap.values()) {
+
+    // Mensal: total time PAP + por vendedor
+    const monthlyTotal = new Map<string, number>(); // "YYYY-MM" -> total
+    const monthlyBySeller = new Map<string, Map<string, number>>(); // sellerId -> (YYYY-MM -> count)
+
+    for (const [k, c] of rankingMap.entries()) {
       const id = c.id_vendedor_ativ ? String(c.id_vendedor_ativ) : "";
       if (!id || id === "0" || id === "1" || !isPapName(getNomePap(id))) continue;
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
+
+      const dt = dataByKey.get(k);
+      if (dt && dt.length >= 7) {
+        const ym = dt.substring(0, 7);
+        monthlyTotal.set(ym, (monthlyTotal.get(ym) ?? 0) + 1);
+        if (!monthlyBySeller.has(id)) monthlyBySeller.set(id, new Map());
+        const m = monthlyBySeller.get(id)!;
+        m.set(ym, (m.get(ym) ?? 0) + 1);
+      }
     }
 
     return {
@@ -662,6 +682,16 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       rankingVendedoresPap: Array.from(contagem.entries())
         .map(([id, totalSales]) => ({ sellerId: id, sellerName: getNomePap(id), totalSales }))
         .sort((a, b) => b.totalSales - a.totalSales || a.sellerName.localeCompare(b.sellerName)),
+      monthlyTotalPap: Array.from(monthlyTotal.entries())
+        .map(([month, total]) => ({ month, total }))
+        .sort((a, b) => a.month.localeCompare(b.month)),
+      monthlyBySeller: Array.from(monthlyBySeller.entries()).map(([sellerId, m]) => ({
+        sellerId,
+        sellerName: getNomePap(sellerId),
+        points: Array.from(m.entries())
+          .map(([month, total]) => ({ month, total }))
+          .sort((a, b) => a.month.localeCompare(b.month)),
+      })),
       generatedAt: new Date().toISOString(),
     };
   }
