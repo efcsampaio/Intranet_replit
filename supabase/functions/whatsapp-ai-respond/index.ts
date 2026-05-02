@@ -287,12 +287,11 @@ async function executeHandoffCommercial(opts: {
 
   // Fire-and-forget: gera log estruturado de acionamento p/ remarketing
   try {
-    fetch(`${SUPABASE_URL}/functions/v1/outreach-log-generate`, {
+    const sbUrl = Deno.env.get("SUPABASE_URL")!;
+    const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    fetch(`${sbUrl}/functions/v1/outreach-log-generate`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
-      },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${svc}` },
       body: JSON.stringify({ conversation_id: campaign.conversation_id }),
     }).catch((e) => console.warn("outreach-log-generate dispatch failed:", e));
   } catch (e) {
