@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth } from "date-fns";
+import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth, startOfYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
