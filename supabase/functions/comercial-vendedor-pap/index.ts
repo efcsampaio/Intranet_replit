@@ -295,7 +295,17 @@ async function buscarVendas(
         "Sem condomínio";
 
       const status = String((r as any).status ?? "").toUpperCase();
-      if (status === "A") ativas++;
+      const dataCancel =
+        normalizeIxcDate((r as any).data_cancelamento) ||
+        normalizeIxcDate((r as any).data_desativacao) ||
+        normalizeIxcDate((r as any).data_cancela) ||
+        normalizeIxcDate((r as any).data_inativacao) ||
+        "";
+      // Contratos não-ativos SEM data de cancelamento (tipicamente status "P"
+      // aguardando instalação) são considerados ativos para fins de qualidade
+      // de venda — o contrato ainda não foi efetivado, mas também não foi cancelado.
+      const isAtivoEfetivo = status === "A" || (!dataCancel && status !== "C" && status !== "D" && status !== "N");
+      if (isAtivoEfetivo) ativas++;
       else canceladas++;
 
       totalValor += valor;
@@ -317,12 +327,7 @@ async function buscarVendas(
           normalizeIxcDate((r as any).data) ||
           normalizeIxcDate((r as any).data_cadastro_sistema) ||
           "",
-        dataCancelamento:
-          normalizeIxcDate((r as any).data_cancelamento) ||
-          normalizeIxcDate((r as any).data_desativacao) ||
-          normalizeIxcDate((r as any).data_cancela) ||
-          normalizeIxcDate((r as any).data_inativacao) ||
-          "",
+        dataCancelamento: dataCancel,
       });
     }
   }
@@ -361,7 +366,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const cacheKey = `${sellerId}|${startDate}|${endDate}|v5`;
+    const cacheKey = `${sellerId}|${startDate}|${endDate}|v6`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
