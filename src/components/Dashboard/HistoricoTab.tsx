@@ -319,7 +319,7 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
   return (
     <div className={glassCardClass + " animate-fade-in"}>
       <div className="flex items-center justify-between mb-3">
-        <span className={cardLabelClass}>Histórico Financeiro</span>
+        <span className={cardLabelClass}>Histórico de Recebimentos</span>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
           <DollarSign className="h-4 w-4 text-emerald-400" />
         </div>
