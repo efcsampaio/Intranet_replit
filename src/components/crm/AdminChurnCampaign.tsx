@@ -848,7 +848,7 @@ export function AdminChurnCampaign() {
           </div>
 
           <div className="space-y-2">
-            <Label>Mensagem inicial (variáveis: {"{nome}"}, {"{plano_antigo}"}, {"{mes_cancelamento}"}, {"{cidade}"})</Label>
+            <Label>Mensagem inicial (variáveis: {"{nome}"}, {"{plano_clausula}"}, {"{plano_antigo}"}, {"{mes_cancelamento}"}, {"{cidade}"})</Label>
             <Textarea
               rows={5}
               value={template}
