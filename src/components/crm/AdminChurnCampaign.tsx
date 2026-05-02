@@ -171,6 +171,8 @@ export function AdminChurnCampaign() {
     setLoading(true);
     setItems([]);
     setSelected(new Set());
+    setProfileFilter(new Set());
+    setReasonFilter(new Set());
     const { data, error } = await supabase.functions.invoke("ixc-query", {
       body: {
         action: "list_churn",
