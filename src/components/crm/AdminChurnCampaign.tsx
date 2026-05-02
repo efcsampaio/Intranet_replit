@@ -110,6 +110,16 @@ export function AdminChurnCampaign() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [ticketsCache, setTicketsCache] = useState<Record<string, { loading: boolean; tickets: any[]; error?: string }>>({});
 
+  // Filtros pós-busca (perfil e motivo)
+  const [profileFilter, setProfileFilter] = useState<Set<string>>(new Set());
+  const [reasonFilter, setReasonFilter] = useState<Set<string>>(new Set());
+
+  const isInadimplenciaItem = (item: ChurnItem) => {
+    if (item.cancellation_category === "I") return true;
+    const txt = (item.cancellation_reason ?? "").toLowerCase();
+    return /inadimpl|atras|d[eé]bito|n[aã]o\s*pag/i.test(txt);
+  };
+
   const toggleExpand = async (item: ChurnItem) => {
     const key = item.contract_id;
     if (expandedId === key) {
