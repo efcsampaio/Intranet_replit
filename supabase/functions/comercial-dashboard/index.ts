@@ -33,6 +33,17 @@ interface AggregateInput {
   targetCondominios?: string[];
 }
 
+function normalizeMode(mode: string | null | undefined): AggregateInput["mode"] {
+  if (
+    mode === "full" ||
+    mode === "instaladasAguardando" ||
+    mode === "comparativoCondominios" ||
+    mode === "historicoSummary" ||
+    mode === "papHistorico"
+  ) return mode;
+  return "summary";
+}
+
 interface QtdAgg {
   nome: string;
   qtd: number;
