@@ -19,7 +19,7 @@ import {
   filterInputClass,
 } from "@/lib/theme";
 
-type PresetKey = "3m" | "6m" | "12m" | "custom";
+type PresetKey = "3m" | "6m" | "12m" | "ano" | "custom";
 
 interface Periodo {
   key: string;
@@ -35,20 +35,30 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
   if (preset === "custom") {
     return [{ key: "custom", label: "Período selecionado", startDate: customStart, endDate: customEnd }];
   }
-  const months = preset === "3m" ? 3 : preset === "6m" ? 6 : 12;
-  const periodos: Periodo[] = [];
-  for (let i = months - 1; i >= 0; i--) {
-    const ref = subMonths(today, i);
-    periodos.push({
-      key: format(ref, "yyyy-MM"),
-      label: format(ref, "MMM/yy"),
-      startDate: format(startOfMonth(ref), "yyyy-MM-dd"),
-      endDate: format(endOfMonth(ref), "yyyy-MM-dd"),
-      isCurrent: isSameMonth(ref, today),
-      diasNoMes: getDaysInMonth(ref),
-    });
+
+  let monthsToShow: Date[] = [];
+  if (preset === "ano") {
+    // Janeiro até o mês atual (mês atual marcado como isCurrent e excluído dos cálculos)
+    const yearStart = startOfYear(today);
+    const currentMonthIndex = today.getMonth(); // 0..11
+    for (let i = 0; i <= currentMonthIndex; i++) {
+      monthsToShow.push(new Date(yearStart.getFullYear(), i, 1));
+    }
+  } else {
+    const months = preset === "3m" ? 3 : preset === "6m" ? 6 : 12;
+    for (let i = months - 1; i >= 0; i--) {
+      monthsToShow.push(subMonths(today, i));
+    }
   }
-  return periodos;
+
+  return monthsToShow.map((ref) => ({
+    key: format(ref, "yyyy-MM"),
+    label: format(ref, "MMM/yy"),
+    startDate: format(startOfMonth(ref), "yyyy-MM-dd"),
+    endDate: format(endOfMonth(ref), "yyyy-MM-dd"),
+    isCurrent: isSameMonth(ref, today),
+    diasNoMes: getDaysInMonth(ref),
+  }));
 }
 
 const fmtMoney = (n: number) =>
