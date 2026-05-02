@@ -220,10 +220,63 @@ function MiniBarChart({
   );
 }
 
+interface ProjecaoIA {
+  projecao: number;
+  minimo?: number;
+  maximo?: number;
+  confianca?: string;
+  explicacao?: string;
+}
+
+function useProjecaoFinanceira(
+  data: Array<Periodo & { totalRecebido: number }> | undefined,
+  enabled: boolean
+) {
+  const today = new Date();
+  const fechados = (data ?? []).filter((d) => !d.isCurrent);
+  const atual = (data ?? []).find((d) => d.isCurrent);
+
+  const payload = atual && fechados.length > 0
+    ? {
+        historico: fechados.map((m) => ({
+          label: m.label,
+          totalRecebido: m.totalRecebido,
+          diasNoMes: m.diasNoMes ?? 30,
+        })),
+        mesAtual: {
+          label: atual.label,
+          recebidoAteAgora: atual.totalRecebido,
+          diaAtual: getDate(today),
+          diasNoMes: atual.diasNoMes ?? getDaysInMonth(today),
+        },
+      }
+    : null;
+
+  return useQuery({
+    queryKey: ["projecao-financeira", payload?.mesAtual.label, fechados.map((f) => f.key).join(",")],
+    enabled: enabled && !!payload,
+    staleTime: 30 * 60 * 1000,
+    queryFn: async (): Promise<ProjecaoIA> => {
+      const { data: resp, error } = await supabase.functions.invoke("ai-projecao-financeira", {
+        body: payload,
+      });
+      if (error) throw error;
+      return resp as ProjecaoIA;
+    },
+  });
+}
+
 function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
   const { data, isLoading } = useHistoricoFinanceiro(periodos);
-  const total = useMemo(() => (data ?? []).reduce((s, x) => s + x.totalRecebido, 0), [data]);
-  const media = data && data.length > 0 ? total / data.length : 0;
+  const [openProj, setOpenProj] = useState(false);
+
+  // Exclui o mês atual do total/média para não distorcer
+  const fechados = useMemo(() => (data ?? []).filter((d) => !d.isCurrent), [data]);
+  const total = useMemo(() => fechados.reduce((s, x) => s + x.totalRecebido, 0), [fechados]);
+  const media = fechados.length > 0 ? total / fechados.length : 0;
+
+  const projQuery = useProjecaoFinanceira(data, !isLoading && !!data);
+  const proj = projQuery.data;
 
   return (
     <div className={glassCardClass + " animate-fade-in"}>
@@ -235,7 +288,7 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
       </div>
       <div className="flex items-baseline gap-4 mb-3 flex-wrap">
         <div>
-          <p className="text-[10px] uppercase text-slate-400">Total no período</p>
+          <p className="text-[10px] uppercase text-slate-400">Total (meses fechados)</p>
           <p className="text-2xl md:text-3xl font-bold text-emerald-400 drop-shadow-[0_0_12px_rgba(52,211,153,0.35)]">
             {fmtMoney(total)}
           </p>
@@ -245,16 +298,95 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
           <p className="text-lg font-semibold text-slate-200">{fmtMoney(media)}</p>
         </div>
       </div>
+
+      {/* Card de projeção do mês atual */}
+      <Dialog open={openProj} onOpenChange={setOpenProj}>
+        <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-3 mb-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+              <p className="text-[10px] uppercase text-cyan-200/80 tracking-wide">
+                Expectativa IA · mês atual
+              </p>
+            </div>
+            <DialogTrigger asChild>
+              <button
+                className="text-[10px] text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1"
+                disabled={!proj}
+              >
+                <Info className="h-3 w-3" /> como calculou?
+              </button>
+            </DialogTrigger>
+          </div>
+          {projQuery.isLoading ? (
+            <p className="mt-1 text-xs text-slate-400 inline-flex items-center gap-2">
+              <Loader2 className="h-3 w-3 animate-spin" /> Projetando com IA…
+            </p>
+          ) : projQuery.isError ? (
+            <p className="mt-1 text-xs text-rose-300">Não foi possível projetar agora.</p>
+          ) : proj ? (
+            <div className="mt-1 flex items-baseline gap-3 flex-wrap">
+              <p className="text-xl font-bold text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.4)]">
+                {fmtMoney(proj.projecao)}
+              </p>
+              {(proj.minimo || proj.maximo) && (
+                <p className="text-[10px] text-slate-400">
+                  faixa {fmtMoney(proj.minimo ?? 0)} – {fmtMoney(proj.maximo ?? 0)}
+                </p>
+              )}
+              {proj.confianca && (
+                <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-white/5 text-slate-300">
+                  conf. {proj.confianca}
+                </span>
+              )}
+            </div>
+          ) : (
+            <p className="mt-1 text-xs text-slate-400">Aguardando dados…</p>
+          )}
+        </div>
+
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-cyan-400" />
+              Como a IA chegou nessa projeção
+            </DialogTitle>
+            <DialogDescription>
+              Análise baseada nos meses fechados, ritmo de recebimento e dias do mês atual.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-slate-200">
+            {proj?.projecao !== undefined && (
+              <div className="rounded-lg bg-cyan-500/10 border border-cyan-500/20 p-3">
+                <p className="text-[10px] uppercase text-cyan-200/80">Projeção</p>
+                <p className="text-2xl font-bold text-cyan-300">{fmtMoney(proj.projecao)}</p>
+                {(proj.minimo || proj.maximo) && (
+                  <p className="text-xs text-slate-400 mt-1">
+                    Faixa estimada: {fmtMoney(proj.minimo ?? 0)} a {fmtMoney(proj.maximo ?? 0)} ·
+                    confiança {proj.confianca ?? "—"}
+                  </p>
+                )}
+              </div>
+            )}
+            <p className="whitespace-pre-line text-slate-300 leading-relaxed">
+              {proj?.explicacao ?? "Sem explicação disponível."}
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {isLoading ? (
         <p className={cardDescClass}>Carregando histórico…</p>
       ) : (
         <MiniBarChart
-          data={(data ?? []).map((d) => ({ label: d.label, value: d.totalRecebido }))}
+          data={fechados.map((d) => ({ label: d.label, value: d.totalRecebido }))}
           format={fmtMoney}
           color="#34d399"
         />
       )}
-      <p className={cardDescClass + " mt-3"}>Faturamento bruto recebido por mês.</p>
+      <p className={cardDescClass + " mt-3"}>
+        Faturamento bruto recebido por mês. Mês atual exibido apenas como projeção.
+      </p>
     </div>
   );
 }
