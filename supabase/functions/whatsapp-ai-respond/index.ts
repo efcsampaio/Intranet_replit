@@ -294,8 +294,29 @@ async function executeHandoffCommercial(opts: {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${svc}` },
       body: JSON.stringify({ conversation_id: campaign.conversation_id }),
     }).catch((e) => console.warn("outreach-log-generate dispatch failed:", e));
+
+    // Notifica master que a IA passou o lead pra humano
+    const masterMsg =
+      `🚨 *Elis passou lead pro comercial*\n\n` +
+      `👤 ${campaign.client_name} (${phone})\n` +
+      `🎯 Plano sugerido: ${args.suggested_plan ?? "—"}\n` +
+      `🔥 Interesse: ${args.interest_level ?? "—"}\n` +
+      `🎁 Oferta: ${OFFER_LABELS[args.offer_used ?? "nenhuma"] ?? "—"}\n\n` +
+      `📝 ${(args.summary ?? "").slice(0, 300)}`;
+    fetch(`${sbUrl}/functions/v1/notify-master`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${svc}` },
+      body: JSON.stringify({
+        kind: "ai_help",
+        message: masterMsg,
+        conversation_id: campaign.conversation_id,
+        phone,
+        client_name: campaign.client_name,
+        meta: { event: "handoff_commercial" },
+      }),
+    }).catch((e) => console.warn("notify-master handoff failed:", e));
   } catch (e) {
-    console.warn("outreach-log-generate trigger error:", e);
+    console.warn("post-handoff notify error:", e);
   }
 
   return { ok: true, reason: evoOk ? "sent" : "saved_only" };
