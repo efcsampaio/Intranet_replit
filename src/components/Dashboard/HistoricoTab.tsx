@@ -553,12 +553,26 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
   );
 }
 
+// Paleta de linhas para vendedores PAP (segue o padrão de cores do app)
+const PAP_LINE_COLORS = [
+  "#22d3ee", // cyan
+  "#a78bfa", // violet
+  "#34d399", // emerald
+  "#f472b6", // pink
+  "#fbbf24", // amber
+  "#60a5fa", // blue
+  "#fb7185", // rose
+  "#c084fc", // purple
+  "#4ade80", // green
+  "#f59e0b", // orange
+];
+
 function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
-  const { data: ranking, isLoading } = useHistoricoPap(periodos);
+  const { data, isLoading } = useHistoricoPap(periodos);
 
   const ordenado = useMemo(
-    () => [...(ranking ?? [])].sort((a, b) => b.totalSales - a.totalSales),
-    [ranking]
+    () => [...(data?.ranking ?? [])].sort((a, b) => b.totalSales - a.totalSales),
+    [data]
   );
   const totalGeral = ordenado.reduce((s, r) => s + r.totalSales, 0);
 
@@ -568,6 +582,41 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
       ? `${fechados[0].label} → ${fechados[fechados.length - 1].label}`
       : "—";
 
+  // Constrói série mês a mês alinhada aos períodos selecionados (eixo X consistente)
+  const monthMap = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of data?.monthlyTotal ?? []) m.set(p.month, p.total);
+    return m;
+  }, [data]);
+
+  const teamSeries = useMemo(
+    () =>
+      fechados.map((p) => ({
+        label: p.label,
+        month: p.key,
+        total: monthMap.get(p.key) ?? 0,
+      })),
+    [fechados, monthMap]
+  );
+
+  // Série combinada por vendedor para o LineChart (cada vendedor vira uma propriedade)
+  const sellerKeys = useMemo(() => ordenado.map((r) => r.sellerName), [ordenado]);
+  const sellerSeries = useMemo(() => {
+    const bySellerMap = new Map<string, Map<string, number>>();
+    for (const s of data?.monthlyBySeller ?? []) {
+      const m = new Map<string, number>();
+      for (const pt of s.points) m.set(pt.month, pt.total);
+      bySellerMap.set(s.sellerName, m);
+    }
+    return fechados.map((p) => {
+      const row: Record<string, string | number> = { label: p.label };
+      for (const name of sellerKeys) {
+        row[name] = bySellerMap.get(name)?.get(p.key) ?? 0;
+      }
+      return row;
+    });
+  }, [data, fechados, sellerKeys]);
+
   return (
     <div className={glassCardClass + " animate-fade-in"}>
       <div className="flex items-center justify-between mb-3">
@@ -576,7 +625,7 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
           <Users className="h-4 w-4 text-amber-400" />
         </div>
       </div>
-      <div className="mb-3 flex items-baseline gap-3 flex-wrap">
+      <div className="mb-4 flex items-baseline gap-3 flex-wrap">
         <div>
           <p className="text-[10px] uppercase text-slate-400">Total PAP no período</p>
           <p className="text-2xl md:text-3xl font-bold text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]">
@@ -585,30 +634,73 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
         </div>
         <span className="text-[10px] text-slate-500">({rangeLabel})</span>
       </div>
+
       {isLoading ? (
         <p className={cardDescClass}>Carregando ranking PAP…</p>
       ) : ordenado.length === 0 ? (
         <p className={cardDescClass}>Sem vendas PAP no período.</p>
       ) : (
-        <div className="overflow-x-auto -mx-2">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-slate-400 border-b border-white/5">
-                <th className="text-left py-1.5 px-2 font-medium">Vendedor</th>
-                <th className="text-right py-1.5 px-2 font-semibold text-amber-300">Vendas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ordenado.map((r) => (
-                <tr key={r.sellerId} className="border-b border-white/5 last:border-0">
-                  <td className="py-1.5 px-2 text-slate-200 capitalize">{r.sellerName.toLowerCase()}</td>
-                  <td className="text-right py-1.5 px-2 font-semibold text-amber-300 tabular-nums">
-                    {r.totalSales}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Time PAP — mês a mês */}
+          <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+            <p className="text-[11px] uppercase tracking-wide text-slate-400 mb-2">Time PAP — mês a mês</p>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={teamSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
+                  <YAxis tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "rgba(15,23,42,0.95)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: 8,
+                      fontSize: 12,
+                      color: "#e2e8f0",
+                    }}
+                    cursor={{ fill: "rgba(251,191,36,0.08)" }}
+                  />
+                  <Bar dataKey="total" fill="#fbbf24" radius={[4, 4, 0, 0]} name="Vendas PAP" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Vendedores PAP — linhas */}
+          <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+            <p className="text-[11px] uppercase tracking-wide text-slate-400 mb-2">Vendedores PAP — evolução</p>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sellerSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
+                  <YAxis tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "rgba(15,23,42,0.95)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: 8,
+                      fontSize: 12,
+                      color: "#e2e8f0",
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 10, color: "#cbd5e1" }} iconType="circle" />
+                  {sellerKeys.map((name, i) => (
+                    <Line
+                      key={name}
+                      type="monotone"
+                      dataKey={name}
+                      stroke={PAP_LINE_COLORS[i % PAP_LINE_COLORS.length]}
+                      strokeWidth={2}
+                      dot={{ r: 3, strokeWidth: 0, fill: PAP_LINE_COLORS[i % PAP_LINE_COLORS.length] }}
+                      activeDot={{ r: 5 }}
+                      name={name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+                    />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
       )}
     </div>
