@@ -256,9 +256,11 @@ Deno.serve(async (req) => {
 
 
       // 3) Renderiza mensagem
+      const planoOk = safePlanName(item.old_plan);
       const message = renderTemplate(template, {
         nome: firstName(item.client_name),
-        plano_antigo: item.old_plan ?? "anterior",
+        plano_antigo: planoOk ?? "que tinha com a gente",
+        plano_clausula: planoOk ? ` no plano ${planoOk}` : "",
         mes_cancelamento: monthName(item.cancellation_date),
         cidade: item.city ?? "",
       });
