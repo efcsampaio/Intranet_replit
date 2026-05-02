@@ -393,8 +393,10 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
 
 function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
   const { data, isLoading } = useHistoricoComercial(periodos);
-  const totalVendas = useMemo(() => (data ?? []).reduce((s, x) => s + x.vendas, 0), [data]);
-  const totalInst = useMemo(() => (data ?? []).reduce((s, x) => s + x.instalacoes, 0), [data]);
+  // Exclui mês atual do total para não distorcer a comparação
+  const fechados = useMemo(() => (data ?? []).filter((d) => !d.isCurrent), [data]);
+  const totalVendas = useMemo(() => fechados.reduce((s, x) => s + x.vendas, 0), [fechados]);
+  const totalInst = useMemo(() => fechados.reduce((s, x) => s + x.instalacoes, 0), [fechados]);
 
   return (
     <div className={glassCardClass + " animate-fade-in"}>
