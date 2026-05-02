@@ -353,13 +353,13 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
           )}
         </div>
 
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg bg-slate-900 border-slate-700 text-slate-100">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 text-slate-100">
               <Sparkles className="h-4 w-4 text-cyan-400" />
               Como a IA chegou nessa projeção
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-slate-400">
               Análise baseada nos meses fechados, ritmo de recebimento e dias do mês atual.
             </DialogDescription>
           </DialogHeader>
