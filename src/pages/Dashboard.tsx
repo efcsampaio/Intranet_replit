@@ -199,6 +199,13 @@ const Dashboard = () => {
               <p className="text-sm text-slate-400 mt-1">Confira o resumo do dia na K2 Network.</p>
             </header>
 
+            <Tabs defaultValue="atual" className="w-full">
+              <TabsList className="bg-white/[0.04] border border-white/10">
+                <TabsTrigger value="atual">Atual</TabsTrigger>
+                <TabsTrigger value="historico">Histórico</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="atual" className="space-y-6 md:space-y-8 mt-6">
             {/* Metas Globais */}
             <section className="space-y-3">
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 md:p-5">
