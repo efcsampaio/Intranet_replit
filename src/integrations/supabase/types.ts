@@ -182,6 +182,135 @@ export type Database = {
         }
         Relationships: []
       }
+      client_outreach_log: {
+        Row: {
+          ai_model: string | null
+          campaign_id: string | null
+          client_name: string | null
+          client_response_summary: string | null
+          conversation_id: string | null
+          created_at: string
+          current_provider: string | null
+          detected_churn_reason: string | null
+          ended_at: string | null
+          engagement_level:
+            | Database["public"]["Enums"]["outreach_engagement_level"]
+            | null
+          generated_by: string
+          id: string
+          ixc_client_id: string
+          ixc_contract_id: string | null
+          last_client_message_at: string | null
+          main_objections: Json | null
+          message_count: number | null
+          next_contact_reason: string | null
+          next_contact_status: Database["public"]["Enums"]["outreach_next_status"]
+          next_contact_suggested_at: string | null
+          outreach_type: Database["public"]["Enums"]["outreach_type"]
+          phone: string
+          provider_disclosed: boolean
+          raw_ai_payload: Json | null
+          return_probability: number | null
+          return_window:
+            | Database["public"]["Enums"]["outreach_return_window"]
+            | null
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sentiment_with_k2:
+            | Database["public"]["Enums"]["outreach_sentiment"]
+            | null
+          signals: Json | null
+          summary: string | null
+          triggered_at: string
+          updated_at: string
+        }
+        Insert: {
+          ai_model?: string | null
+          campaign_id?: string | null
+          client_name?: string | null
+          client_response_summary?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          current_provider?: string | null
+          detected_churn_reason?: string | null
+          ended_at?: string | null
+          engagement_level?:
+            | Database["public"]["Enums"]["outreach_engagement_level"]
+            | null
+          generated_by?: string
+          id?: string
+          ixc_client_id: string
+          ixc_contract_id?: string | null
+          last_client_message_at?: string | null
+          main_objections?: Json | null
+          message_count?: number | null
+          next_contact_reason?: string | null
+          next_contact_status?: Database["public"]["Enums"]["outreach_next_status"]
+          next_contact_suggested_at?: string | null
+          outreach_type?: Database["public"]["Enums"]["outreach_type"]
+          phone: string
+          provider_disclosed?: boolean
+          raw_ai_payload?: Json | null
+          return_probability?: number | null
+          return_window?:
+            | Database["public"]["Enums"]["outreach_return_window"]
+            | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sentiment_with_k2?:
+            | Database["public"]["Enums"]["outreach_sentiment"]
+            | null
+          signals?: Json | null
+          summary?: string | null
+          triggered_at?: string
+          updated_at?: string
+        }
+        Update: {
+          ai_model?: string | null
+          campaign_id?: string | null
+          client_name?: string | null
+          client_response_summary?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          current_provider?: string | null
+          detected_churn_reason?: string | null
+          ended_at?: string | null
+          engagement_level?:
+            | Database["public"]["Enums"]["outreach_engagement_level"]
+            | null
+          generated_by?: string
+          id?: string
+          ixc_client_id?: string
+          ixc_contract_id?: string | null
+          last_client_message_at?: string | null
+          main_objections?: Json | null
+          message_count?: number | null
+          next_contact_reason?: string | null
+          next_contact_status?: Database["public"]["Enums"]["outreach_next_status"]
+          next_contact_suggested_at?: string | null
+          outreach_type?: Database["public"]["Enums"]["outreach_type"]
+          phone?: string
+          provider_disclosed?: boolean
+          raw_ai_payload?: Json | null
+          return_probability?: number | null
+          return_window?:
+            | Database["public"]["Enums"]["outreach_return_window"]
+            | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sentiment_with_k2?:
+            | Database["public"]["Enums"]["outreach_sentiment"]
+            | null
+          signals?: Json | null
+          summary?: string | null
+          triggered_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       comercial_instaladas_cache: {
         Row: {
           cache_key: string
@@ -1360,6 +1489,21 @@ export type Database = {
     Enums: {
       app_role: "admin" | "comercial" | "suporte" | "financeiro" | "rh"
       badge_tier: "bronze" | "prata" | "ouro" | "platina" | "diamante"
+      outreach_engagement_level: "frio" | "morno" | "quente" | "muito_quente"
+      outreach_next_status:
+        | "pending_review"
+        | "approved"
+        | "rejected"
+        | "executed"
+        | "none"
+      outreach_return_window: "agora" | "30d" | "90d" | "6m_plus" | "nunca"
+      outreach_sentiment:
+        | "revoltado"
+        | "chateado"
+        | "neutro"
+        | "receptivo"
+        | "saudoso"
+      outreach_type: "winback" | "followup" | "remarketing"
       points_source:
         | "venda"
         | "instalacao"
@@ -1501,6 +1645,23 @@ export const Constants = {
     Enums: {
       app_role: ["admin", "comercial", "suporte", "financeiro", "rh"],
       badge_tier: ["bronze", "prata", "ouro", "platina", "diamante"],
+      outreach_engagement_level: ["frio", "morno", "quente", "muito_quente"],
+      outreach_next_status: [
+        "pending_review",
+        "approved",
+        "rejected",
+        "executed",
+        "none",
+      ],
+      outreach_return_window: ["agora", "30d", "90d", "6m_plus", "nunca"],
+      outreach_sentiment: [
+        "revoltado",
+        "chateado",
+        "neutro",
+        "receptivo",
+        "saudoso",
+      ],
+      outreach_type: ["winback", "followup", "remarketing"],
       points_source: [
         "venda",
         "instalacao",
