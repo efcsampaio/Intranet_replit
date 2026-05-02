@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth, startOfYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2 } from "lucide-react";
+import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2, BarChart3, LineChart as LineChartIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Card } from "@/components/ui/card";
 import {
   ResponsiveContainer,
   BarChart,
@@ -14,6 +15,7 @@ import {
   YAxis,
   Tooltip,
   Legend,
+  LabelList,
 } from "recharts";
 import {
   Dialog,
