@@ -688,6 +688,74 @@ export function AdminChurnCampaign() {
             </div>
           </div>
 
+          {/* Legenda de perfis e motivos (chips clicáveis) */}
+          {(profileOptions.length > 0 || reasonOptions.length > 0) && (
+            <div className="space-y-2 bg-slate-900/40 border border-white/5 rounded-lg p-3">
+              {profileOptions.length > 0 && (
+                <div className="flex items-start gap-2 flex-wrap">
+                  <span className="text-[11px] uppercase tracking-wide text-slate-400 mt-1 mr-1">Perfis:</span>
+                  {profileOptions.map((opt) => {
+                    const active = profileFilter.has(opt.key);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => toggleFilterValue(profileFilter, opt.key, setProfileFilter)}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all",
+                          active
+                            ? "border-k2-cyan/60 bg-k2-cyan/10 text-k2-cyan"
+                            : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-white/20 hover:text-slate-100",
+                        )}
+                      >
+                        {opt.color ? (
+                          <span
+                            className="inline-block w-2.5 h-2.5 rounded-full border border-white/20"
+                            style={{ backgroundColor: opt.color }}
+                          />
+                        ) : (
+                          <span className="inline-block w-2.5 h-2.5 rounded-full border border-dashed border-slate-500" />
+                        )}
+                        <span>{opt.name}</span>
+                        <span className="text-[10px] text-slate-400 tabular-nums">{opt.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {reasonOptions.length > 0 && (
+                <div className="flex items-start gap-2 flex-wrap">
+                  <span className="text-[11px] uppercase tracking-wide text-slate-400 mt-1 mr-1">Motivos:</span>
+                  {reasonOptions.slice(0, 12).map((opt) => {
+                    const active = reasonFilter.has(opt.key);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => toggleFilterValue(reasonFilter, opt.key, setReasonFilter)}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all max-w-[260px]",
+                          active
+                            ? "border-k2-cyan/60 bg-k2-cyan/10 text-k2-cyan"
+                            : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-white/20 hover:text-slate-100",
+                        )}
+                        title={opt.label}
+                      >
+                        <span className="truncate">{opt.label}</span>
+                        <span className="text-[10px] text-slate-400 tabular-nums flex-shrink-0">{opt.count}</span>
+                      </button>
+                    );
+                  })}
+                  {reasonOptions.length > 12 && (
+                    <span className="text-[11px] text-slate-500 self-center">
+                      +{reasonOptions.length - 12} (use o filtro Motivo)
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="border border-border rounded-lg overflow-hidden max-h-[480px] overflow-y-auto">
             <Table>
               <TableHeader className="sticky top-0 bg-slate-900/80 backdrop-blur z-10">
