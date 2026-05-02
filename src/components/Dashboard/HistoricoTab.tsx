@@ -431,7 +431,7 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
           <div>
             <p className="text-[10px] uppercase text-slate-400 mb-1">Vendas por mês</p>
             <MiniBarChart
-              data={(data ?? []).map((d) => ({ label: d.label, value: d.vendas }))}
+              data={fechados.map((d) => ({ label: d.label, value: d.vendas }))}
               format={(n) => String(n)}
               color="#a78bfa"
             />
@@ -439,7 +439,7 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
           <div>
             <p className="text-[10px] uppercase text-slate-400 mb-1">Instalações por mês</p>
             <MiniBarChart
-              data={(data ?? []).map((d) => ({ label: d.label, value: d.instalacoes }))}
+              data={fechados.map((d) => ({ label: d.label, value: d.instalacoes }))}
               format={(n) => String(n)}
               color="#f472b6"
             />
