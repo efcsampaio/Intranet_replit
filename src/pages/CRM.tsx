@@ -11,6 +11,7 @@ import { AdminBotIA } from "@/components/crm/AdminBotIA";
 import { AdminMessages } from "@/components/crm/AdminMessages";
 import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
+import { AdminRemarketing } from "@/components/crm/AdminRemarketing";
 import { EvolutionHealthcheck } from "@/components/crm/EvolutionHealthcheck";
 
 function AdminMessagesContainer() {
