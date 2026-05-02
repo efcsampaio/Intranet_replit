@@ -205,7 +205,7 @@ export function AdminChurnCampaign() {
       toast({ title: "Selecione ao menos 1 cliente", variant: "destructive" });
       return;
     }
-    const payloadItems = items
+    const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
       .map((i) => ({ ...i, old_value: normalizeIxcMonthlyValue(i.old_value) }));
     setSending(true);
