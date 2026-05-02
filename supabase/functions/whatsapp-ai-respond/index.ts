@@ -1037,6 +1037,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     ];
 
     let reply = "";
+    let sideEffectSent = false;
     const toolCallsMade: any[] = [];
     const MAX_ITERATIONS = 4;
 
@@ -1078,6 +1079,12 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
 
       // Se houver tool_calls, executa e volta pro loop
       if (choice.tool_calls && choice.tool_calls.length > 0) {
+        // Captura texto que veio JUNTO com o tool_call (ex.: "Olha aqui nossos planos 👇")
+        const inlineText = (choice.content ?? "").trim();
+        if (inlineText && !reply) {
+          reply = inlineText;
+        }
+
         chatMessages.push(choice); // assistant message com tool_calls
 
         for (const tc of choice.tool_calls) {
@@ -1109,6 +1116,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               toolArgs: fargs,
             });
             result = { ok: matRes.ok, reason: matRes.reason, material: matRes.material };
+            if (matRes.ok) sideEffectSent = true;
           } else {
             result = await callIxcTool(fname, fargs, phone, SUPABASE_URL, SERVICE_ROLE);
           }
@@ -1124,12 +1132,19 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       }
 
       // Resposta final
-      reply = (choice.content ?? "").trim() ||
-        "Desculpe, não consegui gerar uma resposta agora. Pode reformular? 🙏";
+      const finalContent = (choice.content ?? "").trim();
+      if (finalContent) {
+        reply = finalContent;
+      } else if (!reply && !sideEffectSent) {
+        reply = "Desculpe, não consegui gerar uma resposta agora. Pode reformular? 🙏";
+      }
       break;
     }
 
-    if (!reply) {
+    if (!reply && !sideEffectSent) {
+      // Material já enviado mas modelo não trouxe texto — usa fallback simpático
+      reply = "";
+    } else if (!reply) {
       reply = "Desculpe, estou com dificuldade técnica agora. Vou pedir pra um atendente continuar com você. 🙏";
     }
 
@@ -1141,12 +1156,15 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const ttsEnabled = ttsCfgRow.tts_enabled !== false;
     const ttsMaxChars = Number(ttsCfgRow.tts_max_chars ?? 500);
 
-    const wantsAudio = ttsEnabled && shouldRespondWithAudio(messages, ttsTrigger);
-    let sent: { ok: boolean; status: number; response: any };
+    const wantsAudio = ttsEnabled && reply.length > 0 && shouldRespondWithAudio(messages, ttsTrigger);
+    let sent: { ok: boolean; status: number; response: any } = { ok: true, status: 200, response: { skipped: true } };
     let audioSent = false;
     let ttsFallback = false;
 
-    if (wantsAudio && reply.length <= ttsMaxChars) {
+    if (!reply) {
+      // Sem texto a enviar (ex.: já mandamos o folder via tool e o modelo não trouxe frase extra)
+      console.log("[ai] reply vazio — pulando envio de texto/áudio");
+    } else if (wantsAudio && reply.length <= ttsMaxChars) {
       const ttsCfg: TtsConfig = {
         voice_id: ttsCfgRow.tts_voice_id ?? ELEVENLABS_VOICE_ID_ROBERTA,
         model_id: ttsCfgRow.tts_model_id ?? "eleven_turbo_v2_5",
