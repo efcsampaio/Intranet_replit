@@ -235,12 +235,47 @@ export function AdminChurnCampaign() {
     next.has(id) ? next.delete(id) : next.add(id);
     setSelected(next);
   };
+  // Defesa em profundidade: aplica novamente o filtro de inadimplência client-side,
+  // pois algumas finalidades vêm vazias do IXC e podem furar o filtro do backend.
+  const baseItems = useMemo(
+    () => (excludeInad ? items.filter((i) => !isInadimplenciaItem(i)) : items),
+    [items, excludeInad],
+  );
+
+  const profileOptions = useMemo(() => {
+    const set = new Set<string>();
+    baseItems.forEach((i) => set.add(i.profile_name ?? "__none__"));
+    return Array.from(set).sort((a, b) => {
+      if (a === "__none__") return 1;
+      if (b === "__none__") return -1;
+      return a.localeCompare(b, "pt-BR");
+    });
+  }, [baseItems]);
+
+  const reasonOptions = useMemo(() => {
+    const set = new Set<string>();
+    baseItems.forEach((i) => set.add(i.cancellation_reason ?? "__none__"));
+    return Array.from(set).sort((a, b) => {
+      if (a === "__none__") return 1;
+      if (b === "__none__") return -1;
+      return a.localeCompare(b, "pt-BR");
+    });
+  }, [baseItems]);
+
+  const filteredItems = useMemo(() => {
+    return baseItems.filter((i) => {
+      if (profileFilter.size > 0 && !profileFilter.has(i.profile_name ?? "__none__")) return false;
+      if (reasonFilter.size > 0 && !reasonFilter.has(i.cancellation_reason ?? "__none__")) return false;
+      return true;
+    });
+  }, [baseItems, profileFilter, reasonFilter]);
+
   const eligible = useMemo(
-    () => items.filter((i) => i.phone && i.phone.replace(/\D/g, "").length >= 8),
-    [items],
+    () => filteredItems.filter((i) => i.phone && i.phone.replace(/\D/g, "").length >= 8),
+    [filteredItems],
   );
   const sortedItems = useMemo(() => {
-    const arr = [...items];
+    const arr = [...filteredItems];
     const dir = sortDir === "asc" ? 1 : -1;
     arr.sort((a, b) => {
       if (sortKey === "tenure") return ((a.tenure_days ?? -1) - (b.tenure_days ?? -1)) * dir;
@@ -248,7 +283,6 @@ export function AdminChurnCampaign() {
         return (new Date(a.cancellation_date).getTime() - new Date(b.cancellation_date).getTime()) * dir;
       }
       if (sortKey === "profile") {
-        // Sem perfil sempre vai pro fim, independente da direção
         const an = a.profile_name ?? "";
         const bn = b.profile_name ?? "";
         if (!an && !bn) return 0;
@@ -256,14 +290,19 @@ export function AdminChurnCampaign() {
         if (!bn) return -1;
         return an.localeCompare(bn, "pt-BR") * dir;
       }
-      // reason
       return (a.cancellation_reason ?? "").localeCompare(b.cancellation_reason ?? "", "pt-BR") * dir;
     });
     return arr;
-  }, [items, sortKey, sortDir]);
+  }, [filteredItems, sortKey, sortDir]);
   const toggleAll = () => {
     if (selected.size === eligible.length) setSelected(new Set());
     else setSelected(new Set(eligible.map((i) => i.contract_id)));
+  };
+
+  const toggleFilterValue = (set: Set<string>, value: string, setter: (s: Set<string>) => void) => {
+    const next = new Set(set);
+    next.has(value) ? next.delete(value) : next.add(value);
+    setter(next);
   };
 
   const stats = useMemo(() => ({
