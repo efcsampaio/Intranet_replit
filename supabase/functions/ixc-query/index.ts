@@ -1206,11 +1206,12 @@ Deno.serve(async (req) => {
           )) ?? contas[0] ?? null;
           const contaSnapshot = extractPlanSnapshot(contaPlano ?? {});
           const contaMonthlyValue = extractReceivableMonthlyValue(contaPlano ?? {});
-          const planName = produtoInfo?.nome
-            || radInfo?.nome
-            || contratoSnapshot.nome
-            || contaSnapshot.nome
-            || null;
+          const planName = pickPlanName([
+            produtoInfo?.nome,
+            radInfo?.nome,
+            contratoSnapshot.nome,
+            contaSnapshot.nome,
+          ]);
           const planValue = pickMonthlyValue([
             contaMonthlyValue,
             contratoSnapshot.valor,
