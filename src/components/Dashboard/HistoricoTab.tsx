@@ -77,7 +77,7 @@ function useHistoricoFinanceiro(periodos: Periodo[]) {
   });
 }
 
-// Modo leve: usa "summary" para evitar exceder CPU do edge function.
+// Modo leve dedicado ao histórico: evita os cálculos do dashboard atual.
 // Roda sequencialmente para não disparar muitas instâncias paralelas pesadas.
 function useHistoricoComercial(periodos: Periodo[]) {
   return useQuery({
@@ -93,7 +93,7 @@ function useHistoricoComercial(periodos: Periodo[]) {
             endDate: p.endDate,
             rankingStartDate: p.startDate,
             rankingEndDate: p.endDate,
-            mode: "summary",
+            mode: "historicoSummary",
           },
         });
         if (error) throw error;
@@ -108,8 +108,7 @@ function useHistoricoComercial(periodos: Periodo[]) {
   });
 }
 
-// Ranking PAP: usa apenas 1 chamada "full" cobrindo o range completo
-// (evita N chamadas pesadas que estouram o WORKER_RESOURCE_LIMIT).
+// Ranking PAP: usa modo dedicado, sem carregar atendimentos/OS do dashboard atual.
 function useHistoricoPap(periodos: Periodo[]) {
   const fechados = periodos.filter((p) => !p.isCurrent);
   const start = fechados[0]?.startDate;
@@ -126,7 +125,7 @@ function useHistoricoPap(periodos: Periodo[]) {
           endDate: end,
           rankingStartDate: start,
           rankingEndDate: end,
-          mode: "full",
+          mode: "papHistorico",
         },
       });
       if (error) throw error;
