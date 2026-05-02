@@ -229,6 +229,42 @@ Use a tool fornecida para retornar o resultado.`;
       .single();
     if (insErr) throw new Error(`insert log falhou: ${insErr.message}`);
 
+    // Notifica master com resumo final
+    try {
+      const sentimentEmoji: Record<string, string> = {
+        revoltado: "🤬", chateado: "😠", neutro: "😐", receptivo: "🙂", saudoso: "🥺",
+      };
+      const engagementEmoji: Record<string, string> = {
+        frio: "🧊", morno: "💧", quente: "🔥", muito_quente: "🚀",
+      };
+      const masterMsg =
+        `📊 *Resumo final · Win-back*\n\n` +
+        `👤 ${insertRow.client_name ?? "Cliente"} (${insertRow.phone})\n` +
+        `${engagementEmoji[insertRow.engagement_level] ?? ""} Engajamento: *${insertRow.engagement_level}*\n` +
+        `${sentimentEmoji[insertRow.sentiment_with_k2] ?? ""} Sentimento: *${insertRow.sentiment_with_k2}*\n` +
+        `🎯 Prob. retorno: *${insertRow.return_probability}%* (${insertRow.return_window})\n` +
+        `${insertRow.current_provider ? `🌐 Provedor atual: ${insertRow.current_provider}\n` : ""}` +
+        `${insertRow.detected_churn_reason ? `💢 Motivo: ${insertRow.detected_churn_reason}\n` : ""}` +
+        `\n📝 ${(insertRow.summary ?? "").slice(0, 350)}\n\n` +
+        `${suggestedAt ? `⏭️ Próximo contato sugerido: ${new Date(suggestedAt).toLocaleDateString("pt-BR")} (aguardando aprovação)` : ""}`;
+      const sbUrl = Deno.env.get("SUPABASE_URL")!;
+      const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      fetch(`${sbUrl}/functions/v1/notify-master`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${svc}` },
+        body: JSON.stringify({
+          kind: "outreach_summary",
+          message: masterMsg,
+          conversation_id: conversation.id,
+          phone: insertRow.phone,
+          client_name: insertRow.client_name,
+          meta: { log_id: inserted.id },
+        }),
+      }).catch((e) => console.warn("notify-master summary failed:", e));
+    } catch (e) {
+      console.warn("[outreach-log-generate] notify-master block error:", e);
+    }
+
     return new Response(JSON.stringify({ ok: true, id: inserted.id, next_contact_status: nextStatus }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
