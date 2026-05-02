@@ -459,6 +459,12 @@ const Dashboard = () => {
             <section className="space-y-3">
               <NoticiasMercado />
             </section>
+              </TabsContent>
+
+              <TabsContent value="historico" className="mt-6">
+                <HistoricoTab />
+              </TabsContent>
+            </Tabs>
           </div>
         </div>
       </main>
