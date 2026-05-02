@@ -64,33 +64,53 @@ function useHistoricoFinanceiro(periodos: Periodo[]) {
   });
 }
 
+// Modo leve: usa "summary" para evitar exceder CPU do edge function.
+// Roda sequencialmente para não disparar muitas instâncias paralelas pesadas.
 function useHistoricoComercial(periodos: Periodo[]) {
   return useQuery({
-    queryKey: ["historico-comercial", periodos.map((p) => p.key).join(",")],
+    queryKey: ["historico-comercial-summary", periodos.map((p) => p.key).join(",")],
     enabled: periodos.length > 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-      const results = await Promise.all(
-        periodos.map(async (p) => {
-          const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
-            body: {
-              startDate: p.startDate,
-              endDate: p.endDate,
-              rankingStartDate: p.startDate,
-              rankingEndDate: p.endDate,
-              mode: "full",
-            },
-          });
-          if (error) throw error;
-          const rankingPap = Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [];
-          return {
-            ...p,
-            vendas: Number(data?.vendasPeriodoNovoCount ?? data?.vendasNoPeriodoCount ?? 0),
-            instalacoes: Number(data?.instalacoesNoPeriodoCount ?? 0),
-            rankingPap: rankingPap as Array<{ sellerId: string; sellerName: string; totalSales: number }>,
-          };
-        })
-      );
+      const results: Array<Periodo & { vendas: number; instalacoes: number }> = [];
+      for (const p of periodos) {
+        const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+          body: { startDate: p.startDate, endDate: p.endDate, mode: "summary" },
+        });
+        if (error) throw error;
+        results.push({
+          ...p,
+          vendas: Number(data?.vendasNoPeriodoCount ?? 0),
+          instalacoes: Number(data?.instalacoesNoPeriodoCount ?? 0),
+        });
+      }
+      return results;
+    },
+  });
+}
+
+// Hook dedicado para ranking PAP (modo full, mais pesado) — sequencial.
+function useHistoricoPap(periodos: Periodo[]) {
+  return useQuery({
+    queryKey: ["historico-pap", periodos.map((p) => p.key).join(",")],
+    enabled: periodos.length > 0,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const results: Array<Periodo & { rankingPap: Array<{ sellerId: string; sellerName: string; totalSales: number }> }> = [];
+      for (const p of periodos) {
+        const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+          body: {
+            startDate: p.startDate,
+            endDate: p.endDate,
+            rankingStartDate: p.startDate,
+            rankingEndDate: p.endDate,
+            mode: "full",
+          },
+        });
+        if (error) throw error;
+        const rankingPap = Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [];
+        results.push({ ...p, rankingPap });
+      }
       return results;
     },
   });
@@ -284,7 +304,7 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
 }
 
 function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
-  const { data, isLoading } = useHistoricoComercial(periodos);
+  const { data, isLoading } = useHistoricoPap(periodos);
 
   // Agrega vendas PAP por vendedor ao longo dos períodos
   const ranking = useMemo(() => {
