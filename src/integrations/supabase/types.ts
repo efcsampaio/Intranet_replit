@@ -344,6 +344,78 @@ export type Database = {
         }
         Relationships: []
       }
+      crm_master_contact: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string | null
+          notify_on_ai_help_request: boolean
+          notify_on_client_response: boolean
+          notify_on_outreach_summary: boolean
+          phone: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string | null
+          notify_on_ai_help_request?: boolean
+          notify_on_client_response?: boolean
+          notify_on_outreach_summary?: boolean
+          phone: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string | null
+          notify_on_ai_help_request?: boolean
+          notify_on_client_response?: boolean
+          notify_on_outreach_summary?: boolean
+          phone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      crm_master_notifications: {
+        Row: {
+          client_name: string | null
+          conversation_id: string | null
+          created_at: string
+          error: string | null
+          id: string
+          kind: string
+          payload: Json | null
+          phone: string | null
+          sent_ok: boolean | null
+        }
+        Insert: {
+          client_name?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind: string
+          payload?: Json | null
+          phone?: string | null
+          sent_ok?: boolean | null
+        }
+        Update: {
+          client_name?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          payload?: Json | null
+          phone?: string | null
+          sent_ok?: boolean | null
+        }
+        Relationships: []
+      }
       financeiro_projecoes: {
         Row: {
           created_at: string
