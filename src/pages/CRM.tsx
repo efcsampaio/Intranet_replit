@@ -1,48 +1,22 @@
 // src/pages/CRM.tsx — Hub CRM (WhatsApp + IA + Win-back + IXC)
 import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Activity, Inbox, Sparkles } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 
 import { AdminWhatsApp } from "@/components/crm/AdminWhatsApp";
 import { AdminBotIA } from "@/components/crm/AdminBotIA";
-import { AdminMessages } from "@/components/crm/AdminMessages";
 import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
 import { AdminRemarketing } from "@/components/crm/AdminRemarketing";
-import { EvolutionHealthcheck } from "@/components/crm/EvolutionHealthcheck";
-
-function AdminMessagesContainer() {
-  const [messages, setMessages] = useState<any[]>([]);
-  const [leads, setLeads] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      const [{ data: msgs }, { data: lds }] = await Promise.all([
-        supabase.from("user_messages" as any).select("*").order("created_at", { ascending: false }),
-        supabase.from("leads" as any).select("id,name,download,upload,ping,provider,city,created_at"),
-      ]);
-      setMessages((msgs as any[]) ?? []);
-      setLeads((lds as any[]) ?? []);
-      setLoading(false);
-    })();
-  }, []);
-
-  return <AdminMessages messages={messages} leads={leads} loading={loading} />;
-}
 
 const TABS = [
   { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, Component: AdminWhatsApp },
   { value: "bot-ia", label: "Bot IA", icon: Bot, Component: AdminBotIA },
-  { value: "mensagens", label: "Mensagens", icon: Inbox, Component: AdminMessagesContainer },
   { value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
   { value: "winback", label: "Win-back", icon: UserMinus, Component: AdminChurnCampaign },
   { value: "remarketing", label: "Remarketing", icon: Sparkles, Component: AdminRemarketing },
-  { value: "healthcheck", label: "Healthcheck", icon: Activity, Component: EvolutionHealthcheck },
 ] as const;
 
 export default function CRM() {
@@ -78,7 +52,7 @@ export default function CRM() {
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
           <TabsList
-            className="grid grid-cols-6 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
+            className="grid grid-cols-5 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
             style={{ animationDelay: "0.05s" }}
           >
             {TABS.map(({ value, label, icon: Icon }) => (
