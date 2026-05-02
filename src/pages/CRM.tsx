@@ -1,7 +1,7 @@
 // src/pages/CRM.tsx — Hub CRM (WhatsApp + IA + Win-back + IXC)
 import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Activity, Inbox } from "lucide-react";
+import { MessageSquare, Bot, BookOpen, UserMinus, Activity, Inbox, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
