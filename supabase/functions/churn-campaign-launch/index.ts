@@ -34,7 +34,7 @@ interface Body {
 }
 
 const DEFAULT_TEMPLATE =
-  `Oi {nome}! 👋 Aqui é a Cecília, da K2 Network.\n\n` +
+  `Oi {nome}! 👋 Aqui é a Elis, da K2 Network.\n\n` +
   `Vi que você esteve com a gente até {mes_cancelamento} no plano {plano_antigo}. ` +
   `Estamos fazendo uma pesquisa rápida com quem deixou nossa base — me ajuda com ` +
   `2 perguntinhas? Prometo ser breve 🙏\n\n` +
