@@ -344,3 +344,19 @@
 .crm-scope .bg-muted { background-color: rgba(30, 41, 59, 0.5) !important; }
 .crm-scope .text-foreground { color: rgb(241 245 249) !important; }
 .crm-scope .border-border { border-color: rgba(255,255,255,0.1) !important; }
+
+/* CRM scope — global text legibility (override muted/default text) */
+.crm-scope { color: rgb(226 232 240); }
+.crm-scope h1, .crm-scope h2, .crm-scope h3, .crm-scope h4, .crm-scope h5, .crm-scope h6 {
+  color: rgb(241 245 249) !important;
+}
+.crm-scope .text-muted-foreground,
+.crm-scope .text-muted-foreground\/60 { color: rgb(148 163 184) !important; }
+.crm-scope .font-semibold:not([class*="text-"]) { color: rgb(241 245 249); }
+.crm-scope .font-medium:not([class*="text-"]) { color: rgb(226 232 240); }
+.crm-scope span:not([class*="text-"]):not([class*="bg-"]):not([class*="badge"]) { color: inherit; }
+.crm-scope p:not([class*="text-"]) { color: rgb(203 213 225); }
+.crm-scope a:not([class*="text-"]) { color: rgb(0 217 163); }
+.crm-scope .text-primary { color: rgb(0 217 163) !important; }
+.crm-scope .bg-primary\/10 { background-color: rgba(0, 217, 163, 0.1) !important; }
+.crm-scope .border-primary\/30 { border-color: rgba(0, 217, 163, 0.3) !important; }
