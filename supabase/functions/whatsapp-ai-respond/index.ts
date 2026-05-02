@@ -986,9 +986,12 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // Material de marketing — instrução fixa
     const marketingNote = `\n\n[MATERIAIS DE MARKETING]\nQuando o cliente pedir os planos, valores, preços, "uma tabela", "um folder" ou perguntar quanto custa cada plano, CHAME a tool **send_marketing_material** com kind="planos_default" — o sistema envia automaticamente o folder oficial atualizado da K2. Em paralelo, escreva uma frase CURTA acompanhando (ex.: "Olha aqui nossos planos atualizados 👇 qualquer dúvida me chama"). NUNCA recite a tabela inteira por texto — sempre prefira mandar o folder oficial.`;
 
+    // Horário comercial — instrução fixa para AMBAS as personas (Elis e Cecília).
+    const businessHoursNote = `\n\n[HORÁRIO DE ATENDIMENTO]\nVocê atende de segunda a sábado, das 9h às 20h (horário de Brasília). Mensagens recebidas fora desse horário recebem uma resposta automática educada e são respondidas no próximo dia útil às 9h. Se o cliente perguntar o horário, informe assim, com gentileza. Se você estiver retornando um contato no dia seguinte (porque o cliente escreveu de madrugada/domingo), comece reconhecendo a espera de forma humana ("Oi, bom dia! Desculpa retornar só agora — vi que você me chamou fora do nosso horário..."). NUNCA prometa atendimento 24/7.`;
+
     const systemPrompt = (isChurnConversation
       ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
-      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote;
+      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote;
 
     // ============ LOOP DE TOOL CALLING ============
     const chatMessages: any[] = [
