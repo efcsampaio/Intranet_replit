@@ -139,16 +139,29 @@ function useHistoricoComercial(periodos: Periodo[]) {
 }
 
 // Ranking PAP: usa modo dedicado, sem carregar atendimentos/OS do dashboard atual.
-function useHistoricoPap(periodos: Periodo[]) {
+interface PapHistoricoResponse {
+  ranking: Array<{ sellerId: string; sellerName: string; totalSales: number }>;
+  monthlyTotal: Array<{ month: string; total: number }>;
+  monthlyBySeller: Array<{
+    sellerId: string;
+    sellerName: string;
+    points: Array<{ month: string; total: number }>;
+  }>;
+}
+
+function useHistoricoPap(periodos: Periodo[]): {
+  data: PapHistoricoResponse | undefined;
+  isLoading: boolean;
+} {
   const fechados = periodos.filter((p) => !p.isCurrent);
   const start = fechados[0]?.startDate;
   const end = fechados[fechados.length - 1]?.endDate;
 
-  return useQuery({
+  const q = useQuery({
     queryKey: ["historico-pap-range", start, end],
     enabled: !!start && !!end,
     staleTime: 10 * 60 * 1000,
-    queryFn: async () => {
+    queryFn: async (): Promise<PapHistoricoResponse> => {
       const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
         body: {
           startDate: start,
@@ -159,10 +172,14 @@ function useHistoricoPap(periodos: Periodo[]) {
         },
       });
       if (error) throw error;
-      const rankingPap = Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [];
-      return rankingPap as Array<{ sellerId: string; sellerName: string; totalSales: number }>;
+      return {
+        ranking: Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [],
+        monthlyTotal: Array.isArray(data?.monthlyTotalPap) ? data.monthlyTotalPap : [],
+        monthlyBySeller: Array.isArray(data?.monthlyBySeller) ? data.monthlyBySeller : [],
+      };
     },
   });
+  return { data: q.data, isLoading: q.isLoading };
 }
 
 function HistoricoGastosCard({ periodos }: { periodos: Periodo[] }) {
