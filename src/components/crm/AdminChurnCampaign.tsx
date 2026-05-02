@@ -429,7 +429,7 @@ export function AdminChurnCampaign() {
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0 bg-slate-900 border-white/10" align="start">
+              <PopoverContent className="w-auto p-0 bg-slate-900 border-white/10 text-slate-100" align="start">
                 <Calendar
                   mode="range"
                   selected={dateRange}
@@ -438,7 +438,21 @@ export function AdminChurnCampaign() {
                   locale={ptBR}
                   disabled={(date) => date > new Date()}
                   initialFocus
-                  className={cn("p-3 pointer-events-auto")}
+                  className={cn("p-3 pointer-events-auto bg-slate-900 text-slate-100 rounded-md")}
+                  classNames={{
+                    caption_label: "text-sm font-medium text-slate-100 capitalize",
+                    nav_button: "h-7 w-7 bg-slate-800 border border-white/10 text-slate-200 hover:bg-slate-700 hover:text-k2-cyan rounded-md inline-flex items-center justify-center opacity-100",
+                    head_cell: "text-slate-400 rounded-md w-9 font-normal text-[0.75rem] uppercase",
+                    cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-k2-cyan/10 [&:has([aria-selected])]:bg-k2-cyan/15 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                    day: "h-9 w-9 p-0 font-normal text-slate-200 hover:bg-white/10 hover:text-k2-cyan rounded-md inline-flex items-center justify-center aria-selected:opacity-100",
+                    day_selected: "bg-k2-cyan text-slate-900 hover:bg-k2-cyan hover:text-slate-900 focus:bg-k2-cyan focus:text-slate-900 font-semibold",
+                    day_today: "bg-white/10 text-k2-cyan font-semibold",
+                    day_outside: "day-outside text-slate-600 opacity-60 aria-selected:bg-k2-cyan/10 aria-selected:text-slate-400",
+                    day_disabled: "text-slate-700 opacity-40",
+                    day_range_middle: "aria-selected:bg-k2-cyan/20 aria-selected:text-slate-100 rounded-none",
+                    day_range_start: "day-range-start aria-selected:bg-k2-cyan aria-selected:text-slate-900 rounded-l-md",
+                    day_range_end: "day-range-end aria-selected:bg-k2-cyan aria-selected:text-slate-900 rounded-r-md",
+                  }}
                 />
               </PopoverContent>
             </Popover>
