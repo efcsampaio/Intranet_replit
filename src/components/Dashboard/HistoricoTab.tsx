@@ -1,8 +1,16 @@
 import { useMemo, useState } from "react";
-import { format, startOfMonth, endOfMonth, subMonths } from "date-fns";
+import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp } from "lucide-react";
+import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   glassCardClass,
   cardLabelClass,
@@ -18,6 +26,8 @@ interface Periodo {
   label: string;
   startDate: string;
   endDate: string;
+  isCurrent?: boolean;
+  diasNoMes?: number;
 }
 
 function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: string): Periodo[] {
@@ -34,6 +44,8 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
       label: format(ref, "MMM/yy"),
       startDate: format(startOfMonth(ref), "yyyy-MM-dd"),
       endDate: format(endOfMonth(ref), "yyyy-MM-dd"),
+      isCurrent: isSameMonth(ref, today),
+      diasNoMes: getDaysInMonth(ref),
     });
   }
   return periodos;
@@ -41,6 +53,7 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
 
 const fmtMoney = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
 
 // ============= HOOKS =============
 
