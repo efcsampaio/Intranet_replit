@@ -35,10 +35,33 @@ interface Body {
 
 const DEFAULT_TEMPLATE =
   `Oi {nome}! 👋 Aqui é a Elis, da K2 Network.\n\n` +
-  `Vi que você esteve com a gente até {mes_cancelamento} no plano {plano_antigo}. ` +
+  `Vi que você esteve com a gente até {mes_cancelamento}{plano_clausula}. ` +
   `Estamos fazendo uma pesquisa rápida com quem deixou nossa base — me ajuda com ` +
   `2 perguntinhas? Prometo ser breve 🙏\n\n` +
   `Como está sendo sua experiência com o provedor atual?`;
+
+// Detecta nomes de plano "lixo" (status financeiro, não um plano real)
+function isJunkPlanName(value: string | null | undefined): boolean {
+  if (!value) return true;
+  const t = value.trim().toLowerCase();
+  if (!t) return true;
+  if (/^(cancel|baixa|estorno|multa|taxa|juros|desconto|acordo|renegoc|inadimpl|suspens|bloque|reativ|adesao|ades[aã]o|instala[cç][aã]o|migra[cç][aã]o|anterior)/i.test(t)) return true;
+  if (t.length < 4) return true;
+  return false;
+}
+
+function looksLikeInternetPlan(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return /(fibra|internet|plano|mega|giga|mbps|\b\d+\s*(m|mb|mega|g)\b)/i.test(value);
+}
+
+function safePlanName(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const t = value.trim();
+  if (isJunkPlanName(t)) return null;
+  if (!looksLikeInternetPlan(t)) return null;
+  return t;
+}
 
 function sanitizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
