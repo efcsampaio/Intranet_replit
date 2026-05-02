@@ -29,7 +29,7 @@ interface AggregateInput {
   endDate: string;
   rankingStartDate: string;
   rankingEndDate: string;
-  mode?: "summary" | "full" | "instaladasAguardando" | "comparativoCondominios";
+  mode?: "summary" | "full" | "instaladasAguardando" | "comparativoCondominios" | "historicoSummary" | "papHistorico";
   targetCondominios?: string[];
 }
 
@@ -243,6 +243,37 @@ async function fetchContratosComFiltro(
     pagina += 1;
   }
   return todos;
+}
+
+async function fetchContratosPeriodoBasico(apiToken: string, startDate: string, endDate: string) {
+  const [contratosAtivacao, contratosCadastro] = await Promise.all([
+    fetchContratosComFiltro(apiToken, "data_ativacao", startDate, endDate),
+    fetchContratosComFiltro(apiToken, "data_cadastro_sistema", startDate, endDate),
+  ]);
+
+  const contratoMap = new Map<string, Record<string, unknown>>();
+  for (const c of [...contratosAtivacao, ...contratosCadastro]) {
+    const id = String(c.id ?? "");
+    if (id) contratoMap.set(id, c);
+  }
+  return Array.from(contratoMap.values());
+}
+
+function contarVendasPeriodoBasico(contratos: Array<Record<string, unknown>>, startDate: string, endDate: string) {
+  const mapaPeriodo = new Map<string, Record<string, unknown>>();
+  for (const c of contratos) {
+    if (String(c.status ?? "") !== "P") continue;
+    if (!isDateWithin(getDataBaseContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k) mapaPeriodo.set(k, c);
+  }
+  for (const c of contratos) {
+    if (String(c.status ?? "") !== "A") continue;
+    if (!isDateWithin(getDataAtivacaoContrato(c), startDate, endDate)) continue;
+    const k = getChaveContrato(c);
+    if (k && !mapaPeriodo.has(k)) mapaPeriodo.set(k, c);
+  }
+  return mapaPeriodo.size;
 }
 
 async function fetchAtendimentosPeriodoComFiltro(
