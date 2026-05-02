@@ -88,7 +88,13 @@ function useHistoricoComercial(periodos: Periodo[]) {
       const results: Array<Periodo & { vendas: number; instalacoes: number }> = [];
       for (const p of periodos) {
         const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
-          body: { startDate: p.startDate, endDate: p.endDate, mode: "summary" },
+          body: {
+            startDate: p.startDate,
+            endDate: p.endDate,
+            rankingStartDate: p.startDate,
+            rankingEndDate: p.endDate,
+            mode: "summary",
+          },
         });
         if (error) throw error;
         results.push({
@@ -102,32 +108,34 @@ function useHistoricoComercial(periodos: Periodo[]) {
   });
 }
 
-// Hook dedicado para ranking PAP (modo full, mais pesado) — sequencial.
+// Ranking PAP: usa apenas 1 chamada "full" cobrindo o range completo
+// (evita N chamadas pesadas que estouram o WORKER_RESOURCE_LIMIT).
 function useHistoricoPap(periodos: Periodo[]) {
+  const fechados = periodos.filter((p) => !p.isCurrent);
+  const start = fechados[0]?.startDate;
+  const end = fechados[fechados.length - 1]?.endDate;
+
   return useQuery({
-    queryKey: ["historico-pap", periodos.map((p) => p.key).join(",")],
-    enabled: periodos.length > 0,
+    queryKey: ["historico-pap-range", start, end],
+    enabled: !!start && !!end,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-      const results: Array<Periodo & { rankingPap: Array<{ sellerId: string; sellerName: string; totalSales: number }> }> = [];
-      for (const p of periodos) {
-        const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
-          body: {
-            startDate: p.startDate,
-            endDate: p.endDate,
-            rankingStartDate: p.startDate,
-            rankingEndDate: p.endDate,
-            mode: "full",
-          },
-        });
-        if (error) throw error;
-        const rankingPap = Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [];
-        results.push({ ...p, rankingPap });
-      }
-      return results;
+      const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+        body: {
+          startDate: start,
+          endDate: end,
+          rankingStartDate: start,
+          rankingEndDate: end,
+          mode: "full",
+        },
+      });
+      if (error) throw error;
+      const rankingPap = Array.isArray(data?.rankingVendedoresPap) ? data.rankingVendedoresPap : [];
+      return rankingPap as Array<{ sellerId: string; sellerName: string; totalSales: number }>;
     },
   });
 }
+
 
 // ============= UI =============
 
