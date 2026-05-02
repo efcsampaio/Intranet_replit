@@ -37,6 +37,8 @@ import {
 } from "@/lib/theme";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import HistoricoTab from "@/components/Dashboard/HistoricoTab";
 
 const Dashboard = () => {
   const { user } = useAuth();
