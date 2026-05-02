@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth, startOfYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2, BarChart3, LineChart as LineChartIcon } from "lucide-react";
+import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card } from "@/components/ui/card";
 import {
   ResponsiveContainer,
   BarChart,
@@ -15,7 +14,6 @@ import {
   YAxis,
   Tooltip,
   Legend,
-  LabelList,
 } from "recharts";
 import {
   Dialog,
@@ -581,12 +579,22 @@ const PAP_LINE_COLORS = [
   "#f59e0b", // orange
 ];
 
-function HistoricoPapTotalCard({ periodos }: { periodos: Periodo[] }) {
+function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
   const { data, isLoading } = useHistoricoPap(periodos);
 
-  const fechados = periodos.filter((p) => !p.isCurrent);
-  const totalGeral = (data?.monthlyTotal ?? []).reduce((s, m) => s + m.total, 0);
+  const ordenado = useMemo(
+    () => [...(data?.ranking ?? [])].sort((a, b) => b.totalSales - a.totalSales),
+    [data]
+  );
+  const totalGeral = ordenado.reduce((s, r) => s + r.totalSales, 0);
 
+  const fechados = periodos.filter((p) => !p.isCurrent);
+  const rangeLabel =
+    fechados.length > 0
+      ? `${fechados[0].label} → ${fechados[fechados.length - 1].label}`
+      : "—";
+
+  // Constrói série mês a mês alinhada aos períodos selecionados (eixo X consistente)
   const monthMap = useMemo(() => {
     const m = new Map<string, number>();
     for (const p of data?.monthlyTotal ?? []) m.set(p.month, p.total);
@@ -594,83 +602,17 @@ function HistoricoPapTotalCard({ periodos }: { periodos: Periodo[] }) {
   }, [data]);
 
   const teamSeries = useMemo(
-    () => fechados.map((p) => ({ label: p.label, month: p.key, total: monthMap.get(p.key) ?? 0 })),
+    () =>
+      fechados.map((p) => ({
+        label: p.label,
+        month: p.key,
+        total: monthMap.get(p.key) ?? 0,
+      })),
     [fechados, monthMap]
   );
 
-  const tooltipStyle = {
-    contentStyle: {
-      backgroundColor: "rgba(15, 23, 42, 0.98)",
-      border: "1px solid rgba(251, 191, 36, 0.3)",
-      borderRadius: "12px",
-      fontSize: "13px",
-      color: "#e2e8f0",
-      padding: "12px",
-      boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-    },
-    labelStyle: { color: "#fbbf24", fontWeight: 600, marginBottom: "8px", fontSize: "14px" },
-    itemStyle: { color: "#fbbf24", padding: "4px 0", fontSize: "13px", fontWeight: 500 },
-  };
-
-  return (
-    <Card className="p-6 bg-gradient-to-br from-slate-900/80 to-slate-900/40 border-white/10 hover:border-amber-400/30 transition-all duration-300 animate-fade-in">
-      <div className="mb-5 pb-4 border-b border-white/5">
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 shadow-[0_0_16px_rgba(251,191,36,0.15)]">
-              <TrendingUp className="h-5 w-5 text-amber-400" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-100">Total Vendas PAP</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Vendas porta a porta agregadas por mês</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-2xl font-bold text-amber-400">{totalGeral}</p>
-            <p className="text-xs text-slate-500">vendas no período</p>
-          </div>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="h-[280px] flex items-center justify-center">
-          <div className="animate-spin h-8 w-8 border-2 border-amber-400 border-t-transparent rounded-full" />
-        </div>
-      ) : teamSeries.length === 0 ? (
-        <div className="h-[280px] flex flex-col items-center justify-center text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-800/40 border border-white/5 mb-4">
-            <BarChart3 className="h-8 w-8 text-slate-600" />
-          </div>
-          <p className="text-sm text-slate-400">Nenhuma venda PAP no período selecionado</p>
-        </div>
-      ) : (
-        <ResponsiveContainer width="100%" height={280}>
-          <BarChart data={teamSeries} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-            <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12, fontWeight: 500 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={{ stroke: "rgba(255,255,255,0.1)" }} />
-            <YAxis tick={{ fill: "#94a3b8", fontSize: 12, fontWeight: 500 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={{ stroke: "rgba(255,255,255,0.1)" }} allowDecimals={false} />
-            <Tooltip {...tooltipStyle} cursor={{ fill: "rgba(251,191,36,0.05)" }} />
-            <Bar dataKey="total" fill="#fbbf24" radius={[6, 6, 0, 0]} animationDuration={800}>
-              <LabelList dataKey="total" position="top" fill="#fbbf24" fontSize={12} fontWeight={600} offset={8} />
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      )}
-    </Card>
-  );
-}
-
-function HistoricoPapVendedoresCard({ periodos }: { periodos: Periodo[] }) {
-  const { data, isLoading } = useHistoricoPap(periodos);
-
-  const ordenado = useMemo(
-    () => [...(data?.ranking ?? [])].sort((a, b) => b.totalSales - a.totalSales),
-    [data]
-  );
-
-  const fechados = periodos.filter((p) => !p.isCurrent);
+  // Série combinada por vendedor para o LineChart (cada vendedor vira uma propriedade)
   const sellerKeys = useMemo(() => ordenado.map((r) => r.sellerName), [ordenado]);
-
   const sellerSeries = useMemo(() => {
     const bySellerMap = new Map<string, Map<string, number>>();
     for (const s of data?.monthlyBySeller ?? []) {
@@ -680,109 +622,100 @@ function HistoricoPapVendedoresCard({ periodos }: { periodos: Periodo[] }) {
     }
     return fechados.map((p) => {
       const row: Record<string, string | number> = { label: p.label };
-      for (const name of sellerKeys) row[name] = bySellerMap.get(name)?.get(p.key) ?? 0;
+      for (const name of sellerKeys) {
+        row[name] = bySellerMap.get(name)?.get(p.key) ?? 0;
+      }
       return row;
     });
   }, [data, fechados, sellerKeys]);
 
-  const tooltipStyle = {
-    contentStyle: {
-      backgroundColor: "rgba(15, 23, 42, 0.98)",
-      border: "1px solid rgba(6, 182, 212, 0.3)",
-      borderRadius: "12px",
-      fontSize: "13px",
-      color: "#e2e8f0",
-      padding: "12px",
-      boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-    },
-    labelStyle: { color: "#06b6d4", fontWeight: 600, marginBottom: "8px", fontSize: "14px" },
-    itemStyle: { color: "#e2e8f0", padding: "4px 0", fontSize: "13px" },
-  };
-
   return (
-    <Card
-      className="p-6 bg-gradient-to-br from-slate-900/80 to-slate-900/40 border-white/10 hover:border-cyan-400/30 transition-all duration-300 animate-fade-in"
-      style={{ animationDelay: "0.1s" }}
-    >
-      <div className="mb-5 pb-4 border-b border-white/5">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/10 shadow-[0_0_16px_rgba(6,182,212,0.15)]">
-              <Users className="h-5 w-5 text-cyan-400" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-100">Vendedores PAP - Detalhado</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Performance individual mês a mês</p>
-            </div>
-          </div>
+    <div className={glassCardClass + " animate-fade-in"}>
+      <div className="flex items-center justify-between mb-3">
+        <span className={cardLabelClass}>Histórico Vendedores PAP</span>
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10">
+          <Users className="h-4 w-4 text-amber-400" />
         </div>
-
-        {ordenado.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-3">
-            {ordenado.slice(0, 3).map((seller, idx) => (
-              <div
-                key={seller.sellerId}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/50 border border-white/10"
-              >
-                <div
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: PAP_LINE_COLORS[idx % PAP_LINE_COLORS.length] }}
-                />
-                <span className="text-xs font-medium text-slate-300">{seller.sellerName}</span>
-                <span className="text-xs font-bold text-slate-400">·</span>
-                <span
-                  className="text-xs font-semibold"
-                  style={{ color: PAP_LINE_COLORS[idx % PAP_LINE_COLORS.length] }}
-                >
-                  {seller.totalSales}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+      </div>
+      <div className="mb-4 flex items-baseline gap-3 flex-wrap">
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Total PAP no período</p>
+          <p className="text-2xl md:text-3xl font-bold text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]">
+            {totalGeral}
+          </p>
+        </div>
+        <span className="text-[10px] text-slate-500">({rangeLabel})</span>
       </div>
 
       {isLoading ? (
-        <div className="h-[320px] flex items-center justify-center">
-          <div className="animate-spin h-8 w-8 border-2 border-cyan-400 border-t-transparent rounded-full" />
-        </div>
-      ) : sellerSeries.length === 0 || sellerKeys.length === 0 ? (
-        <div className="h-[320px] flex flex-col items-center justify-center text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-800/40 border border-white/5 mb-4">
-            <LineChartIcon className="h-8 w-8 text-slate-600" />
-          </div>
-          <p className="text-sm text-slate-400">Nenhum vendedor PAP encontrado no período</p>
-        </div>
+        <p className={cardDescClass}>Carregando ranking PAP…</p>
+      ) : ordenado.length === 0 ? (
+        <p className={cardDescClass}>Sem vendas PAP no período.</p>
       ) : (
-        <ResponsiveContainer width="100%" height={320}>
-          <LineChart data={sellerSeries} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-            <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12, fontWeight: 500 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={{ stroke: "rgba(255,255,255,0.1)" }} />
-            <YAxis tick={{ fill: "#94a3b8", fontSize: 12, fontWeight: 500 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={{ stroke: "rgba(255,255,255,0.1)" }} allowDecimals={false} />
-            <Tooltip {...tooltipStyle} cursor={{ strokeDasharray: "3 3", stroke: "rgba(6,182,212,0.3)" }} />
-            <Legend
-              wrapperStyle={{ paddingTop: "20px" }}
-              iconType="line"
-              formatter={(value: string) => (
-                <span style={{ color: "#cbd5e1", fontSize: "12px", fontWeight: 500 }}>{value}</span>
-              )}
-            />
-            {sellerKeys.map((name, i) => (
-              <Line
-                key={name}
-                type="monotone"
-                dataKey={name}
-                stroke={PAP_LINE_COLORS[i % PAP_LINE_COLORS.length]}
-                strokeWidth={2.5}
-                dot={{ r: 4, strokeWidth: 2, fill: "#0f172a", stroke: PAP_LINE_COLORS[i % PAP_LINE_COLORS.length] }}
-                activeDot={{ r: 6, strokeWidth: 0 }}
-                animationDuration={800}
-              />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Time PAP — mês a mês */}
+          <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+            <p className="text-[11px] uppercase tracking-wide text-slate-400 mb-2">Time PAP — mês a mês</p>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={teamSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
+                  <YAxis tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "rgba(15,23,42,0.95)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: 8,
+                      fontSize: 12,
+                      color: "#e2e8f0",
+                    }}
+                    cursor={{ fill: "rgba(251,191,36,0.08)" }}
+                  />
+                  <Bar dataKey="total" fill="#fbbf24" radius={[4, 4, 0, 0]} name="Vendas PAP" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Vendedores PAP — linhas */}
+          <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+            <p className="text-[11px] uppercase tracking-wide text-slate-400 mb-2">Vendedores PAP — evolução</p>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sellerSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
+                  <YAxis tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "rgba(15,23,42,0.95)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: 8,
+                      fontSize: 12,
+                      color: "#e2e8f0",
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 10, color: "#cbd5e1" }} iconType="circle" />
+                  {sellerKeys.map((name, i) => (
+                    <Line
+                      key={name}
+                      type="monotone"
+                      dataKey={name}
+                      stroke={PAP_LINE_COLORS[i % PAP_LINE_COLORS.length]}
+                      strokeWidth={2}
+                      dot={{ r: 3, strokeWidth: 0, fill: PAP_LINE_COLORS[i % PAP_LINE_COLORS.length] }}
+                      activeDot={{ r: 5 }}
+                      name={name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+                    />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -830,10 +763,7 @@ export default function HistoricoTab() {
         <HistoricoComercialCard periodos={periodos} />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <HistoricoPapTotalCard periodos={periodos} />
-        <HistoricoPapVendedoresCard periodos={periodos} />
-      </div>
+      <HistoricoPapCard periodos={periodos} />
     </div>
   );
 }
