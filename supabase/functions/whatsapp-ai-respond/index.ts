@@ -1,6 +1,7 @@
 // Gera resposta usando Lovable AI Gateway (Gemini 2.5 Flash) + RAG + Tools (IXC) e envia via Evolution API.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext } from "./persona.ts";
+import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
