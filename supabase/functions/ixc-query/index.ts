@@ -294,6 +294,34 @@ function looksLikeInternetPlan(value: unknown): boolean {
   return /(fibra|internet|plano|mega|giga|mbps|\b\d+\s*(m|mb|mega|g)\b)/i.test(text);
 }
 
+// Rejeita "nomes" de plano que na verdade são status/operações financeiras
+// (ex: "CANCELAMENTO", "BAIXA", "ESTORNO", "MULTA", "TAXA", "JUROS").
+// Esses textos vêm da obs/histórico do título de baixa/cancelamento e não representam o plano real.
+function isJunkPlanName(value: string | null | undefined): boolean {
+  if (!value) return true;
+  const t = value.trim().toLowerCase();
+  if (!t) return true;
+  if (/^(cancel|baixa|estorno|multa|taxa|juros|desconto|acordo|renegoc|inadimpl|suspens|bloque|reativ|adesao|ades[aã]o|instala[cç][aã]o|migra[cç][aã]o)/i.test(t)) return true;
+  // Texto muito curto sem indicador de plano é suspeito
+  if (t.length < 4) return true;
+  return false;
+}
+
+// Escolhe o primeiro nome de plano "decente" da lista de candidatos.
+function pickPlanName(candidates: Array<string | null | undefined>): string | null {
+  // 1) prefere o que parece plano de internet
+  for (const c of candidates) {
+    const v = (c ?? "").trim();
+    if (v && !isJunkPlanName(v) && looksLikeInternetPlan(v)) return v;
+  }
+  // 2) qualquer um que não seja lixo
+  for (const c of candidates) {
+    const v = (c ?? "").trim();
+    if (v && !isJunkPlanName(v)) return v;
+  }
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
