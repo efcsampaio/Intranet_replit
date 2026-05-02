@@ -243,23 +243,43 @@ export function AdminChurnCampaign() {
   );
 
   const profileOptions = useMemo(() => {
-    const set = new Set<string>();
-    baseItems.forEach((i) => set.add(i.profile_name ?? "__none__"));
-    return Array.from(set).sort((a, b) => {
-      if (a === "__none__") return 1;
-      if (b === "__none__") return -1;
-      return a.localeCompare(b, "pt-BR");
+    const map = new Map<string, { name: string; color: string | null; count: number }>();
+    baseItems.forEach((i) => {
+      const key = i.profile_name ?? "__none__";
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (!existing.color && i.profile_color) existing.color = i.profile_color;
+      } else {
+        map.set(key, {
+          name: key === "__none__" ? "(sem perfil)" : key,
+          color: i.profile_color ?? null,
+          count: 1,
+        });
+      }
     });
+    return Array.from(map.entries())
+      .map(([key, v]) => ({ key, ...v }))
+      .sort((a, b) => {
+        if (a.key === "__none__") return 1;
+        if (b.key === "__none__") return -1;
+        return a.name.localeCompare(b.name, "pt-BR");
+      });
   }, [baseItems]);
 
   const reasonOptions = useMemo(() => {
-    const set = new Set<string>();
-    baseItems.forEach((i) => set.add(i.cancellation_reason ?? "__none__"));
-    return Array.from(set).sort((a, b) => {
-      if (a === "__none__") return 1;
-      if (b === "__none__") return -1;
-      return a.localeCompare(b, "pt-BR");
+    const map = new Map<string, number>();
+    baseItems.forEach((i) => {
+      const key = i.cancellation_reason ?? "__none__";
+      map.set(key, (map.get(key) ?? 0) + 1);
     });
+    return Array.from(map.entries())
+      .map(([key, count]) => ({ key, label: key === "__none__" ? "(sem motivo)" : key, count }))
+      .sort((a, b) => {
+        if (a.key === "__none__") return 1;
+        if (b.key === "__none__") return -1;
+        return b.count - a.count || a.label.localeCompare(b.label, "pt-BR");
+      });
   }, [baseItems]);
 
   const filteredItems = useMemo(() => {
