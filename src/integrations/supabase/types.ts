@@ -1238,6 +1238,42 @@ export type Database = {
           },
         ]
       }
+      whatsapp_pending_followups: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          error: string | null
+          id: string
+          phone: string
+          processed_at: string | null
+          received_at: string
+          scheduled_for: string
+          status: string
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          phone: string
+          processed_at?: string | null
+          received_at?: string
+          scheduled_for: string
+          status?: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          phone?: string
+          processed_at?: string | null
+          received_at?: string
+          scheduled_for?: string
+          status?: string
+        }
+        Relationships: []
+      }
       whatsapp_settings: {
         Row: {
           auto_send_enabled: boolean
