@@ -165,6 +165,54 @@ function useHistoricoPap(periodos: Periodo[]) {
   });
 }
 
+function HistoricoGastosCard({ periodos }: { periodos: Periodo[] }) {
+  const { data, isLoading } = useHistoricoGastos(periodos);
+  const fechados = useMemo(() => (data ?? []).filter((d) => !d.isCurrent), [data]);
+  const total = useMemo(() => fechados.reduce((s, x) => s + x.totalPago, 0), [fechados]);
+  const media = fechados.length > 0 ? total / fechados.length : 0;
+  const mesAtual = (data ?? []).find((d) => d.isCurrent);
+
+  return (
+    <div className={glassCardClass + " animate-fade-in"}>
+      <div className="flex items-center justify-between mb-3">
+        <span className={cardLabelClass}>Histórico de Gastos</span>
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10">
+          <DollarSign className="h-4 w-4 text-rose-400" />
+        </div>
+      </div>
+      <div className="flex items-baseline gap-4 mb-3 flex-wrap">
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Total (meses fechados)</p>
+          <p className="text-2xl md:text-3xl font-bold text-rose-400 drop-shadow-[0_0_12px_rgba(251,113,133,0.35)]">
+            {fmtMoney(total)}
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Média / mês</p>
+          <p className="text-lg font-semibold text-slate-200">{fmtMoney(media)}</p>
+        </div>
+        {mesAtual && (
+          <div>
+            <p className="text-[10px] uppercase text-slate-400">Mês atual (parcial)</p>
+            <p className="text-lg font-semibold text-rose-300">{fmtMoney(mesAtual.totalPago)}</p>
+          </div>
+        )}
+      </div>
+      {isLoading ? (
+        <p className={cardDescClass}>Carregando histórico…</p>
+      ) : (
+        <MiniBarChart
+          data={fechados.map((d) => ({ label: d.label, value: d.totalPago }))}
+          format={fmtMoney}
+          color="#fb7185"
+        />
+      )}
+      <p className={cardDescClass + " mt-3"}>
+        Total de contas pagas (Contas a Pagar) por mês. Mês atual exibido apenas como parcial.
+      </p>
+    </div>
+  );
+}
 
 // ============= UI =============
 
