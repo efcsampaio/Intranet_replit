@@ -1037,6 +1037,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     ];
 
     let reply = "";
+    let sideEffectSent = false;
     const toolCallsMade: any[] = [];
     const MAX_ITERATIONS = 4;
 
