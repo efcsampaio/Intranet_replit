@@ -304,7 +304,7 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
 }
 
 function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
-  const { data, isLoading } = useHistoricoComercial(periodos);
+  const { data, isLoading } = useHistoricoPap(periodos);
 
   // Agrega vendas PAP por vendedor ao longo dos períodos
   const ranking = useMemo(() => {
