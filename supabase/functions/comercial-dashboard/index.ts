@@ -1303,7 +1303,7 @@ Deno.serve(async (req) => {
         endDate: u.searchParams.get("endDate") ?? "",
         rankingStartDate: u.searchParams.get("rankingStartDate") ?? "",
         rankingEndDate: u.searchParams.get("rankingEndDate") ?? "",
-        mode: u.searchParams.get("mode") === "full" ? "full" : u.searchParams.get("mode") === "instaladasAguardando" ? "instaladasAguardando" : "summary",
+        mode: normalizeMode(u.searchParams.get("mode")),
       };
     } else {
       input = await req.json();
