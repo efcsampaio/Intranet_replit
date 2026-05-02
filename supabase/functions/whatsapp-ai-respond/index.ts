@@ -1156,12 +1156,15 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const ttsEnabled = ttsCfgRow.tts_enabled !== false;
     const ttsMaxChars = Number(ttsCfgRow.tts_max_chars ?? 500);
 
-    const wantsAudio = ttsEnabled && shouldRespondWithAudio(messages, ttsTrigger);
-    let sent: { ok: boolean; status: number; response: any };
+    const wantsAudio = ttsEnabled && reply.length > 0 && shouldRespondWithAudio(messages, ttsTrigger);
+    let sent: { ok: boolean; status: number; response: any } = { ok: true, status: 200, response: { skipped: true } };
     let audioSent = false;
     let ttsFallback = false;
 
-    if (wantsAudio && reply.length <= ttsMaxChars) {
+    if (!reply) {
+      // Sem texto a enviar (ex.: já mandamos o folder via tool e o modelo não trouxe frase extra)
+      console.log("[ai] reply vazio — pulando envio de texto/áudio");
+    } else if (wantsAudio && reply.length <= ttsMaxChars) {
       const ttsCfg: TtsConfig = {
         voice_id: ttsCfgRow.tts_voice_id ?? ELEVENLABS_VOICE_ID_ROBERTA,
         model_id: ttsCfgRow.tts_model_id ?? "eleven_turbo_v2_5",
