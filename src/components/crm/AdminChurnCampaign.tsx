@@ -693,7 +693,7 @@ export function AdminChurnCampaign() {
             className="w-full"
           >
             {sending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-            Iniciar pesquisa Cecília ({selected.size})
+            Iniciar pesquisa Elis ({selected.size})
           </Button>
         </Card>
       )}
