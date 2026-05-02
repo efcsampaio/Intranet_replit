@@ -87,6 +87,26 @@ function useHistoricoFinanceiro(periodos: Periodo[]) {
   });
 }
 
+function useHistoricoGastos(periodos: Periodo[]) {
+  return useQuery({
+    queryKey: ["historico-gastos", periodos.map((p) => p.key).join(",")],
+    enabled: periodos.length > 0,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const results = await Promise.all(
+        periodos.map(async (p) => {
+          const { data, error } = await supabase.functions.invoke("financeiro-gastos", {
+            body: { startDate: p.startDate, endDate: p.endDate },
+          });
+          if (error) throw error;
+          return { ...p, totalPago: Number(data?.totalPago ?? 0) };
+        })
+      );
+      return results;
+    },
+  });
+}
+
 // Modo leve dedicado ao histórico: evita os cálculos do dashboard atual.
 // Roda sequencialmente para não disparar muitas instâncias paralelas pesadas.
 function useHistoricoComercial(periodos: Periodo[]) {
