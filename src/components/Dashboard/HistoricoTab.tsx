@@ -167,6 +167,7 @@ function PeriodoSelector({
     { key: "3m", label: "3 meses" },
     { key: "6m", label: "6 meses" },
     { key: "12m", label: "12 meses" },
+    { key: "ano", label: "No Ano" },
     { key: "custom", label: "Personalizado" },
   ];
   return (
