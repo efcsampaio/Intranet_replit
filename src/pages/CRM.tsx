@@ -1,7 +1,7 @@
 // src/pages/CRM.tsx — Hub CRM (WhatsApp + IA + Win-back + IXC)
 import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Activity, Inbox } from "lucide-react";
+import { MessageSquare, Bot, BookOpen, UserMinus, Activity, Inbox, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -11,6 +11,7 @@ import { AdminBotIA } from "@/components/crm/AdminBotIA";
 import { AdminMessages } from "@/components/crm/AdminMessages";
 import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
+import { AdminRemarketing } from "@/components/crm/AdminRemarketing";
 import { EvolutionHealthcheck } from "@/components/crm/EvolutionHealthcheck";
 
 function AdminMessagesContainer() {
@@ -40,6 +41,7 @@ const TABS = [
   { value: "mensagens", label: "Mensagens", icon: Inbox, Component: AdminMessagesContainer },
   { value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
   { value: "winback", label: "Win-back", icon: UserMinus, Component: AdminChurnCampaign },
+  { value: "remarketing", label: "Remarketing", icon: Sparkles, Component: AdminRemarketing },
   { value: "healthcheck", label: "Healthcheck", icon: Activity, Component: EvolutionHealthcheck },
 ] as const;
 
