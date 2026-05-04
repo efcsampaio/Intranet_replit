@@ -752,13 +752,7 @@ export function AdminChurnCampaign() {
       {/* Lista de cancelados */}
       {items.length > 0 && (
         <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6 space-y-4">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <h3 className="text-lg font-semibold">
-              {filteredItems.length} de {baseItems.length} cancelados · {selected.size} selecionados
-              {(profileFilter.size > 0 || reasonFilter.size > 0) && (
-                <span className="ml-2 text-xs font-normal text-k2-cyan">(filtros ativos)</span>
-              )}
-            </h3>
+          <div className="flex items-center justify-end flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               {/* Filtro de Perfil */}
               <Popover>
@@ -875,11 +869,19 @@ export function AdminChurnCampaign() {
                   )}
                 </PopoverContent>
               </Popover>
-
-              <Button variant="outline" size="sm" onClick={toggleAll}>
-                {selected.size === eligible.length && eligible.length > 0 ? "Desmarcar todos" : "Selecionar todos"}
-              </Button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <h3 className="text-lg font-semibold">
+              {filteredItems.length} de {baseItems.length} cancelados · {selected.size} selecionados
+              {(profileFilter.size > 0 || reasonFilter.size > 0) && (
+                <span className="ml-2 text-xs font-normal text-k2-cyan">(filtros ativos)</span>
+              )}
+            </h3>
+            <Button variant="outline" size="sm" onClick={toggleAll}>
+              {selected.size === eligible.length && eligible.length > 0 ? "Desmarcar todos" : "Selecionar todos"}
+            </Button>
           </div>
 
           {/* Legenda de perfis e motivos (chips clicáveis) */}
