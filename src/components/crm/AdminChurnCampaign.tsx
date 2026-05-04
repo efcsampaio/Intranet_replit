@@ -332,9 +332,11 @@ export function AdminChurnCampaign() {
         .in("phone", phones)
         .is("campaign_label", null);
     }
+    const scheduled = (r.scheduled ?? r.success) as number;
+    const minutos = Math.max(0, Math.round(((scheduled - 1) * (r.interval_seconds ?? 120)) / 60));
     toast({
-      title: `Campanha "${campaignLabel}" disparada 🚀`,
-      description: `${r.success} enviadas, ${r.failed} falharam`,
+      title: `Campanha "${campaignLabel}" agendada 🚀`,
+      description: `${scheduled} cliente(s) na fila · 1 envio a cada ${Math.round((r.interval_seconds ?? 120) / 60)} min · término previsto em ~${minutos} min`,
     });
     setSelected(new Set());
     loadCampaigns();
