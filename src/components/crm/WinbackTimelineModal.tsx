@@ -134,7 +134,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
       }
       const { data, error } = await supabase
         .from("whatsapp_messages")
-        .select("id,role,content,created_at")
+        .select("id,role,content,created_at,metadata")
         .eq("conversation_id", campaign.conversation_id)
         .order("created_at", { ascending: true })
         .limit(200);
