@@ -361,13 +361,18 @@ export function AdminChurnCampaign() {
     setter(next);
   };
 
-  const stats = useMemo(() => ({
-    total: campaigns.length,
-    sent: campaigns.filter((c) => c.status === "sent").length,
-    responded: campaigns.filter((c) => c.status === "responded").length,
-    ready: campaigns.filter((c) => c.status === "ready_for_sales").length,
-    converted: campaigns.filter((c) => c.status === "converted").length,
-  }), [campaigns]);
+  // KPIs do funil de winback (Fase 1) — derivados de churn_campaigns.
+  const stats = useMemo(() => {
+    const total = campaigns.length;
+    const acionados = campaigns.filter((c) => c.status_winback !== "nao_acionado").length;
+    const responderam = campaigns.filter((c) =>
+      ["respondeu", "interesse", "sem_interesse", "recuperado"].includes(c.status_winback),
+    ).length;
+    const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
+    const naoAcionados = total - acionados;
+    const precisaReacionar = campaigns.filter(isPrecisaReacionar).length;
+    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar };
+  }, [campaigns]);
 
   const readyForSales = useMemo(
     () => campaigns.filter((c) => c.status === "ready_for_sales"),
