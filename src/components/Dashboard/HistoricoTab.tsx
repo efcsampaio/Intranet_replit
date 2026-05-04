@@ -79,19 +79,61 @@ const fmtMoney = (n: number) =>
 
 // ============= HOOKS =============
 
+// Cache persistente em banco (tabela dashboard_historico_cache).
+// Para meses fechados, lê do DB; só chama edge function se não houver cache.
+// Mês atual é sempre re-buscado e o resultado também é gravado (sobrescreve).
+async function loadCachedMonths(kind: string, periodKeys: string[]) {
+  if (periodKeys.length === 0) return new Map<string, any>();
+  const { data, error } = await supabase
+    .from("dashboard_historico_cache")
+    .select("period_key, payload")
+    .eq("kind", kind)
+    .in("period_key", periodKeys);
+  if (error) {
+    console.warn(`[historico-cache] load ${kind}:`, error.message);
+    return new Map<string, any>();
+  }
+  const map = new Map<string, any>();
+  for (const row of data ?? []) map.set(row.period_key, row.payload);
+  return map;
+}
+
+async function saveCachedMonth(kind: string, p: Periodo, payload: any) {
+  const { error } = await supabase
+    .from("dashboard_historico_cache")
+    .upsert(
+      {
+        kind,
+        period_key: p.key,
+        start_date: p.startDate,
+        end_date: p.endDate,
+        payload,
+        refreshed_at: new Date().toISOString(),
+      },
+      { onConflict: "kind,period_key" }
+    );
+  if (error) console.warn(`[historico-cache] save ${kind}/${p.key}:`, error.message);
+}
+
 function useHistoricoFinanceiro(periodos: Periodo[]) {
   return useQuery({
     queryKey: ["historico-financeiro", periodos.map((p) => p.key).join(",")],
     enabled: periodos.length > 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
+      const fechadosKeys = periodos.filter((p) => !p.isCurrent).map((p) => p.key);
+      const cacheMap = await loadCachedMonths("financeiro-recebimentos", fechadosKeys);
       const results = await Promise.all(
         periodos.map(async (p) => {
+          const cached = !p.isCurrent ? cacheMap.get(p.key) : undefined;
+          if (cached) return { ...p, totalRecebido: Number(cached.totalRecebido ?? 0) };
           const { data, error } = await supabase.functions.invoke("financeiro-recebimentos", {
             body: { startDate: p.startDate, endDate: p.endDate },
           });
           if (error) throw error;
-          return { ...p, totalRecebido: Number(data?.totalRecebido ?? 0) };
+          const totalRecebido = Number(data?.totalRecebido ?? 0);
+          if (!p.isCurrent) await saveCachedMonth("financeiro-recebimentos", p, { totalRecebido });
+          return { ...p, totalRecebido };
         })
       );
       return results;
@@ -105,13 +147,19 @@ function useHistoricoGastos(periodos: Periodo[]) {
     enabled: periodos.length > 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
+      const fechadosKeys = periodos.filter((p) => !p.isCurrent).map((p) => p.key);
+      const cacheMap = await loadCachedMonths("financeiro-gastos", fechadosKeys);
       const results = await Promise.all(
         periodos.map(async (p) => {
+          const cached = !p.isCurrent ? cacheMap.get(p.key) : undefined;
+          if (cached) return { ...p, totalPago: Number(cached.totalPago ?? 0) };
           const { data, error } = await supabase.functions.invoke("financeiro-gastos", {
             body: { startDate: p.startDate, endDate: p.endDate },
           });
           if (error) throw error;
-          return { ...p, totalPago: Number(data?.totalPago ?? 0) };
+          const totalPago = Number(data?.totalPago ?? 0);
+          if (!p.isCurrent) await saveCachedMonth("financeiro-gastos", p, { totalPago });
+          return { ...p, totalPago };
         })
       );
       return results;
@@ -127,8 +175,15 @@ function useHistoricoComercial(periodos: Periodo[]) {
     enabled: periodos.length > 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
+      const fechadosKeys = periodos.filter((p) => !p.isCurrent).map((p) => p.key);
+      const cacheMap = await loadCachedMonths("comercial-historico-summary", fechadosKeys);
       const results: Array<Periodo & { vendas: number; instalacoes: number }> = [];
       for (const p of periodos) {
+        const cached = !p.isCurrent ? cacheMap.get(p.key) : undefined;
+        if (cached) {
+          results.push({ ...p, vendas: Number(cached.vendas ?? 0), instalacoes: Number(cached.instalacoes ?? 0) });
+          continue;
+        }
         const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
           body: {
             startDate: p.startDate,
@@ -139,11 +194,10 @@ function useHistoricoComercial(periodos: Periodo[]) {
           },
         });
         if (error) throw error;
-        results.push({
-          ...p,
-          vendas: Number(data?.vendasNoPeriodoCount ?? 0),
-          instalacoes: Number(data?.instalacoesNoPeriodoCount ?? 0),
-        });
+        const vendas = Number(data?.vendasNoPeriodoCount ?? 0);
+        const instalacoes = Number(data?.instalacoesNoPeriodoCount ?? 0);
+        if (!p.isCurrent) await saveCachedMonth("comercial-historico-summary", p, { vendas, instalacoes });
+        results.push({ ...p, vendas, instalacoes });
       }
       return results;
     },
