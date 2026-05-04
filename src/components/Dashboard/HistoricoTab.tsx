@@ -747,6 +747,138 @@ const PAP_LINE_COLORS = [
   "#f59e0b", // orange
 ];
 
+// ============= COMPONENTES AUXILIARES DO CARD PAP =============
+// Mantidos no mesmo arquivo (a pedido), logo acima do HistoricoPapCard,
+// para evitar poluir o componente principal.
+
+interface PapLegendCustomProps {
+  /** Vendedores ordenados pelo total de vendas no período (TOP primeiro). */
+  sellerKeys: string[];
+  hiddenSellers: Set<string>;
+  onToggle: (name: string) => void;
+  sellerColorMap: Map<string, string>;
+  formatName: (n: string) => string;
+}
+
+/**
+ * Legenda customizada do gráfico de Vendedores PAP.
+ * - Marca os 3 primeiros do ranking com badge "TOP 1/2/3".
+ * - Permite clicar para ocultar/mostrar a linha do vendedor.
+ */
+function PapLegendCustom({
+  sellerKeys,
+  hiddenSellers,
+  onToggle,
+  sellerColorMap,
+  formatName,
+}: PapLegendCustomProps) {
+  return (
+    <div className="mt-2 max-h-24 overflow-y-auto pr-1 flex flex-wrap gap-x-3 gap-y-1.5">
+      {sellerKeys.map((name, idx) => {
+        const hidden = hiddenSellers.has(name);
+        const color = sellerColorMap.get(name) ?? "#94a3b8";
+        const topRank = idx < 3 ? idx + 1 : null;
+        return (
+          <button
+            key={name}
+            type="button"
+            onClick={() => onToggle(name)}
+            className={`inline-flex items-center gap-1.5 text-[10px] transition-opacity ${
+              hidden ? "opacity-40 line-through" : "opacity-100 hover:opacity-80"
+            }`}
+            title={hidden ? "Mostrar vendedor" : "Ocultar vendedor"}
+          >
+            {topRank && (
+              <span
+                className={`text-[8px] font-bold uppercase tracking-wider px-1 py-px rounded
+                  ${topRank === 1 ? "bg-amber-500/20 text-amber-300 border border-amber-400/30" : ""}
+                  ${topRank === 2 ? "bg-slate-400/20 text-slate-200 border border-slate-300/20" : ""}
+                  ${topRank === 3 ? "bg-orange-500/15 text-orange-300 border border-orange-400/20" : ""}
+                `}
+              >
+                TOP {topRank}
+              </span>
+            )}
+            <span
+              className="inline-block h-2 w-2 rounded-full"
+              style={{ backgroundColor: color }}
+            />
+            <span className="text-slate-300">{formatName(name)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface PapTooltipCustomProps {
+  active?: boolean;
+  payload?: Array<{ dataKey: string; value: number; color: string }>;
+  label?: string;
+  hiddenSellers: Set<string>;
+  sellerKeys: string[];
+  formatName: (n: string) => string;
+}
+
+/**
+ * Tooltip customizado do gráfico de evolução de Vendedores PAP.
+ * Mostra no máximo 5 vendedores ordenados por valor desc + linha "+N outros".
+ * Marca os TOPs do ranking geral do período (não do mês isolado).
+ */
+function PapTooltipCustom({
+  active,
+  payload,
+  label,
+  hiddenSellers,
+  sellerKeys,
+  formatName,
+}: PapTooltipCustomProps) {
+  if (!active || !payload || payload.length === 0) return null;
+  const visiveis = payload
+    .filter((p) => Number(p.value) > 0 && !hiddenSellers.has(p.dataKey))
+    .sort((a, b) => Number(b.value) - Number(a.value));
+  if (visiveis.length === 0) return null;
+
+  const MAX = 5;
+  const principais = visiveis.slice(0, MAX);
+  const restantes = visiveis.length - principais.length;
+  const rankIndex = (name: string) => sellerKeys.indexOf(name);
+
+  return (
+    <div className="rounded-lg border border-white/10 bg-slate-900/95 px-3 py-2 shadow-xl text-xs text-slate-200 min-w-[180px]">
+      <p className="text-[11px] font-semibold text-slate-100 mb-1.5">{label}</p>
+      <div className="space-y-1">
+        {principais.map((it) => {
+          const rank = rankIndex(it.dataKey);
+          const topLabel = rank >= 0 && rank < 3 ? `TOP ${rank + 1} – ` : "";
+          return (
+            <div key={it.dataKey} className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className="inline-block h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: it.color }}
+                />
+                <span className="text-slate-300 truncate">
+                  {topLabel}
+                  {formatName(String(it.dataKey))}
+                </span>
+              </div>
+              <span className="font-semibold text-slate-100">
+                {Math.round(Number(it.value))} vendas
+              </span>
+            </div>
+          );
+        })}
+        {restantes > 0 && (
+          <p className="text-[10px] text-slate-500 pt-1 border-t border-white/5">
+            + {restantes} {restantes === 1 ? "outro vendedor" : "outros vendedores"}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
   const { data, isLoading } = useHistoricoPap(periodos);
 
@@ -790,9 +922,8 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
     [fechados, monthMap]
   );
 
-  // Série combinada por vendedor para o LineChart (cada vendedor vira uma propriedade)
+  // Série combinada por vendedor para o LineChart
   const sellerKeys = useMemo(() => ordenado.map((r) => r.sellerName), [ordenado]);
-  // Mapa nome→cor estável (mesmo índice do ranking)
   const sellerColorMap = useMemo(() => {
     const m = new Map<string, string>();
     sellerKeys.forEach((name, i) => m.set(name, PAP_LINE_COLORS[i % PAP_LINE_COLORS.length]));
@@ -818,72 +949,47 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
   const formatName = (name: string) =>
     name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-  // Tooltip customizado: ordena por valor desc e oculta vendedores zerados
-  const PapTooltip = ({ active, payload, label }: any) => {
+  // Tooltip do BarChart do time PAP — mostra mês, total e variação vs mês anterior
+  const TeamBarTooltip = ({ active, payload, label }: any) => {
     if (!active || !payload || payload.length === 0) return null;
-    const items = payload
-      .filter((p: any) => Number(p.value) > 0 && !hiddenSellers.has(p.dataKey))
-      .sort((a: any, b: any) => Number(b.value) - Number(a.value));
-    if (items.length === 0) return null;
+    const total = Number(payload[0]?.value ?? 0);
+    const idx = teamSeries.findIndex((d) => d.label === label);
+    const anterior = idx > 0 ? Number(teamSeries[idx - 1].total) : null;
+    const delta = anterior !== null ? total - anterior : null;
+    const pct = anterior && anterior > 0 ? ((total - anterior) / anterior) * 100 : null;
     return (
-      <div className="rounded-lg border border-white/10 bg-slate-900/95 px-3 py-2 shadow-xl text-xs text-slate-200 max-h-64 overflow-y-auto">
-        <p className="text-[11px] font-semibold text-slate-100 mb-1.5">{label}</p>
-        <div className="space-y-1">
-          {items.map((it: any) => (
-            <div key={it.dataKey} className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="inline-block h-2 w-2 rounded-full"
-                  style={{ backgroundColor: it.color }}
-                />
-                <span className="text-slate-300">{formatName(String(it.dataKey))}</span>
-              </div>
-              <span className="font-semibold text-slate-100">{Math.round(Number(it.value))}</span>
-            </div>
-          ))}
-        </div>
+      <div className="rounded-lg border border-white/10 bg-slate-900/95 px-3 py-2 shadow-xl text-xs text-slate-200 min-w-[160px]">
+        <p className="text-[11px] font-semibold text-slate-100 mb-1">{label}</p>
+        <p className="text-amber-300 font-semibold">{total} vendas</p>
+        {delta !== null && (
+          <p
+            className={`text-[10px] mt-1 ${
+              delta > 0 ? "text-emerald-300" : delta < 0 ? "text-rose-300" : "text-slate-400"
+            }`}
+          >
+            {delta > 0 ? "▲" : delta < 0 ? "▼" : "▬"} {delta > 0 ? "+" : ""}
+            {delta} vs mês anterior
+            {pct !== null && ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)}%)`}
+          </p>
+        )}
       </div>
     );
   };
 
-  // Legenda customizada com toggle de visibilidade por vendedor (com scroll)
-  const PapLegend = () => (
-    <div className="mt-2 max-h-20 overflow-y-auto pr-1 flex flex-wrap gap-x-3 gap-y-1">
-      {sellerKeys.map((name) => {
-        const hidden = hiddenSellers.has(name);
-        const color = sellerColorMap.get(name) ?? "#94a3b8";
-        return (
-          <button
-            key={name}
-            type="button"
-            onClick={() => toggleSeller(name)}
-            className={`inline-flex items-center gap-1.5 text-[10px] transition-opacity ${
-              hidden ? "opacity-40 line-through" : "opacity-100 hover:opacity-80"
-            }`}
-            title={hidden ? "Mostrar" : "Ocultar"}
-          >
-            <span
-              className="inline-block h-2 w-2 rounded-full"
-              style={{ backgroundColor: color }}
-            />
-            <span className="text-slate-300">{formatName(name)}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  // Espessura por ranking (top 3 destacados)
-  const strokeFor = (idx: number) => (idx === 0 ? 2.4 : idx <= 2 ? 2.0 : 1.4);
+  // Espessura por ranking (TOP 1 mais grosso, TOP 2-3 médios, demais finos)
+  const strokeFor = (idx: number) => (idx === 0 ? 2.6 : idx <= 2 ? 2.0 : 1.4);
 
   return (
     <div className={glassCardClass + " animate-fade-in"}>
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between mb-1">
         <span className={cardLabelClass}>Histórico Vendedores PAP</span>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10">
           <Users className="h-4 w-4 text-amber-400" />
         </div>
       </div>
+      <p className="text-[11px] text-slate-400 mb-3">
+        Evolução mensal das vendas PAP (porta a porta), por equipe e por vendedor.
+      </p>
       <div className="mb-4 flex items-baseline gap-3 flex-wrap">
         <div>
           <p className="text-[10px] uppercase text-slate-400">Total PAP no período</p>
@@ -900,25 +1006,31 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
         <p className={cardDescClass}>Sem vendas PAP no período.</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Time PAP — mês a mês */}
+          {/* Time PAP — total mensal */}
           <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-            <p className="text-[11px] uppercase tracking-wide text-slate-400 mb-2">Time PAP — mês a mês</p>
+            <p className="text-[11px] uppercase tracking-wide text-slate-400">Time PAP — total por mês</p>
+            <p className="text-[10px] text-slate-500 mb-2">
+              Soma de todas as vendas PAP do time em cada mês fechado.
+            </p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={teamSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                   <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
-                  <YAxis tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: "rgba(15,23,42,0.95)",
-                      border: "1px solid rgba(255,255,255,0.1)",
-                      borderRadius: 8,
-                      fontSize: 12,
-                      color: "#e2e8f0",
+                  <YAxis
+                    tick={{ fill: "#94a3b8", fontSize: 10 }}
+                    axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+                    tickLine={false}
+                    allowDecimals={false}
+                    label={{
+                      value: "Vendas PAP",
+                      angle: -90,
+                      position: "insideLeft",
+                      offset: 16,
+                      style: { fill: "#64748b", fontSize: 10 },
                     }}
-                    cursor={{ fill: "rgba(251,191,36,0.08)" }}
                   />
+                  <Tooltip content={<TeamBarTooltip />} cursor={{ fill: "rgba(251,191,36,0.08)" }} />
                   <Bar dataKey="total" fill="#fbbf24" radius={[4, 4, 0, 0]} name="Vendas PAP" />
                 </BarChart>
               </ResponsiveContainer>
@@ -929,7 +1041,8 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
           <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
             <p className="text-[11px] uppercase tracking-wide text-slate-400">Vendedores PAP — evolução</p>
             <p className="text-[10px] text-slate-500 mb-2">
-              Linhas por vendedor — total de vendas PAP em cada mês fechado. Clique no nome para ocultar.
+              Uma linha por vendedor. As 3 linhas mais grossas são o TOP 3 do período. Clique no
+              nome na legenda para ocultar.
             </p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -950,14 +1063,22 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
                     allowDecimals={false}
                     width={42}
                     label={{
-                      value: "Qtde vendas",
+                      value: "Vendas PAP",
                       angle: -90,
                       position: "insideLeft",
                       offset: 12,
                       style: { fill: "#64748b", fontSize: 10 },
                     }}
                   />
-                  <Tooltip content={<PapTooltip />} />
+                  <Tooltip
+                    content={
+                      <PapTooltipCustom
+                        hiddenSellers={hiddenSellers}
+                        sellerKeys={sellerKeys}
+                        formatName={formatName}
+                      />
+                    }
+                  />
                   {sellerKeys.map((name, i) => (
                     <Line
                       key={name}
@@ -975,7 +1096,17 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
                 </LineChart>
               </ResponsiveContainer>
             </div>
-            <PapLegend />
+            <PapLegendCustom
+              sellerKeys={sellerKeys}
+              hiddenSellers={hiddenSellers}
+              onToggle={toggleSeller}
+              sellerColorMap={sellerColorMap}
+              formatName={formatName}
+            />
+            <p className={cardDescClass + " mt-2"}>
+              Use este gráfico para visualizar a consistência de cada vendedor PAP ao longo dos
+              meses e comparar o desempenho do TOP 3 com o restante da equipe.
+            </p>
           </div>
         </div>
       )}
