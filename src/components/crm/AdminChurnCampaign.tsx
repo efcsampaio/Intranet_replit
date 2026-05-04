@@ -412,13 +412,39 @@ export function AdminChurnCampaign() {
 
   return (
     <div className="space-y-6">
-      {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <KpiCard label="Campanhas totais" value={stats.total} icon={Megaphone} tone="neutral" delay={0} />
-        <KpiCard label="Enviadas" value={stats.sent} icon={SendHorizonal} tone="info" delay={0.05} />
-        <KpiCard label="Responderam" value={stats.responded} icon={MessageSquare} tone="warning" delay={0.1} />
-        <KpiCard label="Pro comercial" value={stats.ready} icon={Briefcase} tone="highlight" delay={0.15} description="briefing enviado" />
-        <KpiCard label="Conversões" value={stats.converted} icon={Trophy} tone="success" delay={0.2} />
+      {/* KPIs do funil de winback (Fase 1) */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <KpiCard
+          label="Cancelados no período"
+          value={stats.total}
+          icon={UserMinus}
+          tone={stats.naoAcionados > 0 ? "warning" : "neutral"}
+          delay={0}
+          description={stats.naoAcionados > 0 ? `${stats.naoAcionados} ainda não acionados` : "todos já acionados"}
+        />
+        <KpiCard
+          label="Acionados"
+          value={stats.acionados}
+          icon={SendHorizonal}
+          tone="info"
+          delay={0.05}
+          description={stats.precisaReacionar > 0 ? `${stats.precisaReacionar} prontos p/ reacionar` : "em dia"}
+        />
+        <KpiCard
+          label="Responderam"
+          value={stats.responderam}
+          icon={MessageSquare}
+          tone="highlight"
+          delay={0.1}
+        />
+        <KpiCard
+          label="Recuperados"
+          value={stats.recuperados}
+          icon={Trophy}
+          tone="success"
+          delay={0.15}
+          description="contrato ativo novamente"
+        />
       </div>
 
       {/* Prontos para o comercial */}
