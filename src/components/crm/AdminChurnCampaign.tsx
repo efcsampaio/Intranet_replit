@@ -160,6 +160,8 @@ export function AdminChurnCampaign() {
   // Seleção em lote para reacionar
   const [selectedCampaigns, setSelectedCampaigns] = useState<Set<string>>(new Set());
   const [batchSending, setBatchSending] = useState(false);
+  // Filtro por lote (campanha = dia)
+  const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
 
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
