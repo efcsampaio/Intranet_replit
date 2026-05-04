@@ -235,7 +235,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
               <Sparkles className="w-4 h-4 text-k2-cyan" />
-              Verificação automática IXC
+              Cliente já voltou para a base?
             </div>
             <Button size="sm" variant="ghost" onClick={checkIxc} disabled={ixcCheck.loading} className="h-7 text-xs text-slate-300 hover:text-k2-cyan">
               {ixcCheck.loading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <RefreshCw className="w-3 h-3 mr-1" />}
@@ -249,7 +249,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
           ) : ixcCheck.hasActiveContract === true ? (
             <div className="space-y-2">
               <p className="text-xs text-emerald-300 flex items-center gap-2">
-                <CheckCircle2 className="w-3 h-3" /> Contrato ativo encontrado no IXC — cliente está de volta!
+                <CheckCircle2 className="w-3 h-3" /> Contrato ativo encontrado no IXC — cliente já foi recuperado.
               </p>
               {ixcCheck.contracts.map((c) => (
                 <div key={c.id} className="text-[11px] text-slate-300 bg-slate-900/60 border border-emerald-500/20 rounded px-2 py-1">
@@ -263,7 +263,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
               )}
             </div>
           ) : ixcCheck.hasActiveContract === false ? (
-            <p className="text-xs text-slate-400">Sem contrato ativo no momento.</p>
+            <p className="text-xs text-slate-400">No momento este cliente ainda não tem contrato ativo.</p>
           ) : null}
         </div>
 
@@ -291,16 +291,16 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5">
                         {isManual ? <User className="w-3 h-3 text-amber-400" /> : <Bot className="w-3 h-3 text-k2-cyan" />}
-                        <span className="font-medium text-slate-200">{isManual ? "Nota manual" : "Acionamento IA"}</span>
+                        <span className="font-medium text-slate-200">{isManual ? "Nota de atendimento" : "Acionamento IA"}</span>
                         {log.sentiment_with_k2 && (
                           <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">{log.sentiment_with_k2}</Badge>
                         )}
                         {log.engagement_level && (
-                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">{log.engagement_level}</Badge>
+                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">Engajamento: {log.engagement_level}</Badge>
                         )}
                         {log.return_probability !== null && log.return_probability !== undefined && (
                           <Badge className="bg-k2-cyan/10 border border-k2-cyan/30 text-k2-cyan text-[9px]">
-                            {log.return_probability}% retorno
+                            Probabilidade de retorno: {log.return_probability}%
                           </Badge>
                         )}
                       </div>

@@ -17,6 +17,7 @@ import { toast } from "@/hooks/use-toast";
 import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X } from "lucide-react";
 import { KpiCard } from "@/components/crm/KpiCard";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
+import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -159,6 +160,8 @@ export function AdminChurnCampaign() {
   // Seleção em lote para reacionar
   const [selectedCampaigns, setSelectedCampaigns] = useState<Set<string>>(new Set());
   const [batchSending, setBatchSending] = useState(false);
+  // Filtro por lote (campanha = dia)
+  const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
 
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
@@ -385,13 +388,16 @@ export function AdminChurnCampaign() {
     const total = campaigns.length;
     const acionados = campaigns.filter((c) => c.status_winback !== "nao_acionado").length;
     const responderam = campaigns.filter((c) =>
-      ["respondeu", "interesse", "sem_interesse", "recuperado"].includes(c.status_winback),
+      ["respondeu", "interesse", "recuperado"].includes(c.status_winback),
     ).length;
     const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
     const naoAcionados = total - acionados;
     const precisaReacionar = campaigns.filter(isPrecisaReacionar).length;
-    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar };
-  }, [campaigns]);
+    const analisados = baseItems.length || total;
+    const taxaResposta = acionados > 0 ? Math.round((responderam / acionados) * 100) : 0;
+    const taxaRecuperados = analisados > 0 ? Math.round((recuperados / analisados) * 100) : 0;
+    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar, analisados, taxaResposta, taxaRecuperados };
+  }, [campaigns, baseItems]);
 
   const readyForSales = useMemo(
     () => campaigns.filter((c) => c.status === "ready_for_sales"),
@@ -439,38 +445,51 @@ export function AdminChurnCampaign() {
 
   return (
     <div className="space-y-6">
-      {/* KPIs do funil de winback (Fase 1) */}
+      {/* KPIs do funil de winback */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KpiCard
-          label="Cancelados no período"
-          value={stats.total}
+          label="Cancelados analisados"
+          value={stats.analisados}
           icon={UserMinus}
-          tone={stats.naoAcionados > 0 ? "warning" : "neutral"}
+          tone="neutral"
           delay={0}
-          description={stats.naoAcionados > 0 ? `${stats.naoAcionados} ainda não acionados` : "todos já acionados"}
+          description="Clientes que saíram da base no período selecionado"
         />
         <KpiCard
-          label="Acionados"
+          label="Acionados pela Elis"
           value={stats.acionados}
           icon={SendHorizonal}
           tone="info"
           delay={0.05}
-          description={stats.precisaReacionar > 0 ? `${stats.precisaReacionar} prontos p/ reacionar` : "em dia"}
+          description={
+            stats.precisaReacionar > 0
+              ? `Cancelados contatados pela Elis · ${stats.precisaReacionar} prontos p/ reacionar`
+              : "Cancelados que já receberam contato da Elis"
+          }
         />
         <KpiCard
           label="Responderam"
-          value={stats.responderam}
+          value={
+            stats.acionados > 0
+              ? `${stats.responderam} (${stats.taxaResposta}%)`
+              : stats.responderam
+          }
           icon={MessageSquare}
           tone="highlight"
           delay={0.1}
+          description="Clientes que interagiram com a pesquisa Elis"
         />
         <KpiCard
           label="Recuperados"
-          value={stats.recuperados}
+          value={
+            stats.analisados > 0
+              ? `${stats.recuperados} (${stats.taxaRecuperados}%)`
+              : stats.recuperados
+          }
           icon={Trophy}
           tone="success"
           delay={0.15}
-          description="contrato ativo novamente"
+          description="Ex-clientes que voltaram para a base"
         />
       </div>
 
@@ -1066,17 +1085,41 @@ export function AdminChurnCampaign() {
         </Card>
       )}
 
-      {/* Histórico */}
+      {/* Visão por campanha (lote diário) */}
+      {campaigns.length > 0 && (
+        <WinbackCampaignSummary
+          campaigns={campaigns}
+          selectedDay={selectedCampaignDay}
+          onSelectDay={setSelectedCampaignDay}
+        />
+      )}
+
+      {/* Lista de clientes em funil de winback */}
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <MessageCircle className="w-5 h-5" />
-            <h3 className="text-lg font-semibold">Campanhas em andamento</h3>
+          <div className="flex items-start gap-2">
+            <MessageCircle className="w-5 h-5 text-k2-cyan mt-0.5" />
+            <div>
+              <h3 className="text-lg font-semibold text-slate-100">Clientes em funil de winback</h3>
+              <p className="text-xs text-slate-400">Acompanhe o progresso da Elis na recuperação de ex-clientes</p>
+              {selectedCampaignDay && (
+                <p className="text-[11px] text-k2-cyan mt-1">
+                  Filtrando pela campanha de {format(new Date(selectedCampaignDay), "dd/MM/yy", { locale: ptBR })}
+                </p>
+              )}
+            </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={loadCampaigns}>
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Atualizar
-          </Button>
+          <div className="flex items-center gap-2">
+            {stats.precisaReacionar > 0 && (
+              <Badge className="bg-amber-500/15 border border-amber-500/40 text-amber-300 animate-pulse text-[10px]">
+                ⏰ {stats.precisaReacionar} para reacionar
+              </Badge>
+            )}
+            <Button variant="ghost" size="sm" onClick={loadCampaigns}>
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Atualizar
+            </Button>
+          </div>
         </div>
 
         {/* Filtros (Fase 2 + 3) */}
@@ -1209,6 +1252,12 @@ export function AdminChurnCampaign() {
             if (tentativasFilter === "1" && t !== 1) return false;
             if (tentativasFilter === "2+" && t < 2) return false;
             if (tentativasFilter === "3+" && t < 3) return false;
+            // Filtro por lote (campanha = dia)
+            if (selectedCampaignDay) {
+              const ref = c.sent_at ?? c.cancellation_date;
+              if (!ref) return false;
+              if (format(new Date(ref), "yyyy-MM-dd") !== selectedCampaignDay) return false;
+            }
             return true;
           });
 
