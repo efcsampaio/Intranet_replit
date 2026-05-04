@@ -1252,6 +1252,12 @@ export function AdminChurnCampaign() {
             if (tentativasFilter === "1" && t !== 1) return false;
             if (tentativasFilter === "2+" && t < 2) return false;
             if (tentativasFilter === "3+" && t < 3) return false;
+            // Filtro por lote (campanha = dia)
+            if (selectedCampaignDay) {
+              const ref = c.sent_at ?? c.cancellation_date;
+              if (!ref) return false;
+              if (format(new Date(ref), "yyyy-MM-dd") !== selectedCampaignDay) return false;
+            }
             return true;
           });
 
