@@ -282,6 +282,8 @@ async function executeHandoffCommercial(opts: {
       suggested_plan: args.suggested_plan ?? null,
       offer_used: args.offer_used ?? null,
       responded_at: campaign.responded_at ?? new Date().toISOString(),
+      // Funil de winback: handoff p/ comercial = demonstrou interesse claro
+      status_winback: "interesse",
     })
     .eq("id", campaign.id);
 
