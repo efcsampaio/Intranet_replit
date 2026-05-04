@@ -82,18 +82,16 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
     // Já existe log para esta conversa?
-    if (!force) {
-      const { data: existing } = await admin
-        .from("client_outreach_log")
-        .select("id")
-        .eq("conversation_id", conversation_id)
-        .limit(1)
-        .maybeSingle();
-      if (existing) {
-        return new Response(JSON.stringify({ skipped: true, reason: "already_logged", id: existing.id }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
-      }
+    const { data: existingLog } = await admin
+      .from("client_outreach_log")
+      .select("id")
+      .eq("conversation_id", conversation_id)
+      .limit(1)
+      .maybeSingle();
+    if (existingLog && !force) {
+      return new Response(JSON.stringify({ skipped: true, reason: "already_logged", id: existingLog.id }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
     }
 
     // Carrega conversa
