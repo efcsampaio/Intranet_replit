@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
   const SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(SUPABASE_URL, SVC);
 
-  const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
   // Conversas vinculadas a campanhas churn, inativas há +24h, sem log ainda
   const { data: stale, error } = await admin
