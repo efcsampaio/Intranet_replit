@@ -66,6 +66,25 @@ interface WhatsappMsg {
   role: string;
   content: string;
   created_at: string;
+  metadata?: any;
+}
+
+const PLANOS_FOLDER_URL = "https://qzzhdsrerqvbgrenptyo.supabase.co/storage/v1/object/public/bot-marketing/folder-planos-condominios-2026.jpeg";
+
+function extractAttachment(m: WhatsappMsg): { url: string; label: string } | null {
+  const md = m.metadata;
+  if (!md) return null;
+  // Mensagem de mídia recebida do cliente
+  if (md.media_url) return { url: md.media_url, label: "Mídia" };
+  // Tool call de envio de material de marketing pela Elis
+  const calls = Array.isArray(md.tool_calls) ? md.tool_calls : [];
+  const sent = calls.find((c: any) => c?.name === "send_marketing_material" && c?.ok);
+  if (sent) {
+    const url = sent.result?.file_url || sent.file_url || PLANOS_FOLDER_URL;
+    const title = sent.result?.title || sent.args?.title || "Folder de planos K2";
+    return { url, label: title };
+  }
+  return null;
 }
 
 export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId }: Props) {
