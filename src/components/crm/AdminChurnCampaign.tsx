@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
@@ -15,6 +16,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X } from "lucide-react";
 import { KpiCard } from "@/components/crm/KpiCard";
+import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -141,6 +143,14 @@ export function AdminChurnCampaign() {
 
   // Histórico
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
+
+  // Modal de timeline (Fase 2)
+  const [selectedCampaign, setSelectedCampaign] = useState<CampaignRow | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  // Filtro de status do funil de winback
+  const [statusFilter, setStatusFilter] = useState<StatusWinback | "todos" | "reacionar">("todos");
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -1049,7 +1059,7 @@ export function AdminChurnCampaign() {
 
       {/* Histórico */}
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5" />
             <h3 className="text-lg font-semibold">Campanhas em andamento</h3>
@@ -1059,73 +1069,148 @@ export function AdminChurnCampaign() {
             Atualizar
           </Button>
         </div>
-        {campaigns.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-800/60 border border-white/10">
-              <MessageCircle className="h-6 w-6 text-slate-500" />
+
+        {/* Filtros (Fase 2) */}
+        {campaigns.length > 0 && (
+          <div className="mb-4 space-y-3">
+            <Input
+              placeholder="Buscar por nome ou telefone..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="bg-slate-950/60 border-white/10 text-slate-100 placeholder:text-slate-500 text-sm"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {([
+                { key: "todos", label: "Todos", count: campaigns.length },
+                { key: "reacionar", label: "⏰ Reacionar", count: campaigns.filter(isPrecisaReacionar).length },
+                { key: "nao_acionado", label: "Não acionado", count: campaigns.filter(c => c.status_winback === "nao_acionado").length },
+                { key: "acionado", label: "Acionado", count: campaigns.filter(c => c.status_winback === "acionado").length },
+                { key: "respondeu", label: "Respondeu", count: campaigns.filter(c => c.status_winback === "respondeu").length },
+                { key: "interesse", label: "Interesse", count: campaigns.filter(c => c.status_winback === "interesse").length },
+                { key: "sem_interesse", label: "Sem interesse", count: campaigns.filter(c => c.status_winback === "sem_interesse").length },
+                { key: "recuperado", label: "Recuperados", count: campaigns.filter(c => c.status_winback === "recuperado").length },
+              ] as const).map((opt) => {
+                const active = statusFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setStatusFilter(opt.key as any)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all",
+                      active
+                        ? "border-k2-cyan/60 bg-k2-cyan/10 text-k2-cyan"
+                        : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-white/20 hover:text-slate-100",
+                    )}
+                  >
+                    {opt.label}
+                    <span className="text-[10px] text-slate-400 tabular-nums">{opt.count}</span>
+                  </button>
+                );
+              })}
             </div>
-            <p className="text-sm text-slate-300 font-medium">Nenhuma campanha ainda</p>
-            <p className="text-xs text-slate-500 mt-1">
-              Busque cancelados acima e dispare a primeira pesquisa.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
-            {campaigns.map((c, idx) => {
-              const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
-              const reacionar = isPrecisaReacionar(c);
-              return (
-                <div
-                  key={c.id}
-                  className={cn(
-                    "flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/20 animate-fade-in gap-3 flex-wrap",
-                    reacionar && "border-amber-500/30",
-                  )}
-                  style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <span className="font-medium text-slate-100">{c.client_name}</span>
-                      <span className="font-mono text-xs text-slate-400">{c.phone}</span>
-                      {/* Status do funil de winback */}
-                      <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
-                        {c.status_winback === "recuperado" && "✓ "}{wb.label}
-                      </Badge>
-                      {/* Indicador piscando: pronto para reacionar (>3 dias sem resposta) */}
-                      {reacionar && (
-                        <Badge className="border text-[10px] bg-amber-500/15 border-amber-500/40 text-amber-300 animate-pulse">
-                          ⏰ reacionar
-                        </Badge>
-                      )}
-                      {c.detected_sentiment && (
-                        <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[10px]">
-                          {c.detected_sentiment}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-400">
-                      Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
-                    </p>
-                  </div>
-                  {/* Coluna lateral: tentativas + último contato */}
-                  <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
-                    {c.total_tentativas > 0 && (
-                      <span className="text-slate-300">
-                        {c.total_tentativas} {c.total_tentativas === 1 ? "tentativa" : "tentativas"}
-                      </span>
-                    )}
-                    {c.ultimo_contato_em && (
-                      <span className="text-slate-500">
-                        último contato {format(new Date(c.ultimo_contato_em), "dd/MM HH:mm", { locale: ptBR })}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
+
+        {(() => {
+          const filtered = campaigns.filter((c) => {
+            if (statusFilter === "reacionar" && !isPrecisaReacionar(c)) return false;
+            if (statusFilter !== "todos" && statusFilter !== "reacionar" && c.status_winback !== statusFilter) return false;
+            if (searchQuery.trim()) {
+              const q = searchQuery.toLowerCase();
+              if (!c.client_name.toLowerCase().includes(q) && !c.phone.toLowerCase().includes(q)) return false;
+            }
+            return true;
+          });
+
+          if (campaigns.length === 0) {
+            return (
+              <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-800/60 border border-white/10">
+                  <MessageCircle className="h-6 w-6 text-slate-500" />
+                </div>
+                <p className="text-sm text-slate-300 font-medium">Nenhuma campanha ainda</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Busque cancelados acima e dispare a primeira pesquisa.
+                </p>
+              </div>
+            );
+          }
+
+          if (filtered.length === 0) {
+            return (
+              <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-center">
+                <p className="text-xs text-slate-500">Nenhuma campanha bate com os filtros atuais.</p>
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
+              {filtered.map((c, idx) => {
+                const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
+                const reacionar = isPrecisaReacionar(c);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => { setSelectedCampaign(c); setModalOpen(true); }}
+                    className={cn(
+                      "w-full text-left flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/30 animate-fade-in gap-3 flex-wrap cursor-pointer",
+                      reacionar && "border-amber-500/30",
+                    )}
+                    style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <span className="font-medium text-slate-100">{c.client_name}</span>
+                        <span className="font-mono text-xs text-slate-400">{c.phone}</span>
+                        <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
+                          {c.status_winback === "recuperado" && "✓ "}{wb.label}
+                        </Badge>
+                        {reacionar && (
+                          <Badge className="border text-[10px] bg-amber-500/15 border-amber-500/40 text-amber-300 animate-pulse">
+                            ⏰ reacionar
+                          </Badge>
+                        )}
+                        {c.detected_sentiment && (
+                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[10px]">
+                            {c.detected_sentiment}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-400">
+                        Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
+                      {c.total_tentativas > 0 && (
+                        <span className="text-slate-300">
+                          {c.total_tentativas} {c.total_tentativas === 1 ? "tentativa" : "tentativas"}
+                        </span>
+                      )}
+                      {c.ultimo_contato_em && (
+                        <span className="text-slate-500">
+                          último contato {format(new Date(c.ultimo_contato_em), "dd/MM HH:mm", { locale: ptBR })}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
       </Card>
+
+      {/* Modal de timeline (Fase 2) */}
+      <WinbackTimelineModal
+        campaign={selectedCampaign}
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        onUpdated={loadCampaigns}
+      />
     </div>
   );
 }
+
