@@ -253,9 +253,21 @@ Use a tool fornecida para retornar o resultado.`;
           .eq("id", campaign.id)
           .maybeSingle();
         if (curr && curr.status_winback !== "recuperado" && newStatus) {
+          const updatePayload: Record<string, unknown> = {
+            status_winback: newStatus,
+            ultimo_contato_em: new Date().toISOString(),
+          };
+          if (report.provider_disclosed && report.current_provider) {
+            updatePayload.current_provider = report.current_provider;
+          }
           await admin
             .from("churn_campaigns")
-            .update({ status_winback: newStatus, ultimo_contato_em: new Date().toISOString() })
+            .update(updatePayload)
+            .eq("id", campaign.id);
+        } else if (report.provider_disclosed && report.current_provider) {
+          await admin
+            .from("churn_campaigns")
+            .update({ current_provider: report.current_provider })
             .eq("id", campaign.id);
         }
       } catch (e) {
