@@ -286,6 +286,48 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
           ) : null}
         </div>
 
+        {/* Conversa WhatsApp (Elis ↔ cliente) */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+            <MessageCircle className="w-4 h-4 text-k2-cyan" />
+            Conversa no WhatsApp ({messages.length})
+          </div>
+          {loadingMessages ? (
+            <p className="text-xs text-slate-400 flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" /> Carregando mensagens...</p>
+          ) : messages.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
+              <p className="text-xs text-slate-500">Nenhuma mensagem trocada ainda.</p>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-white/10 bg-slate-950/40 p-3 space-y-2 max-h-[360px] overflow-y-auto">
+              {messages.map((m) => {
+                const isClient = m.role === "user";
+                return (
+                  <div key={m.id} className={cn("flex", isClient ? "justify-start" : "justify-end")}>
+                    <div className={cn(
+                      "max-w-[80%] rounded-2xl px-3 py-2 text-xs whitespace-pre-wrap leading-relaxed border",
+                      isClient
+                        ? "bg-slate-800/70 border-white/10 text-slate-100 rounded-tl-sm"
+                        : "bg-k2-cyan/15 border-k2-cyan/30 text-slate-100 rounded-tr-sm",
+                    )}>
+                      <div className="flex items-center gap-1 mb-1 opacity-70">
+                        {isClient
+                          ? <><User className="w-3 h-3" /><span className="text-[10px] font-medium">Cliente</span></>
+                          : <><Bot className="w-3 h-3 text-k2-cyan" /><span className="text-[10px] font-medium text-k2-cyan">Elis</span></>
+                        }
+                        <span className="text-[10px] text-slate-500 ml-auto">
+                          {format(new Date(m.created_at), "dd/MM HH:mm", { locale: ptBR })}
+                        </span>
+                      </div>
+                      {m.content}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {/* Timeline */}
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
