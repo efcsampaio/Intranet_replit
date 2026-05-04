@@ -169,6 +169,8 @@ export function AdminChurnCampaign() {
   const [batchSending, setBatchSending] = useState(false);
   // Filtro por lote (campanha = dia)
   const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
+  // Filtro por label de campanha (no card "Clientes em funil de winback")
+  const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
 
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
