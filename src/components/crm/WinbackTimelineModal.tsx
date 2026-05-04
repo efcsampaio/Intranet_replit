@@ -13,16 +13,7 @@ import {
   Loader2, MessageCircle, Trophy, XCircle, Send, Bot, User,
   CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone,
 } from "lucide-react";
-import type { StatusWinback } from "./AdminChurnCampaign";
-
-const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: string }> = {
-  nao_acionado:  { label: "Não acionado",  cls: "bg-slate-700/40 border-slate-500/30 text-slate-300" },
-  acionado:      { label: "Acionado",      cls: "bg-k2-blue-accent/15 border-k2-blue-accent/40 text-k2-blue-accent" },
-  respondeu:     { label: "Respondeu",     cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
-  interesse:     { label: "Interesse",     cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
-  sem_interesse: { label: "Sem interesse", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
-  recuperado:    { label: "Recuperado",    cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
-};
+import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
 
 interface CampaignLite {
   id: string;
