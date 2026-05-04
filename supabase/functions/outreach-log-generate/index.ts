@@ -229,6 +229,40 @@ Use a tool fornecida para retornar o resultado.`;
       .single();
     if (insErr) throw new Error(`insert log falhou: ${insErr.message}`);
 
+    // Atualiza status_winback da campanha com base na análise da IA
+    if (campaign?.id) {
+      try {
+        let newStatus: string | null = null;
+        const refused = !!report.signals?.explicitly_refused_return;
+        const openness = !!report.signals?.showed_openness_to_return;
+        const hot = report.engagement_level === "quente" || report.engagement_level === "muito_quente";
+
+        if (campaign.handoff_sent_at) {
+          newStatus = "em_negociacao";
+        } else if (report.return_window === "nunca" || refused) {
+          newStatus = "sem_interesse";
+        } else if (hot || openness || report.return_window === "agora" || (report.return_probability ?? 0) >= 60) {
+          newStatus = "interesse";
+        } else {
+          newStatus = "respondeu";
+        }
+
+        const { data: curr } = await admin
+          .from("churn_campaigns")
+          .select("status_winback")
+          .eq("id", campaign.id)
+          .maybeSingle();
+        if (curr && curr.status_winback !== "recuperado" && newStatus) {
+          await admin
+            .from("churn_campaigns")
+            .update({ status_winback: newStatus, ultimo_contato_em: new Date().toISOString() })
+            .eq("id", campaign.id);
+        }
+      } catch (e) {
+        console.warn("[outreach-log-generate] update status_winback failed:", e);
+      }
+    }
+
     // Notifica master com resumo final
     try {
       const sentimentEmoji: Record<string, string> = {
