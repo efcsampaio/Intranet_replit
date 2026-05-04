@@ -345,6 +345,28 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
             <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp
           </Button>
           <div className="flex gap-2 flex-wrap">
+            {campaign.status_winback !== "em_negociacao" && campaign.status_winback !== "recuperado" && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => updateStatus("em_negociacao")}
+                disabled={updatingStatus}
+                className="border-violet-500/30 text-violet-200 hover:bg-violet-500/10"
+              >
+                <MessageCircle className="w-3 h-3 mr-1" /> Em negociação
+              </Button>
+            )}
+            {campaign.status_winback !== "sem_resposta" && campaign.status_winback !== "recuperado" && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => updateStatus("sem_resposta")}
+                disabled={updatingStatus}
+                className="border-slate-400/30 text-slate-300 hover:bg-slate-500/10"
+              >
+                <AlertCircle className="w-3 h-3 mr-1" /> Sem resposta
+              </Button>
+            )}
             {campaign.status_winback !== "sem_interesse" && campaign.status_winback !== "recuperado" && (
               <Button
                 size="sm"
