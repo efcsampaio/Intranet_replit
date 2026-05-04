@@ -456,6 +456,33 @@ export function AdminChurnCampaign() {
     [campaigns],
   );
 
+  // Mapa para alertar quando um cliente já está em campanha ativa ou foi acionado nos últimos 29 dias
+  const recentCampaignByPhone = useMemo(() => {
+    const map = new Map<string, { activeAlive: boolean; lastDate: Date | null; label: string | null }>();
+    const cutoff = Date.now() - 29 * 86400000;
+    const norm = (p: string) => (p || "").replace(/\D/g, "");
+    campaigns.forEach((c) => {
+      const key = norm(c.phone);
+      if (!key) return;
+      const ref = c.sent_at ? new Date(c.sent_at) : null;
+      const isAlive = (c.campaign_lifecycle ?? "ativa") !== "encerrada"
+        && !["recuperado", "sem_interesse", "sem_resposta"].includes(c.status_winback);
+      const within29 = ref ? ref.getTime() >= cutoff : false;
+      if (!isAlive && !within29) return;
+      const prev = map.get(key);
+      const candidate = { activeAlive: isAlive, lastDate: ref, label: c.campaign_label };
+      if (!prev) map.set(key, candidate);
+      else {
+        map.set(key, {
+          activeAlive: prev.activeAlive || isAlive,
+          lastDate: (prev.lastDate && ref) ? (prev.lastDate > ref ? prev.lastDate : ref) : (prev.lastDate ?? ref),
+          label: prev.label ?? candidate.label,
+        });
+      }
+    });
+    return map;
+  }, [campaigns]);
+
   const offerLabel = (key: string | null) => {
     switch (key) {
       case "instalacao_gratis": return "Instalação grátis";
@@ -985,7 +1012,33 @@ export function AdminChurnCampaign() {
                             />
                           )}
                         </TableCell>
-                        <TableCell className="font-medium">{item.client_name}</TableCell>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span>{item.client_name}</span>
+                            {(() => {
+                              const info = recentCampaignByPhone.get((item.phone || "").replace(/\D/g, ""));
+                              if (!info) return null;
+                              const days = info.lastDate ? Math.max(0, Math.floor((Date.now() - info.lastDate.getTime()) / 86400000)) : null;
+                              const tip = info.activeAlive
+                                ? `Já está em campanha ativa${info.label ? ` "${info.label}"` : ""}`
+                                : `Já participou de campanha${info.label ? ` "${info.label}"` : ""}${days !== null ? ` há ${days}d` : ""}`;
+                              return (
+                                <span
+                                  title={tip}
+                                  className={cn(
+                                    "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium",
+                                    info.activeAlive
+                                      ? "border-amber-400/50 bg-amber-400/10 text-amber-300"
+                                      : "border-slate-400/40 bg-slate-500/10 text-slate-300",
+                                  )}
+                                >
+                                  <AlertCircle className="w-2.5 h-2.5" />
+                                  {info.activeAlive ? "em campanha ativa" : `campanha recente${days !== null ? ` · ${days}d` : ""}`}
+                                </span>
+                              );
+                            })()}
+                          </div>
+                        </TableCell>
                         <TableCell className="font-mono text-xs">
                           {hasPhone ? item.phone : (
                             <Badge variant="outline" className="text-[10px]">sem contato</Badge>

@@ -71,7 +71,7 @@ const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; do
 };
 
 export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, onChanged }: Props) {
-  const [lifecycleFilter, setLifecycleFilter] = useState<"todas" | CampaignLifecycle>("todas");
+  const [lifecycleFilter, setLifecycleFilter] = useState<"todas" | CampaignLifecycle>("ativa");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const buckets = useMemo<Bucket[]>(() => {
