@@ -1247,7 +1247,7 @@ Deno.serve(async (req) => {
             activation_date: activDate,
             cancellation_date: cancelDate,
             tenure_days: tenureDays,
-            cancellation_reason: motivoDescricao ?? (motivoId ? `Motivo #${motivoId}` : null),
+            cancellation_reason: motivoDescricao ?? motivoFromObs ?? (motivoId ? `Motivo #${motivoId}` : null),
             cancellation_description: descricaoCancelamento,
             cancellation_notes: (c.obs && String(c.obs).trim()) ? String(c.obs).trim() : null,
             cancellation_category: isInad ? "I" : (finalidadeMotivo || "A"),
