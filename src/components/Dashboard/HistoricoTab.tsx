@@ -50,15 +50,16 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
 
   let monthsToShow: Date[] = [];
   if (preset === "ano") {
-    // Janeiro até o mês atual (mês atual marcado como isCurrent e excluído dos cálculos)
+    // Janeiro até o mês anterior ao atual (descarta o mês atual)
     const yearStart = startOfYear(today);
-    const currentMonthIndex = today.getMonth(); // 0..11
-    for (let i = 0; i <= currentMonthIndex; i++) {
+    const lastClosedIndex = today.getMonth() - 1; // -1 em janeiro = nenhum mês fechado neste ano
+    for (let i = 0; i <= lastClosedIndex; i++) {
       monthsToShow.push(new Date(yearStart.getFullYear(), i, 1));
     }
   } else {
+    // Descarta o mês atual: começa pelo mês anterior e volta N meses
     const months = preset === "3m" ? 3 : preset === "6m" ? 6 : 12;
-    for (let i = months - 1; i >= 0; i--) {
+    for (let i = months; i >= 1; i--) {
       monthsToShow.push(subMonths(today, i));
     }
   }
@@ -68,7 +69,7 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
     label: format(ref, "MMM/yy"),
     startDate: format(startOfMonth(ref), "yyyy-MM-dd"),
     endDate: format(endOfMonth(ref), "yyyy-MM-dd"),
-    isCurrent: isSameMonth(ref, today),
+    isCurrent: false,
     diasNoMes: getDaysInMonth(ref),
   }));
 }
