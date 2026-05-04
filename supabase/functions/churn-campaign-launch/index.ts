@@ -31,6 +31,8 @@ interface ChurnItem {
 interface Body {
   items: ChurnItem[];
   message_template?: string; // override opcional
+  campaign_label?: string;
+  interval_seconds?: number; // intervalo entre cada cliente; default 120s
 }
 
 const DEFAULT_TEMPLATE =
