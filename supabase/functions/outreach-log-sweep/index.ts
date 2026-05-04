@@ -1,4 +1,4 @@
-// Sweeps inactive win-back conversations (>24h without new client message)
+// Sweeps inactive win-back conversations (>30min without new client message)
 // and triggers outreach-log-generate for each. Cron-driven.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
