@@ -533,7 +533,8 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
   const total = useMemo(() => fechados.reduce((s, x) => s + x.totalRecebido, 0), [fechados]);
   const media = fechados.length > 0 ? total / fechados.length : 0;
 
-  const projQuery = useProjecaoFinanceira(data, !isLoading && !!data);
+  // Projeção IA é independente do filtro de período do card.
+  const projQuery = useProjecaoFinanceiraFixa();
   const proj = projQuery.data;
 
   return (
