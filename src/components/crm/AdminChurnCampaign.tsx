@@ -37,6 +37,16 @@ interface ChurnItem {
   profile_color?: string | null;
 }
 
+// Status do funil de winback (rastreio do ciclo pós-acionamento).
+// nao_acionado → acionado → respondeu → interesse | sem_interesse → recuperado
+export type StatusWinback =
+  | "nao_acionado"
+  | "acionado"
+  | "respondeu"
+  | "interesse"
+  | "sem_interesse"
+  | "recuperado";
+
 interface CampaignRow {
   id: string;
   client_name: string;
@@ -55,7 +65,33 @@ interface CampaignRow {
   handoff_sent_at: string | null;
   suggested_plan: string | null;
   offer_used: string | null;
+  // Campos do acompanhamento de winback (Fase 1)
+  status_winback: StatusWinback;
+  total_tentativas: number;
+  ultimo_contato_em: string | null;
+  responsavel_id: string | null;
+  recuperado_em: string | null;
+  recuperado_origem: string | null;
 }
+
+// Mapa visual dos status do winback (segue paleta K2 dark-glass).
+const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: string }> = {
+  nao_acionado:  { label: "Não acionado",  cls: "bg-slate-700/40 border-slate-500/30 text-slate-300" },
+  acionado:      { label: "Acionado",      cls: "bg-k2-blue-accent/15 border-k2-blue-accent/40 text-k2-blue-accent" },
+  respondeu:     { label: "Respondeu",     cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
+  interesse:     { label: "Interesse",     cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
+  sem_interesse: { label: "Sem interesse", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
+  recuperado:    { label: "Recuperado",    cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
+};
+
+// Considera um cliente "pronto para reacionar" se foi acionado há >3 dias e não houve resposta.
+const REACIONAMENTO_DIAS = 3;
+const isPrecisaReacionar = (c: CampaignRow): boolean => {
+  if (!c.ultimo_contato_em) return false;
+  if (c.status_winback !== "acionado") return false;
+  const ms = Date.now() - new Date(c.ultimo_contato_em).getTime();
+  return ms >= REACIONAMENTO_DIAS * 86400000;
+};
 
 const DEFAULT_TEMPLATE =
   `Oi {nome}! 👋 Aqui é a Elis, da K2 Network.\n\n` +
