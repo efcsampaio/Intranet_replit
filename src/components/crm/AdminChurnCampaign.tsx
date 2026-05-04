@@ -169,6 +169,8 @@ export function AdminChurnCampaign() {
   const [batchSending, setBatchSending] = useState(false);
   // Filtro por lote (campanha = dia)
   const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
+  // Filtro por label de campanha (no card "Clientes em funil de winback")
+  const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
 
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
@@ -1341,6 +1343,49 @@ export function AdminChurnCampaign() {
                 ))}
               </div>
             </div>
+
+            {/* Filtro por campanha (label) */}
+            {(() => {
+              const labels = Array.from(
+                new Set(campaigns.map((c) => c.campaign_label).filter((l): l is string => !!l && !!l.trim())),
+              ).sort((a, b) => b.localeCompare(a));
+              if (labels.length === 0) return null;
+              return (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                  <span className="uppercase tracking-wide text-[10px]">Campanha:</span>
+                  <button
+                    type="button"
+                    onClick={() => setCampaignLabelFilter("todas")}
+                    className={cn(
+                      "rounded-md px-2 py-0.5 border transition-all",
+                      campaignLabelFilter === "todas"
+                        ? "border-k2-cyan/50 bg-k2-cyan/10 text-k2-cyan"
+                        : "border-white/10 bg-slate-900/60 hover:border-white/20",
+                    )}
+                  >Todas</button>
+                  {labels.map((lbl) => {
+                    const count = campaigns.filter((c) => c.campaign_label === lbl).length;
+                    return (
+                      <button
+                        key={lbl}
+                        type="button"
+                        onClick={() => setCampaignLabelFilter(lbl)}
+                        className={cn(
+                          "rounded-md px-2 py-0.5 border transition-all inline-flex items-center gap-1",
+                          campaignLabelFilter === lbl
+                            ? "border-k2-cyan/50 bg-k2-cyan/10 text-k2-cyan"
+                            : "border-white/10 bg-slate-900/60 hover:border-white/20",
+                        )}
+                      >
+                        <Megaphone className="w-3 h-3" />
+                        {lbl}
+                        <span className="text-[10px] text-slate-400 tabular-nums">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1370,6 +1415,8 @@ export function AdminChurnCampaign() {
               if (!ref) return false;
               if (format(new Date(ref), "yyyy-MM-dd") !== selectedCampaignDay) return false;
             }
+            // Filtro por label de campanha
+            if (campaignLabelFilter !== "todas" && c.campaign_label !== campaignLabelFilter) return false;
             return true;
           });
 
