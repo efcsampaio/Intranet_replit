@@ -1079,7 +1079,7 @@ export function AdminChurnCampaign() {
           </Button>
         </div>
 
-        {/* Filtros (Fase 2) */}
+        {/* Filtros (Fase 2 + 3) */}
         {campaigns.length > 0 && (
           <div className="mb-4 space-y-3">
             <Input
@@ -1118,18 +1118,115 @@ export function AdminChurnCampaign() {
                 );
               })}
             </div>
+
+            {/* Filtros avançados (Fase 3) */}
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1">
+              <div className="flex items-center gap-1.5">
+                <span className="uppercase tracking-wide text-[10px]">Cancelado:</span>
+                {([
+                  { k: "todos", l: "Todos" },
+                  { k: "7d", l: "≤ 7d" },
+                  { k: "30d", l: "≤ 30d" },
+                  { k: "90d", l: "≤ 90d" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.k}
+                    type="button"
+                    onClick={() => setPeriodFilter(opt.k)}
+                    className={cn(
+                      "rounded-md px-2 py-0.5 border transition-all",
+                      periodFilter === opt.k
+                        ? "border-k2-cyan/50 bg-k2-cyan/10 text-k2-cyan"
+                        : "border-white/10 bg-slate-900/60 hover:border-white/20",
+                    )}
+                  >{opt.l}</button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="uppercase tracking-wide text-[10px]">Tentativas:</span>
+                {([
+                  { k: "todos", l: "Todas" },
+                  { k: "0", l: "0" },
+                  { k: "1", l: "1" },
+                  { k: "2+", l: "2+" },
+                  { k: "3+", l: "3+" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.k}
+                    type="button"
+                    onClick={() => setTentativasFilter(opt.k)}
+                    className={cn(
+                      "rounded-md px-2 py-0.5 border transition-all",
+                      tentativasFilter === opt.k
+                        ? "border-k2-cyan/50 bg-k2-cyan/10 text-k2-cyan"
+                        : "border-white/10 bg-slate-900/60 hover:border-white/20",
+                    )}
+                  >{opt.l}</button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="uppercase tracking-wide text-[10px]">Ordenar:</span>
+                {([
+                  { k: "recentes", l: "Mais recentes" },
+                  { k: "antigos", l: "Mais antigos" },
+                  { k: "tentativas", l: "Tentativas" },
+                  { k: "ultimo_contato", l: "Último contato" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.k}
+                    type="button"
+                    onClick={() => setCampaignSort(opt.k)}
+                    className={cn(
+                      "rounded-md px-2 py-0.5 border transition-all",
+                      campaignSort === opt.k
+                        ? "border-k2-cyan/50 bg-k2-cyan/10 text-k2-cyan"
+                        : "border-white/10 bg-slate-900/60 hover:border-white/20",
+                    )}
+                  >{opt.l}</button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
         {(() => {
-          const filtered = campaigns.filter((c) => {
+          let filtered = campaigns.filter((c) => {
             if (statusFilter === "reacionar" && !isPrecisaReacionar(c)) return false;
             if (statusFilter !== "todos" && statusFilter !== "reacionar" && c.status_winback !== statusFilter) return false;
             if (searchQuery.trim()) {
               const q = searchQuery.toLowerCase();
               if (!c.client_name.toLowerCase().includes(q) && !c.phone.toLowerCase().includes(q)) return false;
             }
+            // Filtro de período de cancelamento
+            if (periodFilter !== "todos") {
+              const days = periodFilter === "7d" ? 7 : periodFilter === "30d" ? 30 : 90;
+              const ms = Date.now() - new Date(c.cancellation_date).getTime();
+              if (ms > days * 86400000) return false;
+            }
+            // Filtro de tentativas
+            const t = c.total_tentativas ?? 0;
+            if (tentativasFilter === "0" && t !== 0) return false;
+            if (tentativasFilter === "1" && t !== 1) return false;
+            if (tentativasFilter === "2+" && t < 2) return false;
+            if (tentativasFilter === "3+" && t < 3) return false;
             return true;
+          });
+
+          // Ordenação
+          filtered = [...filtered].sort((a, b) => {
+            if (campaignSort === "antigos") {
+              return new Date(a.cancellation_date).getTime() - new Date(b.cancellation_date).getTime();
+            }
+            if (campaignSort === "recentes") {
+              return new Date(b.cancellation_date).getTime() - new Date(a.cancellation_date).getTime();
+            }
+            if (campaignSort === "tentativas") {
+              return (b.total_tentativas ?? 0) - (a.total_tentativas ?? 0);
+            }
+            // ultimo_contato
+            const ta = a.ultimo_contato_em ? new Date(a.ultimo_contato_em).getTime() : 0;
+            const tb = b.ultimo_contato_em ? new Date(b.ultimo_contato_em).getTime() : 0;
+            return tb - ta;
           });
 
           if (campaigns.length === 0) {
@@ -1154,59 +1251,138 @@ export function AdminChurnCampaign() {
             );
           }
 
+          // Ações em lote
+          const selectableIds = filtered
+            .filter((c) => c.status_winback !== "recuperado" && c.status_winback !== "sem_interesse")
+            .map((c) => c.id);
+          const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedCampaigns.has(id));
+          const toggleAllSelection = () => {
+            if (allSelected) setSelectedCampaigns(new Set());
+            else setSelectedCampaigns(new Set(selectableIds));
+          };
+          const toggleOne = (id: string) => {
+            const next = new Set(selectedCampaigns);
+            next.has(id) ? next.delete(id) : next.add(id);
+            setSelectedCampaigns(next);
+          };
+          const reacionarLote = async () => {
+            if (selectedCampaigns.size === 0) return;
+            setBatchSending(true);
+            const { data, error } = await supabase.functions.invoke("winback-reactivate", {
+              body: { campaign_ids: Array.from(selectedCampaigns) },
+            });
+            setBatchSending(false);
+            if (error || !(data as any)?.ok) {
+              toast({ title: "Falha no reacionamento", description: error?.message || (data as any)?.error, variant: "destructive" });
+              return;
+            }
+            const r = data as any;
+            toast({ title: `Reacionamento enviado 🔁`, description: `${r.success} ok · ${r.failed} falharam` });
+            setSelectedCampaigns(new Set());
+            loadCampaigns();
+          };
+
           return (
-            <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
-              {filtered.map((c, idx) => {
-                const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
-                const reacionar = isPrecisaReacionar(c);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => { setSelectedCampaign(c); setModalOpen(true); }}
-                    className={cn(
-                      "w-full text-left flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/30 animate-fade-in gap-3 flex-wrap cursor-pointer",
-                      reacionar && "border-amber-500/30",
-                    )}
-                    style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <span className="font-medium text-slate-100">{c.client_name}</span>
-                        <span className="font-mono text-xs text-slate-400">{c.phone}</span>
-                        <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
-                          {c.status_winback === "recuperado" && "✓ "}{wb.label}
-                        </Badge>
-                        {reacionar && (
-                          <Badge className="border text-[10px] bg-amber-500/15 border-amber-500/40 text-amber-300 animate-pulse">
-                            ⏰ reacionar
+            <div className="space-y-3">
+              {/* Barra de seleção em lote */}
+              <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                <div className="flex items-center gap-2">
+                  <Checkbox checked={allSelected} onCheckedChange={toggleAllSelection} />
+                  <span className="text-slate-400">
+                    {selectedCampaigns.size > 0
+                      ? `${selectedCampaigns.size} selecionada${selectedCampaigns.size > 1 ? "s" : ""}`
+                      : `${filtered.length} de ${campaigns.length} campanha${campaigns.length > 1 ? "s" : ""}`}
+                  </span>
+                </div>
+                {selectedCampaigns.size > 0 && (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedCampaigns(new Set())}
+                      className="h-7 text-xs border-white/15 bg-slate-900/60 text-slate-300 hover:bg-white/5"
+                    >
+                      Limpar
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={reacionarLote}
+                      disabled={batchSending}
+                      className="h-7 text-xs bg-amber-500/20 border border-amber-500/40 text-amber-200 hover:bg-amber-500/30"
+                    >
+                      {batchSending ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Send className="w-3 h-3 mr-1" />}
+                      Reacionar selecionadas ({selectedCampaigns.size})
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
+                {filtered.map((c, idx) => {
+                  const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
+                  const reacionar = isPrecisaReacionar(c);
+                  const isSelected = selectedCampaigns.has(c.id);
+                  const isSelectable = c.status_winback !== "recuperado" && c.status_winback !== "sem_interesse";
+                  return (
+                    <div
+                      key={c.id}
+                      className={cn(
+                        "flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/30 animate-fade-in gap-3 flex-wrap",
+                        reacionar && "border-amber-500/30",
+                        isSelected && "border-k2-cyan/40 bg-k2-cyan/[0.04]",
+                      )}
+                      style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
+                    >
+                      {isSelectable && (
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleOne(c.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-shrink-0"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedCampaign(c); setModalOpen(true); }}
+                        className="flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className="font-medium text-slate-100">{c.client_name}</span>
+                          <span className="font-mono text-xs text-slate-400">{c.phone}</span>
+                          <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
+                            {c.status_winback === "recuperado" && "✓ "}{wb.label}
                           </Badge>
+                          {reacionar && (
+                            <Badge className="border text-[10px] bg-amber-500/15 border-amber-500/40 text-amber-300 animate-pulse">
+                              ⏰ reacionar
+                            </Badge>
+                          )}
+                          {c.detected_sentiment && (
+                            <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[10px]">
+                              {c.detected_sentiment}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-400">
+                          Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
+                        </p>
+                      </button>
+                      <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
+                        {c.total_tentativas > 0 && (
+                          <span className="text-slate-300">
+                            {c.total_tentativas} {c.total_tentativas === 1 ? "tentativa" : "tentativas"}
+                          </span>
                         )}
-                        {c.detected_sentiment && (
-                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[10px]">
-                            {c.detected_sentiment}
-                          </Badge>
+                        {c.ultimo_contato_em && (
+                          <span className="text-slate-500">
+                            último contato {format(new Date(c.ultimo_contato_em), "dd/MM HH:mm", { locale: ptBR })}
+                          </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-400">
-                        Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
-                      </p>
                     </div>
-                    <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
-                      {c.total_tentativas > 0 && (
-                        <span className="text-slate-300">
-                          {c.total_tentativas} {c.total_tentativas === 1 ? "tentativa" : "tentativas"}
-                        </span>
-                      )}
-                      {c.ultimo_contato_em && (
-                        <span className="text-slate-500">
-                          último contato {format(new Date(c.ultimo_contato_em), "dd/MM HH:mm", { locale: ptBR })}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           );
         })()}
