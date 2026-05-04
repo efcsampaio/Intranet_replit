@@ -674,12 +674,17 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
 
   return (
     <div className={glassCardClass + " animate-fade-in"}>
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between mb-1">
         <span className={cardLabelClass}>Histórico Comercial</span>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10">
           <TrendingUp className="h-4 w-4 text-violet-400" />
         </div>
       </div>
+      <p className="text-[11px] text-slate-400 mb-3">
+        Comparativo de <span className="text-violet-300">vendas fechadas</span> x{" "}
+        <span className="text-pink-300">instalações concluídas</span>, mês a mês — sem considerar
+        o mês atual no total.
+      </p>
       <div className="flex items-baseline gap-6 mb-3 flex-wrap">
         <div>
           <p className="text-[10px] uppercase text-slate-400 flex items-center gap-1">
@@ -703,7 +708,7 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
       ) : (
         <div className="space-y-3">
           <div>
-            <p className="text-[10px] uppercase text-slate-400 mb-1">Vendas por mês</p>
+            <p className="text-[10px] uppercase text-slate-400 mb-1">Vendas fechadas por mês</p>
             <MiniBarChart
               data={fechados.map((d) => ({ label: d.label, value: d.vendas }))}
               format={(n) => String(n)}
@@ -711,13 +716,17 @@ function HistoricoComercialCard({ periodos }: { periodos: Periodo[] }) {
             />
           </div>
           <div>
-            <p className="text-[10px] uppercase text-slate-400 mb-1">Instalações por mês</p>
+            <p className="text-[10px] uppercase text-slate-400 mb-1">Instalações concluídas por mês</p>
             <MiniBarChart
               data={fechados.map((d) => ({ label: d.label, value: d.instalacoes }))}
               format={(n) => String(n)}
               color="#f472b6"
             />
           </div>
+          <p className={cardDescClass + " pt-1"}>
+            Use este gráfico para comparar se o volume de instalações está acompanhando o ritmo
+            de vendas dos meses anteriores.
+          </p>
         </div>
       )}
     </div>
