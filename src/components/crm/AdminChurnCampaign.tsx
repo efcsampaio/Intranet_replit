@@ -76,6 +76,10 @@ interface CampaignRow {
   responsavel_id: string | null;
   recuperado_em: string | null;
   recuperado_origem: string | null;
+  campaign_label: string | null;
+  campaign_lifecycle: "ativa" | "pausada" | "encerrada" | null;
+  current_provider: string | null;
+  winback_note: string | null;
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
@@ -216,10 +220,34 @@ export function AdminChurnCampaign() {
   const loadCampaigns = async () => {
     const { data } = await supabase
       .from("churn_campaigns")
-      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem")
+      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (data) setCampaigns(data as unknown as CampaignRow[]);
+    if (data) {
+      const rows = data as unknown as CampaignRow[];
+      // Auto-classifica como "sem interesse" quem foi acionado há mais de 48h e não respondeu
+      const now = Date.now();
+      const stale = rows.filter((c) => {
+        if (c.status_winback !== "acionado") return false;
+        if (c.responded_at) return false;
+        if (!c.ultimo_contato_em) return false;
+        return now - new Date(c.ultimo_contato_em).getTime() >= 48 * 3600 * 1000;
+      });
+      if (stale.length > 0) {
+        await supabase
+          .from("churn_campaigns")
+          .update({
+            status_winback: "sem_interesse",
+            winback_note: "Cliente parou de responder após 48h sem retorno ao primeiro contato.",
+          })
+          .in("id", stale.map((s) => s.id));
+        stale.forEach((s) => {
+          s.status_winback = "sem_interesse";
+          s.winback_note = "Cliente parou de responder após 48h sem retorno ao primeiro contato.";
+        });
+      }
+      setCampaigns(rows);
+    }
   };
 
   useEffect(() => { loadCampaigns(); }, []);
@@ -266,12 +294,17 @@ export function AdminChurnCampaign() {
       toast({ title: "Selecione ao menos 1 cliente", variant: "destructive" });
       return;
     }
+    const defaultName = `Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`;
+    const inputName = window.prompt("Dê um nome para esta campanha de winback:", defaultName);
+    if (inputName === null) return; // cancelado
+    const campaignLabel = (inputName.trim() || defaultName).slice(0, 80);
+
     const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
       .map((i) => ({ ...i, old_value: normalizeIxcMonthlyValue(i.old_value) }));
     setSending(true);
     const { data, error } = await supabase.functions.invoke("churn-campaign-launch", {
-      body: { items: payloadItems, message_template: template },
+      body: { items: payloadItems, message_template: template, campaign_label: campaignLabel },
     });
     setSending(false);
     if (error || !(data as any)?.ok) {
@@ -283,8 +316,24 @@ export function AdminChurnCampaign() {
       return;
     }
     const r = data as any;
+    // Garante o label/ciclo nas linhas criadas mesmo se a edge function ainda não o aceitar
+    if (Array.isArray(r.campaign_ids) && r.campaign_ids.length > 0) {
+      await supabase
+        .from("churn_campaigns")
+        .update({ campaign_label: campaignLabel, campaign_lifecycle: "ativa" })
+        .in("id", r.campaign_ids)
+        .is("campaign_label", null);
+    } else {
+      // Fallback: marca pelos telefones recém-disparados na última 1 minuto
+      const phones = payloadItems.map((p) => p.phone);
+      await supabase
+        .from("churn_campaigns")
+        .update({ campaign_label: campaignLabel, campaign_lifecycle: "ativa" })
+        .in("phone", phones)
+        .is("campaign_label", null);
+    }
     toast({
-      title: `Campanha disparada 🚀`,
+      title: `Campanha "${campaignLabel}" disparada 🚀`,
       description: `${r.success} enviadas, ${r.failed} falharam`,
     });
     setSelected(new Set());
@@ -1094,6 +1143,7 @@ export function AdminChurnCampaign() {
           campaigns={campaigns}
           selectedDay={selectedCampaignDay}
           onSelectDay={setSelectedCampaignDay}
+          onChanged={loadCampaigns}
         />
       )}
 
@@ -1401,6 +1451,14 @@ export function AdminChurnCampaign() {
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          {c.current_provider && (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-md border border-k2-cyan/50 bg-k2-cyan/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-k2-cyan shadow-[0_0_10px_rgba(0,217,163,0.35)]"
+                              title="Provedor informado pelo cliente"
+                            >
+                              📡 {c.current_provider}
+                            </span>
+                          )}
                           <span className="font-medium text-slate-100">{c.client_name}</span>
                           <span className="font-mono text-xs text-slate-400">{c.phone}</span>
                           <Badge className={cn("font-medium border text-[10px]", wb.cls)}>

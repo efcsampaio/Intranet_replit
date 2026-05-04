@@ -92,6 +92,8 @@ export type Database = {
       churn_campaigns: {
         Row: {
           activation_date: string | null
+          campaign_label: string | null
+          campaign_lifecycle: string
           cancellation_category: string | null
           cancellation_date: string
           cancellation_reason: string | null
@@ -100,6 +102,7 @@ export type Database = {
           conversation_id: string | null
           converted_at: string | null
           created_at: string
+          current_provider: string | null
           detected_pain_points: Json | null
           detected_sentiment: string | null
           handoff_briefing: string | null
@@ -125,9 +128,12 @@ export type Database = {
           total_tentativas: number
           ultimo_contato_em: string | null
           updated_at: string
+          winback_note: string | null
         }
         Insert: {
           activation_date?: string | null
+          campaign_label?: string | null
+          campaign_lifecycle?: string
           cancellation_category?: string | null
           cancellation_date: string
           cancellation_reason?: string | null
@@ -136,6 +142,7 @@ export type Database = {
           conversation_id?: string | null
           converted_at?: string | null
           created_at?: string
+          current_provider?: string | null
           detected_pain_points?: Json | null
           detected_sentiment?: string | null
           handoff_briefing?: string | null
@@ -161,9 +168,12 @@ export type Database = {
           total_tentativas?: number
           ultimo_contato_em?: string | null
           updated_at?: string
+          winback_note?: string | null
         }
         Update: {
           activation_date?: string | null
+          campaign_label?: string | null
+          campaign_lifecycle?: string
           cancellation_category?: string | null
           cancellation_date?: string
           cancellation_reason?: string | null
@@ -172,6 +182,7 @@ export type Database = {
           conversation_id?: string | null
           converted_at?: string | null
           created_at?: string
+          current_provider?: string | null
           detected_pain_points?: Json | null
           detected_sentiment?: string | null
           handoff_briefing?: string | null
@@ -197,6 +208,7 @@ export type Database = {
           total_tentativas?: number
           ultimo_contato_em?: string | null
           updated_at?: string
+          winback_note?: string | null
         }
         Relationships: []
       }
