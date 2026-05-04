@@ -164,7 +164,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
       patch.status = "converted";
       patch.converted_at = nowIso;
     }
-    const { error } = await supabase.from("churn_campaigns").update(patch).eq("id", campaign.id);
+    const { error } = await supabase.from("churn_campaigns").update(patch as any).eq("id", campaign.id);
     setUpdatingStatus(false);
     if (error) {
       toast({ title: "Erro ao atualizar status", description: error.message, variant: "destructive" });
