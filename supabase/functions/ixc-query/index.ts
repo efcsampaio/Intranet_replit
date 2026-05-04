@@ -1189,6 +1189,20 @@ Deno.serve(async (req) => {
           const descricaoCancelamento = (c.obs_cancelamento && String(c.obs_cancelamento).trim())
             ? String(c.obs_cancelamento).trim()
             : null;
+          // Fallback: a 1ª linha de obs_cancelamento normalmente é o título do motivo
+          // (ex.: "INSATISFAÇÃO - QUALIDADE DE SERVIÇO"). Usado quando o IXC não expõe
+          // a tabela motivo_cancela via API e cairia em "Motivo #N".
+          const motivoFromObs = (() => {
+            if (!descricaoCancelamento) return null;
+            const firstLine = descricaoCancelamento.split(/\r?\n/)[0]?.trim() ?? "";
+            if (!firstLine) return null;
+            // ignora linhas longas demais (provável texto solto e não título)
+            if (firstLine.length > 80) return null;
+            // Title Case suave
+            return firstLine
+              .toLowerCase()
+              .replace(/(^|\s|-|\/)([a-zà-ú])/g, (_, p1, p2) => p1 + p2.toUpperCase());
+          })();
 
           // Heurística + finalidade oficial: 'I' = inadimplência
           const motivoTxt = `${motivoDescricao ?? ""} ${c.obs ?? ""}`.toLowerCase();
