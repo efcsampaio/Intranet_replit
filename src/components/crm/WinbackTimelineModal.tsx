@@ -11,7 +11,7 @@ import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
   Loader2, MessageCircle, Trophy, XCircle, Send, Bot, User,
-  CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone,
+  CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone, ImageIcon,
 } from "lucide-react";
 import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
 
@@ -66,6 +66,25 @@ interface WhatsappMsg {
   role: string;
   content: string;
   created_at: string;
+  metadata?: any;
+}
+
+const PLANOS_FOLDER_URL = "https://qzzhdsrerqvbgrenptyo.supabase.co/storage/v1/object/public/bot-marketing/folder-planos-condominios-2026.jpeg";
+
+function extractAttachment(m: WhatsappMsg): { url: string; label: string } | null {
+  const md = m.metadata;
+  if (!md) return null;
+  // Mensagem de mídia recebida do cliente
+  if (md.media_url) return { url: md.media_url, label: "Mídia" };
+  // Tool call de envio de material de marketing pela Elis
+  const calls = Array.isArray(md.tool_calls) ? md.tool_calls : [];
+  const sent = calls.find((c: any) => c?.name === "send_marketing_material" && c?.ok);
+  if (sent) {
+    const url = sent.result?.file_url || sent.file_url || PLANOS_FOLDER_URL;
+    const title = sent.result?.title || sent.args?.title || "Folder de planos K2";
+    return { url, label: title };
+  }
+  return null;
 }
 
 export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId }: Props) {
@@ -115,7 +134,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
       }
       const { data, error } = await supabase
         .from("whatsapp_messages")
-        .select("id,role,content,created_at")
+        .select("id,role,content,created_at,metadata")
         .eq("conversation_id", campaign.conversation_id)
         .order("created_at", { ascending: true })
         .limit(200);
@@ -302,6 +321,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
             <div className="rounded-lg border border-white/10 bg-slate-950/40 p-3 space-y-2 max-h-[360px] overflow-y-auto">
               {messages.map((m) => {
                 const isClient = m.role === "user";
+                const attach = extractAttachment(m);
                 return (
                   <div key={m.id} className={cn("flex", isClient ? "justify-start" : "justify-end")}>
                     <div className={cn(
@@ -320,6 +340,14 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                         </span>
                       </div>
                       {m.content}
+                      {attach && (
+                        <a href={attach.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-lg overflow-hidden border border-white/10 bg-slate-950/40 hover:border-k2-cyan/40 transition">
+                          <img src={attach.url} alt={attach.label} className="w-full max-h-60 object-cover" loading="lazy" />
+                          <div className="px-2 py-1 text-[10px] text-slate-300 flex items-center gap-1">
+                            <ImageIcon className="w-3 h-3 text-k2-cyan" /> {attach.label}
+                          </div>
+                        </a>
+                      )}
                     </div>
                   </div>
                 );
