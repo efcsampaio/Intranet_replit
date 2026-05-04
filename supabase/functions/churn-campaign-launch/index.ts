@@ -1,10 +1,6 @@
-// Dispara a 1ª mensagem da Cecília para clientes cancelados (win-back).
-// Recebe array de cancelados (vindo do ixc-query/list_churn) + IDs do admin selecionou.
-// Cria registros em churn_campaigns, cria conversa whatsapp_conversations vinculada,
-// e envia a 1ª mensagem via Evolution API.
-
+// Agenda os disparos da 1ª mensagem da Elis (win-back) com intervalo configurável (padrão 2min)
+// para evitar bloqueio do número. O envio efetivo é feito por `churn-campaign-drain` (cron).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { resolveEvolutionInstance, evoBaseUrl } from "../_shared/evolution.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
