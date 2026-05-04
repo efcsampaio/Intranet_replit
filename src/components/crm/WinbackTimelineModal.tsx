@@ -11,7 +11,7 @@ import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
   Loader2, MessageCircle, Trophy, XCircle, Send, Bot, User,
-  CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone,
+  CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone, ImageIcon,
 } from "lucide-react";
 import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
 
