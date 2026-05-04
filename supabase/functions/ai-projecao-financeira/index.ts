@@ -97,6 +97,54 @@ Deno.serve(async (req) => {
           body.mesAtual.diasNoMes
         : 0;
 
+    // ========= EFEITO DIA 30/31 (vencimentos concentrados) =========
+    // Muitos clientes escolhem dia 30 como vencimento. Quando o mês tem 31 dias e o dia 31
+    // cai num dia útil, sobra um dia útil extra para esses recebimentos entrarem antes do
+    // fechamento do mês — tipicamente eleva a expectativa.
+    // Quando o mês tem 30 dias (ou o 31 cai em fim de semana), esses recebimentos ficam
+    // mais espremidos no fim do mês ou escorregam para o mês seguinte.
+    const isDiaUtil = (y: number, m: number, d: number) => {
+      const wd = new Date(y, m, d).getDay(); // 0=dom, 6=sáb
+      return wd >= 1 && wd <= 5;
+    };
+    const fmtRef = body.mesAtual.label; // ex: "Mai/26" — usado só para narrativa
+    // Reconstrói ano/mês do mês atual a partir do label não é confiável; usamos hoje.
+    const todayUtc = new Date();
+    const yAtual = todayUtc.getFullYear();
+    const mAtual = todayUtc.getMonth();
+    const diasMesAtual = body.mesAtual.diasNoMes;
+    const diasMesPassado = body.mesPassado?.diasNoMes ?? 30;
+
+    const dia31AtualUtil =
+      diasMesAtual === 31 ? isDiaUtil(yAtual, mAtual, 31) : null;
+    const dia30AtualUtil =
+      diasMesAtual >= 30 ? isDiaUtil(yAtual, mAtual, 30) : null;
+
+    // Mês passado: ano/mês = hoje - 1 mês
+    const prevDate = new Date(yAtual, mAtual - 1, 1);
+    const yPrev = prevDate.getFullYear();
+    const mPrev = prevDate.getMonth();
+    const dia31PassadoUtil =
+      diasMesPassado === 31 ? isDiaUtil(yPrev, mPrev, 31) : null;
+    const dia30PassadoUtil =
+      diasMesPassado >= 30 ? isDiaUtil(yPrev, mPrev, 30) : null;
+
+    let efeitoDia31Texto =
+      "- Dia 30 é vencimento de alta concentração; o que entra no dia 31 (quando útil) tende a inflar o mês.";
+    if (dia31AtualUtil === true && (diasMesPassado < 31 || dia31PassadoUtil === false)) {
+      efeitoDia31Texto +=
+        "\n- ⚠️ ATENÇÃO POSITIVA: o mês ATUAL tem dia 31 ÚTIL e o mês passado NÃO teve esse benefício — espere recebimento adicional vs mês passado.";
+    } else if (dia31AtualUtil === false && diasMesPassado === 31 && dia31PassadoUtil === true) {
+      efeitoDia31Texto +=
+        "\n- ⚠️ ATENÇÃO NEGATIVA: o mês passado teve dia 31 útil e o atual NÃO tem — parte do recebimento de fim de mês deve escorregar para o mês seguinte.";
+    } else if (diasMesAtual === 30 && diasMesPassado === 31 && dia31PassadoUtil === true) {
+      efeitoDia31Texto +=
+        "\n- ⚠️ ATENÇÃO NEGATIVA: o mês atual tem só 30 dias e o passado teve dia 31 útil — comparação direta tende a superestimar a base.";
+    } else if (diasMesAtual === 31 && diasMesPassado === 30) {
+      efeitoDia31Texto +=
+        `\n- O mês atual tem 31 dias (passado tinha 30). Dia 31 atual é ${dia31AtualUtil ? "ÚTIL" : "FIM DE SEMANA"}.`;
+    }
+
     // ========= PROMPT =========
     const histTxt = hist
       .map((m) => `- ${m.label}: ${fmt(m.totalRecebido)} (${m.diasNoMes} dias)`)
@@ -112,6 +160,12 @@ Deno.serve(async (req) => {
 - Projeção por ritmo (mês passado × fator): ${projecaoPorRitmoMesPassado !== null ? fmt(projecaoPorRitmoMesPassado) : "n/d"}.`
       : "";
 
+    const calendarioTxt = `
+CALENDÁRIO DE FIM DE MÊS (efeito de concentração de vencimentos no dia 30):
+- Mês atual (${fmtRef}): ${diasMesAtual} dias. Dia 30 = ${dia30AtualUtil === null ? "n/a" : dia30AtualUtil ? "ÚTIL" : "fim de semana"}. Dia 31 = ${dia31AtualUtil === null ? "não existe" : dia31AtualUtil ? "ÚTIL" : "fim de semana"}.
+- Mês passado: ${diasMesPassado} dias. Dia 30 = ${dia30PassadoUtil === null ? "n/a" : dia30PassadoUtil ? "ÚTIL" : "fim de semana"}. Dia 31 = ${dia31PassadoUtil === null ? "não existe" : dia31PassadoUtil ? "ÚTIL" : "fim de semana"}.
+${efeitoDia31Texto}`;
+
     const userPrompt = `Você é analista financeiro de um provedor de internet. Projete o faturamento bruto recebido do mês atual.
 
 REGRAS:
@@ -120,7 +174,8 @@ REGRAS:
 3. Considere a tendência dos últimos 3 meses fechados vs. os 3 anteriores.
 4. Considere a inadimplência que costuma cair no mês seguinte (carryover) — boletos atrasam ~5-10 dias e entram no mês posterior, então o que cai depois do dia 25 muitas vezes vem do mês anterior.
 5. Ajuste pela quantidade de dias do mês atual vs meses comparados.
-6. Não exagere para cima nem para baixo — fique entre o piso (média 3m × 0,9) e o teto (melhor mês recente × 1,1), salvo justificativa forte.
+6. ⚠️ EFEITO DIA 30/31: o dia 30 concentra muitos vencimentos. Se o mês tem 31 dias e o dia 31 é ÚTIL, esses recebimentos têm uma janela extra para entrar antes do fechamento (impacto positivo significativo). Se o mês só tem 30 dias OU o 31 cai no fim de semana, parte desses recebimentos escorrega para o mês seguinte. AJUSTE a projeção para mais ou para menos conforme essa diferença vs o mês usado como âncora.
+7. Não exagere para cima nem para baixo — fique entre o piso (média 3m × 0,9) e o teto (melhor mês recente × 1,1), salvo justificativa forte vinda do efeito calendário.
 
 HISTÓRICO DE MESES FECHADOS (cronológico):
 ${histTxt}
@@ -132,6 +187,7 @@ MÉTRICAS CALCULADAS:
 - Carryover médio (inadimplência que entra no mês seguinte): ${fmt(carryoverEstimado)}
 - Projeção linear simples (ritmo diário do mês × dias do mês): ${fmt(projecaoLinear)}
 ${ancoragem}
+${calendarioTxt}
 
 MÊS ATUAL (${body.mesAtual.label}):
 - Recebido até agora: ${fmt(body.mesAtual.recebidoAteAgora)}
