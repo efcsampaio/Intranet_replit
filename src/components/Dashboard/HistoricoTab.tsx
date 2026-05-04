@@ -276,8 +276,13 @@ function HistoricoGastosCard({ periodos }: { periodos: Periodo[] }) {
         </div>
         {mesAtual && (
           <div>
-            <p className="text-[10px] uppercase text-slate-400">Mês atual (parcial)</p>
-            <p className="text-lg font-semibold text-rose-300">{fmtMoney(mesAtual.totalPago)}</p>
+            <p className="text-[10px] uppercase text-slate-400">Mês atual</p>
+            <div className="flex items-center gap-2">
+              <p className="text-lg font-semibold text-rose-300">{fmtMoney(mesAtual.totalPago)}</p>
+              <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/20 text-rose-300/90">
+                parcial
+              </span>
+            </div>
           </div>
         )}
       </div>
@@ -291,7 +296,8 @@ function HistoricoGastosCard({ periodos }: { periodos: Periodo[] }) {
         />
       )}
       <p className={cardDescClass + " mt-3"}>
-        Total de contas pagas (Contas a Pagar) por mês. Mês atual exibido apenas como parcial.
+        Total de contas pagas (Contas a Pagar) por mês. O mês atual aparece apenas como parcial,
+        com os pagamentos já efetuados até hoje.
       </p>
     </div>
   );
