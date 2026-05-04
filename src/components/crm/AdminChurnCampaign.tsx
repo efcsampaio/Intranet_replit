@@ -1432,7 +1432,9 @@ export function AdminChurnCampaign() {
               if (format(new Date(ref), "yyyy-MM-dd") !== selectedCampaignDay) return false;
             }
             // Filtro por label de campanha
-            if (campaignLabelFilter !== "todas" && c.campaign_label !== campaignLabelFilter) return false;
+            if (campaignLabelFilter === "__sem_rotulo__") {
+              if (c.campaign_label && c.campaign_label.trim()) return false;
+            } else if (campaignLabelFilter !== "todas" && c.campaign_label !== campaignLabelFilter) return false;
             return true;
           });
 
