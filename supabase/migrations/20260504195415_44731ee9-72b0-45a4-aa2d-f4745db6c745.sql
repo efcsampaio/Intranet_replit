@@ -1,0 +1,2 @@
+ALTER TABLE public.churn_campaigns ADD COLUMN IF NOT EXISTS scheduled_send_at timestamptz;
+CREATE INDEX IF NOT EXISTS idx_churn_campaigns_scheduled ON public.churn_campaigns (scheduled_send_at) WHERE sent_at IS NULL;
