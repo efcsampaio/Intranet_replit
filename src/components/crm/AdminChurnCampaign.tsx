@@ -1085,17 +1085,41 @@ export function AdminChurnCampaign() {
         </Card>
       )}
 
-      {/* Histórico */}
+      {/* Visão por campanha (lote diário) */}
+      {campaigns.length > 0 && (
+        <WinbackCampaignSummary
+          campaigns={campaigns}
+          selectedDay={selectedCampaignDay}
+          onSelectDay={setSelectedCampaignDay}
+        />
+      )}
+
+      {/* Lista de clientes em funil de winback */}
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <MessageCircle className="w-5 h-5" />
-            <h3 className="text-lg font-semibold">Campanhas em andamento</h3>
+          <div className="flex items-start gap-2">
+            <MessageCircle className="w-5 h-5 text-k2-cyan mt-0.5" />
+            <div>
+              <h3 className="text-lg font-semibold text-slate-100">Clientes em funil de winback</h3>
+              <p className="text-xs text-slate-400">Acompanhe o progresso da Elis na recuperação de ex-clientes</p>
+              {selectedCampaignDay && (
+                <p className="text-[11px] text-k2-cyan mt-1">
+                  Filtrando pela campanha de {format(new Date(selectedCampaignDay), "dd/MM/yy", { locale: ptBR })}
+                </p>
+              )}
+            </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={loadCampaigns}>
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Atualizar
-          </Button>
+          <div className="flex items-center gap-2">
+            {stats.precisaReacionar > 0 && (
+              <Badge className="bg-amber-500/15 border border-amber-500/40 text-amber-300 animate-pulse text-[10px]">
+                ⏰ {stats.precisaReacionar} para reacionar
+              </Badge>
+            )}
+            <Button variant="ghost" size="sm" onClick={loadCampaigns}>
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Atualizar
+            </Button>
+          </div>
         </div>
 
         {/* Filtros (Fase 2 + 3) */}
