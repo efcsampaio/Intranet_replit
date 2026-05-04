@@ -220,10 +220,34 @@ export function AdminChurnCampaign() {
   const loadCampaigns = async () => {
     const { data } = await supabase
       .from("churn_campaigns")
-      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem")
+      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (data) setCampaigns(data as unknown as CampaignRow[]);
+    if (data) {
+      const rows = data as unknown as CampaignRow[];
+      // Auto-classifica como "sem interesse" quem foi acionado há mais de 48h e não respondeu
+      const now = Date.now();
+      const stale = rows.filter((c) => {
+        if (c.status_winback !== "acionado") return false;
+        if (c.responded_at) return false;
+        if (!c.ultimo_contato_em) return false;
+        return now - new Date(c.ultimo_contato_em).getTime() >= 48 * 3600 * 1000;
+      });
+      if (stale.length > 0) {
+        await supabase
+          .from("churn_campaigns")
+          .update({
+            status_winback: "sem_interesse",
+            winback_note: "Cliente parou de responder após 48h sem retorno ao primeiro contato.",
+          })
+          .in("id", stale.map((s) => s.id));
+        stale.forEach((s) => {
+          s.status_winback = "sem_interesse";
+          s.winback_note = "Cliente parou de responder após 48h sem retorno ao primeiro contato.";
+        });
+      }
+      setCampaigns(rows);
+    }
   };
 
   useEffect(() => { loadCampaigns(); }, []);
