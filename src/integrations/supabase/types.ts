@@ -416,6 +416,33 @@ export type Database = {
         }
         Relationships: []
       }
+      dashboard_historico_cache: {
+        Row: {
+          end_date: string
+          kind: string
+          payload: Json
+          period_key: string
+          refreshed_at: string
+          start_date: string
+        }
+        Insert: {
+          end_date: string
+          kind: string
+          payload?: Json
+          period_key: string
+          refreshed_at?: string
+          start_date: string
+        }
+        Update: {
+          end_date?: string
+          kind?: string
+          payload?: Json
+          period_key?: string
+          refreshed_at?: string
+          start_date?: string
+        }
+        Relationships: []
+      }
       financeiro_projecoes: {
         Row: {
           created_at: string
