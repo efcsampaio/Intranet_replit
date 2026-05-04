@@ -1143,6 +1143,7 @@ export function AdminChurnCampaign() {
           campaigns={campaigns}
           selectedDay={selectedCampaignDay}
           onSelectDay={setSelectedCampaignDay}
+          onChanged={loadCampaigns}
         />
       )}
 
