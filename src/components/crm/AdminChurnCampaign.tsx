@@ -76,6 +76,10 @@ interface CampaignRow {
   responsavel_id: string | null;
   recuperado_em: string | null;
   recuperado_origem: string | null;
+  campaign_label: string | null;
+  campaign_lifecycle: "ativa" | "pausada" | "encerrada" | null;
+  current_provider: string | null;
+  winback_note: string | null;
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
