@@ -1064,29 +1064,31 @@ export function AdminChurnCampaign() {
         ) : (
           <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
             {campaigns.map((c, idx) => {
-              const statusStyles =
-                c.status === "converted"
-                  ? "bg-k2-cyan/10 border-k2-cyan/30 text-k2-cyan"
-                  : c.status === "ready_for_sales"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                  : c.status === "responded"
-                  ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
-                  : c.status === "failed"
-                  ? "bg-destructive/10 border-destructive/30 text-destructive"
-                  : "bg-slate-800/60 border-white/10 text-slate-400";
+              const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
+              const reacionar = isPrecisaReacionar(c);
               return (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/20 animate-fade-in"
+                  className={cn(
+                    "flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/20 animate-fade-in gap-3 flex-wrap",
+                    reacionar && "border-amber-500/30",
+                  )}
                   style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="font-medium text-slate-100">{c.client_name}</span>
                       <span className="font-mono text-xs text-slate-400">{c.phone}</span>
-                      <Badge className={cn("font-medium border text-[10px]", statusStyles)}>
-                        {c.status === "ready_for_sales" ? "📤 pro comercial" : c.status}
+                      {/* Status do funil de winback */}
+                      <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
+                        {c.status_winback === "recuperado" && "✓ "}{wb.label}
                       </Badge>
+                      {/* Indicador piscando: pronto para reacionar (>3 dias sem resposta) */}
+                      {reacionar && (
+                        <Badge className="border text-[10px] bg-amber-500/15 border-amber-500/40 text-amber-300 animate-pulse">
+                          ⏰ reacionar
+                        </Badge>
+                      )}
                       {c.detected_sentiment && (
                         <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[10px]">
                           {c.detected_sentiment}
@@ -1097,11 +1099,19 @@ export function AdminChurnCampaign() {
                       Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
                     </p>
                   </div>
-                  {c.sent_at && (
-                    <div className="text-xs text-slate-500 whitespace-nowrap">
-                      enviado {format(new Date(c.sent_at), "dd/MM HH:mm", { locale: ptBR })}
-                    </div>
-                  )}
+                  {/* Coluna lateral: tentativas + último contato */}
+                  <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
+                    {c.total_tentativas > 0 && (
+                      <span className="text-slate-300">
+                        {c.total_tentativas} {c.total_tentativas === 1 ? "tentativa" : "tentativas"}
+                      </span>
+                    )}
+                    {c.ultimo_contato_em && (
+                      <span className="text-slate-500">
+                        último contato {format(new Date(c.ultimo_contato_em), "dd/MM HH:mm", { locale: ptBR })}
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}
