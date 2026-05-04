@@ -1,0 +1,383 @@
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { cn } from "@/lib/utils";
+import {
+  Loader2, MessageCircle, Trophy, XCircle, Send, Bot, User,
+  CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone,
+} from "lucide-react";
+import type { StatusWinback } from "./AdminChurnCampaign";
+
+const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: string }> = {
+  nao_acionado:  { label: "Não acionado",  cls: "bg-slate-700/40 border-slate-500/30 text-slate-300" },
+  acionado:      { label: "Acionado",      cls: "bg-k2-blue-accent/15 border-k2-blue-accent/40 text-k2-blue-accent" },
+  respondeu:     { label: "Respondeu",     cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
+  interesse:     { label: "Interesse",     cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
+  sem_interesse: { label: "Sem interesse", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
+  recuperado:    { label: "Recuperado",    cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
+};
+
+interface CampaignLite {
+  id: string;
+  client_name: string;
+  phone: string;
+  city: string | null;
+  old_plan_name: string | null;
+  cancellation_date: string;
+  status_winback: StatusWinback;
+  total_tentativas: number;
+  ultimo_contato_em: string | null;
+  conversation_id: string | null;
+}
+
+interface OutreachLogRow {
+  id: string;
+  triggered_at: string;
+  ended_at: string | null;
+  summary: string | null;
+  client_response_summary: string | null;
+  message_count: number | null;
+  engagement_level: string | null;
+  sentiment_with_k2: string | null;
+  return_probability: number | null;
+  return_window: string | null;
+  next_contact_reason: string | null;
+  next_contact_suggested_at: string | null;
+  generated_by: string;
+  ai_model: string | null;
+  review_notes: string | null;
+}
+
+interface IxcCheckResult {
+  loading: boolean;
+  hasActiveContract: boolean | null;
+  contracts: Array<{ id: string; status: string; status_internet: string; data_ativacao: string | null; plano_velocidade: string | null }>;
+  error?: string;
+}
+
+interface Props {
+  campaign: CampaignLite | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onUpdated: () => void;
+  ixcClientId?: string | null;
+}
+
+export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId }: Props) {
+  const [logs, setLogs] = useState<OutreachLogRow[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+  const [note, setNote] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [ixcCheck, setIxcCheck] = useState<IxcCheckResult>({ loading: false, hasActiveContract: null, contracts: [] });
+
+  const meta = campaign ? WINBACK_STATUS_META[campaign.status_winback] ?? WINBACK_STATUS_META.nao_acionado : null;
+
+  // Carrega histórico de acionamentos do cliente_outreach_log (todas as conversas com este telefone)
+  useEffect(() => {
+    if (!open || !campaign) return;
+    let cancelled = false;
+    setLoadingLogs(true);
+    setLogs([]);
+    setIxcCheck({ loading: false, hasActiveContract: null, contracts: [] });
+    setNote("");
+
+    (async () => {
+      const { data, error } = await supabase
+        .from("client_outreach_log")
+        .select("id,triggered_at,ended_at,summary,client_response_summary,message_count,engagement_level,sentiment_with_k2,return_probability,return_window,next_contact_reason,next_contact_suggested_at,generated_by,ai_model,review_notes")
+        .eq("phone", campaign.phone)
+        .order("triggered_at", { ascending: false })
+        .limit(50);
+      if (cancelled) return;
+      if (error) {
+        toast({ title: "Erro ao carregar histórico", description: error.message, variant: "destructive" });
+      } else {
+        setLogs((data ?? []) as OutreachLogRow[]);
+      }
+      setLoadingLogs(false);
+    })();
+
+    return () => { cancelled = true; };
+  }, [open, campaign?.id]);
+
+  // Verifica IXC automaticamente ao abrir (busca contrato ativo)
+  const checkIxc = async () => {
+    if (!campaign) return;
+    setIxcCheck({ loading: true, hasActiveContract: null, contracts: [] });
+
+    try {
+      let clientId = ixcClientId;
+      // Se não veio o id direto, tenta achar pelo telefone
+      if (!clientId) {
+        const { data: findData } = await supabase.functions.invoke("ixc-query", {
+          body: { action: "find_client", whatsapp: campaign.phone },
+        });
+        if ((findData as any)?.ok && (findData as any)?.found) {
+          clientId = String((findData as any).client.id);
+        }
+      }
+      if (!clientId) {
+        setIxcCheck({ loading: false, hasActiveContract: false, contracts: [], error: "Cliente não encontrado no IXC" });
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke("ixc-query", {
+        body: { action: "get_contracts", client_id: clientId },
+      });
+      if (error || !(data as any)?.ok) {
+        setIxcCheck({ loading: false, hasActiveContract: null, contracts: [], error: error?.message || (data as any)?.error || "Falha na consulta" });
+        return;
+      }
+      const contracts = ((data as any).contracts ?? []) as IxcCheckResult["contracts"];
+      // Considera ativo: status A (ativo) e status_internet A
+      const active = contracts.filter((c) => (c.status === "A" || c.status_internet === "A"));
+      setIxcCheck({ loading: false, hasActiveContract: active.length > 0, contracts: active.length > 0 ? active : contracts });
+    } catch (e: any) {
+      setIxcCheck({ loading: false, hasActiveContract: null, contracts: [], error: e?.message ?? "Erro inesperado" });
+    }
+  };
+
+  // Auto-check ao abrir (uma vez)
+  useEffect(() => {
+    if (open && campaign && ixcCheck.hasActiveContract === null && !ixcCheck.loading && !ixcCheck.error) {
+      checkIxc();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, campaign?.id]);
+
+  const updateStatus = async (newStatus: StatusWinback, origem: "manual" | "ixc_auto" = "manual") => {
+    if (!campaign) return;
+    setUpdatingStatus(true);
+    const nowIso = new Date().toISOString();
+    const patch: Record<string, any> = { status_winback: newStatus };
+    if (newStatus === "recuperado") {
+      patch.recuperado_em = nowIso;
+      patch.recuperado_origem = origem;
+      patch.status = "converted";
+      patch.converted_at = nowIso;
+    }
+    const { error } = await supabase.from("churn_campaigns").update(patch).eq("id", campaign.id);
+    setUpdatingStatus(false);
+    if (error) {
+      toast({ title: "Erro ao atualizar status", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({
+      title: newStatus === "recuperado" ? "Cliente recuperado 🎉" : "Status atualizado",
+      description: origem === "ixc_auto" ? "Confirmado pelo IXC (contrato ativo)" : undefined,
+    });
+    onUpdated();
+    onOpenChange(false);
+  };
+
+  const saveNote = async () => {
+    if (!campaign || !note.trim()) return;
+    setSavingNote(true);
+    const { error } = await supabase.from("client_outreach_log").insert({
+      ixc_client_id: ixcClientId ?? "manual",
+      phone: campaign.phone,
+      client_name: campaign.client_name,
+      campaign_id: campaign.id,
+      conversation_id: campaign.conversation_id,
+      outreach_type: "winback",
+      summary: note.trim(),
+      review_notes: note.trim(),
+      generated_by: "manual",
+      next_contact_status: "pending_review",
+    } as any);
+    setSavingNote(false);
+    if (error) {
+      toast({ title: "Erro ao salvar nota", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Nota registrada na timeline ✅" });
+    setNote("");
+    // Recarrega os logs
+    const { data } = await supabase
+      .from("client_outreach_log")
+      .select("id,triggered_at,ended_at,summary,client_response_summary,message_count,engagement_level,sentiment_with_k2,return_probability,return_window,next_contact_reason,next_contact_suggested_at,generated_by,ai_model,review_notes")
+      .eq("phone", campaign.phone)
+      .order("triggered_at", { ascending: false })
+      .limit(50);
+    setLogs((data ?? []) as OutreachLogRow[]);
+  };
+
+  if (!campaign || !meta) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-slate-900 border-slate-700 text-slate-100">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 flex-wrap">
+            <span>{campaign.client_name}</span>
+            <Badge className={cn("font-medium border text-[10px]", meta.cls)}>
+              {campaign.status_winback === "recuperado" && "✓ "}{meta.label}
+            </Badge>
+          </DialogTitle>
+          <DialogDescription className="text-slate-400 flex items-center gap-3 flex-wrap text-xs">
+            <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3" />{campaign.phone}</span>
+            {campaign.city && <span>· {campaign.city}</span>}
+            <span>· cancelou em {format(new Date(campaign.cancellation_date), "dd/MM/yy", { locale: ptBR })}</span>
+            <span>· {campaign.total_tentativas} {campaign.total_tentativas === 1 ? "tentativa" : "tentativas"}</span>
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* Verificação IXC */}
+        <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+              <Sparkles className="w-4 h-4 text-k2-cyan" />
+              Verificação automática IXC
+            </div>
+            <Button size="sm" variant="ghost" onClick={checkIxc} disabled={ixcCheck.loading} className="h-7 text-xs text-slate-300 hover:text-k2-cyan">
+              {ixcCheck.loading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <RefreshCw className="w-3 h-3 mr-1" />}
+              Reverificar
+            </Button>
+          </div>
+          {ixcCheck.loading ? (
+            <p className="text-xs text-slate-400 flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" /> Consultando IXC...</p>
+          ) : ixcCheck.error ? (
+            <p className="text-xs text-rose-300 flex items-center gap-2"><AlertCircle className="w-3 h-3" /> {ixcCheck.error}</p>
+          ) : ixcCheck.hasActiveContract === true ? (
+            <div className="space-y-2">
+              <p className="text-xs text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 className="w-3 h-3" /> Contrato ativo encontrado no IXC — cliente está de volta!
+              </p>
+              {ixcCheck.contracts.map((c) => (
+                <div key={c.id} className="text-[11px] text-slate-300 bg-slate-900/60 border border-emerald-500/20 rounded px-2 py-1">
+                  Contrato #{c.id} · {c.plano_velocidade ?? "—"} · ativado em {c.data_ativacao ? format(new Date(c.data_ativacao), "dd/MM/yy", { locale: ptBR }) : "—"}
+                </div>
+              ))}
+              {campaign.status_winback !== "recuperado" && (
+                <Button size="sm" onClick={() => updateStatus("recuperado", "ixc_auto")} disabled={updatingStatus} className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/30">
+                  <Trophy className="w-3 h-3 mr-1" /> Marcar como recuperado (IXC)
+                </Button>
+              )}
+            </div>
+          ) : ixcCheck.hasActiveContract === false ? (
+            <p className="text-xs text-slate-400">Sem contrato ativo no momento.</p>
+          ) : null}
+        </div>
+
+        {/* Timeline */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+            <History className="w-4 h-4 text-k2-cyan" />
+            Histórico de acionamentos ({logs.length})
+          </div>
+          {loadingLogs ? (
+            <p className="text-xs text-slate-400 flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" /> Carregando...</p>
+          ) : logs.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
+              <p className="text-xs text-slate-500">Nenhum registro detalhado ainda. As próximas conversas com a Elis serão registradas aqui automaticamente.</p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+              {logs.map((log) => {
+                const isManual = log.generated_by === "manual";
+                return (
+                  <div key={log.id} className={cn(
+                    "rounded-lg border p-2.5 text-xs space-y-1",
+                    isManual ? "border-amber-500/20 bg-amber-500/5" : "border-white/10 bg-slate-900/40",
+                  )}>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        {isManual ? <User className="w-3 h-3 text-amber-400" /> : <Bot className="w-3 h-3 text-k2-cyan" />}
+                        <span className="font-medium text-slate-200">{isManual ? "Nota manual" : "Acionamento IA"}</span>
+                        {log.sentiment_with_k2 && (
+                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">{log.sentiment_with_k2}</Badge>
+                        )}
+                        {log.engagement_level && (
+                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">{log.engagement_level}</Badge>
+                        )}
+                        {log.return_probability !== null && log.return_probability !== undefined && (
+                          <Badge className="bg-k2-cyan/10 border border-k2-cyan/30 text-k2-cyan text-[9px]">
+                            {log.return_probability}% retorno
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-slate-500">
+                        {format(new Date(log.triggered_at), "dd/MM/yy HH:mm", { locale: ptBR })}
+                      </span>
+                    </div>
+                    {log.summary && <p className="text-slate-300 leading-relaxed">{log.summary}</p>}
+                    {log.next_contact_reason && (
+                      <p className="text-[11px] text-slate-400">→ próxima ação: {log.next_contact_reason}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <Separator className="bg-white/10" />
+
+        {/* Adicionar nota manual */}
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-slate-200 flex items-center gap-2">
+            <MessageCircle className="w-4 h-4 text-k2-cyan" /> Adicionar nota manual
+          </label>
+          <Textarea
+            placeholder="Ex: Cliente disse que vai pensar até sexta. Pediu pra ligar de manhã."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={3}
+            className="bg-slate-950/60 border-white/10 text-slate-100 placeholder:text-slate-500 text-sm"
+          />
+          <div className="flex justify-end">
+            <Button size="sm" onClick={saveNote} disabled={savingNote || !note.trim()} className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
+              {savingNote ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Send className="w-3 h-3 mr-1" />}
+              Salvar nota
+            </Button>
+          </div>
+        </div>
+
+        <Separator className="bg-white/10" />
+
+        {/* Ações de status */}
+        <div className="flex flex-wrap gap-2 justify-between">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.open(`https://wa.me/${campaign.phone.replace(/\D/g, "")}`, "_blank")}
+            className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/30 hover:text-k2-cyan"
+          >
+            <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp
+          </Button>
+          <div className="flex gap-2 flex-wrap">
+            {campaign.status_winback !== "sem_interesse" && campaign.status_winback !== "recuperado" && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => updateStatus("sem_interesse")}
+                disabled={updatingStatus}
+                className="border-rose-500/30 text-rose-300 hover:bg-rose-500/10"
+              >
+                <XCircle className="w-3 h-3 mr-1" /> Sem interesse
+              </Button>
+            )}
+            {campaign.status_winback !== "recuperado" && (
+              <Button
+                size="sm"
+                onClick={() => updateStatus("recuperado", "manual")}
+                disabled={updatingStatus}
+                className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/30"
+              >
+                <Trophy className="w-3 h-3 mr-1" /> Marcar recuperado
+              </Button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
