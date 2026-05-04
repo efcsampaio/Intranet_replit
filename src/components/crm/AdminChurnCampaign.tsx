@@ -388,13 +388,16 @@ export function AdminChurnCampaign() {
     const total = campaigns.length;
     const acionados = campaigns.filter((c) => c.status_winback !== "nao_acionado").length;
     const responderam = campaigns.filter((c) =>
-      ["respondeu", "interesse", "sem_interesse", "recuperado"].includes(c.status_winback),
+      ["respondeu", "interesse", "recuperado"].includes(c.status_winback),
     ).length;
     const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
     const naoAcionados = total - acionados;
     const precisaReacionar = campaigns.filter(isPrecisaReacionar).length;
-    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar };
-  }, [campaigns]);
+    const analisados = baseItems.length || total;
+    const taxaResposta = acionados > 0 ? Math.round((responderam / acionados) * 100) : 0;
+    const taxaRecuperados = analisados > 0 ? Math.round((recuperados / analisados) * 100) : 0;
+    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar, analisados, taxaResposta, taxaRecuperados };
+  }, [campaigns, baseItems]);
 
   const readyForSales = useMemo(
     () => campaigns.filter((c) => c.status === "ready_for_sales"),
