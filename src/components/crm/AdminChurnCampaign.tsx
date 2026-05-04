@@ -143,6 +143,14 @@ export function AdminChurnCampaign() {
   // Histórico
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
 
+  // Modal de timeline (Fase 2)
+  const [selectedCampaign, setSelectedCampaign] = useState<CampaignRow | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  // Filtro de status do funil de winback
+  const [statusFilter, setStatusFilter] = useState<StatusWinback | "todos" | "reacionar">("todos");
+  const [searchQuery, setSearchQuery] = useState("");
+
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [ticketsCache, setTicketsCache] = useState<Record<string, { loading: boolean; tickets: any[]; error?: string }>>({});
