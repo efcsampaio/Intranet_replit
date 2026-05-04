@@ -445,38 +445,51 @@ export function AdminChurnCampaign() {
 
   return (
     <div className="space-y-6">
-      {/* KPIs do funil de winback (Fase 1) */}
+      {/* KPIs do funil de winback */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KpiCard
-          label="Cancelados no período"
-          value={stats.total}
+          label="Cancelados analisados"
+          value={stats.analisados}
           icon={UserMinus}
-          tone={stats.naoAcionados > 0 ? "warning" : "neutral"}
+          tone="neutral"
           delay={0}
-          description={stats.naoAcionados > 0 ? `${stats.naoAcionados} ainda não acionados` : "todos já acionados"}
+          description="Clientes que saíram da base no período selecionado"
         />
         <KpiCard
-          label="Acionados"
+          label="Acionados pela Elis"
           value={stats.acionados}
           icon={SendHorizonal}
           tone="info"
           delay={0.05}
-          description={stats.precisaReacionar > 0 ? `${stats.precisaReacionar} prontos p/ reacionar` : "em dia"}
+          description={
+            stats.precisaReacionar > 0
+              ? `Cancelados contatados pela Elis · ${stats.precisaReacionar} prontos p/ reacionar`
+              : "Cancelados que já receberam contato da Elis"
+          }
         />
         <KpiCard
           label="Responderam"
-          value={stats.responderam}
+          value={
+            stats.acionados > 0
+              ? `${stats.responderam} (${stats.taxaResposta}%)`
+              : stats.responderam
+          }
           icon={MessageSquare}
           tone="highlight"
           delay={0.1}
+          description="Clientes que interagiram com a pesquisa Elis"
         />
         <KpiCard
           label="Recuperados"
-          value={stats.recuperados}
+          value={
+            stats.analisados > 0
+              ? `${stats.recuperados} (${stats.taxaRecuperados}%)`
+              : stats.recuperados
+          }
           icon={Trophy}
           tone="success"
           delay={0.15}
-          description="contrato ativo novamente"
+          description="Ex-clientes que voltaram para a base"
         />
       </div>
 
