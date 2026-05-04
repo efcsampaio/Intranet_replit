@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
       .is("sent_at", null)
       .not("scheduled_send_at", "is", null)
       .lte("scheduled_send_at", new Date().toISOString())
-      .in("status", ["pending", "failed", "scheduled"])
+      .in("status", ["pending", "scheduled"])
       .order("scheduled_send_at", { ascending: true })
       .limit(limit);
 
