@@ -636,6 +636,17 @@ const PAP_LINE_COLORS = [
 function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
   const { data, isLoading } = useHistoricoPap(periodos);
 
+  // Estado de visibilidade por vendedor (clique na legenda alterna)
+  const [hiddenSellers, setHiddenSellers] = useState<Set<string>>(new Set());
+  const toggleSeller = (name: string) => {
+    setHiddenSellers((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
+
   const ordenado = useMemo(
     () => [...(data?.ranking ?? [])].sort((a, b) => b.totalSales - a.totalSales),
     [data]
@@ -667,6 +678,13 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
 
   // Série combinada por vendedor para o LineChart (cada vendedor vira uma propriedade)
   const sellerKeys = useMemo(() => ordenado.map((r) => r.sellerName), [ordenado]);
+  // Mapa nome→cor estável (mesmo índice do ranking)
+  const sellerColorMap = useMemo(() => {
+    const m = new Map<string, string>();
+    sellerKeys.forEach((name, i) => m.set(name, PAP_LINE_COLORS[i % PAP_LINE_COLORS.length]));
+    return m;
+  }, [sellerKeys]);
+
   const sellerSeries = useMemo(() => {
     const bySellerMap = new Map<string, Map<string, number>>();
     for (const s of data?.monthlyBySeller ?? []) {
@@ -682,6 +700,67 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
       return row;
     });
   }, [data, fechados, sellerKeys]);
+
+  const formatName = (name: string) =>
+    name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+  // Tooltip customizado: ordena por valor desc e oculta vendedores zerados
+  const PapTooltip = ({ active, payload, label }: any) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const items = payload
+      .filter((p: any) => Number(p.value) > 0 && !hiddenSellers.has(p.dataKey))
+      .sort((a: any, b: any) => Number(b.value) - Number(a.value));
+    if (items.length === 0) return null;
+    return (
+      <div className="rounded-lg border border-white/10 bg-slate-900/95 px-3 py-2 shadow-xl text-xs text-slate-200 max-h-64 overflow-y-auto">
+        <p className="text-[11px] font-semibold text-slate-100 mb-1.5">{label}</p>
+        <div className="space-y-1">
+          {items.map((it: any) => (
+            <div key={it.dataKey} className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ backgroundColor: it.color }}
+                />
+                <span className="text-slate-300">{formatName(String(it.dataKey))}</span>
+              </div>
+              <span className="font-semibold text-slate-100">{Math.round(Number(it.value))}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // Legenda customizada com toggle de visibilidade por vendedor (com scroll)
+  const PapLegend = () => (
+    <div className="mt-2 max-h-20 overflow-y-auto pr-1 flex flex-wrap gap-x-3 gap-y-1">
+      {sellerKeys.map((name) => {
+        const hidden = hiddenSellers.has(name);
+        const color = sellerColorMap.get(name) ?? "#94a3b8";
+        return (
+          <button
+            key={name}
+            type="button"
+            onClick={() => toggleSeller(name)}
+            className={`inline-flex items-center gap-1.5 text-[10px] transition-opacity ${
+              hidden ? "opacity-40 line-through" : "opacity-100 hover:opacity-80"
+            }`}
+            title={hidden ? "Mostrar" : "Ocultar"}
+          >
+            <span
+              className="inline-block h-2 w-2 rounded-full"
+              style={{ backgroundColor: color }}
+            />
+            <span className="text-slate-300">{formatName(name)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // Espessura por ranking (top 3 destacados)
+  const strokeFor = (idx: number) => (idx === 0 ? 2.4 : idx <= 2 ? 2.0 : 1.4);
 
   return (
     <div className={glassCardClass + " animate-fade-in"}>
@@ -734,38 +813,55 @@ function HistoricoPapCard({ periodos }: { periodos: Periodo[] }) {
 
           {/* Vendedores PAP — linhas */}
           <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-            <p className="text-[11px] uppercase tracking-wide text-slate-400 mb-2">Vendedores PAP — evolução</p>
+            <p className="text-[11px] uppercase tracking-wide text-slate-400">Vendedores PAP — evolução</p>
+            <p className="text-[10px] text-slate-500 mb-2">
+              Linhas por vendedor — total de vendas PAP em cada mês fechado. Clique no nome para ocultar.
+            </p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={sellerSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                  <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
-                  <YAxis tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: "rgba(15,23,42,0.95)",
-                      border: "1px solid rgba(255,255,255,0.1)",
-                      borderRadius: 8,
-                      fontSize: 12,
-                      color: "#e2e8f0",
+                <LineChart data={sellerSeries} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: "#94a3b8", fontSize: 10 }}
+                    axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+                    tickLine={false}
+                    interval="preserveStartEnd"
+                    minTickGap={16}
+                  />
+                  <YAxis
+                    tick={{ fill: "#94a3b8", fontSize: 10 }}
+                    axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+                    tickLine={false}
+                    allowDecimals={false}
+                    width={42}
+                    label={{
+                      value: "Qtde vendas",
+                      angle: -90,
+                      position: "insideLeft",
+                      offset: 12,
+                      style: { fill: "#64748b", fontSize: 10 },
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: 10, color: "#cbd5e1" }} iconType="circle" />
+                  <Tooltip content={<PapTooltip />} />
                   {sellerKeys.map((name, i) => (
                     <Line
                       key={name}
                       type="monotone"
                       dataKey={name}
-                      stroke={PAP_LINE_COLORS[i % PAP_LINE_COLORS.length]}
-                      strokeWidth={2}
-                      dot={{ r: 3, strokeWidth: 0, fill: PAP_LINE_COLORS[i % PAP_LINE_COLORS.length] }}
+                      stroke={sellerColorMap.get(name)}
+                      strokeWidth={strokeFor(i)}
+                      hide={hiddenSellers.has(name)}
+                      dot={{ r: 2.5, strokeWidth: 0, fill: sellerColorMap.get(name) }}
                       activeDot={{ r: 5 }}
-                      name={name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+                      name={formatName(name)}
+                      isAnimationActive={false}
                     />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
             </div>
+            <PapLegend />
           </div>
         </div>
       )}
