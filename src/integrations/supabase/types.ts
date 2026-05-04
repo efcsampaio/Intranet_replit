@@ -112,12 +112,18 @@ export type Database = {
           old_plan_name: string | null
           old_plan_value: number | null
           phone: string
+          recuperado_em: string | null
+          recuperado_origem: string | null
           responded_at: string | null
+          responsavel_id: string | null
           selected_by: string | null
           sent_at: string | null
           status: string
+          status_winback: string
           suggested_plan: string | null
           tenure_days: number | null
+          total_tentativas: number
+          ultimo_contato_em: string | null
           updated_at: string
         }
         Insert: {
@@ -142,12 +148,18 @@ export type Database = {
           old_plan_name?: string | null
           old_plan_value?: number | null
           phone: string
+          recuperado_em?: string | null
+          recuperado_origem?: string | null
           responded_at?: string | null
+          responsavel_id?: string | null
           selected_by?: string | null
           sent_at?: string | null
           status?: string
+          status_winback?: string
           suggested_plan?: string | null
           tenure_days?: number | null
+          total_tentativas?: number
+          ultimo_contato_em?: string | null
           updated_at?: string
         }
         Update: {
@@ -172,12 +184,18 @@ export type Database = {
           old_plan_name?: string | null
           old_plan_value?: number | null
           phone?: string
+          recuperado_em?: string | null
+          recuperado_origem?: string | null
           responded_at?: string | null
+          responsavel_id?: string | null
           selected_by?: string | null
           sent_at?: string | null
           status?: string
+          status_winback?: string
           suggested_plan?: string | null
           tenure_days?: number | null
+          total_tentativas?: number
+          ultimo_contato_em?: string | null
           updated_at?: string
         }
         Relationships: []

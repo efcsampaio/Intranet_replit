@@ -37,6 +37,16 @@ interface ChurnItem {
   profile_color?: string | null;
 }
 
+// Status do funil de winback (rastreio do ciclo pós-acionamento).
+// nao_acionado → acionado → respondeu → interesse | sem_interesse → recuperado
+export type StatusWinback =
+  | "nao_acionado"
+  | "acionado"
+  | "respondeu"
+  | "interesse"
+  | "sem_interesse"
+  | "recuperado";
+
 interface CampaignRow {
   id: string;
   client_name: string;
@@ -55,7 +65,33 @@ interface CampaignRow {
   handoff_sent_at: string | null;
   suggested_plan: string | null;
   offer_used: string | null;
+  // Campos do acompanhamento de winback (Fase 1)
+  status_winback: StatusWinback;
+  total_tentativas: number;
+  ultimo_contato_em: string | null;
+  responsavel_id: string | null;
+  recuperado_em: string | null;
+  recuperado_origem: string | null;
 }
+
+// Mapa visual dos status do winback (segue paleta K2 dark-glass).
+const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: string }> = {
+  nao_acionado:  { label: "Não acionado",  cls: "bg-slate-700/40 border-slate-500/30 text-slate-300" },
+  acionado:      { label: "Acionado",      cls: "bg-k2-blue-accent/15 border-k2-blue-accent/40 text-k2-blue-accent" },
+  respondeu:     { label: "Respondeu",     cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
+  interesse:     { label: "Interesse",     cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
+  sem_interesse: { label: "Sem interesse", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
+  recuperado:    { label: "Recuperado",    cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
+};
+
+// Considera um cliente "pronto para reacionar" se foi acionado há >3 dias e não houve resposta.
+const REACIONAMENTO_DIAS = 3;
+const isPrecisaReacionar = (c: CampaignRow): boolean => {
+  if (!c.ultimo_contato_em) return false;
+  if (c.status_winback !== "acionado") return false;
+  const ms = Date.now() - new Date(c.ultimo_contato_em).getTime();
+  return ms >= REACIONAMENTO_DIAS * 86400000;
+};
 
 const DEFAULT_TEMPLATE =
   `Oi {nome}! 👋 Aqui é a Elis, da K2 Network.\n\n` +
@@ -155,10 +191,10 @@ export function AdminChurnCampaign() {
   const loadCampaigns = async () => {
     const { data } = await supabase
       .from("churn_campaigns")
-      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used")
+      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (data) setCampaigns(data as CampaignRow[]);
+    if (data) setCampaigns(data as unknown as CampaignRow[]);
   };
 
   useEffect(() => { loadCampaigns(); }, []);
@@ -325,13 +361,18 @@ export function AdminChurnCampaign() {
     setter(next);
   };
 
-  const stats = useMemo(() => ({
-    total: campaigns.length,
-    sent: campaigns.filter((c) => c.status === "sent").length,
-    responded: campaigns.filter((c) => c.status === "responded").length,
-    ready: campaigns.filter((c) => c.status === "ready_for_sales").length,
-    converted: campaigns.filter((c) => c.status === "converted").length,
-  }), [campaigns]);
+  // KPIs do funil de winback (Fase 1) — derivados de churn_campaigns.
+  const stats = useMemo(() => {
+    const total = campaigns.length;
+    const acionados = campaigns.filter((c) => c.status_winback !== "nao_acionado").length;
+    const responderam = campaigns.filter((c) =>
+      ["respondeu", "interesse", "sem_interesse", "recuperado"].includes(c.status_winback),
+    ).length;
+    const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
+    const naoAcionados = total - acionados;
+    const precisaReacionar = campaigns.filter(isPrecisaReacionar).length;
+    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar };
+  }, [campaigns]);
 
   const readyForSales = useMemo(
     () => campaigns.filter((c) => c.status === "ready_for_sales"),
@@ -357,27 +398,61 @@ export function AdminChurnCampaign() {
   };
 
   const markAsConverted = async (id: string) => {
+    const nowIso = new Date().toISOString();
     const { error } = await supabase
       .from("churn_campaigns")
-      .update({ status: "converted", converted_at: new Date().toISOString() })
+      .update({
+        status: "converted",
+        converted_at: nowIso,
+        // Funil de winback (Fase 1): conversão manual = recuperado
+        status_winback: "recuperado",
+        recuperado_em: nowIso,
+        recuperado_origem: "manual",
+      })
       .eq("id", id);
     if (error) {
       toast({ title: "Erro ao marcar conversão", description: error.message, variant: "destructive" });
       return;
     }
-    toast({ title: "Marcado como convertido 🎉" });
+    toast({ title: "Marcado como recuperado 🎉" });
     loadCampaigns();
   };
 
   return (
     <div className="space-y-6">
-      {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <KpiCard label="Campanhas totais" value={stats.total} icon={Megaphone} tone="neutral" delay={0} />
-        <KpiCard label="Enviadas" value={stats.sent} icon={SendHorizonal} tone="info" delay={0.05} />
-        <KpiCard label="Responderam" value={stats.responded} icon={MessageSquare} tone="warning" delay={0.1} />
-        <KpiCard label="Pro comercial" value={stats.ready} icon={Briefcase} tone="highlight" delay={0.15} description="briefing enviado" />
-        <KpiCard label="Conversões" value={stats.converted} icon={Trophy} tone="success" delay={0.2} />
+      {/* KPIs do funil de winback (Fase 1) */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <KpiCard
+          label="Cancelados no período"
+          value={stats.total}
+          icon={UserMinus}
+          tone={stats.naoAcionados > 0 ? "warning" : "neutral"}
+          delay={0}
+          description={stats.naoAcionados > 0 ? `${stats.naoAcionados} ainda não acionados` : "todos já acionados"}
+        />
+        <KpiCard
+          label="Acionados"
+          value={stats.acionados}
+          icon={SendHorizonal}
+          tone="info"
+          delay={0.05}
+          description={stats.precisaReacionar > 0 ? `${stats.precisaReacionar} prontos p/ reacionar` : "em dia"}
+        />
+        <KpiCard
+          label="Responderam"
+          value={stats.responderam}
+          icon={MessageSquare}
+          tone="highlight"
+          delay={0.1}
+        />
+        <KpiCard
+          label="Recuperados"
+          value={stats.recuperados}
+          icon={Trophy}
+          tone="success"
+          delay={0.15}
+          description="contrato ativo novamente"
+        />
       </div>
 
       {/* Prontos para o comercial */}
@@ -997,29 +1072,31 @@ export function AdminChurnCampaign() {
         ) : (
           <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
             {campaigns.map((c, idx) => {
-              const statusStyles =
-                c.status === "converted"
-                  ? "bg-k2-cyan/10 border-k2-cyan/30 text-k2-cyan"
-                  : c.status === "ready_for_sales"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                  : c.status === "responded"
-                  ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
-                  : c.status === "failed"
-                  ? "bg-destructive/10 border-destructive/30 text-destructive"
-                  : "bg-slate-800/60 border-white/10 text-slate-400";
+              const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
+              const reacionar = isPrecisaReacionar(c);
               return (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/20 animate-fade-in"
+                  className={cn(
+                    "flex items-center justify-between rounded-xl bg-slate-900/40 border border-white/5 p-3 text-sm transition-all duration-200 hover:bg-slate-900/60 hover:border-k2-cyan/20 animate-fade-in gap-3 flex-wrap",
+                    reacionar && "border-amber-500/30",
+                  )}
                   style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="font-medium text-slate-100">{c.client_name}</span>
                       <span className="font-mono text-xs text-slate-400">{c.phone}</span>
-                      <Badge className={cn("font-medium border text-[10px]", statusStyles)}>
-                        {c.status === "ready_for_sales" ? "📤 pro comercial" : c.status}
+                      {/* Status do funil de winback */}
+                      <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
+                        {c.status_winback === "recuperado" && "✓ "}{wb.label}
                       </Badge>
+                      {/* Indicador piscando: pronto para reacionar (>3 dias sem resposta) */}
+                      {reacionar && (
+                        <Badge className="border text-[10px] bg-amber-500/15 border-amber-500/40 text-amber-300 animate-pulse">
+                          ⏰ reacionar
+                        </Badge>
+                      )}
                       {c.detected_sentiment && (
                         <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[10px]">
                           {c.detected_sentiment}
@@ -1030,11 +1107,19 @@ export function AdminChurnCampaign() {
                       Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
                     </p>
                   </div>
-                  {c.sent_at && (
-                    <div className="text-xs text-slate-500 whitespace-nowrap">
-                      enviado {format(new Date(c.sent_at), "dd/MM HH:mm", { locale: ptBR })}
-                    </div>
-                  )}
+                  {/* Coluna lateral: tentativas + último contato */}
+                  <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
+                    {c.total_tentativas > 0 && (
+                      <span className="text-slate-300">
+                        {c.total_tentativas} {c.total_tentativas === 1 ? "tentativa" : "tentativas"}
+                      </span>
+                    )}
+                    {c.ultimo_contato_em && (
+                      <span className="text-slate-500">
+                        último contato {format(new Date(c.ultimo_contato_em), "dd/MM HH:mm", { locale: ptBR })}
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}
