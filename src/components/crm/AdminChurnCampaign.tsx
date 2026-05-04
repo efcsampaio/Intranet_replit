@@ -1349,7 +1349,8 @@ export function AdminChurnCampaign() {
               const labels = Array.from(
                 new Set(campaigns.map((c) => c.campaign_label).filter((l): l is string => !!l && !!l.trim())),
               ).sort((a, b) => b.localeCompare(a));
-              if (labels.length === 0) return null;
+              const semRotuloCount = campaigns.filter((c) => !c.campaign_label || !c.campaign_label.trim()).length;
+              if (labels.length === 0 && semRotuloCount === 0) return null;
               return (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
                   <span className="uppercase tracking-wide text-[10px]">Campanha:</span>
@@ -1383,6 +1384,21 @@ export function AdminChurnCampaign() {
                       </button>
                     );
                   })}
+                  {semRotuloCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCampaignLabelFilter("__sem_rotulo__")}
+                      className={cn(
+                        "rounded-md px-2 py-0.5 border transition-all inline-flex items-center gap-1",
+                        campaignLabelFilter === "__sem_rotulo__"
+                          ? "border-k2-cyan/50 bg-k2-cyan/10 text-k2-cyan"
+                          : "border-white/10 bg-slate-900/60 hover:border-white/20",
+                      )}
+                    >
+                      Sem rótulo
+                      <span className="text-[10px] text-slate-400 tabular-nums">({semRotuloCount})</span>
+                    </button>
+                  )}
                 </div>
               );
             })()}
