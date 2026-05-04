@@ -398,15 +398,23 @@ export function AdminChurnCampaign() {
   };
 
   const markAsConverted = async (id: string) => {
+    const nowIso = new Date().toISOString();
     const { error } = await supabase
       .from("churn_campaigns")
-      .update({ status: "converted", converted_at: new Date().toISOString() })
+      .update({
+        status: "converted",
+        converted_at: nowIso,
+        // Funil de winback (Fase 1): conversão manual = recuperado
+        status_winback: "recuperado",
+        recuperado_em: nowIso,
+        recuperado_origem: "manual",
+      })
       .eq("id", id);
     if (error) {
       toast({ title: "Erro ao marcar conversão", description: error.message, variant: "destructive" });
       return;
     }
-    toast({ title: "Marcado como convertido 🎉" });
+    toast({ title: "Marcado como recuperado 🎉" });
     loadCampaigns();
   };
 
