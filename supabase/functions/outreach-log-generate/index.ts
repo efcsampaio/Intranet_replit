@@ -82,18 +82,16 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
     // Já existe log para esta conversa?
-    if (!force) {
-      const { data: existing } = await admin
-        .from("client_outreach_log")
-        .select("id")
-        .eq("conversation_id", conversation_id)
-        .limit(1)
-        .maybeSingle();
-      if (existing) {
-        return new Response(JSON.stringify({ skipped: true, reason: "already_logged", id: existing.id }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
-      }
+    const { data: existingLog } = await admin
+      .from("client_outreach_log")
+      .select("id")
+      .eq("conversation_id", conversation_id)
+      .limit(1)
+      .maybeSingle();
+    if (existingLog && !force) {
+      return new Response(JSON.stringify({ skipped: true, reason: "already_logged", id: existingLog.id }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
     }
 
     // Carrega conversa
@@ -222,12 +220,25 @@ Use a tool fornecida para retornar o resultado.`;
       raw_ai_payload: report,
     };
 
-    const { data: inserted, error: insErr } = await admin
-      .from("client_outreach_log")
-      .insert(insertRow)
-      .select("id")
-      .single();
-    if (insErr) throw new Error(`insert log falhou: ${insErr.message}`);
+    let inserted: { id: string } | null = null;
+    if (existingLog) {
+      const { data: upd, error: updErr } = await admin
+        .from("client_outreach_log")
+        .update(insertRow)
+        .eq("id", existingLog.id)
+        .select("id")
+        .single();
+      if (updErr) throw new Error(`update log falhou: ${updErr.message}`);
+      inserted = upd;
+    } else {
+      const { data: ins, error: insErr } = await admin
+        .from("client_outreach_log")
+        .insert(insertRow)
+        .select("id")
+        .single();
+      if (insErr) throw new Error(`insert log falhou: ${insErr.message}`);
+      inserted = ins;
+    }
 
     // Atualiza status_winback da campanha com base na análise da IA
     if (campaign?.id) {

@@ -38,13 +38,37 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Filtra os que já têm log
+  // Logs existentes -> permite reprocessar se houve nova mensagem do cliente
   const { data: existing } = await admin
     .from("client_outreach_log")
-    .select("conversation_id")
+    .select("conversation_id, last_client_message_at, ended_at")
     .in("conversation_id", ids);
-  const already = new Set((existing ?? []).map((r) => r.conversation_id));
-  const todo = ids.filter((id) => !already.has(id));
+  const lastSeen = new Map<string, string>();
+  for (const r of (existing ?? [])) {
+    const ts = r.last_client_message_at ?? r.ended_at ?? "";
+    lastSeen.set(r.conversation_id as string, ts);
+  }
+
+  // Última mensagem do CLIENTE em cada conversa
+  const { data: lastUserMsgs } = await admin
+    .from("whatsapp_messages")
+    .select("conversation_id, created_at")
+    .in("conversation_id", ids)
+    .eq("role", "user")
+    .order("created_at", { ascending: false });
+  const latestUserAt = new Map<string, string>();
+  for (const m of (lastUserMsgs ?? [])) {
+    const cid = m.conversation_id as string;
+    if (!latestUserAt.has(cid)) latestUserAt.set(cid, m.created_at as string);
+  }
+
+  const todo = ids.filter((id) => {
+    const seen = lastSeen.get(id);
+    if (!seen) return true; // sem log, processa
+    const newest = latestUserAt.get(id);
+    if (!newest) return false; // sem msg do cliente, nada novo
+    return new Date(newest).getTime() > new Date(seen).getTime();
+  });
 
   let processed = 0;
   let failed = 0;
@@ -53,7 +77,7 @@ Deno.serve(async (req) => {
       const r = await fetch(`${SUPABASE_URL}/functions/v1/outreach-log-generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${SVC}` },
-        body: JSON.stringify({ conversation_id }),
+        body: JSON.stringify({ conversation_id, force: lastSeen.has(conversation_id) }),
       });
       if (r.ok) processed++;
       else failed++;
