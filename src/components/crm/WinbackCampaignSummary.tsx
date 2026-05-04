@@ -67,7 +67,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay }: 
           key,
           date: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
           total: 0,
-          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, sem_interesse: 0, recuperado: 0 },
+          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
         };
         map.set(key, b);
       }
