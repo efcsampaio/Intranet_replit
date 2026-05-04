@@ -391,7 +391,7 @@ export function AdminChurnCampaign() {
     const total = campaigns.length;
     const acionados = campaigns.filter((c) => c.status_winback !== "nao_acionado").length;
     const responderam = campaigns.filter((c) =>
-      ["respondeu", "interesse", "recuperado"].includes(c.status_winback),
+      ["respondeu", "interesse", "em_negociacao", "recuperado"].includes(c.status_winback),
     ).length;
     const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
     const naoAcionados = total - acionados;
