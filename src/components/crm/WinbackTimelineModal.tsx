@@ -61,9 +61,18 @@ interface Props {
   ixcClientId?: string | null;
 }
 
+interface WhatsappMsg {
+  id: string;
+  role: string;
+  content: string;
+  created_at: string;
+}
+
 export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId }: Props) {
   const [logs, setLogs] = useState<OutreachLogRow[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [messages, setMessages] = useState<WhatsappMsg[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -71,12 +80,14 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
 
   const meta = campaign ? WINBACK_STATUS_META[campaign.status_winback] ?? WINBACK_STATUS_META.nao_acionado : null;
 
-  // Carrega histórico de acionamentos do cliente_outreach_log (todas as conversas com este telefone)
+  // Carrega histórico de acionamentos + thread completa do WhatsApp
   useEffect(() => {
     if (!open || !campaign) return;
     let cancelled = false;
     setLoadingLogs(true);
+    setLoadingMessages(true);
     setLogs([]);
+    setMessages([]);
     setIxcCheck({ loading: false, hasActiveContract: null, contracts: [] });
     setNote("");
 
@@ -94,6 +105,23 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
         setLogs((data ?? []) as OutreachLogRow[]);
       }
       setLoadingLogs(false);
+    })();
+
+    // Carrega mensagens do WhatsApp da conversa vinculada
+    (async () => {
+      if (!campaign.conversation_id) {
+        setLoadingMessages(false);
+        return;
+      }
+      const { data, error } = await supabase
+        .from("whatsapp_messages")
+        .select("id,role,content,created_at")
+        .eq("conversation_id", campaign.conversation_id)
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (cancelled) return;
+      if (!error && data) setMessages(data as WhatsappMsg[]);
+      setLoadingMessages(false);
     })();
 
     return () => { cancelled = true; };
