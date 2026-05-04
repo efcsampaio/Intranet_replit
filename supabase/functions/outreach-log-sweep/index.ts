@@ -1,4 +1,4 @@
-// Sweeps inactive win-back conversations (>24h without new client message)
+// Sweeps inactive win-back conversations (>30min without new client message)
 // and triggers outreach-log-generate for each. Cron-driven.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
   const SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(SUPABASE_URL, SVC);
 
-  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
 
   // Conversas vinculadas a campanhas churn, inativas há +24h, sem log ainda
   const { data: stale, error } = await admin
