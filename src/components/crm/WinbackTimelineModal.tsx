@@ -61,9 +61,18 @@ interface Props {
   ixcClientId?: string | null;
 }
 
+interface WhatsappMsg {
+  id: string;
+  role: string;
+  content: string;
+  created_at: string;
+}
+
 export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId }: Props) {
   const [logs, setLogs] = useState<OutreachLogRow[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [messages, setMessages] = useState<WhatsappMsg[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -71,12 +80,14 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
 
   const meta = campaign ? WINBACK_STATUS_META[campaign.status_winback] ?? WINBACK_STATUS_META.nao_acionado : null;
 
-  // Carrega histórico de acionamentos do cliente_outreach_log (todas as conversas com este telefone)
+  // Carrega histórico de acionamentos + thread completa do WhatsApp
   useEffect(() => {
     if (!open || !campaign) return;
     let cancelled = false;
     setLoadingLogs(true);
+    setLoadingMessages(true);
     setLogs([]);
+    setMessages([]);
     setIxcCheck({ loading: false, hasActiveContract: null, contracts: [] });
     setNote("");
 
@@ -94,6 +105,23 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
         setLogs((data ?? []) as OutreachLogRow[]);
       }
       setLoadingLogs(false);
+    })();
+
+    // Carrega mensagens do WhatsApp da conversa vinculada
+    (async () => {
+      if (!campaign.conversation_id) {
+        setLoadingMessages(false);
+        return;
+      }
+      const { data, error } = await supabase
+        .from("whatsapp_messages")
+        .select("id,role,content,created_at")
+        .eq("conversation_id", campaign.conversation_id)
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (cancelled) return;
+      if (!error && data) setMessages(data as WhatsappMsg[]);
+      setLoadingMessages(false);
     })();
 
     return () => { cancelled = true; };
@@ -256,6 +284,48 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
           ) : ixcCheck.hasActiveContract === false ? (
             <p className="text-xs text-slate-400">No momento este cliente ainda não tem contrato ativo.</p>
           ) : null}
+        </div>
+
+        {/* Conversa WhatsApp (Elis ↔ cliente) */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+            <MessageCircle className="w-4 h-4 text-k2-cyan" />
+            Conversa no WhatsApp ({messages.length})
+          </div>
+          {loadingMessages ? (
+            <p className="text-xs text-slate-400 flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" /> Carregando mensagens...</p>
+          ) : messages.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
+              <p className="text-xs text-slate-500">Nenhuma mensagem trocada ainda.</p>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-white/10 bg-slate-950/40 p-3 space-y-2 max-h-[360px] overflow-y-auto">
+              {messages.map((m) => {
+                const isClient = m.role === "user";
+                return (
+                  <div key={m.id} className={cn("flex", isClient ? "justify-start" : "justify-end")}>
+                    <div className={cn(
+                      "max-w-[80%] rounded-2xl px-3 py-2 text-xs whitespace-pre-wrap leading-relaxed border",
+                      isClient
+                        ? "bg-slate-800/70 border-white/10 text-slate-100 rounded-tl-sm"
+                        : "bg-k2-cyan/15 border-k2-cyan/30 text-slate-100 rounded-tr-sm",
+                    )}>
+                      <div className="flex items-center gap-1 mb-1 opacity-70">
+                        {isClient
+                          ? <><User className="w-3 h-3" /><span className="text-[10px] font-medium">Cliente</span></>
+                          : <><Bot className="w-3 h-3 text-k2-cyan" /><span className="text-[10px] font-medium text-k2-cyan">Elis</span></>
+                        }
+                        <span className="text-[10px] text-slate-500 ml-auto">
+                          {format(new Date(m.created_at), "dd/MM HH:mm", { locale: ptBR })}
+                        </span>
+                      </div>
+                      {m.content}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Timeline */}
