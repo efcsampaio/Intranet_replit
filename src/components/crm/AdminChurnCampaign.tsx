@@ -151,6 +151,15 @@ export function AdminChurnCampaign() {
   // Filtro de status do funil de winback
   const [statusFilter, setStatusFilter] = useState<StatusWinback | "todos" | "reacionar">("todos");
   const [searchQuery, setSearchQuery] = useState("");
+  // Filtros avançados (Fase 3)
+  type CampaignSort = "recentes" | "antigos" | "tentativas" | "ultimo_contato";
+  const [campaignSort, setCampaignSort] = useState<CampaignSort>("recentes");
+  const [periodFilter, setPeriodFilter] = useState<"todos" | "7d" | "30d" | "90d">("todos");
+  const [tentativasFilter, setTentativasFilter] = useState<"todos" | "0" | "1" | "2+" | "3+">("todos");
+  // Seleção em lote para reacionar
+  const [selectedCampaigns, setSelectedCampaigns] = useState<Set<string>>(new Set());
+  const [batchSending, setBatchSending] = useState(false);
+
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
   const [expandedId, setExpandedId] = useState<string | null>(null);
