@@ -31,7 +31,9 @@ const STATUS_COLORS: Record<StatusWinback, string> = {
   acionado: "bg-k2-blue-accent/80",
   respondeu: "bg-k2-cyan/80",
   interesse: "bg-amber-400/80",
+  em_negociacao: "bg-violet-400/80",
   sem_interesse: "bg-rose-400/80",
+  sem_resposta: "bg-slate-400/60",
   recuperado: "bg-emerald-400/90",
 };
 
@@ -40,12 +42,14 @@ const STATUS_LABELS: Record<StatusWinback, string> = {
   acionado: "Acionado",
   respondeu: "Respondeu",
   interesse: "Interesse",
+  em_negociacao: "Em negociação",
   sem_interesse: "Sem interesse",
+  sem_resposta: "Sem resposta",
   recuperado: "Recuperado",
 };
 
 const ALL_STATUSES: StatusWinback[] = [
-  "nao_acionado", "acionado", "respondeu", "interesse", "sem_interesse", "recuperado",
+  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "sem_interesse", "sem_resposta", "recuperado",
 ];
 
 export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay }: Props) {
@@ -63,7 +67,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay }: 
           key,
           date: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
           total: 0,
-          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, sem_interesse: 0, recuperado: 0 },
+          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
         };
         map.set(key, b);
       }

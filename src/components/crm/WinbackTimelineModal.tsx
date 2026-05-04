@@ -13,16 +13,7 @@ import {
   Loader2, MessageCircle, Trophy, XCircle, Send, Bot, User,
   CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone,
 } from "lucide-react";
-import type { StatusWinback } from "./AdminChurnCampaign";
-
-const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: string }> = {
-  nao_acionado:  { label: "Não acionado",  cls: "bg-slate-700/40 border-slate-500/30 text-slate-300" },
-  acionado:      { label: "Acionado",      cls: "bg-k2-blue-accent/15 border-k2-blue-accent/40 text-k2-blue-accent" },
-  respondeu:     { label: "Respondeu",     cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
-  interesse:     { label: "Interesse",     cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
-  sem_interesse: { label: "Sem interesse", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
-  recuperado:    { label: "Recuperado",    cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
-};
+import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
 
 interface CampaignLite {
   id: string;
@@ -354,6 +345,28 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
             <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp
           </Button>
           <div className="flex gap-2 flex-wrap">
+            {campaign.status_winback !== "em_negociacao" && campaign.status_winback !== "recuperado" && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => updateStatus("em_negociacao")}
+                disabled={updatingStatus}
+                className="border-violet-500/30 text-violet-200 hover:bg-violet-500/10"
+              >
+                <MessageCircle className="w-3 h-3 mr-1" /> Em negociação
+              </Button>
+            )}
+            {campaign.status_winback !== "sem_resposta" && campaign.status_winback !== "recuperado" && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => updateStatus("sem_resposta")}
+                disabled={updatingStatus}
+                className="border-slate-400/30 text-slate-300 hover:bg-slate-500/10"
+              >
+                <AlertCircle className="w-3 h-3 mr-1" /> Sem resposta
+              </Button>
+            )}
             {campaign.status_winback !== "sem_interesse" && campaign.status_winback !== "recuperado" && (
               <Button
                 size="sm"

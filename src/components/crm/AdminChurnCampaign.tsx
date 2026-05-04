@@ -47,7 +47,9 @@ export type StatusWinback =
   | "acionado"
   | "respondeu"
   | "interesse"
+  | "em_negociacao"
   | "sem_interesse"
+  | "sem_resposta"
   | "recuperado";
 
 interface CampaignRow {
@@ -68,7 +70,6 @@ interface CampaignRow {
   handoff_sent_at: string | null;
   suggested_plan: string | null;
   offer_used: string | null;
-  // Campos do acompanhamento de winback (Fase 1)
   status_winback: StatusWinback;
   total_tentativas: number;
   ultimo_contato_em: string | null;
@@ -78,13 +79,15 @@ interface CampaignRow {
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
-const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: string }> = {
-  nao_acionado:  { label: "Não acionado",  cls: "bg-slate-700/40 border-slate-500/30 text-slate-300" },
-  acionado:      { label: "Acionado",      cls: "bg-k2-blue-accent/15 border-k2-blue-accent/40 text-k2-blue-accent" },
-  respondeu:     { label: "Respondeu",     cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
-  interesse:     { label: "Interesse",     cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
-  sem_interesse: { label: "Sem interesse", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
-  recuperado:    { label: "Recuperado",    cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
+export const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: string }> = {
+  nao_acionado:  { label: "Não acionado",   cls: "bg-slate-700/40 border-slate-500/30 text-slate-300" },
+  acionado:      { label: "Acionado",       cls: "bg-k2-blue-accent/15 border-k2-blue-accent/40 text-k2-blue-accent" },
+  respondeu:     { label: "Respondeu",      cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
+  interesse:     { label: "Interesse",      cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
+  em_negociacao: { label: "Em negociação",  cls: "bg-violet-500/15 border-violet-500/40 text-violet-300" },
+  sem_interesse: { label: "Sem interesse",  cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
+  sem_resposta:  { label: "Sem resposta",   cls: "bg-slate-600/30 border-slate-400/30 text-slate-300" },
+  recuperado:    { label: "Recuperado",     cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
 };
 
 // Considera um cliente "pronto para reacionar" se foi acionado há >3 dias e não houve resposta.
@@ -388,7 +391,7 @@ export function AdminChurnCampaign() {
     const total = campaigns.length;
     const acionados = campaigns.filter((c) => c.status_winback !== "nao_acionado").length;
     const responderam = campaigns.filter((c) =>
-      ["respondeu", "interesse", "recuperado"].includes(c.status_winback),
+      ["respondeu", "interesse", "em_negociacao", "recuperado"].includes(c.status_winback),
     ).length;
     const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
     const naoAcionados = total - acionados;
@@ -1139,7 +1142,9 @@ export function AdminChurnCampaign() {
                 { key: "acionado", label: "Acionado", count: campaigns.filter(c => c.status_winback === "acionado").length },
                 { key: "respondeu", label: "Respondeu", count: campaigns.filter(c => c.status_winback === "respondeu").length },
                 { key: "interesse", label: "Interesse", count: campaigns.filter(c => c.status_winback === "interesse").length },
+                { key: "em_negociacao", label: "Em negociação", count: campaigns.filter(c => c.status_winback === "em_negociacao").length },
                 { key: "sem_interesse", label: "Sem interesse", count: campaigns.filter(c => c.status_winback === "sem_interesse").length },
+                { key: "sem_resposta", label: "Sem resposta", count: campaigns.filter(c => c.status_winback === "sem_resposta").length },
                 { key: "recuperado", label: "Recuperados", count: campaigns.filter(c => c.status_winback === "recuperado").length },
               ] as const).map((opt) => {
                 const active = statusFilter === opt.key;
