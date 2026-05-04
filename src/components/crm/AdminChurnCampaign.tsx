@@ -456,6 +456,33 @@ export function AdminChurnCampaign() {
     [campaigns],
   );
 
+  // Mapa para alertar quando um cliente já está em campanha ativa ou foi acionado nos últimos 29 dias
+  const recentCampaignByPhone = useMemo(() => {
+    const map = new Map<string, { activeAlive: boolean; lastDate: Date | null; label: string | null }>();
+    const cutoff = Date.now() - 29 * 86400000;
+    const norm = (p: string) => (p || "").replace(/\D/g, "");
+    campaigns.forEach((c) => {
+      const key = norm(c.phone);
+      if (!key) return;
+      const ref = c.sent_at ? new Date(c.sent_at) : null;
+      const isAlive = (c.campaign_lifecycle ?? "ativa") !== "encerrada"
+        && !["recuperado", "sem_interesse", "sem_resposta"].includes(c.status_winback);
+      const within29 = ref ? ref.getTime() >= cutoff : false;
+      if (!isAlive && !within29) return;
+      const prev = map.get(key);
+      const candidate = { activeAlive: isAlive, lastDate: ref, label: c.campaign_label };
+      if (!prev) map.set(key, candidate);
+      else {
+        map.set(key, {
+          activeAlive: prev.activeAlive || isAlive,
+          lastDate: (prev.lastDate && ref) ? (prev.lastDate > ref ? prev.lastDate : ref) : (prev.lastDate ?? ref),
+          label: prev.label ?? candidate.label,
+        });
+      }
+    });
+    return map;
+  }, [campaigns]);
+
   const offerLabel = (key: string | null) => {
     switch (key) {
       case "instalacao_gratis": return "Instalação grátis";
