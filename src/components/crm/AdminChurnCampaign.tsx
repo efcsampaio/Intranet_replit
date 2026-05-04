@@ -1415,6 +1415,8 @@ export function AdminChurnCampaign() {
               if (!ref) return false;
               if (format(new Date(ref), "yyyy-MM-dd") !== selectedCampaignDay) return false;
             }
+            // Filtro por label de campanha
+            if (campaignLabelFilter !== "todas" && c.campaign_label !== campaignLabelFilter) return false;
             return true;
           });
 
