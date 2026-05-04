@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
       const r = await fetch(`${SUPABASE_URL}/functions/v1/outreach-log-generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${SVC}` },
-        body: JSON.stringify({ conversation_id }),
+        body: JSON.stringify({ conversation_id, force: lastSeen.has(conversation_id) }),
       });
       if (r.ok) processed++;
       else failed++;
