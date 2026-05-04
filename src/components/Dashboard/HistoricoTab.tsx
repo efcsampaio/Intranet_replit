@@ -397,35 +397,124 @@ interface ProjecaoIA {
   explicacao?: string;
 }
 
-function useProjecaoFinanceira(
-  data: Array<Periodo & { totalRecebido: number }> | undefined,
-  enabled: boolean
-) {
+// Projeção da IA: SEMPRE usa uma base fixa (independente do filtro de período do card),
+// olhando para os últimos 6 meses fechados + mês atual + ancoragem "mês passado até o mesmo dia".
+// Isso garante que o número não muda quando o usuário troca o filtro do histórico.
+function useProjecaoFinanceiraFixa() {
   const today = new Date();
-  const fechados = (data ?? []).filter((d) => !d.isCurrent);
-  const atual = (data ?? []).find((d) => d.isCurrent);
+  const todayKey = format(today, "yyyy-MM-dd");
 
-  const payload = atual && fechados.length > 0
-    ? {
-        historico: fechados.map((m) => ({
+  const periodosFixos = useMemo<Periodo[]>(() => {
+    const arr: Periodo[] = [];
+    for (let i = 6; i >= 1; i--) {
+      const ref = subMonths(today, i);
+      arr.push({
+        key: format(ref, "yyyy-MM"),
+        label: format(ref, "MMM/yy"),
+        startDate: format(startOfMonth(ref), "yyyy-MM-dd"),
+        endDate: format(endOfMonth(ref), "yyyy-MM-dd"),
+        diasNoMes: getDaysInMonth(ref),
+      });
+    }
+    arr.push({
+      key: format(today, "yyyy-MM"),
+      label: format(today, "MMM/yy"),
+      startDate: format(startOfMonth(today), "yyyy-MM-dd"),
+      endDate: format(endOfMonth(today), "yyyy-MM-dd"),
+      isCurrent: true,
+      diasNoMes: getDaysInMonth(today),
+    });
+    return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayKey]);
+
+  return useQuery({
+    queryKey: ["projecao-financeira-fixa", todayKey],
+    staleTime: 30 * 60 * 1000,
+    queryFn: async (): Promise<ProjecaoIA> => {
+      const fechados = periodosFixos.filter((p) => !p.isCurrent);
+      const atual = periodosFixos.find((p) => p.isCurrent)!;
+
+      // 1) Totais dos meses fechados (cache em DB)
+      const cacheMap = await loadCachedMonths(
+        "financeiro-recebimentos",
+        fechados.map((p) => p.key),
+      );
+      const historico = await Promise.all(
+        fechados.map(async (p) => {
+          const cached = cacheMap.get(p.key);
+          if (cached) return { ...p, totalRecebido: Number(cached.totalRecebido ?? 0) };
+          const { data, error } = await supabase.functions.invoke("financeiro-recebimentos", {
+            body: { startDate: p.startDate, endDate: p.endDate },
+          });
+          if (error) throw error;
+          const totalRecebido = Number(data?.totalRecebido ?? 0);
+          await saveCachedMonth("financeiro-recebimentos", p, { totalRecebido });
+          return { ...p, totalRecebido };
+        }),
+      );
+
+      // 2) Mês atual: recebido até hoje
+      const { data: atualResp, error: e1 } = await supabase.functions.invoke(
+        "financeiro-recebimentos",
+        { body: { startDate: atual.startDate, endDate: atual.endDate } },
+      );
+      if (e1) throw e1;
+      const recebidoAteAgora = Number(atualResp?.totalRecebido ?? 0);
+
+      // 3) Mês passado: recebido até o mesmo dia do mês (âncora de ritmo)
+      const diaAtual = getDate(today);
+      const prev = subMonths(today, 1);
+      const prevDiasNoMes = getDaysInMonth(prev);
+      const diaAnchor = Math.min(diaAtual, prevDiasNoMes);
+      const prevStart = format(startOfMonth(prev), "yyyy-MM-dd");
+      const prevAnchorEnd = format(
+        new Date(prev.getFullYear(), prev.getMonth(), diaAnchor),
+        "yyyy-MM-dd",
+      );
+      const lsKey = `proj-anchor:${format(prev, "yyyy-MM")}:d${diaAnchor}`;
+      let mesPassadoAteMesmoDia: number | null = null;
+      try {
+        const ls = localStorage.getItem(lsKey);
+        if (ls) mesPassadoAteMesmoDia = Number(ls);
+      } catch {
+        /* noop */
+      }
+      if (mesPassadoAteMesmoDia === null) {
+        const { data: prevResp } = await supabase.functions.invoke("financeiro-recebimentos", {
+          body: { startDate: prevStart, endDate: prevAnchorEnd },
+        });
+        mesPassadoAteMesmoDia = Number(prevResp?.totalRecebido ?? 0);
+        try {
+          localStorage.setItem(lsKey, String(mesPassadoAteMesmoDia));
+        } catch {
+          /* noop */
+        }
+      }
+
+      const mesPassadoTotal = historico[historico.length - 1]?.totalRecebido ?? 0;
+
+      const payload = {
+        historico: historico.map((m) => ({
           label: m.label,
           totalRecebido: m.totalRecebido,
           diasNoMes: m.diasNoMes ?? 30,
         })),
         mesAtual: {
           label: atual.label,
-          recebidoAteAgora: atual.totalRecebido,
-          diaAtual: getDate(today),
+          recebidoAteAgora,
+          diaAtual,
           diasNoMes: atual.diasNoMes ?? getDaysInMonth(today),
         },
-      }
-    : null;
+        mesPassado: {
+          label: format(prev, "MMM/yy"),
+          totalRecebido: mesPassadoTotal,
+          recebidoAteMesmoDia: mesPassadoAteMesmoDia ?? 0,
+          diaAnchor,
+          diasNoMes: prevDiasNoMes,
+        },
+      };
 
-  return useQuery({
-    queryKey: ["projecao-financeira", payload?.mesAtual.label, fechados.map((f) => f.key).join(",")],
-    enabled: enabled && !!payload,
-    staleTime: 30 * 60 * 1000,
-    queryFn: async (): Promise<ProjecaoIA> => {
       const { data: resp, error } = await supabase.functions.invoke("ai-projecao-financeira", {
         body: payload,
       });
