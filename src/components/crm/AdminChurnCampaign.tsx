@@ -1451,6 +1451,11 @@ export function AdminChurnCampaign() {
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className="font-medium text-slate-100">{c.client_name}</span>
+                          <span className="font-mono text-xs text-slate-400">{c.phone}</span>
+                          <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
+                            {c.status_winback === "recuperado" && "✓ "}{wb.label}
+                          </Badge>
                           {c.current_provider && (
                             <span
                               className="inline-flex items-center gap-1 rounded-md border border-k2-cyan/50 bg-k2-cyan/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-k2-cyan shadow-[0_0_10px_rgba(0,217,163,0.35)]"
@@ -1459,11 +1464,6 @@ export function AdminChurnCampaign() {
                               📡 {c.current_provider}
                             </span>
                           )}
-                          <span className="font-medium text-slate-100">{c.client_name}</span>
-                          <span className="font-mono text-xs text-slate-400">{c.phone}</span>
-                          <Badge className={cn("font-medium border text-[10px]", wb.cls)}>
-                            {c.status_winback === "recuperado" && "✓ "}{wb.label}
-                          </Badge>
                           {reacionar && (
                             <Badge className="border text-[10px] bg-amber-500/15 border-amber-500/40 text-amber-300 animate-pulse">
                               ⏰ reacionar
