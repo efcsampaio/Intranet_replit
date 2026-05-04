@@ -306,14 +306,32 @@ Deno.serve(async (req) => {
         evolution_response: evoJson,
       });
 
-      // 6) Atualiza status da campanha
-      await adminClient
-        .from("churn_campaigns")
-        .update({
-          status: success ? "sent" : "failed",
-          sent_at: success ? new Date().toISOString() : null,
-        })
-        .eq("ixc_contract_id", item.contract_id);
+      // 6) Atualiza status da campanha + funil de winback (acompanhamento de acionamentos)
+      if (success) {
+        // Lê tentativas atuais para incrementar (não usamos sql raw aqui).
+        const { data: cur } = await adminClient
+          .from("churn_campaigns")
+          .select("total_tentativas")
+          .eq("ixc_contract_id", item.contract_id)
+          .maybeSingle();
+        const novasTentativas = ((cur as any)?.total_tentativas ?? 0) + 1;
+
+        await adminClient
+          .from("churn_campaigns")
+          .update({
+            status: "sent",
+            sent_at: new Date().toISOString(),
+            status_winback: "acionado",
+            total_tentativas: novasTentativas,
+            ultimo_contato_em: new Date().toISOString(),
+          })
+          .eq("ixc_contract_id", item.contract_id);
+      } else {
+        await adminClient
+          .from("churn_campaigns")
+          .update({ status: "failed" })
+          .eq("ixc_contract_id", item.contract_id);
+      }
 
       results.push({
         contract_id: item.contract_id,
