@@ -220,12 +220,25 @@ Use a tool fornecida para retornar o resultado.`;
       raw_ai_payload: report,
     };
 
-    const { data: inserted, error: insErr } = await admin
-      .from("client_outreach_log")
-      .insert(insertRow)
-      .select("id")
-      .single();
-    if (insErr) throw new Error(`insert log falhou: ${insErr.message}`);
+    let inserted: { id: string } | null = null;
+    if (existingLog) {
+      const { data: upd, error: updErr } = await admin
+        .from("client_outreach_log")
+        .update(insertRow)
+        .eq("id", existingLog.id)
+        .select("id")
+        .single();
+      if (updErr) throw new Error(`update log falhou: ${updErr.message}`);
+      inserted = upd;
+    } else {
+      const { data: ins, error: insErr } = await admin
+        .from("client_outreach_log")
+        .insert(insertRow)
+        .select("id")
+        .single();
+      if (insErr) throw new Error(`insert log falhou: ${insErr.message}`);
+      inserted = ins;
+    }
 
     // Atualiza status_winback da campanha com base na análise da IA
     if (campaign?.id) {
