@@ -294,12 +294,17 @@ export function AdminChurnCampaign() {
       toast({ title: "Selecione ao menos 1 cliente", variant: "destructive" });
       return;
     }
+    const defaultName = `Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`;
+    const inputName = window.prompt("Dê um nome para esta campanha de winback:", defaultName);
+    if (inputName === null) return; // cancelado
+    const campaignLabel = (inputName.trim() || defaultName).slice(0, 80);
+
     const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
       .map((i) => ({ ...i, old_value: normalizeIxcMonthlyValue(i.old_value) }));
     setSending(true);
     const { data, error } = await supabase.functions.invoke("churn-campaign-launch", {
-      body: { items: payloadItems, message_template: template },
+      body: { items: payloadItems, message_template: template, campaign_label: campaignLabel },
     });
     setSending(false);
     if (error || !(data as any)?.ok) {
@@ -311,8 +316,24 @@ export function AdminChurnCampaign() {
       return;
     }
     const r = data as any;
+    // Garante o label/ciclo nas linhas criadas mesmo se a edge function ainda não o aceitar
+    if (Array.isArray(r.campaign_ids) && r.campaign_ids.length > 0) {
+      await supabase
+        .from("churn_campaigns")
+        .update({ campaign_label: campaignLabel, campaign_lifecycle: "ativa" })
+        .in("id", r.campaign_ids)
+        .is("campaign_label", null);
+    } else {
+      // Fallback: marca pelos telefones recém-disparados na última 1 minuto
+      const phones = payloadItems.map((p) => p.phone);
+      await supabase
+        .from("churn_campaigns")
+        .update({ campaign_label: campaignLabel, campaign_lifecycle: "ativa" })
+        .in("phone", phones)
+        .is("campaign_label", null);
+    }
     toast({
-      title: `Campanha disparada 🚀`,
+      title: `Campanha "${campaignLabel}" disparada 🚀`,
       description: `${r.success} enviadas, ${r.failed} falharam`,
     });
     setSelected(new Set());
