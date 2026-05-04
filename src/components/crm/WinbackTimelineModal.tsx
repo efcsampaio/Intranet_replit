@@ -291,16 +291,16 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5">
                         {isManual ? <User className="w-3 h-3 text-amber-400" /> : <Bot className="w-3 h-3 text-k2-cyan" />}
-                        <span className="font-medium text-slate-200">{isManual ? "Nota manual" : "Acionamento IA"}</span>
+                        <span className="font-medium text-slate-200">{isManual ? "Nota de atendimento" : "Acionamento IA"}</span>
                         {log.sentiment_with_k2 && (
                           <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">{log.sentiment_with_k2}</Badge>
                         )}
                         {log.engagement_level && (
-                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">{log.engagement_level}</Badge>
+                          <Badge className="bg-slate-800/60 border border-white/10 text-slate-300 text-[9px]">Engajamento: {log.engagement_level}</Badge>
                         )}
                         {log.return_probability !== null && log.return_probability !== undefined && (
                           <Badge className="bg-k2-cyan/10 border border-k2-cyan/30 text-k2-cyan text-[9px]">
-                            {log.return_probability}% retorno
+                            Probabilidade de retorno: {log.return_probability}%
                           </Badge>
                         )}
                       </div>
