@@ -633,6 +633,13 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
                 )}
               </div>
             )}
+            <div className="rounded-lg bg-white/[0.03] border border-white/5 p-3 text-xs text-slate-300 leading-relaxed">
+              <p className="text-[10px] uppercase tracking-wide text-slate-400 mb-1">Em poucas palavras</p>
+              A projeção considera o histórico dos meses anteriores, o quanto você já recebeu até
+              o dia de hoje e quantos dias ainda faltam para fechar o mês. A IA também compara o
+              ritmo do mês atual com o mesmo dia do mês passado para chegar em uma estimativa
+              mais realista.
+            </div>
             <p className="whitespace-pre-line text-slate-300 leading-relaxed">
               {proj?.explicacao ?? "Sem explicação disponível."}
             </p>
@@ -650,7 +657,9 @@ function HistoricoFinanceiroCard({ periodos }: { periodos: Periodo[] }) {
         />
       )}
       <p className={cardDescClass + " mt-3"}>
-        Faturamento bruto recebido por mês. Mês atual exibido apenas como projeção.
+        Total recebido (Contas a Receber) mês a mês — valores fechados de cada mês inteiro.
+        O mês atual aparece como projeção gerada pela IA com base nos meses anteriores e no
+        ritmo de recebimento até hoje.
       </p>
     </div>
   );
