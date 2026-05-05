@@ -38,7 +38,14 @@ Deno.serve(async (req) => {
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const EVO_URL = Deno.env.get("EVOLUTION_API_URL")!;
     const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY")!;
-    const EVO_INSTANCE = await resolveEvolutionInstance();
+    const EVO_INSTANCE_HINT = Deno.env.get("EVOLUTION_INSTANCE");
+    const resolved = await resolveEvolutionInstance({
+      url: EVO_URL,
+      apiKey: EVO_KEY,
+      hint: EVO_INSTANCE_HINT,
+    });
+    const EVO_INSTANCE = resolved.instance;
+    console.log(`[winback-reactivate] using instance="${EVO_INSTANCE}" source=${resolved.source}`);
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
       auth: { persistSession: false },
