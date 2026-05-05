@@ -770,12 +770,10 @@ export function AdminChurnCampaign() {
           </div>
         )}
 
-        {(
-          <></>
-        )}
-        {true && (
-          <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
-            <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">Filtrar resultado:</span>
+        <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
+          <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">
+            Filtrar resultado{items.length === 0 && " (disponível após buscar)"}:
+          </span>
             {/* Filtro de Perfil */}
             <Popover>
               <PopoverTrigger asChild>
