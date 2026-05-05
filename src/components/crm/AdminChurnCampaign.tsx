@@ -351,6 +351,7 @@ export function AdminChurnCampaign() {
         date_to: format(dateRange.to, "yyyy-MM-dd"),
         exclude_inadimplencia: excludeInad,
         rp: 200,
+        // sem `page` → backend pagina automaticamente até buscar todos os cancelados
       },
     });
     setLoading(false);
