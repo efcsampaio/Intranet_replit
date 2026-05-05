@@ -172,6 +172,8 @@ export function AdminChurnCampaign() {
   const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
   // Modal "clientes da campanha"
   const [campaignModal, setCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
+  // Lembra o último modal de campanha aberto para permitir "voltar" da timeline do cliente
+  const [lastCampaignModal, setLastCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
 
