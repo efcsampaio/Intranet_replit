@@ -36,6 +36,8 @@ interface ChurnItem {
   cancellation_date: string;
   tenure_days: number | null;
   cancellation_reason: string | null;
+  cancellation_description?: string | null;
+  cancellation_notes?: string | null;
   cancellation_category: string | null;
   profile_name?: string | null;
   profile_color?: string | null;
@@ -351,6 +353,7 @@ export function AdminChurnCampaign() {
         date_to: format(dateRange.to, "yyyy-MM-dd"),
         exclude_inadimplencia: excludeInad,
         rp: 200,
+        // sem `page` → backend pagina automaticamente até buscar todos os cancelados
       },
     });
     setLoading(false);
@@ -1106,11 +1109,19 @@ export function AdminChurnCampaign() {
                                     <p className="text-muted-foreground">Cancelamento</p>
                                     <p>{format(new Date(item.cancellation_date), "dd/MM/yyyy", { locale: ptBR })}</p>
                                   </div>
-                                  <div className="col-span-2 md:col-span-4">
-                                    <p className="text-muted-foreground">Motivo completo</p>
-                                    <p className="bg-slate-900/60 border border-white/10 rounded p-2 mt-1 text-slate-200 whitespace-pre-wrap">
-                                      {item.cancellation_reason ?? "Sem motivo registrado"}
-                                    </p>
+                                  <div className="col-span-2 md:col-span-4 grid gap-3 md:grid-cols-2">
+                                    <div>
+                                      <p className="text-muted-foreground">Motivo do cancelamento (IXC)</p>
+                                      <p className="bg-slate-900/60 border border-white/10 rounded p-2 mt-1 text-slate-200">
+                                        {item.cancellation_reason ?? "Sem motivo registrado"}
+                                      </p>
+                                    </div>
+                                    <div>
+                                      <p className="text-muted-foreground">Descrição / Observação do cancelamento</p>
+                                      <p className="bg-slate-900/60 border border-white/10 rounded p-2 mt-1 text-slate-200 whitespace-pre-wrap">
+                                        {item.cancellation_description ?? item.cancellation_notes ?? "—"}
+                                      </p>
+                                    </div>
                                   </div>
                                 </div>
                               </div>
