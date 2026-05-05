@@ -88,7 +88,7 @@ function extractAttachment(m: WhatsappMsg): { url: string; label: string } | nul
   return null;
 }
 
-export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId }: Props) {
+export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId, onBack }: Props) {
   const [logs, setLogs] = useState<OutreachLogRow[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [messages, setMessages] = useState<WhatsappMsg[]>([]);
