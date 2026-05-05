@@ -255,6 +255,16 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-slate-900 border-slate-700 text-slate-100">
         <DialogHeader>
+          {onBack && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => { onOpenChange(false); onBack(); }}
+              className="self-start h-7 px-2 text-xs text-slate-300 hover:text-k2-cyan -mb-1"
+            >
+              <ArrowLeft className="w-3 h-3 mr-1" /> Voltar para a campanha
+            </Button>
+          )}
           <DialogTitle className="flex items-center gap-2 flex-wrap">
             <span>{campaign.client_name}</span>
             <Badge className={cn("font-medium border text-[10px]", meta.cls)}>
