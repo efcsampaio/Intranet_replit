@@ -25,6 +25,7 @@ interface Props {
   selectedDay: string | null;
   onSelectDay: (day: string | null) => void;
   onChanged?: () => void;
+  onOpenClients?: (bucket: { label: string; ids: string[] }) => void;
 }
 
 interface Bucket {
