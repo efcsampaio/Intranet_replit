@@ -266,6 +266,73 @@ export function AdminChurnCampaign() {
 
   useEffect(() => { loadCampaigns(); }, []);
 
+  // Carrega opções salvas de perfil/motivo do banco (para preencher os filtros antes da busca)
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("ixc_churn_filter_options" as any)
+        .select("kind,key,label,color")
+        .order("label", { ascending: true });
+      if (!data) return;
+      const profs: { key: string; name: string; color: string | null }[] = [];
+      const reasons: { key: string; label: string }[] = [];
+      (data as any[]).forEach((r) => {
+        if (r.kind === "profile") profs.push({ key: r.key, name: r.label, color: r.color ?? null });
+        else if (r.kind === "reason") reasons.push({ key: r.key, label: r.label });
+      });
+      setSavedProfileOptions(profs);
+      setSavedReasonOptions(reasons);
+    })();
+  }, []);
+
+  // Persiste no banco as opções de perfil/motivo descobertas em uma busca
+  const persistFilterOptions = async (churn: ChurnItem[]) => {
+    const profMap = new Map<string, { name: string; color: string | null }>();
+    const reasonMap = new Map<string, string>();
+    churn.forEach((i) => {
+      const pKey = i.profile_name ?? "__none__";
+      if (!profMap.has(pKey)) {
+        profMap.set(pKey, {
+          name: pKey === "__none__" ? "(sem perfil)" : pKey,
+          color: i.profile_color ?? null,
+        });
+      }
+      const rKey = i.cancellation_reason ?? "__none__";
+      if (!reasonMap.has(rKey)) {
+        reasonMap.set(rKey, rKey === "__none__" ? "(sem motivo)" : rKey);
+      }
+    });
+    const rows = [
+      ...Array.from(profMap.entries()).map(([key, v]) => ({
+        kind: "profile", key, label: v.name, color: v.color, last_seen_at: new Date().toISOString(),
+      })),
+      ...Array.from(reasonMap.entries()).map(([key, label]) => ({
+        kind: "reason", key, label, color: null, last_seen_at: new Date().toISOString(),
+      })),
+    ];
+    if (rows.length === 0) return;
+    await supabase.from("ixc_churn_filter_options" as any).upsert(rows, { onConflict: "kind,key" });
+    // Atualiza estado local de opções salvas
+    setSavedProfileOptions((prev) => {
+      const merged = new Map(prev.map((p) => [p.key, p]));
+      profMap.forEach((v, k) => merged.set(k, { key: k, name: v.name, color: v.color }));
+      return Array.from(merged.values()).sort((a, b) => {
+        if (a.key === "__none__") return 1;
+        if (b.key === "__none__") return -1;
+        return a.name.localeCompare(b.name, "pt-BR");
+      });
+    });
+    setSavedReasonOptions((prev) => {
+      const merged = new Map(prev.map((r) => [r.key, r]));
+      reasonMap.forEach((label, k) => merged.set(k, { key: k, label }));
+      return Array.from(merged.values()).sort((a, b) => {
+        if (a.key === "__none__") return 1;
+        if (b.key === "__none__") return -1;
+        return a.label.localeCompare(b.label, "pt-BR");
+      });
+    });
+  };
+
   const fetchChurn = async () => {
     if (!dateRange?.from || !dateRange?.to) {
       toast({ title: "Selecione o período", description: "Escolha data inicial e final no calendário", variant: "destructive" });
