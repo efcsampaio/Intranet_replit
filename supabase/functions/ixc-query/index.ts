@@ -729,30 +729,41 @@ Deno.serve(async (req) => {
       const excludeInad = body.exclude_inadimplencia !== false; // default true
       const page = body.page ?? 1;
       const rp = Math.min(body.rp ?? 100, 300);
+      // Quando o cliente não passa page, paginamos automaticamente até o fim (até MAX_RECORDS).
+      const autoPaginate = body.page === undefined;
+      const MAX_RECORDS = 5000;
 
-      // Filtros via grid_param (AND lógico no IXC)
-      // status: I (Inativo) ou N (Negativado)
-      // status_internet: D (Desativado)
-      // data_cancelamento entre fromDate e toDate
-      // motivo_cancelamento.finalidade != 'I' (inadimplência)  ← se excludeInad
       const gridParams: any[] = [
         { TB: "cliente_contrato.status_internet", OP: "=", P: "D" },
         { TB: "cliente_contrato.data_cancelamento", OP: ">=", P: fromDate },
         { TB: "cliente_contrato.data_cancelamento", OP: "<=", P: toDate },
       ];
 
-      const r = await ixcRequest(API_TOKEN, "cliente_contrato", {
+      const fetchPage = async (p: number) => ixcRequest(API_TOKEN, "cliente_contrato", {
         qtype: "cliente_contrato.status",
         query: "I",
         oper: "=",
         grid_param: JSON.stringify(gridParams),
-        page: String(page),
+        page: String(p),
         rp: String(rp),
         sortname: "cliente_contrato.data_cancelamento",
         sortorder: "desc",
       });
 
-      const records = Array.isArray(r?.registros) ? r.registros : [];
+      const r = await fetchPage(page);
+      let records: any[] = Array.isArray(r?.registros) ? r.registros : [];
+      const total = Number(r?.total ?? records.length);
+      if (autoPaginate && total > records.length && records.length > 0) {
+        const totalPages = Math.min(Math.ceil(total / rp), Math.ceil(MAX_RECORDS / rp));
+        for (let p = 2; p <= totalPages && records.length < MAX_RECORDS; p++) {
+          const rp2 = await fetchPage(p);
+          const more = Array.isArray(rp2?.registros) ? rp2.registros : [];
+          if (more.length === 0) break;
+          records = records.concat(more);
+        }
+        if (records.length > MAX_RECORDS) records = records.slice(0, MAX_RECORDS);
+        console.log(`[list_churn] paginated: total=${total}, fetched=${records.length} (max=${MAX_RECORDS})`);
+      }
 
       // DEBUG: amostra de campos do contrato pra entender de onde extrair plano
       if (records[0]) {
