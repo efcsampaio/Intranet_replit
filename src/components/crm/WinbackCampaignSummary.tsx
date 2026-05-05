@@ -213,7 +213,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             >
               <button
                 type="button"
-                onClick={() => onSelectDay(isActive ? null : b.groupKey)}
+                onClick={() => onOpenClients ? onOpenClients({ label: b.label, ids: b.ids }) : onSelectDay(isActive ? null : b.groupKey)}
                 className="w-full text-left"
               >
                 <div className="flex items-start justify-between gap-2 mb-2">
