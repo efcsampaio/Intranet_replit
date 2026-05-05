@@ -341,8 +341,7 @@ export function AdminChurnCampaign() {
     setLoading(true);
     setItems([]);
     setSelected(new Set());
-    setProfileFilter(new Set());
-    setReasonFilter(new Set());
+    // Mantém profileFilter / reasonFilter — usuário pode pré-selecionar antes da busca
     const { data, error } = await supabase.functions.invoke("ixc-query", {
       body: {
         action: "list_churn",
