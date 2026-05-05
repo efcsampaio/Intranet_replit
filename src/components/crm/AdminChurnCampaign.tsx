@@ -770,7 +770,10 @@ export function AdminChurnCampaign() {
           </div>
         )}
 
-        {items.length > 0 && (profileOptions.length > 0 || reasonOptions.length > 0) && (
+        {(
+          <></>
+        )}
+        {true && (
           <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
             <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">Filtrar resultado:</span>
             {/* Filtro de Perfil */}
