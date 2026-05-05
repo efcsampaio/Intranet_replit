@@ -298,22 +298,36 @@ export function AdminChurnCampaign() {
     });
   };
 
-  const launchCampaign = async () => {
+  const openLaunchDialog = () => {
     if (selected.size === 0) {
       toast({ title: "Selecione ao menos 1 cliente", variant: "destructive" });
       return;
     }
+    setLaunchName(`Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`);
+    setLaunchBatchSize(5);
+    setLaunchIntervalMin(2);
+    setLaunchDialogOpen(true);
+  };
+
+  const launchCampaign = async () => {
     const defaultName = `Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`;
-    const inputName = window.prompt("Dê um nome para esta campanha de winback:", defaultName);
-    if (inputName === null) return; // cancelado
-    const campaignLabel = (inputName.trim() || defaultName).slice(0, 80);
+    const campaignLabel = (launchName.trim() || defaultName).slice(0, 80);
+    const batchSize = Math.max(1, Math.min(Number(launchBatchSize) || 1, 100));
+    const intervalMinutes = Math.max(1, Math.min(Number(launchIntervalMin) || 1, 60));
 
     const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
       .map((i) => ({ ...i, old_value: normalizeIxcMonthlyValue(i.old_value) }));
+    setLaunchDialogOpen(false);
     setSending(true);
     const { data, error } = await supabase.functions.invoke("churn-campaign-launch", {
-      body: { items: payloadItems, message_template: template, campaign_label: campaignLabel },
+      body: {
+        items: payloadItems,
+        message_template: template,
+        campaign_label: campaignLabel,
+        batch_size: batchSize,
+        interval_minutes: intervalMinutes,
+      },
     });
     setSending(false);
     if (error || !(data as any)?.ok) {
@@ -325,7 +339,6 @@ export function AdminChurnCampaign() {
       return;
     }
     const r = data as any;
-    // Garante o label/ciclo nas linhas criadas mesmo se a edge function ainda não o aceitar
     if (Array.isArray(r.campaign_ids) && r.campaign_ids.length > 0) {
       await supabase
         .from("churn_campaigns")
@@ -333,7 +346,6 @@ export function AdminChurnCampaign() {
         .in("id", r.campaign_ids)
         .is("campaign_label", null);
     } else {
-      // Fallback: marca pelos telefones recém-disparados na última 1 minuto
       const phones = payloadItems.map((p) => p.phone);
       await supabase
         .from("churn_campaigns")
@@ -342,10 +354,11 @@ export function AdminChurnCampaign() {
         .is("campaign_label", null);
     }
     const scheduled = (r.scheduled ?? r.success) as number;
-    const minutos = Math.max(0, Math.round(((scheduled - 1) * (r.interval_seconds ?? 120)) / 60));
+    const totalBatches = Math.ceil(scheduled / batchSize);
+    const minutos = Math.max(0, (totalBatches - 1) * intervalMinutes);
     toast({
       title: `Campanha "${campaignLabel}" agendada 🚀`,
-      description: `${scheduled} cliente(s) na fila · 1 envio a cada ${Math.round((r.interval_seconds ?? 120) / 60)} min · término previsto em ~${minutos} min`,
+      description: `${scheduled} cliente(s) · ${batchSize} por lote a cada ${intervalMinutes} min · término previsto em ~${minutos} min`,
     });
     setSelected(new Set());
     loadCampaigns();
