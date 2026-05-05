@@ -36,6 +36,8 @@ interface ChurnItem {
   cancellation_date: string;
   tenure_days: number | null;
   cancellation_reason: string | null;
+  cancellation_description?: string | null;
+  cancellation_notes?: string | null;
   cancellation_category: string | null;
   profile_name?: string | null;
   profile_color?: string | null;
