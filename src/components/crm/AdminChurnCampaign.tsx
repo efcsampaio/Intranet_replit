@@ -1292,6 +1292,31 @@ export function AdminChurnCampaign() {
               {campaignModal ? `${campaignModal.ids.length} cliente(s) em funil` : ""}
             </DialogDescription>
           </DialogHeader>
+
+          {/* Resumo atualizado da campanha */}
+          {campaignModal && (() => {
+            const list = campaigns.filter((c) => campaignModal.ids.includes(c.id));
+            const count = (pred: (c: CampaignRow) => boolean) => list.filter(pred).length;
+            const cards = [
+              { label: "Total", value: list.length, cls: "text-slate-200" },
+              { label: "Acionados", value: count(c => c.status_winback !== "nao_acionado"), cls: "text-k2-blue-accent" },
+              { label: "Responderam", value: count(c => ["respondeu","interesse","em_negociacao","recuperado"].includes(c.status_winback)), cls: "text-k2-cyan" },
+              { label: "Interesse", value: count(c => c.status_winback === "interesse" || c.status_winback === "em_negociacao"), cls: "text-amber-300" },
+              { label: "Sem interesse", value: count(c => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta"), cls: "text-rose-300" },
+              { label: "Recuperados", value: count(c => c.status_winback === "recuperado"), cls: "text-emerald-300" },
+            ];
+            return (
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 rounded-lg border border-white/10 bg-slate-950/60 p-3">
+                {cards.map((k) => (
+                  <div key={k.label} className="text-center">
+                    <div className={cn("text-lg font-semibold tabular-nums", k.cls)}>{k.value}</div>
+                    <div className="text-[10px] uppercase tracking-wide text-slate-400">{k.label}</div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+
           <div className="space-y-2">
             {campaignModal && campaigns
               .filter((c) => campaignModal.ids.includes(c.id))
@@ -1302,6 +1327,7 @@ export function AdminChurnCampaign() {
                     key={c.id}
                     type="button"
                     onClick={() => {
+                      setLastCampaignModal(campaignModal);
                       setCampaignModal(null);
                       setSelectedCampaign(c);
                       setModalOpen(true);
