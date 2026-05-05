@@ -859,6 +859,36 @@ export type Database = {
           },
         ]
       }
+      ixc_churn_filter_options: {
+        Row: {
+          color: string | null
+          created_at: string
+          id: string
+          key: string
+          kind: string
+          label: string
+          last_seen_at: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          id?: string
+          key: string
+          kind: string
+          label: string
+          last_seen_at?: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          id?: string
+          key?: string
+          kind?: string
+          label?: string
+          last_seen_at?: string
+        }
+        Relationships: []
+      }
       ixc_query_log: {
         Row: {
           action: string
