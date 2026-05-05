@@ -1777,6 +1777,11 @@ export function AdminChurnCampaign() {
         open={modalOpen}
         onOpenChange={setModalOpen}
         onUpdated={loadCampaigns}
+        onBack={lastCampaignModal ? () => {
+          const back = lastCampaignModal;
+          setLastCampaignModal(null);
+          setCampaignModal(back);
+        } : undefined}
       />
     </div>
   );
