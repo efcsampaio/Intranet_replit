@@ -59,6 +59,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   onUpdated: () => void;
   ixcClientId?: string | null;
+  onBack?: () => void;
 }
 
 interface WhatsappMsg {
