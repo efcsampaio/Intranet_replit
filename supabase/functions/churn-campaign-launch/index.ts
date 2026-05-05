@@ -28,7 +28,9 @@ interface Body {
   items: ChurnItem[];
   message_template?: string; // override opcional
   campaign_label?: string;
-  interval_seconds?: number; // intervalo entre cada cliente; default 120s
+  interval_seconds?: number; // legado: intervalo entre cada cliente; default 120s
+  batch_size?: number; // novo: quantas mensagens por lote (default 1)
+  interval_minutes?: number; // novo: minutos entre cada lote
 }
 
 const DEFAULT_TEMPLATE =
@@ -125,7 +127,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    const intervalSec = Math.max(30, Math.min(Number(body.interval_seconds ?? 120), 600));
+    const batchSize = Math.max(1, Math.min(Number(body.batch_size ?? 1), 100));
+    const intervalMinutes = body.interval_minutes !== undefined
+      ? Math.max(1, Math.min(Number(body.interval_minutes), 60))
+      : null;
+    // Se interval_minutes vier definido, usa-o como intervalo entre LOTES.
+    // Caso contrário, mantém compatibilidade com interval_seconds (intervalo por cliente).
+    const intervalSec = intervalMinutes !== null
+      ? intervalMinutes * 60
+      : Math.max(30, Math.min(Number(body.interval_seconds ?? 120), 600));
     const campaignLabel = (body.campaign_label ?? "").slice(0, 80) || null;
 
     // Para evitar empilhar com a fila já existente, calcula o "próximo slot" disponível.
@@ -147,6 +157,7 @@ Deno.serve(async (req) => {
 
     const results: any[] = [];
     const campaignIds: string[] = [];
+    let inBatchCount = 0;
 
     for (const item of body.items) {
       const phone = sanitizePhone(item.phone);
@@ -197,7 +208,12 @@ Deno.serve(async (req) => {
         campaign_id: upserted?.id ?? null,
       });
 
-      cursorTs += intervalSec * 1000;
+      inBatchCount++;
+      // Quando completa o lote, avança o cursor pelo intervalo configurado
+      if (inBatchCount >= batchSize) {
+        cursorTs += intervalSec * 1000;
+        inBatchCount = 0;
+      }
     }
 
     // Dispara o drain imediatamente para enviar o 1º item agendado para "agora"
@@ -205,7 +221,7 @@ Deno.serve(async (req) => {
       await fetch(`${SUPABASE_URL}/functions/v1/churn-campaign-drain`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}`, apikey: SERVICE_ROLE },
-        body: JSON.stringify({ limit: 1, message_template: body.message_template }),
+        body: JSON.stringify({ limit: batchSize, message_template: body.message_template }),
       });
     } catch (e) {
       console.warn("drain kickoff failed:", e);

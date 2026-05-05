@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -172,6 +173,12 @@ export function AdminChurnCampaign() {
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
 
+  // Dialog de configuração da campanha (nome + cadência)
+  const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
+  const [launchName, setLaunchName] = useState("");
+  const [launchBatchSize, setLaunchBatchSize] = useState<number>(5);
+  const [launchIntervalMin, setLaunchIntervalMin] = useState<number>(2);
+
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -291,22 +298,36 @@ export function AdminChurnCampaign() {
     });
   };
 
-  const launchCampaign = async () => {
+  const openLaunchDialog = () => {
     if (selected.size === 0) {
       toast({ title: "Selecione ao menos 1 cliente", variant: "destructive" });
       return;
     }
+    setLaunchName(`Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`);
+    setLaunchBatchSize(5);
+    setLaunchIntervalMin(2);
+    setLaunchDialogOpen(true);
+  };
+
+  const launchCampaign = async () => {
     const defaultName = `Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`;
-    const inputName = window.prompt("Dê um nome para esta campanha de winback:", defaultName);
-    if (inputName === null) return; // cancelado
-    const campaignLabel = (inputName.trim() || defaultName).slice(0, 80);
+    const campaignLabel = (launchName.trim() || defaultName).slice(0, 80);
+    const batchSize = Math.max(1, Math.min(Number(launchBatchSize) || 1, 100));
+    const intervalMinutes = Math.max(1, Math.min(Number(launchIntervalMin) || 1, 60));
 
     const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
       .map((i) => ({ ...i, old_value: normalizeIxcMonthlyValue(i.old_value) }));
+    setLaunchDialogOpen(false);
     setSending(true);
     const { data, error } = await supabase.functions.invoke("churn-campaign-launch", {
-      body: { items: payloadItems, message_template: template, campaign_label: campaignLabel },
+      body: {
+        items: payloadItems,
+        message_template: template,
+        campaign_label: campaignLabel,
+        batch_size: batchSize,
+        interval_minutes: intervalMinutes,
+      },
     });
     setSending(false);
     if (error || !(data as any)?.ok) {
@@ -318,7 +339,6 @@ export function AdminChurnCampaign() {
       return;
     }
     const r = data as any;
-    // Garante o label/ciclo nas linhas criadas mesmo se a edge function ainda não o aceitar
     if (Array.isArray(r.campaign_ids) && r.campaign_ids.length > 0) {
       await supabase
         .from("churn_campaigns")
@@ -326,7 +346,6 @@ export function AdminChurnCampaign() {
         .in("id", r.campaign_ids)
         .is("campaign_label", null);
     } else {
-      // Fallback: marca pelos telefones recém-disparados na última 1 minuto
       const phones = payloadItems.map((p) => p.phone);
       await supabase
         .from("churn_campaigns")
@@ -335,10 +354,11 @@ export function AdminChurnCampaign() {
         .is("campaign_label", null);
     }
     const scheduled = (r.scheduled ?? r.success) as number;
-    const minutos = Math.max(0, Math.round(((scheduled - 1) * (r.interval_seconds ?? 120)) / 60));
+    const totalBatches = Math.ceil(scheduled / batchSize);
+    const minutos = Math.max(0, (totalBatches - 1) * intervalMinutes);
     toast({
       title: `Campanha "${campaignLabel}" agendada 🚀`,
-      description: `${scheduled} cliente(s) na fila · 1 envio a cada ${Math.round((r.interval_seconds ?? 120) / 60)} min · término previsto em ~${minutos} min`,
+      description: `${scheduled} cliente(s) · ${batchSize} por lote a cada ${intervalMinutes} min · término previsto em ~${minutos} min`,
     });
     setSelected(new Set());
     loadCampaigns();
@@ -1186,7 +1206,7 @@ export function AdminChurnCampaign() {
 
           <Button
             size="lg"
-            onClick={launchCampaign}
+            onClick={openLaunchDialog}
             disabled={sending || selected.size === 0}
             className="w-full"
           >
@@ -1195,6 +1215,77 @@ export function AdminChurnCampaign() {
           </Button>
         </Card>
       )}
+
+      {/* Dialog de configuração da campanha */}
+      <Dialog open={launchDialogOpen} onOpenChange={setLaunchDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Configurar campanha de winback</DialogTitle>
+            <DialogDescription>
+              Defina o nome e a cadência de envio para evitar bloqueio do número.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="camp-name">Nome da campanha</Label>
+              <Input
+                id="camp-name"
+                value={launchName}
+                onChange={(e) => setLaunchName(e.target.value)}
+                maxLength={80}
+                placeholder="Ex.: Winback maio/26"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="camp-batch">Mensagens por lote</Label>
+                <Input
+                  id="camp-batch"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={launchBatchSize}
+                  onChange={(e) => setLaunchBatchSize(Number(e.target.value))}
+                />
+                <p className="text-[11px] text-slate-400">Quantos clientes em cada disparo</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="camp-interval">Intervalo (min)</Label>
+                <Input
+                  id="camp-interval"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={launchIntervalMin}
+                  onChange={(e) => setLaunchIntervalMin(Number(e.target.value))}
+                />
+                <p className="text-[11px] text-slate-400">Tempo entre cada lote</p>
+              </div>
+            </div>
+            <div className="rounded-md border border-white/10 bg-slate-800/40 p-2.5 text-xs text-slate-300">
+              {(() => {
+                const total = selected.size;
+                const batches = Math.ceil(total / Math.max(1, launchBatchSize || 1));
+                const totalMin = Math.max(0, (batches - 1) * Math.max(1, launchIntervalMin || 1));
+                return (
+                  <>
+                    Resumo: <strong>{total}</strong> cliente(s) em <strong>{batches}</strong> lote(s) ·
+                    término previsto em ~<strong>{totalMin}</strong> min.
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLaunchDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={launchCampaign} disabled={sending}>
+              {sending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
+              Disparar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
       {/* Visão por campanha (lote diário) */}
       {campaigns.length > 0 && (

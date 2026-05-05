@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
     const body = await req.json().catch(() => ({}));
-    const limit: number = Math.min(Number((body as any)?.limit ?? 3), 10);
+    const limit: number = Math.min(Number((body as any)?.limit ?? 3), 100);
     const template: string = (body as any)?.message_template ?? DEFAULT_TEMPLATE;
 
     // Itens elegíveis: nunca enviados, vencidos
