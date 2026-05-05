@@ -173,6 +173,12 @@ export function AdminChurnCampaign() {
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
 
+  // Dialog de configuração da campanha (nome + cadência)
+  const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
+  const [launchName, setLaunchName] = useState("");
+  const [launchBatchSize, setLaunchBatchSize] = useState<number>(5);
+  const [launchIntervalMin, setLaunchIntervalMin] = useState<number>(2);
+
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
   const [expandedId, setExpandedId] = useState<string | null>(null);
