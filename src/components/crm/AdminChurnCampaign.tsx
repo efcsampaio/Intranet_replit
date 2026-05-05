@@ -186,9 +186,12 @@ export function AdminChurnCampaign() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [ticketsCache, setTicketsCache] = useState<Record<string, { loading: boolean; tickets: any[]; error?: string }>>({});
 
-  // Filtros pós-busca (perfil e motivo)
+  // Filtros pós-busca (perfil e motivo) — pré-selecionáveis junto com o período
   const [profileFilter, setProfileFilter] = useState<Set<string>>(new Set());
   const [reasonFilter, setReasonFilter] = useState<Set<string>>(new Set());
+  // Opções salvas no banco (de buscas anteriores), para já listar antes mesmo de pesquisar
+  const [savedProfileOptions, setSavedProfileOptions] = useState<{ key: string; name: string; color: string | null }[]>([]);
+  const [savedReasonOptions, setSavedReasonOptions] = useState<{ key: string; label: string }[]>([]);
 
   const isInadimplenciaItem = (item: ChurnItem) => {
     if (item.cancellation_category === "I") return true;
