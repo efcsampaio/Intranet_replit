@@ -1294,7 +1294,8 @@ Deno.serve(async (req) => {
         JSON.stringify({
           ok: true,
           churn,
-          total: r?.total,
+          total,
+          fetched: records.length,
           filters: { date_from: fromDate, date_to: toDate, exclude_inadimplencia: excludeInad },
         }),
         {
