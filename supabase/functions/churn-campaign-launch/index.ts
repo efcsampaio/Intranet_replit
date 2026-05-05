@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
       await fetch(`${SUPABASE_URL}/functions/v1/churn-campaign-drain`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}`, apikey: SERVICE_ROLE },
-        body: JSON.stringify({ limit: 1, message_template: body.message_template }),
+        body: JSON.stringify({ limit: batchSize, message_template: body.message_template }),
       });
     } catch (e) {
       console.warn("drain kickoff failed:", e);
