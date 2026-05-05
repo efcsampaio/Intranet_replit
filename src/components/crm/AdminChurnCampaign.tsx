@@ -170,6 +170,8 @@ export function AdminChurnCampaign() {
   const [batchSending, setBatchSending] = useState(false);
   // Filtro por lote (campanha = dia)
   const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
+  // Modal "clientes da campanha"
+  const [campaignModal, setCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
 
