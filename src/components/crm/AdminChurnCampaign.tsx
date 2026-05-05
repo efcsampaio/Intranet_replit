@@ -450,6 +450,10 @@ export function AdminChurnCampaign() {
 
   const profileOptions = useMemo(() => {
     const map = new Map<string, { name: string; color: string | null; count: number }>();
+    // Mescla opções salvas (count 0) para aparecerem mesmo antes de buscar
+    savedProfileOptions.forEach((p) => {
+      map.set(p.key, { name: p.name, color: p.color, count: 0 });
+    });
     baseItems.forEach((i) => {
       const key = i.profile_name ?? "__none__";
       const existing = map.get(key);
@@ -471,22 +475,27 @@ export function AdminChurnCampaign() {
         if (b.key === "__none__") return -1;
         return a.name.localeCompare(b.name, "pt-BR");
       });
-  }, [baseItems]);
+  }, [baseItems, savedProfileOptions]);
 
   const reasonOptions = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, { label: string; count: number }>();
+    savedReasonOptions.forEach((r) => {
+      map.set(r.key, { label: r.label, count: 0 });
+    });
     baseItems.forEach((i) => {
       const key = i.cancellation_reason ?? "__none__";
-      map.set(key, (map.get(key) ?? 0) + 1);
+      const existing = map.get(key);
+      if (existing) existing.count += 1;
+      else map.set(key, { label: key === "__none__" ? "(sem motivo)" : key, count: 1 });
     });
     return Array.from(map.entries())
-      .map(([key, count]) => ({ key, label: key === "__none__" ? "(sem motivo)" : key, count }))
+      .map(([key, v]) => ({ key, label: v.label, count: v.count }))
       .sort((a, b) => {
         if (a.key === "__none__") return 1;
         if (b.key === "__none__") return -1;
         return b.count - a.count || a.label.localeCompare(b.label, "pt-BR");
       });
-  }, [baseItems]);
+  }, [baseItems, savedReasonOptions]);
 
   const filteredItems = useMemo(() => {
     return baseItems.filter((i) => {
