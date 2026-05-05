@@ -1165,7 +1165,7 @@ Deno.serve(async (req) => {
               const mregs = Array.isArray(mr?.registros) ? mr.registros : [];
               if (mregs[0]) {
                 motivosMap.set(String(mregs[0].id), {
-                  descricao: mregs[0].descricao ?? mregs[0].nome ?? "",
+                  descricao: mregs[0].motivo ?? mregs[0].descricao ?? mregs[0].nome ?? "",
                   finalidade: mregs[0].finalidade ?? "",
                 });
               }
