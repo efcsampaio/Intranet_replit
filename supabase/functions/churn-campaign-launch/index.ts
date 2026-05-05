@@ -157,6 +157,7 @@ Deno.serve(async (req) => {
 
     const results: any[] = [];
     const campaignIds: string[] = [];
+    let inBatchCount = 0;
 
     for (const item of body.items) {
       const phone = sanitizePhone(item.phone);
@@ -207,7 +208,12 @@ Deno.serve(async (req) => {
         campaign_id: upserted?.id ?? null,
       });
 
-      cursorTs += intervalSec * 1000;
+      inBatchCount++;
+      // Quando completa o lote, avança o cursor pelo intervalo configurado
+      if (inBatchCount >= batchSize) {
+        cursorTs += intervalSec * 1000;
+        inBatchCount = 0;
+      }
     }
 
     // Dispara o drain imediatamente para enviar o 1º item agendado para "agora"
