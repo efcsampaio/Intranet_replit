@@ -1206,7 +1206,7 @@ export function AdminChurnCampaign() {
 
           <Button
             size="lg"
-            onClick={launchCampaign}
+            onClick={openLaunchDialog}
             disabled={sending || selected.size === 0}
             className="w-full"
           >
