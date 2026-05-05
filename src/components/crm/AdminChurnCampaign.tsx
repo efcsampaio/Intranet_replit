@@ -170,6 +170,8 @@ export function AdminChurnCampaign() {
   const [batchSending, setBatchSending] = useState(false);
   // Filtro por lote (campanha = dia)
   const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
+  // Modal "clientes da campanha"
+  const [campaignModal, setCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
 
@@ -1196,8 +1198,55 @@ export function AdminChurnCampaign() {
           selectedDay={selectedCampaignDay}
           onSelectDay={setSelectedCampaignDay}
           onChanged={loadCampaigns}
+          onOpenClients={(b) => setCampaignModal(b)}
         />
       )}
+
+      {/* Modal: clientes em funil de uma campanha */}
+      <Dialog open={!!campaignModal} onOpenChange={(o) => !o && setCampaignModal(null)}>
+        <DialogContent className="sm:max-w-3xl bg-slate-900 border-white/10 text-slate-100 max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100">{campaignModal?.label}</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              {campaignModal ? `${campaignModal.ids.length} cliente(s) em funil` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {campaignModal && campaigns
+              .filter((c) => campaignModal.ids.includes(c.id))
+              .map((c) => {
+                const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setCampaignModal(null);
+                      setSelectedCampaign(c);
+                      setModalOpen(true);
+                    }}
+                    className="w-full text-left rounded-lg bg-slate-900/60 border border-white/5 hover:border-k2-cyan/40 hover:bg-slate-900/80 p-3 transition-all"
+                  >
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <span className="font-medium text-slate-100">{c.client_name}</span>
+                      <span className="font-mono text-xs text-slate-400">{c.phone}</span>
+                      <Badge className={cn("font-medium border text-[10px]", wb.cls)}>{wb.label}</Badge>
+                      {c.current_provider && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-k2-cyan/50 bg-k2-cyan/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-k2-cyan">
+                          📡 {c.current_provider}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
+                      {c.total_tentativas > 0 && ` · ${c.total_tentativas} tentativa(s)`}
+                    </p>
+                  </button>
+                );
+              })}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Lista de clientes em funil de winback */}
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6">
