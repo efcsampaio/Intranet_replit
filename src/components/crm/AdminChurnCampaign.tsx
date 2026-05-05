@@ -186,9 +186,12 @@ export function AdminChurnCampaign() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [ticketsCache, setTicketsCache] = useState<Record<string, { loading: boolean; tickets: any[]; error?: string }>>({});
 
-  // Filtros pós-busca (perfil e motivo)
+  // Filtros pós-busca (perfil e motivo) — pré-selecionáveis junto com o período
   const [profileFilter, setProfileFilter] = useState<Set<string>>(new Set());
   const [reasonFilter, setReasonFilter] = useState<Set<string>>(new Set());
+  // Opções salvas no banco (de buscas anteriores), para já listar antes mesmo de pesquisar
+  const [savedProfileOptions, setSavedProfileOptions] = useState<{ key: string; name: string; color: string | null }[]>([]);
+  const [savedReasonOptions, setSavedReasonOptions] = useState<{ key: string; label: string }[]>([]);
 
   const isInadimplenciaItem = (item: ChurnItem) => {
     if (item.cancellation_category === "I") return true;
@@ -263,6 +266,73 @@ export function AdminChurnCampaign() {
 
   useEffect(() => { loadCampaigns(); }, []);
 
+  // Carrega opções salvas de perfil/motivo do banco (para preencher os filtros antes da busca)
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("ixc_churn_filter_options" as any)
+        .select("kind,key,label,color")
+        .order("label", { ascending: true });
+      if (!data) return;
+      const profs: { key: string; name: string; color: string | null }[] = [];
+      const reasons: { key: string; label: string }[] = [];
+      (data as any[]).forEach((r) => {
+        if (r.kind === "profile") profs.push({ key: r.key, name: r.label, color: r.color ?? null });
+        else if (r.kind === "reason") reasons.push({ key: r.key, label: r.label });
+      });
+      setSavedProfileOptions(profs);
+      setSavedReasonOptions(reasons);
+    })();
+  }, []);
+
+  // Persiste no banco as opções de perfil/motivo descobertas em uma busca
+  const persistFilterOptions = async (churn: ChurnItem[]) => {
+    const profMap = new Map<string, { name: string; color: string | null }>();
+    const reasonMap = new Map<string, string>();
+    churn.forEach((i) => {
+      const pKey = i.profile_name ?? "__none__";
+      if (!profMap.has(pKey)) {
+        profMap.set(pKey, {
+          name: pKey === "__none__" ? "(sem perfil)" : pKey,
+          color: i.profile_color ?? null,
+        });
+      }
+      const rKey = i.cancellation_reason ?? "__none__";
+      if (!reasonMap.has(rKey)) {
+        reasonMap.set(rKey, rKey === "__none__" ? "(sem motivo)" : rKey);
+      }
+    });
+    const rows = [
+      ...Array.from(profMap.entries()).map(([key, v]) => ({
+        kind: "profile", key, label: v.name, color: v.color, last_seen_at: new Date().toISOString(),
+      })),
+      ...Array.from(reasonMap.entries()).map(([key, label]) => ({
+        kind: "reason", key, label, color: null, last_seen_at: new Date().toISOString(),
+      })),
+    ];
+    if (rows.length === 0) return;
+    await supabase.from("ixc_churn_filter_options" as any).upsert(rows, { onConflict: "kind,key" });
+    // Atualiza estado local de opções salvas
+    setSavedProfileOptions((prev) => {
+      const merged = new Map(prev.map((p) => [p.key, p]));
+      profMap.forEach((v, k) => merged.set(k, { key: k, name: v.name, color: v.color }));
+      return Array.from(merged.values()).sort((a, b) => {
+        if (a.key === "__none__") return 1;
+        if (b.key === "__none__") return -1;
+        return a.name.localeCompare(b.name, "pt-BR");
+      });
+    });
+    setSavedReasonOptions((prev) => {
+      const merged = new Map(prev.map((r) => [r.key, r]));
+      reasonMap.forEach((label, k) => merged.set(k, { key: k, label }));
+      return Array.from(merged.values()).sort((a, b) => {
+        if (a.key === "__none__") return 1;
+        if (b.key === "__none__") return -1;
+        return a.label.localeCompare(b.label, "pt-BR");
+      });
+    });
+  };
+
   const fetchChurn = async () => {
     if (!dateRange?.from || !dateRange?.to) {
       toast({ title: "Selecione o período", description: "Escolha data inicial e final no calendário", variant: "destructive" });
@@ -271,8 +341,7 @@ export function AdminChurnCampaign() {
     setLoading(true);
     setItems([]);
     setSelected(new Set());
-    setProfileFilter(new Set());
-    setReasonFilter(new Set());
+    // Mantém profileFilter / reasonFilter — usuário pode pré-selecionar antes da busca
     const { data, error } = await supabase.functions.invoke("ixc-query", {
       body: {
         action: "list_churn",
@@ -293,6 +362,7 @@ export function AdminChurnCampaign() {
     }
     const churn = ((data as any).churn ?? []) as ChurnItem[];
     setItems(churn);
+    persistFilterOptions(churn);
     const withPhone = churn.filter((c) => c.phone && c.phone.replace(/\D/g, "").length >= 8).length;
     toast({
       title: `${churn.length} cancelados encontrados`,
@@ -380,6 +450,10 @@ export function AdminChurnCampaign() {
 
   const profileOptions = useMemo(() => {
     const map = new Map<string, { name: string; color: string | null; count: number }>();
+    // Mescla opções salvas (count 0) para aparecerem mesmo antes de buscar
+    savedProfileOptions.forEach((p) => {
+      map.set(p.key, { name: p.name, color: p.color, count: 0 });
+    });
     baseItems.forEach((i) => {
       const key = i.profile_name ?? "__none__";
       const existing = map.get(key);
@@ -401,22 +475,27 @@ export function AdminChurnCampaign() {
         if (b.key === "__none__") return -1;
         return a.name.localeCompare(b.name, "pt-BR");
       });
-  }, [baseItems]);
+  }, [baseItems, savedProfileOptions]);
 
   const reasonOptions = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, { label: string; count: number }>();
+    savedReasonOptions.forEach((r) => {
+      map.set(r.key, { label: r.label, count: 0 });
+    });
     baseItems.forEach((i) => {
       const key = i.cancellation_reason ?? "__none__";
-      map.set(key, (map.get(key) ?? 0) + 1);
+      const existing = map.get(key);
+      if (existing) existing.count += 1;
+      else map.set(key, { label: key === "__none__" ? "(sem motivo)" : key, count: 1 });
     });
     return Array.from(map.entries())
-      .map(([key, count]) => ({ key, label: key === "__none__" ? "(sem motivo)" : key, count }))
+      .map(([key, v]) => ({ key, label: v.label, count: v.count }))
       .sort((a, b) => {
         if (a.key === "__none__") return 1;
         if (b.key === "__none__") return -1;
         return b.count - a.count || a.label.localeCompare(b.label, "pt-BR");
       });
-  }, [baseItems]);
+  }, [baseItems, savedReasonOptions]);
 
   const filteredItems = useMemo(() => {
     return baseItems.filter((i) => {
@@ -774,7 +853,7 @@ export function AdminChurnCampaign() {
 
         <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
           <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">
-            Filtrar resultado{items.length === 0 && " (disponível após buscar)"}:
+            Pré-filtros (perfil/motivo){items.length === 0 && profileOptions.length > 0 && " · de buscas anteriores"}:
           </span>
             {/* Filtro de Perfil */}
             <Popover>
