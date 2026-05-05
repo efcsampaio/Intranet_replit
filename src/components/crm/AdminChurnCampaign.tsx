@@ -770,9 +770,10 @@ export function AdminChurnCampaign() {
           </div>
         )}
 
-        {items.length > 0 && (profileOptions.length > 0 || reasonOptions.length > 0) && (
-          <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
-            <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">Filtrar resultado:</span>
+        <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
+          <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">
+            Filtrar resultado{items.length === 0 && " (disponível após buscar)"}:
+          </span>
             {/* Filtro de Perfil */}
             <Popover>
               <PopoverTrigger asChild>
@@ -859,8 +860,8 @@ export function AdminChurnCampaign() {
             {(profileFilter.size > 0 || reasonFilter.size > 0) && (
               <span className="text-xs text-k2-cyan ml-1">filtros ativos</span>
             )}
-          </div>
-        )}
+        </div>
+
       </Card>
 
       {/* Lista de cancelados */}
