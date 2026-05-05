@@ -28,7 +28,9 @@ interface Body {
   items: ChurnItem[];
   message_template?: string; // override opcional
   campaign_label?: string;
-  interval_seconds?: number; // intervalo entre cada cliente; default 120s
+  interval_seconds?: number; // legado: intervalo entre cada cliente; default 120s
+  batch_size?: number; // novo: quantas mensagens por lote (default 1)
+  interval_minutes?: number; // novo: minutos entre cada lote
 }
 
 const DEFAULT_TEMPLATE =
