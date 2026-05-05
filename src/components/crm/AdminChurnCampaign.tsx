@@ -362,6 +362,7 @@ export function AdminChurnCampaign() {
     }
     const churn = ((data as any).churn ?? []) as ChurnItem[];
     setItems(churn);
+    persistFilterOptions(churn);
     const withPhone = churn.filter((c) => c.phone && c.phone.replace(/\D/g, "").length >= 8).length;
     toast({
       title: `${churn.length} cancelados encontrados`,
