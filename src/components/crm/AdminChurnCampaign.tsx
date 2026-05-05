@@ -769,6 +769,98 @@ export function AdminChurnCampaign() {
             </span>
           </div>
         )}
+
+        {items.length > 0 && (profileOptions.length > 0 || reasonOptions.length > 0) && (
+          <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
+            <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">Filtrar resultado:</span>
+            {/* Filtro de Perfil */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn(
+                    "border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/30 hover:text-k2-cyan",
+                    profileFilter.size > 0 && "border-k2-cyan/50 text-k2-cyan",
+                  )}
+                >
+                  <Filter className="w-3 h-3 mr-1.5" />
+                  Perfil {profileFilter.size > 0 && `(${profileFilter.size})`}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 p-2 bg-slate-900 border-white/10 text-slate-100 max-h-96 overflow-y-auto z-50" align="start">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-xs text-slate-400">Filtrar por perfil ({profileOptions.length})</span>
+                  {profileFilter.size > 0 && (
+                    <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs text-slate-400 hover:text-k2-cyan" onClick={() => setProfileFilter(new Set())}>
+                      <X className="w-3 h-3 mr-1" /> Limpar
+                    </Button>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  {profileOptions.map((opt) => {
+                    const checked = profileFilter.has(opt.key);
+                    return (
+                      <label key={opt.key} className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 cursor-pointer text-sm">
+                        <Checkbox checked={checked} onCheckedChange={() => toggleFilterValue(profileFilter, opt.key, setProfileFilter)} />
+                        {opt.color ? (
+                          <span className="inline-block w-3 h-3 rounded-full border border-white/20 flex-shrink-0" style={{ backgroundColor: opt.color }} />
+                        ) : (
+                          <span className="inline-block w-3 h-3 rounded-full border border-dashed border-slate-500 flex-shrink-0" />
+                        )}
+                        <span className="flex-1 truncate" title={opt.name}>{opt.name}</span>
+                        <span className="text-[10px] text-slate-400 tabular-nums">{opt.count}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {/* Filtro de Motivo */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn(
+                    "border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/30 hover:text-k2-cyan",
+                    reasonFilter.size > 0 && "border-k2-cyan/50 text-k2-cyan",
+                  )}
+                >
+                  <Filter className="w-3 h-3 mr-1.5" />
+                  Motivo {reasonFilter.size > 0 && `(${reasonFilter.size})`}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-96 p-2 bg-slate-900 border-white/10 text-slate-100 max-h-96 overflow-y-auto z-50" align="start">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-xs text-slate-400">Filtrar por motivo ({reasonOptions.length})</span>
+                  {reasonFilter.size > 0 && (
+                    <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs text-slate-400 hover:text-k2-cyan" onClick={() => setReasonFilter(new Set())}>
+                      <X className="w-3 h-3 mr-1" /> Limpar
+                    </Button>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  {reasonOptions.map((opt) => {
+                    const checked = reasonFilter.has(opt.key);
+                    return (
+                      <label key={opt.key} className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 cursor-pointer text-sm">
+                        <Checkbox checked={checked} onCheckedChange={() => toggleFilterValue(reasonFilter, opt.key, setReasonFilter)} />
+                        <span className="flex-1 truncate" title={opt.label}>{opt.label}</span>
+                        <span className="text-[10px] text-slate-400 tabular-nums">{opt.count}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {(profileFilter.size > 0 || reasonFilter.size > 0) && (
+              <span className="text-xs text-k2-cyan ml-1">filtros ativos</span>
+            )}
+          </div>
+        )}
       </Card>
 
       {/* Lista de cancelados */}
