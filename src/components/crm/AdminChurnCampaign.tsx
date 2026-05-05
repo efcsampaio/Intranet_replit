@@ -853,7 +853,7 @@ export function AdminChurnCampaign() {
 
         <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/5">
           <span className="text-[11px] uppercase tracking-wide text-slate-400 mr-1">
-            Filtrar resultado{items.length === 0 && " (disponível após buscar)"}:
+            Pré-filtros (perfil/motivo){items.length === 0 && profileOptions.length > 0 && " · de buscas anteriores"}:
           </span>
             {/* Filtro de Perfil */}
             <Popover>
