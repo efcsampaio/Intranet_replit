@@ -860,8 +860,8 @@ export function AdminChurnCampaign() {
             {(profileFilter.size > 0 || reasonFilter.size > 0) && (
               <span className="text-xs text-k2-cyan ml-1">filtros ativos</span>
             )}
-          </div>
-        )}
+        </div>
+
       </Card>
 
       {/* Lista de cancelados */}
