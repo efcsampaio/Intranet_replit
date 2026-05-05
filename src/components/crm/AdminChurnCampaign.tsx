@@ -1216,6 +1216,77 @@ export function AdminChurnCampaign() {
         </Card>
       )}
 
+      {/* Dialog de configuração da campanha */}
+      <Dialog open={launchDialogOpen} onOpenChange={setLaunchDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Configurar campanha de winback</DialogTitle>
+            <DialogDescription>
+              Defina o nome e a cadência de envio para evitar bloqueio do número.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="camp-name">Nome da campanha</Label>
+              <Input
+                id="camp-name"
+                value={launchName}
+                onChange={(e) => setLaunchName(e.target.value)}
+                maxLength={80}
+                placeholder="Ex.: Winback maio/26"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="camp-batch">Mensagens por lote</Label>
+                <Input
+                  id="camp-batch"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={launchBatchSize}
+                  onChange={(e) => setLaunchBatchSize(Number(e.target.value))}
+                />
+                <p className="text-[11px] text-slate-400">Quantos clientes em cada disparo</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="camp-interval">Intervalo (min)</Label>
+                <Input
+                  id="camp-interval"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={launchIntervalMin}
+                  onChange={(e) => setLaunchIntervalMin(Number(e.target.value))}
+                />
+                <p className="text-[11px] text-slate-400">Tempo entre cada lote</p>
+              </div>
+            </div>
+            <div className="rounded-md border border-white/10 bg-slate-800/40 p-2.5 text-xs text-slate-300">
+              {(() => {
+                const total = selected.size;
+                const batches = Math.ceil(total / Math.max(1, launchBatchSize || 1));
+                const totalMin = Math.max(0, (batches - 1) * Math.max(1, launchIntervalMin || 1));
+                return (
+                  <>
+                    Resumo: <strong>{total}</strong> cliente(s) em <strong>{batches}</strong> lote(s) ·
+                    término previsto em ~<strong>{totalMin}</strong> min.
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLaunchDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={launchCampaign} disabled={sending}>
+              {sending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
+              Disparar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
       {/* Visão por campanha (lote diário) */}
       {campaigns.length > 0 && (
         <WinbackCampaignSummary
