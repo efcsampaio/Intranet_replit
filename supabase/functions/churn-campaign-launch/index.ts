@@ -99,8 +99,20 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY");
+
+    if (!SUPABASE_URL || !SERVICE_ROLE || !SUPABASE_ANON_KEY) {
+      console.error("churn-campaign-launch missing env:", {
+        hasUrl: Boolean(SUPABASE_URL),
+        hasServiceRole: Boolean(SERVICE_ROLE),
+        hasAnonKey: Boolean(SUPABASE_ANON_KEY),
+      });
+      return new Response(JSON.stringify({ ok: false, error: "Configuração do servidor incompleta" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Auth: pega user logado para selected_by
     const authHeader = req.headers.get("Authorization") ?? "";
@@ -108,7 +120,7 @@ Deno.serve(async (req) => {
 
     let selectedBy: string | null = null;
     if (authHeader) {
-      const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         global: { headers: { Authorization: authHeader } },
       });
       const { data: { user } } = await userClient.auth.getUser();
@@ -121,12 +133,6 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (body.items.length > 100) {
-      return new Response(JSON.stringify({ error: "Máximo 100 por lote" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     const batchSize = Math.max(1, Math.min(Number(body.batch_size ?? 1), 100));
     const intervalMinutes = body.interval_minutes !== undefined
       ? Math.max(1, Math.min(Number(body.interval_minutes), 60))
