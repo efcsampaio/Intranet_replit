@@ -1,6 +1,38 @@
 // Agenda os disparos da 1ª mensagem da Elis (win-back) com intervalo configurável (padrão 2min)
 // para evitar bloqueio do número. O envio efetivo é feito por `churn-campaign-drain` (cron).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { isWithinBusinessHours, nextBusinessOpening } from "../_shared/business-hours.ts";
+
+const MAX_PER_DAY = 30;
+
+// Avança o timestamp para um slot válido: dentro do horário comercial e
+// respeitando o limite de MAX_PER_DAY agendamentos por dia (chave = YYYY-MM-DD em SP).
+function dayKeySP(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(d);
+}
+function nextValidSlot(ts: number, perDay: Map<string, number>): number {
+  let cursor = new Date(ts);
+  for (let i = 0; i < 60; i++) {
+    if (!isWithinBusinessHours(cursor)) {
+      cursor = nextBusinessOpening(cursor);
+      continue;
+    }
+    const key = dayKeySP(cursor);
+    const count = perDay.get(key) ?? 0;
+    if (count >= MAX_PER_DAY) {
+      // pula para o próximo dia útil às 9h
+      const tomorrow = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
+      cursor = nextBusinessOpening(tomorrow);
+      continue;
+    }
+    perDay.set(key, count + 1);
+    return cursor.getTime();
+  }
+  return cursor.getTime();
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
