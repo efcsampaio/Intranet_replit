@@ -1251,11 +1251,11 @@ export function AdminChurnCampaign() {
                   id="camp-interval"
                   type="number"
                   min={1}
-                  max={60}
+                  max={720}
                   value={launchIntervalMin}
                   onChange={(e) => setLaunchIntervalMin(Number(e.target.value))}
                 />
-                <p className="text-[11px] text-slate-400">Tempo entre cada lote</p>
+                <p className="text-[11px] text-slate-400">Tempo entre cada lote (até 720 min)</p>
               </div>
             </div>
             <div className="rounded-md border border-white/10 bg-slate-800/40 p-2.5 text-xs text-slate-300">
