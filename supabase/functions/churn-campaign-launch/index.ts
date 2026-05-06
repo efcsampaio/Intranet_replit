@@ -187,11 +187,23 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle();
 
+    // Conta quantos já estão agendados por dia (SP) para respeitar MAX_PER_DAY
+    const perDay = new Map<string, number>();
+    const { data: pendingRows } = await adminClient
+      .from("churn_campaigns")
+      .select("scheduled_send_at")
+      .is("sent_at", null)
+      .not("scheduled_send_at", "is", null);
+    for (const r of pendingRows ?? []) {
+      const ts = (r as any).scheduled_send_at;
+      if (!ts) continue;
+      const k = dayKeySP(new Date(ts));
+      perDay.set(k, (perDay.get(k) ?? 0) + 1);
+    }
+
     const now = Date.now();
     const lastTs = lastQueued?.scheduled_send_at ? new Date(lastQueued.scheduled_send_at).getTime() : 0;
-    let cursorTs = Math.max(now, lastTs + intervalSec * 1000);
-    // O 1º cliente do lote pode ir imediatamente se a fila estava vazia
-    if (lastTs === 0) cursorTs = now;
+    let cursorTs = Math.max(now, lastTs > 0 ? lastTs + intervalSec * 1000 : now);
 
     const results: any[] = [];
     const campaignIds: string[] = [];
@@ -204,6 +216,8 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      // Garante slot dentro do horário comercial e respeita o cap diário
+      cursorTs = nextValidSlot(cursorTs, perDay);
       const scheduledAt = new Date(cursorTs).toISOString();
 
       const { data: upserted, error: campErr } = await adminClient
