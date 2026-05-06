@@ -182,8 +182,8 @@ export function AdminChurnCampaign() {
   // Dialog de configuração da campanha (nome + cadência)
   const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
   const [launchName, setLaunchName] = useState("");
-  const [launchBatchSize, setLaunchBatchSize] = useState<number>(5);
-  const [launchIntervalMin, setLaunchIntervalMin] = useState<number>(2);
+  const [launchBatchSize, setLaunchBatchSize] = useState<number>(3);
+  const [launchIntervalMin, setLaunchIntervalMin] = useState<number>(180);
 
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
