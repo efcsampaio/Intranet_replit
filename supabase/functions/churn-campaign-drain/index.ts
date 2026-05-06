@@ -73,6 +73,14 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const limit: number = Math.min(Number((body as any)?.limit ?? 3), 100);
     const template: string = (body as any)?.message_template ?? DEFAULT_TEMPLATE;
+    const force: boolean = Boolean((body as any)?.force);
+
+    // Respeita horário comercial (segunda-sábado, 9h-20h SP) — exceto se force=true
+    if (!force && !isWithinBusinessHours(new Date())) {
+      return new Response(JSON.stringify({
+        ok: true, processed: 0, skipped: "outside_business_hours",
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Itens elegíveis: nunca enviados, vencidos
     const { data: due, error: dueErr } = await admin
