@@ -390,7 +390,7 @@ export function AdminChurnCampaign() {
     const defaultName = `Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`;
     const campaignLabel = (launchName.trim() || defaultName).slice(0, 80);
     const batchSize = Math.max(1, Math.min(Number(launchBatchSize) || 1, 100));
-    const intervalMinutes = Math.max(1, Math.min(Number(launchIntervalMin) || 1, 60));
+    const intervalMinutes = Math.max(1, Math.min(Number(launchIntervalMin) || 1, 720));
 
     const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
