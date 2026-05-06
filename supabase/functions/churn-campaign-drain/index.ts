@@ -2,6 +2,7 @@
 // para clientes cuja janela `scheduled_send_at` já venceu. Chamado por pg_cron a cada 1min.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance, evoBaseUrl } from "../_shared/evolution.ts";
+import { isWithinBusinessHours } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
