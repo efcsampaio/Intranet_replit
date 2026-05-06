@@ -135,13 +135,13 @@ Deno.serve(async (req) => {
     }
     const batchSize = Math.max(1, Math.min(Number(body.batch_size ?? 1), 100));
     const intervalMinutes = body.interval_minutes !== undefined
-      ? Math.max(1, Math.min(Number(body.interval_minutes), 60))
+      ? Math.max(1, Math.min(Number(body.interval_minutes), 720))
       : null;
     // Se interval_minutes vier definido, usa-o como intervalo entre LOTES.
     // Caso contrário, mantém compatibilidade com interval_seconds (intervalo por cliente).
     const intervalSec = intervalMinutes !== null
       ? intervalMinutes * 60
-      : Math.max(30, Math.min(Number(body.interval_seconds ?? 120), 600));
+      : Math.max(30, Math.min(Number(body.interval_seconds ?? 120), 43200));
     const campaignLabel = (body.campaign_label ?? "").slice(0, 80) || null;
 
     // Para evitar empilhar com a fila já existente, calcula o "próximo slot" disponível.
