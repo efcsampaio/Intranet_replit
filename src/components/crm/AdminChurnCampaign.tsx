@@ -67,6 +67,7 @@ interface CampaignRow {
   status: string;
   conversation_id: string | null;
   sent_at: string | null;
+  scheduled_send_at: string | null;
   responded_at: string | null;
   detected_sentiment: string | null;
   handoff_briefing: string | null;
