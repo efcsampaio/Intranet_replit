@@ -381,8 +381,8 @@ export function AdminChurnCampaign() {
       return;
     }
     setLaunchName(`Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`);
-    setLaunchBatchSize(5);
-    setLaunchIntervalMin(2);
+    setLaunchBatchSize(3);
+    setLaunchIntervalMin(180);
     setLaunchDialogOpen(true);
   };
 
