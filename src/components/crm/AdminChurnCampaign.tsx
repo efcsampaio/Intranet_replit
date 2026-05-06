@@ -182,8 +182,8 @@ export function AdminChurnCampaign() {
   // Dialog de configuração da campanha (nome + cadência)
   const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
   const [launchName, setLaunchName] = useState("");
-  const [launchBatchSize, setLaunchBatchSize] = useState<number>(5);
-  const [launchIntervalMin, setLaunchIntervalMin] = useState<number>(2);
+  const [launchBatchSize, setLaunchBatchSize] = useState<number>(3);
+  const [launchIntervalMin, setLaunchIntervalMin] = useState<number>(180);
 
 
   // Expansão de detalhes do cancelado (motivo completo + tickets últimos 12m)
@@ -381,8 +381,8 @@ export function AdminChurnCampaign() {
       return;
     }
     setLaunchName(`Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`);
-    setLaunchBatchSize(5);
-    setLaunchIntervalMin(2);
+    setLaunchBatchSize(3);
+    setLaunchIntervalMin(180);
     setLaunchDialogOpen(true);
   };
 
@@ -390,7 +390,7 @@ export function AdminChurnCampaign() {
     const defaultName = `Campanha ${format(new Date(), "dd/MM/yy HH:mm", { locale: ptBR })}`;
     const campaignLabel = (launchName.trim() || defaultName).slice(0, 80);
     const batchSize = Math.max(1, Math.min(Number(launchBatchSize) || 1, 100));
-    const intervalMinutes = Math.max(1, Math.min(Number(launchIntervalMin) || 1, 60));
+    const intervalMinutes = Math.max(1, Math.min(Number(launchIntervalMin) || 1, 720));
 
     const payloadItems = filteredItems
       .filter((i) => selected.has(i.contract_id))
@@ -1251,11 +1251,11 @@ export function AdminChurnCampaign() {
                   id="camp-interval"
                   type="number"
                   min={1}
-                  max={60}
+                  max={720}
                   value={launchIntervalMin}
                   onChange={(e) => setLaunchIntervalMin(Number(e.target.value))}
                 />
-                <p className="text-[11px] text-slate-400">Tempo entre cada lote</p>
+                <p className="text-[11px] text-slate-400">Tempo entre cada lote (até 720 min)</p>
               </div>
             </div>
             <div className="rounded-md border border-white/10 bg-slate-800/40 p-2.5 text-xs text-slate-300">

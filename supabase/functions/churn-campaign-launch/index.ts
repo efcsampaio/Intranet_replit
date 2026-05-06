@@ -1,6 +1,38 @@
 // Agenda os disparos da 1ª mensagem da Elis (win-back) com intervalo configurável (padrão 2min)
 // para evitar bloqueio do número. O envio efetivo é feito por `churn-campaign-drain` (cron).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { isWithinBusinessHours, nextBusinessOpening } from "../_shared/business-hours.ts";
+
+const MAX_PER_DAY = 30;
+
+// Avança o timestamp para um slot válido: dentro do horário comercial e
+// respeitando o limite de MAX_PER_DAY agendamentos por dia (chave = YYYY-MM-DD em SP).
+function dayKeySP(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(d);
+}
+function nextValidSlot(ts: number, perDay: Map<string, number>): number {
+  let cursor = new Date(ts);
+  for (let i = 0; i < 60; i++) {
+    if (!isWithinBusinessHours(cursor)) {
+      cursor = nextBusinessOpening(cursor);
+      continue;
+    }
+    const key = dayKeySP(cursor);
+    const count = perDay.get(key) ?? 0;
+    if (count >= MAX_PER_DAY) {
+      // pula para o próximo dia útil às 9h
+      const tomorrow = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
+      cursor = nextBusinessOpening(tomorrow);
+      continue;
+    }
+    perDay.set(key, count + 1);
+    return cursor.getTime();
+  }
+  return cursor.getTime();
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -135,13 +167,13 @@ Deno.serve(async (req) => {
     }
     const batchSize = Math.max(1, Math.min(Number(body.batch_size ?? 1), 100));
     const intervalMinutes = body.interval_minutes !== undefined
-      ? Math.max(1, Math.min(Number(body.interval_minutes), 60))
+      ? Math.max(1, Math.min(Number(body.interval_minutes), 720))
       : null;
     // Se interval_minutes vier definido, usa-o como intervalo entre LOTES.
     // Caso contrário, mantém compatibilidade com interval_seconds (intervalo por cliente).
     const intervalSec = intervalMinutes !== null
       ? intervalMinutes * 60
-      : Math.max(30, Math.min(Number(body.interval_seconds ?? 120), 600));
+      : Math.max(30, Math.min(Number(body.interval_seconds ?? 120), 43200));
     const campaignLabel = (body.campaign_label ?? "").slice(0, 80) || null;
 
     // Para evitar empilhar com a fila já existente, calcula o "próximo slot" disponível.
@@ -155,11 +187,23 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle();
 
+    // Conta quantos já estão agendados por dia (SP) para respeitar MAX_PER_DAY
+    const perDay = new Map<string, number>();
+    const { data: pendingRows } = await adminClient
+      .from("churn_campaigns")
+      .select("scheduled_send_at")
+      .is("sent_at", null)
+      .not("scheduled_send_at", "is", null);
+    for (const r of pendingRows ?? []) {
+      const ts = (r as any).scheduled_send_at;
+      if (!ts) continue;
+      const k = dayKeySP(new Date(ts));
+      perDay.set(k, (perDay.get(k) ?? 0) + 1);
+    }
+
     const now = Date.now();
     const lastTs = lastQueued?.scheduled_send_at ? new Date(lastQueued.scheduled_send_at).getTime() : 0;
-    let cursorTs = Math.max(now, lastTs + intervalSec * 1000);
-    // O 1º cliente do lote pode ir imediatamente se a fila estava vazia
-    if (lastTs === 0) cursorTs = now;
+    let cursorTs = Math.max(now, lastTs > 0 ? lastTs + intervalSec * 1000 : now);
 
     const results: any[] = [];
     const campaignIds: string[] = [];
@@ -172,6 +216,8 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      // Garante slot dentro do horário comercial e respeita o cap diário
+      cursorTs = nextValidSlot(cursorTs, perDay);
       const scheduledAt = new Date(cursorTs).toISOString();
 
       const { data: upserted, error: campErr } = await adminClient

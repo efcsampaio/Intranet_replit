@@ -2,6 +2,7 @@
 // para clientes cuja janela `scheduled_send_at` já venceu. Chamado por pg_cron a cada 1min.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance, evoBaseUrl } from "../_shared/evolution.ts";
+import { isWithinBusinessHours } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -72,6 +73,14 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const limit: number = Math.min(Number((body as any)?.limit ?? 3), 100);
     const template: string = (body as any)?.message_template ?? DEFAULT_TEMPLATE;
+    const force: boolean = Boolean((body as any)?.force);
+
+    // Respeita horário comercial (segunda-sábado, 9h-20h SP) — exceto se force=true
+    if (!force && !isWithinBusinessHours(new Date())) {
+      return new Response(JSON.stringify({
+        ok: true, processed: 0, skipped: "outside_business_hours",
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Itens elegíveis: nunca enviados, vencidos
     const { data: due, error: dueErr } = await admin
