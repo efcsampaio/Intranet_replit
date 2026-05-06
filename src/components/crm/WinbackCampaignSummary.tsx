@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2 } from "lucide-react";
+import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 
@@ -13,7 +14,11 @@ export type CampaignLifecycle = "ativa" | "pausada" | "encerrada";
 
 interface CampaignLite {
   id: string;
+  client_name?: string | null;
+  phone?: string | null;
+  status?: string | null;
   sent_at: string | null;
+  scheduled_send_at?: string | null;
   cancellation_date: string;
   status_winback: StatusWinback;
   campaign_label?: string | null;
@@ -29,14 +34,17 @@ interface Props {
 }
 
 interface Bucket {
-  key: string; // label OR yyyy-MM-dd fallback
-  groupKey: string; // yyyy-MM-dd para filtro existente
+  key: string;
+  groupKey: string; // yyyy-MM-dd da data mais recente (para retrocompat com filtro por dia)
   label: string;
-  date: Date;
+  date: Date; // referência (mais recente)
+  startDate: Date | null;
+  endDate: Date | null;
   lifecycle: CampaignLifecycle;
   ids: string[];
   total: number;
   counts: Record<StatusWinback, number>;
+  pending: CampaignLite[]; // aguardando disparo (status=pending com schedule)
 }
 
 const STATUS_COLORS: Record<StatusWinback, string> = {
@@ -74,38 +82,55 @@ const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; do
 export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, onChanged, onOpenClients }: Props) {
   const [lifecycleFilter, setLifecycleFilter] = useState<"todas" | CampaignLifecycle>("ativa");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingBucket, setPendingBucket] = useState<Bucket | null>(null);
 
   const buckets = useMemo<Bucket[]>(() => {
     const map = new Map<string, Bucket>();
     campaigns.forEach((c) => {
-      const ref = c.sent_at ?? c.cancellation_date;
+      const ref = c.sent_at ?? c.scheduled_send_at ?? c.cancellation_date;
       if (!ref) return;
       const d = new Date(ref);
       if (isNaN(d.getTime())) return;
-      const dayKey = format(d, "yyyy-MM-dd");
       const label = (c.campaign_label && c.campaign_label.trim()) || `Campanha ${format(d, "dd/MM/yy", { locale: ptBR })}`;
-      const key = `${label}__${dayKey}`;
+      // 1 card por campanha (agrupa só por label)
+      const key = label;
       let b = map.get(key);
       if (!b) {
         b = {
           key,
-          groupKey: dayKey,
+          groupKey: format(d, "yyyy-MM-dd"),
           label,
-          date: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
+          date: d,
+          startDate: d,
+          endDate: d,
           lifecycle: (c.campaign_lifecycle as CampaignLifecycle) ?? "ativa",
           ids: [],
           total: 0,
           counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
+          pending: [],
         };
         map.set(key, b);
       }
       b.total += 1;
       b.ids.push(c.id);
       b.counts[c.status_winback] = (b.counts[c.status_winback] ?? 0) + 1;
-      // Se algum membro está pausado/encerrado, prevalece o "mais avançado" do ciclo
+      if (b.startDate && d < b.startDate) b.startDate = d;
+      if (b.endDate && d > b.endDate) { b.endDate = d; b.date = d; b.groupKey = format(d, "yyyy-MM-dd"); }
+      // pendentes: status='pending' (na fila de disparo)
+      if (c.status === "pending" && c.status_winback === "nao_acionado") {
+        b.pending.push(c);
+      }
       const lc = (c.campaign_lifecycle as CampaignLifecycle) ?? "ativa";
       if (lc === "encerrada") b.lifecycle = "encerrada";
       else if (lc === "pausada" && b.lifecycle !== "encerrada") b.lifecycle = "pausada";
+    });
+    // ordena pendentes por horário previsto
+    map.forEach((b) => {
+      b.pending.sort((a, z) => {
+        const at = a.scheduled_send_at ? new Date(a.scheduled_send_at).getTime() : Infinity;
+        const zt = z.scheduled_send_at ? new Date(z.scheduled_send_at).getTime() : Infinity;
+        return at - zt;
+      });
     });
     return Array.from(map.values()).sort((a, b) => b.date.getTime() - a.date.getTime());
   }, [campaigns]);
@@ -146,9 +171,9 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
         <div className="flex items-center gap-2">
           <Megaphone className="w-5 h-5 text-k2-cyan" />
           <div>
-            <h3 className="text-base font-semibold text-slate-100">Campanhas por lote</h3>
+            <h3 className="text-base font-semibold text-slate-100">Campanhas</h3>
             <p className="text-xs text-slate-400">
-              Cada lote agrupa os clientes acionados pela Elis. Pause, encerre ou clique em uma campanha para filtrar abaixo.
+              Cada card representa uma campanha. Clique em "Aguardando disparo" para ver o cronograma individual.
             </p>
           </div>
         </div>
@@ -196,12 +221,13 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           const respostas = b.counts.respondeu + b.counts.interesse + b.counts.em_negociacao + b.counts.recuperado;
           const taxaResposta = b.total > 0 ? Math.round((respostas / b.total) * 100) : 0;
           const taxaRecuperados = b.total > 0 ? Math.round((b.counts.recuperado / b.total) * 100) : 0;
-          // Conclusão = clientes que chegaram a um desfecho (sem_interesse + sem_resposta + recuperado)
           const concluidos = b.counts.sem_interesse + b.counts.sem_resposta + b.counts.recuperado;
           const pctConclusao = b.total > 0 ? Math.round((concluidos / b.total) * 100) : 0;
           const isActive = selectedDay === b.groupKey;
           const lifeMeta = LIFECYCLE_META[b.lifecycle];
           const isBusy = busyId === b.key;
+          const pendingCount = b.pending.length;
+          const nextPending = b.pending.find((p) => p.scheduled_send_at);
           return (
             <div
               key={b.key}
@@ -226,7 +252,10 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">
-                      {format(b.date, "dd/MM/yy", { locale: ptBR })} · {b.total} {b.total === 1 ? "cliente" : "clientes"}
+                      {b.startDate && b.endDate && b.startDate.getTime() !== b.endDate.getTime()
+                        ? `${format(b.startDate, "dd/MM/yy", { locale: ptBR })} → ${format(b.endDate, "dd/MM/yy", { locale: ptBR })}`
+                        : format(b.date, "dd/MM/yy", { locale: ptBR })}
+                      {" · "}{b.total} {b.total === 1 ? "cliente" : "clientes"}
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-0.5 text-[10px]">
@@ -277,6 +306,32 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                   ))}
                 </div>
               </button>
+
+              {/* Sub-card: Aguardando disparo */}
+              {pendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setPendingBucket(b); }}
+                  className="mt-3 w-full text-left rounded-lg border border-amber-400/30 bg-amber-400/[0.06] hover:bg-amber-400/10 hover:border-amber-400/50 transition-colors p-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-amber-200">Aguardando disparo</div>
+                        <div className="text-[10px] text-amber-300/70 truncate">
+                          {nextPending?.scheduled_send_at
+                            ? `Próximo: ${format(new Date(nextPending.scheduled_send_at), "dd/MM 'às' HH:mm", { locale: ptBR })}`
+                            : "Cronograma indisponível"}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-md bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 text-xs font-bold text-amber-100 tabular-nums">
+                      {pendingCount}
+                    </span>
+                  </div>
+                </button>
+              )}
 
               {/* Ações ciclo de vida */}
               <div className="mt-3 pt-2 border-t border-white/5 flex items-center gap-1.5 justify-end">
@@ -340,6 +395,72 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           );
         })}
       </div>
+
+      {/* Modal: cronograma de aguardando disparo */}
+      <Dialog open={!!pendingBucket} onOpenChange={(o) => !o && setPendingBucket(null)}>
+        <DialogContent className="sm:max-w-2xl bg-slate-900 border-white/10 text-slate-100 max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100 flex items-center gap-2">
+              <CalendarClock className="w-5 h-5 text-amber-300" />
+              Cronograma de disparo
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              {pendingBucket?.label} · {pendingBucket?.pending.length} contato(s) na fila
+            </DialogDescription>
+          </DialogHeader>
+
+          {pendingBucket && (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3 text-xs text-slate-300 leading-relaxed">
+                <div className="flex items-center gap-2 mb-1.5 text-amber-300 font-semibold">
+                  <Clock className="w-3.5 h-3.5" /> Esquema de acionamentos
+                </div>
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-400">
+                  <li>Disparos apenas em horário comercial: <span className="text-slate-200">seg-sáb, 09h-20h (BRT)</span>.</li>
+                  <li>Limite de <span className="text-slate-200">30 mensagens/dia</span> para evitar bloqueio Meta.</li>
+                  <li>Lotes de <span className="text-slate-200">3 contatos a cada 3h</span> (configurável no lançamento).</li>
+                  <li>Contatos fora do horário deslizam para o próximo slot válido.</li>
+                </ul>
+              </div>
+
+              <div className="space-y-1.5">
+                {pendingBucket.pending.map((p, idx) => {
+                  const when = p.scheduled_send_at ? new Date(p.scheduled_send_at) : null;
+                  const isPast = when && when.getTime() < Date.now();
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-slate-950/40 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-[10px] text-slate-500 tabular-nums w-6 text-right">#{idx + 1}</span>
+                        <div className="min-w-0">
+                          <div className="text-sm text-slate-100 truncate">{p.client_name ?? "—"}</div>
+                          <div className="text-[10px] font-mono text-slate-400">{p.phone ?? ""}</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className={cn(
+                          "text-xs font-semibold tabular-nums",
+                          isPast ? "text-rose-300" : "text-amber-200",
+                        )}>
+                          {when ? format(when, "dd/MM 'às' HH:mm", { locale: ptBR }) : "Sem horário"}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {isPast ? "atrasado · próximo drain" : when ? "previsto" : "—"}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {pendingBucket.pending.length === 0 && (
+                  <div className="text-xs text-slate-400 text-center py-6">Nenhum contato aguardando disparo.</div>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
