@@ -108,7 +108,13 @@ Deno.serve(async (req) => {
     const token = url.searchParams.get("hub.verify_token");
     const challenge = url.searchParams.get("hub.challenge");
     const expected = Deno.env.get("WHATSAPP_VERIFY_TOKEN");
-    console.log("webhook GET verify:", { mode, hasToken: !!token, hasExpected: !!expected });
+    console.log("webhook GET verify:", {
+      mode,
+      tokenLen: token?.length, expectedLen: expected?.length,
+      tokenPrefix: token?.slice(0, 4), expectedPrefix: expected?.slice(0, 4),
+      tokenSuffix: token?.slice(-4), expectedSuffix: expected?.slice(-4),
+      match: token === expected,
+    });
     if (mode === "subscribe" && expected && token === expected && challenge) {
       return new Response(challenge, {
         status: 200,
