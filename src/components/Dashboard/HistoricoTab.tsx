@@ -80,6 +80,18 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
 const fmtMoney = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
+const normalizeCondominio = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+const isCondominioValido = (value: string) => {
+  const normalized = normalizeCondominio(value);
+  return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
+};
+
 
 // ============= HOOKS =============
 
