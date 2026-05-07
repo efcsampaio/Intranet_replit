@@ -96,7 +96,8 @@ Deno.serve(async (req) => {
     const provedor = String(lead?.provider ?? body.variables?.provedor ?? "").trim();
     const download = String(lead?.download ?? body.variables?.download ?? "").trim();
 
-    // Decide template: se tem provedor + download usa speedtest, senão default
+    // Decide template: se tem provedor + download usa speedtest (3 vars: nome, mb, provedor),
+    // senão default (0 vars — texto genérico "Sei que você pode estar...").
     let templateName: string;
     let variables: Array<string | number>;
     if (provedor && download) {
@@ -104,7 +105,7 @@ Deno.serve(async (req) => {
       variables = [nome || "tudo bem", download, provedor];
     } else {
       templateName = tplCfg.outreach_default;
-      variables = [nome || "tudo bem"];
+      variables = [];
     }
 
     const sent = await sendTemplate({
