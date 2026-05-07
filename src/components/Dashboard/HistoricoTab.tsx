@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format, startOfMonth, endOfMonth, subMonths, getDate, getDaysInMonth, isSameMonth, startOfYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2 } from "lucide-react";
+import { CalendarRange, DollarSign, ShoppingCart, Wrench, Users, TrendingUp, Sparkles, Info, Loader2, UserMinus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ResponsiveContainer,
@@ -247,6 +247,109 @@ function useHistoricoPap(periodos: Periodo[]): {
     },
   });
   return { data: q.data, isLoading: q.isLoading };
+}
+
+function useHistoricoCancelamentos(periodos: Periodo[]) {
+  return useQuery({
+    queryKey: ["historico-cancelamentos", periodos.map((p) => p.key).join(",")],
+    enabled: periodos.length > 0,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const fechadosKeys = periodos.filter((p) => !p.isCurrent).map((p) => p.key);
+      const cacheMap = await loadCachedMonths("financeiro-cancelamentos", fechadosKeys);
+      const results = await Promise.all(
+        periodos.map(async (p) => {
+          const cached = !p.isCurrent ? cacheMap.get(p.key) : undefined;
+          if (cached) {
+            return {
+              ...p,
+              count: Number(cached.count ?? 0),
+              totalValor: Number(cached.totalValor ?? 0),
+            };
+          }
+          const { data, error } = await supabase.functions.invoke("financeiro-cancelamentos", {
+            body: { startDate: p.startDate, endDate: p.endDate },
+          });
+          if (error) throw error;
+          const count = Number(data?.count ?? 0);
+          const totalValor = Number(data?.totalValor ?? 0);
+          if (!p.isCurrent) await saveCachedMonth("financeiro-cancelamentos", p, { count, totalValor });
+          return { ...p, count, totalValor };
+        })
+      );
+      return results;
+    },
+  });
+}
+
+// PeriodoSelector inline (mesmo do filtro principal) usado dentro do card de cancelamentos
+function HistoricoCancelamentosCard() {
+  const today = new Date();
+  const [preset, setPreset] = useState<PresetKey>("3m");
+  const [customStart, setCustomStart] = useState(format(startOfMonth(subMonths(today, 2)), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(format(endOfMonth(subMonths(today, 1)), "yyyy-MM-dd"));
+
+  const periodos = useMemo(
+    () => buildPresetPeriodos(preset, customStart, customEnd),
+    [preset, customStart, customEnd]
+  );
+
+  const { data, isLoading } = useHistoricoCancelamentos(periodos);
+  const fechados = useMemo(() => (data ?? []).filter((d) => !d.isCurrent), [data]);
+  const totalCount = useMemo(() => fechados.reduce((s, x) => s + x.count, 0), [fechados]);
+  const totalValor = useMemo(() => fechados.reduce((s, x) => s + x.totalValor, 0), [fechados]);
+  const media = fechados.length > 0 ? totalCount / fechados.length : 0;
+
+  return (
+    <div className={glassCardClass + " animate-fade-in"}>
+      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <span className={cardLabelClass}>Projeção de Cancelamentos</span>
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
+          <UserMinus className="h-4 w-4 text-orange-400" />
+        </div>
+      </div>
+      <div className="mb-3">
+        <PeriodoSelector
+          preset={preset}
+          setPreset={setPreset}
+          customStart={customStart}
+          setCustomStart={setCustomStart}
+          customEnd={customEnd}
+          setCustomEnd={setCustomEnd}
+        />
+      </div>
+      <div className="flex items-baseline gap-4 mb-3 flex-wrap">
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Total cancelamentos</p>
+          <p className="text-2xl md:text-3xl font-bold text-orange-400 drop-shadow-[0_0_12px_rgba(251,146,60,0.35)]">
+            {totalCount}
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Média / mês</p>
+          <p className="text-lg font-semibold text-slate-200">{media.toFixed(1)}</p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Valor cancelado</p>
+          <p className="text-lg font-semibold text-rose-300">{fmtMoney(totalValor)}</p>
+        </div>
+      </div>
+      {isLoading ? (
+        <p className={cardDescClass}>Carregando histórico…</p>
+      ) : fechados.length === 0 ? (
+        <p className={cardDescClass}>Nenhum mês fechado no período selecionado.</p>
+      ) : (
+        <MiniBarChart
+          data={fechados.map((d) => ({ label: d.label, value: d.count }))}
+          format={(n) => String(n)}
+          color="#fb923c"
+        />
+      )}
+      <p className={cardDescClass + " mt-3"}>
+        Cancelamentos elegíveis por mês (IXC). O mês atual não é considerado — somente meses fechados.
+      </p>
+    </div>
+  );
 }
 
 function HistoricoGastosCard({ periodos }: { periodos: Periodo[] }) {
@@ -1157,6 +1260,10 @@ export default function HistoricoTab() {
 
       <div className="grid grid-cols-1 gap-4">
         <HistoricoComercialCard periodos={periodos} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4">
+        <HistoricoCancelamentosCard />
       </div>
 
       <HistoricoPapCard periodos={periodos} />
