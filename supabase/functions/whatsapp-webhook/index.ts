@@ -103,6 +103,18 @@ function extractMetaCloudIncoming(payload: any): null | { ignored?: string; phon
   const changes = (payload.entry || []).flatMap((entry: any) => entry?.changes || []);
   const value = changes.find((change: any) => change?.field === "messages" || change?.value?.messaging_product === "whatsapp")?.value;
   const msg = value?.messages?.[0];
+  const status = value?.statuses?.[0];
+  if (!msg && status) {
+    console.log("cloud status received:", {
+      id: status.id,
+      status: status.status,
+      recipientId: status.recipient_id,
+      timestamp: status.timestamp,
+      errors: status.errors,
+      conversation: status.conversation,
+    });
+    return { ignored: `meta_status_${status.status || "unknown"}` };
+  }
   if (!msg) return { ignored: "meta_status_or_empty" };
 
   const phone = normalizePhone(msg.from || "");
