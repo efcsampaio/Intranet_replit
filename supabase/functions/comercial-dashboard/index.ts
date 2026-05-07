@@ -732,18 +732,9 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const targetCondominios = Array.isArray(input.targetCondominios)
       ? input.targetCondominios.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 12)
       : [];
-    const entradasPorCondominio = new Map<string, number>();
-    if (targetCondominios.length > 0) {
-      const idsPorNome = await carregarCondominiosPorNomeNormalizado(apiToken);
-      for (const nome of targetCondominios) {
-        const chave = normalizarTexto(nome);
-        if (!chave || chave === "nao informado") continue;
-        const ids = idsPorNome.get(chave) ?? [];
-        if (ids.length === 0) continue;
-        const counts = await Promise.all(ids.map((id) => contarContratosAtivadosPorCondominio(apiToken, id, startDate, endDate).catch(() => 0)));
-        entradasPorCondominio.set(chave, counts.reduce((acc, value) => acc + value, 0));
-      }
-    }
+    const entradasPorCondominio = targetCondominios.length > 0
+      ? await carregarEntradasCondominiosPeriodo(apiToken, targetCondominios, startDate, endDate)
+      : new Map<string, number>();
     return {
       mode: "comparativoCondominios",
       instaladasAguardandoPorCondominio: targetCondominios.map((nome) => ({
