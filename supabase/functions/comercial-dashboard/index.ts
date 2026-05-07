@@ -470,34 +470,31 @@ async function carregarClientesCondominiosEPlanos(apiToken: string, idsClientesF
   return { clienteCondominioMap, planoInfoMap };
 }
 
-async function carregarClienteCondominioMap(apiToken: string, idsClientesFiltro: Set<string>) {
-  const condominiosResp = await ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] }));
-  const condominioNomeMap = new Map<string, string>();
-  for (const cond of condominiosResp.registros ?? []) {
-    const id = String(cond.id ?? "").trim();
-    const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? "").trim();
-    if (id && nome) condominioNomeMap.set(id, nome);
-  }
-
+async function carregarClienteCondominioMap(apiToken: string, idsClientesFiltro: Set<string>, condominioNomeMap?: Map<string, string>) {
+  const nomesCondominios = condominioNomeMap ?? await carregarCondominiosNomeMap(apiToken);
   const clienteCondominioMap = new Map<string, string>();
-  const idsPendentes = new Set([...idsClientesFiltro].filter(Boolean));
-  let page = 1;
-  while (page <= 20 && idsPendentes.size > 0) {
-    const clientesResp = await ixcListar(apiToken, "/cliente", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: String(page), grid_param: "[]" }).catch(() => ({ registros: [] }));
-    const registros = clientesResp.registros ?? [];
-    if (registros.length === 0) break;
-    for (const cli of registros) {
+  const ids = [...idsClientesFiltro].filter(Boolean);
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const clientesResp = await ixcListar(apiToken, "/cliente", {
+      qtype: "cliente.id",
+      query: "",
+      session: "1",
+      sortname: "id",
+      sortorder: "asc",
+      rp: "500",
+      page: "1",
+      grid_param: gridParam([{ TB: "cliente.id", OP: "IN", P: chunk.join(",") }]),
+    }).catch(() => ({ registros: [] }));
+    for (const cli of clientesResp.registros ?? []) {
       const id = String(cli.id ?? "").trim();
-      if (!id || !idsPendentes.has(id)) continue;
+      if (!id) continue;
       const idCondom = String(cli.id_condominio ?? "").trim();
-      const nomeCond = idCondom && idCondom !== "0" ? condominioNomeMap.get(idCondom) : "";
+      const nomeCond = idCondom && idCondom !== "0" ? nomesCondominios.get(idCondom) : "";
       const bairro = String(cli.bairro ?? "").trim();
       if (nomeCond) clienteCondominioMap.set(id, nomeCond);
       else if (bairro) clienteCondominioMap.set(id, bairro);
-      idsPendentes.delete(id);
     }
-    if (registros.length < 5000) break;
-    page += 1;
   }
 
   return clienteCondominioMap;
