@@ -1297,7 +1297,7 @@ export function AdminChurnCampaign() {
       )}
 
       {/* Modal: clientes em funil de uma campanha */}
-      <Dialog open={!!campaignModal} onOpenChange={(o) => !o && setCampaignModal(null)}>
+      <Dialog open={!!campaignModal} onOpenChange={(o) => { if (!o) { setCampaignModal(null); setCampaignStatusFilter("all"); } }}>
         <DialogContent className="sm:max-w-3xl bg-slate-900 border-white/10 text-slate-100 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-slate-100">{campaignModal?.label}</DialogTitle>
