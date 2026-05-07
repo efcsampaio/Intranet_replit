@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
       const planoStr = c.old_plan_name || "que tinha com a gente";
       const nomeStr = (c.client_name || "").trim().split(/\s+/)[0] || "tudo bem";
       const variables = [dataStr, planoStr];
-      const namedVariables = { data: dataStr, plano: planoStr };
+      const namedVariables = { data: dataStr, planomb: planoStr };
       const headerNamedVariables = { nome: nomeStr };
 
       const sent = await sendTemplate({
