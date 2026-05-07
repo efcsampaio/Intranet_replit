@@ -137,10 +137,9 @@ Deno.serve(async (req) => {
         } catch (e) { console.warn("ixc snapshot failed:", e); }
       }
 
-      // 3) Variáveis do template winback
+      // 3) Variáveis do template winback: {{data}}, {{planomb}}
       const planoOk = safePlanName(row.old_plan_name);
       const variables = [
-        firstName(row.client_name) || "tudo bem",
         formatDateBR(row.cancellation_date) || "alguns meses atrás",
         planoOk || "que tinha com a gente",
       ];
