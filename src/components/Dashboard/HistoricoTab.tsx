@@ -249,9 +249,11 @@ function useHistoricoPap(periodos: Periodo[]): {
   return { data: q.data, isLoading: q.isLoading };
 }
 
+interface CondAgg { condominio: string; contratos: number; totalValor: number }
+
 function useHistoricoCancelamentos(periodos: Periodo[]) {
   return useQuery({
-    queryKey: ["historico-cancelamentos", periodos.map((p) => p.key).join(",")],
+    queryKey: ["historico-cancelamentos-v2", periodos.map((p) => p.key).join(",")],
     enabled: periodos.length > 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
@@ -260,11 +262,12 @@ function useHistoricoCancelamentos(periodos: Periodo[]) {
       const results = await Promise.all(
         periodos.map(async (p) => {
           const cached = !p.isCurrent ? cacheMap.get(p.key) : undefined;
-          if (cached) {
+          if (cached && Array.isArray(cached.porCondominio)) {
             return {
               ...p,
               count: Number(cached.count ?? 0),
               totalValor: Number(cached.totalValor ?? 0),
+              porCondominio: cached.porCondominio as CondAgg[],
             };
           }
           const { data, error } = await supabase.functions.invoke("financeiro-cancelamentos", {
@@ -273,8 +276,9 @@ function useHistoricoCancelamentos(periodos: Periodo[]) {
           if (error) throw error;
           const count = Number(data?.count ?? 0);
           const totalValor = Number(data?.totalValor ?? 0);
-          if (!p.isCurrent) await saveCachedMonth("financeiro-cancelamentos", p, { count, totalValor });
-          return { ...p, count, totalValor };
+          const porCondominio: CondAgg[] = Array.isArray(data?.porCondominio) ? data.porCondominio : [];
+          if (!p.isCurrent) await saveCachedMonth("financeiro-cancelamentos", p, { count, totalValor, porCondominio });
+          return { ...p, count, totalValor, porCondominio };
         })
       );
       return results;
@@ -288,6 +292,7 @@ function HistoricoCancelamentosCard() {
   const [preset, setPreset] = useState<PresetKey>("3m");
   const [customStart, setCustomStart] = useState(format(startOfMonth(subMonths(today, 2)), "yyyy-MM-dd"));
   const [customEnd, setCustomEnd] = useState(format(endOfMonth(subMonths(today, 1)), "yyyy-MM-dd"));
+  const [showCompare, setShowCompare] = useState(false);
 
   const periodos = useMemo(
     () => buildPresetPeriodos(preset, customStart, customEnd),
@@ -299,6 +304,54 @@ function HistoricoCancelamentosCard() {
   const totalCount = useMemo(() => fechados.reduce((s, x) => s + x.count, 0), [fechados]);
   const totalValor = useMemo(() => fechados.reduce((s, x) => s + x.totalValor, 0), [fechados]);
   const media = fechados.length > 0 ? totalCount / fechados.length : 0;
+  const ticketMedio = totalCount > 0 ? totalValor / totalCount : 0;
+
+  // Top 10 condomínios mais cancelados (somatório do período selecionado)
+  const topCondominios = useMemo(() => {
+    const map = new Map<string, { contratos: number; totalValor: number }>();
+    for (const p of fechados) {
+      for (const c of p.porCondominio ?? []) {
+        const agg = map.get(c.condominio) ?? { contratos: 0, totalValor: 0 };
+        agg.contratos += Number(c.contratos ?? 0);
+        agg.totalValor += Number(c.totalValor ?? 0);
+        map.set(c.condominio, agg);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([condominio, v]) => ({ condominio, ...v }))
+      .sort((a, b) => b.contratos - a.contratos || b.totalValor - a.totalValor)
+      .slice(0, 10);
+  }, [fechados]);
+
+  // Comparativo: entradas (instalações) nos mesmos condomínios no mesmo período
+  const periodoStart = fechados[0]?.startDate;
+  const periodoEnd = fechados[fechados.length - 1]?.endDate;
+  const targetCondominios = topCondominios.map((c) => c.condominio);
+
+  const { data: comparativoData, isLoading: loadingComparativo } = useQuery({
+    queryKey: ["cancelamentos-comparativo-condominios", periodoStart, periodoEnd, targetCondominios.join("|")],
+    enabled: showCompare && !!periodoStart && !!periodoEnd && targetCondominios.length > 0,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("comercial-dashboard", {
+        body: {
+          startDate: periodoStart,
+          endDate: periodoEnd,
+          rankingStartDate: periodoStart,
+          rankingEndDate: periodoEnd,
+          mode: "comparativoCondominios",
+          targetCondominios,
+        },
+      });
+      if (error) throw error;
+      const list = Array.isArray(data?.instaladasAguardandoPorCondominio)
+        ? (data.instaladasAguardandoPorCondominio as Array<{ nome: string; qtd: number }>)
+        : [];
+      const map = new Map<string, number>();
+      for (const it of list) map.set(it.nome, Number(it.qtd ?? 0));
+      return map;
+    },
+  });
 
   return (
     <div className={glassCardClass + " animate-fade-in"}>
@@ -333,6 +386,10 @@ function HistoricoCancelamentosCard() {
           <p className="text-[10px] uppercase text-slate-400">Valor cancelado</p>
           <p className="text-lg font-semibold text-rose-300">{fmtMoney(totalValor)}</p>
         </div>
+        <div>
+          <p className="text-[10px] uppercase text-slate-400">Ticket médio</p>
+          <p className="text-lg font-semibold text-amber-300">{fmtMoney(ticketMedio)}</p>
+        </div>
       </div>
       {isLoading ? (
         <p className={cardDescClass}>Carregando histórico…</p>
@@ -345,6 +402,75 @@ function HistoricoCancelamentosCard() {
           color="#fb923c"
         />
       )}
+
+      {topCondominios.length > 0 && (
+        <div className="mt-4 pt-4 border-t border-white/5">
+          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+            <p className="text-xs font-semibold text-slate-300 uppercase tracking-wide">
+              Top 10 condomínios mais cancelados
+            </p>
+            <button
+              onClick={() => setShowCompare((v) => !v)}
+              className={`px-3 py-1.5 text-xs rounded-lg transition-all border ${
+                showCompare
+                  ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/30 shadow-[0_0_10px_rgba(34,211,238,0.2)]"
+                  : "bg-white/[0.03] text-slate-300 border-white/10 hover:text-cyan-300"
+              }`}
+            >
+              {showCompare ? "Ocultar comparativo" : "Comparar com entradas"}
+            </button>
+          </div>
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-12 text-[10px] uppercase text-slate-500 px-1">
+              <span className="col-span-6">Condomínio</span>
+              <span className="col-span-2 text-right">Cancel.</span>
+              <span className="col-span-2 text-right">Valor</span>
+              {showCompare && <span className="col-span-2 text-right">Entradas</span>}
+            </div>
+            {topCondominios.map((c) => {
+              const entradas = comparativoData?.get(c.condominio) ?? 0;
+              const saldo = entradas - c.contratos;
+              return (
+                <div
+                  key={c.condominio}
+                  className="grid grid-cols-12 items-center gap-2 text-xs bg-white/[0.02] hover:bg-white/[0.04] rounded-md px-2 py-1.5"
+                >
+                  <span className="col-span-6 truncate text-slate-200" title={c.condominio}>
+                    {c.condominio}
+                  </span>
+                  <span className="col-span-2 text-right font-semibold text-orange-300">{c.contratos}</span>
+                  <span className="col-span-2 text-right text-rose-300">{fmtMoney(c.totalValor)}</span>
+                  {showCompare && (
+                    <span className="col-span-2 text-right">
+                      {loadingComparativo ? (
+                        <Loader2 className="inline h-3 w-3 animate-spin text-slate-400" />
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="font-semibold text-emerald-300">{entradas}</span>
+                          <span
+                            className={`text-[10px] ${
+                              saldo > 0 ? "text-emerald-400" : saldo < 0 ? "text-rose-400" : "text-slate-500"
+                            }`}
+                          >
+                            ({saldo > 0 ? "+" : ""}
+                            {saldo})
+                          </span>
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {showCompare && (
+            <p className={cardDescClass + " mt-2"}>
+              Entradas = novas instalações nos mesmos condomínios no período selecionado.
+            </p>
+          )}
+        </div>
+      )}
+
       <p className={cardDescClass + " mt-3"}>
         Cancelamentos elegíveis por mês (IXC). O mês atual não é considerado — somente meses fechados.
       </p>
