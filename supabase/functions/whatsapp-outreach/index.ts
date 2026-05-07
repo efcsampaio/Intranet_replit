@@ -99,16 +99,20 @@ Deno.serve(async (req) => {
     let templateName: string;
     let variables: Array<string | number> = [];
     let namedVariables: Record<string, string | number> | undefined;
+    let headerNamedVariables: Record<string, string | number> | undefined;
+    const safeName = nome || "tudo bem";
     if (provedor && download) {
       templateName = tplCfg.outreach_speedtest;
-      namedVariables = { nome: nome || "tudo bem", numero_mb2: download, provedor };
-      variables = [nome || "tudo bem", download, provedor];
+      namedVariables = { nome: safeName, numero_mb2: String(download), provedor };
+      headerNamedVariables = { numero_mb1: String(download) };
+      variables = [safeName, download, provedor];
     } else {
       templateName = tplCfg.outreach_default;
+      headerNamedVariables = { nome: safeName };
     }
 
     const sent = await sendTemplate({
-      creds, phone, templateName, language: tplCfg.language, variables, namedVariables,
+      creds, phone, templateName, language: tplCfg.language, variables, namedVariables, headerNamedVariables,
     });
 
     const message = renderTemplatePreview(templateName, variables);
