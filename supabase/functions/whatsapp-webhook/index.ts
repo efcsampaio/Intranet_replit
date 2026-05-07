@@ -101,6 +101,23 @@ function normalizePhone(jid: string): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  // Meta Cloud API webhook verification (GET hub.challenge)
+  if (req.method === "GET") {
+    const url = new URL(req.url);
+    const mode = url.searchParams.get("hub.mode");
+    const token = url.searchParams.get("hub.verify_token");
+    const challenge = url.searchParams.get("hub.challenge");
+    const expected = Deno.env.get("WHATSAPP_VERIFY_TOKEN");
+    console.log("webhook GET verify:", { mode, hasToken: !!token, hasExpected: !!expected });
+    if (mode === "subscribe" && expected && token === expected && challenge) {
+      return new Response(challenge, {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "text/plain" },
+      });
+    }
+    return new Response("forbidden", { status: 403, headers: corsHeaders });
+  }
+
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
