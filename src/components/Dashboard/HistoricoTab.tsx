@@ -327,6 +327,7 @@ function HistoricoCancelamentosCard() {
     const map = new Map<string, { contratos: number; totalValor: number }>();
     for (const p of fechados) {
       for (const c of p.porCondominio ?? []) {
+        if (!isCondominioValido(c.condominio)) continue;
         const agg = map.get(c.condominio) ?? { contratos: 0, totalValor: 0 };
         agg.contratos += Number(c.contratos ?? 0);
         agg.totalValor += Number(c.totalValor ?? 0);
@@ -364,7 +365,7 @@ function HistoricoCancelamentosCard() {
         ? (data.instaladasAguardandoPorCondominio as Array<{ nome: string; qtd: number }>)
         : [];
       const map = new Map<string, number>();
-      for (const it of list) map.set(it.nome, Number(it.qtd ?? 0));
+      for (const it of list) map.set(normalizeCondominio(it.nome), Number(it.qtd ?? 0));
       return map;
     },
   });
