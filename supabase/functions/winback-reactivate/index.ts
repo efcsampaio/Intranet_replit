@@ -5,7 +5,7 @@ import {
   sendTemplate,
   sanitizePhone,
   templatesFromSettings,
-  firstName,
+  
   formatDateBR,
   renderTemplatePreview,
 } from "../_shared/whatsapp-cloud.ts";
