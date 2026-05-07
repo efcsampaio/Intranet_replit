@@ -1,83 +1,81 @@
-## Objetivo
+# Migração Evolution API → WhatsApp Cloud API (Meta)
 
-Substituir totalmente a Evolution API pela WhatsApp Cloud API (Meta) como camada de envio/recebimento de mensagens do WhatsApp, mantendo todo o restante do sistema (IA, conversas, handoff, campanhas, gamificação) funcionando igual.
+## Mapeamento dos templates
 
----
+| Template Meta | Variáveis | Usado em |
+|---|---|---|
+| `elis_posso_te_apresentar` (pt_BR) | `{{1}}=nome` | **whatsapp-outreach** (1º contato com lead frio / sem teste de velocidade detalhado) |
+| `_vi_que_seu_teste_indicou` (pt_BR) | `{{1}}=nome`, `{{2}}=plano`, `{{3}}=provedor` | **whatsapp-outreach** (quando o lead tem dados de speed test) e **churn-seed-test** |
+| `aqui__a_elis_da_k2_network` (pt_BR) | `{{1}}=nome`, `{{2}}=data`, `{{3}}=plano` | **winback-reactivate** + **churn-campaign-drain** |
 
-## O que muda do ponto de vista do negócio
+Regra no `whatsapp-outreach`: se o lead tem `provider`+`download` → usa `_vi_que_seu_teste_indicou`. Senão → `elis_posso_te_apresentar`.
 
-- **Iniciar conversa** (outreach, winback, churn, notify-master) só será possível com **template aprovado** pela Meta. Você confirmou que tem.
-- **Resposta dentro de 24h** de uma mensagem recebida do cliente: pode mandar texto livre normal.
-- **Mensagens de áudio recebidas**: Cloud API entrega só a `media_id`; precisamos baixar o binário via endpoint da Meta antes de transcrever.
-- **Webhook**: precisará ser configurado manualmente no painel do Meta App apontando pra nossa edge function, com um Verify Token.
+## Notificação interna (notify-master)
 
----
+Vamos criar um template novo `notificacao_handoff_master` na Meta (1 var: `{{1}}=resumo`). Enquanto não for aprovado, o `notify-master` fica desativado (retorna skipped). Te passo o texto exato pra colar na Meta no final.
 
-## Etapas
+## O que muda no código
 
-### 1. Helper compartilhado novo: `_shared/whatsapp.ts`
-Substitui `_shared/evolution.ts`. Funções:
-- `sendWhatsAppText({ phone, text })` — envio de texto livre (janela 24h)
-- `sendWhatsAppTemplate({ phone, templateName, languageCode, components })` — envio de template aprovado
-- `downloadWhatsAppMedia(mediaId)` → retorna `{ base64, mimetype }` (faz GET no `/{media-id}` pra obter URL e depois baixa o binário)
-- Todos lendo `WHATSAPP_ACCESS_TOKEN` e `WHATSAPP_PHONE_NUMBER_ID` dos secrets
+### 1. Novo helper compartilhado
+`supabase/functions/_shared/whatsapp-cloud.ts` com:
+- `sendTemplate({ phone, template, language, variables[] })` → POST `https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages`
+- `sendText({ phone, text })` → mensagem de texto livre (só funciona dentro da janela de 24h após resposta do cliente)
+- Sanitização de telefone (E.164 sem `+`, garante DDI 55)
+- Lê `WHATSAPP_ACCESS_TOKEN` e `WHATSAPP_PHONE_NUMBER_ID` (já existem nos secrets ✅)
 
-### 2. Webhook `whatsapp-webhook`
-- Trocar parser do envelope Evolution v2 → envelope Meta (`entry[].changes[].value.messages[]`)
-- Adicionar handler **GET** pra verificação do webhook (`hub.mode`, `hub.verify_token`, `hub.challenge`) usando novo secret `WHATSAPP_VERIFY_TOKEN`
-- Áudio: ler `messages[].audio.id` → chamar `downloadWhatsAppMedia` → transcrever com Lovable AI (já temos)
-- Manter toda a lógica de conversation/handoff/dispatch intacta
+### 2. Edge functions atualizadas
+- **`whatsapp-outreach`**: troca `sendEvolutionText` por `sendTemplate` com seleção dinâmica de template baseada nos dados do lead
+- **`winback-reactivate`**: usa `aqui__a_elis_da_k2_network` com `{nome, data_cancelamento, plano_antigo}`
+- **`churn-campaign-drain`**: idem winback
+- **`churn-seed-test`**: usa `_vi_que_seu_teste_indicou` (mock data)
+- **`resend-last-handoff`**: usa `sendText` (mensagem livre — só serve em conversas já abertas)
+- **`notify-master`**: desativado por enquanto (retorna `skipped: template_pending`)
+- **`whatsapp-webhook`**: já recebe webhook da Cloud API hoje? Vou verificar e ajustar parsing se necessário
 
-### 3. Funções de envio (substituir `sendEvolutionText`)
-Trocar a chamada em:
-- `whatsapp-ai-respond` — resposta dentro da janela de 24h → `sendWhatsAppText`
-- `whatsapp-outreach` — primeiro contato → `sendWhatsAppTemplate`
-- `winback-reactivate` — reativação → `sendWhatsAppTemplate`
-- `notify-master` — notificação → `sendWhatsAppTemplate`
-- `resend-last-handoff` — reenvio (provavelmente dentro de 24h) → `sendWhatsAppText`
-- `churn-campaign-drain` + `churn-seed-test` — campanha → `sendWhatsAppTemplate`
+### 3. Limpeza
+- Remover dependência de `EVOLUTION_API_URL` / `EVOLUTION_API_KEY` / `EVOLUTION_INSTANCE` das funções acima
+- `evolution-healthcheck` e o componente `EvolutionHealthcheck.tsx`: trocar por um healthcheck que pinga `GET /v21.0/{PHONE_NUMBER_ID}` da Cloud API (valida token + número)
+- Manter `whatsapp_outreach.evolution_response` (só renomeio o uso pra `provider_response` no novo código, sem migration de coluna pra não quebrar histórico)
 
-Cada função que dispara template vai precisar dos parâmetros do template (nome + idioma + variáveis). Vou usar nomes de placeholder e te pedir os nomes reais dos templates aprovados em seguida.
+### 4. Tabela `whatsapp_settings`
+Adicionar (via migration) colunas opcionais:
+- `outreach_template_default text` (default `'elis_posso_te_apresentar'`)
+- `outreach_template_speedtest text` (default `'_vi_que_seu_teste_indicou'`)
+- `winback_template text` (default `'aqui__a_elis_da_k2_network'`)
+- `template_language text` (default `'pt_BR'`)
 
-### 4. Healthcheck
-- Renomear conceitualmente `evolution-healthcheck` → `whatsapp-healthcheck` (mantenho a função antiga como alias por compatibilidade do front e crio uma nova)
-- Verifica: token válido (GET `/{phone-number-id}`), retorna nome do número, status, qualidade
+Permite trocar templates futuramente sem mexer em código.
 
-### 5. Componentes admin (frontend)
-- `EvolutionHealthcheck.tsx` → adaptar pra mostrar dados do Cloud API (display name, quality rating, verified status)
-- `AdminWhatsApp.tsx` e `AdminBotIA.tsx` → trocar labels "Evolution" por "WhatsApp Cloud API", remover campos de instância/URL (não existem mais), adicionar campo informativo do Phone Number ID
+## Detalhes técnicos
 
-### 6. Secret novo necessário
-- `WHATSAPP_VERIFY_TOKEN` — string aleatória que você inventa (ex: `k2-webhook-2026-secret`). Vou pedir via formulário seguro.
+Payload Cloud API (exemplo winback):
+```json
+POST /v21.0/{PHONE_NUMBER_ID}/messages
+Authorization: Bearer {WHATSAPP_ACCESS_TOKEN}
+{
+  "messaging_product": "whatsapp",
+  "to": "5511981969605",
+  "type": "template",
+  "template": {
+    "name": "aqui__a_elis_da_k2_network",
+    "language": { "code": "pt_BR" },
+    "components": [{
+      "type": "body",
+      "parameters": [
+        { "type": "text", "text": "Edson" },
+        { "type": "text", "text": "15/01/2026" },
+        { "type": "text", "text": "400 MEGAS" }
+      ]
+    }]
+  }
+}
+```
 
-### 7. Limpeza
-- Manter os secrets `EVOLUTION_*` por enquanto (não deletar, caso precise rollback)
-- Marcar `_shared/evolution.ts` como deprecated mas não deletar nesta passada
+## Ordem de execução
+1. Criar migration (colunas em `whatsapp_settings`)
+2. Criar helper `whatsapp-cloud.ts`
+3. Refatorar as 6 edge functions
+4. Atualizar `evolution-healthcheck` → `whatsapp-cloud-healthcheck` (mantenho o nome do arquivo pra não quebrar UI; só troco a lógica interna) e o componente React
+5. Te passar o texto do template `notificacao_handoff_master` pra você criar na Meta
 
----
-
-## Configuração manual que você fará no Meta após o deploy
-
-1. Acessar Meta App → WhatsApp → Configuração → Webhooks
-2. **URL de callback**: `https://qzzhdsrerqvbgrenptyo.supabase.co/functions/v1/whatsapp-webhook`
-3. **Verify Token**: o mesmo valor que cadastrarmos em `WHATSAPP_VERIFY_TOKEN`
-4. **Campos a inscrever**: `messages` (e opcionalmente `message_template_status_update`)
-5. Clicar em "Verificar e salvar"
-
----
-
-## Antes de eu começar a codar, preciso de você:
-
-**Lista de templates aprovados** (nome exato como cadastrado na Meta + idioma `pt_BR`/`en_US` + quantas variáveis cada um tem):
-
-| Função do sistema | Nome do template | Idioma | Variáveis ({{1}}, {{2}}...) |
-|---|---|---|---|
-| `whatsapp-outreach` (1º contato comercial) | ? | ? | ? |
-| `winback-reactivate` (reativar lead frio) | ? | ? | ? |
-| `notify-master` (notificar admin) | ? | ? | ? |
-| `churn-campaign` (campanha de churn) | ? | ? | ? |
-| `resend-last-handoff` (handoff comercial) | ? | ? | ? |
-
-Se algum template ainda não existe, podemos usar **`hello_world`** (template padrão da Meta, sempre aprovado, sem variáveis) como placeholder temporário pra eu não travar.
-
-Me passa essa lista (ou diz "usa hello_world em tudo por enquanto") e eu sigo com a implementação completa.
+Posso seguir?
