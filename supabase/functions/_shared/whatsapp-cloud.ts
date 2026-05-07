@@ -73,22 +73,22 @@ export async function sendTemplate(opts: {
   templateName: string;
   language?: string;
   variables?: Array<string | number | null | undefined>;
+  namedVariables?: Record<string, string | number | null | undefined>;
 }): Promise<SendResult> {
   const phone = sanitizePhone(opts.phone);
   if (!phone) return { ok: false, status: 0, response: {}, error: "phone vazio" };
 
-  const components =
-    opts.variables && opts.variables.length > 0
-      ? [
-          {
-            type: "body",
-            parameters: opts.variables.map((v) => ({
-              type: "text",
-              text: String(v ?? ""),
-            })),
-          },
-        ]
-      : undefined;
+  let parameters: Array<Record<string, unknown>> | undefined;
+  if (opts.namedVariables && Object.keys(opts.namedVariables).length > 0) {
+    parameters = Object.entries(opts.namedVariables).map(([name, val]) => ({
+      type: "text",
+      parameter_name: name,
+      text: String(val ?? ""),
+    }));
+  } else if (opts.variables && opts.variables.length > 0) {
+    parameters = opts.variables.map((v) => ({ type: "text", text: String(v ?? "") }));
+  }
+  const components = parameters ? [{ type: "body", parameters }] : undefined;
 
   const body: Record<string, unknown> = {
     messaging_product: "whatsapp",
