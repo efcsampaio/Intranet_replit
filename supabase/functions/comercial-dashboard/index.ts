@@ -516,38 +516,12 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
   const entradasPorCondominio = new Map<string, number>();
   if (targets.size === 0) return entradasPorCondominio;
 
-  // Mesma lógica do card "Instalações no período": contratos status A
-  // cuja data_ativacao cai exatamente dentro do filtro selecionado.
+  // Replica o comparativo do card Financeiro: monta a lista de contratos ativados
+  // no período e agrupa pelo mesmo nome exibido em instaladasAguardandoLista
+  // (condomínio do cliente; quando não houver, bairro), só que usando a janela
+  // histórica recebida em vez do mês atual.
   const contratosAtivacao = await fetchContratosComFiltro(apiToken, "data_ativacao", startDate, endDate);
   const condominioNomeMap = await carregarCondominiosNomeMap(apiToken);
-  const idsCondominioParaChave = new Map<string, string>();
-  for (const [id, nome] of condominioNomeMap.entries()) {
-    const chave = normalizarTexto(nome);
-    if (targets.has(chave)) idsCondominioParaChave.set(id, chave);
-  }
-
-  const clienteParaChaveCondominio = new Map<string, string>();
-  const idsCondominiosAlvo = [...idsCondominioParaChave.keys()];
-  for (let i = 0; i < idsCondominiosAlvo.length; i += 50) {
-    const chunk = idsCondominiosAlvo.slice(i, i + 50);
-    const clientesResp = await ixcListar(apiToken, "/cliente", {
-      qtype: "cliente.id_condominio",
-      query: "",
-      session: "1",
-      sortname: "id",
-      sortorder: "asc",
-      rp: "5000",
-      page: "1",
-      grid_param: gridParam([{ TB: "cliente.id_condominio", OP: "IN", P: chunk.join(",") }]),
-    }).catch(() => ({ registros: [] }));
-    for (const cli of clientesResp.registros ?? []) {
-      const idCliente = String(cli.id ?? "").trim();
-      const idCond = String(cli.id_condominio ?? "").trim();
-      const chave = idsCondominioParaChave.get(idCond);
-      if (idCliente && chave) clienteParaChaveCondominio.set(idCliente, chave);
-    }
-  }
-
   const entradasMap = new Map<string, Record<string, unknown>>();
   for (const c of contratosAtivacao) {
     if (String(c.status ?? "") !== "A") continue;
@@ -557,24 +531,16 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
   }
 
   const entradas = Array.from(entradasMap.values());
+  const idsClientesEntradas = new Set(entradas.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean));
+  const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientesEntradas, condominioNomeMap);
 
   for (const item of entradas) {
     const idCliente = String(item.id_cliente ?? "").trim();
-    const chavePorCliente = idCliente ? clienteParaChaveCondominio.get(idCliente) : undefined;
-    if (chavePorCliente) {
-      entradasPorCondominio.set(chavePorCliente, (entradasPorCondominio.get(chavePorCliente) ?? 0) + 1);
-      continue;
-    }
     const idCondominio = String(item.id_condominio ?? item.condominio_id ?? item.id_cliente_condominio ?? "").trim();
-    const chavePorContrato = idCondominio && idCondominio !== "0" ? idsCondominioParaChave.get(idCondominio) : undefined;
-    if (chavePorContrato) {
-      entradasPorCondominio.set(chavePorContrato, (entradasPorCondominio.get(chavePorContrato) ?? 0) + 1);
-      continue;
-    }
     const nome =
+      (idCliente ? clienteCondominioMap.get(idCliente) : "") ||
       (idCondominio && idCondominio !== "0" ? condominioNomeMap.get(idCondominio) : "") ||
-      String(item.condominio ?? item.nome_condominio ?? item.cliente_condominio ?? item.condominio_nome ?? "").trim() ||
-      "Não informado";
+      String(item.condominio ?? item.nome_condominio ?? item.cliente_condominio ?? item.condominio_nome ?? "").trim();
     const chaveNormalizada = normalizarTexto(nome);
     if (!targets.has(chaveNormalizada)) continue;
     entradasPorCondominio.set(chaveNormalizada, (entradasPorCondominio.get(chaveNormalizada) ?? 0) + 1);
