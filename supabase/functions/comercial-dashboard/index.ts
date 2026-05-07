@@ -564,40 +564,21 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
   const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
   const entradasPorCondominio = new Map<string, number>();
   if (targets.size === 0) return entradasPorCondominio;
-  const [contratosAtivacaoResp, contratosCadastroResp] = await Promise.all([
-    ixcListar(apiToken, "/cliente_contrato", { qtype: "id", query: "", session: "1", sortname: "data_ativacao", sortorder: "desc", rp: "5000", page: "1", grid_param: "[]" }),
-    ixcListar(apiToken, "/cliente_contrato", { qtype: "id", query: "", session: "1", sortname: "data_cadastro_sistema", sortorder: "desc", rp: "1000", page: "1", grid_param: "[]" }),
-  ]);
-  const contratosAtivacao = contratosAtivacaoResp.registros ?? [];
-  const contratosCadastro = contratosCadastroResp.registros ?? [];
+
+  // Mesma lógica do card "Instalações no período": contratos status A
+  // cuja data_ativacao cai exatamente dentro do filtro selecionado.
+  const contratosAtivacao = await fetchContratosComFiltro(apiToken, "data_ativacao", startDate, endDate);
   const condominioNomeMap = await carregarCondominiosNomeMap(apiToken);
 
-  const anoMesAtual = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).substring(0, 7);
-  const instaladasMes = contratosAtivacao.filter((c) => {
-    const d = getDataAtivacaoContrato(c);
-    return c.status === "A" && Boolean(d && d.substring(0, 7) === anoMesAtual);
-  });
-  const isPreAguardando = (pc: Record<string, unknown>) => {
-    const sc = String(pc.status_contrato ?? "").toLowerCase();
-    if (sc.includes("pré-contrato") || sc.includes("pre-contrato") || sc.includes("pre_contrato")) return true;
-    const d = String(pc.data_ativacao ?? "").substring(0, 10);
-    return !d || d === "0000-00-00";
-  };
-  const preMesDedup = (() => {
-    const vistos = new Set<string>();
-    const out: Array<Record<string, unknown>> = [];
-    for (const pc of contratosCadastro) {
-      if (!isPreAguardando(pc)) continue;
-      const d = getDataBaseContrato(pc);
-      if (!d || d.substring(0, 7) !== anoMesAtual) continue;
-      const k = getChaveContrato(pc);
-      if (k && vistos.has(k)) continue;
-      if (k) vistos.add(k);
-      out.push(pc);
-    }
-    return out;
-  })();
-  const entradas = [...instaladasMes, ...preMesDedup];
+  const entradasMap = new Map<string, Record<string, unknown>>();
+  for (const c of contratosAtivacao) {
+    if (String(c.status ?? "") !== "A") continue;
+    if (!isDateWithin(getDataAtivacaoContrato(c), startDate, endDate)) continue;
+    const chaveContrato = getChaveContrato(c);
+    if (chaveContrato) entradasMap.set(chaveContrato, c);
+  }
+
+  const entradas = Array.from(entradasMap.values());
   const idsClientesEntradas = new Set(entradas.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean));
   const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientesEntradas);
 
