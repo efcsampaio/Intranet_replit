@@ -1,5 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
+import {
+  getCloudCredentials,
+  sendTemplate,
+  sanitizePhone,
+  templatesFromSettings,
+  firstName,
+  renderTemplatePreview,
+} from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,28 +17,8 @@ const corsHeaders = {
 interface Payload {
   lead_id?: string;
   phone?: string;
-  message?: string;
   mode?: "auto" | "manual";
-  // optional context for template variables when invoked from client
   variables?: Record<string, string | number | undefined | null>;
-}
-
-function sanitizePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  // Brazil: ensure country code 55
-  if (digits.startsWith("55")) return digits;
-  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
-  return digits;
-}
-
-function renderTemplate(
-  tpl: string,
-  vars: Record<string, string | number | undefined | null>,
-): string {
-  return tpl.replace(/\{(\w+)\}/g, (_m, k) => {
-    const v = vars[k];
-    return v === undefined || v === null ? "" : String(v);
-  });
 }
 
 Deno.serve(async (req) => {
@@ -40,13 +27,11 @@ Deno.serve(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const EVO_URL = Deno.env.get("EVOLUTION_API_URL");
-    const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
-    const EVO_INSTANCE_HINT = Deno.env.get("EVOLUTION_INSTANCE");
 
-    if (!EVO_URL || !EVO_KEY) {
+    const creds = getCloudCredentials();
+    if (!creds) {
       return new Response(
-        JSON.stringify({ error: "Evolution API not configured" }),
+        JSON.stringify({ error: "WhatsApp Cloud API not configured" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
@@ -55,7 +40,6 @@ Deno.serve(async (req) => {
     const body = (await req.json()) as Payload;
     const mode = body.mode ?? "auto";
 
-    // Load settings
     const { data: settings } = await admin
       .from("whatsapp_settings")
       .select("*")
@@ -76,7 +60,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Resolve lead context
+    const tplCfg = templatesFromSettings(settings);
+
     let lead: any = null;
     if (body.lead_id) {
       const { data } = await admin
@@ -96,7 +81,6 @@ Deno.serve(async (req) => {
     }
     const phone = sanitizePhone(rawPhone);
 
-    // Anti-spam: cooldown
     const { data: canSend } = await admin.rpc("can_send_whatsapp", {
       _phone: phone,
       _days: settings.cooldown_days,
@@ -108,56 +92,45 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Build message
-    const vars = {
-      nome: lead?.name ?? body.variables?.nome ?? "",
-      provedor: lead?.provider ?? body.variables?.provedor ?? "",
-      download: lead?.download ?? body.variables?.download ?? "",
-      upload: lead?.upload ?? body.variables?.upload ?? "",
-      ping: lead?.ping ?? body.variables?.ping ?? "",
-      plano: lead?.plan ?? body.variables?.plano ?? "",
-      score: body.variables?.score ?? "",
-    };
-    const message =
-      body.message ?? renderTemplate(settings.message_template, vars);
+    const nome = firstName(lead?.name ?? body.variables?.nome ?? "");
+    const provedor = String(lead?.provider ?? body.variables?.provedor ?? "").trim();
+    const download = String(lead?.download ?? body.variables?.download ?? "").trim();
 
-    // Resolve instância (com fallback de auto-discovery se secret estiver inválido)
-    let instanceName: string;
-    let instanceSource: string;
-    try {
-      const resolved = await resolveEvolutionInstance({
-        url: EVO_URL, apiKey: EVO_KEY, hint: EVO_INSTANCE_HINT,
-      });
-      instanceName = resolved.instance;
-      instanceSource = resolved.source;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return new Response(JSON.stringify({ error: `Evolution: ${msg}` }), {
-        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    // Decide template: se tem provedor + download usa speedtest, senão default
+    let templateName: string;
+    let variables: Array<string | number>;
+    if (provedor && download) {
+      templateName = tplCfg.outreach_speedtest;
+      variables = [nome || "tudo bem", download, provedor];
+    } else {
+      templateName = tplCfg.outreach_default;
+      variables = [nome || "tudo bem"];
     }
-    console.log(`[outreach] using instance="${instanceName}" source=${instanceSource}`);
 
-    const sent = await sendEvolutionText({
-      url: EVO_URL, apiKey: EVO_KEY, instance: instanceName, phone, text: message,
+    const sent = await sendTemplate({
+      creds,
+      phone,
+      templateName,
+      language: tplCfg.language,
+      variables,
     });
-    const evoJson = sent.response;
-    const success = sent.ok;
+
+    const message = renderTemplatePreview(templateName, variables);
 
     await admin.from("whatsapp_outreach").insert({
       lead_id: lead?.id ?? body.lead_id ?? null,
       phone,
       message,
       mode,
-      status: success ? "success" : "failed",
-      error: success ? null : `HTTP ${sent.status}: ${JSON.stringify(evoJson)}`,
-      evolution_response: evoJson,
+      status: sent.ok ? "success" : "failed",
+      error: sent.ok ? null : sent.error,
+      evolution_response: { provider: "whatsapp_cloud", template: templateName, ...sent.response },
     });
 
     return new Response(
-      JSON.stringify({ success, response: evoJson }),
+      JSON.stringify({ success: sent.ok, template: templateName, response: sent.response }),
       {
-        status: success ? 200 : 502,
+        status: sent.ok ? 200 : 502,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       },
     );
