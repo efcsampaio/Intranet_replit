@@ -530,10 +530,15 @@ async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondom
   }
 
   const entradas = Array.from(entradasMap.values());
+  const idsClientesEntradas = new Set(entradas.map((item) => String(item.id_cliente ?? "").trim()).filter(Boolean));
+  const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientesEntradas, condominioNomeMap);
 
   for (const item of entradas) {
+    const idCliente = String(item.id_cliente ?? "").trim();
+    const nomePorCliente = idCliente ? clienteCondominioMap.get(idCliente) : undefined;
     const idCondominio = String(item.id_condominio ?? item.condominio_id ?? item.id_cliente_condominio ?? "").trim();
     const nome =
+      nomePorCliente ||
       (idCondominio && idCondominio !== "0" ? condominioNomeMap.get(idCondominio) : "") ||
       String(item.condominio ?? item.nome_condominio ?? item.cliente_condominio ?? item.condominio_nome ?? "").trim() ||
       "Não informado";
