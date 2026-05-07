@@ -121,8 +121,10 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
         b.pending.push(c);
       }
       const lc = (c.campaign_lifecycle as CampaignLifecycle) ?? "ativa";
-      if (lc === "encerrada") b.lifecycle = "encerrada";
-      else if (lc === "pausada" && b.lifecycle !== "encerrada") b.lifecycle = "pausada";
+      // lifecycle do bucket = mais "viva" entre os registros (ativa > pausada > encerrada).
+      // Assim, 1 registro encerrado isolado não esconde a campanha inteira.
+      if (lc === "ativa") b.lifecycle = "ativa";
+      else if (lc === "pausada" && b.lifecycle === "encerrada") b.lifecycle = "pausada";
     });
     // ordena pendentes por horário previsto
     map.forEach((b) => {
