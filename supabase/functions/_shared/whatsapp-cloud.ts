@@ -181,10 +181,11 @@ export function renderTemplatePreview(
       // {{nome}}, {{numero_mb2}}, {{provedor}}
       return `Olá ${v[0] || ""}! Vi que seu teste indicou ${v[1] || ""} Mbps\nno provedor ${v[2] || ""}. Posso te mostrar como melhorar?`;
     case "aqui__a_elis_da_k2_network":
-      // {{data}}, {{planomb}}
+      // {{nome}}, {{data}}, {{plano}}
       return (
-        `Faz um tempo que você saiu da nossa base foi em ${v[0] || ""}, no plano ${v[1] || ""}. ` +
-        `A gente sente falta de clientes como você, e queria entender o que poderia ter sido diferente. ` +
+        `Oi ${v[0] || ""}! Aqui é a Elis, da K2 Network.\n\n` +
+        `Faz um tempo que você saiu da nossa base foi em ${v[1] || ""}, no plano ${v[2] || ""}.\n` +
+        `A gente sente falta de clientes como você, e queria entender o que poderia ter sido diferente.\n` +
         `Tem 1 minutinho pra me contar o que te fez cancelar? Sua resposta vai direto pra quem pode mudar as coisas por aqui. 🙏`
       );
     case "elis_da_k2_network":
