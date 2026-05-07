@@ -514,6 +514,42 @@ async function carregarCondominiosNomeMap(apiToken: string) {
   return condominioNomeMap;
 }
 
+async function carregarCondominiosPorNomeNormalizado(apiToken: string) {
+  const condominiosResp = await ixcListar(apiToken, "/cliente_condominio", { qtype: "id", query: "", session: "1", sortname: "id", sortorder: "asc", rp: "5000", page: "1", grid_param: "[]" }).catch(() => ({ registros: [] }));
+  const map = new Map<string, string[]>();
+  for (const cond of condominiosResp.registros ?? []) {
+    const id = String(cond.id ?? cond.id_condominio ?? "").trim();
+    const nome = String(cond.condominio ?? cond.nome ?? cond.descricao ?? cond.razao ?? cond.fantasia ?? "").trim();
+    const chave = normalizarTexto(nome);
+    if (!id || !chave) continue;
+    const ids = map.get(chave) ?? [];
+    ids.push(id);
+    map.set(chave, ids);
+  }
+  return map;
+}
+
+async function contarContratosAtivadosPorCondominio(apiToken: string, idCondominio: string, startDate: string, endDate: string) {
+  const data = await ixcListar(apiToken, "/cliente_contrato", {
+    qtype: "cliente_contrato.id_condominio",
+    query: idCondominio,
+    session: "1",
+    sortname: "cliente_contrato.data_ativacao",
+    sortorder: "desc",
+    rp: "1",
+    page: "1",
+    grid_param: gridParam([
+      { TB: "cliente_contrato.id_condominio", OP: "=", P: idCondominio },
+      { TB: "cliente_contrato.status", OP: "=", P: "A" },
+      { TB: "cliente_contrato.data_ativacao", OP: ">=", P: startDate },
+      { TB: "cliente_contrato.data_ativacao", OP: "<=", P: endDate },
+    ]),
+  });
+  const total = parseInt(String(data?.total ?? "0"), 10);
+  if (Number.isFinite(total)) return total;
+  return Array.isArray(data?.registros) ? data.registros.length : 0;
+}
+
 async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondominios: string[], startDate: string, endDate: string) {
   const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
   const entradasPorCondominio = new Map<string, number>();
