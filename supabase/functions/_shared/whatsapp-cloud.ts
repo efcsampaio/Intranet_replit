@@ -133,9 +133,9 @@ export function templatesFromSettings(
 ): WhatsappTemplateConfig {
   return {
     outreach_default:
-      settings?.outreach_template_default || "elis_posso_te_apresentar",
+      settings?.outreach_template_default || "_aqui__a_elis_da_k2_network",
     outreach_speedtest:
-      settings?.outreach_template_speedtest || "_vi_que_seu_teste_indicou",
+      settings?.outreach_template_speedtest || "vi_que_seu_teste_indicou",
     winback: settings?.winback_template || "aqui__a_elis_da_k2_network",
     language: settings?.template_language || "pt_BR",
   };
