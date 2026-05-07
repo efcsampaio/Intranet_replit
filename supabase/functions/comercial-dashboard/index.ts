@@ -530,23 +530,34 @@ async function carregarCondominiosPorNomeNormalizado(apiToken: string) {
 }
 
 async function contarContratosAtivadosPorCondominio(apiToken: string, idCondominio: string, startDate: string, endDate: string) {
-  const data = await ixcListar(apiToken, "/cliente_contrato", {
-    qtype: "cliente_contrato.id_condominio",
-    query: idCondominio,
-    session: "1",
-    sortname: "cliente_contrato.data_ativacao",
-    sortorder: "desc",
-    rp: "1",
-    page: "1",
-    grid_param: gridParam([
-      { TB: "cliente_contrato.id_condominio", OP: "=", P: idCondominio },
-      { TB: "cliente_contrato.data_ativacao", OP: ">=", P: startDate },
-      { TB: "cliente_contrato.data_ativacao", OP: "<=", P: endDate },
-    ]),
-  });
-  const total = parseInt(String(data?.total ?? "0"), 10);
-  if (Number.isFinite(total)) return total;
-  return Array.isArray(data?.registros) ? data.registros.length : 0;
+  let total = 0;
+  let pagina = 1;
+  const rp = 500;
+  while (pagina <= 20) {
+    const data = await ixcListar(apiToken, "/cliente_contrato", {
+      qtype: "cliente_contrato.data_ativacao",
+      query: "",
+      session: "1",
+      sortname: "cliente_contrato.data_ativacao",
+      sortorder: "desc",
+      rp: String(rp),
+      page: String(pagina),
+      grid_param: gridParam([
+        { TB: "cliente_contrato.id_condominio", OP: "=", P: idCondominio },
+        { TB: "cliente_contrato.data_ativacao", OP: ">=", P: startDate },
+        { TB: "cliente_contrato.data_ativacao", OP: "<=", P: endDate },
+      ]),
+    });
+    const registros = Array.isArray(data?.registros) ? data.registros : [];
+    if (pagina === 1) {
+      const t = parseInt(String(data?.total ?? "0"), 10);
+      if (Number.isFinite(t) && t > 0) return t;
+    }
+    total += registros.length;
+    if (registros.length < rp) break;
+    pagina += 1;
+  }
+  return total;
 }
 
 async function carregarEntradasCondominiosPeriodo(apiToken: string, targetCondominios: string[], startDate: string, endDate: string) {
