@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
+import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -455,10 +456,11 @@ async function executeSendMarketingMaterial(args: {
   evoUrl: string;
   evoKey: string;
   evoInstance: string;
+  cloudCreds: CloudCredentials | null;
   phone: string;
   toolArgs: { kind: "planos_default" | "by_id"; material_id?: string };
 }): Promise<{ ok: boolean; reason?: string; material?: any }> {
-  const { admin, evoUrl, evoKey, evoInstance, phone, toolArgs } = args;
+  const { admin, evoUrl, evoKey, evoInstance, cloudCreds, phone, toolArgs } = args;
   let query = admin.from("bot_marketing_materials").select("*").eq("active", true);
   if (toolArgs.kind === "planos_default") {
     query = query.eq("is_default_for_plans", true);
@@ -476,6 +478,18 @@ async function executeSendMarketingMaterial(args: {
   const mediaKind = kindMap[mat.kind] ?? "document";
   const ext = (mat.mime_type ?? "").split("/")[1] ?? "bin";
   const fileName = `${(mat.title ?? "material").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.${ext}`;
+
+  if (cloudCreds) {
+    const sent = await sendCloudMedia({
+      creds: cloudCreds,
+      phone,
+      mediaUrl: mat.file_url,
+      kind: mediaKind,
+      fileName,
+      caption: mat.caption ?? "",
+    });
+    return { ok: sent.ok, reason: sent.ok ? undefined : `cloud status ${sent.status}: ${sent.error ?? "erro"}`, material: { id: mat.id, title: mat.title } };
+  }
 
   const instanceName = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
   const sent = await sendWhatsAppMedia(evoUrl, evoKey, instanceName, phone, {
@@ -771,9 +785,10 @@ Deno.serve(async (req) => {
     const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
     const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE");
     const COMMERCIAL_NUMBER = Deno.env.get("COMMERCIAL_HANDOFF_NUMBER") ?? null;
+    const cloudCreds = getCloudCredentials();
 
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not set");
-    if (!EVO_URL || !EVO_KEY || !EVO_INSTANCE) throw new Error("Evolution API not configured");
+    if (!cloudCreds && (!EVO_URL || !EVO_KEY || !EVO_INSTANCE)) throw new Error("WhatsApp sender not configured");
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const { conversation_id, phone } = (await req.json()) as Payload;
@@ -838,8 +853,9 @@ Deno.serve(async (req) => {
       } catch (_) { /* nome é opcional */ }
 
       const offHoursMsg = offHoursReply(firstName);
-      const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-      const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, offHoursMsg);
+      const sent = cloudCreds
+        ? await sendCloudText({ creds: cloudCreds, phone, text: offHoursMsg })
+        : await sendWhatsApp(EVO_URL!, EVO_KEY!, (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!, phone, offHoursMsg);
 
       await admin.from("whatsapp_messages").insert({
         conversation_id,
@@ -882,8 +898,9 @@ Deno.serve(async (req) => {
         .eq("id", conversation_id);
       const handoffMsg =
         "Claro! 🙋 Vou te transferir para um atendente humano. Em instantes alguém vai te responder por aqui.";
-      const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-      const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, handoffMsg);
+      const sent = cloudCreds
+        ? await sendCloudText({ creds: cloudCreds, phone, text: handoffMsg })
+        : await sendWhatsApp(EVO_URL!, EVO_KEY!, (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!, phone, handoffMsg);
       await admin.from("whatsapp_messages").insert({
         conversation_id,
         role: "assistant",
@@ -1111,9 +1128,10 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           } else if (fname === "send_marketing_material") {
             const matRes = await executeSendMarketingMaterial({
               admin,
-              evoUrl: EVO_URL,
-              evoKey: EVO_KEY,
-              evoInstance: EVO_INSTANCE,
+              evoUrl: EVO_URL ?? "",
+              evoKey: EVO_KEY ?? "",
+              evoInstance: EVO_INSTANCE ?? "",
+              cloudCreds,
               phone,
               toolArgs: fargs,
             });
@@ -1150,8 +1168,6 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       reply = "Desculpe, estou com dificuldade técnica agora. Vou pedir pra um atendente continuar com você. 🙏";
     }
 
-    const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-
     // Decide se responde com áudio (TTS) ou texto — controles vêm da config.
     const ttsCfgRow = cfg as any;
     const ttsTrigger = (ttsCfgRow.tts_trigger ?? "ambos") as TtsTrigger;
@@ -1166,7 +1182,10 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     if (!reply) {
       // Sem texto a enviar (ex.: já mandamos o folder via tool e o modelo não trouxe frase extra)
       console.log("[ai] reply vazio — pulando envio de texto/áudio");
+    } else if (cloudCreds) {
+      sent = await sendCloudText({ creds: cloudCreds, phone, text: reply });
     } else if (wantsAudio && reply.length <= ttsMaxChars) {
+      const instanceName = (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!;
       const ttsCfg: TtsConfig = {
         voice_id: ttsCfgRow.tts_voice_id ?? ELEVENLABS_VOICE_ID_ROBERTA,
         model_id: ttsCfgRow.tts_model_id ?? "eleven_turbo_v2_5",
@@ -1194,7 +1213,8 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
         sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
       }
     } else {
-      sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+      const instanceName = (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!;
+      sent = await sendWhatsApp(EVO_URL!, EVO_KEY!, instanceName, phone, reply);
     }
 
     await admin.from("whatsapp_messages").insert({
