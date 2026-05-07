@@ -71,8 +71,8 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      // Template winback: {{data}}, {{planomb}} (2 variáveis)
       const variables = [
-        firstName(c.client_name) || "tudo bem",
         formatDateBR(c.cancellation_date) || "alguns meses atrás",
         c.old_plan_name || "que tinha com a gente",
       ];
