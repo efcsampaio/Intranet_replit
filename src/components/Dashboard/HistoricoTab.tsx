@@ -310,7 +310,7 @@ function HistoricoCancelamentosCard() {
   const media = fechados.length > 0 ? totalCount / fechados.length : 0;
   const ticketMedio = totalCount > 0 ? totalValor / totalCount : 0;
 
-  // Top 10 condomínios mais cancelados (somatório do período selecionado)
+  // Top 12 condomínios mais cancelados (somatório do período selecionado)
   const topCondominios = useMemo(() => {
     const map = new Map<string, { contratos: number; totalValor: number }>();
     for (const p of fechados) {
@@ -324,7 +324,7 @@ function HistoricoCancelamentosCard() {
     return Array.from(map.entries())
       .map(([condominio, v]) => ({ condominio, ...v }))
       .sort((a, b) => b.contratos - a.contratos || b.totalValor - a.totalValor)
-      .slice(0, 10);
+      .slice(0, 12);
   }, [fechados]);
 
   // Comparativo: entradas (instalações) nos mesmos condomínios no mesmo período
