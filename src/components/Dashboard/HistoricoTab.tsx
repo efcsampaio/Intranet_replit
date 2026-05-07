@@ -424,7 +424,7 @@ function HistoricoCancelamentosCard() {
         const truncate = (value: string, max: number) =>
           value.length > max ? `${value.slice(0, max - 1)}…` : value;
         const chartData = topCondominios.map((item, index) => {
-          const entradas = comparativoData?.get(item.condominio) ?? 0;
+          const entradas = comparativoData?.get(normalizeCondominio(item.condominio)) ?? 0;
           return {
             ...item,
             entradas,
