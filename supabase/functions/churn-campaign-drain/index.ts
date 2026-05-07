@@ -137,16 +137,16 @@ Deno.serve(async (req) => {
         } catch (e) { console.warn("ixc snapshot failed:", e); }
       }
 
-      // 3) Variáveis do template winback: {{data}}, {{planomb}}
       const planoOk = safePlanName(row.old_plan_name);
       const dataStr = formatDateBR(row.cancellation_date) || "alguns meses atrás";
       const planoStr = planoOk || "que tinha com a gente";
+      const nomeStr = (row.client_name || "").trim().split(/\s+/)[0] || "tudo bem";
       const variables = [dataStr, planoStr];
       const namedVariables = { data: dataStr, planomb: planoStr };
+      const headerNamedVariables = { nome: nomeStr };
 
-      // 4) Envia template
       const sent = await sendTemplate({
-        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables, namedVariables,
+        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables, namedVariables, headerNamedVariables,
       });
       const message = renderTemplatePreview(tplCfg.winback, variables);
 
