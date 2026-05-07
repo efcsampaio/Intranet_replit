@@ -97,13 +97,14 @@ Deno.serve(async (req) => {
       }, { onConflict: "ixc_contract_id" });
     if (campErr) throw new Error(`camp: ${campErr.message}`);
 
-    // 3) Envia template _vi_que_seu_teste_indicou (mock: 50 Mbps em "outro provedor")
+    // 3) Envia template vi_que_seu_teste_indicou (mock: 50 Mbps em "outro provedor")
     const variables = [firstName(clientName), 50, "outro provedor"];
+    const namedVariables = { nome: firstName(clientName), numero_mb2: "50", provedor: "outro provedor" };
     const sent = await sendTemplate({
       creds, phone,
       templateName: tplCfg.outreach_speedtest,
       language: tplCfg.language,
-      variables,
+      variables, namedVariables,
     });
     const message = renderTemplatePreview(tplCfg.outreach_speedtest, variables);
 
