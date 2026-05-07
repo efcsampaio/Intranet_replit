@@ -80,6 +80,18 @@ function buildPresetPeriodos(preset: PresetKey, customStart: string, customEnd: 
 const fmtMoney = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
+const normalizeCondominio = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+const isCondominioValido = (value: string) => {
+  const normalized = normalizeCondominio(value);
+  return Boolean(normalized && normalized !== "0" && normalized !== "nao informado" && normalized !== "sem condominio");
+};
+
 
 // ============= HOOKS =============
 
@@ -315,6 +327,7 @@ function HistoricoCancelamentosCard() {
     const map = new Map<string, { contratos: number; totalValor: number }>();
     for (const p of fechados) {
       for (const c of p.porCondominio ?? []) {
+        if (!isCondominioValido(c.condominio)) continue;
         const agg = map.get(c.condominio) ?? { contratos: 0, totalValor: 0 };
         agg.contratos += Number(c.contratos ?? 0);
         agg.totalValor += Number(c.totalValor ?? 0);
@@ -352,7 +365,7 @@ function HistoricoCancelamentosCard() {
         ? (data.instaladasAguardandoPorCondominio as Array<{ nome: string; qtd: number }>)
         : [];
       const map = new Map<string, number>();
-      for (const it of list) map.set(it.nome, Number(it.qtd ?? 0));
+      for (const it of list) map.set(normalizeCondominio(it.nome), Number(it.qtd ?? 0));
       return map;
     },
   });
@@ -411,7 +424,7 @@ function HistoricoCancelamentosCard() {
         const truncate = (value: string, max: number) =>
           value.length > max ? `${value.slice(0, max - 1)}…` : value;
         const chartData = topCondominios.map((item, index) => {
-          const entradas = comparativoData?.get(item.condominio) ?? 0;
+          const entradas = comparativoData?.get(normalizeCondominio(item.condominio)) ?? 0;
           return {
             ...item,
             entradas,
