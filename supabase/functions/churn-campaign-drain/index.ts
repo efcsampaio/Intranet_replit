@@ -1,20 +1,20 @@
-// Drena a fila de disparos da campanha winback: envia 1 mensagem inicial por execução
-// para clientes cuja janela `scheduled_send_at` já venceu. Chamado por pg_cron a cada 1min.
+// Drena a fila de disparos da campanha winback via WhatsApp Cloud API.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { resolveEvolutionInstance, evoBaseUrl } from "../_shared/evolution.ts";
 import { isWithinBusinessHours } from "../_shared/business-hours.ts";
+import {
+  getCloudCredentials,
+  sendTemplate,
+  sanitizePhone,
+  templatesFromSettings,
+  firstName,
+  formatDateBR,
+  renderTemplatePreview,
+} from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-const DEFAULT_TEMPLATE =
-  `Oi {nome}! 👋 Aqui é a Elis, da K2 Network.\n\n` +
-  `Vi que você esteve com a gente até {mes_cancelamento}{plano_clausula}. ` +
-  `Estamos fazendo uma pesquisa rápida com quem deixou nossa base — me ajuda com ` +
-  `2 perguntinhas? Prometo ser breve 🙏\n\n` +
-  `Como está sendo sua experiência com o provedor atual?`;
 
 function isJunkPlanName(v?: string | null) {
   if (!v) return true;
@@ -32,21 +32,6 @@ function safePlanName(v?: string | null) {
   if (isJunkPlanName(t) || !looksLikeInternetPlan(t)) return null;
   return t;
 }
-function sanitizePhone(raw: string) {
-  const d = raw.replace(/\D/g, "");
-  if (d.startsWith("55")) return d;
-  if (d.length === 10 || d.length === 11) return `55${d}`;
-  return d;
-}
-function firstName(full?: string) { return full ? full.trim().split(/\s+/)[0] : ""; }
-function monthName(iso?: string | null) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-}
-function renderTemplate(tpl: string, vars: Record<string, string>) {
-  return tpl.replace(/\{(\w+)\}/g, (_m, k) => vars[k] ?? "");
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -54,35 +39,29 @@ Deno.serve(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const EVO_URL = Deno.env.get("EVOLUTION_API_URL");
-    const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
-    const EVO_INSTANCE_HINT = Deno.env.get("EVOLUTION_INSTANCE");
 
-    if (!EVO_URL || !EVO_KEY) {
-      return new Response(JSON.stringify({ ok: false, error: "Evolution API not configured" }), {
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(JSON.stringify({ ok: false, error: "WhatsApp Cloud not configured" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    const resolved = await resolveEvolutionInstance({ url: EVO_URL, apiKey: EVO_KEY, hint: EVO_INSTANCE_HINT });
-    const EVO_INSTANCE = resolved.instance;
-    const evoUrl = `${evoBaseUrl(EVO_URL)}/message/sendText/${EVO_INSTANCE}`;
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
     const body = await req.json().catch(() => ({}));
     const limit: number = Math.min(Number((body as any)?.limit ?? 3), 100);
-    const template: string = (body as any)?.message_template ?? DEFAULT_TEMPLATE;
     const force: boolean = Boolean((body as any)?.force);
 
-    // Respeita horário comercial (segunda-sábado, 9h-20h SP) — exceto se force=true
     if (!force && !isWithinBusinessHours(new Date())) {
       return new Response(JSON.stringify({
         ok: true, processed: 0, skipped: "outside_business_hours",
       }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Itens elegíveis: nunca enviados, vencidos
+    const { data: settings } = await admin.from("whatsapp_settings").select("*").limit(1).maybeSingle();
+    const tplCfg = templatesFromSettings(settings);
+
     const { data: due, error: dueErr } = await admin
       .from("churn_campaigns")
       .select("id, ixc_contract_id, ixc_client_id, client_name, phone, city, old_plan_name, cancellation_date, cancellation_reason, cancellation_category, conversation_id, detected_pain_points, scheduled_send_at, status")
@@ -131,7 +110,7 @@ Deno.serve(async (req) => {
         if (conversationId) await admin.from("churn_campaigns").update({ conversation_id: conversationId }).eq("id", row.id);
       }
 
-      // 2) Pain points (se ainda não houver)
+      // 2) Pain points
       if (!row.detected_pain_points && row.ixc_client_id) {
         try {
           const ixcRes = await fetch(`${SUPABASE_URL}/functions/v1/ixc-query`, {
@@ -158,33 +137,24 @@ Deno.serve(async (req) => {
         } catch (e) { console.warn("ixc snapshot failed:", e); }
       }
 
-      // 3) Mensagem
+      // 3) Variáveis do template winback
       const planoOk = safePlanName(row.old_plan_name);
-      const message = renderTemplate(template, {
-        nome: firstName(row.client_name),
-        plano_antigo: planoOk ?? "que tinha com a gente",
-        plano_clausula: planoOk ? ` no plano ${planoOk}` : "",
-        mes_cancelamento: monthName(row.cancellation_date),
-        cidade: row.city ?? "",
+      const variables = [
+        firstName(row.client_name) || "tudo bem",
+        formatDateBR(row.cancellation_date) || "alguns meses atrás",
+        planoOk || "que tinha com a gente",
+      ];
+
+      // 4) Envia template
+      const sent = await sendTemplate({
+        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables,
       });
+      const message = renderTemplatePreview(tplCfg.winback, variables);
 
-      // 4) Envia
-      let evoJson: any = {}, success = false, errorMsg: string | null = null;
-      try {
-        const evoRes = await fetch(evoUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", apikey: EVO_KEY },
-          body: JSON.stringify({ number: phone, text: message }),
-        });
-        evoJson = await evoRes.json().catch(() => ({}));
-        success = evoRes.ok;
-        if (!success) errorMsg = `HTTP ${evoRes.status}: ${JSON.stringify(evoJson).slice(0, 200)}`;
-      } catch (e) { errorMsg = e instanceof Error ? e.message : String(e); }
-
-      if (success && conversationId) {
+      if (sent.ok && conversationId) {
         await admin.from("whatsapp_messages").insert({
           conversation_id: conversationId, role: "assistant", content: message,
-          metadata: { source: "churn_campaign", contract_id: row.ixc_contract_id, drained: true },
+          metadata: { source: "churn_campaign", contract_id: row.ixc_contract_id, template: tplCfg.winback, drained: true },
         });
         await admin.from("whatsapp_conversations")
           .update({ last_message_at: new Date().toISOString() })
@@ -193,11 +163,12 @@ Deno.serve(async (req) => {
 
       await admin.from("whatsapp_outreach").insert({
         phone, message, mode: "auto",
-        status: success ? "success" : "failed",
-        error: errorMsg, evolution_response: evoJson,
+        status: sent.ok ? "success" : "failed",
+        error: sent.ok ? null : sent.error,
+        evolution_response: { provider: "whatsapp_cloud", template: tplCfg.winback, ...sent.response },
       });
 
-      if (success) {
+      if (sent.ok) {
         const { data: cur } = await admin.from("churn_campaigns")
           .select("total_tentativas").eq("id", row.id).maybeSingle();
         const novasTentativas = ((cur as any)?.total_tentativas ?? 0) + 1;
@@ -212,10 +183,9 @@ Deno.serve(async (req) => {
         await admin.from("churn_campaigns").update({ status: "failed" }).eq("id", row.id);
       }
 
-      results.push({ id: row.id, ok: success, error: errorMsg });
+      results.push({ id: row.id, ok: sent.ok, error: sent.ok ? null : sent.error });
     }
 
-    // Conta pendências para retorno
     const { count: pending } = await admin
       .from("churn_campaigns")
       .select("id", { count: "exact", head: true })
