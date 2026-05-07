@@ -249,9 +249,11 @@ function useHistoricoPap(periodos: Periodo[]): {
   return { data: q.data, isLoading: q.isLoading };
 }
 
+interface CondAgg { condominio: string; contratos: number; totalValor: number }
+
 function useHistoricoCancelamentos(periodos: Periodo[]) {
   return useQuery({
-    queryKey: ["historico-cancelamentos", periodos.map((p) => p.key).join(",")],
+    queryKey: ["historico-cancelamentos-v2", periodos.map((p) => p.key).join(",")],
     enabled: periodos.length > 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
@@ -260,11 +262,12 @@ function useHistoricoCancelamentos(periodos: Periodo[]) {
       const results = await Promise.all(
         periodos.map(async (p) => {
           const cached = !p.isCurrent ? cacheMap.get(p.key) : undefined;
-          if (cached) {
+          if (cached && Array.isArray(cached.porCondominio)) {
             return {
               ...p,
               count: Number(cached.count ?? 0),
               totalValor: Number(cached.totalValor ?? 0),
+              porCondominio: cached.porCondominio as CondAgg[],
             };
           }
           const { data, error } = await supabase.functions.invoke("financeiro-cancelamentos", {
@@ -273,8 +276,9 @@ function useHistoricoCancelamentos(periodos: Periodo[]) {
           if (error) throw error;
           const count = Number(data?.count ?? 0);
           const totalValor = Number(data?.totalValor ?? 0);
-          if (!p.isCurrent) await saveCachedMonth("financeiro-cancelamentos", p, { count, totalValor });
-          return { ...p, count, totalValor };
+          const porCondominio: CondAgg[] = Array.isArray(data?.porCondominio) ? data.porCondominio : [];
+          if (!p.isCurrent) await saveCachedMonth("financeiro-cancelamentos", p, { count, totalValor, porCondominio });
+          return { ...p, count, totalValor, porCondominio };
         })
       );
       return results;
