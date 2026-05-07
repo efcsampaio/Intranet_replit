@@ -131,6 +131,32 @@ export async function sendText(opts: {
   return await postGraph(opts.creds, body);
 }
 
+/** Envia mídia por link público dentro da janela de conversa do WhatsApp Cloud. */
+export async function sendMedia(opts: {
+  creds: CloudCredentials;
+  phone: string;
+  kind: "image" | "document" | "video";
+  mediaUrl: string;
+  caption?: string;
+  fileName?: string;
+}): Promise<SendResult> {
+  const phone = sanitizePhone(opts.phone);
+  if (!phone) return { ok: false, status: 0, response: {}, error: "phone vazio" };
+
+  const mediaPayload: Record<string, unknown> = { link: opts.mediaUrl };
+  if (opts.caption && opts.kind !== "document") mediaPayload.caption = opts.caption;
+  if (opts.fileName && opts.kind === "document") mediaPayload.filename = opts.fileName;
+
+  const body: Record<string, unknown> = {
+    messaging_product: "whatsapp",
+    to: phone,
+    type: opts.kind,
+    [opts.kind]: mediaPayload,
+  };
+
+  return await postGraph(opts.creds, body);
+}
+
 export interface WhatsappTemplateConfig {
   outreach_default: string;
   outreach_speedtest: string;
