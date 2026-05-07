@@ -1262,6 +1262,10 @@ export default function HistoricoTab() {
         <HistoricoComercialCard periodos={periodos} />
       </div>
 
+      <div className="grid grid-cols-1 gap-4">
+        <HistoricoCancelamentosCard />
+      </div>
+
       <HistoricoPapCard periodos={periodos} />
     </div>
   );
