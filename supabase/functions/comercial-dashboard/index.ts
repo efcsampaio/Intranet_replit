@@ -540,7 +540,6 @@ async function contarContratosAtivadosPorCondominio(apiToken: string, idCondomin
     page: "1",
     grid_param: gridParam([
       { TB: "cliente_contrato.id_condominio", OP: "=", P: idCondominio },
-      { TB: "cliente_contrato.status", OP: "=", P: "A" },
       { TB: "cliente_contrato.data_ativacao", OP: ">=", P: startDate },
       { TB: "cliente_contrato.data_ativacao", OP: "<=", P: endDate },
     ]),
