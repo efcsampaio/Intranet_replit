@@ -1185,6 +1185,13 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       console.log("[ai] reply vazio — pulando envio de texto/áudio");
     } else if (cloudCreds) {
       sent = await sendCloudText({ creds: cloudCreds, phone, text: reply });
+      console.log("[cloud-send] text result", {
+        phone,
+        ok: sent.ok,
+        status: sent.status,
+        messageId: (sent as any).messageId,
+        error: sent.error,
+      });
     } else if (wantsAudio && reply.length <= ttsMaxChars) {
       const instanceName = (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!;
       const ttsCfg: TtsConfig = {

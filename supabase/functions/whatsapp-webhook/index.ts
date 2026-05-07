@@ -182,6 +182,12 @@ Deno.serve(async (req) => {
       text = metaCloudIncoming.text || "";
       pushName = metaCloudIncoming.pushName;
       messageMetadata = metaCloudIncoming.metadata || {};
+      console.log("cloud inbound parsed:", {
+        phone,
+        textLen: text.length,
+        messageId: (messageMetadata as any).message_id,
+        messageType: (messageMetadata as any).message_type,
+      });
     } else {
       // Evolution v2 envelope
       const event = payload.event || payload.type;
@@ -201,6 +207,7 @@ Deno.serve(async (req) => {
       text = extractText(data.message);
       pushName = data.pushName;
       messageMetadata = { provider: "evolution", evolution_key: key, push_name: pushName };
+      console.log("evolution inbound parsed:", { phone, textLen: text.length, fromMe, remoteJid });
 
       // Ignora grupos, status e mensagens enviadas pelo próprio bot
       if (!phone || remoteJid.includes("@g.us") || remoteJid.includes("status@") || fromMe) {
