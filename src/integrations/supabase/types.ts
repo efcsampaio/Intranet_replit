@@ -1573,8 +1573,12 @@ export type Database = {
           id: string
           message_template: string
           outreach_enabled: boolean
+          outreach_template_default: string
+          outreach_template_speedtest: string
           score_threshold: number
+          template_language: string
           updated_at: string
+          winback_template: string
         }
         Insert: {
           auto_send_enabled?: boolean
@@ -1583,8 +1587,12 @@ export type Database = {
           id?: string
           message_template?: string
           outreach_enabled?: boolean
+          outreach_template_default?: string
+          outreach_template_speedtest?: string
           score_threshold?: number
+          template_language?: string
           updated_at?: string
+          winback_template?: string
         }
         Update: {
           auto_send_enabled?: boolean
@@ -1593,8 +1601,12 @@ export type Database = {
           id?: string
           message_template?: string
           outreach_enabled?: boolean
+          outreach_template_default?: string
+          outreach_template_speedtest?: string
           score_threshold?: number
+          template_language?: string
           updated_at?: string
+          winback_template?: string
         }
         Relationships: []
       }
