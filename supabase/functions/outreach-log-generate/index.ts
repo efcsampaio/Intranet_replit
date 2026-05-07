@@ -247,9 +247,14 @@ Use a tool fornecida para retornar o resultado.`;
         const refused = !!report.signals?.explicitly_refused_return;
         const openness = !!report.signals?.showed_openness_to_return;
         const hot = report.engagement_level === "quente" || report.engagement_level === "muito_quente";
+        const clientReplied = !!lastClient;
 
         if (campaign.handoff_sent_at) {
           newStatus = "em_negociacao";
+        } else if (!clientReplied) {
+          // Cliente ainda não respondeu — não classificar como sem_interesse.
+          // Mantém "acionado" (não interagiu) até haver resposta real.
+          newStatus = "acionado";
         } else if (report.return_window === "nunca" || refused) {
           newStatus = "sem_interesse";
         } else if (hot || openness || report.return_window === "agora" || (report.return_probability ?? 0) >= 60) {
@@ -257,6 +262,7 @@ Use a tool fornecida para retornar o resultado.`;
         } else {
           newStatus = "respondeu";
         }
+
 
         const { data: curr } = await admin
           .from("churn_campaigns")
