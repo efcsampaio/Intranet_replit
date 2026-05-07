@@ -292,6 +292,7 @@ function useHistoricoCancelamentos(periodos: Periodo[]) {
 // PeriodoSelector inline (mesmo do filtro principal) usado dentro do card de cancelamentos
 function HistoricoCancelamentosCard() {
   const today = new Date();
+  const isMobile = useIsMobile();
   const [preset, setPreset] = useState<PresetKey>("3m");
   const [customStart, setCustomStart] = useState(format(startOfMonth(subMonths(today, 2)), "yyyy-MM-dd"));
   const [customEnd, setCustomEnd] = useState(format(endOfMonth(subMonths(today, 1)), "yyyy-MM-dd"));
