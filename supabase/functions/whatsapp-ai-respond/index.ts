@@ -2,7 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
-import { getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText } from "../_shared/whatsapp-cloud.ts";
+import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -456,10 +456,11 @@ async function executeSendMarketingMaterial(args: {
   evoUrl: string;
   evoKey: string;
   evoInstance: string;
+  cloudCreds: CloudCredentials | null;
   phone: string;
   toolArgs: { kind: "planos_default" | "by_id"; material_id?: string };
 }): Promise<{ ok: boolean; reason?: string; material?: any }> {
-  const { admin, evoUrl, evoKey, evoInstance, phone, toolArgs } = args;
+  const { admin, evoUrl, evoKey, evoInstance, cloudCreds, phone, toolArgs } = args;
   let query = admin.from("bot_marketing_materials").select("*").eq("active", true);
   if (toolArgs.kind === "planos_default") {
     query = query.eq("is_default_for_plans", true);
@@ -477,6 +478,18 @@ async function executeSendMarketingMaterial(args: {
   const mediaKind = kindMap[mat.kind] ?? "document";
   const ext = (mat.mime_type ?? "").split("/")[1] ?? "bin";
   const fileName = `${(mat.title ?? "material").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.${ext}`;
+
+  if (cloudCreds) {
+    const sent = await sendCloudMedia({
+      creds: cloudCreds,
+      phone,
+      mediaUrl: mat.file_url,
+      kind: mediaKind,
+      fileName,
+      caption: mat.caption ?? "",
+    });
+    return { ok: sent.ok, reason: sent.ok ? undefined : `cloud status ${sent.status}: ${sent.error ?? "erro"}`, material: { id: mat.id, title: mat.title } };
+  }
 
   const instanceName = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
   const sent = await sendWhatsAppMedia(evoUrl, evoKey, instanceName, phone, {
