@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
+import { getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -771,9 +772,10 @@ Deno.serve(async (req) => {
     const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
     const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE");
     const COMMERCIAL_NUMBER = Deno.env.get("COMMERCIAL_HANDOFF_NUMBER") ?? null;
+    const cloudCreds = getCloudCredentials();
 
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not set");
-    if (!EVO_URL || !EVO_KEY || !EVO_INSTANCE) throw new Error("Evolution API not configured");
+    if (!cloudCreds && (!EVO_URL || !EVO_KEY || !EVO_INSTANCE)) throw new Error("WhatsApp sender not configured");
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const { conversation_id, phone } = (await req.json()) as Payload;
