@@ -474,15 +474,15 @@ async function carregarClienteCondominioMap(apiToken: string, idsClientesFiltro:
   const nomesCondominios = condominioNomeMap ?? await carregarCondominiosNomeMap(apiToken);
   const clienteCondominioMap = new Map<string, string>();
   const ids = [...idsClientesFiltro].filter(Boolean);
-  for (let i = 0; i < ids.length; i += 50) {
-    const chunk = ids.slice(i, i + 50);
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400);
     const clientesResp = await ixcListar(apiToken, "/cliente", {
       qtype: "cliente.id",
       query: "",
       session: "1",
       sortname: "id",
       sortorder: "asc",
-      rp: "500",
+      rp: "1000",
       page: "1",
       grid_param: gridParam([{ TB: "cliente.id", OP: "IN", P: chunk.join(",") }]),
     }).catch(() => ({ registros: [] }));
