@@ -98,6 +98,34 @@ function normalizePhone(jid: string): string {
   return (jid || "").replace(/@.*$/, "").replace(/\D/g, "");
 }
 
+function extractMetaCloudIncoming(payload: any): null | { ignored?: string; phone?: string; text?: string; key?: any; pushName?: string; metadata?: Record<string, unknown> } {
+  if (payload?.object !== "whatsapp_business_account" && !Array.isArray(payload?.entry)) return null;
+  const changes = (payload.entry || []).flatMap((entry: any) => entry?.changes || []);
+  const value = changes.find((change: any) => change?.field === "messages" || change?.value?.messaging_product === "whatsapp")?.value;
+  const msg = value?.messages?.[0];
+  if (!msg) return { ignored: "meta_status_or_empty" };
+
+  const phone = normalizePhone(msg.from || "");
+  const pushName = value?.contacts?.[0]?.profile?.name;
+  const text =
+    msg.text?.body ??
+    msg.button?.text ??
+    msg.interactive?.button_reply?.title ??
+    msg.interactive?.list_reply?.title ??
+    msg.image?.caption ??
+    msg.video?.caption ??
+    msg.document?.caption ??
+    "";
+
+  return {
+    phone,
+    text,
+    pushName,
+    key: { id: msg.id, remoteJid: `${phone}@s.whatsapp.net`, fromMe: false },
+    metadata: { provider: "whatsapp_cloud", message_id: msg.id, message_type: msg.type, raw: msg },
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -132,26 +160,58 @@ Deno.serve(async (req) => {
     const payload = await req.json().catch(() => ({}));
     console.log("webhook received:", JSON.stringify(payload).slice(0, 500));
 
-    // Evolution v2 envelope
-    const event = payload.event || payload.type;
-    const data = payload.data || payload;
+    let data = payload.data || payload;
+    let key: any = {};
+    let phone = "";
+    let text = "";
+    let pushName: string | undefined;
+    let messageMetadata: Record<string, unknown> = {};
+    let audioTranscribed = false;
 
-    if (event !== "messages.upsert" && event !== "MESSAGES_UPSERT") {
-      return new Response(JSON.stringify({ ignored: event }), {
+    const metaCloudIncoming = extractMetaCloudIncoming(payload);
+    if (metaCloudIncoming?.ignored) {
+      return new Response(JSON.stringify({ ignored: metaCloudIncoming.ignored }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const key = data.key || {};
-    const fromMe = key.fromMe === true;
-    const remoteJid: string = key.remoteJid || "";
-    const phone = normalizePhone(remoteJid);
-    let text = extractText(data.message);
-    let audioTranscribed = false;
+    if (metaCloudIncoming) {
+      key = metaCloudIncoming.key || {};
+      phone = metaCloudIncoming.phone || "";
+      text = metaCloudIncoming.text || "";
+      pushName = metaCloudIncoming.pushName;
+      messageMetadata = metaCloudIncoming.metadata || {};
+    } else {
+      // Evolution v2 envelope
+      const event = payload.event || payload.type;
+      data = payload.data || payload;
 
-    // Ignora grupos, status e mensagens enviadas pelo próprio bot
-    if (!phone || remoteJid.includes("@g.us") || remoteJid.includes("status@") || fromMe) {
+      if (event !== "messages.upsert" && event !== "MESSAGES_UPSERT") {
+        return new Response(JSON.stringify({ ignored: event }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      key = data.key || {};
+      const fromMe = key.fromMe === true;
+      const remoteJid: string = key.remoteJid || "";
+      phone = normalizePhone(remoteJid);
+      text = extractText(data.message);
+      pushName = data.pushName;
+      messageMetadata = { provider: "evolution", evolution_key: key, push_name: pushName };
+
+      // Ignora grupos, status e mensagens enviadas pelo próprio bot
+      if (!phone || remoteJid.includes("@g.us") || remoteJid.includes("status@") || fromMe) {
+        return new Response(JSON.stringify({ ignored: "filtered" }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    if (!phone) {
       return new Response(JSON.stringify({ ignored: "filtered" }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -257,7 +317,7 @@ Deno.serve(async (req) => {
       conversation_id: conversationId,
       role: "user",
       content: text,
-      metadata: { evolution_key: key, push_name: data.pushName, audio_transcribed: audioTranscribed },
+      metadata: { ...messageMetadata, push_name: pushName, audio_transcribed: audioTranscribed },
     });
 
     if (humanHandoff) {
