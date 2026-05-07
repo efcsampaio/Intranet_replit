@@ -741,36 +741,16 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const targetCondominios = Array.isArray(input.targetCondominios)
       ? input.targetCondominios.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, 12)
       : [];
-    const targets = new Set(targetCondominios.map(normalizarTexto).filter(Boolean));
     const entradasPorCondominio = new Map<string, number>();
-    if (targets.size > 0) {
-      // Busca contratos ATIVADOS no período (filtro server-side) e mapeia condomínio.
-      const contratosAtivacao = await fetchContratosComFiltro(apiToken, "data_ativacao", startDate, endDate);
-      const ativadasNoPeriodo = contratosAtivacao.filter(
-        (c) => String(c.status ?? "") === "A" && isDateWithin(getDataAtivacaoContrato(c), startDate, endDate),
-      );
-      const condominioNomeMap = await carregarCondominiosNomeMap(apiToken);
-      const idsClientes = new Set(
-        ativadasNoPeriodo.map((c) => String(c.id_cliente ?? "").trim()).filter(Boolean),
-      );
-      const clienteCondominioMap = await carregarClienteCondominioMap(apiToken, idsClientes);
-      for (const item of ativadasNoPeriodo) {
-        const idCliente = String(item.id_cliente ?? "").trim();
-        const nomePorCliente = idCliente ? clienteCondominioMap.get(idCliente) : undefined;
-        const chavePorCliente = normalizarTexto(nomePorCliente);
-        if (chavePorCliente && targets.has(chavePorCliente)) {
-          entradasPorCondominio.set(chavePorCliente, (entradasPorCondominio.get(chavePorCliente) ?? 0) + 1);
-          continue;
-        }
-        const idCondominio = String(
-          (item as any).id_condominio ?? (item as any).condominio_id ?? (item as any).id_cliente_condominio ?? "",
-        ).trim();
-        const nome =
-          (idCondominio && idCondominio !== "0" ? condominioNomeMap.get(idCondominio) : "") ||
-          String((item as any).condominio ?? (item as any).nome_condominio ?? (item as any).cliente_condominio ?? (item as any).condominio_nome ?? "").trim();
-        const chaveNormalizada = normalizarTexto(nome);
-        if (!chaveNormalizada || !targets.has(chaveNormalizada)) continue;
-        entradasPorCondominio.set(chaveNormalizada, (entradasPorCondominio.get(chaveNormalizada) ?? 0) + 1);
+    if (targetCondominios.length > 0) {
+      const idsPorNome = await carregarCondominiosPorNomeNormalizado(apiToken);
+      for (const nome of targetCondominios) {
+        const chave = normalizarTexto(nome);
+        if (!chave || chave === "nao informado") continue;
+        const ids = (idsPorNome.get(chave) ?? []).slice(0, 3);
+        if (ids.length === 0) continue;
+        const counts = await Promise.all(ids.map((id) => contarContratosAtivadosPorCondominio(apiToken, id, startDate, endDate).catch(() => 0)));
+        entradasPorCondominio.set(chave, counts.reduce((acc, value) => acc + value, 0));
       }
     }
     return {
