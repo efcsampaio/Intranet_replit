@@ -840,8 +840,9 @@ Deno.serve(async (req) => {
       } catch (_) { /* nome é opcional */ }
 
       const offHoursMsg = offHoursReply(firstName);
-      const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-      const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, offHoursMsg);
+      const sent = cloudCreds
+        ? await sendCloudText({ creds: cloudCreds, phone, text: offHoursMsg })
+        : await sendWhatsApp(EVO_URL!, EVO_KEY!, (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!, phone, offHoursMsg);
 
       await admin.from("whatsapp_messages").insert({
         conversation_id,
@@ -884,8 +885,9 @@ Deno.serve(async (req) => {
         .eq("id", conversation_id);
       const handoffMsg =
         "Claro! 🙋 Vou te transferir para um atendente humano. Em instantes alguém vai te responder por aqui.";
-      const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-      const sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, handoffMsg);
+      const sent = cloudCreds
+        ? await sendCloudText({ creds: cloudCreds, phone, text: handoffMsg })
+        : await sendWhatsApp(EVO_URL!, EVO_KEY!, (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!, phone, handoffMsg);
       await admin.from("whatsapp_messages").insert({
         conversation_id,
         role: "assistant",
