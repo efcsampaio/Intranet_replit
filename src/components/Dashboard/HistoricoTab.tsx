@@ -14,7 +14,10 @@ import {
   YAxis,
   Tooltip,
   Legend,
+  Cell,
+  LabelList,
 } from "recharts";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Dialog,
   DialogContent,
@@ -289,6 +292,7 @@ function useHistoricoCancelamentos(periodos: Periodo[]) {
 // PeriodoSelector inline (mesmo do filtro principal) usado dentro do card de cancelamentos
 function HistoricoCancelamentosCard() {
   const today = new Date();
+  const isMobile = useIsMobile();
   const [preset, setPreset] = useState<PresetKey>("3m");
   const [customStart, setCustomStart] = useState(format(startOfMonth(subMonths(today, 2)), "yyyy-MM-dd"));
   const [customEnd, setCustomEnd] = useState(format(endOfMonth(subMonths(today, 1)), "yyyy-MM-dd"));
@@ -306,7 +310,7 @@ function HistoricoCancelamentosCard() {
   const media = fechados.length > 0 ? totalCount / fechados.length : 0;
   const ticketMedio = totalCount > 0 ? totalValor / totalCount : 0;
 
-  // Top 10 condomínios mais cancelados (somatório do período selecionado)
+  // Top 12 condomínios mais cancelados (somatório do período selecionado)
   const topCondominios = useMemo(() => {
     const map = new Map<string, { contratos: number; totalValor: number }>();
     for (const p of fechados) {
@@ -320,7 +324,7 @@ function HistoricoCancelamentosCard() {
     return Array.from(map.entries())
       .map(([condominio, v]) => ({ condominio, ...v }))
       .sort((a, b) => b.contratos - a.contratos || b.totalValor - a.totalValor)
-      .slice(0, 10);
+      .slice(0, 12);
   }, [fechados]);
 
   // Comparativo: entradas (instalações) nos mesmos condomínios no mesmo período
@@ -403,73 +407,169 @@ function HistoricoCancelamentosCard() {
         />
       )}
 
-      {topCondominios.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-white/5">
-          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <p className="text-xs font-semibold text-slate-300 uppercase tracking-wide">
-              Top 10 condomínios mais cancelados
-            </p>
-            <button
-              onClick={() => setShowCompare((v) => !v)}
-              className={`px-3 py-1.5 text-xs rounded-lg transition-all border ${
-                showCompare
-                  ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/30 shadow-[0_0_10px_rgba(34,211,238,0.2)]"
-                  : "bg-white/[0.03] text-slate-300 border-white/10 hover:text-cyan-300"
-              }`}
-            >
-              {showCompare ? "Ocultar comparativo" : "Comparar com entradas"}
-            </button>
-          </div>
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-12 text-[10px] uppercase text-slate-500 px-1">
-              <span className="col-span-6">Condomínio</span>
-              <span className="col-span-2 text-right">Cancel.</span>
-              <span className="col-span-2 text-right">Valor</span>
-              {showCompare && <span className="col-span-2 text-right">Entradas</span>}
-            </div>
-            {topCondominios.map((c) => {
-              const entradas = comparativoData?.get(c.condominio) ?? 0;
-              const saldo = entradas - c.contratos;
-              return (
-                <div
-                  key={c.condominio}
-                  className="grid grid-cols-12 items-center gap-2 text-xs bg-white/[0.02] hover:bg-white/[0.04] rounded-md px-2 py-1.5"
-                >
-                  <span className="col-span-6 truncate text-slate-200" title={c.condominio}>
-                    {c.condominio}
-                  </span>
-                  <span className="col-span-2 text-right font-semibold text-orange-300">{c.contratos}</span>
-                  <span className="col-span-2 text-right text-rose-300">{fmtMoney(c.totalValor)}</span>
-                  {showCompare && (
-                    <span className="col-span-2 text-right">
-                      {loadingComparativo ? (
-                        <Loader2 className="inline h-3 w-3 animate-spin text-slate-400" />
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          <span className="font-semibold text-emerald-300">{entradas}</span>
-                          <span
-                            className={`text-[10px] ${
-                              saldo > 0 ? "text-emerald-400" : saldo < 0 ? "text-rose-400" : "text-slate-500"
-                            }`}
-                          >
-                            ({saldo > 0 ? "+" : ""}
-                            {saldo})
-                          </span>
-                        </span>
-                      )}
+      {topCondominios.length > 0 && (() => {
+        const truncate = (value: string, max: number) =>
+          value.length > max ? `${value.slice(0, max - 1)}…` : value;
+        const chartData = topCondominios.map((item, index) => {
+          const entradas = comparativoData?.get(item.condominio) ?? 0;
+          return {
+            ...item,
+            entradas,
+            saldo: entradas - item.contratos,
+            rank: index + 1,
+            rankLabel: `${index + 1}`,
+            ticketMedio: item.contratos > 0 ? item.totalValor / item.contratos : 0,
+          };
+        });
+        const totalTopCancelamentos = chartData.reduce((t, i) => t + i.contratos, 0);
+        const chartHeight = Math.max(isMobile ? 360 : 320, chartData.length * (isMobile ? 38 : 34));
+        const yAxisWidth = isMobile ? 28 : 170;
+        const yAxisMaxChars = isMobile ? 14 : 26;
+
+        const ChartTooltip = ({ active, payload }: any) => {
+          if (!active || !payload?.length) return null;
+          const item = payload[0]?.payload;
+          if (!item) return null;
+          return (
+            <div className="min-w-52 rounded-lg border border-white/10 bg-slate-950/95 p-3 text-sm text-slate-200 shadow-2xl backdrop-blur">
+              <p className="mb-2 max-w-64 truncate font-semibold text-white">{item.condominio}</p>
+              <div className="space-y-1.5">
+                {payload.map((entry: any) => (
+                  <div key={entry.name} className="flex items-center justify-between gap-4">
+                    <span className="text-slate-400">{entry.name}</span>
+                    <span className="font-bold text-slate-100">
+                      {entry.name === "Saldo da base" && entry.value > 0 ? "+" : ""}
+                      {Number(entry.value ?? 0).toLocaleString("pt-BR")} contratos
                     </span>
-                  )}
+                  </div>
+                ))}
+                <div className="mt-2 border-t border-white/10 pt-2">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-cyan-200">Ticket médio cancelado</span>
+                    <span className="font-bold text-cyan-300">{fmtMoney(Number(item.ticketMedio ?? 0))}</span>
+                  </div>
                 </div>
-              );
-            })}
+              </div>
+            </div>
+          );
+        };
+
+        return (
+          <div className="mt-4 pt-4 border-t border-white/5">
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-white">Top condomínios</h3>
+                <span className="text-xs text-slate-400">por quantidade de cancelamentos</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="rounded-md border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-xs font-semibold text-orange-200">
+                  Top {chartData.length}: {totalTopCancelamentos.toLocaleString("pt-BR")} cancelamentos
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCompare((v) => !v)}
+                  className={`h-8 px-3 text-xs rounded-md border transition-all ${
+                    showCompare
+                      ? "border-cyan-500/40 bg-cyan-500/20 text-cyan-200"
+                      : "border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20"
+                  }`}
+                >
+                  {loadingComparativo && showCompare ? "Carregando…" : "Comparativo"}
+                </button>
+              </div>
+            </div>
+            <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-slate-300">
+              <span className="font-semibold text-slate-200">Legenda:</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-orange-400" /> Cancelamentos
+              </span>
+              {showCompare && (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-cyan-400" /> Entradas
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" /> Saldo positivo
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-rose-400" /> Saldo negativo
+                  </span>
+                </>
+              )}
+            </div>
+            <div className="w-full overflow-hidden" style={{ height: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  layout="vertical"
+                  margin={{ left: 0, right: isMobile ? 38 : 48, top: 8, bottom: 8 }}
+                  barCategoryGap={isMobile ? 10 : 8}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis type="number" stroke="#94a3b8" fontSize={isMobile ? 10 : 11} allowDecimals={false} />
+                  <YAxis
+                    type="category"
+                    dataKey={isMobile ? "rankLabel" : "condominio"}
+                    width={yAxisWidth}
+                    stroke="#94a3b8"
+                    fontSize={isMobile ? 11 : 10}
+                    interval={0}
+                    tickLine={false}
+                    tickFormatter={(value) => (isMobile ? String(value) : truncate(String(value), yAxisMaxChars))}
+                  />
+                  <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<ChartTooltip />} />
+                  <Bar dataKey="contratos" name="Cancelamentos" fill="#fb923c" radius={[0, 6, 6, 0]}>
+                    <LabelList
+                      dataKey="contratos"
+                      position="right"
+                      formatter={(v: number) => v.toLocaleString("pt-BR")}
+                      style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                    />
+                  </Bar>
+                  {showCompare && (
+                    <>
+                      <Bar dataKey="entradas" name="Entradas" fill="#22d3ee" radius={[0, 6, 6, 0]}>
+                        <LabelList
+                          dataKey="entradas"
+                          position="right"
+                          formatter={(v: number) => v.toLocaleString("pt-BR")}
+                          style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                        />
+                      </Bar>
+                      <Bar dataKey="saldo" name="Saldo da base" fill="#34d399" radius={[0, 6, 6, 0]}>
+                        {chartData.map((item) => (
+                          <Cell key={`saldo-${item.rank}-${item.condominio}`} fill={item.saldo >= 0 ? "#34d399" : "#fb7185"} />
+                        ))}
+                        <LabelList
+                          dataKey="saldo"
+                          position="right"
+                          formatter={(v: number) => (v > 0 ? `+${v.toLocaleString("pt-BR")}` : v.toLocaleString("pt-BR"))}
+                          style={{ fill: "#e2e8f0", fontSize: 11, fontWeight: 700 }}
+                        />
+                      </Bar>
+                    </>
+                  )}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            {isMobile && chartData.length > 0 && (
+              <div className="mt-3 grid grid-cols-1 gap-1.5 text-[11px] text-slate-400">
+                {chartData.map((item) => (
+                  <div key={`${item.rank}-${item.condominio}`} className="flex min-w-0 items-start gap-2">
+                    <span className="shrink-0 font-bold text-orange-400">{item.rank}.</span>
+                    <span className="min-w-0 break-words leading-snug">{item.condominio}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {showCompare && (
+              <p className={cardDescClass + " mt-2"}>
+                Entradas = novas instalações nos mesmos condomínios no período selecionado.
+              </p>
+            )}
           </div>
-          {showCompare && (
-            <p className={cardDescClass + " mt-2"}>
-              Entradas = novas instalações nos mesmos condomínios no período selecionado.
-            </p>
-          )}
-        </div>
-      )}
+        );
+      })()}
 
       <p className={cardDescClass + " mt-3"}>
         Cancelamentos elegíveis por mês (IXC). O mês atual não é considerado — somente meses fechados.
