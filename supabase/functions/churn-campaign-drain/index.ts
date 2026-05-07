@@ -139,14 +139,14 @@ Deno.serve(async (req) => {
 
       // 3) Variáveis do template winback: {{data}}, {{planomb}}
       const planoOk = safePlanName(row.old_plan_name);
-      const variables = [
-        formatDateBR(row.cancellation_date) || "alguns meses atrás",
-        planoOk || "que tinha com a gente",
-      ];
+      const dataStr = formatDateBR(row.cancellation_date) || "alguns meses atrás";
+      const planoStr = planoOk || "que tinha com a gente";
+      const variables = [dataStr, planoStr];
+      const namedVariables = { data: dataStr, planomb: planoStr };
 
       // 4) Envia template
       const sent = await sendTemplate({
-        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables,
+        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables, namedVariables,
       });
       const message = renderTemplatePreview(tplCfg.winback, variables);
 
