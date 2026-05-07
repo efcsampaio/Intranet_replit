@@ -74,21 +74,31 @@ export async function sendTemplate(opts: {
   language?: string;
   variables?: Array<string | number | null | undefined>;
   namedVariables?: Record<string, string | number | null | undefined>;
+  headerNamedVariables?: Record<string, string | number | null | undefined>;
 }): Promise<SendResult> {
   const phone = sanitizePhone(opts.phone);
   if (!phone) return { ok: false, status: 0, response: {}, error: "phone vazio" };
 
-  let parameters: Array<Record<string, unknown>> | undefined;
+  const components: Array<Record<string, unknown>> = [];
+
+  if (opts.headerNamedVariables && Object.keys(opts.headerNamedVariables).length > 0) {
+    components.push({
+      type: "header",
+      parameters: Object.entries(opts.headerNamedVariables).map(([name, val]) => ({
+        type: "text", parameter_name: name, text: String(val ?? ""),
+      })),
+    });
+  }
+
+  let bodyParams: Array<Record<string, unknown>> | undefined;
   if (opts.namedVariables && Object.keys(opts.namedVariables).length > 0) {
-    parameters = Object.entries(opts.namedVariables).map(([name, val]) => ({
-      type: "text",
-      parameter_name: name,
-      text: String(val ?? ""),
+    bodyParams = Object.entries(opts.namedVariables).map(([name, val]) => ({
+      type: "text", parameter_name: name, text: String(val ?? ""),
     }));
   } else if (opts.variables && opts.variables.length > 0) {
-    parameters = opts.variables.map((v) => ({ type: "text", text: String(v ?? "") }));
+    bodyParams = opts.variables.map((v) => ({ type: "text", text: String(v ?? "") }));
   }
-  const components = parameters ? [{ type: "body", parameters }] : undefined;
+  if (bodyParams) components.push({ type: "body", parameters: bodyParams });
 
   const body: Record<string, unknown> = {
     messaging_product: "whatsapp",
@@ -97,7 +107,7 @@ export async function sendTemplate(opts: {
     template: {
       name: opts.templateName,
       language: { code: opts.language || "pt_BR" },
-      ...(components ? { components } : {}),
+      ...(components.length ? { components } : {}),
     },
   };
 
