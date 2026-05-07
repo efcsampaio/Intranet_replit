@@ -1386,7 +1386,8 @@ export function AdminChurnCampaign() {
                     </p>
                   </button>
                 );
-              })}
+              });
+            })()}
           </div>
         </DialogContent>
       </Dialog>
