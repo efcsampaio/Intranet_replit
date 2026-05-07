@@ -1115,9 +1115,10 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           } else if (fname === "send_marketing_material") {
             const matRes = await executeSendMarketingMaterial({
               admin,
-              evoUrl: EVO_URL,
-              evoKey: EVO_KEY,
-              evoInstance: EVO_INSTANCE,
+              evoUrl: EVO_URL ?? "",
+              evoKey: EVO_KEY ?? "",
+              evoInstance: EVO_INSTANCE ?? "",
+              cloudCreds,
               phone,
               toolArgs: fargs,
             });
@@ -1154,8 +1155,6 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       reply = "Desculpe, estou com dificuldade técnica agora. Vou pedir pra um atendente continuar com você. 🙏";
     }
 
-    const instanceName = (await resolveInstanceName(EVO_URL, EVO_KEY, EVO_INSTANCE)) ?? EVO_INSTANCE;
-
     // Decide se responde com áudio (TTS) ou texto — controles vêm da config.
     const ttsCfgRow = cfg as any;
     const ttsTrigger = (ttsCfgRow.tts_trigger ?? "ambos") as TtsTrigger;
@@ -1170,7 +1169,10 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     if (!reply) {
       // Sem texto a enviar (ex.: já mandamos o folder via tool e o modelo não trouxe frase extra)
       console.log("[ai] reply vazio — pulando envio de texto/áudio");
+    } else if (cloudCreds) {
+      sent = await sendCloudText({ creds: cloudCreds, phone, text: reply });
     } else if (wantsAudio && reply.length <= ttsMaxChars) {
+      const instanceName = (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!;
       const ttsCfg: TtsConfig = {
         voice_id: ttsCfgRow.tts_voice_id ?? ELEVENLABS_VOICE_ID_ROBERTA,
         model_id: ttsCfgRow.tts_model_id ?? "eleven_turbo_v2_5",
@@ -1198,7 +1200,8 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
         sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
       }
     } else {
-      sent = await sendWhatsApp(EVO_URL, EVO_KEY, instanceName, phone, reply);
+      const instanceName = (await resolveInstanceName(EVO_URL!, EVO_KEY!, EVO_INSTANCE!)) ?? EVO_INSTANCE!;
+      sent = await sendWhatsApp(EVO_URL!, EVO_KEY!, instanceName, phone, reply);
     }
 
     await admin.from("whatsapp_messages").insert({
