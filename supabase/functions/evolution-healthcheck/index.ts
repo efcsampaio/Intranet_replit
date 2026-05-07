@@ -1,103 +1,96 @@
-// Healthcheck da Evolution API: lista instâncias, indica conexão atual,
-// valida o secret EVOLUTION_INSTANCE e mostra último envio.
+// Healthcheck do WhatsApp Cloud API (Meta).
+// Valida secrets, consulta GET /{phone_number_id} para confirmar token+número,
+// e mostra último envio registrado.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { evoBaseUrl } from "../_shared/evolution.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const GRAPH_VERSION = "v21.0";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const EVO_URL = Deno.env.get("EVOLUTION_API_URL") ?? "";
-    const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY") ?? "";
-    const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE") ?? "";
+    const TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN") ?? "";
+    const PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") ?? "";
+    const WABA_ID = Deno.env.get("WHATSAPP_BUSINESS_ACCOUNT_ID") ?? "";
+
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
     const result: any = {
-      configured: { url: !!EVO_URL, key: !!EVO_KEY, instance_secret: !!EVO_INSTANCE },
-      url_host: EVO_URL ? (() => { try { return new URL(/^https?:\/\//.test(EVO_URL) ? EVO_URL : `https://${EVO_URL}`).host; } catch { return "invalid"; } })() : null,
-      key_length: EVO_KEY.length,
-      secret_value_length: EVO_INSTANCE.length,
-      secret_looks_like_token: /^[A-Fa-f0-9]{32,}$/.test(EVO_INSTANCE),
-      instances: [] as any[],
-      matched_instance: null as any,
-      open_instance: null as any,
+      provider: "whatsapp_cloud",
+      configured: { token: !!TOKEN, phone_number_id: !!PHONE_ID, waba_id: !!WABA_ID },
+      token_length: TOKEN.length,
+      phone_number_id: PHONE_ID || null,
+      phone_info: null as any,
+      templates: [] as any[],
       recommendation: null as string | null,
       last_outreach: null as any,
+      fetch_error: null as string | null,
     };
 
-    if (EVO_URL && EVO_KEY) {
-      const base = evoBaseUrl(EVO_URL);
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 8000);
+    if (TOKEN && PHONE_ID) {
       try {
-        const r = await fetch(`${base}/instance/fetchInstances`, {
-          headers: { apikey: EVO_KEY },
-          signal: ctrl.signal,
-        });
+        const r = await fetch(
+          `https://graph.facebook.com/${GRAPH_VERSION}/${PHONE_ID}?fields=display_phone_number,verified_name,quality_rating,code_verification_status`,
+          { headers: { Authorization: `Bearer ${TOKEN}` } },
+        );
+        const json = await r.json();
         if (r.ok) {
-          const list = await r.json();
-          if (Array.isArray(list)) {
-            result.instances = list.map((i: any) => ({
-              name: i.name,
-              status: i.connectionStatus,
-              number: i.ownerJid?.replace(/@.*$/, "") ?? null,
-              profile: i.profileName ?? null,
-            }));
-            result.open_instance = result.instances.find((i: any) => i.status === "open") ?? null;
-            result.matched_instance =
-              result.instances.find((i: any) => i.name === EVO_INSTANCE) ?? null;
-          }
+          result.phone_info = json;
         } else {
-          const body = await r.text().catch(() => "");
-          result.fetch_error = `HTTP ${r.status}: ${body.slice(0, 200)}`;
+          result.fetch_error = `phone HTTP ${r.status}: ${JSON.stringify(json).slice(0, 250)}`;
         }
-      } catch (err) {
-        result.fetch_error = `Network: ${err instanceof Error ? err.message : String(err)}`;
-      } finally {
-        clearTimeout(timer);
+      } catch (e) {
+        result.fetch_error = `Network: ${e instanceof Error ? e.message : String(e)}`;
       }
-    } else {
-      result.fetch_error = "EVOLUTION_API_URL ou EVOLUTION_API_KEY não configurados";
+
+      // Lista templates da WABA (se tivermos o ID)
+      if (WABA_ID) {
+        try {
+          const tr = await fetch(
+            `https://graph.facebook.com/${GRAPH_VERSION}/${WABA_ID}/message_templates?fields=name,status,language&limit=50`,
+            { headers: { Authorization: `Bearer ${TOKEN}` } },
+          );
+          const tj = await tr.json();
+          if (tr.ok && Array.isArray(tj?.data)) {
+            result.templates = tj.data.map((t: any) => ({
+              name: t.name, status: t.status, language: t.language,
+            }));
+          }
+        } catch { /* ignore */ }
+      }
     }
 
-    if (!result.matched_instance && result.open_instance) {
-      result.recommendation = `Atualize o secret EVOLUTION_INSTANCE para "${result.open_instance.name}".`;
-    } else if (result.matched_instance && result.matched_instance.status !== "open") {
-      result.recommendation = `Instância "${result.matched_instance.name}" está "${result.matched_instance.status}". Reconecte o WhatsApp no painel da Evolution.`;
-    } else if (!result.open_instance) {
-      result.recommendation = `Nenhuma instância conectada. Acesse o painel da Evolution e escaneie o QR.`;
+    if (!TOKEN || !PHONE_ID) {
+      result.recommendation = "⚠ Configure WHATSAPP_ACCESS_TOKEN e WHATSAPP_PHONE_NUMBER_ID nos secrets.";
+    } else if (result.fetch_error) {
+      result.recommendation = "⚠ Token inválido ou sem permissão no número. Veja o erro abaixo.";
+    } else if (result.phone_info?.display_phone_number) {
+      result.recommendation = `OK: conectado ao número ${result.phone_info.display_phone_number} (${result.phone_info.verified_name || "sem nome"}).`;
     } else {
-      result.recommendation = "OK — instância conectada e secret consistente.";
+      result.recommendation = "⚠ Resposta inesperada do Graph API.";
     }
 
-    // Último envio bem-sucedido
-    try {
-      const admin = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      );
-      const { data } = await admin
-        .from("whatsapp_outreach")
-        .select("phone, status, error, created_at")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      result.last_outreach = data;
-    } catch {/* ignore */}
+    const { data: lastOutreach } = await admin
+      .from("whatsapp_outreach")
+      .select("phone, status, error, created_at")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    result.last_outreach = lastOutreach ?? null;
 
-    const httpStatus = result.recommendation?.startsWith("OK") ? 200 : 200;
-    return new Response(JSON.stringify(result, null, 2), {
-      status: httpStatus,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify(result), {
+      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : String(e) }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });

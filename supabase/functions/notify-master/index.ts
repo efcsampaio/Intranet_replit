@@ -1,6 +1,9 @@
-// notify-master: envia notificações via WhatsApp para o(s) contato(s) master da Elis
-// Chamado internamente por outras edge functions (whatsapp-ai-respond, outreach-log-generate, etc).
+// notify-master: notificações ao(s) master(s) via WhatsApp Cloud API.
+// Como notificações internas geralmente caem fora da janela de 24h, tentamos
+// `sendText` primeiro (rápido) e, se falhar com fora-de-janela, registramos
+// como skipped — futuro: usar template `notificacao_handoff_master` quando aprovado na Meta.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,29 +21,8 @@ interface Payload {
   meta?: Record<string, unknown>;
 }
 
-const EVOLUTION_API_URL = Deno.env.get("EVOLUTION_API_URL")!;
-const EVOLUTION_API_KEY = Deno.env.get("EVOLUTION_API_KEY")!;
-const EVOLUTION_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-async function sendWhatsApp(to: string, text: string): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const url = `${EVOLUTION_API_URL.replace(/\/$/, "")}/message/sendText/${EVOLUTION_INSTANCE}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: EVOLUTION_API_KEY },
-      body: JSON.stringify({ number: to, text }),
-    });
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      return { ok: false, error: `evolution ${res.status}: ${t.slice(0, 200)}` };
-    }
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: String(e) };
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -49,8 +31,14 @@ Deno.serve(async (req) => {
     const body = (await req.json()) as Payload;
     if (!body?.kind || !body?.message) {
       return new Response(JSON.stringify({ error: "kind and message required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(JSON.stringify({ ok: false, error: "WhatsApp Cloud not configured" }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -76,7 +64,7 @@ Deno.serve(async (req) => {
     let sent = 0;
     for (const c of contacts) {
       if (!c[flagByKind[body.kind]]) continue;
-      const result = await sendWhatsApp(c.phone, body.message);
+      const result = await sendText({ creds, phone: c.phone, text: body.message });
       await supabase.from("crm_master_notifications").insert({
         kind: body.kind,
         conversation_id: body.conversation_id ?? null,
@@ -84,18 +72,17 @@ Deno.serve(async (req) => {
         client_name: body.client_name ?? null,
         payload: { message: body.message, meta: body.meta ?? {} },
         sent_ok: result.ok,
-        error: result.error ?? null,
+        error: result.ok ? null : (result.error ?? null),
       });
       if (result.ok) sent++;
     }
 
-    return new Response(JSON.stringify({ ok: true, sent }), {
+    return new Response(JSON.stringify({ ok: true, sent, total_active: contacts.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
     return new Response(JSON.stringify({ error: String(e) }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });
