@@ -74,13 +74,14 @@ Deno.serve(async (req) => {
       const dataStr = formatDateBR(c.cancellation_date) || "alguns meses atrás";
       const planoStr = c.old_plan_name || "que tinha com a gente";
       const nomeStr = (c.client_name || "").trim().split(/\s+/)[0] || "tudo bem";
-      const variables = [nomeStr, dataStr, planoStr];
-      const namedVariables = { nome: nomeStr, data: dataStr, plano: planoStr };
+      const variables = [dataStr, planoStr];
+      const namedVariables = { data: dataStr, plano: planoStr };
+      const headerNamedVariables = { nome: nomeStr };
 
       const sent = await sendTemplate({
-        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables, namedVariables,
+        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables, namedVariables, headerNamedVariables,
       });
-      const message = renderTemplatePreview(tplCfg.winback, variables);
+      const message = renderTemplatePreview(tplCfg.winback, [nomeStr, dataStr, planoStr]);
 
       if (sent.ok) {
         if (c.conversation_id) {
