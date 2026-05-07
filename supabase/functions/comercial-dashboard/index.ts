@@ -757,7 +757,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
       for (const nome of targetCondominios) {
         const chave = normalizarTexto(nome);
         if (!chave || chave === "nao informado") continue;
-        const ids = (idsPorNome.get(chave) ?? []).slice(0, 3);
+        const ids = idsPorNome.get(chave) ?? [];
         if (ids.length === 0) continue;
         const counts = await Promise.all(ids.map((id) => contarContratosAtivadosPorCondominio(apiToken, id, startDate, endDate).catch(() => 0)));
         entradasPorCondominio.set(chave, counts.reduce((acc, value) => acc + value, 0));
