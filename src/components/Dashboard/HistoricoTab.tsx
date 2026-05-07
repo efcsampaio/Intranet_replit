@@ -14,7 +14,10 @@ import {
   YAxis,
   Tooltip,
   Legend,
+  Cell,
+  LabelList,
 } from "recharts";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Dialog,
   DialogContent,
