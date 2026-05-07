@@ -159,22 +159,31 @@ export function renderTemplatePreview(
 ): string {
   const v = vars.map((x) => String(x ?? ""));
   switch (templateName) {
-    case "elis_posso_te_apresentar":
+    case "_aqui__a_elis_da_k2_network":
+      // 0 variáveis
       return (
-        `Oi ${v[0] || ""}! Aqui é a Elis, da K2 Network.\n\n` +
         `Sei que você pode estar com outro provedor agora e tudo bem!\n\n` +
-        `Só queria te fazer uma pergunta rápida: você está satisfeito com o serviço que tem hoje? ` +
-        `Pergunto porque a gente tem uma condição especial pra quem quer experimentar algo diferente — sem fidelidade e sem burocracia. 😊\n\n` +
-        `Posso te apresentar?`
+        `Só queria te fazer uma pergunta rápida: você está satisfeito com o serviço que tem hoje?\n\n` +
+        `Pergunto porque a gente tem uma condição especial pra quem quer experimentar algo diferente sem fidelidade e sem burocracia. 😊\n\n` +
+        `*Posso te apresentar?*`
       );
-    case "_vi_que_seu_teste_indicou":
-      return `Olá ${v[0] || ""}! Vi que seu teste indicou ${v[1] || ""} Mbps no provedor ${v[2] || ""}. Posso te mostrar como melhorar?`;
+    case "vi_que_seu_teste_indicou":
+      // {{nome}}, {{numero_mb2}}, {{provedor}}
+      return `Olá ${v[0] || ""}! Vi que seu teste indicou ${v[1] || ""} Mbps\nno provedor ${v[2] || ""}. Posso te mostrar como melhorar?`;
     case "aqui__a_elis_da_k2_network":
+      // {{data}}, {{planomb}}
       return (
-        `Oi ${v[0] || ""}! Aqui é a Elis, da K2 Network.\n\n` +
-        `Faz um tempo que você saiu da nossa base foi em ${v[1] || ""}, no plano ${v[2] || ""}.\n` +
-        `A gente sente falta de clientes como você, e queria entender o que poderia ter sido diferente.\n` +
+        `Faz um tempo que você saiu da nossa base foi em ${v[0] || ""}, no plano ${v[1] || ""}. ` +
+        `A gente sente falta de clientes como você, e queria entender o que poderia ter sido diferente. ` +
         `Tem 1 minutinho pra me contar o que te fez cancelar? Sua resposta vai direto pra quem pode mudar as coisas por aqui. 🙏`
+      );
+    case "elis_da_k2_network":
+      // {{mes_cancelamento}}, {{plano}}
+      return (
+        `Vi que você esteve com a gente até ${v[0] || ""} no plano ${v[1] || ""}.\n` +
+        `Estamos fazendo uma pesquisa rápida com quem deixou nossa base\n` +
+        `me ajuda com 2 perguntinhas? Prometo ser breve 🙏\n` +
+        `Como está sendo sua experiência com o provedor atual?`
       );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
