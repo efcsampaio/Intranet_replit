@@ -141,8 +141,8 @@ Deno.serve(async (req) => {
       const dataStr = formatDateBR(row.cancellation_date) || "alguns meses atrás";
       const planoStr = planoOk || "que tinha com a gente";
       const nomeStr = (row.client_name || "").trim().split(/\s+/)[0] || "tudo bem";
-      const variables = [nomeStr, dataStr, planoStr];
-      const namedVariables = { nome: nomeStr, data: dataStr, plano: planoStr };
+      const variables = [dataStr, planoStr];
+      const namedVariables = { data: dataStr, plano: planoStr };
 
       const sent = await sendTemplate({
         creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables, namedVariables,
