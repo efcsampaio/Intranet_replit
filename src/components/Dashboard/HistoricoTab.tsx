@@ -346,7 +346,7 @@ function HistoricoCancelamentosCard() {
   const targetCondominios = topCondominios.map((c) => c.condominio);
 
   const { data: comparativoData, isLoading: loadingComparativo } = useQuery({
-    queryKey: ["cancelamentos-comparativo-condominios-v2", periodoStart, periodoEnd, targetCondominios.join("|")],
+    queryKey: ["cancelamentos-comparativo-condominios-v3", periodoStart, periodoEnd, targetCondominios.join("|")],
     enabled: showCompare && !!periodoStart && !!periodoEnd && targetCondominios.length > 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
