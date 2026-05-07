@@ -373,7 +373,7 @@ function HistoricoCancelamentosCard() {
   return (
     <div className={glassCardClass + " animate-fade-in"}>
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <span className={cardLabelClass}>Projeção de Cancelamentos</span>
+        <span className={cardLabelClass}>Histórico de Cancelamentos</span>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
           <UserMinus className="h-4 w-4 text-orange-400" />
         </div>
