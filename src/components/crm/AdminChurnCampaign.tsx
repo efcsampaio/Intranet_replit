@@ -175,6 +175,7 @@ export function AdminChurnCampaign() {
   const [selectedCampaignDay, setSelectedCampaignDay] = useState<string | null>(null);
   // Modal "clientes da campanha"
   const [campaignModal, setCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
+  const [campaignStatusFilter, setCampaignStatusFilter] = useState<string>("all");
   // Lembra o último modal de campanha aberto para permitir "voltar" da timeline do cliente
   const [lastCampaignModal, setLastCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
@@ -1296,7 +1297,7 @@ export function AdminChurnCampaign() {
       )}
 
       {/* Modal: clientes em funil de uma campanha */}
-      <Dialog open={!!campaignModal} onOpenChange={(o) => !o && setCampaignModal(null)}>
+      <Dialog open={!!campaignModal} onOpenChange={(o) => { if (!o) { setCampaignModal(null); setCampaignStatusFilter("all"); } }}>
         <DialogContent className="sm:max-w-3xl bg-slate-900 border-white/10 text-slate-100 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-slate-100">{campaignModal?.label}</DialogTitle>
@@ -1309,30 +1310,54 @@ export function AdminChurnCampaign() {
           {campaignModal && (() => {
             const list = campaigns.filter((c) => campaignModal.ids.includes(c.id));
             const count = (pred: (c: CampaignRow) => boolean) => list.filter(pred).length;
-            const cards = [
-              { label: "Total", value: list.length, cls: "text-slate-200" },
-              { label: "Acionados", value: count(c => c.status_winback !== "nao_acionado"), cls: "text-k2-blue-accent" },
-              { label: "Responderam", value: count(c => ["respondeu","interesse","em_negociacao","recuperado"].includes(c.status_winback)), cls: "text-k2-cyan" },
-              { label: "Interesse", value: count(c => c.status_winback === "interesse" || c.status_winback === "em_negociacao"), cls: "text-amber-300" },
-              { label: "Sem interesse", value: count(c => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta"), cls: "text-rose-300" },
-              { label: "Recuperados", value: count(c => c.status_winback === "recuperado"), cls: "text-emerald-300" },
+            const respondeuPred = (c: CampaignRow) => ["respondeu","interesse","em_negociacao","recuperado"].includes(c.status_winback);
+            const cards: Array<{ key: string; label: string; value: number; cls: string; pred: ((c: CampaignRow) => boolean) | null }> = [
+              { key: "all", label: "Total", value: list.length, cls: "text-slate-200", pred: null },
+              { key: "acionados", label: "Acionados", value: count(c => c.status_winback !== "nao_acionado"), cls: "text-k2-blue-accent", pred: (c) => c.status_winback !== "nao_acionado" },
+              { key: "responderam", label: "Responderam", value: count(respondeuPred), cls: "text-k2-cyan", pred: respondeuPred },
+              { key: "nao_interagiu", label: "Não interagiu", value: count(c => c.status_winback === "acionado"), cls: "text-slate-400", pred: (c) => c.status_winback === "acionado" },
+              { key: "interesse", label: "Interesse", value: count(c => c.status_winback === "interesse" || c.status_winback === "em_negociacao"), cls: "text-amber-300", pred: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao" },
+              { key: "sem_interesse", label: "Sem interesse", value: count(c => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta"), cls: "text-rose-300", pred: (c) => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta" },
+              { key: "recuperados", label: "Recuperados", value: count(c => c.status_winback === "recuperado"), cls: "text-emerald-300", pred: (c) => c.status_winback === "recuperado" },
             ];
             return (
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 rounded-lg border border-white/10 bg-slate-950/60 p-3">
-                {cards.map((k) => (
-                  <div key={k.label} className="text-center">
-                    <div className={cn("text-lg font-semibold tabular-nums", k.cls)}>{k.value}</div>
-                    <div className="text-[10px] uppercase tracking-wide text-slate-400">{k.label}</div>
-                  </div>
-                ))}
+              <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 rounded-lg border border-white/10 bg-slate-950/60 p-3">
+                {cards.map((k) => {
+                  const active = campaignStatusFilter === k.key;
+                  return (
+                    <button
+                      key={k.key}
+                      type="button"
+                      onClick={() => setCampaignStatusFilter(active ? "all" : k.key)}
+                      className={cn(
+                        "text-center rounded-md px-1 py-1 transition-all border",
+                        active ? "border-k2-cyan/60 bg-k2-cyan/10" : "border-transparent hover:border-white/10 hover:bg-white/5",
+                      )}
+                    >
+                      <div className={cn("text-lg font-semibold tabular-nums", k.cls)}>{k.value}</div>
+                      <div className="text-[10px] uppercase tracking-wide text-slate-400">{k.label}</div>
+                    </button>
+                  );
+                })}
               </div>
             );
           })()}
 
           <div className="space-y-2">
-            {campaignModal && campaigns
-              .filter((c) => campaignModal.ids.includes(c.id))
-              .map((c) => {
+            {campaignModal && (() => {
+              const cardPredicates: Record<string, (c: CampaignRow) => boolean> = {
+                all: () => true,
+                acionados: (c) => c.status_winback !== "nao_acionado",
+                responderam: (c) => ["respondeu","interesse","em_negociacao","recuperado"].includes(c.status_winback),
+                nao_interagiu: (c) => c.status_winback === "acionado",
+                interesse: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao",
+                sem_interesse: (c) => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta",
+                recuperados: (c) => c.status_winback === "recuperado",
+              };
+              const pred = cardPredicates[campaignStatusFilter] ?? (() => true);
+              return campaigns
+                .filter((c) => campaignModal.ids.includes(c.id) && pred(c))
+                .map((c) => {
                 const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
                 return (
                   <button
@@ -1362,7 +1387,8 @@ export function AdminChurnCampaign() {
                     </p>
                   </button>
                 );
-              })}
+              });
+            })()}
           </div>
         </DialogContent>
       </Dialog>
