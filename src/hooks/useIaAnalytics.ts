@@ -181,8 +181,9 @@ export function useIaAnalytics() {
 
   return {
     question, setQuestion,
-    isLoading, isRecording,
+    isLoading, isRecording, isSpeaking,
     result, error, history,
     submitQuestion, startRecording, stopRecording, clearResult,
+    speak, greet, stopSpeaking,
   };
 }
