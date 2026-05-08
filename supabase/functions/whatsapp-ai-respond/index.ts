@@ -833,8 +833,7 @@ Deno.serve(async (req) => {
     // Atendimento: seg-sáb 09h-20h (America/Sao_Paulo). Fora desse horário,
     // o bot envia uma mensagem educada, registra a conversa na fila de
     // follow-up e o cron `business-hours-followup` retorna no próximo dia útil.
-    // [DESABILITADO TEMPORARIAMENTE PARA TESTES] Horário comercial
-    if (false && !isWithinBusinessHours()) {
+    if (!isWithinBusinessHours()) {
       // Tenta buscar primeiro nome (de churn ou da conversa) para personalizar
       let firstName: string | null = null;
       try {
