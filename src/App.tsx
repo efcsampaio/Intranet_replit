@@ -18,6 +18,7 @@ const GerenciamentoUsuarios = lazy(() => import("./pages/GerenciamentoUsuarios")
 const Gamificacao = lazy(() => import("./pages/Gamificacao"));
 const AdminGamificacao = lazy(() => import("./pages/AdminGamificacao"));
 const CRM = lazy(() => import("./pages/CRM"));
+const IaAnalytics = lazy(() => import("./pages/IaAnalytics"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 
 const PageLoader = () => (
@@ -98,6 +99,10 @@ const router = createBrowserRouter([
   {
     path: "/crm",
     element: <SuspenseWrap><ProtectedRoute><CRM /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/ia-analytics",
+    element: <SuspenseWrap><ProtectedRoute><IaAnalytics /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/privacy",

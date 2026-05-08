@@ -11,19 +11,21 @@ import {
   Trophy,
   DollarSign,
   MessageSquare,
+  BrainCircuit,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-type MenuId = "home" | "ixc" | "vendas" | "financeiro" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao" | "crm";
+type MenuId = "home" | "ixc" | "vendas" | "financeiro" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao" | "crm" | "ia-analytics";
 
-const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; route?: string; external?: string }[] = [
+const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "ixc", icon: Server, label: "IXC", external: "https://sistemak2.com.br/adm.php" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
+  { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", adminOnly: true, route: "/ia-analytics" },
   { id: "gamificacao", icon: Trophy, label: "Gamificação", route: "/gamificacao" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", external: "https://k2network.cademi.com.br/auth/login" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
@@ -112,9 +114,8 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const { user } = useAuth();
 
   const allowedMenuItems = menuItems.filter((item) => {
-    // Itens não configuráveis são globais e sempre aparecem
+    if (item.adminOnly) return user?.role === "admin";
     if (!item.configurable) return true;
-    // Itens configuráveis dependem da permissão dinâmica do role
     return user?.sidebarItems?.includes(item.id) ?? false;
   });
 
