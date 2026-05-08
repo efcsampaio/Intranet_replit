@@ -15,7 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X } from "lucide-react";
+import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X, Search } from "lucide-react";
 import { KpiCard } from "@/components/crm/KpiCard";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
 import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
@@ -84,6 +84,7 @@ interface CampaignRow {
   campaign_lifecycle: "ativa" | "pausada" | "encerrada" | null;
   current_provider: string | null;
   winback_note: string | null;
+  ixc_contract_id: string | null;
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
@@ -180,6 +181,10 @@ export function AdminChurnCampaign() {
   const [lastCampaignModal, setLastCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
+  // Busca global por cliente (nome, telefone ou contrato IXC)
+  const [globalSearch, setGlobalSearch] = useState<string>("");
+  // Busca dentro do modal de campanha
+  const [modalSearch, setModalSearch] = useState<string>("");
 
   // Dialog de configuração da campanha (nome + cadência)
   const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
@@ -240,7 +245,7 @@ export function AdminChurnCampaign() {
   const loadCampaigns = async () => {
     const { data } = await supabase
       .from("churn_campaigns")
-      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note")
+      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note,ixc_contract_id")
       .order("created_at", { ascending: false })
       .limit(200);
     if (data) {
@@ -1293,17 +1298,67 @@ export function AdminChurnCampaign() {
 
       {/* Visão por campanha (lote diário) */}
       {campaigns.length > 0 && (
+        <div className="rounded-2xl bg-slate-900/40 border border-white/10 p-3 backdrop-blur">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = globalSearch.trim();
+              if (!q) return;
+              const digits = q.replace(/\D/g, "");
+              const norm = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
+              const lower = q.toLowerCase();
+              // 1) match exato por contrato IXC ou telefone (digits)
+              let found = digits.length >= 4
+                ? campaigns.find((c) => c.ixc_contract_id === digits || norm(c.phone).endsWith(digits))
+                : null;
+              // 2) fallback: nome contém
+              if (!found && q.length >= 3) {
+                found = campaigns.find((c) => (c.client_name ?? "").toLowerCase().includes(lower)) ?? null;
+              }
+              if (!found) {
+                toast({ title: "Cliente não encontrado", description: `Nenhuma campanha para "${q}"`, variant: "destructive" });
+                return;
+              }
+              const label = found.campaign_label?.trim() || `Campanha ${format(new Date(found.sent_at ?? found.scheduled_send_at ?? found.cancellation_date), "dd/MM/yy", { locale: ptBR })}`;
+              const ids = campaigns.filter((c) => (c.campaign_label?.trim() || "") === (found!.campaign_label?.trim() || "")).map((c) => c.id);
+              setLastCampaignModal({ label, ids });
+              setSelectedCampaign(found);
+              setModalOpen(true);
+              toast({ title: "Cliente encontrado ✓", description: `${found.client_name} · ${label}` });
+            }}
+            className="flex items-center gap-2"
+          >
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <Input
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Buscar cliente em campanhas (nome, telefone ou contrato IXC)…"
+                className="pl-9 bg-slate-950/40 border-white/10 text-slate-100 placeholder:text-slate-500"
+              />
+            </div>
+            <Button type="submit" variant="secondary" size="sm">Buscar</Button>
+            {globalSearch && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setGlobalSearch("")}>
+                <X className="w-4 h-4" />
+              </Button>
+            )}
+          </form>
+        </div>
+      )}
+
+      {campaigns.length > 0 && (
         <WinbackCampaignSummary
           campaigns={campaigns}
           selectedDay={selectedCampaignDay}
           onSelectDay={setSelectedCampaignDay}
           onChanged={loadCampaigns}
-          onOpenClients={(b) => setCampaignModal(b)}
+          onOpenClients={(b) => { setModalSearch(""); setCampaignModal(b); }}
         />
       )}
 
       {/* Modal: clientes em funil de uma campanha */}
-      <Dialog open={!!campaignModal} onOpenChange={(o) => { if (!o) { setCampaignModal(null); setCampaignStatusFilter("all"); } }}>
+      <Dialog open={!!campaignModal} onOpenChange={(o) => { if (!o) { setCampaignModal(null); setCampaignStatusFilter("all"); setModalSearch(""); } }}>
         <DialogContent className="sm:max-w-3xl bg-slate-900 border-white/10 text-slate-100 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-slate-100">{campaignModal?.label}</DialogTitle>
@@ -1349,6 +1404,29 @@ export function AdminChurnCampaign() {
             );
           })()}
 
+          {/* Busca por nome / telefone / contrato dentro da campanha */}
+          {campaignModal && (
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <Input
+                value={modalSearch}
+                onChange={(e) => setModalSearch(e.target.value)}
+                placeholder="Filtrar por nome, telefone ou contrato IXC…"
+                className="pl-9 bg-slate-950/40 border-white/10 text-slate-100 placeholder:text-slate-500"
+              />
+              {modalSearch && (
+                <button
+                  type="button"
+                  onClick={() => setModalSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-200"
+                  aria-label="Limpar busca"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2">
             {campaignModal && (() => {
               const cardPredicates: Record<string, (c: CampaignRow) => boolean> = {
@@ -1361,8 +1439,18 @@ export function AdminChurnCampaign() {
                 recuperados: (c) => c.status_winback === "recuperado",
               };
               const pred = cardPredicates[campaignStatusFilter] ?? (() => true);
-              return campaigns
-                .filter((c) => campaignModal.ids.includes(c.id) && pred(c))
+              const q = modalSearch.trim().toLowerCase();
+              const digits = q.replace(/\D/g, "");
+              const matchSearch = (c: CampaignRow) => {
+                if (!q) return true;
+                if (digits.length >= 3 && ((c.phone ?? "").replace(/\D/g, "").includes(digits) || (c.ixc_contract_id ?? "").includes(digits))) return true;
+                return (c.client_name ?? "").toLowerCase().includes(q);
+              };
+              const filtered = campaigns.filter((c) => campaignModal.ids.includes(c.id) && pred(c) && matchSearch(c));
+              if (filtered.length === 0) {
+                return <p className="text-sm text-slate-400 text-center py-6">Nenhum cliente encontrado{q ? ` para "${modalSearch}"` : ""}.</p>;
+              }
+              return filtered
                 .map((c) => {
                 const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
                 return (
