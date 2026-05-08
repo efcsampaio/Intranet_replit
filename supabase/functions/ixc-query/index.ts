@@ -1321,6 +1321,7 @@ Deno.serve(async (req) => {
         with_phone: churn.filter((x: any) => x._has_phone !== false && x.phone).length,
         enrich_errors: enrichErrors,
         exclude_inadimplencia: excludeInad,
+        returned_to_base_excluded: returnedClients.size,
         perfil_debug: perfilDebug,
       });
 
