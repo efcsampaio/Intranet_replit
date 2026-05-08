@@ -1,8 +1,9 @@
 // Cron: a cada 5 minutos, verifica se entramos no horário comercial.
 // Se sim e existem follow-ups pendentes (mensagens recebidas fora do horário),
-// reaciona o bot enviando um POST para `whatsapp-ai-respond`, que vai responder
-// considerando o histórico — começando com a mensagem de retomada definida na persona.
+// envia uma mensagem de retomada personalizada direto pelo WhatsApp Cloud
+// (sem acionar o LLM, evitando respostas tipo "não consegui gerar uma resposta").
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,13 +31,21 @@ function isBusinessHours(now = new Date()): boolean {
   return p.hour >= 9 && p.hour < 20;
 }
 
+function buildResumeMessage(firstName: string | null): string {
+  const greet = firstName ? `Oi ${firstName}` : "Oi";
+  return (
+    `${greet}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n` +
+    `Vi que você tentou falar comigo fora do nosso horário de atendimento. ` +
+    `Agora estou online e pronta pra te ajudar — podemos dar continuidade por aqui? 🙌`
+  );
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 
     if (!isBusinessHours()) {
       return new Response(JSON.stringify({ skipped: "outside_business_hours" }), {
@@ -45,6 +54,12 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const cloudCreds = getCloudCredentials();
+    if (!cloudCreds) {
+      return new Response(JSON.stringify({ error: "missing_whatsapp_cloud_credentials" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const { data: pending, error } = await admin
       .from("whatsapp_pending_followups")
@@ -63,31 +78,53 @@ Deno.serve(async (req) => {
 
     let ok = 0;
     let failed = 0;
-    const aiUrl = `${SUPABASE_URL}/functions/v1/whatsapp-ai-respond`;
 
     for (const p of pending) {
       try {
-        // Marca como processando antes da chamada para evitar duplicação
+        // Marca como processando antes do envio para evitar duplicação
         await admin
           .from("whatsapp_pending_followups")
           .update({ status: "processing", processed_at: new Date().toISOString() })
           .eq("id", p.id);
 
-        const res = await fetch(aiUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: ANON,
-            Authorization: `Bearer ${ANON}`,
-          },
-          body: JSON.stringify({
-            conversation_id: p.conversation_id,
-            phone: p.phone,
-          }),
-        });
-        const respText = await res.text();
+        // Busca primeiro nome (churn_campaigns ou leads via conversation)
+        let firstName: string | null = null;
+        try {
+          const { data: churn } = await admin
+            .from("churn_campaigns")
+            .select("client_name")
+            .eq("conversation_id", p.conversation_id)
+            .maybeSingle();
+          let fullName: string | null = churn?.client_name ?? null;
+          if (!fullName) {
+            const { data: conv } = await admin
+              .from("whatsapp_conversations")
+              .select("lead_id")
+              .eq("id", p.conversation_id)
+              .maybeSingle();
+            if (conv?.lead_id) {
+              const { data: lead } = await admin
+                .from("leads")
+                .select("name")
+                .eq("id", conv.lead_id)
+                .maybeSingle();
+              fullName = lead?.name ?? null;
+            }
+          }
+          if (fullName) firstName = String(fullName).trim().split(/\s+/)[0];
+        } catch (_) { /* nome é opcional */ }
 
-        if (res.ok) {
+        const msg = buildResumeMessage(firstName);
+        const sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
+
+        await admin.from("whatsapp_messages").insert({
+          conversation_id: p.conversation_id,
+          role: "assistant",
+          content: msg,
+          metadata: { business_hours_resume: true, cloud_ok: sent.ok, cloud_error: sent.error ?? null },
+        });
+
+        if (sent.ok) {
           await admin
             .from("whatsapp_pending_followups")
             .update({ status: "sent" })
@@ -96,7 +133,7 @@ Deno.serve(async (req) => {
         } else {
           await admin
             .from("whatsapp_pending_followups")
-            .update({ status: "failed", error: respText.substring(0, 500) })
+            .update({ status: "failed", error: (sent.error ?? "send_failed").substring(0, 500) })
             .eq("id", p.id);
           failed++;
         }
