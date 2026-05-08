@@ -277,6 +277,28 @@ export function AdminChurnCampaign() {
 
   useEffect(() => { loadCampaigns(); }, []);
 
+  // Realtime: atualiza cards automaticamente quando o cliente interage
+  // (qualquer INSERT/UPDATE em churn_campaigns dispara um reload com debounce).
+  useEffect(() => {
+    let t: any = null;
+    const debounced = () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => loadCampaigns(), 600);
+    };
+    const channel = supabase
+      .channel("churn_campaigns_admin_rt")
+      .on(
+        "postgres_changes" as any,
+        { event: "*", schema: "public", table: "churn_campaigns" },
+        () => debounced(),
+      )
+      .subscribe();
+    return () => {
+      if (t) clearTimeout(t);
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   // Carrega opções salvas de perfil/motivo do banco (para preencher os filtros antes da busca)
   useEffect(() => {
     (async () => {

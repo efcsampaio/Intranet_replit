@@ -356,6 +356,33 @@ Deno.serve(async (req) => {
       metadata: { ...messageMetadata, push_name: pushName, audio_transcribed: audioTranscribed },
     });
 
+    // Atualiza imediatamente o card da campanha de winback (se houver) p/ refletir
+    // que o cliente está interagindo — sem esperar handoff/sweep da IA.
+    try {
+      const nowIso = new Date().toISOString();
+      const { data: activeCamp } = await admin
+        .from("churn_campaigns")
+        .select("id, status_winback, responded_at")
+        .eq("phone", phone)
+        .eq("campaign_lifecycle", "ativa")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (activeCamp?.id) {
+        const advance = new Set(["nao_acionado", "acionado", "sem_resposta"]);
+        const patch: Record<string, any> = {
+          ultimo_contato_em: nowIso,
+          responded_at: (activeCamp as any).responded_at ?? nowIso,
+        };
+        if (advance.has((activeCamp as any).status_winback)) {
+          patch.status_winback = "respondeu";
+        }
+        await admin.from("churn_campaigns").update(patch).eq("id", activeCamp.id);
+      }
+    } catch (e) {
+      console.warn("[webhook] failed to bump churn_campaigns on inbound:", e);
+    }
+
     if (humanHandoff) {
       const { data: latestAssistant } = await admin
         .from("whatsapp_messages")
