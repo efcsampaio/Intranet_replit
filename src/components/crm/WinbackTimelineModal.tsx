@@ -351,8 +351,16 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                           ? <><User className="w-3 h-3" /><span className="text-[10px] font-medium">Cliente</span></>
                           : <><Bot className="w-3 h-3 text-k2-cyan" /><span className="text-[10px] font-medium text-k2-cyan">Elis</span></>
                         }
-                        <span className="text-[10px] text-slate-500 ml-auto">
+                        <span className="text-[10px] text-slate-500 ml-auto flex items-center gap-1">
                           {format(new Date(m.created_at), "dd/MM HH:mm", { locale: ptBR })}
+                          {!isClient && (() => {
+                            const st = m.status;
+                            if (st === "read") return <CheckCheck className="w-3 h-3 text-sky-400" aria-label="Lida" />;
+                            if (st === "delivered") return <CheckCheck className="w-3 h-3 text-slate-400" aria-label="Entregue" />;
+                            if (st === "failed") return <AlertTriangle className="w-3 h-3 text-destructive" aria-label="Falhou" />;
+                            if (st === "sent" || (!st && m.metadata?.evolution_ok !== false)) return <Check className="w-3 h-3 text-slate-500" aria-label="Enviada" />;
+                            return null;
+                          })()}
                         </span>
                       </div>
                       {m.content}
