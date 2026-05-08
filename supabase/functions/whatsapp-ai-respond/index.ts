@@ -861,6 +861,8 @@ Deno.serve(async (req) => {
         conversation_id,
         role: "assistant",
         content: offHoursMsg,
+        wa_message_id: (sent as any)?.messageId ?? null,
+        status: sent.ok ? "sent" : "failed",
         metadata: { off_hours: true, evolution_ok: sent.ok },
       });
 
@@ -905,6 +907,8 @@ Deno.serve(async (req) => {
         conversation_id,
         role: "assistant",
         content: handoffMsg,
+        wa_message_id: (sent as any)?.messageId ?? null,
+        status: sent.ok ? "sent" : "failed",
         metadata: { handoff: true, evolution_ok: sent.ok },
       });
       return new Response(JSON.stringify({ handoff: true }), {
@@ -1228,6 +1232,8 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       conversation_id,
       role: "assistant",
       content: reply,
+      wa_message_id: (sent as any)?.messageId ?? null,
+      status: sent.ok ? "sent" : "failed",
       metadata: {
         model: activeModel,
         rag_hits: ragContext ? true : false,

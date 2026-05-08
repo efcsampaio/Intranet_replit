@@ -121,6 +121,8 @@ Deno.serve(async (req) => {
           conversation_id: p.conversation_id,
           role: "assistant",
           content: msg,
+          wa_message_id: sent.messageId ?? null,
+          status: sent.ok ? "sent" : "failed",
           metadata: { business_hours_resume: true, cloud_ok: sent.ok, cloud_error: sent.error ?? null },
         });
 

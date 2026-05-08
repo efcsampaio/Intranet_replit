@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import {
   Loader2, MessageCircle, Trophy, XCircle, Send, Bot, User,
   CheckCircle2, AlertCircle, Sparkles, RefreshCw, History, Phone, ImageIcon, ArrowLeft,
+  Check, CheckCheck, AlertTriangle,
 } from "lucide-react";
 import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
 
@@ -68,6 +69,10 @@ interface WhatsappMsg {
   content: string;
   created_at: string;
   metadata?: any;
+  status?: string | null;
+  delivered_at?: string | null;
+  read_at?: string | null;
+  failed_at?: string | null;
 }
 
 const PLANOS_FOLDER_URL = "https://qzzhdsrerqvbgrenptyo.supabase.co/storage/v1/object/public/bot-marketing/folder-planos-condominios-2026.jpeg";
@@ -135,7 +140,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
       }
       const { data, error } = await supabase
         .from("whatsapp_messages")
-        .select("id,role,content,created_at,metadata")
+        .select("id,role,content,created_at,metadata,status,delivered_at,read_at,failed_at")
         .eq("conversation_id", campaign.conversation_id)
         .order("created_at", { ascending: true })
         .limit(200);
@@ -346,8 +351,16 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                           ? <><User className="w-3 h-3" /><span className="text-[10px] font-medium">Cliente</span></>
                           : <><Bot className="w-3 h-3 text-k2-cyan" /><span className="text-[10px] font-medium text-k2-cyan">Elis</span></>
                         }
-                        <span className="text-[10px] text-slate-500 ml-auto">
+                        <span className="text-[10px] text-slate-500 ml-auto flex items-center gap-1">
                           {format(new Date(m.created_at), "dd/MM HH:mm", { locale: ptBR })}
+                          {!isClient && (() => {
+                            const st = m.status;
+                            if (st === "read") return <CheckCheck className="w-3 h-3 text-sky-400" aria-label="Lida" />;
+                            if (st === "delivered") return <CheckCheck className="w-3 h-3 text-slate-400" aria-label="Entregue" />;
+                            if (st === "failed") return <AlertTriangle className="w-3 h-3 text-destructive" aria-label="Falhou" />;
+                            if (st === "sent" || (!st && m.metadata?.evolution_ok !== false)) return <Check className="w-3 h-3 text-slate-500" aria-label="Enviada" />;
+                            return null;
+                          })()}
                         </span>
                       </div>
                       {m.content}

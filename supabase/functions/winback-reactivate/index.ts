@@ -89,6 +89,8 @@ Deno.serve(async (req) => {
             conversation_id: c.conversation_id,
             role: "assistant",
             content: message,
+            wa_message_id: sent.messageId ?? null,
+            status: "sent",
             metadata: { source: "winback_reactivate", campaign_id: c.id, template: tplCfg.winback },
           });
           await admin.from("whatsapp_conversations")
