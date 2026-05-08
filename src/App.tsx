@@ -101,6 +101,10 @@ const router = createBrowserRouter([
     element: <SuspenseWrap><ProtectedRoute><CRM /></ProtectedRoute></SuspenseWrap>,
   },
   {
+    path: "/ia-analytics",
+    element: <SuspenseWrap><ProtectedRoute><IaAnalytics /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
     path: "/privacy",
     element: <SuspenseWrap><Privacy /></SuspenseWrap>,
   },
