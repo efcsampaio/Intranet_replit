@@ -813,6 +813,39 @@ Deno.serve(async (req) => {
         );
       }
 
+      // Detecta clientes que JÁ VOLTARAM para a base (têm contrato ativo / não-desativado).
+      // Para cada client_id, busca contratos e verifica se algum tem status_internet diferente de "D".
+      const returnedClients = new Set<string>();
+      for (let i = 0; i < clientIds.length; i += CONCURRENCY) {
+        const batch = clientIds.slice(i, i + CONCURRENCY);
+        await Promise.all(
+          batch.map(async (cid) => {
+            try {
+              const ar = await ixcRequest(API_TOKEN, "cliente_contrato", {
+                qtype: "cliente_contrato.id_cliente",
+                query: cid,
+                oper: "=",
+                page: "1",
+                rp: "50",
+                sortname: "cliente_contrato.id",
+                sortorder: "desc",
+              });
+              const aregs = Array.isArray(ar?.registros) ? ar.registros : [];
+              // status_internet: A=ativo, D=desativado, CM=corte manual, etc.
+              // Qualquer contrato com status_internet != "D" significa que o cliente voltou para a base.
+              const hasActive = aregs.some((r: any) => {
+                const si = String(r.status_internet ?? "").toUpperCase().trim();
+                return si && si !== "D";
+              });
+              if (hasActive) returnedClients.add(cid);
+            } catch {
+              // ignore - se falhar, mantém o cliente na lista
+            }
+          }),
+        );
+      }
+      console.log(`[list_churn] clientes que já retornaram para a base: ${returnedClients.size}/${clientIds.length}`);
+
       // Enriquecer nomes de planos. Estratégia em camadas:
       // 1) id_produto* no contrato → tabela `produtos`
       // 2) Login PPPoE (radusuarios) vinculado ao contrato → id_plano → `radgrupos`
