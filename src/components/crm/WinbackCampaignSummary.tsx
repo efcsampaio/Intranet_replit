@@ -149,6 +149,58 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
     return c;
   }, [buckets]);
 
+  // Stats de entrega/leitura por conversation_id (mensagens da assistente)
+  const [convStats, setConvStats] = useState<Record<string, { sent: boolean; delivered: boolean; read: boolean; failed: boolean }>>({});
+
+  useEffect(() => {
+    const convIds = Array.from(new Set(
+      campaigns.map((c) => c.conversation_id).filter((v): v is string => !!v)
+    ));
+    if (convIds.length === 0) { setConvStats({}); return; }
+    let cancelled = false;
+    (async () => {
+      // chunk para evitar URL gigante
+      const chunks: string[][] = [];
+      for (let i = 0; i < convIds.length; i += 200) chunks.push(convIds.slice(i, i + 200));
+      const acc: Record<string, { sent: boolean; delivered: boolean; read: boolean; failed: boolean }> = {};
+      for (const ch of chunks) {
+        const { data } = await supabase
+          .from("whatsapp_messages")
+          .select("conversation_id,status,delivered_at,read_at,failed_at,wa_message_id,role")
+          .in("conversation_id", ch)
+          .eq("role", "assistant");
+        (data ?? []).forEach((m: any) => {
+          const id = m.conversation_id as string;
+          const cur = acc[id] ?? { sent: false, delivered: false, read: false, failed: false };
+          if (m.wa_message_id || m.status) cur.sent = true;
+          if (m.delivered_at || m.status === "delivered" || m.status === "read") cur.delivered = true;
+          if (m.read_at || m.status === "read") cur.read = true;
+          if (m.failed_at || m.status === "failed") cur.failed = true;
+          acc[id] = cur;
+        });
+      }
+      if (!cancelled) setConvStats(acc);
+    })();
+    return () => { cancelled = true; };
+  }, [campaigns]);
+
+  const bucketDelivery = (b: Bucket) => {
+    let sent = 0, delivered = 0, read = 0, failed = 0;
+    b.ids.forEach((id) => {
+      const camp = campaigns.find((c) => c.id === id);
+      const convId = camp?.conversation_id;
+      if (!convId) return;
+      const s = convStats[convId];
+      if (!s) return;
+      if (s.sent) sent++;
+      if (s.delivered) delivered++;
+      if (s.read) read++;
+      if (s.failed) failed++;
+    });
+    return { sent, delivered, read, failed };
+  };
+
+
   const updateLifecycle = async (b: Bucket, next: CampaignLifecycle) => {
     setBusyId(b.key);
     const { error } = await supabase
