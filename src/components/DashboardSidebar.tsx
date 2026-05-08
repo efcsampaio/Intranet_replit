@@ -114,9 +114,8 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const { user } = useAuth();
 
   const allowedMenuItems = menuItems.filter((item) => {
-    // Itens não configuráveis são globais e sempre aparecem
+    if (item.adminOnly) return user?.role === "admin";
     if (!item.configurable) return true;
-    // Itens configuráveis dependem da permissão dinâmica do role
     return user?.sidebarItems?.includes(item.id) ?? false;
   });
 
