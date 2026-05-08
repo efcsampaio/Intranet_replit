@@ -38,6 +38,47 @@ export function useIaAnalytics() {
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const stopSpeaking = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  const speak = useCallback(async (text: string) => {
+    if (!text?.trim()) return;
+    try {
+      stopSpeaking();
+      setIsSpeaking(true);
+      const { data, error } = await supabase.functions.invoke("ia-analytics-tts", {
+        body: { text },
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "Falha no TTS");
+      const audio = new Audio(`data:${data.mime_type};base64,${data.audio_base64}`);
+      audioRef.current = audio;
+      audio.onended = () => { setIsSpeaking(false); audioRef.current = null; };
+      audio.onerror = () => { setIsSpeaking(false); audioRef.current = null; };
+      await audio.play();
+    } catch (e: any) {
+      setIsSpeaking(false);
+      toast.error("Tefinho não conseguiu falar", { description: e?.message });
+    }
+  }, [stopSpeaking]);
+
+  const greet = useCallback(() => {
+    const greetings = [
+      "E aí, chefe! Bora trabalhar? Me diz o que você quer descobrir nos dados de hoje.",
+      "Opa, tô aqui! Pode mandar a pergunta que eu busco os números pra você.",
+      "Fala comigo! Qual relatório a gente vai gerar agora?",
+    ];
+    const msg = greetings[Math.floor(Math.random() * greetings.length)];
+    speak(msg);
+  }, [speak]);
 
   const pushHistory = (q: string) => {
     setHistory(prev => {
