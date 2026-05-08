@@ -1452,25 +1452,43 @@ export type Database = {
           content: string
           conversation_id: string
           created_at: string
+          delivered_at: string | null
+          error_detail: string | null
+          failed_at: string | null
           id: string
           metadata: Json | null
+          read_at: string | null
           role: string
+          status: string | null
+          wa_message_id: string | null
         }
         Insert: {
           content: string
           conversation_id: string
           created_at?: string
+          delivered_at?: string | null
+          error_detail?: string | null
+          failed_at?: string | null
           id?: string
           metadata?: Json | null
+          read_at?: string | null
           role: string
+          status?: string | null
+          wa_message_id?: string | null
         }
         Update: {
           content?: string
           conversation_id?: string
           created_at?: string
+          delivered_at?: string | null
+          error_detail?: string | null
+          failed_at?: string | null
           id?: string
           metadata?: Json | null
+          read_at?: string | null
           role?: string
+          status?: string | null
+          wa_message_id?: string | null
         }
         Relationships: [
           {
