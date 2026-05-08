@@ -368,12 +368,18 @@ export function AdminChurnCampaign() {
       return;
     }
     const churn = ((data as any).churn ?? []) as ChurnItem[];
+    const returnedExcluded = Number((data as any).returned_to_base_excluded ?? 0);
     setItems(churn);
     persistFilterOptions(churn);
     const withPhone = churn.filter((c) => c.phone && c.phone.replace(/\D/g, "").length >= 8).length;
+    const extras = [
+      `${withPhone} com telefone válido`,
+      excludeInad ? "inadimplência excluída ✅" : null,
+      returnedExcluded > 0 ? `${returnedExcluded} já voltaram à base (ocultados) 🔁` : null,
+    ].filter(Boolean).join(" · ");
     toast({
       title: `${churn.length} cancelados encontrados`,
-      description: `${withPhone} com telefone válido${excludeInad ? " · inadimplência excluída ✅" : ""}`,
+      description: extras,
     });
   };
 
