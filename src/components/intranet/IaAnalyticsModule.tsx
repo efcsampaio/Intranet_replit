@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, Mic, MicOff, Sparkles, Download, FileText, Copy, X } from "lucide-react";
+import { Send, Mic, MicOff, Sparkles, Download, FileText, Copy, X, Volume2, VolumeX } from "lucide-react";
 import { useIaAnalytics, type AnalyticsResult } from "@/hooks/useIaAnalytics";
 import AnalyticsChart from "./AnalyticsChart";
 import { glassCardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/theme";
