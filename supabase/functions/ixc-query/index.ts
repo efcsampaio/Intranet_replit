@@ -813,6 +813,39 @@ Deno.serve(async (req) => {
         );
       }
 
+      // Detecta clientes que JÁ VOLTARAM para a base (têm contrato ativo / não-desativado).
+      // Para cada client_id, busca contratos e verifica se algum tem status_internet diferente de "D".
+      const returnedClients = new Set<string>();
+      for (let i = 0; i < clientIds.length; i += CONCURRENCY) {
+        const batch = clientIds.slice(i, i + CONCURRENCY);
+        await Promise.all(
+          batch.map(async (cid) => {
+            try {
+              const ar = await ixcRequest(API_TOKEN, "cliente_contrato", {
+                qtype: "cliente_contrato.id_cliente",
+                query: cid,
+                oper: "=",
+                page: "1",
+                rp: "50",
+                sortname: "cliente_contrato.id",
+                sortorder: "desc",
+              });
+              const aregs = Array.isArray(ar?.registros) ? ar.registros : [];
+              // status_internet: A=ativo, D=desativado, CM=corte manual, etc.
+              // Qualquer contrato com status_internet != "D" significa que o cliente voltou para a base.
+              const hasActive = aregs.some((r: any) => {
+                const si = String(r.status_internet ?? "").toUpperCase().trim();
+                return si && si !== "D";
+              });
+              if (hasActive) returnedClients.add(cid);
+            } catch {
+              // ignore - se falhar, mantém o cliente na lista
+            }
+          }),
+        );
+      }
+      console.log(`[list_churn] clientes que já retornaram para a base: ${returnedClients.size}/${clientIds.length}`);
+
       // Enriquecer nomes de planos. Estratégia em camadas:
       // 1) id_produto* no contrato → tabela `produtos`
       // 2) Login PPPoE (radusuarios) vinculado ao contrato → id_plano → `radgrupos`
@@ -1270,6 +1303,7 @@ Deno.serve(async (req) => {
         })
         .filter((x: any) => {
           if (excludeInad && x._is_inadimplencia) return false;
+          if (returnedClients.has(x.client_id)) return false; // já voltou para a base
           // NÃO descartamos mais quem está sem telefone — mostramos como "sem contato"
           // para o admin saber que o cancelado existe mas precisa de outro canal.
           return true;
@@ -1287,6 +1321,7 @@ Deno.serve(async (req) => {
         with_phone: churn.filter((x: any) => x._has_phone !== false && x.phone).length,
         enrich_errors: enrichErrors,
         exclude_inadimplencia: excludeInad,
+        returned_to_base_excluded: returnedClients.size,
         perfil_debug: perfilDebug,
       });
 
@@ -1296,6 +1331,7 @@ Deno.serve(async (req) => {
           churn,
           total,
           fetched: records.length,
+          returned_to_base_excluded: returnedClients.size,
           filters: { date_from: fromDate, date_to: toDate, exclude_inadimplencia: excludeInad },
         }),
         {
