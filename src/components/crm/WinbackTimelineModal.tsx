@@ -68,6 +68,10 @@ interface WhatsappMsg {
   content: string;
   created_at: string;
   metadata?: any;
+  status?: string | null;
+  delivered_at?: string | null;
+  read_at?: string | null;
+  failed_at?: string | null;
 }
 
 const PLANOS_FOLDER_URL = "https://qzzhdsrerqvbgrenptyo.supabase.co/storage/v1/object/public/bot-marketing/folder-planos-condominios-2026.jpeg";
