@@ -1331,6 +1331,7 @@ Deno.serve(async (req) => {
           churn,
           total,
           fetched: records.length,
+          returned_to_base_excluded: returnedClients.size,
           filters: { date_from: fromDate, date_to: toDate, exclude_inadimplencia: excludeInad },
         }),
         {
