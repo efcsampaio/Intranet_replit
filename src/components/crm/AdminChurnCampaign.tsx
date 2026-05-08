@@ -1298,12 +1298,62 @@ export function AdminChurnCampaign() {
 
       {/* Visão por campanha (lote diário) */}
       {campaigns.length > 0 && (
+        <div className="rounded-2xl bg-slate-900/40 border border-white/10 p-3 backdrop-blur">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = globalSearch.trim();
+              if (!q) return;
+              const digits = q.replace(/\D/g, "");
+              const norm = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
+              const lower = q.toLowerCase();
+              // 1) match exato por contrato IXC ou telefone (digits)
+              let found = digits.length >= 4
+                ? campaigns.find((c) => c.ixc_contract_id === digits || norm(c.phone).endsWith(digits))
+                : null;
+              // 2) fallback: nome contém
+              if (!found && q.length >= 3) {
+                found = campaigns.find((c) => (c.client_name ?? "").toLowerCase().includes(lower)) ?? null;
+              }
+              if (!found) {
+                toast({ title: "Cliente não encontrado", description: `Nenhuma campanha para "${q}"`, variant: "destructive" });
+                return;
+              }
+              const label = found.campaign_label?.trim() || `Campanha ${format(new Date(found.sent_at ?? found.scheduled_send_at ?? found.cancellation_date), "dd/MM/yy", { locale: ptBR })}`;
+              const ids = campaigns.filter((c) => (c.campaign_label?.trim() || "") === (found!.campaign_label?.trim() || "")).map((c) => c.id);
+              setLastCampaignModal({ label, ids });
+              setSelectedCampaign(found);
+              setModalOpen(true);
+              toast({ title: "Cliente encontrado ✓", description: `${found.client_name} · ${label}` });
+            }}
+            className="flex items-center gap-2"
+          >
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <Input
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Buscar cliente em campanhas (nome, telefone ou contrato IXC)…"
+                className="pl-9 bg-slate-950/40 border-white/10 text-slate-100 placeholder:text-slate-500"
+              />
+            </div>
+            <Button type="submit" variant="secondary" size="sm">Buscar</Button>
+            {globalSearch && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setGlobalSearch("")}>
+                <X className="w-4 h-4" />
+              </Button>
+            )}
+          </form>
+        </div>
+      )}
+
+      {campaigns.length > 0 && (
         <WinbackCampaignSummary
           campaigns={campaigns}
           selectedDay={selectedCampaignDay}
           onSelectDay={setSelectedCampaignDay}
           onChanged={loadCampaigns}
-          onOpenClients={(b) => setCampaignModal(b)}
+          onOpenClients={(b) => { setModalSearch(""); setCampaignModal(b); }}
         />
       )}
 
