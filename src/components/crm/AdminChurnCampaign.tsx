@@ -181,6 +181,10 @@ export function AdminChurnCampaign() {
   const [lastCampaignModal, setLastCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
+  // Busca global por cliente (nome, telefone ou contrato IXC)
+  const [globalSearch, setGlobalSearch] = useState<string>("");
+  // Busca dentro do modal de campanha
+  const [modalSearch, setModalSearch] = useState<string>("");
 
   // Dialog de configuração da campanha (nome + cadência)
   const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
