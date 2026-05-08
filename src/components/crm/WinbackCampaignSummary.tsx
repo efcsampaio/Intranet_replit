@@ -23,6 +23,7 @@ interface CampaignLite {
   status_winback: StatusWinback;
   campaign_label?: string | null;
   campaign_lifecycle?: CampaignLifecycle | null;
+  conversation_id?: string | null;
 }
 
 interface Props {
