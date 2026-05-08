@@ -246,15 +246,27 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             </p>
           </div>
         </div>
-        {selectedDay && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onSelectDay(null)}
-            className="rounded-full border border-k2-cyan/40 bg-k2-cyan/10 px-3 py-1 text-[11px] text-k2-cyan hover:bg-k2-cyan/20 transition-colors"
+            onClick={refreshNow}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-[11px] text-slate-300 hover:border-k2-cyan/40 hover:text-k2-cyan transition-colors disabled:opacity-60"
+            title="Atualizar status dos cards"
           >
-            Limpar filtro de campanha
+            <RefreshCw className={cn("w-3 h-3", refreshing && "animate-spin")} />
+            {refreshing ? "Atualizando…" : "Atualizar"}
           </button>
-        )}
+          {selectedDay && (
+            <button
+              type="button"
+              onClick={() => onSelectDay(null)}
+              className="rounded-full border border-k2-cyan/40 bg-k2-cyan/10 px-3 py-1 text-[11px] text-k2-cyan hover:bg-k2-cyan/20 transition-colors"
+            >
+              Limpar filtro de campanha
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filtros por ciclo de vida */}
