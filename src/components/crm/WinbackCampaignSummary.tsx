@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock } from "lucide-react";
+import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock, Check, CheckCheck, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +23,7 @@ interface CampaignLite {
   status_winback: StatusWinback;
   campaign_label?: string | null;
   campaign_lifecycle?: CampaignLifecycle | null;
+  conversation_id?: string | null;
 }
 
 interface Props {
@@ -147,6 +148,58 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
     buckets.forEach((b) => { c[b.lifecycle] += 1; });
     return c;
   }, [buckets]);
+
+  // Stats de entrega/leitura por conversation_id (mensagens da assistente)
+  const [convStats, setConvStats] = useState<Record<string, { sent: boolean; delivered: boolean; read: boolean; failed: boolean }>>({});
+
+  useEffect(() => {
+    const convIds = Array.from(new Set(
+      campaigns.map((c) => c.conversation_id).filter((v): v is string => !!v)
+    ));
+    if (convIds.length === 0) { setConvStats({}); return; }
+    let cancelled = false;
+    (async () => {
+      // chunk para evitar URL gigante
+      const chunks: string[][] = [];
+      for (let i = 0; i < convIds.length; i += 200) chunks.push(convIds.slice(i, i + 200));
+      const acc: Record<string, { sent: boolean; delivered: boolean; read: boolean; failed: boolean }> = {};
+      for (const ch of chunks) {
+        const { data } = await supabase
+          .from("whatsapp_messages")
+          .select("conversation_id,status,delivered_at,read_at,failed_at,wa_message_id,role")
+          .in("conversation_id", ch)
+          .eq("role", "assistant");
+        (data ?? []).forEach((m: any) => {
+          const id = m.conversation_id as string;
+          const cur = acc[id] ?? { sent: false, delivered: false, read: false, failed: false };
+          if (m.wa_message_id || m.status) cur.sent = true;
+          if (m.delivered_at || m.status === "delivered" || m.status === "read") cur.delivered = true;
+          if (m.read_at || m.status === "read") cur.read = true;
+          if (m.failed_at || m.status === "failed") cur.failed = true;
+          acc[id] = cur;
+        });
+      }
+      if (!cancelled) setConvStats(acc);
+    })();
+    return () => { cancelled = true; };
+  }, [campaigns]);
+
+  const bucketDelivery = (b: Bucket) => {
+    let sent = 0, delivered = 0, read = 0, failed = 0;
+    b.ids.forEach((id) => {
+      const camp = campaigns.find((c) => c.id === id);
+      const convId = camp?.conversation_id;
+      if (!convId) return;
+      const s = convStats[convId];
+      if (!s) return;
+      if (s.sent) sent++;
+      if (s.delivered) delivered++;
+      if (s.read) read++;
+      if (s.failed) failed++;
+    });
+    return { sent, delivered, read, failed };
+  };
+
 
   const updateLifecycle = async (b: Bucket, next: CampaignLifecycle) => {
     setBusyId(b.key);
@@ -298,6 +351,33 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                     style={{ width: `${pctConclusao}%` }}
                   />
                 </div>
+
+                {/* Métricas WhatsApp: enviadas / entregues / lidas */}
+                {(() => {
+                  const d = bucketDelivery(b);
+                  if (d.sent === 0 && d.delivered === 0 && d.read === 0 && d.failed === 0) return null;
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
+                      <span className="inline-flex items-center gap-1" title="Mensagens enviadas pelo WhatsApp">
+                        <Send className="w-3 h-3 text-slate-400" />
+                        <span className="text-slate-200 tabular-nums">{d.sent}</span> enviadas
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Entregues no aparelho">
+                        <CheckCheck className="w-3 h-3 text-slate-300" />
+                        <span className="text-slate-200 tabular-nums">{d.delivered}</span> entregues
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Lidas pelo cliente">
+                        <CheckCheck className="w-3 h-3 text-k2-cyan" />
+                        <span className="text-k2-cyan tabular-nums">{d.read}</span> lidas
+                      </span>
+                      {d.failed > 0 && (
+                        <span className="inline-flex items-center gap-1 text-rose-300" title="Falha no envio">
+                          <span className="tabular-nums">{d.failed}</span> falhas
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] text-slate-400">
                   {ALL_STATUSES.filter((s) => b.counts[s] > 0).map((s) => (
