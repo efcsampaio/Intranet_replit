@@ -907,6 +907,8 @@ Deno.serve(async (req) => {
         conversation_id,
         role: "assistant",
         content: handoffMsg,
+        wa_message_id: (sent as any)?.messageId ?? null,
+        status: sent.ok ? "sent" : "failed",
         metadata: { handoff: true, evolution_ok: sent.ok },
       });
       return new Response(JSON.stringify({ handoff: true }), {
