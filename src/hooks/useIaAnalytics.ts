@@ -144,7 +144,8 @@ export function useIaAnalytics() {
     mr.stop();
     await stopped;
 
-    const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+    const recordedType = mr.mimeType || "audio/webm";
+    const blob = new Blob(chunksRef.current, { type: recordedType });
     if (!blob.size) return;
 
     setIsLoading(true);
@@ -156,7 +157,7 @@ export function useIaAnalytics() {
         r.readAsDataURL(blob);
       });
       const { data, error: fnErr } = await supabase.functions.invoke("ia-analytics-voice", {
-        body: { audio_base64: b64, mime_type: "audio/webm" },
+        body: { audio_base64: b64, mime_type: recordedType },
       });
       if (fnErr) throw fnErr;
       if (!data?.ok) throw new Error(data?.error || "Falha na transcrição");
