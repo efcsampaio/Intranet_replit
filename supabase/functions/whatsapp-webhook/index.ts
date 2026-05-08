@@ -173,6 +173,31 @@ Deno.serve(async (req) => {
     let audioTranscribed = false;
 
     const metaCloudIncoming = extractMetaCloudIncoming(payload);
+    if (metaCloudIncoming?.ignored === "meta_status_batch") {
+      const statuses = (metaCloudIncoming as any).statuses as any[];
+      for (const st of statuses) {
+        const waId = st?.id;
+        const stName = st?.status as string | undefined;
+        if (!waId || !stName) continue;
+        const tsIso = st?.timestamp ? new Date(Number(st.timestamp) * 1000).toISOString() : new Date().toISOString();
+        const patch: Record<string, any> = { status: stName };
+        if (stName === "delivered") patch.delivered_at = tsIso;
+        if (stName === "read") patch.read_at = tsIso;
+        if (stName === "failed") {
+          patch.failed_at = tsIso;
+          patch.error_detail = JSON.stringify(st?.errors || []).slice(0, 500);
+        }
+        const { error: upErr } = await admin
+          .from("whatsapp_messages")
+          .update(patch)
+          .eq("wa_message_id", waId);
+        if (upErr) console.warn("status update failed", waId, upErr.message);
+      }
+      return new Response(JSON.stringify({ ok: true, statuses: statuses.length }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (metaCloudIncoming?.ignored) {
       return new Response(JSON.stringify({ ignored: metaCloudIncoming.ignored }), {
         status: 200,
