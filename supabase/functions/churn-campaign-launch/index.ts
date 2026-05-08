@@ -3,7 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isWithinBusinessHours, nextBusinessOpening } from "../_shared/business-hours.ts";
 
-const MAX_PER_DAY = 30;
+const MAX_PER_DAY = 10000;
 
 // Avança o timestamp para um slot válido: dentro do horário comercial e
 // respeitando o limite de MAX_PER_DAY agendamentos por dia (chave = YYYY-MM-DD em SP).
