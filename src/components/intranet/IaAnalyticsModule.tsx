@@ -74,6 +74,30 @@ export default function IaAnalyticsModule() {
 
   return (
     <div className="crm-scope space-y-6">
+      {/* Header Tefinho */}
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-3">
+          <div className={`relative h-10 w-10 rounded-full bg-gradient-to-br from-k2-cyan/30 to-k2-violet/20 border border-k2-cyan/40 flex items-center justify-center ${ia.isSpeaking ? "animate-pulse ring-2 ring-k2-cyan/50" : ""}`}>
+            <span className="text-lg">🤖</span>
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-slate-100">Tefinho</div>
+            <div className="text-[11px] text-slate-400">{ia.isSpeaking ? "Falando..." : "Seu analista de dados"}</div>
+          </div>
+        </div>
+        <button
+          onClick={() => (ia.isSpeaking ? ia.stopSpeaking() : ia.greet())}
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs border transition ${
+            ia.isSpeaking
+              ? "bg-rose-500/15 border-rose-400/40 text-rose-200 hover:bg-rose-500/25"
+              : "bg-k2-cyan/10 border-k2-cyan/30 text-k2-cyan hover:bg-k2-cyan/20"
+          }`}
+          title="Falar com Tefinho">
+          {ia.isSpeaking ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          {ia.isSpeaking ? "Parar" : "E aí Tefinho, bora trabalhar?"}
+        </button>
+      </div>
+
       {/* ZONA A — entrada */}
       <div className={glassCardClass}>
         <div className="flex items-start gap-3">
