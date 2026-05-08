@@ -1404,6 +1404,29 @@ export function AdminChurnCampaign() {
             );
           })()}
 
+          {/* Busca por nome / telefone / contrato dentro da campanha */}
+          {campaignModal && (
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <Input
+                value={modalSearch}
+                onChange={(e) => setModalSearch(e.target.value)}
+                placeholder="Filtrar por nome, telefone ou contrato IXC…"
+                className="pl-9 bg-slate-950/40 border-white/10 text-slate-100 placeholder:text-slate-500"
+              />
+              {modalSearch && (
+                <button
+                  type="button"
+                  onClick={() => setModalSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-200"
+                  aria-label="Limpar busca"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2">
             {campaignModal && (() => {
               const cardPredicates: Record<string, (c: CampaignRow) => boolean> = {
@@ -1416,8 +1439,18 @@ export function AdminChurnCampaign() {
                 recuperados: (c) => c.status_winback === "recuperado",
               };
               const pred = cardPredicates[campaignStatusFilter] ?? (() => true);
-              return campaigns
-                .filter((c) => campaignModal.ids.includes(c.id) && pred(c))
+              const q = modalSearch.trim().toLowerCase();
+              const digits = q.replace(/\D/g, "");
+              const matchSearch = (c: CampaignRow) => {
+                if (!q) return true;
+                if (digits.length >= 3 && ((c.phone ?? "").replace(/\D/g, "").includes(digits) || (c.ixc_contract_id ?? "").includes(digits))) return true;
+                return (c.client_name ?? "").toLowerCase().includes(q);
+              };
+              const filtered = campaigns.filter((c) => campaignModal.ids.includes(c.id) && pred(c) && matchSearch(c));
+              if (filtered.length === 0) {
+                return <p className="text-sm text-slate-400 text-center py-6">Nenhum cliente encontrado{q ? ` para "${modalSearch}"` : ""}.</p>;
+              }
+              return filtered
                 .map((c) => {
                 const wb = WINBACK_STATUS_META[c.status_winback] ?? WINBACK_STATUS_META.nao_acionado;
                 return (
