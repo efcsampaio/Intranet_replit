@@ -241,7 +241,7 @@ export function AdminChurnCampaign() {
   const loadCampaigns = async () => {
     const { data } = await supabase
       .from("churn_campaigns")
-      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note")
+      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note,ixc_contract_id")
       .order("created_at", { ascending: false })
       .limit(200);
     if (data) {
