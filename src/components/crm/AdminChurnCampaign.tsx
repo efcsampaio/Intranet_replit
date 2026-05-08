@@ -84,6 +84,7 @@ interface CampaignRow {
   campaign_lifecycle: "ativa" | "pausada" | "encerrada" | null;
   current_provider: string | null;
   winback_note: string | null;
+  ixc_contract_id: string | null;
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
