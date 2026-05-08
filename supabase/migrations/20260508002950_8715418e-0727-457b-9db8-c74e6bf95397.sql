@@ -1,0 +1,1 @@
+UPDATE bot_marketing_materials SET is_default_for_plans = (id = '8bc846f1-e3af-405b-ab77-ed3efe7c3d7e');
