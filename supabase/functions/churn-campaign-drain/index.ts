@@ -153,6 +153,8 @@ Deno.serve(async (req) => {
       if (sent.ok && conversationId) {
         await admin.from("whatsapp_messages").insert({
           conversation_id: conversationId, role: "assistant", content: message,
+          wa_message_id: sent.messageId ?? null,
+          status: "sent",
           metadata: { source: "churn_campaign", contract_id: row.ixc_contract_id, template: tplCfg.winback, drained: true },
         });
         await admin.from("whatsapp_conversations")
