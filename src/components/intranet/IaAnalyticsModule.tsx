@@ -197,6 +197,18 @@ export default function IaAnalyticsModule() {
               <button onClick={() => copyCSV(ia.result!)} className={`${secondaryButtonClass} flex items-center gap-1.5 !py-1.5 !text-xs`}>
                 <Copy className="h-3.5 w-3.5" /> Copiar
               </button>
+              <button
+                onClick={() => {
+                  if (ia.isSpeaking) { ia.stopSpeaking(); return; }
+                  const r = ia.result!;
+                  const top = r.data.slice(0, 3).map(d => `${d.label}: ${d.value}`).join("; ");
+                  const msg = `${r.chart_config.title}. ${r.chart_config.subtitle || ""}. Total de ${r.total}. Destaques: ${top}.`;
+                  ia.speak(msg);
+                }}
+                className={`${secondaryButtonClass} flex items-center gap-1.5 !py-1.5 !text-xs ${ia.isSpeaking ? "!text-rose-300" : "!text-k2-cyan"}`}>
+                {ia.isSpeaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                {ia.isSpeaking ? "Parar" : "Ouvir Tefinho"}
+              </button>
             </div>
           </div>
         </div>
