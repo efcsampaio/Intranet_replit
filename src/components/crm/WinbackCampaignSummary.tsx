@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock, Check, CheckCheck, Send } from "lucide-react";
+import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock, Check, CheckCheck, Send, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -151,6 +151,20 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
 
   // Stats de entrega/leitura por conversation_id (mensagens da assistente)
   const [convStats, setConvStats] = useState<Record<string, { sent: boolean; delivered: boolean; read: boolean; failed: boolean }>>({});
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await Promise.resolve(onChanged?.());
+      setRefreshTick((n) => n + 1);
+      toast({ title: "Status atualizado ✓" });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     const convIds = Array.from(new Set(
@@ -182,7 +196,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
       if (!cancelled) setConvStats(acc);
     })();
     return () => { cancelled = true; };
-  }, [campaigns]);
+  }, [campaigns, refreshTick]);
 
   const bucketDelivery = (b: Bucket) => {
     let sent = 0, delivered = 0, read = 0, failed = 0;
@@ -232,15 +246,27 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             </p>
           </div>
         </div>
-        {selectedDay && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onSelectDay(null)}
-            className="rounded-full border border-k2-cyan/40 bg-k2-cyan/10 px-3 py-1 text-[11px] text-k2-cyan hover:bg-k2-cyan/20 transition-colors"
+            onClick={refreshNow}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-[11px] text-slate-300 hover:border-k2-cyan/40 hover:text-k2-cyan transition-colors disabled:opacity-60"
+            title="Atualizar status dos cards"
           >
-            Limpar filtro de campanha
+            <RefreshCw className={cn("w-3 h-3", refreshing && "animate-spin")} />
+            {refreshing ? "Atualizando…" : "Atualizar"}
           </button>
-        )}
+          {selectedDay && (
+            <button
+              type="button"
+              onClick={() => onSelectDay(null)}
+              className="rounded-full border border-k2-cyan/40 bg-k2-cyan/10 px-3 py-1 text-[11px] text-k2-cyan hover:bg-k2-cyan/20 transition-colors"
+            >
+              Limpar filtro de campanha
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filtros por ciclo de vida */}
