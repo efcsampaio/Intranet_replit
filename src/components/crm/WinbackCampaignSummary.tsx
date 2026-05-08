@@ -352,6 +352,33 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                   />
                 </div>
 
+                {/* Métricas WhatsApp: enviadas / entregues / lidas */}
+                {(() => {
+                  const d = bucketDelivery(b);
+                  if (d.sent === 0 && d.delivered === 0 && d.read === 0 && d.failed === 0) return null;
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
+                      <span className="inline-flex items-center gap-1" title="Mensagens enviadas pelo WhatsApp">
+                        <Send className="w-3 h-3 text-slate-400" />
+                        <span className="text-slate-200 tabular-nums">{d.sent}</span> enviadas
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Entregues no aparelho">
+                        <CheckCheck className="w-3 h-3 text-slate-300" />
+                        <span className="text-slate-200 tabular-nums">{d.delivered}</span> entregues
+                      </span>
+                      <span className="inline-flex items-center gap-1" title="Lidas pelo cliente">
+                        <CheckCheck className="w-3 h-3 text-k2-cyan" />
+                        <span className="text-k2-cyan tabular-nums">{d.read}</span> lidas
+                      </span>
+                      {d.failed > 0 && (
+                        <span className="inline-flex items-center gap-1 text-rose-300" title="Falha no envio">
+                          <span className="tabular-nums">{d.failed}</span> falhas
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] text-slate-400">
                   {ALL_STATUSES.filter((s) => b.counts[s] > 0).map((s) => (
                     <span key={s} className="inline-flex items-center gap-1">
