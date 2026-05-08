@@ -119,7 +119,9 @@ export function useIaAnalytics() {
   const startRecording = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+      const mimeType = candidates.find((t) => (window as any).MediaRecorder?.isTypeSupported?.(t)) || "";
+      const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       chunksRef.current = [];
       mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.onstop = () => stream.getTracks().forEach(t => t.stop());
@@ -142,7 +144,8 @@ export function useIaAnalytics() {
     mr.stop();
     await stopped;
 
-    const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+    const recordedType = mr.mimeType || "audio/webm";
+    const blob = new Blob(chunksRef.current, { type: recordedType });
     if (!blob.size) return;
 
     setIsLoading(true);
@@ -154,7 +157,7 @@ export function useIaAnalytics() {
         r.readAsDataURL(blob);
       });
       const { data, error: fnErr } = await supabase.functions.invoke("ia-analytics-voice", {
-        body: { audio_base64: b64, mime_type: "audio/webm" },
+        body: { audio_base64: b64, mime_type: recordedType },
       });
       if (fnErr) throw fnErr;
       if (!data?.ok) throw new Error(data?.error || "Falha na transcrição");

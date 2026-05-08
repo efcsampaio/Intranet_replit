@@ -22,10 +22,12 @@ Deno.serve(async (req) => {
     if (!audio_base64) throw new Error("audio_base64 requerido");
 
     const bytes = b64ToBytes(audio_base64);
-    const blob = new Blob([bytes], { type: mime_type || "audio/webm" });
+    const mt = mime_type || "audio/webm";
+    const ext = mt.includes("mp4") ? "mp4" : mt.includes("ogg") ? "ogg" : mt.includes("wav") ? "wav" : "webm";
+    const blob = new Blob([bytes], { type: mt });
 
     const fd = new FormData();
-    fd.append("file", blob, "audio.webm");
+    fd.append("file", blob, `audio.${ext}`);
     fd.append("model_id", "scribe_v1");
     fd.append("language_code", "por");
 
