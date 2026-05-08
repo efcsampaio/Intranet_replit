@@ -151,6 +151,20 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
 
   // Stats de entrega/leitura por conversation_id (mensagens da assistente)
   const [convStats, setConvStats] = useState<Record<string, { sent: boolean; delivered: boolean; read: boolean; failed: boolean }>>({});
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await Promise.resolve(onChanged?.());
+      setRefreshTick((n) => n + 1);
+      toast({ title: "Status atualizado ✓" });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     const convIds = Array.from(new Set(
@@ -182,7 +196,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
       if (!cancelled) setConvStats(acc);
     })();
     return () => { cancelled = true; };
-  }, [campaigns]);
+  }, [campaigns, refreshTick]);
 
   const bucketDelivery = (b: Bucket) => {
     let sent = 0, delivered = 0, read = 0, failed = 0;
