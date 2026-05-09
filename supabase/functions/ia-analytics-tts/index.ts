@@ -28,14 +28,16 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           text: cleanText,
-          model_id: "eleven_multilingual_v2",
+          model_id: "eleven_turbo_v2_5",
+          language_code: "pt",
           voice_settings: {
-            stability: 0.45,
-            similarity_boost: 0.8,
-            style: 0.4,
+            stability: 0.30,
+            similarity_boost: 0.72,
+            style: 0.65,
             use_speaker_boost: true,
-            speed: 1.0,
+            speed: 1.06,
           },
+          apply_text_normalization: "auto",
         }),
       }
     );
