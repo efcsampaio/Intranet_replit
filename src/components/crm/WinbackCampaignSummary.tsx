@@ -24,6 +24,8 @@ interface CampaignLite {
   campaign_label?: string | null;
   campaign_lifecycle?: CampaignLifecycle | null;
   conversation_id?: string | null;
+  total_tentativas?: number | null;
+  responded_at?: string | null;
 }
 
 interface Props {
