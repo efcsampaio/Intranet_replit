@@ -813,7 +813,7 @@ Deno.serve(async (req) => {
       const CONCURRENCY = 8;
       for (let i = 0; i < latePayers.length; i += CONCURRENCY) {
         const batch = latePayers.slice(i, i + CONCURRENCY);
-        await Promise.all(batch.map(async (item) => {
+        await Promise.all(batch.map(async (item: any) => {
           try {
             const cr = await ixcRequest(API_TOKEN, "cliente", { qtype: "cliente.id", query: item.cliente_id, oper: "=", page: "1", rp: "1" });
             const c = Array.isArray(cr?.registros) ? cr.registros[0] : null;
