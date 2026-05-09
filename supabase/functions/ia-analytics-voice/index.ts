@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
 
     const fd = new FormData();
     fd.append("file", blob, `audio.${ext}`);
-    fd.append("model_id", "scribe_v1");
+    fd.append("model_id", "scribe_v2");
     fd.append("language_code", "por");
 
     const resp = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
