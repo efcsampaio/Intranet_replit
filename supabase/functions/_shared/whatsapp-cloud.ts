@@ -161,6 +161,7 @@ export interface WhatsappTemplateConfig {
   outreach_default: string;
   outreach_speedtest: string;
   winback: string;
+  winback_second: string;
   language: string;
 }
 
@@ -173,6 +174,8 @@ export function templatesFromSettings(
     outreach_speedtest:
       settings?.outreach_template_speedtest || "vi_que_seu_teste_indicou",
     winback: settings?.winback_template || "aqui__a_elis_da_k2_network",
+    winback_second:
+      settings?.winback_template_second || "copa_mundo_segundo_disparo",
     language: settings?.template_language || "pt_BR",
   };
 }
