@@ -161,6 +161,7 @@ export interface WhatsappTemplateConfig {
   outreach_default: string;
   outreach_speedtest: string;
   winback: string;
+  winback_second: string;
   language: string;
 }
 
@@ -173,6 +174,8 @@ export function templatesFromSettings(
     outreach_speedtest:
       settings?.outreach_template_speedtest || "vi_que_seu_teste_indicou",
     winback: settings?.winback_template || "aqui__a_elis_da_k2_network",
+    winback_second:
+      settings?.winback_template_second || "copa_mundo_segundo_disparo",
     language: settings?.template_language || "pt_BR",
   };
 }
@@ -221,6 +224,17 @@ export function renderTemplatePreview(
         `Estamos fazendo uma pesquisa rápida com quem deixou nossa base\n` +
         `me ajuda com 2 perguntinhas? Prometo ser breve 🙏\n` +
         `Como está sendo sua experiência com o provedor atual?`
+      );
+    case "copa_mundo_segundo_disparo":
+      // {{nome}}
+      return (
+        `${v[0] || ""}, tudo bem? 😊\n` +
+        `Vi que você viu minha mensagem anterior, mas ainda não respondeu.\n\n` +
+        `Estamos com a Campanha Copa do Mundo de Promoções na K2 Network! 🎉\n` +
+        `Como cliente especial, você pode assinar agora e pagar o primeiro boleto só depois da Copa (ou seja, sem nenhum custo imediato).\n\n` +
+        `Se quiser aproveitar, basta me dizer "quero a proposta" que eu já preparo tudo para você.\n` +
+        `Caso não tenha interesse, responda "não" que eu não te incomodo mais.\n\n` +
+        `Aguardo seu retorno!\n— Elis, K2 Network`
       );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
