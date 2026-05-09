@@ -738,7 +738,7 @@ Deno.serve(async (req) => {
       })();
       const toDate = body.date_to ?? today.toISOString().slice(0, 10);
       const limit = Math.min(body.limit ?? 50, 100);
-      const rp = Math.min(body.rp ?? 1000, 5000);
+      const rp = Math.min(body.rp ?? 300, 1000);
       const grid = JSON.stringify([
         { TB: "fn_areceber.baixa_data", OP: ">=", P: `${fromDate} 00:00:00` },
         { TB: "fn_areceber.baixa_data", OP: "<=", P: `${toDate} 23:59:59` },
@@ -748,7 +748,7 @@ Deno.serve(async (req) => {
       let page = 1;
       let totalGeral = Number.POSITIVE_INFINITY;
       let acumulados = 0;
-      const MAX_RECORDS = 20000;
+      const MAX_RECORDS = 3000;
       const byClient = new Map<string, {
         cliente_id: string;
         titulos_atrasados: number;
@@ -760,7 +760,7 @@ Deno.serve(async (req) => {
         ultimo_pagamento: string | null;
       }>();
 
-      while (acumulados < totalGeral && acumulados < MAX_RECORDS && page <= 20) {
+      while (acumulados < totalGeral && acumulados < MAX_RECORDS && page <= 10) {
         const r = await ixcRequest(API_TOKEN, "fn_areceber", {
           qtype: "fn_areceber.id",
           query: "",
