@@ -90,10 +90,10 @@ Deno.serve(async (req) => {
       let messagePreviewVars: string[];
 
       if (isSecondShot) {
-        // copa_mundo_segundo_disparo: {{nome}}
+        // disparo_2_nao_interagiu: body {{nome}}, sem header
         variables = [nomeStr];
         namedVariables = { nome: nomeStr };
-        headerNamedVariables = { nome: nomeStr };
+        headerNamedVariables = {};
         messagePreviewVars = [nomeStr];
       } else {
         variables = [dataStr, planoStr];
