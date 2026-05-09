@@ -21,6 +21,7 @@ interface Body {
     | "get_tickets"
     | "list_plans"
     | "list_coverage"
+    | "list_late_payers"
     | "list_churn";
   whatsapp?: string;
   cpf?: string;
@@ -320,6 +321,16 @@ function pickPlanName(candidates: Array<string | null | undefined>): string | nu
     if (v && !isJunkPlanName(v)) return v;
   }
   return null;
+}
+
+function daysLate(dueValue: unknown, paidValue: unknown): number {
+  const dueText = cleanText(dueValue)?.slice(0, 10);
+  const paidText = cleanText(paidValue)?.slice(0, 10);
+  if (!dueText || !paidText) return 0;
+  const due = new Date(`${dueText}T00:00:00Z`);
+  const paid = new Date(`${paidText}T00:00:00Z`);
+  if (Number.isNaN(due.getTime()) || Number.isNaN(paid.getTime())) return 0;
+  return Math.max(0, Math.round((paid.getTime() - due.getTime()) / 86_400_000));
 }
 
 Deno.serve(async (req) => {
@@ -714,6 +725,112 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         },
       );
+    }
+
+    // ---------------- LIST LATE PAYERS (clientes que pagam em atraso) ----------------
+    if (action === "list_late_payers") {
+      const daysBack = body.days_back ?? 90;
+      const today = new Date();
+      const fromDate = body.date_from ?? (() => {
+        const d = new Date();
+        d.setDate(d.getDate() - daysBack);
+        return d.toISOString().slice(0, 10);
+      })();
+      const toDate = body.date_to ?? today.toISOString().slice(0, 10);
+      const limit = Math.min(body.limit ?? 50, 100);
+      const rp = Math.min(body.rp ?? 300, 1000);
+      const grid = JSON.stringify([
+        { TB: "fn_areceber.baixa_data", OP: ">=", P: `${fromDate} 00:00:00` },
+        { TB: "fn_areceber.baixa_data", OP: "<=", P: `${toDate} 23:59:59` },
+        { TB: "fn_areceber.status", OP: "=", P: "R" },
+      ]);
+
+      let page = 1;
+      let totalGeral = Number.POSITIVE_INFINITY;
+      let acumulados = 0;
+      const MAX_RECORDS = 3000;
+      const byClient = new Map<string, {
+        cliente_id: string;
+        titulos_atrasados: number;
+        titulos_pagos: number;
+        dias_atraso_total: number;
+        maior_atraso_dias: number;
+        valor_atrasado_total: number;
+        ultimo_vencimento: string | null;
+        ultimo_pagamento: string | null;
+      }>();
+
+      while (acumulados < totalGeral && acumulados < MAX_RECORDS && page <= 10) {
+        const r = await ixcRequest(API_TOKEN, "fn_areceber", {
+          qtype: "fn_areceber.id",
+          query: "",
+          session: "1",
+          page: String(page),
+          rp: String(rp),
+          sortname: "fn_areceber.baixa_data",
+          sortorder: "desc",
+          grid_param: grid,
+        });
+        const records = Array.isArray(r?.registros) ? r.registros : [];
+        if (page === 1) totalGeral = Number(r?.total ?? records.length) || records.length;
+        if (!records.length) break;
+        for (const row of records) {
+          const clienteId = String(row.id_cliente ?? row.cliente_id ?? "").trim();
+          if (!clienteId) continue;
+          const venc = row.data_vencimento ?? row.vencimento ?? row.data;
+          const pago = row.baixa_data ?? row.pagamento_data ?? row.data_pagamento ?? row.credito_data;
+          const atrasoDias = daysLate(venc, pago);
+          let agg = byClient.get(clienteId);
+          if (!agg) {
+            agg = { cliente_id: clienteId, titulos_atrasados: 0, titulos_pagos: 0, dias_atraso_total: 0, maior_atraso_dias: 0, valor_atrasado_total: 0, ultimo_vencimento: null, ultimo_pagamento: null };
+            byClient.set(clienteId, agg);
+          }
+          agg.titulos_pagos += 1;
+          if (atrasoDias > 0) {
+            agg.titulos_atrasados += 1;
+            agg.dias_atraso_total += atrasoDias;
+            agg.maior_atraso_dias = Math.max(agg.maior_atraso_dias, atrasoDias);
+            agg.valor_atrasado_total += parseMoney(row.pagamento_valor) ?? parseMoney(row.valor_recebido) ?? parseMoney(row.valor) ?? 0;
+            agg.ultimo_vencimento = cleanText(venc)?.slice(0, 10) ?? agg.ultimo_vencimento;
+            agg.ultimo_pagamento = cleanText(pago)?.slice(0, 10) ?? agg.ultimo_pagamento;
+          }
+        }
+        acumulados += records.length;
+        if (records.length < rp) break;
+        page += 1;
+      }
+
+      const latePayers = Array.from(byClient.values())
+        .filter((x) => x.titulos_atrasados > 0)
+        .map((x) => ({
+          ...x,
+          frequencia_atraso_pct: x.titulos_pagos > 0 ? Math.round((x.titulos_atrasados / x.titulos_pagos) * 100) : 0,
+          media_atraso_dias: x.titulos_atrasados > 0 ? Number((x.dias_atraso_total / x.titulos_atrasados).toFixed(1)) : 0,
+        }))
+        .sort((a, b) => b.titulos_atrasados - a.titulos_atrasados || b.frequencia_atraso_pct - a.frequencia_atraso_pct || b.media_atraso_dias - a.media_atraso_dias)
+        .slice(0, limit);
+
+      const CONCURRENCY = 8;
+      for (let i = 0; i < latePayers.length; i += CONCURRENCY) {
+        const batch = latePayers.slice(i, i + CONCURRENCY);
+        await Promise.all(batch.map(async (item: any) => {
+          try {
+            const cr = await ixcRequest(API_TOKEN, "cliente", { qtype: "cliente.id", query: item.cliente_id, oper: "=", page: "1", rp: "1" });
+            const c = Array.isArray(cr?.registros) ? cr.registros[0] : null;
+            item.cliente = cleanText(c?.razao) ?? cleanText(c?.nome) ?? cleanText(c?.fantasia) ?? `Cliente ${item.cliente_id}`;
+            item.telefone = cleanText(c?.telefone_celular) ?? cleanText(c?.fone) ?? null;
+            item.cidade = cleanText(c?.cidade) ?? null;
+          } catch {
+            item.cliente = `Cliente ${item.cliente_id}`;
+          }
+        }));
+      }
+
+      await logCall(admin, "list_late_payers", true, { count: latePayers.length, fromDate, toDate, scanned: acumulados });
+      return new Response(JSON.stringify({ ok: true, late_payers: latePayers, total: latePayers.length, scanned: acumulados, filters: { date_from: fromDate, date_to: toDate } }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // ---------------- LIST CHURN (cancelados últimos N dias) ----------------

@@ -13,7 +13,7 @@ type ChartType = "bar" | "line" | "pie" | "table" | "number";
 
 interface Plan {
   intent: string;
-  ixc_action: "list_churn" | "get_contracts" | "list_plans" | "find_client" | "get_tickets" | "ping";
+  ixc_action: "list_churn" | "get_contracts" | "list_plans" | "find_client" | "get_tickets" | "list_late_payers" | "ping";
   filters: {
     date_from?: string | null;
     date_to?: string | null;
@@ -43,6 +43,7 @@ Ações IXC disponíveis:
 - get_contracts: contratos ativos / instalações. Use para perguntas sobre clientes ativos, instalações, contratos, base.
 - list_plans: lista os planos comerciais disponíveis.
 - get_tickets: tickets/chamados (precisa client_id, raramente útil aqui).
+- list_late_payers: relatório financeiro de clientes que pagam/atrasam títulos com maior frequência. Use para perguntas sobre pagamentos em atraso, clientes que sempre atrasam, recorrência de atraso, financeiro abordar inadimplência ou atrasos. Não precisa client_id. Filtros: days_back, date_from, date_to, limit.
 - ping: teste de saúde.
 
 group_by: como agregar os dados.
@@ -77,7 +78,7 @@ Sempre responda chamando a tool. Use português nos títulos.`;
           type: "object",
           properties: {
             intent: { type: "string" },
-            ixc_action: { type: "string", enum: ["list_churn", "get_contracts", "list_plans", "find_client", "get_tickets", "ping"] },
+            ixc_action: { type: "string", enum: ["list_churn", "get_contracts", "list_plans", "find_client", "get_tickets", "list_late_payers", "ping"] },
             filters: {
               type: "object",
               properties: {
@@ -138,12 +139,41 @@ async function callIxc(action: string, payload: Record<string, unknown>) {
   return json;
 }
 
+function normalizeQuestionPlan(question: string, plan: Plan): Plan {
+  const q = question.toLowerCase();
+  const filters = plan.filters ?? {};
+  const isLatePayerReport = /(pag|pagamento|boleto|t[ií]tulo|financeiro|receb)/i.test(q)
+    && /(atras|inadimpl|vencid|frequ[eê]ncia|frequente|sempre)/i.test(q);
+  if (!isLatePayerReport) return plan;
+  return {
+    ...plan,
+    ixc_action: "list_late_payers",
+    chart_type: "table",
+    group_by: "none",
+    filters: { ...filters, days_back: filters.days_back ?? 90, limit: filters.limit ?? 50 },
+    title: "Clientes com pagamentos em atraso recorrentes",
+    subtitle: plan.subtitle || "Ranking dos clientes com maior frequência de atraso no período analisado.",
+    x_axis_label: "Cliente",
+    y_axis_label: "Títulos em atraso",
+    value_format: "number",
+  };
+}
+
+function directLatePayersPlan(question: string): Plan | null {
+  const q = question.toLowerCase();
+  const isLatePayerReport = /(pag|pagamento|boleto|t[ií]tulo|financeiro|receb)/i.test(q)
+    && /(atras|inadimpl|vencid|frequ[eê]ncia|frequente|sempre)/i.test(q);
+  if (!isLatePayerReport) return null;
+  return normalizeQuestionPlan(question, { intent: "late_payers", ixc_action: "list_late_payers", filters: {}, chart_type: "table", group_by: "none", title: "", subtitle: "", x_axis_label: "", y_axis_label: "", value_format: "number" });
+}
+
 function pickRows(action: string, payload: any): any[] {
   if (Array.isArray(payload)) return payload;
   if (action === "list_churn") return payload.churn ?? [];
   if (action === "get_contracts") return payload.contracts ?? payload.registros ?? [];
   if (action === "list_plans") return payload.plans ?? payload.registros ?? [];
   if (action === "get_tickets") return payload.tickets ?? [];
+  if (action === "list_late_payers") return payload.late_payers ?? [];
   return payload.registros ?? payload.data ?? [];
 }
 
@@ -193,7 +223,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const plan = await interpret(question, context);
+    const plan = directLatePayersPlan(question) ?? normalizeQuestionPlan(question, await interpret(question, context));
 
     // Monta payload IXC
     const ixcPayload: Record<string, unknown> = {};
@@ -213,8 +243,8 @@ Deno.serve(async (req) => {
 
     if (plan.chart_type === "table") {
       data = rows.slice(0, 100).map((r: any) => ({
-        label: r.cliente ?? r.nome ?? r.razao ?? "—",
-        value: 1,
+        label: r.cliente ?? r.nome ?? r.razao ?? r.razao_social ?? "—",
+        value: Number(r.titulos_atrasados ?? r.atrasos ?? r.value ?? 1),
         ...r,
       }));
       total = rows.length;
