@@ -13,7 +13,7 @@ type ChartType = "bar" | "line" | "pie" | "table" | "number";
 
 interface Plan {
   intent: string;
-  ixc_action: "list_churn" | "get_contracts" | "list_plans" | "find_client" | "get_tickets" | "ping";
+  ixc_action: "list_churn" | "get_contracts" | "list_plans" | "find_client" | "get_tickets" | "list_late_payers" | "ping";
   filters: {
     date_from?: string | null;
     date_to?: string | null;
@@ -43,6 +43,7 @@ Ações IXC disponíveis:
 - get_contracts: contratos ativos / instalações. Use para perguntas sobre clientes ativos, instalações, contratos, base.
 - list_plans: lista os planos comerciais disponíveis.
 - get_tickets: tickets/chamados (precisa client_id, raramente útil aqui).
+- list_late_payers: relatório financeiro de clientes que pagam/atrasam títulos com maior frequência. Use para perguntas sobre pagamentos em atraso, clientes que sempre atrasam, recorrência de atraso, financeiro abordar inadimplência ou atrasos. Não precisa client_id. Filtros: days_back, date_from, date_to, limit.
 - ping: teste de saúde.
 
 group_by: como agregar os dados.
@@ -77,7 +78,7 @@ Sempre responda chamando a tool. Use português nos títulos.`;
           type: "object",
           properties: {
             intent: { type: "string" },
-            ixc_action: { type: "string", enum: ["list_churn", "get_contracts", "list_plans", "find_client", "get_tickets", "ping"] },
+            ixc_action: { type: "string", enum: ["list_churn", "get_contracts", "list_plans", "find_client", "get_tickets", "list_late_payers", "ping"] },
             filters: {
               type: "object",
               properties: {
