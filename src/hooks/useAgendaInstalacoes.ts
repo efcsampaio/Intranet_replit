@@ -85,7 +85,9 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
   const updateStatus = async (id: string, status: ConfirmStatus) => {
     try {
       setIsSending(true);
-      const patch: Record<string, unknown> = { status_contato: status };
+      const patch: { status_contato: ConfirmStatus; confirmed_at?: string } = {
+        status_contato: status,
+      };
       if (status === "confirmado") patch.confirmed_at = new Date().toISOString();
       const { error } = await supabase
         .from("installation_contacts")
