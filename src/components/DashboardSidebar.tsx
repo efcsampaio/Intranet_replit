@@ -12,12 +12,13 @@ import {
   DollarSign,
   MessageSquare,
   BrainCircuit,
+  CalendarRange,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-type MenuId = "home" | "ixc" | "vendas" | "financeiro" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao" | "crm" | "ia-analytics";
+type MenuId = "home" | "ixc" | "vendas" | "financeiro" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao" | "crm" | "ia-analytics" | "agenda-instalacoes";
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
@@ -26,6 +27,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", adminOnly: true, route: "/ia-analytics" },
+  { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
   { id: "gamificacao", icon: Trophy, label: "Gamificação", route: "/gamificacao" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", external: "https://k2network.cademi.com.br/auth/login" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
