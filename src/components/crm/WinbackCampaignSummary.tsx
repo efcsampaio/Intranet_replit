@@ -119,12 +119,27 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           total: 0,
           counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
           pending: [],
+          secondShot: { sent: 0, waiting: 0, responded: 0, noInterest: 0, eligible: 0 },
         };
         map.set(key, b);
       }
       b.total += 1;
       b.ids.push(c.id);
       b.counts[c.status_winback] = (b.counts[c.status_winback] ?? 0) + 1;
+      // Tracking 2ª chamada (Copa do Mundo)
+      const tentativas = c.total_tentativas ?? 0;
+      if (tentativas >= 2) {
+        b.secondShot.sent += 1;
+        if (["respondeu", "interesse", "em_negociacao", "recuperado"].includes(c.status_winback)) {
+          b.secondShot.responded += 1;
+        } else if (["sem_interesse", "sem_resposta"].includes(c.status_winback)) {
+          b.secondShot.noInterest += 1;
+        } else {
+          b.secondShot.waiting += 1;
+        }
+      } else if (tentativas === 1 && c.status_winback === "acionado" && !c.responded_at) {
+        b.secondShot.eligible += 1;
+      }
       if (b.startDate && d < b.startDate) b.startDate = d;
       if (b.endDate && d > b.endDate) { b.endDate = d; b.date = d; b.groupKey = format(d, "yyyy-MM-dd"); }
       // pendentes: status='pending' (na fila de disparo)
