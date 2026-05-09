@@ -466,6 +466,51 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                 </button>
               )}
 
+              {/* Sub-card: 2ª chamada (Copa do Mundo) — auto-disparo após 24h sem resposta */}
+              {(b.secondShot.sent > 0 || b.secondShot.eligible > 0) && (
+                <div className="mt-3 rounded-lg border border-violet-400/30 bg-violet-400/[0.06] p-2.5">
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                    <div className="text-xs font-semibold text-violet-200">2ª chamada</div>
+                    <span className="text-[9px] text-violet-300/70">auto após 24h sem resposta</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
+                    {b.secondShot.eligible > 0 && (
+                      <div className="flex items-center justify-between text-amber-300/90">
+                        <span>na fila p/ disparo</span>
+                        <span className="tabular-nums font-semibold">{b.secondShot.eligible}</span>
+                      </div>
+                    )}
+                    {b.secondShot.sent > 0 && (
+                      <>
+                        <div className="flex items-center justify-between text-violet-200">
+                          <span>2º disparo enviado</span>
+                          <span className="tabular-nums font-semibold">{b.secondShot.sent}</span>
+                        </div>
+                        {b.secondShot.waiting > 0 && (
+                          <div className="flex items-center justify-between text-slate-300">
+                            <span>aguardando resposta</span>
+                            <span className="tabular-nums font-semibold">{b.secondShot.waiting}</span>
+                          </div>
+                        )}
+                        {b.secondShot.responded > 0 && (
+                          <div className="flex items-center justify-between text-k2-cyan">
+                            <span>responderam</span>
+                            <span className="tabular-nums font-semibold">{b.secondShot.responded}</span>
+                          </div>
+                        )}
+                        {b.secondShot.noInterest > 0 && (
+                          <div className="flex items-center justify-between text-rose-300">
+                            <span>sem interesse</span>
+                            <span className="tabular-nums font-semibold">{b.secondShot.noInterest}</span>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Ações ciclo de vida */}
               <div className="mt-3 pt-2 border-t border-white/5 flex items-center gap-1.5 justify-end">
                 {b.lifecycle === "ativa" && (
