@@ -74,14 +74,38 @@ Deno.serve(async (req) => {
       const dataStr = formatDateBR(c.cancellation_date) || "alguns meses atrás";
       const planoStr = c.old_plan_name || "que tinha com a gente";
       const nomeStr = (c.client_name || "").trim().split(/\s+/)[0] || "tudo bem";
-      const variables = [dataStr, planoStr];
-      const namedVariables = { data: dataStr, planomb: planoStr };
-      const headerNamedVariables = { nome: nomeStr };
+
+      // Decide template:
+      // - Cliente "não interagiu" (já foi acionado ao menos 1 vez e status ainda 'acionado')
+      //   => 2º disparo com mensagem da Campanha Copa do Mundo.
+      // - Caso contrário => template winback padrão.
+      const isSecondShot =
+        (c.total_tentativas ?? 0) >= 1 && c.status_winback === "acionado";
+
+      const templateName = isSecondShot ? tplCfg.winback_second : tplCfg.winback;
+
+      let variables: string[];
+      let namedVariables: Record<string, string>;
+      let headerNamedVariables: Record<string, string>;
+      let messagePreviewVars: string[];
+
+      if (isSecondShot) {
+        // copa_mundo_segundo_disparo: {{nome}}
+        variables = [nomeStr];
+        namedVariables = { nome: nomeStr };
+        headerNamedVariables = { nome: nomeStr };
+        messagePreviewVars = [nomeStr];
+      } else {
+        variables = [dataStr, planoStr];
+        namedVariables = { data: dataStr, planomb: planoStr };
+        headerNamedVariables = { nome: nomeStr };
+        messagePreviewVars = [nomeStr, dataStr, planoStr];
+      }
 
       const sent = await sendTemplate({
-        creds, phone, templateName: tplCfg.winback, language: tplCfg.language, variables, namedVariables, headerNamedVariables,
+        creds, phone, templateName, language: tplCfg.language, variables, namedVariables, headerNamedVariables,
       });
-      const message = renderTemplatePreview(tplCfg.winback, [nomeStr, dataStr, planoStr]);
+      const message = renderTemplatePreview(templateName, messagePreviewVars);
 
       if (sent.ok) {
         if (c.conversation_id) {
@@ -91,7 +115,13 @@ Deno.serve(async (req) => {
             content: message,
             wa_message_id: sent.messageId ?? null,
             status: "sent",
-            metadata: { source: "winback_reactivate", campaign_id: c.id, template: tplCfg.winback },
+            metadata: {
+              source: "winback_reactivate",
+              campaign_id: c.id,
+              template: templateName,
+              second_shot: isSecondShot,
+              campaign: isSecondShot ? "copa_mundo_2026" : null,
+            },
           });
           await admin.from("whatsapp_conversations")
             .update({ last_message_at: new Date().toISOString() })
@@ -115,10 +145,10 @@ Deno.serve(async (req) => {
         phone, message, mode: "auto",
         status: sent.ok ? "success" : "failed",
         error: sent.ok ? null : sent.error,
-        evolution_response: { provider: "whatsapp_cloud", template: tplCfg.winback, ...sent.response },
+        evolution_response: { provider: "whatsapp_cloud", template: templateName, second_shot: isSecondShot, ...sent.response },
       }).then(() => {}, () => {});
 
-      results.push({ id: c.id, ok: sent.ok, error: sent.ok ? null : sent.error });
+      results.push({ id: c.id, ok: sent.ok, error: sent.ok ? null : sent.error, second_shot: isSecondShot });
     }
 
     return new Response(JSON.stringify({ ok: true, success, failed, results }), {
