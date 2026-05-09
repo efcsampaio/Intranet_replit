@@ -141,6 +141,7 @@ async function callIxc(action: string, payload: Record<string, unknown>) {
 
 function normalizeQuestionPlan(question: string, plan: Plan): Plan {
   const q = question.toLowerCase();
+  const filters = plan.filters ?? {};
   const isLatePayerReport = /(pag|pagamento|boleto|t[ií]tulo|financeiro|receb)/i.test(q)
     && /(atras|inadimpl|vencid|frequ[eê]ncia|frequente|sempre)/i.test(q);
   if (!isLatePayerReport) return plan;
@@ -149,7 +150,7 @@ function normalizeQuestionPlan(question: string, plan: Plan): Plan {
     ixc_action: "list_late_payers",
     chart_type: "table",
     group_by: "none",
-    filters: { ...plan.filters, days_back: plan.filters.days_back ?? 90, limit: plan.filters.limit ?? 50 },
+    filters: { ...filters, days_back: filters.days_back ?? 90, limit: filters.limit ?? 50 },
     title: "Clientes com pagamentos em atraso recorrentes",
     subtitle: plan.subtitle || "Ranking dos clientes com maior frequência de atraso no período analisado.",
     x_axis_label: "Cliente",
