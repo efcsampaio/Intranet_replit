@@ -1,0 +1,138 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+interface IxcOs {
+  os_id?: string;
+  client_id?: string;
+  client_name?: string;
+  phone?: string;
+  city?: string;
+  scheduled_at?: string;
+  data_agendamento?: string;
+  hora_agendamento?: string;
+  tecnico_name?: string;
+  tecnico_id?: string;
+}
+
+function onlyDigits(s: string | undefined | null): string {
+  return (s ?? "").replace(/\D+/g, "");
+}
+
+function buildScheduledAt(os: IxcOs): string | null {
+  if (os.scheduled_at) return os.scheduled_at;
+  if (os.data_agendamento) {
+    const time = os.hora_agendamento ?? "00:00:00";
+    return `${os.data_agendamento}T${time}`;
+  }
+  return null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const days_ahead: number = Number(body?.days_ahead ?? 7);
+
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
+      auth: { persistSession: false },
+    });
+
+    // Chamar ixc-query
+    let osList: IxcOs[] = [];
+    try {
+      const ixcRes = await fetch(`${SUPABASE_URL}/functions/v1/ixc-query`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${SERVICE_KEY}`,
+        },
+        body: JSON.stringify({ action: "list_os_instalacao", days_ahead }),
+      });
+      const ixcData = await ixcRes.json();
+      osList = Array.isArray(ixcData?.os) ? ixcData.os : [];
+    } catch (e) {
+      console.error("ixc-query falhou:", e);
+      osList = [];
+    }
+
+    let synced = 0;
+    let skipped = 0;
+
+    for (const os of osList) {
+      const os_id = String(os.os_id ?? "").trim();
+      const client_id = String(os.client_id ?? "").trim();
+      const client_name = String(os.client_name ?? "").trim();
+      const phone = onlyDigits(os.phone);
+      const scheduled_at = buildScheduledAt(os);
+
+      if (!os_id || !client_id || !phone || !scheduled_at) {
+        skipped++;
+        continue;
+      }
+
+      // Buscar existente para preservar status finais
+      const { data: existing } = await admin
+        .from("installation_contacts")
+        .select("id, status_contato")
+        .eq("os_id", os_id)
+        .maybeSingle();
+
+      const preserveStatus =
+        existing?.status_contato === "confirmado" ||
+        existing?.status_contato === "reagendar";
+
+      const payload: Record<string, unknown> = {
+        os_id,
+        client_id,
+        client_name: client_name || "Sem nome",
+        phone,
+        city: os.city ?? null,
+        scheduled_at,
+        tecnico_name: os.tecnico_name ?? null,
+        tecnico_id: os.tecnico_id ?? null,
+      };
+      if (!preserveStatus) {
+        payload.status_contato = existing?.status_contato ?? "nao_contatado";
+      }
+
+      const { error } = await admin
+        .from("installation_contacts")
+        .upsert(payload, { onConflict: "os_id" });
+
+      if (error) {
+        console.error("upsert error", error);
+        skipped++;
+      } else {
+        synced++;
+      }
+    }
+
+    return new Response(
+      JSON.stringify({ ok: true, synced, skipped }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
+  } catch (e) {
+    console.error("agenda-instalacoes-sync error:", e);
+    return new Response(
+      JSON.stringify({ ok: false, error: String(e?.message ?? e) }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
+  }
+});
