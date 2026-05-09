@@ -48,6 +48,14 @@ interface Bucket {
   total: number;
   counts: Record<StatusWinback, number>;
   pending: CampaignLite[]; // aguardando disparo (status=pending com schedule)
+  // Acompanhamento da 2ª chamada (Copa do Mundo)
+  secondShot: {
+    sent: number;       // total_tentativas >= 2
+    waiting: number;    // recebeu 2º e ainda está acionado/sem resposta
+    responded: number;  // recebeu 2º e respondeu
+    noInterest: number; // recebeu 2º e foi para sem_interesse/sem_resposta
+    eligible: number;   // 1ª tentativa, sem resposta — vai receber 2º automaticamente
+  };
 }
 
 const STATUS_COLORS: Record<StatusWinback, string> = {
