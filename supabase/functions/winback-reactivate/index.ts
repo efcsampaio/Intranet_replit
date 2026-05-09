@@ -103,7 +103,9 @@ Deno.serve(async (req) => {
       }
 
       const sent = await sendTemplate({
-        creds, phone, templateName, language: tplCfg.language, variables, namedVariables, headerNamedVariables,
+        creds, phone, templateName,
+        language: isSecondShot ? "pt_BR" : tplCfg.language,
+        variables, namedVariables, headerNamedVariables,
       });
       const message = renderTemplatePreview(templateName, messagePreviewVars);
 
