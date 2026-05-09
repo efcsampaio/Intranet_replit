@@ -159,6 +159,14 @@ function normalizeQuestionPlan(question: string, plan: Plan): Plan {
   };
 }
 
+function directLatePayersPlan(question: string): Plan | null {
+  const q = question.toLowerCase();
+  const isLatePayerReport = /(pag|pagamento|boleto|t[ií]tulo|financeiro|receb)/i.test(q)
+    && /(atras|inadimpl|vencid|frequ[eê]ncia|frequente|sempre)/i.test(q);
+  if (!isLatePayerReport) return null;
+  return normalizeQuestionPlan(question, { intent: "late_payers", ixc_action: "list_late_payers", filters: {}, chart_type: "table", group_by: "none", title: "", subtitle: "", x_axis_label: "", y_axis_label: "", value_format: "number" });
+}
+
 function pickRows(action: string, payload: any): any[] {
   if (Array.isArray(payload)) return payload;
   if (action === "list_churn") return payload.churn ?? [];
@@ -215,7 +223,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const plan = normalizeQuestionPlan(question, await interpret(question, context));
+    const plan = directLatePayersPlan(question) ?? normalizeQuestionPlan(question, await interpret(question, context));
 
     // Monta payload IXC
     const ixcPayload: Record<string, unknown> = {};
