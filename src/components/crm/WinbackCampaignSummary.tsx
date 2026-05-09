@@ -24,6 +24,8 @@ interface CampaignLite {
   campaign_label?: string | null;
   campaign_lifecycle?: CampaignLifecycle | null;
   conversation_id?: string | null;
+  total_tentativas?: number | null;
+  responded_at?: string | null;
 }
 
 interface Props {
@@ -46,6 +48,14 @@ interface Bucket {
   total: number;
   counts: Record<StatusWinback, number>;
   pending: CampaignLite[]; // aguardando disparo (status=pending com schedule)
+  // Acompanhamento da 2ª chamada (Copa do Mundo)
+  secondShot: {
+    sent: number;       // total_tentativas >= 2
+    waiting: number;    // recebeu 2º e ainda está acionado/sem resposta
+    responded: number;  // recebeu 2º e respondeu
+    noInterest: number; // recebeu 2º e foi para sem_interesse/sem_resposta
+    eligible: number;   // 1ª tentativa, sem resposta — vai receber 2º automaticamente
+  };
 }
 
 const STATUS_COLORS: Record<StatusWinback, string> = {
@@ -109,12 +119,27 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           total: 0,
           counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
           pending: [],
+          secondShot: { sent: 0, waiting: 0, responded: 0, noInterest: 0, eligible: 0 },
         };
         map.set(key, b);
       }
       b.total += 1;
       b.ids.push(c.id);
       b.counts[c.status_winback] = (b.counts[c.status_winback] ?? 0) + 1;
+      // Tracking 2ª chamada (Copa do Mundo)
+      const tentativas = c.total_tentativas ?? 0;
+      if (tentativas >= 2) {
+        b.secondShot.sent += 1;
+        if (["respondeu", "interesse", "em_negociacao", "recuperado"].includes(c.status_winback)) {
+          b.secondShot.responded += 1;
+        } else if (["sem_interesse", "sem_resposta"].includes(c.status_winback)) {
+          b.secondShot.noInterest += 1;
+        } else {
+          b.secondShot.waiting += 1;
+        }
+      } else if (tentativas === 1 && c.status_winback === "acionado" && !c.responded_at) {
+        b.secondShot.eligible += 1;
+      }
       if (b.startDate && d < b.startDate) b.startDate = d;
       if (b.endDate && d > b.endDate) { b.endDate = d; b.date = d; b.groupKey = format(d, "yyyy-MM-dd"); }
       // pendentes: status='pending' (na fila de disparo)
@@ -439,6 +464,51 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                     </span>
                   </div>
                 </button>
+              )}
+
+              {/* Sub-card: 2ª chamada (Copa do Mundo) — auto-disparo após 24h sem resposta */}
+              {(b.secondShot.sent > 0 || b.secondShot.eligible > 0) && (
+                <div className="mt-3 rounded-lg border border-violet-400/30 bg-violet-400/[0.06] p-2.5">
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                    <div className="text-xs font-semibold text-violet-200">2ª chamada</div>
+                    <span className="text-[9px] text-violet-300/70">auto após 24h sem resposta</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
+                    {b.secondShot.eligible > 0 && (
+                      <div className="flex items-center justify-between text-amber-300/90">
+                        <span>na fila p/ disparo</span>
+                        <span className="tabular-nums font-semibold">{b.secondShot.eligible}</span>
+                      </div>
+                    )}
+                    {b.secondShot.sent > 0 && (
+                      <>
+                        <div className="flex items-center justify-between text-violet-200">
+                          <span>2º disparo enviado</span>
+                          <span className="tabular-nums font-semibold">{b.secondShot.sent}</span>
+                        </div>
+                        {b.secondShot.waiting > 0 && (
+                          <div className="flex items-center justify-between text-slate-300">
+                            <span>aguardando resposta</span>
+                            <span className="tabular-nums font-semibold">{b.secondShot.waiting}</span>
+                          </div>
+                        )}
+                        {b.secondShot.responded > 0 && (
+                          <div className="flex items-center justify-between text-k2-cyan">
+                            <span>responderam</span>
+                            <span className="tabular-nums font-semibold">{b.secondShot.responded}</span>
+                          </div>
+                        )}
+                        {b.secondShot.noInterest > 0 && (
+                          <div className="flex items-center justify-between text-rose-300">
+                            <span>sem interesse</span>
+                            <span className="tabular-nums font-semibold">{b.secondShot.noInterest}</span>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
               )}
 
               {/* Ações ciclo de vida */}

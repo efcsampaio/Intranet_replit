@@ -250,27 +250,10 @@ export function AdminChurnCampaign() {
       .limit(200);
     if (data) {
       const rows = data as unknown as CampaignRow[];
-      // Auto-classifica como "sem interesse" quem foi acionado há mais de 48h e não respondeu
-      const now = Date.now();
-      const stale = rows.filter((c) => {
-        if (c.status_winback !== "acionado") return false;
-        if (c.responded_at) return false;
-        if (!c.ultimo_contato_em) return false;
-        return now - new Date(c.ultimo_contato_em).getTime() >= 48 * 3600 * 1000;
-      });
-      if (stale.length > 0) {
-        await supabase
-          .from("churn_campaigns")
-          .update({
-            status_winback: "sem_interesse",
-            winback_note: "Cliente parou de responder após 48h sem retorno ao primeiro contato.",
-          })
-          .in("id", stale.map((s) => s.id));
-        stale.forEach((s) => {
-          s.status_winback = "sem_interesse";
-          s.winback_note = "Cliente parou de responder após 48h sem retorno ao primeiro contato.";
-        });
-      }
+      // Auto-classificação agora é responsabilidade da edge function
+      // `winback-auto-second-shot` (roda via cron a cada 30 min em horário comercial):
+      //  - 1º disparo sem resposta há ≥24h => dispara o 2º (Copa do Mundo)
+      //  - 2º disparo sem resposta há ≥24h => marca como "sem_interesse"
       setCampaigns(rows);
     }
   };
