@@ -139,12 +139,32 @@ async function callIxc(action: string, payload: Record<string, unknown>) {
   return json;
 }
 
+function normalizeQuestionPlan(question: string, plan: Plan): Plan {
+  const q = question.toLowerCase();
+  const isLatePayerReport = /(pag|pagamento|boleto|t[ií]tulo|financeiro|receb)/i.test(q)
+    && /(atras|inadimpl|vencid|frequ[eê]ncia|frequente|sempre)/i.test(q);
+  if (!isLatePayerReport) return plan;
+  return {
+    ...plan,
+    ixc_action: "list_late_payers",
+    chart_type: "table",
+    group_by: "none",
+    filters: { ...plan.filters, days_back: plan.filters.days_back ?? 90, limit: plan.filters.limit ?? 50 },
+    title: "Clientes com pagamentos em atraso recorrentes",
+    subtitle: plan.subtitle || "Ranking dos clientes com maior frequência de atraso no período analisado.",
+    x_axis_label: "Cliente",
+    y_axis_label: "Títulos em atraso",
+    value_format: "number",
+  };
+}
+
 function pickRows(action: string, payload: any): any[] {
   if (Array.isArray(payload)) return payload;
   if (action === "list_churn") return payload.churn ?? [];
   if (action === "get_contracts") return payload.contracts ?? payload.registros ?? [];
   if (action === "list_plans") return payload.plans ?? payload.registros ?? [];
   if (action === "get_tickets") return payload.tickets ?? [];
+  if (action === "list_late_payers") return payload.late_payers ?? [];
   return payload.registros ?? payload.data ?? [];
 }
 
