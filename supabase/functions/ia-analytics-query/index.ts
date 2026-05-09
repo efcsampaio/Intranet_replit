@@ -214,7 +214,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const plan = await interpret(question, context);
+    const plan = normalizeQuestionPlan(question, await interpret(question, context));
 
     // Monta payload IXC
     const ixcPayload: Record<string, unknown> = {};
@@ -234,8 +234,8 @@ Deno.serve(async (req) => {
 
     if (plan.chart_type === "table") {
       data = rows.slice(0, 100).map((r: any) => ({
-        label: r.cliente ?? r.nome ?? r.razao ?? "—",
-        value: 1,
+        label: r.cliente ?? r.nome ?? r.razao ?? r.razao_social ?? "—",
+        value: Number(r.titulos_atrasados ?? r.atrasos ?? r.value ?? 1),
         ...r,
       }));
       total = rows.length;
