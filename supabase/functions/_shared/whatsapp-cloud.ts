@@ -175,7 +175,7 @@ export function templatesFromSettings(
       settings?.outreach_template_speedtest || "vi_que_seu_teste_indicou",
     winback: settings?.winback_template || "aqui__a_elis_da_k2_network",
     winback_second:
-      settings?.winback_template_second || "copa_mundo_segundo_disparo",
+      settings?.winback_template_second || "disparo_2_nao_interagiu",
     language: settings?.template_language || "pt_BR",
   };
 }
@@ -225,6 +225,7 @@ export function renderTemplatePreview(
         `me ajuda com 2 perguntinhas? Prometo ser breve 🙏\n` +
         `Como está sendo sua experiência com o provedor atual?`
       );
+    case "disparo_2_nao_interagiu":
     case "copa_mundo_segundo_disparo":
       // {{nome}}
       return (
