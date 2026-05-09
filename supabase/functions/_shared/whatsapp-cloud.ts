@@ -228,11 +228,11 @@ export function renderTemplatePreview(
     case "copa_mundo_segundo_disparo":
       // {{nome}}
       return (
-        `${v[0] || ""}, tudo bem? 😊\n` +
+        `Olá ${v[0] || ""}, tudo bem? 😊\n` +
         `Vi que você viu minha mensagem anterior, mas ainda não respondeu.\n\n` +
         `Estamos com a Campanha Copa do Mundo de Promoções na K2 Network! 🎉\n` +
         `Como cliente especial, você pode assinar agora e pagar o primeiro boleto só depois da Copa (ou seja, sem nenhum custo imediato).\n\n` +
-        `Se quiser aproveitar, basta me dizer "quero a proposta" que eu já preparo tudo para você.\n` +
+        `Se quiser aproveitar, basta clicar em "quero a proposta" que eu já preparo tudo para você.\n` +
         `Caso não tenha interesse, responda "não" que eu não te incomodo mais.\n\n` +
         `Aguardo seu retorno!\n— Elis, K2 Network`
       );
