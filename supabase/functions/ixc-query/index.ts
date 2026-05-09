@@ -351,6 +351,19 @@ Deno.serve(async (req) => {
     const action = body.action;
     if (!action) throw new Error("action é obrigatório");
 
+    // ---------------- LIST OS INSTALACAO (stub) ----------------
+    if (action === "list_os_instalacao") {
+      // TODO: implementar chamada real à API do IXC para OS de instalação
+      await logCall(admin, "list_os_instalacao", true, { stub: true });
+      return new Response(
+        JSON.stringify({ ok: true, os: [] }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+
     // ---------------- PING ----------------
     if (action === "ping") {
       const r = await ixcRequest(API_TOKEN, "cliente", {
