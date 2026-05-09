@@ -21,6 +21,7 @@ interface Body {
     | "get_tickets"
     | "list_plans"
     | "list_coverage"
+    | "list_late_payers"
     | "list_churn";
   whatsapp?: string;
   cpf?: string;
@@ -320,6 +321,16 @@ function pickPlanName(candidates: Array<string | null | undefined>): string | nu
     if (v && !isJunkPlanName(v)) return v;
   }
   return null;
+}
+
+function daysLate(dueValue: unknown, paidValue: unknown): number {
+  const dueText = cleanText(dueValue)?.slice(0, 10);
+  const paidText = cleanText(paidValue)?.slice(0, 10);
+  if (!dueText || !paidText) return 0;
+  const due = new Date(`${dueText}T00:00:00Z`);
+  const paid = new Date(`${paidText}T00:00:00Z`);
+  if (Number.isNaN(due.getTime()) || Number.isNaN(paid.getTime())) return 0;
+  return Math.max(0, Math.round((paid.getTime() - due.getTime()) / 86_400_000));
 }
 
 Deno.serve(async (req) => {
