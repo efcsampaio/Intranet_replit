@@ -764,7 +764,7 @@ Deno.serve(async (req) => {
         const r = await ixcRequest(API_TOKEN, "fn_areceber", {
           qtype: "fn_areceber.id",
           query: "",
-          oper: "=",
+          session: "1",
           page: String(page),
           rp: String(rp),
           sortname: "fn_areceber.baixa_data",
