@@ -351,18 +351,204 @@ Deno.serve(async (req) => {
     const action = body.action;
     if (!action) throw new Error("action é obrigatório");
 
-    // ---------------- LIST OS INSTALACAO (stub) ----------------
+    // ---------------- LIST OS INSTALACAO ----------------
     if (action === "list_os_instalacao") {
-      // TODO: implementar chamada real à API do IXC para OS de instalação
-      await logCall(admin, "list_os_instalacao", true, { stub: true });
-      return new Response(
-        JSON.stringify({ ok: true, os: [] }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+      const daysAhead = Math.max(1, Math.min(Number(body.days_ahead ?? 7), 60));
+      const today = new Date();
+      const end = new Date(today.getTime() + daysAhead * 86400000);
+      const fmt = (d: Date) => d.toISOString().slice(0, 10); // yyyy-MM-dd
+      const dataInicio = fmt(today);
+      const dataFim = fmt(end);
+
+      try {
+        // 1) Busca OS com data_agenda no range, status não final
+        const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
+          qtype: "su_oss_chamado.data_agenda",
+          query: dataInicio,
+          oper: ">=",
+          page: "1",
+          rp: "200",
+          sortname: "su_oss_chamado.data_agenda",
+          sortorder: "asc",
+          grid_param: JSON.stringify([
+            { TB: "su_oss_chamado.data_agenda", OP: "<=", P: dataFim },
+            { TB: "su_oss_chamado.status", OP: "NOT IN", P: "F,C,EX" },
+          ]),
+        });
+        const records: any[] = Array.isArray(r?.registros) ? r.registros : [];
+
+        // 2) Resolve assuntos para filtrar apenas instalação
+        const assuntoIds = [
+          ...new Set(records.map((t) => t.id_assunto).filter(Boolean).map(String)),
+        ];
+        const setorIds = [
+          ...new Set(records.map((t) => t.setor ?? t.id_setor).filter(Boolean).map(String)),
+        ];
+        const assuntoMap: Record<string, string> = {};
+        const setorMap: Record<string, string> = {};
+
+        if (assuntoIds.length) {
+          try {
+            const ra = await ixcRequest(API_TOKEN, "su_oss_assunto", {
+              qtype: "su_oss_assunto.id",
+              query: assuntoIds.join(","),
+              oper: "in",
+              page: "1",
+              rp: String(assuntoIds.length),
+            });
+            for (const a of ra?.registros ?? []) {
+              assuntoMap[String(a.id)] = a.assunto ?? a.descricao ?? "";
+            }
+          } catch (_) { /* ignore */ }
+        }
+        if (setorIds.length) {
+          try {
+            const rs = await ixcRequest(API_TOKEN, "su_oss_setor", {
+              qtype: "su_oss_setor.id",
+              query: setorIds.join(","),
+              oper: "in",
+              page: "1",
+              rp: String(setorIds.length),
+            });
+            for (const s of rs?.registros ?? []) {
+              setorMap[String(s.id)] = s.setor ?? s.descricao ?? s.nome ?? "";
+            }
+          } catch (_) { /* ignore */ }
+        }
+
+        const INSTALL_REGEX = /(instala|ativa[cç][aã]o|nova\s*conex)/i;
+        const installs = records.filter((t) => {
+          const a = assuntoMap[String(t.id_assunto)] ?? "";
+          const s = setorMap[String(t.setor ?? t.id_setor)] ?? "";
+          const titulo = String(t.titulo ?? "");
+          const mensagem = String(t.mensagem ?? "");
+          return INSTALL_REGEX.test(`${a} ${s} ${titulo} ${mensagem}`);
+        });
+
+        // 3) Enriquece com dados do cliente (nome, telefone, cidade) e técnico
+        const clientIds = [
+          ...new Set(installs.map((t) => t.id_cliente).filter(Boolean).map(String)),
+        ];
+        const tecnicoIds = [
+          ...new Set(
+            installs
+              .map((t) => t.id_tecnico ?? t.id_funcionario)
+              .filter(Boolean)
+              .map(String),
+          ),
+        ];
+
+        const clientMap: Record<string, any> = {};
+        if (clientIds.length) {
+          try {
+            const rc = await ixcRequest(API_TOKEN, "cliente", {
+              qtype: "cliente.id",
+              query: clientIds.join(","),
+              oper: "in",
+              page: "1",
+              rp: String(clientIds.length),
+            });
+            for (const c of rc?.registros ?? []) {
+              clientMap[String(c.id)] = c;
+            }
+          } catch (_) { /* ignore */ }
+        }
+
+        // Resolve cidade: usa cidade do cliente
+        const cidadeIds = [
+          ...new Set(
+            Object.values(clientMap)
+              .map((c: any) => c.cidade ?? c.id_cidade)
+              .filter(Boolean)
+              .map(String),
+          ),
+        ];
+        const cidadeMap: Record<string, string> = {};
+        if (cidadeIds.length) {
+          try {
+            const rcid = await ixcRequest(API_TOKEN, "cidade", {
+              qtype: "cidade.id",
+              query: cidadeIds.join(","),
+              oper: "in",
+              page: "1",
+              rp: String(cidadeIds.length),
+            });
+            for (const c of rcid?.registros ?? []) {
+              cidadeMap[String(c.id)] = c.nome ?? c.cidade ?? "";
+            }
+          } catch (_) { /* ignore */ }
+        }
+
+        const tecnicoMap: Record<string, string> = {};
+        if (tecnicoIds.length) {
+          try {
+            const rt = await ixcRequest(API_TOKEN, "funcionarios", {
+              qtype: "funcionarios.id",
+              query: tecnicoIds.join(","),
+              oper: "in",
+              page: "1",
+              rp: String(tecnicoIds.length),
+            });
+            for (const f of rt?.registros ?? []) {
+              tecnicoMap[String(f.id)] = f.funcionario ?? f.nome ?? "";
+            }
+          } catch (_) { /* ignore */ }
+        }
+
+        const onlyDigits = (s: any) => String(s ?? "").replace(/\D+/g, "");
+
+        const os = installs.map((t: any) => {
+          const cli = clientMap[String(t.id_cliente)] ?? {};
+          const phone =
+            onlyDigits(cli.telefone_celular) ||
+            onlyDigits(cli.whatsapp) ||
+            onlyDigits(cli.telefone_primario) ||
+            onlyDigits(cli.fone) ||
+            "";
+          const cidadeId = cli.cidade ?? cli.id_cidade;
+          const city = cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "";
+          const data = String(t.data_agenda ?? t.data_abertura ?? "").slice(0, 10);
+          const hora = String(t.hora_agenda ?? "00:00:00");
+          const scheduled_at = data ? `${data}T${hora.length === 5 ? hora + ":00" : hora}` : "";
+          const tecId = t.id_tecnico ?? t.id_funcionario;
+          return {
+            os_id: String(t.id),
+            client_id: String(t.id_cliente ?? ""),
+            client_name: cli.razao ?? cli.nome ?? cli.fantasia ?? "Cliente",
+            phone,
+            city,
+            scheduled_at,
+            tecnico_name: tecId ? (tecnicoMap[String(tecId)] ?? null) : null,
+            tecnico_id: tecId ? String(tecId) : null,
+          };
+        }).filter((o) => o.os_id && o.client_id && o.scheduled_at);
+
+        await logCall(admin, "list_os_instalacao", true, {
+          range: { dataInicio, dataFim },
+          fetched: records.length,
+          installs: installs.length,
+          mapped: os.length,
+        });
+
+        return new Response(
+          JSON.stringify({ ok: true, os }),
+          {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      } catch (e: any) {
+        await logCall(admin, "list_os_instalacao", false, { error: String(e?.message ?? e) });
+        return new Response(
+          JSON.stringify({ ok: true, os: [], ixc_error: String(e?.message ?? e).slice(0, 200) }),
+          {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
     }
+
 
     // ---------------- PING ----------------
     if (action === "ping") {
