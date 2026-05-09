@@ -225,6 +225,7 @@ export function renderTemplatePreview(
         `me ajuda com 2 perguntinhas? Prometo ser breve 🙏\n` +
         `Como está sendo sua experiência com o provedor atual?`
       );
+    case "disparo_2_nao_interagiu":
     case "copa_mundo_segundo_disparo":
       // {{nome}}
       return (
