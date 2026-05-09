@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+
+export type ConfirmStatus = "nao_contatado" | "aguardando" | "confirmado" | "reagendar";
+export type NotifyTipo = "confirmacao_24h" | "tecnico_associado" | "tecnico_a_caminho";
+
+export interface InstallationContact {
+  id: string;
+  os_id: string;
+  client_id: string;
+  client_name: string;
+  phone: string;
+  city: string | null;
+  scheduled_at: string;
+  tecnico_name: string | null;
+  tecnico_id: string | null;
+  status_contato: ConfirmStatus;
+  whatsapp_sent_at: string | null;
+  whatsapp_message: string | null;
+  confirmed_at: string | null;
+  reschedule_reason: string | null;
+}
+
+export function useAgendaInstalacoes(daysAhead: number = 7) {
+  const qc = useQueryClient();
+  const [isSending, setIsSending] = useState(false);
+
+  const query = useQuery({
+    queryKey: ["installation_contacts", daysAhead],
+    staleTime: 2 * 60 * 1000,
+    queryFn: async () => {
+      const now = new Date();
+      const end = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+      const { data, error } = await supabase
+        .from("installation_contacts")
+        .select("*")
+        .gte("scheduled_at", now.toISOString())
+        .lte("scheduled_at", end.toISOString())
+        .order("scheduled_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as InstallationContact[];
+    },
+  });
+
+  const invalidate = () =>
+    qc.invalidateQueries({ queryKey: ["installation_contacts"] });
+
+  const syncFromIxc = async () => {
+    try {
+      setIsSending(true);
+      const { data, error } = await supabase.functions.invoke(
+        "agenda-instalacoes-sync",
+        { body: { days_ahead: daysAhead } },
+      );
+      if (error) throw error;
+      toast.success(`Sincronizado: ${data?.synced ?? 0} OS atualizadas`);
+      await invalidate();
+    } catch (e: any) {
+      toast.error(`Falha ao sincronizar: ${e?.message ?? e}`);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const sendNotification = async (id: string, tipo: NotifyTipo) => {
+    try {
+      setIsSending(true);
+      const { data, error } = await supabase.functions.invoke(
+        "agenda-instalacoes-notify",
+        { body: { installation_id: id, tipo } },
+      );
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error ?? "erro desconhecido");
+      toast.success("Mensagem enviada via WhatsApp");
+      await invalidate();
+    } catch (e: any) {
+      toast.error(`Falha ao enviar: ${e?.message ?? e}`);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const updateStatus = async (id: string, status: ConfirmStatus) => {
+    try {
+      setIsSending(true);
+      const patch: { status_contato: ConfirmStatus; confirmed_at?: string } = {
+        status_contato: status,
+      };
+      if (status === "confirmado") patch.confirmed_at = new Date().toISOString();
+      const { error } = await supabase
+        .from("installation_contacts")
+        .update(patch)
+        .eq("id", id);
+      if (error) throw error;
+      toast.success("Status atualizado");
+      await invalidate();
+    } catch (e: any) {
+      toast.error(`Falha ao atualizar: ${e?.message ?? e}`);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return {
+    data: query.data ?? [],
+    isLoading: query.isLoading,
+    syncFromIxc,
+    sendNotification,
+    updateStatus,
+    isSending,
+  };
+}

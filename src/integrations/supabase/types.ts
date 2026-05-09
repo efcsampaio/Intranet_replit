@@ -859,6 +859,63 @@ export type Database = {
           },
         ]
       }
+      installation_contacts: {
+        Row: {
+          city: string | null
+          client_id: string
+          client_name: string
+          confirmed_at: string | null
+          created_at: string
+          id: string
+          os_id: string
+          phone: string
+          reschedule_reason: string | null
+          scheduled_at: string
+          status_contato: string
+          tecnico_id: string | null
+          tecnico_name: string | null
+          updated_at: string
+          whatsapp_message: string | null
+          whatsapp_sent_at: string | null
+        }
+        Insert: {
+          city?: string | null
+          client_id: string
+          client_name: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          os_id: string
+          phone: string
+          reschedule_reason?: string | null
+          scheduled_at: string
+          status_contato?: string
+          tecnico_id?: string | null
+          tecnico_name?: string | null
+          updated_at?: string
+          whatsapp_message?: string | null
+          whatsapp_sent_at?: string | null
+        }
+        Update: {
+          city?: string | null
+          client_id?: string
+          client_name?: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          os_id?: string
+          phone?: string
+          reschedule_reason?: string | null
+          scheduled_at?: string
+          status_contato?: string
+          tecnico_id?: string | null
+          tecnico_name?: string | null
+          updated_at?: string
+          whatsapp_message?: string | null
+          whatsapp_sent_at?: string | null
+        }
+        Relationships: []
+      }
       ixc_churn_filter_options: {
         Row: {
           color: string | null

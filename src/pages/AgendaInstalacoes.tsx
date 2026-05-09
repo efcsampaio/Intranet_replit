@@ -8,6 +8,9 @@ import {
   Send,
   Clock,
   UserCog,
+  RefreshCw,
+  Truck,
+  Loader2,
 } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -18,27 +21,7 @@ import {
   sectionTitleClass,
   filterInputClass,
 } from "@/lib/theme";
-
-type ConfirmStatus = "nao_contatado" | "aguardando" | "confirmado" | "reagendar";
-
-interface Instalacao {
-  id: string;
-  data: string; // ISO
-  cliente: string;
-  telefone: string;
-  cidade: string;
-  tecnico?: string;
-  status: ConfirmStatus;
-}
-
-// TODO: substituir por hook que lê agenda do IXC
-const MOCK: Instalacao[] = [
-  { id: "1", data: "2026-05-10T09:00:00", cliente: "João da Silva", telefone: "(85) 99999-1010", cidade: "Fortaleza", tecnico: "Fabio", status: "confirmado" },
-  { id: "2", data: "2026-05-10T11:30:00", cliente: "Maria Souza", telefone: "(85) 98888-2020", cidade: "Maracanaú", status: "aguardando" },
-  { id: "3", data: "2026-05-10T14:00:00", cliente: "Carlos Pereira", telefone: "(85) 97777-3030", cidade: "Caucaia", tecnico: "Lucas", status: "nao_contatado" },
-  { id: "4", data: "2026-05-11T08:30:00", cliente: "Ana Lima", telefone: "(85) 96666-4040", cidade: "Eusébio", tecnico: "Fabio", status: "reagendar" },
-  { id: "5", data: "2026-05-11T15:00:00", cliente: "Pedro Alves", telefone: "(85) 95555-5050", cidade: "Aquiraz", status: "aguardando" },
-];
+import { useAgendaInstalacoes, type ConfirmStatus } from "@/hooks/useAgendaInstalacoes";
 
 const PRESETS = [
   { id: "1", label: "Hoje", days: 1 },
@@ -59,25 +42,40 @@ function formatDateTime(iso: string) {
   return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
+function waLink(phone: string) {
+  const digits = (phone ?? "").replace(/\D+/g, "");
+  const withCountry = digits.startsWith("55") ? digits : "55" + digits;
+  return `https://wa.me/${withCountry}`;
+}
+
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [preset, setPreset] = useState("7");
   const [search, setSearch] = useState("");
 
+  const days = PRESETS.find((p) => p.id === preset)?.days ?? 7;
+  const { data, isLoading, syncFromIxc, sendNotification, updateStatus, isSending } =
+    useAgendaInstalacoes(days);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return MOCK.filter((i) =>
-      !q ||
-      i.cliente.toLowerCase().includes(q) ||
-      i.telefone.toLowerCase().includes(q) ||
-      i.cidade.toLowerCase().includes(q)
+    return data.filter(
+      (i) =>
+        !q ||
+        i.client_name.toLowerCase().includes(q) ||
+        i.phone.toLowerCase().includes(q) ||
+        (i.city ?? "").toLowerCase().includes(q),
     );
-  }, [search]);
+  }, [data, search]);
 
   const total = filtered.length;
-  const confirmadas = filtered.filter((i) => i.status === "confirmado").length;
-  const pendentes = filtered.filter((i) => i.status === "aguardando" || i.status === "nao_contatado").length;
-  const risco = filtered.filter((i) => i.status === "reagendar" || i.status === "aguardando").length;
+  const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
+  const pendentes = filtered.filter(
+    (i) => i.status_contato === "aguardando" || i.status_contato === "nao_contatado",
+  ).length;
+  const risco = filtered.filter(
+    (i) => i.status_contato === "reagendar" || i.status_contato === "aguardando",
+  ).length;
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
   return (
@@ -106,6 +104,18 @@ export default function AgendaInstalacoes() {
                   Acompanhe as instalações agendadas, confirme com o cliente pelo WhatsApp e reduza cancelamentos e reagendamentos.
                 </p>
               </div>
+              <button
+                onClick={syncFromIxc}
+                disabled={isSending}
+                className="inline-flex items-center gap-2 rounded-lg border border-k2-cyan/30 bg-k2-cyan/10 px-3 py-1.5 text-xs font-medium text-k2-cyan hover:bg-k2-cyan/20 transition-colors disabled:opacity-50"
+              >
+                {isSending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                Sincronizar IXC
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -147,7 +157,11 @@ export default function AgendaInstalacoes() {
                   <CalendarRange className="h-4 w-4 text-k2-cyan" />
                 </div>
               </div>
-              <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+              {isLoading ? (
+                <div className="skeleton-shimmer h-8 w-16 rounded-md" />
+              ) : (
+                <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+              )}
               <p className={cardDescClass}>próximos {presetLabel.toLowerCase()}</p>
             </div>
 
@@ -158,7 +172,11 @@ export default function AgendaInstalacoes() {
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                 </div>
               </div>
-              <div className="text-3xl font-semibold text-emerald-400 leading-tight">{confirmadas}</div>
+              {isLoading ? (
+                <div className="skeleton-shimmer h-8 w-16 rounded-md" />
+              ) : (
+                <div className="text-3xl font-semibold text-emerald-400 leading-tight">{confirmadas}</div>
+              )}
               <p className={cardDescClass}>clientes que confirmaram via WhatsApp</p>
             </div>
 
@@ -169,7 +187,11 @@ export default function AgendaInstalacoes() {
                   <AlertCircle className="h-4 w-4 text-k2-orange" />
                 </div>
               </div>
-              <div className="text-3xl font-semibold text-k2-orange leading-tight">{risco}</div>
+              {isLoading ? (
+                <div className="skeleton-shimmer h-8 w-16 rounded-md" />
+              ) : (
+                <div className="text-3xl font-semibold text-k2-orange leading-tight">{risco}</div>
+              )}
               <p className={cardDescClass}>clientes sem resposta ou que pediram reagendamento</p>
             </div>
           </div>
@@ -203,26 +225,35 @@ export default function AgendaInstalacoes() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.length === 0 && (
+                    {isLoading && (
+                      Array.from({ length: 4 }).map((_, idx) => (
+                        <tr key={idx} className="border-b border-white/5 last:border-b-0">
+                          <td colSpan={7} className="px-4 py-3">
+                            <div className="skeleton-shimmer h-6 w-full rounded-md" />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                    {!isLoading && filtered.length === 0 && (
                       <tr>
                         <td colSpan={7} className="px-4 py-10 text-center text-slate-500 text-sm">
-                          Nenhuma instalação encontrada para o filtro atual.
+                          Nenhuma instalação encontrada. Clique em "Sincronizar IXC" para buscar a agenda.
                         </td>
                       </tr>
                     )}
-                    {filtered.map((i) => {
-                      const badge = STATUS_BADGE[i.status];
+                    {!isLoading && filtered.map((i) => {
+                      const badge = STATUS_BADGE[i.status_contato];
                       return (
                         <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors">
-                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap">{formatDateTime(i.data)}</td>
-                          <td className="px-4 py-3 text-slate-100">{i.cliente}</td>
-                          <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{i.telefone}</td>
-                          <td className="px-4 py-3 text-slate-300">{i.cidade}</td>
+                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap">{formatDateTime(i.scheduled_at)}</td>
+                          <td className="px-4 py-3 text-slate-100">{i.client_name}</td>
+                          <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{i.phone}</td>
+                          <td className="px-4 py-3 text-slate-300">{i.city ?? "—"}</td>
                           <td className="px-4 py-3 text-slate-300">
-                            {i.tecnico ? (
+                            {i.tecnico_name ? (
                               <span className="inline-flex items-center gap-1.5">
                                 <UserCog className="h-3.5 w-3.5 text-slate-400" />
-                                {i.tecnico}
+                                {i.tecnico_name}
                               </span>
                             ) : (
                               <span className="text-slate-500 italic text-xs">não associado</span>
@@ -235,23 +266,38 @@ export default function AgendaInstalacoes() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
+                              <a
+                                href={waLink(i.phone)}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 title="Ver conversa"
                                 className="p-1.5 rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
                               >
                                 <MessageCircle className="h-3.5 w-3.5" />
+                              </a>
+                              <button
+                                title="Disparar lembrete (24h)"
+                                disabled={isSending}
+                                onClick={() => sendNotification(i.id, "confirmacao_24h")}
+                                className="p-1.5 rounded-md border border-k2-cyan/30 bg-k2-cyan/10 text-k2-cyan hover:bg-k2-cyan/20 transition-colors disabled:opacity-50"
+                              >
+                                {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                               </button>
                               <button
-                                title="Disparar lembrete"
-                                className="p-1.5 rounded-md border border-k2-cyan/30 bg-k2-cyan/10 text-k2-cyan hover:bg-k2-cyan/20 transition-colors"
+                                title="Técnico a caminho"
+                                disabled={isSending}
+                                onClick={() => sendNotification(i.id, "tecnico_a_caminho")}
+                                className="p-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-colors disabled:opacity-50"
                               >
-                                <Send className="h-3.5 w-3.5" />
+                                {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
                               </button>
                               <button
                                 title="Marcar como reagendar"
-                                className="p-1.5 rounded-md border border-k2-orange/30 bg-k2-orange/10 text-k2-orange hover:bg-k2-orange/20 transition-colors"
+                                disabled={isSending}
+                                onClick={() => updateStatus(i.id, "reagendar")}
+                                className="p-1.5 rounded-md border border-k2-orange/30 bg-k2-orange/10 text-k2-orange hover:bg-k2-orange/20 transition-colors disabled:opacity-50"
                               >
-                                <Clock className="h-3.5 w-3.5" />
+                                {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Clock className="h-3.5 w-3.5" />}
                               </button>
                             </div>
                           </td>
