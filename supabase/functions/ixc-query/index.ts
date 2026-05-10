@@ -396,23 +396,25 @@ Deno.serve(async (req) => {
           ),
         ];
 
-        const clientMap: Record<string, any> = {};
-        if (clientIds.length) {
+        const fetchOne = async (endpoint: string, idField: string, id: string) => {
           try {
-            const rc = await ixcRequest(API_TOKEN, "cliente", {
-              qtype: "cliente.id",
-              query: clientIds.join(","),
-              oper: "in",
+            const r = await ixcRequest(API_TOKEN, endpoint, {
+              qtype: idField,
+              query: id,
+              oper: "=",
               page: "1",
-              rp: String(clientIds.length),
+              rp: "1",
             });
-            for (const c of rc?.registros ?? []) {
-              clientMap[String(c.id)] = c;
-            }
-          } catch (_) { /* ignore */ }
-        }
+            return r?.registros?.[0] ?? null;
+          } catch (_) { return null; }
+        };
 
-        // Resolve cidade: usa cidade do cliente
+        const clientMap: Record<string, any> = {};
+        await Promise.all(clientIds.map(async (id) => {
+          const c = await fetchOne("cliente", "cliente.id", id);
+          if (c) clientMap[String(c.id ?? id)] = c;
+        }));
+
         const cidadeIds = [
           ...new Set(
             Object.values(clientMap)
@@ -422,36 +424,16 @@ Deno.serve(async (req) => {
           ),
         ];
         const cidadeMap: Record<string, string> = {};
-        if (cidadeIds.length) {
-          try {
-            const rcid = await ixcRequest(API_TOKEN, "cidade", {
-              qtype: "cidade.id",
-              query: cidadeIds.join(","),
-              oper: "in",
-              page: "1",
-              rp: String(cidadeIds.length),
-            });
-            for (const c of rcid?.registros ?? []) {
-              cidadeMap[String(c.id)] = c.nome ?? c.cidade ?? "";
-            }
-          } catch (_) { /* ignore */ }
-        }
+        await Promise.all(cidadeIds.map(async (id) => {
+          const c = await fetchOne("cidade", "cidade.id", id);
+          if (c) cidadeMap[String(c.id ?? id)] = c.nome ?? c.cidade ?? "";
+        }));
 
         const tecnicoMap: Record<string, string> = {};
-        if (tecnicoIds.length) {
-          try {
-            const rt = await ixcRequest(API_TOKEN, "funcionarios", {
-              qtype: "funcionarios.id",
-              query: tecnicoIds.join(","),
-              oper: "in",
-              page: "1",
-              rp: String(tecnicoIds.length),
-            });
-            for (const f of rt?.registros ?? []) {
-              tecnicoMap[String(f.id)] = f.funcionario ?? f.nome ?? "";
-            }
-          } catch (_) { /* ignore */ }
-        }
+        await Promise.all(tecnicoIds.map(async (id) => {
+          const f = await fetchOne("funcionarios", "funcionarios.id", id);
+          if (f) tecnicoMap[String(f.id ?? id)] = f.funcionario ?? f.nome ?? "";
+        }));
 
         const onlyDigits = (s: any) => String(s ?? "").replace(/\D+/g, "");
 
