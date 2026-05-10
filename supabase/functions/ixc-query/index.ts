@@ -445,7 +445,7 @@ Deno.serve(async (req) => {
               query: "0",
               oper: ">",
               page: "1",
-              rp: "50",
+              rp: "500",
             });
             const regs: any[] = Array.isArray(rAll?.registros) ? rAll.registros : [];
             todosAssuntos = regs.map((a: any) => ({
