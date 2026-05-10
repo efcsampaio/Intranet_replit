@@ -383,6 +383,96 @@ Deno.serve(async (req) => {
       console.warn("[webhook] failed to bump churn_campaigns on inbound:", e);
     }
 
+    // === Botões de confirmação de instalação ===
+    // Detecta resposta de botão (Confirmar / Reagendar / Falar com atendente)
+    // do template `confirmacao_instalacao_k2` e atualiza installation_contacts.
+    try {
+      const norm = text.trim().toLowerCase();
+      const isConfirm = /^(confirmar|✅\s*confirmar|sim,?\s*confirmar|confirmo)/.test(norm);
+      const isReagendar = /^(reagendar|🔄\s*reagendar|remarcar|quero\s*reagendar)/.test(norm);
+      const isAtendente = /^(falar\s*com\s*atendente|📞\s*falar|atendente)/.test(norm);
+
+      if (isConfirm || isReagendar || isAtendente) {
+        // Pega a instalação mais recente (futura) deste telefone
+        const { data: contact } = await admin
+          .from("installation_contacts")
+          .select("id, status_contato, scheduled_at")
+          .eq("phone", phone)
+          .order("scheduled_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (contact?.id) {
+          const patch: Record<string, any> = { updated_at: new Date().toISOString() };
+          if (isConfirm) {
+            patch.status_contato = "confirmado";
+            patch.confirmed_at = new Date().toISOString();
+          } else if (isReagendar) {
+            patch.status_contato = "reagendar";
+          } else if (isAtendente) {
+            patch.status_contato = "handoff_humano";
+          }
+          await admin.from("installation_contacts").update(patch).eq("id", contact.id);
+          console.log("[webhook] installation_contacts updated:", contact.id, patch.status_contato);
+
+          // Se for handoff humano, marca a conversa também
+          if (isAtendente) {
+            await admin
+              .from("whatsapp_conversations")
+              .update({ human_handoff: true })
+              .eq("id", conversationId);
+            humanHandoff = true;
+          }
+
+          // Envia confirmação automática (texto livre — janela 24h aberta pela resposta do cliente)
+          const replyText = isConfirm
+            ? "Show! Tá tudo certinho então 💙 Nosso técnico vai chegar no horário combinado. Qualquer coisa, é só chamar por aqui!"
+            : isReagendar
+            ? "Tranquilo! Vou avisar o time pra entrar em contato e remarcar com você. 🙏"
+            : "Beleza! Já vou chamar um atendente pra te ajudar por aqui. 💬";
+
+          try {
+            const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+            const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+            if (WA_TOKEN && WA_PHONE_ID) {
+              const r = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${WA_TOKEN}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  messaging_product: "whatsapp",
+                  to: phone,
+                  type: "text",
+                  text: { body: replyText },
+                }),
+              });
+              const respBody = await r.text().catch(() => "");
+              console.log("[webhook] confirm reply sent:", r.status, respBody.slice(0, 200));
+
+              await admin.from("whatsapp_messages").insert({
+                conversation_id: conversationId,
+                role: "assistant",
+                content: replyText,
+                metadata: { kind: "installation_button_reply", status: patch.status_contato },
+              });
+            }
+          } catch (e) {
+            console.warn("[webhook] failed to send confirm reply:", e);
+          }
+
+          // Não dispara IA — interação encerrada por botão
+          return new Response(
+            JSON.stringify({ ok: true, installation_button: patch.status_contato, conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    } catch (e) {
+      console.warn("[webhook] installation button handling failed:", e);
+    }
+
     if (humanHandoff) {
       const { data: latestAssistant } = await admin
         .from("whatsapp_messages")
