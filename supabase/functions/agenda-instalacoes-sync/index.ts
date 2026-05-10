@@ -20,6 +20,7 @@ interface IxcOs {
   hora_agendamento?: string;
   tecnico_name?: string;
   tecnico_id?: string;
+  periodo?: string;
 }
 
 function onlyDigits(s: string | undefined | null): string {
