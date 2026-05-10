@@ -318,6 +318,12 @@ export default function AgendaInstalacoes() {
           </div>
         </div>
       </main>
+      <ConversaModal
+        open={convOpen}
+        onOpenChange={setConvOpen}
+        phone={convPhone}
+        clientName={convName}
+      />
     </div>
   );
 }
