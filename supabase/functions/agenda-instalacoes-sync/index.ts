@@ -20,6 +20,7 @@ interface IxcOs {
   hora_agendamento?: string;
   tecnico_name?: string;
   tecnico_id?: string;
+  periodo?: string;
 }
 
 function onlyDigits(s: string | undefined | null): string {
@@ -101,6 +102,7 @@ Deno.serve(async (req) => {
         scheduled_at,
         tecnico_name: os.tecnico_name ?? null,
         tecnico_id: os.tecnico_id ?? null,
+        periodo: os.periodo ?? null,
       };
       if (!preserveStatus) {
         payload.status_contato = existing?.status_contato ?? "nao_contatado";
