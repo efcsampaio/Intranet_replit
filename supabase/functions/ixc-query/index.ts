@@ -437,17 +437,14 @@ Deno.serve(async (req) => {
 
         const onlyDigits = (s: any) => String(s ?? "").replace(/\D+/g, "");
 
-        const derivaPeriodo = (hora: string): string => {
-          if (!hora || hora === "00:00:00") return "A confirmar";
-          const h = parseInt(hora.slice(0, 2), 10);
-          if (Number.isNaN(h)) return "A confirmar";
-          if (h >= 6 && h < 12) return "Manhã";
-          if (h >= 12 && h < 18) return "Tarde";
-          if (h >= 18) return "Noite";
+        const periodoFromCode = (code: string): string => {
+          const c = String(code ?? "").trim().toUpperCase();
+          if (c === "M") return "Manhã";
+          if (c === "T") return "Tarde";
+          if (c === "N") return "Noite";
+          if (c === "Q") return "Qualquer horário";
           return "A confirmar";
         };
-
-        const horaSourcesUsed: Record<string, number> = {};
 
         const os = installs.map((t: any) => {
           const cli = clientMap[String(t.id_cliente)] ?? {};
@@ -460,37 +457,10 @@ Deno.serve(async (req) => {
           const cidadeId = cli.cidade ?? cli.id_cidade;
           const city = cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "";
           const data = String(t.data_agenda ?? t.data_abertura ?? "").slice(0, 10);
-
-          // Tenta múltiplos campos de hora em ordem de prioridade
-          const horaCandidates: Array<[string, unknown]> = [
-            ["hora_agenda", t.hora_agenda],
-            ["hora_agendamento", t.hora_agendamento],
-            ["hora_inicio", t.hora_inicio],
-            ["hora_previsao", t.hora_previsao],
-            ["hora", t.hora],
-          ];
-          let horaSource = "fallback_00";
-          let horaRaw = "00:00:00";
-          for (const [k, v] of horaCandidates) {
-            const s = String(v ?? "").trim();
-            if (s && s !== "00:00:00" && s !== "0") {
-              horaSource = k;
-              horaRaw = s;
-              break;
-            }
-          }
-          horaSourcesUsed[horaSource] = (horaSourcesUsed[horaSource] ?? 0) + 1;
-          const hora = horaRaw.length === 5 ? horaRaw + ":00" : horaRaw;
-          const scheduled_at = data ? `${data}T${hora}` : "";
-          const periodo = derivaPeriodo(hora);
-
-          // Debug: expõe campos do registro original que pareçam ter info de horário
-          const debug_campos = Object.fromEntries(
-            Object.entries(t).filter(([k]) =>
-              /hora|periodo|turno|agend|previsao|inicio|fim/i.test(k)
-            ),
-          );
-
+          // IXC usa data_agenda com hora apenas como slot interno; horário real
+          // vem de melhor_horario_agenda (M/T/N/Q). Mantemos T00:00:00.
+          const scheduled_at = data ? `${data}T00:00:00` : "";
+          const periodo = periodoFromCode(t.melhor_horario_agenda);
           const tecId = t.id_tecnico ?? t.id_funcionario;
           return {
             os_id: String(t.id),
@@ -500,14 +470,10 @@ Deno.serve(async (req) => {
             city,
             scheduled_at,
             periodo,
-            hora_source: horaSource,
             tecnico_name: tecId ? (tecnicoMap[String(tecId)] ?? null) : null,
             tecnico_id: tecId ? String(tecId) : null,
-            debug_campos,
           };
         }).filter((o) => o.os_id && o.client_id && o.scheduled_at);
-
-        console.log("[list_os_instalacao] hora sources:", horaSourcesUsed);
 
         await logCall(admin, "list_os_instalacao", true, {
           range: { dataInicio, dataFim },
