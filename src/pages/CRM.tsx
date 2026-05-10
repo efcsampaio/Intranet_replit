@@ -1,5 +1,6 @@
 // src/pages/CRM.tsx — Hub CRM (WhatsApp + IA + Win-back + IXC)
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
