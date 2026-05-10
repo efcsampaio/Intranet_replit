@@ -360,124 +360,8 @@ Deno.serve(async (req) => {
       const dataInicio = fmt(today);
       const dataFim = fmt(end);
 
-      const debugMode = (body as any)?.debug === true;
-
-      // ---------------- DEBUG MODE ----------------
-      if (debugMode) {
-        try {
-          const rd = await ixcRequest(API_TOKEN, "su_oss_chamado", {
-            qtype: "data_agenda",
-            query: "",
-            sortname: "su_oss_chamado.data_agenda",
-            sortorder: "asc",
-            page: "1",
-            rp: "5000",
-            grid_param: JSON.stringify([
-              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${dataInicio} 00:00:00` },
-              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${dataFim} 23:59:59` },
-            ]),
-          });
-          const allRecs: any[] = Array.isArray(rd?.registros) ? rd.registros : [];
-          const sample = allRecs.slice(0, 3);
-
-          const assuntoMapDbg: Record<string, string> = {};
-          const setorMapDbg: Record<string, string> = {};
-          for (const rec of sample) {
-            const aid = rec?.id_assunto ? String(rec.id_assunto) : "";
-            if (aid && !(aid in assuntoMapDbg)) {
-              try {
-                const ra = await ixcRequest(API_TOKEN, "su_oss_assunto", {
-                  qtype: "su_oss_assunto.id",
-                  query: aid,
-                  oper: "=",
-                  page: "1",
-                  rp: "1",
-                });
-                const reg = ra?.registros?.[0];
-                assuntoMapDbg[aid] = reg ? (reg.assunto ?? reg.descricao ?? "") : "";
-              } catch (_) {
-                assuntoMapDbg[aid] = "";
-              }
-            }
-            const sid = rec?.setor ?? rec?.id_setor;
-            const sidStr = sid ? String(sid) : "";
-            if (sidStr && !(sidStr in setorMapDbg)) {
-              try {
-                const rs = await ixcRequest(API_TOKEN, "su_oss_setor", {
-                  qtype: "su_oss_setor.id",
-                  query: sidStr,
-                  oper: "=",
-                  page: "1",
-                  rp: "1",
-                });
-                const reg = rs?.registros?.[0];
-                setorMapDbg[sidStr] = reg ? (reg.setor ?? reg.descricao ?? reg.nome ?? "") : "";
-              } catch (_) {
-                setorMapDbg[sidStr] = "";
-              }
-            }
-          }
-
-          const amostra = sample.map((rec: any) => {
-            const aid = rec?.id_assunto ? String(rec.id_assunto) : "";
-            const sid = rec?.setor ?? rec?.id_setor;
-            const sidStr = sid ? String(sid) : "";
-            return {
-              id: String(rec?.id ?? ""),
-              status: String(rec?.status ?? ""),
-              id_assunto: aid,
-              assunto_resolvido: assuntoMapDbg[aid] ?? "",
-              id_setor: sidStr,
-              setor_resolvido: setorMapDbg[sidStr] ?? "",
-              titulo: String(rec?.titulo ?? ""),
-              data_agenda: String(rec?.data_agenda ?? ""),
-              hora_agenda: String(rec?.hora_agenda ?? ""),
-              id_cliente: String(rec?.id_cliente ?? ""),
-              id_tecnico: String(rec?.id_tecnico ?? rec?.id_funcionario ?? ""),
-              todos_os_campos: rec,
-            };
-          });
-
-          let todosAssuntos: Array<{ id: string; descricao: string }> = [];
-          try {
-            const rAll = await ixcRequest(API_TOKEN, "su_oss_assunto", {
-              qtype: "su_oss_assunto.id",
-              query: "0",
-              oper: ">",
-              page: "1",
-              rp: "500",
-            });
-            const regs: any[] = Array.isArray(rAll?.registros) ? rAll.registros : [];
-            todosAssuntos = regs.map((a: any) => ({
-              id: String(a?.id ?? ""),
-              descricao: a?.assunto ?? a?.descricao ?? a?.nome ?? "",
-            }));
-          } catch (_) {
-            todosAssuntos = [];
-          }
-
-          return new Response(
-            JSON.stringify({
-              ok: true,
-              debug: true,
-              total_sem_filtro: allRecs.length,
-              range: { dataInicio, dataFim },
-              todos_assuntos: todosAssuntos,
-              amostra,
-            }),
-            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-          );
-        } catch (e: any) {
-          return new Response(
-            JSON.stringify({ ok: false, debug: true, error: String(e?.message ?? e) }),
-            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-          );
-        }
-      }
-
       try {
-        // 1) Busca OS com data_agenda no range (mesma lógica do subcard "Aguardando"
-        // do card "Instaladas + Aguardando" — sem filtro de status na query, filtra em código)
+        // 1) Busca OS com data_agenda no range (filtro de status aplicado em código)
         const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
           qtype: "data_agenda",
           query: "",
@@ -492,54 +376,13 @@ Deno.serve(async (req) => {
         });
         const records: any[] = Array.isArray(r?.registros) ? r.registros : [];
 
-        // 2) Resolve assuntos para filtrar apenas instalação
-        const assuntoIds = [
-          ...new Set(records.map((t) => t.id_assunto).filter(Boolean).map(String)),
-        ];
-        const setorIds = [
-          ...new Set(records.map((t) => t.setor ?? t.id_setor).filter(Boolean).map(String)),
-        ];
-        const assuntoMap: Record<string, string> = {};
-        const setorMap: Record<string, string> = {};
-
-        if (assuntoIds.length) {
-          try {
-            const ra = await ixcRequest(API_TOKEN, "su_oss_assunto", {
-              qtype: "su_oss_assunto.id",
-              query: assuntoIds.join(","),
-              oper: "in",
-              page: "1",
-              rp: String(assuntoIds.length),
-            });
-            for (const a of ra?.registros ?? []) {
-              assuntoMap[String(a.id)] = a.assunto ?? a.descricao ?? "";
-            }
-          } catch (_) { /* ignore */ }
-        }
-        if (setorIds.length) {
-          try {
-            const rs = await ixcRequest(API_TOKEN, "su_oss_setor", {
-              qtype: "su_oss_setor.id",
-              query: setorIds.join(","),
-              oper: "in",
-              page: "1",
-              rp: String(setorIds.length),
-            });
-            for (const s of rs?.registros ?? []) {
-              setorMap[String(s.id)] = s.setor ?? s.descricao ?? s.nome ?? "";
-            }
-          } catch (_) { /* ignore */ }
-        }
-
-        const INSTALL_REGEX = /(instala|ativa[cç][aã]o|nova\s*conex)/i;
-        const installs = records.filter((t) => {
-          const a = assuntoMap[String(t.id_assunto)] ?? "";
-          const s = setorMap[String(t.setor ?? t.id_setor)] ?? "";
-          const titulo = String(t.titulo ?? "");
-          const mensagem = String(t.mensagem ?? "");
-          return INSTALL_REGEX.test(`${a} ${s} ${titulo} ${mensagem}`);
-        });
-
+        // 2) Filtra apenas OS de instalação por id_assunto e exclui status finalizado/cancelado/excluído
+        const INSTALL_ASSUNTO_IDS = ["7", "27", "32", "65", "83"];
+        const STATUS_EXCLUIR = new Set(["F", "C", "EX"]);
+        const installs = records.filter((t) =>
+          INSTALL_ASSUNTO_IDS.includes(String(t.id_assunto)) &&
+          !STATUS_EXCLUIR.has(String(t.status ?? "").toUpperCase())
+        );
         // 3) Enriquece com dados do cliente (nome, telefone, cidade) e técnico
         const clientIds = [
           ...new Set(installs.map((t) => t.id_cliente).filter(Boolean).map(String)),
