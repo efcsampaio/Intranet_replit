@@ -102,6 +102,7 @@ Deno.serve(async (req) => {
         scheduled_at,
         tecnico_name: os.tecnico_name ?? null,
         tecnico_id: os.tecnico_id ?? null,
+        periodo: os.periodo ?? null,
       };
       if (!preserveStatus) {
         payload.status_contato = existing?.status_contato ?? "nao_contatado";
