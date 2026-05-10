@@ -61,11 +61,6 @@ export function AdminWhatsApp() {
     loadAll();
   }, []);
 
-  const [searchParams] = useSearchParams();
-  useEffect(() => {
-    const p = searchParams.get("phone");
-    if (p) setManualPhone(p);
-  }, [searchParams]);
 
   const saveSettings = async () => {
     if (!settings) return;
