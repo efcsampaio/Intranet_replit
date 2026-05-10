@@ -456,10 +456,9 @@ Deno.serve(async (req) => {
             "";
           const cidadeId = cli.cidade ?? cli.id_cidade;
           const city = cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "";
-          const data = String(t.data_agenda ?? t.data_abertura ?? "").slice(0, 10);
-          // IXC usa data_agenda com hora apenas como slot interno; horário real
-          // vem de melhor_horario_agenda (M/T/N/Q). Mantemos T00:00:00.
-          const scheduled_at = data ? `${data}T00:00:00` : "";
+          // Preserva a data + hora exatamente como registrada no IXC (data_agenda)
+          const raw = String(t.data_agenda ?? t.data_abertura ?? "").trim();
+          const scheduled_at = raw ? raw.replace(" ", "T") : "";
           const periodo = periodoFromCode(t.melhor_horario_agenda);
           const tecId = t.id_tecnico ?? t.id_funcionario;
           return {
