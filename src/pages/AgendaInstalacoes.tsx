@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import ConversaModal from "@/components/agenda/ConversaModal";
 import {
   CalendarRange,
   CheckCircle2,
@@ -53,6 +53,9 @@ export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [preset, setPreset] = useState("7");
   const [search, setSearch] = useState("");
+  const [convOpen, setConvOpen] = useState(false);
+  const [convPhone, setConvPhone] = useState<string | null>(null);
+  const [convName, setConvName] = useState<string | undefined>(undefined);
 
   const days = PRESETS.find((p) => p.id === preset)?.days ?? 7;
   const { data, isLoading, syncFromIxc, sendNotification, updateStatus, isSending } =
@@ -267,13 +270,18 @@ export default function AgendaInstalacoes() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-1.5">
-                              <Link
-                                to={`/crm?tab=whatsapp&phone=${encodeURIComponent((i.phone ?? "").replace(/\D+/g, ""))}`}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConvPhone(i.phone);
+                                  setConvName(i.client_name);
+                                  setConvOpen(true);
+                                }}
                                 title="Ver conversa"
                                 className="p-1.5 rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
                               >
                                 <MessageCircle className="h-3.5 w-3.5" />
-                              </Link>
+                              </button>
                               <button
                                 title="Disparar lembrete (24h)"
                                 disabled={isSending}
@@ -310,6 +318,12 @@ export default function AgendaInstalacoes() {
           </div>
         </div>
       </main>
+      <ConversaModal
+        open={convOpen}
+        onOpenChange={setConvOpen}
+        phone={convPhone}
+        clientName={convName}
+      />
     </div>
   );
 }

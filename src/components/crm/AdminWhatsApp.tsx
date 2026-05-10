@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,11 +61,6 @@ export function AdminWhatsApp() {
     loadAll();
   }, []);
 
-  const [searchParams] = useSearchParams();
-  useEffect(() => {
-    const p = searchParams.get("phone");
-    if (p) setManualPhone(p);
-  }, [searchParams]);
 
   const saveSettings = async () => {
     if (!settings) return;
