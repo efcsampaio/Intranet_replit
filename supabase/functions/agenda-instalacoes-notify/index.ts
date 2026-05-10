@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const message = buildMessage(tipo, row.client_name, row.tecnico_name);
+    const message = buildMessage(tipo, row.client_name, row.tecnico_name, (row as any).periodo);
     const to = withCountry(row.phone);
 
     if (!to) {
