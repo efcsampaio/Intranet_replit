@@ -366,15 +366,15 @@ Deno.serve(async (req) => {
       if (debugMode) {
         try {
           const rd = await ixcRequest(API_TOKEN, "su_oss_chamado", {
-            qtype: "su_oss_chamado.data_agenda",
-            query: dataInicio,
-            oper: ">=",
-            page: "1",
-            rp: "200",
+            qtype: "data_agenda",
+            query: "",
             sortname: "su_oss_chamado.data_agenda",
             sortorder: "asc",
+            page: "1",
+            rp: "5000",
             grid_param: JSON.stringify([
-              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: dataFim },
+              { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${dataInicio} 00:00:00` },
+              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${dataFim} 23:59:59` },
             ]),
           });
           const allRecs: any[] = Array.isArray(rd?.registros) ? rd.registros : [];
@@ -476,18 +476,18 @@ Deno.serve(async (req) => {
       }
 
       try {
-        // 1) Busca OS com data_agenda no range, status não final
+        // 1) Busca OS com data_agenda no range (mesma lógica do subcard "Aguardando"
+        // do card "Instaladas + Aguardando" — sem filtro de status na query, filtra em código)
         const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
-          qtype: "su_oss_chamado.data_agenda",
-          query: dataInicio,
-          oper: ">=",
-          page: "1",
-          rp: "200",
+          qtype: "data_agenda",
+          query: "",
           sortname: "su_oss_chamado.data_agenda",
           sortorder: "asc",
+          page: "1",
+          rp: "5000",
           grid_param: JSON.stringify([
-            { TB: "su_oss_chamado.data_agenda", OP: "<=", P: dataFim },
-            { TB: "su_oss_chamado.status", OP: "NOT IN", P: "F,C,EX" },
+            { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${dataInicio} 00:00:00` },
+            { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${dataFim} 23:59:59` },
           ]),
         });
         const records: any[] = Array.isArray(r?.registros) ? r.registros : [];
