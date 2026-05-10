@@ -360,6 +360,102 @@ Deno.serve(async (req) => {
       const dataInicio = fmt(today);
       const dataFim = fmt(end);
 
+      const debugMode = (body as any)?.debug === true;
+
+      // ---------------- DEBUG MODE ----------------
+      if (debugMode) {
+        try {
+          const rd = await ixcRequest(API_TOKEN, "su_oss_chamado", {
+            qtype: "su_oss_chamado.data_agenda",
+            query: dataInicio,
+            oper: ">=",
+            page: "1",
+            rp: "200",
+            sortname: "su_oss_chamado.data_agenda",
+            sortorder: "asc",
+            grid_param: JSON.stringify([
+              { TB: "su_oss_chamado.data_agenda", OP: "<=", P: dataFim },
+            ]),
+          });
+          const allRecs: any[] = Array.isArray(rd?.registros) ? rd.registros : [];
+          const sample = allRecs.slice(0, 3);
+
+          const assuntoMapDbg: Record<string, string> = {};
+          const setorMapDbg: Record<string, string> = {};
+          for (const rec of sample) {
+            const aid = rec?.id_assunto ? String(rec.id_assunto) : "";
+            if (aid && !(aid in assuntoMapDbg)) {
+              try {
+                const ra = await ixcRequest(API_TOKEN, "su_oss_assunto", {
+                  qtype: "su_oss_assunto.id",
+                  query: aid,
+                  oper: "=",
+                  page: "1",
+                  rp: "1",
+                });
+                const reg = ra?.registros?.[0];
+                assuntoMapDbg[aid] = reg ? (reg.assunto ?? reg.descricao ?? "") : "";
+              } catch (_) {
+                assuntoMapDbg[aid] = "";
+              }
+            }
+            const sid = rec?.setor ?? rec?.id_setor;
+            const sidStr = sid ? String(sid) : "";
+            if (sidStr && !(sidStr in setorMapDbg)) {
+              try {
+                const rs = await ixcRequest(API_TOKEN, "su_oss_setor", {
+                  qtype: "su_oss_setor.id",
+                  query: sidStr,
+                  oper: "=",
+                  page: "1",
+                  rp: "1",
+                });
+                const reg = rs?.registros?.[0];
+                setorMapDbg[sidStr] = reg ? (reg.setor ?? reg.descricao ?? reg.nome ?? "") : "";
+              } catch (_) {
+                setorMapDbg[sidStr] = "";
+              }
+            }
+          }
+
+          const amostra = sample.map((rec: any) => {
+            const aid = rec?.id_assunto ? String(rec.id_assunto) : "";
+            const sid = rec?.setor ?? rec?.id_setor;
+            const sidStr = sid ? String(sid) : "";
+            return {
+              id: String(rec?.id ?? ""),
+              status: String(rec?.status ?? ""),
+              id_assunto: aid,
+              assunto_resolvido: assuntoMapDbg[aid] ?? "",
+              id_setor: sidStr,
+              setor_resolvido: setorMapDbg[sidStr] ?? "",
+              titulo: String(rec?.titulo ?? ""),
+              data_agenda: String(rec?.data_agenda ?? ""),
+              hora_agenda: String(rec?.hora_agenda ?? ""),
+              id_cliente: String(rec?.id_cliente ?? ""),
+              id_tecnico: String(rec?.id_tecnico ?? rec?.id_funcionario ?? ""),
+              todos_os_campos: rec,
+            };
+          });
+
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              debug: true,
+              total_sem_filtro: allRecs.length,
+              range: { dataInicio, dataFim },
+              amostra,
+            }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        } catch (e: any) {
+          return new Response(
+            JSON.stringify({ ok: false, debug: true, error: String(e?.message ?? e) }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+
       try {
         // 1) Busca OS com data_agenda no range, status não final
         const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
