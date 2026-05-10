@@ -270,13 +270,18 @@ export default function AgendaInstalacoes() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-1.5">
-                              <Link
-                                to={`/crm?tab=whatsapp&phone=${encodeURIComponent((i.phone ?? "").replace(/\D+/g, ""))}`}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConvPhone(i.phone);
+                                  setConvName(i.client_name);
+                                  setConvOpen(true);
+                                }}
                                 title="Ver conversa"
                                 className="p-1.5 rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
                               >
                                 <MessageCircle className="h-3.5 w-3.5" />
-                              </Link>
+                              </button>
                               <button
                                 title="Disparar lembrete (24h)"
                                 disabled={isSending}
