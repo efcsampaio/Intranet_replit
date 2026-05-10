@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import ConversaModal from "@/components/agenda/ConversaModal";
 import {
   CalendarRange,
   CheckCircle2,
