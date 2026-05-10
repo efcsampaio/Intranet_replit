@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   CalendarRange,
   CheckCircle2,
@@ -266,15 +267,13 @@ export default function AgendaInstalacoes() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-1.5">
-                              <a
-                                href={waLink(i.phone)}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <Link
+                                to={`/crm?tab=whatsapp&phone=${encodeURIComponent((i.phone ?? "").replace(/\D+/g, ""))}`}
                                 title="Ver conversa"
                                 className="p-1.5 rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
                               >
                                 <MessageCircle className="h-3.5 w-3.5" />
-                              </a>
+                              </Link>
                               <button
                                 title="Disparar lembrete (24h)"
                                 disabled={isSending}
