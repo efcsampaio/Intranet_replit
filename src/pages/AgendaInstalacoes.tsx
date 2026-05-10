@@ -53,6 +53,9 @@ export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [preset, setPreset] = useState("7");
   const [search, setSearch] = useState("");
+  const [convOpen, setConvOpen] = useState(false);
+  const [convPhone, setConvPhone] = useState<string | null>(null);
+  const [convName, setConvName] = useState<string | undefined>(undefined);
 
   const days = PRESETS.find((p) => p.id === preset)?.days ?? 7;
   const { data, isLoading, syncFromIxc, sendNotification, updateStatus, isSending } =
