@@ -26,14 +26,20 @@ function withCountry(phone: string): string {
   return "55" + digits;
 }
 
-function buildMessage(tipo: Tipo, name: string, tecnico?: string | null): string {
+function buildMessage(
+  tipo: Tipo,
+  name: string,
+  tecnico?: string | null,
+  periodo?: string | null,
+): string {
   const n = firstName(name);
   const t = tecnico?.trim() || "nosso técnico";
+  const p = (periodo && periodo.trim()) || "A confirmar";
   switch (tipo) {
     case "confirmacao_24h":
-      return `Olá ${n}! 😊 Aqui é a K2 Network.\nSua instalação está agendada para amanhã.\nPosso confirmar sua presença?`;
+      return `Olá ${n}! 😊 Aqui é a K2 Network.\nSua instalação está agendada para amanhã no período da ${p}.\nPosso confirmar sua presença?`;
     case "tecnico_associado":
-      return `Olá ${n}! O técnico responsável pela sua instalação será ${t}. Assim que ele estiver a caminho, entraremos em contato. Qualquer dúvida, é só chamar!`;
+      return `Olá ${n}! O técnico responsável pela sua instalação será ${t} (período da ${p}). Assim que ele estiver a caminho, entraremos em contato. Qualquer dúvida, é só chamar!`;
     case "tecnico_a_caminho":
       return `Olá ${n}! ${t} está a caminho para realizar sua instalação. Em breve chegará até você! 🚀`;
   }
