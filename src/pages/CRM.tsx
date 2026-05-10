@@ -20,15 +20,8 @@ const TABS = [
 ] as const;
 
 export default function CRM() {
-  const [searchParams] = useSearchParams();
-  const initialTab = (TABS.find((t) => t.value === searchParams.get("tab"))?.value ?? "whatsapp") as typeof TABS[number]["value"];
-  const [tab, setTab] = useState<typeof TABS[number]["value"]>(initialTab);
+  const [tab, setTab] = useState<typeof TABS[number]["value"]>("whatsapp");
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    const t = searchParams.get("tab");
-    if (t && TABS.some((x) => x.value === t)) setTab(t as any);
-  }, [searchParams]);
 
   return (
     <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
