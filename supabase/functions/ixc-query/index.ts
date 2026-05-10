@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
       const dataFim = fmt(end);
 
       try {
-        // 1) Busca OS com data_agenda no range, status não final
+        // 1) Busca OS com data_agenda no range (filtro de status aplicado em código)
         const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
           qtype: "data_agenda",
           query: "",
@@ -372,15 +372,16 @@ Deno.serve(async (req) => {
           grid_param: JSON.stringify([
             { TB: "su_oss_chamado.data_agenda", OP: ">=", P: `${dataInicio} 00:00:00` },
             { TB: "su_oss_chamado.data_agenda", OP: "<=", P: `${dataFim} 23:59:59` },
-            { TB: "su_oss_chamado.status", OP: "NOT IN", P: "F,C,EX" },
           ]),
         });
         const records: any[] = Array.isArray(r?.registros) ? r.registros : [];
 
-        // 2) Filtra apenas OS de instalação por id_assunto conhecido
+        // 2) Filtra apenas OS de instalação por id_assunto e exclui status finalizado/cancelado/excluído
         const INSTALL_ASSUNTO_IDS = ["7", "27", "32", "65", "83"];
+        const STATUS_EXCLUIR = new Set(["F", "C", "EX"]);
         const installs = records.filter((t) =>
-          INSTALL_ASSUNTO_IDS.includes(String(t.id_assunto))
+          INSTALL_ASSUNTO_IDS.includes(String(t.id_assunto)) &&
+          !STATUS_EXCLUIR.has(String(t.status ?? "").toUpperCase())
         );
         // 3) Enriquece com dados do cliente (nome, telefone, cidade) e técnico
         const clientIds = [
