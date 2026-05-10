@@ -868,6 +868,7 @@ export type Database = {
           created_at: string
           id: string
           os_id: string
+          periodo: string | null
           phone: string
           reschedule_reason: string | null
           scheduled_at: string
@@ -886,6 +887,7 @@ export type Database = {
           created_at?: string
           id?: string
           os_id: string
+          periodo?: string | null
           phone: string
           reschedule_reason?: string | null
           scheduled_at: string
@@ -904,6 +906,7 @@ export type Database = {
           created_at?: string
           id?: string
           os_id?: string
+          periodo?: string | null
           phone?: string
           reschedule_reason?: string | null
           scheduled_at?: string
