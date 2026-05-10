@@ -45,9 +45,30 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName }:
       setError(null);
       setMessages([]);
       const normalized = normalize(phone);
+      const rawDigits = (phone ?? "").replace(/\D+/g, "");
+
+      // 1) Mensagem enviada pelo módulo de instalações (não vai para whatsapp_messages)
+      const { data: installs } = await supabase
+        .from("installation_contacts")
+        .select("whatsapp_message, whatsapp_sent_at")
+        .or(`phone.eq.${rawDigits},phone.eq.${normalized}`)
+        .not("whatsapp_message", "is", null)
+        .order("whatsapp_sent_at", { ascending: true });
+
+      const installMsgs: Msg[] = (installs ?? [])
+        .filter((r) => r.whatsapp_message && r.whatsapp_sent_at)
+        .map((r, idx) => ({
+          id: `inst-${idx}`,
+          role: "assistant",
+          content: r.whatsapp_message as string,
+          created_at: r.whatsapp_sent_at as string,
+          status: "enviado",
+        }));
+
+      // 2) Conversas do bot/CRM (inclui respostas do cliente)
       const { data: convs, error: e1 } = await supabase
         .from("whatsapp_conversations")
-        .select("id, last_message_at")
+        .select("id")
         .eq("phone", normalized)
         .order("last_message_at", { ascending: false })
         .limit(5);
@@ -58,19 +79,27 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName }:
         return;
       }
       const ids = (convs ?? []).map((c) => c.id);
-      if (ids.length === 0) {
-        setLoading(false);
-        return;
+      let convMsgs: Msg[] = [];
+      if (ids.length > 0) {
+        const { data: msgs, error: e2 } = await supabase
+          .from("whatsapp_messages")
+          .select("id, role, content, created_at, status")
+          .in("conversation_id", ids)
+          .order("created_at", { ascending: true })
+          .limit(500);
+        if (cancelled) return;
+        if (e2) {
+          setError(e2.message);
+          setLoading(false);
+          return;
+        }
+        convMsgs = (msgs ?? []) as Msg[];
       }
-      const { data: msgs, error: e2 } = await supabase
-        .from("whatsapp_messages")
-        .select("id, role, content, created_at, status")
-        .in("conversation_id", ids)
-        .order("created_at", { ascending: true })
-        .limit(500);
-      if (cancelled) return;
-      if (e2) setError(e2.message);
-      else setMessages((msgs ?? []) as Msg[]);
+
+      const all = [...installMsgs, ...convMsgs].sort(
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      );
+      setMessages(all);
       setLoading(false);
     })();
     return () => {
