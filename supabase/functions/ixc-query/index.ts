@@ -438,12 +438,31 @@ Deno.serve(async (req) => {
             };
           });
 
+          let todosAssuntos: Array<{ id: string; descricao: string }> = [];
+          try {
+            const rAll = await ixcRequest(API_TOKEN, "su_oss_assunto", {
+              qtype: "su_oss_assunto.id",
+              query: "0",
+              oper: ">",
+              page: "1",
+              rp: "50",
+            });
+            const regs: any[] = Array.isArray(rAll?.registros) ? rAll.registros : [];
+            todosAssuntos = regs.map((a: any) => ({
+              id: String(a?.id ?? ""),
+              descricao: a?.assunto ?? a?.descricao ?? a?.nome ?? "",
+            }));
+          } catch (_) {
+            todosAssuntos = [];
+          }
+
           return new Response(
             JSON.stringify({
               ok: true,
               debug: true,
               total_sem_filtro: allRecs.length,
               range: { dataInicio, dataFim },
+              todos_assuntos: todosAssuntos,
               amostra,
             }),
             { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
