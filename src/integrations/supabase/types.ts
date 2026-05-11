@@ -1613,6 +1613,8 @@ export type Database = {
           created_at: string
           error: string | null
           id: string
+          kind: string
+          metadata: Json
           phone: string
           processed_at: string | null
           received_at: string
@@ -1624,6 +1626,8 @@ export type Database = {
           created_at?: string
           error?: string | null
           id?: string
+          kind?: string
+          metadata?: Json
           phone: string
           processed_at?: string | null
           received_at?: string
@@ -1635,6 +1639,8 @@ export type Database = {
           created_at?: string
           error?: string | null
           id?: string
+          kind?: string
+          metadata?: Json
           phone?: string
           processed_at?: string | null
           received_at?: string

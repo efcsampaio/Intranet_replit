@@ -15,6 +15,53 @@ interface Payload {
   phone: string;
 }
 
+// ============ DETECÇÃO DE PROMESSA DE RETORNO ============
+// Quando o cliente diz "te respondo segunda", "te ligo amanhã", "depois te dou retorno",
+// usa Lovable AI para extrair a data/hora prometida e enfileira um followup.
+async function detectCallbackPromise(
+  lastUser: string,
+  assistantReply: string,
+  apiKey: string,
+): Promise<{ scheduled_for: string; reason: string } | null> {
+  try {
+    const sysPrompt =
+      "Você analisa uma troca curta de WhatsApp entre cliente e atendente. " +
+      "Sua tarefa: detectar se o CLIENTE prometeu dar uma resposta/retorno em momento futuro " +
+      '(ex: "te respondo segunda", "amanhã eu vejo", "te ligo dia 15", "semana que vem te falo"). ' +
+      "Hoje é " + new Date().toISOString() + " (UTC). Fuso do cliente: America/Sao_Paulo. " +
+      "Se houver promessa, retorne JSON com scheduled_for (ISO 8601 UTC, no horário comercial 09:00-12:00 BRT do dia prometido) e reason (frase curta citando o que ele disse). " +
+      "Se NÃO houver promessa clara de retorno futuro, retorne {\"scheduled_for\": null}. " +
+      "Responda SOMENTE JSON, sem markdown.";
+    const userPrompt =
+      `Cliente disse: "${lastUser.slice(0, 400)}"\nAtendente respondeu: "${assistantReply.slice(0, 400)}"`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-lite",
+        messages: [
+          { role: "system", content: sysPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        response_format: { type: "json_object" },
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const raw = data?.choices?.[0]?.message?.content ?? "{}";
+    const parsed = JSON.parse(raw);
+    if (!parsed?.scheduled_for) return null;
+    const dt = new Date(parsed.scheduled_for);
+    if (isNaN(dt.getTime())) return null;
+    if (dt.getTime() < Date.now() + 30 * 60 * 1000) return null; // futuro mínimo 30min
+    return { scheduled_for: dt.toISOString(), reason: String(parsed.reason ?? "").slice(0, 200) };
+  } catch (e) {
+    console.warn("[detectCallbackPromise] error:", e);
+    return null;
+  }
+}
+
+
 // ============ TOOLS (IXC) ============
 const IXC_TOOLS = [
   {
@@ -880,6 +927,7 @@ Deno.serve(async (req) => {
           conversation_id,
           phone,
           scheduled_for: scheduledFor.toISOString(),
+          kind: "out_of_hours",
         });
       }
 
@@ -1274,6 +1322,38 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       } catch (e) {
         console.warn("notify-master block error:", e);
       }
+    }
+
+    // === Detecta promessa de retorno do cliente e enfileira followup ===
+    try {
+      const lastUserMsgObj = [...messages].reverse().find((m: any) => m.role === "user");
+      const lastUserText = lastUserMsgObj?.content?.toString() ?? "";
+      const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+      if (lastUserText && LOVABLE_API_KEY) {
+        const promise = await detectCallbackPromise(lastUserText, reply, LOVABLE_API_KEY);
+        if (promise) {
+          // Evita duplicar callback pendente para a mesma conversa
+          const { data: existingCb } = await admin
+            .from("whatsapp_pending_followups")
+            .select("id")
+            .eq("conversation_id", conversation_id)
+            .eq("kind", "scheduled_callback")
+            .eq("status", "pending")
+            .maybeSingle();
+          if (!existingCb) {
+            await admin.from("whatsapp_pending_followups").insert({
+              conversation_id,
+              phone,
+              scheduled_for: promise.scheduled_for,
+              kind: "scheduled_callback",
+              metadata: { reason: promise.reason, user_message: lastUserText.slice(0, 300) },
+            });
+            console.log(`[callback] agendado para ${promise.scheduled_for} — ${promise.reason}`);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("[callback detection] error:", e);
     }
 
     return new Response(
