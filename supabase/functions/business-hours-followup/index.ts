@@ -44,13 +44,11 @@ function buildResumeMessage(firstName: string | null): string {
 }
 
 function buildCallbackMessage(firstName: string | null, reason: string | null): string {
-  const greet = firstName ? `Oi ${firstName}` : "Oi";
-  const ctx = reason && reason.trim().length > 0
-    ? ` Você tinha me dito que ia me passar uma resposta agora — combinamos isso na nossa última conversa.`
-    : ` Como combinamos, tô voltando aqui pra dar sequência na nossa conversa.`;
+  const nome = firstName ?? "Cliente";
   return (
-    `${greet}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n` +
-    `${ctx}\n\nE aí, conseguiu pensar? 🙌`
+    `Oi ${nome}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n` +
+    `Você tinha me dito que ia me passar uma resposta hoje — combinamos isso na nossa última conversa.\n\n` +
+    `E aí, conseguiu pensar? 🙌`
   );
 }
 
@@ -137,15 +135,15 @@ Deno.serve(async (req) => {
         let msg: string;
         if (isCallback) {
           // Template homologado — funciona fora da janela de 24h
-          const nomeVar = firstName ?? "tudo bem";
+          const nomeVar = firstName ?? "Cliente";
           sent = await sendTemplate({
             creds: cloudCreds,
             phone: p.phone,
             templateName: CALLBACK_TEMPLATE,
             language: CALLBACK_TEMPLATE_LANG,
-            variables: [nomeVar],
+            namedVariables: { nome: nomeVar },
           });
-          msg = `Oi ${nomeVar}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n Você tinha me dito que ia me passar uma resposta hoje — combinamos isso na nossa última conversa.\n\nE aí, conseguiu pensar? 🙌`;
+          msg = buildCallbackMessage(nomeVar, reason);
         } else {
           msg = buildResumeMessage(firstName);
           sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
