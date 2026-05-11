@@ -880,6 +880,7 @@ Deno.serve(async (req) => {
           conversation_id,
           phone,
           scheduled_for: scheduledFor.toISOString(),
+          kind: "out_of_hours",
         });
       }
 
