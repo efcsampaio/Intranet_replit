@@ -1324,6 +1324,38 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       }
     }
 
+    // === Detecta promessa de retorno do cliente e enfileira followup ===
+    try {
+      const lastUserMsgObj = [...messages].reverse().find((m: any) => m.role === "user");
+      const lastUserText = lastUserMsgObj?.content?.toString() ?? "";
+      const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+      if (lastUserText && LOVABLE_API_KEY) {
+        const promise = await detectCallbackPromise(lastUserText, reply, LOVABLE_API_KEY);
+        if (promise) {
+          // Evita duplicar callback pendente para a mesma conversa
+          const { data: existingCb } = await admin
+            .from("whatsapp_pending_followups")
+            .select("id")
+            .eq("conversation_id", conversation_id)
+            .eq("kind", "scheduled_callback")
+            .eq("status", "pending")
+            .maybeSingle();
+          if (!existingCb) {
+            await admin.from("whatsapp_pending_followups").insert({
+              conversation_id,
+              phone,
+              scheduled_for: promise.scheduled_for,
+              kind: "scheduled_callback",
+              metadata: { reason: promise.reason, user_message: lastUserText.slice(0, 300) },
+            });
+            console.log(`[callback] agendado para ${promise.scheduled_for} — ${promise.reason}`);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("[callback detection] error:", e);
+    }
+
     return new Response(
       JSON.stringify({ ok: true, reply, sent: sent.ok, tools: toolCallsMade }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
