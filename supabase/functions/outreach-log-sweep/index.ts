@@ -16,13 +16,17 @@ Deno.serve(async (req) => {
 
   const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
-  // Conversas vinculadas a campanhas churn, inativas há +24h, sem log ainda
+  // Conversas vinculadas a campanhas churn, inativas há +5min.
+  // IMPORTANTE: ordenar por updated_at DESC pra priorizar conversas recentes —
+  // sem ordenação, o limite retornava sempre o mesmo bloco "antigo" e nunca
+  // alcançava conversas novas (resumos pro master paravam de sair).
   const { data: stale, error } = await admin
     .from("churn_campaigns")
-    .select("conversation_id")
+    .select("conversation_id, updated_at")
     .not("conversation_id", "is", null)
     .lt("updated_at", cutoff)
-    .limit(50);
+    .order("updated_at", { ascending: false })
+    .limit(200);
 
   if (error) {
     console.error("[outreach-log-sweep] query error:", error.message);
@@ -68,7 +72,7 @@ Deno.serve(async (req) => {
     const newest = latestUserAt.get(id);
     if (!newest) return false; // sem msg do cliente, nada novo
     return new Date(newest).getTime() > new Date(seen).getTime();
-  });
+  }).slice(0, 25);
 
   let processed = 0;
   let failed = 0;
@@ -85,8 +89,7 @@ Deno.serve(async (req) => {
       console.warn("dispatch failed for", conversation_id, e);
       failed++;
     }
-    // pequeno delay pra não estourar rate-limit do gateway
-    await new Promise((res) => setTimeout(res, 500));
+    await new Promise((res) => setTimeout(res, 250));
   }
 
   return new Response(JSON.stringify({ ok: true, candidates: todo.length, processed, failed }), {
