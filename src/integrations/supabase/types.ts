@@ -866,6 +866,8 @@ export type Database = {
           client_name: string
           confirmed_at: string | null
           created_at: string
+          hora_fim: string | null
+          hora_inicio: string | null
           id: string
           os_id: string
           periodo: string | null
@@ -885,6 +887,8 @@ export type Database = {
           client_name: string
           confirmed_at?: string | null
           created_at?: string
+          hora_fim?: string | null
+          hora_inicio?: string | null
           id?: string
           os_id: string
           periodo?: string | null
@@ -904,6 +908,8 @@ export type Database = {
           client_name?: string
           confirmed_at?: string | null
           created_at?: string
+          hora_fim?: string | null
+          hora_inicio?: string | null
           id?: string
           os_id?: string
           periodo?: string | null
