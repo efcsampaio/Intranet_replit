@@ -219,7 +219,7 @@ export default function AgendaInstalacoes() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
-                      <th className="px-4 py-3 font-medium">Data / Hora</th>
+                      <th className="px-4 py-3 font-medium">Data / Período</th>
                       <th className="px-4 py-3 font-medium">Cliente</th>
                       <th className="px-4 py-3 font-medium">Telefone</th>
                       <th className="px-4 py-3 font-medium">Cidade</th>
