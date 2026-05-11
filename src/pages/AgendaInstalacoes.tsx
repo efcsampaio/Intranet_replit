@@ -249,7 +249,21 @@ export default function AgendaInstalacoes() {
                       const badge = STATUS_BADGE[i.status_contato];
                       return (
                         <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors">
-                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap">{formatDateTime(i.scheduled_at)}</td>
+                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap">
+                            {(() => {
+                              const s = i.scheduled_at;
+                              const data = s && s.length >= 10
+                                ? s.slice(0, 10).split("-").reverse().join("/")
+                                : "";
+                              const periodo = (i as any).periodo as string | null;
+                              return (
+                                <div className="flex flex-col">
+                                  <span>{data}</span>
+                                  <span className="text-xs text-slate-400">{periodo || "A confirmar"}</span>
+                                </div>
+                              );
+                            })()}
+                          </td>
                           <td className="px-4 py-3 text-slate-100">{i.client_name}</td>
                           <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{i.phone}</td>
                           <td className="px-4 py-3 text-slate-300">{i.city ?? "—"}</td>
