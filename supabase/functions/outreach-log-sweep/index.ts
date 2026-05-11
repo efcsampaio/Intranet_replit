@@ -16,13 +16,17 @@ Deno.serve(async (req) => {
 
   const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
-  // Conversas vinculadas a campanhas churn, inativas há +24h, sem log ainda
+  // Conversas vinculadas a campanhas churn, inativas há +5min.
+  // IMPORTANTE: ordenar por updated_at DESC pra priorizar conversas recentes —
+  // sem ordenação, o limite retornava sempre o mesmo bloco "antigo" e nunca
+  // alcançava conversas novas (resumos pro master paravam de sair).
   const { data: stale, error } = await admin
     .from("churn_campaigns")
-    .select("conversation_id")
+    .select("conversation_id, updated_at")
     .not("conversation_id", "is", null)
     .lt("updated_at", cutoff)
-    .limit(50);
+    .order("updated_at", { ascending: false })
+    .limit(200);
 
   if (error) {
     console.error("[outreach-log-sweep] query error:", error.message);
