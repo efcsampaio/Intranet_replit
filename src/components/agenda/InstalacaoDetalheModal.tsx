@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { InstallationContact } from "@/hooks/useAgendaInstalacoes";
 
 interface Props {
@@ -88,7 +88,7 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
         });
       }
 
-      items.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      items.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       if (!cancelled) {
         setLogs(items);
         setLoading(false);
@@ -135,41 +135,41 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
 
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              Histórico de contato
+              Conversa no WhatsApp
             </h3>
             {loading ? (
               <div className="flex items-center justify-center py-6 text-slate-400">
                 <Loader2 className="h-4 w-4 animate-spin mr-2" /> Carregando…
               </div>
             ) : logs.length === 0 ? (
-              <div className="text-sm text-slate-500 py-4 text-center border border-dashed border-white/10 rounded-lg">
-                Nenhuma mensagem enviada ainda.
+              <div className="text-sm text-slate-500 py-6 text-center border border-dashed border-white/10 rounded-lg">
+                Nenhuma conversa registrada para este telefone.
               </div>
             ) : (
-              <ul className="space-y-2">
-                {logs.map((l) => (
-                  <li
-                    key={l.id}
-                    className="rounded-lg border border-white/10 bg-white/[0.03] p-2.5"
-                  >
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400 mb-1">
-                      {l.direction === "sent" ? (
-                        <span className="inline-flex items-center gap-1 text-k2-cyan">
-                          <ArrowUpRight className="h-3 w-3" /> Enviado
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-emerald-300">
-                          <ArrowDownLeft className="h-3 w-3" /> Recebido
-                        </span>
-                      )}
-                      <span>· {fmt(l.created_at)}</span>
+              <div className="rounded-lg border border-white/10 bg-[#0b141a] p-3 space-y-2 max-h-[420px] overflow-y-auto">
+                {logs.map((l) => {
+                  const sent = l.direction === "sent";
+                  return (
+                    <div
+                      key={l.id}
+                      className={`flex ${sent ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[78%] rounded-2xl px-3 py-2 text-sm shadow-sm ${
+                          sent
+                            ? "bg-[#005c4b] text-white rounded-br-sm"
+                            : "bg-[#202c33] text-slate-100 rounded-bl-sm"
+                        }`}
+                      >
+                        <div className="whitespace-pre-wrap break-words">{l.content}</div>
+                        <div className="text-[10px] mt-1 opacity-60 text-right">
+                          {fmt(l.created_at)}
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-sm text-slate-100 whitespace-pre-wrap break-words">
-                      {l.content}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                  );
+                })}
+              </div>
             )}
           </section>
         </div>
