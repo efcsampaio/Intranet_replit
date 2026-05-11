@@ -287,8 +287,8 @@ export default function AgendaInstalacoes() {
                     )}
                     {!isLoading && filtered.map((i) => {
                       return (
-                        <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors">
-                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap">
+                        <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors text-center">
+                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap text-center">
                             {(() => {
                               const s = i.scheduled_at;
                               const data = s && s.length >= 10
@@ -296,30 +296,30 @@ export default function AgendaInstalacoes() {
                                 : "";
                               const periodo = (i as any).periodo as string | null;
                               return (
-                                <div className="flex flex-col">
+                                <div className="flex flex-col items-center">
                                   <span>{data}</span>
                                   <span className="text-xs text-slate-400">{periodo || "A confirmar"}</span>
                                 </div>
                               );
                             })()}
                           </td>
-                          <td className="px-4 py-3 text-slate-100">
+                          <td className="px-4 py-3 text-slate-100 text-center">
                             <button
                               type="button"
                               onClick={() => {
                                 setDetailRow(i);
                                 setDetailOpen(true);
                               }}
-                              className="text-left hover:underline hover:text-k2-cyan transition-colors cursor-pointer"
+                              className="hover:underline hover:text-k2-cyan transition-colors cursor-pointer"
                             >
                               {i.client_name}
                             </button>
                           </td>
-                          <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{i.phone}</td>
-                          <td className="px-4 py-3 text-slate-300">{i.city ?? "—"}</td>
-                          <td className="px-4 py-3 text-slate-300">
+                          <td className="px-4 py-3 text-slate-300 whitespace-nowrap text-center">{i.phone}</td>
+                          <td className="px-4 py-3 text-slate-300 text-center">{i.city ?? "—"}</td>
+                          <td className="px-4 py-3 text-slate-300 text-center">
                             {i.tecnico_name ? (
-                              <span className="inline-flex items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1.5 justify-center">
                                 <UserCog className="h-3.5 w-3.5 text-slate-400" />
                                 {i.tecnico_name}
                               </span>
