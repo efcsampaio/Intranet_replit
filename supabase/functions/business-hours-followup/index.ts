@@ -132,10 +132,23 @@ Deno.serve(async (req) => {
 
         const isCallback = (p as any).kind === "scheduled_callback";
         const reason = (p as any).metadata?.reason ?? null;
-        const msg = isCallback
-          ? buildCallbackMessage(firstName, reason)
-          : buildResumeMessage(firstName);
-        const sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
+
+        let sent;
+        let msg: string;
+        if (isCallback) {
+          // Template homologado — funciona fora da janela de 24h
+          sent = await sendTemplate({
+            creds: cloudCreds,
+            phone: p.phone,
+            templateName: CALLBACK_TEMPLATE,
+            language: CALLBACK_TEMPLATE_LANG,
+            variables: [firstName ?? "tudo bem"],
+          });
+          msg = `[template:${CALLBACK_TEMPLATE}] ${firstName ?? ""}`.trim();
+        } else {
+          msg = buildResumeMessage(firstName);
+          sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
+        }
 
         await admin.from("whatsapp_messages").insert({
           conversation_id: p.conversation_id,
@@ -146,6 +159,8 @@ Deno.serve(async (req) => {
           metadata: {
             business_hours_resume: !isCallback,
             scheduled_callback: isCallback,
+            callback_template: isCallback ? CALLBACK_TEMPLATE : null,
+            callback_reason: isCallback ? reason : null,
             cloud_ok: sent.ok,
             cloud_error: sent.error ?? null,
           },
