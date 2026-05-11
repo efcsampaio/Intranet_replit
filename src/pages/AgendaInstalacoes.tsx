@@ -18,7 +18,7 @@ import {
   filterInputClass,
 } from "@/lib/theme";
 import { useAgendaInstalacoes, type InstallationContact } from "@/hooks/useAgendaInstalacoes";
-import { ProgressBar, type Step } from "@/components/ProgressBar";
+import { ProgressCircleBar, type StageKey } from "@/components/ProgressCircleBar";
 import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 
 const PRESETS = [
