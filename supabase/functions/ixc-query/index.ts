@@ -437,42 +437,55 @@ Deno.serve(async (req) => {
 
         const onlyDigits = (s: any) => String(s ?? "").replace(/\D+/g, "");
 
-        const periodoFromCode = (code: string): string => {
-          const c = String(code ?? "").trim().toUpperCase();
-          if (c === "M") return "Manhã";
-          if (c === "T") return "Tarde";
-          if (c === "N") return "Noite";
-          if (c === "Q") return "Qualquer horário";
+        const periodoFromHorario = (horaStr: string): string => {
+          if (!horaStr) return "A confirmar";
+          const h = parseInt(horaStr.slice(0, 2), 10);
+          if (Number.isNaN(h)) return "A confirmar";
+          if (h >= 9 && h < 13) return "Manhã";
+          if (h >= 13 && h < 18) return "Tarde";
+          if (h >= 18 && h < 20) return "Noite";
           return "A confirmar";
         };
 
-        const os = installs.map((t: any) => {
-          const cli = clientMap[String(t.id_cliente)] ?? {};
-          const phone =
-            onlyDigits(cli.telefone_celular) ||
-            onlyDigits(cli.whatsapp) ||
-            onlyDigits(cli.telefone_primario) ||
-            onlyDigits(cli.fone) ||
-            "";
-          const cidadeId = cli.cidade ?? cli.id_cidade;
-          const city = cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "";
-          // Preserva a data + hora exatamente como registrada no IXC (data_agenda)
-          const raw = String(t.data_agenda ?? t.data_abertura ?? "").trim();
-          const scheduled_at = raw ? raw.replace(" ", "T") : "";
-          const periodo = periodoFromCode(t.melhor_horario_agenda);
-          const tecId = t.id_tecnico ?? t.id_funcionario;
-          return {
-            os_id: String(t.id),
-            client_id: String(t.id_cliente ?? ""),
-            client_name: cli.razao ?? cli.nome ?? cli.fantasia ?? "Cliente",
-            phone,
-            city,
-            scheduled_at,
-            periodo,
-            tecnico_name: tecId ? (tecnicoMap[String(tecId)] ?? null) : null,
-            tecnico_id: tecId ? String(tecId) : null,
-          };
-        }).filter((o) => o.os_id && o.client_id && o.scheduled_at);
+        const os = installs
+          .map((t: any) => {
+            const cli = clientMap[String(t.id_cliente)] ?? {};
+            const phone =
+              onlyDigits(cli.telefone_celular) ||
+              onlyDigits(cli.whatsapp) ||
+              onlyDigits(cli.telefone_primario) ||
+              onlyDigits(cli.fone) ||
+              "";
+            const cidadeId = cli.cidade ?? cli.id_cidade;
+            const city = cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "";
+
+            // Datas/horas reais do agendamento vindas do IXC
+            const dhInicio = String(t.data_hora_agendamento ?? "").trim();
+            const dhFim = String(t.data_hora_final_agendamento ?? "").trim();
+            const data = dhInicio.slice(0, 10);
+            const horaInicio = dhInicio.slice(11, 19);
+            const horaFim = dhFim.slice(11, 19) || null;
+            const scheduled_at = data
+              ? `${data}T${horaInicio || "00:00:00"}`
+              : "";
+            const periodo = periodoFromHorario(horaInicio);
+
+            const tecId = t.id_tecnico ?? t.id_funcionario;
+            return {
+              os_id: String(t.id),
+              client_id: String(t.id_cliente ?? ""),
+              client_name: cli.razao ?? cli.nome ?? cli.fantasia ?? "Cliente",
+              phone,
+              city,
+              scheduled_at,
+              periodo,
+              hora_inicio: horaInicio || null,
+              hora_fim: horaFim,
+              tecnico_name: tecId ? (tecnicoMap[String(tecId)] ?? null) : null,
+              tecnico_id: tecId ? String(tecId) : null,
+            };
+          })
+          .filter((o) => o.os_id && o.client_id && o.scheduled_at);
 
         await logCall(admin, "list_os_instalacao", true, {
           range: { dataInicio, dataFim },
