@@ -571,13 +571,32 @@ export function AdminChurnCampaign() {
       ["respondeu", "interesse", "em_negociacao", "recuperado"].includes(c.status_winback),
     ).length;
     const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
+    const recuperadosManual = campaigns.filter((c) => c.status_winback === "recuperado" && c.recuperado_origem === "manual").length;
+    const recuperadosIxc = campaigns.filter((c) => c.status_winback === "recuperado" && c.recuperado_origem === "ixc_verificado").length;
+    const recuperadosOutros = recuperados - recuperadosManual - recuperadosIxc;
     const naoAcionados = total - acionados;
     const precisaReacionar = campaigns.filter(isPrecisaReacionar).length;
     const analisados = baseItems.length || total;
     const taxaResposta = acionados > 0 ? Math.round((responderam / acionados) * 100) : 0;
     const taxaRecuperados = analisados > 0 ? Math.round((recuperados / analisados) * 100) : 0;
-    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar, analisados, taxaResposta, taxaRecuperados };
+    return { total, acionados, responderam, recuperados, recuperadosManual, recuperadosIxc, recuperadosOutros, naoAcionados, precisaReacionar, analisados, taxaResposta, taxaRecuperados };
   }, [campaigns, baseItems]);
+
+  const [verifyingIxc, setVerifyingIxc] = useState(false);
+  const verifyIxcRecovered = async () => {
+    setVerifyingIxc(true);
+    const { data, error } = await supabase.functions.invoke("winback-verify-recovered", { body: { limit: 500 } });
+    setVerifyingIxc(false);
+    if (error || !(data as any)?.ok) {
+      toast({ title: "Erro ao verificar IXC", description: error?.message || (data as any)?.error || "Tente novamente", variant: "destructive" });
+      return;
+    }
+    const recovered = (data as any).recovered ?? 0;
+    const checked = (data as any).checked ?? 0;
+    toast({ title: `Verificação IXC concluída`, description: `${checked} verificados · ${recovered} novos recuperados detectados` });
+    loadCampaigns();
+  };
+
 
   const readyForSales = useMemo(
     () => campaigns.filter((c) => c.status === "ready_for_sales"),
