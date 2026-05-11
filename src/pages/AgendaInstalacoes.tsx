@@ -53,7 +53,58 @@ export default function AgendaInstalacoes() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return data.filter(
+    const mocks: InstallationContact[] = [
+      {
+        id: "mock-1",
+        os_id: "DEMO-1",
+        client_id: "demo1",
+        client_name: "[DEMO] João da Silva",
+        phone: "5562999990001",
+        city: "Goiânia",
+        scheduled_at: new Date(Date.now() + 2 * 86400000).toISOString(),
+        tecnico_name: "Téc. Carlos",
+        tecnico_id: null,
+        status_contato: "boas_vindas_enviada" as any,
+        whatsapp_sent_at: null,
+        whatsapp_message: null,
+        confirmed_at: null,
+        reschedule_reason: null,
+      },
+      {
+        id: "mock-2",
+        os_id: "DEMO-2",
+        client_id: "demo2",
+        client_name: "[DEMO] Maria Oliveira",
+        phone: "5562999990002",
+        city: "Aparecida",
+        scheduled_at: new Date(Date.now() + 86400000).toISOString(),
+        tecnico_name: "Téc. Paulo",
+        tecnico_id: null,
+        status_contato: "confirmado" as any,
+        whatsapp_sent_at: null,
+        whatsapp_message: null,
+        confirmed_at: null,
+        reschedule_reason: null,
+      },
+      {
+        id: "mock-3",
+        os_id: "DEMO-3",
+        client_id: "demo3",
+        client_name: "[DEMO] Pedro Souza",
+        phone: "5562999990003",
+        city: "Senador Canedo",
+        scheduled_at: new Date().toISOString(),
+        tecnico_name: "Téc. Marcos",
+        tecnico_id: null,
+        status_contato: "tecnico_enviado" as any,
+        whatsapp_sent_at: null,
+        whatsapp_message: null,
+        confirmed_at: null,
+        reschedule_reason: null,
+      },
+    ];
+    const all = [...mocks, ...data];
+    return all.filter(
       (i) =>
         !q ||
         i.client_name.toLowerCase().includes(q) ||
@@ -208,13 +259,13 @@ export default function AgendaInstalacoes() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
-                      <th className="px-4 py-3 font-medium">Data / Período</th>
-                      <th className="px-4 py-3 font-medium">Cliente</th>
-                      <th className="px-4 py-3 font-medium">Telefone</th>
-                      <th className="px-4 py-3 font-medium">Cidade</th>
-                      <th className="px-4 py-3 font-medium">Técnico</th>
-                      <th className="px-4 py-3 font-medium min-w-[280px]">Status</th>
+                    <tr className="text-center text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
+                      <th className="px-4 py-3 font-medium text-center">Data / Período</th>
+                      <th className="px-4 py-3 font-medium text-center">Cliente</th>
+                      <th className="px-4 py-3 font-medium text-center">Telefone</th>
+                      <th className="px-4 py-3 font-medium text-center">Cidade</th>
+                      <th className="px-4 py-3 font-medium text-center">Técnico</th>
+                      <th className="px-4 py-3 font-medium min-w-[280px] text-center">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -236,8 +287,8 @@ export default function AgendaInstalacoes() {
                     )}
                     {!isLoading && filtered.map((i) => {
                       return (
-                        <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors">
-                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap">
+                        <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors text-center">
+                          <td className="px-4 py-3 text-slate-100 whitespace-nowrap text-center">
                             {(() => {
                               const s = i.scheduled_at;
                               const data = s && s.length >= 10
@@ -245,30 +296,30 @@ export default function AgendaInstalacoes() {
                                 : "";
                               const periodo = (i as any).periodo as string | null;
                               return (
-                                <div className="flex flex-col">
+                                <div className="flex flex-col items-center">
                                   <span>{data}</span>
                                   <span className="text-xs text-slate-400">{periodo || "A confirmar"}</span>
                                 </div>
                               );
                             })()}
                           </td>
-                          <td className="px-4 py-3 text-slate-100">
+                          <td className="px-4 py-3 text-slate-100 text-center">
                             <button
                               type="button"
                               onClick={() => {
                                 setDetailRow(i);
                                 setDetailOpen(true);
                               }}
-                              className="text-left hover:underline hover:text-k2-cyan transition-colors cursor-pointer"
+                              className="hover:underline hover:text-k2-cyan transition-colors cursor-pointer"
                             >
                               {i.client_name}
                             </button>
                           </td>
-                          <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{i.phone}</td>
-                          <td className="px-4 py-3 text-slate-300">{i.city ?? "—"}</td>
-                          <td className="px-4 py-3 text-slate-300">
+                          <td className="px-4 py-3 text-slate-300 whitespace-nowrap text-center">{i.phone}</td>
+                          <td className="px-4 py-3 text-slate-300 text-center">{i.city ?? "—"}</td>
+                          <td className="px-4 py-3 text-slate-300 text-center">
                             {i.tecnico_name ? (
-                              <span className="inline-flex items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1.5 justify-center">
                                 <UserCog className="h-3.5 w-3.5 text-slate-400" />
                                 {i.tecnico_name}
                               </span>
