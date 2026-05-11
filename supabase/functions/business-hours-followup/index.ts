@@ -34,6 +34,12 @@ function isBusinessHours(now = new Date()): boolean {
   return p.hour >= 9 && p.hour < 20;
 }
 
+function formatFirstName(name: string): string {
+  return name
+    .toLocaleLowerCase("pt-BR")
+    .replace(/(^|[\s'-])\p{L}/gu, (match) => match.toLocaleUpperCase("pt-BR"));
+}
+
 function buildResumeMessage(firstName: string | null): string {
   const greet = firstName ? `Oi ${firstName}` : "Oi";
   return (
@@ -44,13 +50,11 @@ function buildResumeMessage(firstName: string | null): string {
 }
 
 function buildCallbackMessage(firstName: string | null, reason: string | null): string {
-  const greet = firstName ? `Oi ${firstName}` : "Oi";
-  const ctx = reason && reason.trim().length > 0
-    ? ` Você tinha me dito que ia me passar uma resposta agora — combinamos isso na nossa última conversa.`
-    : ` Como combinamos, tô voltando aqui pra dar sequência na nossa conversa.`;
+  const nome = firstName ?? "Cliente";
   return (
-    `${greet}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n` +
-    `${ctx}\n\nE aí, conseguiu pensar? 🙌`
+    `Oi ${nome}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n` +
+    `Você tinha me dito que ia me passar uma resposta hoje — combinamos isso na nossa última conversa.\n\n` +
+    `E aí, conseguiu pensar? 🙌`
   );
 }
 
@@ -127,7 +131,7 @@ Deno.serve(async (req) => {
               fullName = lead?.name ?? null;
             }
           }
-          if (fullName) firstName = String(fullName).trim().split(/\s+/)[0];
+          if (fullName) firstName = formatFirstName(String(fullName).trim().split(/\s+/)[0]);
         } catch (_) { /* nome é opcional */ }
 
         const isCallback = (p as any).kind === "scheduled_callback";
@@ -137,15 +141,25 @@ Deno.serve(async (req) => {
         let msg: string;
         if (isCallback) {
           // Template homologado — funciona fora da janela de 24h
-          const nomeVar = firstName ?? "tudo bem";
+          const nomeVar = firstName ?? "Cliente";
           sent = await sendTemplate({
             creds: cloudCreds,
             phone: p.phone,
             templateName: CALLBACK_TEMPLATE,
             language: CALLBACK_TEMPLATE_LANG,
-            variables: [nomeVar],
+            namedVariables: { nome: nomeVar },
           });
-          msg = `Oi ${nomeVar}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n Você tinha me dito que ia me passar uma resposta hoje — combinamos isso na nossa última conversa.\n\nE aí, conseguiu pensar? 🙌`;
+          const templateVariableError = (sent.error ?? "").includes("#132000") &&
+            (sent.error ?? "").includes("expected number of params (0)");
+          if (!sent.ok && templateVariableError) {
+            sent = await sendTemplate({
+              creds: cloudCreds,
+              phone: p.phone,
+              templateName: CALLBACK_TEMPLATE,
+              language: CALLBACK_TEMPLATE_LANG,
+            });
+          }
+          msg = buildCallbackMessage(nomeVar, reason);
         } else {
           msg = buildResumeMessage(firstName);
           sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
@@ -164,6 +178,8 @@ Deno.serve(async (req) => {
             callback_reason: isCallback ? reason : null,
             cloud_ok: sent.ok,
             cloud_error: sent.error ?? null,
+            callback_template_variable_attempted: isCallback ? "nome" : null,
+            callback_template_sent_without_variables: isCallback && sent.ok ? true : null,
           },
         });
 
