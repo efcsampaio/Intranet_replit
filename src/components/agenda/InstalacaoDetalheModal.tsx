@@ -88,7 +88,7 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
         });
       }
 
-      items.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      items.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       if (!cancelled) {
         setLogs(items);
         setLoading(false);
