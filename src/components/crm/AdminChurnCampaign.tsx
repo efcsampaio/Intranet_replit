@@ -571,13 +571,32 @@ export function AdminChurnCampaign() {
       ["respondeu", "interesse", "em_negociacao", "recuperado"].includes(c.status_winback),
     ).length;
     const recuperados = campaigns.filter((c) => c.status_winback === "recuperado").length;
+    const recuperadosManual = campaigns.filter((c) => c.status_winback === "recuperado" && c.recuperado_origem === "manual").length;
+    const recuperadosIxc = campaigns.filter((c) => c.status_winback === "recuperado" && c.recuperado_origem === "ixc_verificado").length;
+    const recuperadosOutros = recuperados - recuperadosManual - recuperadosIxc;
     const naoAcionados = total - acionados;
     const precisaReacionar = campaigns.filter(isPrecisaReacionar).length;
     const analisados = baseItems.length || total;
     const taxaResposta = acionados > 0 ? Math.round((responderam / acionados) * 100) : 0;
     const taxaRecuperados = analisados > 0 ? Math.round((recuperados / analisados) * 100) : 0;
-    return { total, acionados, responderam, recuperados, naoAcionados, precisaReacionar, analisados, taxaResposta, taxaRecuperados };
+    return { total, acionados, responderam, recuperados, recuperadosManual, recuperadosIxc, recuperadosOutros, naoAcionados, precisaReacionar, analisados, taxaResposta, taxaRecuperados };
   }, [campaigns, baseItems]);
+
+  const [verifyingIxc, setVerifyingIxc] = useState(false);
+  const verifyIxcRecovered = async () => {
+    setVerifyingIxc(true);
+    const { data, error } = await supabase.functions.invoke("winback-verify-recovered", { body: { limit: 500 } });
+    setVerifyingIxc(false);
+    if (error || !(data as any)?.ok) {
+      toast({ title: "Erro ao verificar IXC", description: error?.message || (data as any)?.error || "Tente novamente", variant: "destructive" });
+      return;
+    }
+    const recovered = (data as any).recovered ?? 0;
+    const checked = (data as any).checked ?? 0;
+    toast({ title: `Verificação IXC concluída`, description: `${checked} verificados · ${recovered} novos recuperados detectados` });
+    loadCampaigns();
+  };
+
 
   const readyForSales = useMemo(
     () => campaigns.filter((c) => c.status === "ready_for_sales"),
@@ -653,7 +672,7 @@ export function AdminChurnCampaign() {
   return (
     <div className="space-y-6">
       {/* KPIs do funil de winback */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <KpiCard
           label="Cancelados analisados"
           value={stats.analisados}
@@ -698,6 +717,27 @@ export function AdminChurnCampaign() {
           delay={0.15}
           description="Ex-clientes que voltaram para a base"
         />
+        <div className="relative">
+          <KpiCard
+            label="Recuperados pela Elis"
+            value={stats.recuperadosManual + stats.recuperadosIxc}
+            icon={Trophy}
+            tone="success"
+            delay={0.2}
+            description={`${stats.recuperadosManual} manual · ${stats.recuperadosIxc} via IXC`}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="absolute bottom-2 right-2 h-7 px-2 text-[10px] gap-1 text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10"
+            onClick={verifyIxcRecovered}
+            disabled={verifyingIxc}
+            title="Verifica na base do IXC se ex-clientes em campanha já voltaram a ter contrato ativo"
+          >
+            {verifyingIxc ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+            Verificar IXC
+          </Button>
+        </div>
       </div>
 
       {/* Prontos para o comercial */}
