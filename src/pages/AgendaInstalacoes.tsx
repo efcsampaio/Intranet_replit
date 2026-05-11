@@ -1,16 +1,11 @@
 import { useMemo, useState } from "react";
-import ConversaModal from "@/components/agenda/ConversaModal";
 import {
   CalendarRange,
   CheckCircle2,
   AlertCircle,
   Search,
-  MessageCircle,
-  Send,
-  Clock,
   UserCog,
   RefreshCw,
-  Truck,
   Loader2,
 } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -22,7 +17,9 @@ import {
   sectionTitleClass,
   filterInputClass,
 } from "@/lib/theme";
-import { useAgendaInstalacoes, type ConfirmStatus } from "@/hooks/useAgendaInstalacoes";
+import { useAgendaInstalacoes, type InstallationContact } from "@/hooks/useAgendaInstalacoes";
+import { ProgressBar, type Step } from "@/components/ProgressBar";
+import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 
 const PRESETS = [
   { id: "1", label: "Hoje", days: 1 },
@@ -31,35 +28,56 @@ const PRESETS = [
   { id: "30", label: "30 dias", days: 30 },
 ];
 
-const STATUS_BADGE: Record<ConfirmStatus, { label: string; cls: string }> = {
-  nao_contatado: { label: "Não contatado", cls: "bg-slate-500/15 text-slate-300 border-slate-400/20" },
-  aguardando: { label: "Aguardando resposta", cls: "bg-k2-orange/15 text-k2-orange border-k2-orange/30" },
-  confirmado: { label: "Confirmado", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30" },
-  reagendar: { label: "Reagendar", cls: "bg-rose-500/15 text-rose-300 border-rose-400/30" },
-};
+function buildSteps(row: InstallationContact): Step[] {
+  const scheduledDate = row.scheduled_at?.slice(0, 10) ?? "";
+  const today = new Date().toISOString().slice(0, 10);
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const isShortFlow = scheduledDate === today || scheduledDate === tomorrow;
+  const sc = (row.status_contato ?? "") as string;
 
-function formatDateTime(iso: string) {
-  const d = new Date(iso);
-  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
+  if (isShortFlow) {
+    return [
+      {
+        label: "Boas-vindas",
+        status:
+          sc === "confirmado" ? "done" : sc === "enviado" ? "active" : "pending",
+      },
+      {
+        label: "Técnico a caminho",
+        status:
+          sc === "ciente" ? "done" : sc === "tecnico_enviado" ? "active" : "pending",
+      },
+    ];
+  }
 
-function waLink(phone: string) {
-  const digits = (phone ?? "").replace(/\D+/g, "");
-  const withCountry = digits.startsWith("55") ? digits : "55" + digits;
-  return `https://wa.me/${withCountry}`;
+  return [
+    {
+      label: "Pré-confirmação",
+      status:
+        sc === "pre_confirmado" ? "done" : sc === "pre_enviado" ? "active" : "pending",
+    },
+    {
+      label: "Confirmação",
+      status:
+        sc === "confirmado" ? "done" : sc === "enviado" ? "active" : "pending",
+    },
+    {
+      label: "Técnico a caminho",
+      status:
+        sc === "ciente" ? "done" : sc === "tecnico_enviado" ? "active" : "pending",
+    },
+  ];
 }
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [preset, setPreset] = useState("7");
   const [search, setSearch] = useState("");
-  const [convOpen, setConvOpen] = useState(false);
-  const [convPhone, setConvPhone] = useState<string | null>(null);
-  const [convName, setConvName] = useState<string | undefined>(undefined);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailRow, setDetailRow] = useState<InstallationContact | null>(null);
 
   const days = PRESETS.find((p) => p.id === preset)?.days ?? 7;
-  const { data, isLoading, syncFromIxc, sendNotification, updateStatus, isSending } =
-    useAgendaInstalacoes(days);
+  const { data, isLoading, syncFromIxc, isSending } = useAgendaInstalacoes(days);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -224,15 +242,14 @@ export default function AgendaInstalacoes() {
                       <th className="px-4 py-3 font-medium">Telefone</th>
                       <th className="px-4 py-3 font-medium">Cidade</th>
                       <th className="px-4 py-3 font-medium">Técnico</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3 font-medium text-right">Ações</th>
+                      <th className="px-4 py-3 font-medium min-w-[280px]">Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {isLoading && (
                       Array.from({ length: 4 }).map((_, idx) => (
                         <tr key={idx} className="border-b border-white/5 last:border-b-0">
-                          <td colSpan={7} className="px-4 py-3">
+                          <td colSpan={6} className="px-4 py-3">
                             <div className="skeleton-shimmer h-6 w-full rounded-md" />
                           </td>
                         </tr>
@@ -240,13 +257,12 @@ export default function AgendaInstalacoes() {
                     )}
                     {!isLoading && filtered.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-10 text-center text-slate-500 text-sm">
+                        <td colSpan={6} className="px-4 py-10 text-center text-slate-500 text-sm">
                           Nenhuma instalação encontrada. Clique em "Sincronizar IXC" para buscar a agenda.
                         </td>
                       </tr>
                     )}
                     {!isLoading && filtered.map((i) => {
-                      const badge = STATUS_BADGE[i.status_contato];
                       return (
                         <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors">
                           <td className="px-4 py-3 text-slate-100 whitespace-nowrap">
@@ -264,7 +280,18 @@ export default function AgendaInstalacoes() {
                               );
                             })()}
                           </td>
-                          <td className="px-4 py-3 text-slate-100">{i.client_name}</td>
+                          <td className="px-4 py-3 text-slate-100">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDetailRow(i);
+                                setDetailOpen(true);
+                              }}
+                              className="text-left hover:underline hover:text-k2-cyan transition-colors cursor-pointer"
+                            >
+                              {i.client_name}
+                            </button>
+                          </td>
                           <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{i.phone}</td>
                           <td className="px-4 py-3 text-slate-300">{i.city ?? "—"}</td>
                           <td className="px-4 py-3 text-slate-300">
@@ -277,50 +304,8 @@ export default function AgendaInstalacoes() {
                               <span className="text-slate-500 italic text-xs">não associado</span>
                             )}
                           </td>
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium ${badge.cls}`}>
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConvPhone(i.phone);
-                                  setConvName(i.client_name);
-                                  setConvOpen(true);
-                                }}
-                                title="Ver conversa"
-                                className="p-1.5 rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                title="Disparar lembrete (24h)"
-                                disabled={isSending}
-                                onClick={() => sendNotification(i.id, "confirmacao_24h")}
-                                className="p-1.5 rounded-md border border-k2-cyan/30 bg-k2-cyan/10 text-k2-cyan hover:bg-k2-cyan/20 transition-colors disabled:opacity-50"
-                              >
-                                {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                              </button>
-                              <button
-                                title="Técnico a caminho"
-                                disabled={isSending}
-                                onClick={() => sendNotification(i.id, "tecnico_a_caminho")}
-                                className="p-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-colors disabled:opacity-50"
-                              >
-                                {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
-                              </button>
-                              <button
-                                title="Marcar como reagendar"
-                                disabled={isSending}
-                                onClick={() => updateStatus(i.id, "reagendar")}
-                                className="p-1.5 rounded-md border border-k2-orange/30 bg-k2-orange/10 text-k2-orange hover:bg-k2-orange/20 transition-colors disabled:opacity-50"
-                              >
-                                {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Clock className="h-3.5 w-3.5" />}
-                              </button>
-                            </div>
+                          <td className="px-4 py-3 min-w-[280px]">
+                            <ProgressBar steps={buildSteps(i)} />
                           </td>
                         </tr>
                       );
@@ -332,11 +317,11 @@ export default function AgendaInstalacoes() {
           </div>
         </div>
       </main>
-      <ConversaModal
-        open={convOpen}
-        onOpenChange={setConvOpen}
-        phone={convPhone}
-        clientName={convName}
+
+      <InstalacaoDetalheModal
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        row={detailRow}
       />
     </div>
   );
