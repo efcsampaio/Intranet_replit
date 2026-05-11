@@ -142,9 +142,9 @@ Deno.serve(async (req) => {
             phone: p.phone,
             templateName: CALLBACK_TEMPLATE,
             language: CALLBACK_TEMPLATE_LANG,
-            variables: [firstName ?? "tudo bem"],
+            variables: [],
           });
-          msg = `[template:${CALLBACK_TEMPLATE}] ${firstName ?? ""}`.trim();
+          msg = `[template:${CALLBACK_TEMPLATE}]`;
         } else {
           msg = buildResumeMessage(firstName);
           sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
