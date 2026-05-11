@@ -259,13 +259,13 @@ export default function AgendaInstalacoes() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
-                      <th className="px-4 py-3 font-medium">Data / Período</th>
-                      <th className="px-4 py-3 font-medium">Cliente</th>
-                      <th className="px-4 py-3 font-medium">Telefone</th>
-                      <th className="px-4 py-3 font-medium">Cidade</th>
-                      <th className="px-4 py-3 font-medium">Técnico</th>
-                      <th className="px-4 py-3 font-medium min-w-[280px]">Status</th>
+                    <tr className="text-center text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
+                      <th className="px-4 py-3 font-medium text-center">Data / Período</th>
+                      <th className="px-4 py-3 font-medium text-center">Cliente</th>
+                      <th className="px-4 py-3 font-medium text-center">Telefone</th>
+                      <th className="px-4 py-3 font-medium text-center">Cidade</th>
+                      <th className="px-4 py-3 font-medium text-center">Técnico</th>
+                      <th className="px-4 py-3 font-medium min-w-[280px] text-center">Status</th>
                     </tr>
                   </thead>
                   <tbody>
