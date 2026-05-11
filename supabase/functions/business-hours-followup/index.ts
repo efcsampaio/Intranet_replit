@@ -3,7 +3,10 @@
 // envia uma mensagem de retomada personalizada direto pelo WhatsApp Cloud
 // (sem acionar o LLM, evitando respostas tipo "não consegui gerar uma resposta").
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { getCloudCredentials, sendText, sendTemplate } from "../_shared/whatsapp-cloud.ts";
+
+const CALLBACK_TEMPLATE = "callback_elis";
+const CALLBACK_TEMPLATE_LANG = "pt_BR";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -129,10 +132,23 @@ Deno.serve(async (req) => {
 
         const isCallback = (p as any).kind === "scheduled_callback";
         const reason = (p as any).metadata?.reason ?? null;
-        const msg = isCallback
-          ? buildCallbackMessage(firstName, reason)
-          : buildResumeMessage(firstName);
-        const sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
+
+        let sent;
+        let msg: string;
+        if (isCallback) {
+          // Template homologado — funciona fora da janela de 24h
+          sent = await sendTemplate({
+            creds: cloudCreds,
+            phone: p.phone,
+            templateName: CALLBACK_TEMPLATE,
+            language: CALLBACK_TEMPLATE_LANG,
+            variables: [firstName ?? "tudo bem"],
+          });
+          msg = `[template:${CALLBACK_TEMPLATE}] ${firstName ?? ""}`.trim();
+        } else {
+          msg = buildResumeMessage(firstName);
+          sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
+        }
 
         await admin.from("whatsapp_messages").insert({
           conversation_id: p.conversation_id,
@@ -143,6 +159,8 @@ Deno.serve(async (req) => {
           metadata: {
             business_hours_resume: !isCallback,
             scheduled_callback: isCallback,
+            callback_template: isCallback ? CALLBACK_TEMPLATE : null,
+            callback_reason: isCallback ? reason : null,
             cloud_ok: sent.ok,
             cloud_error: sent.error ?? null,
           },
