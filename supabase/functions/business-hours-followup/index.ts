@@ -3,7 +3,10 @@
 // envia uma mensagem de retomada personalizada direto pelo WhatsApp Cloud
 // (sem acionar o LLM, evitando respostas tipo "não consegui gerar uma resposta").
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { getCloudCredentials, sendText, sendTemplate } from "../_shared/whatsapp-cloud.ts";
+
+const CALLBACK_TEMPLATE = "callback_elis";
+const CALLBACK_TEMPLATE_LANG = "pt_BR";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
