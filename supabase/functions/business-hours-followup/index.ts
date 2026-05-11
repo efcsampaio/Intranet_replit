@@ -34,6 +34,12 @@ function isBusinessHours(now = new Date()): boolean {
   return p.hour >= 9 && p.hour < 20;
 }
 
+function formatFirstName(name: string): string {
+  return name
+    .toLocaleLowerCase("pt-BR")
+    .replace(/(^|[\s'-])\p{L}/gu, (match) => match.toLocaleUpperCase("pt-BR"));
+}
+
 function buildResumeMessage(firstName: string | null): string {
   const greet = firstName ? `Oi ${firstName}` : "Oi";
   return (
@@ -125,7 +131,7 @@ Deno.serve(async (req) => {
               fullName = lead?.name ?? null;
             }
           }
-          if (fullName) firstName = String(fullName).trim().split(/\s+/)[0];
+          if (fullName) firstName = formatFirstName(String(fullName).trim().split(/\s+/)[0]);
         } catch (_) { /* nome é opcional */ }
 
         const isCallback = (p as any).kind === "scheduled_callback";
