@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
 
     const { data: pending, error } = await admin
       .from("whatsapp_pending_followups")
-      .select("id, conversation_id, phone")
+      .select("id, conversation_id, phone, kind, metadata")
       .eq("status", "pending")
       .lte("scheduled_for", new Date().toISOString())
       .order("scheduled_for", { ascending: true })
@@ -101,13 +101,14 @@ Deno.serve(async (req) => {
 
         // Busca primeiro nome (churn_campaigns ou leads via conversation)
         let firstName: string | null = null;
+        let fullName: string | null = null;
         try {
           const { data: churn } = await admin
             .from("churn_campaigns")
             .select("client_name")
             .eq("conversation_id", p.conversation_id)
             .maybeSingle();
-          let fullName: string | null = churn?.client_name ?? null;
+          fullName = churn?.client_name ?? null;
           if (!fullName) {
             const { data: conv } = await admin
               .from("whatsapp_conversations")
@@ -126,7 +127,11 @@ Deno.serve(async (req) => {
           if (fullName) firstName = String(fullName).trim().split(/\s+/)[0];
         } catch (_) { /* nome é opcional */ }
 
-        const msg = buildResumeMessage(firstName);
+        const isCallback = (p as any).kind === "scheduled_callback";
+        const reason = (p as any).metadata?.reason ?? null;
+        const msg = isCallback
+          ? buildCallbackMessage(firstName, reason)
+          : buildResumeMessage(firstName);
         const sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
 
         await admin.from("whatsapp_messages").insert({
@@ -135,8 +140,40 @@ Deno.serve(async (req) => {
           content: msg,
           wa_message_id: sent.messageId ?? null,
           status: sent.ok ? "sent" : "failed",
-          metadata: { business_hours_resume: true, cloud_ok: sent.ok, cloud_error: sent.error ?? null },
+          metadata: {
+            business_hours_resume: !isCallback,
+            scheduled_callback: isCallback,
+            cloud_ok: sent.ok,
+            cloud_error: sent.error ?? null,
+          },
         });
+
+        // Notifica master quando for callback agendado
+        if (isCallback && sent.ok) {
+          try {
+            const masterMsg =
+              `⏰ *Elis · Retorno agendado*\n` +
+              `👤 ${fullName ?? firstName ?? "Cliente"} (${p.phone})\n\n` +
+              `Mensagem disparada conforme combinado` +
+              (reason ? `:\n_"${String(reason).slice(0, 200)}"_` : ".");
+            await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notify-master`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+              },
+              body: JSON.stringify({
+                kind: "client_response",
+                message: masterMsg,
+                conversation_id: p.conversation_id,
+                phone: p.phone,
+                client_name: fullName ?? firstName ?? "Cliente",
+              }),
+            }).catch((e) => console.warn("notify-master failed:", e));
+          } catch (e) {
+            console.warn("[notify-master callback] error:", e);
+          }
+        }
 
         if (sent.ok) {
           await admin
