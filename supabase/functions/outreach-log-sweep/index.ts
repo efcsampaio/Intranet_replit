@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
     const newest = latestUserAt.get(id);
     if (!newest) return false; // sem msg do cliente, nada novo
     return new Date(newest).getTime() > new Date(seen).getTime();
-  });
+  }).slice(0, 25);
 
   let processed = 0;
   let failed = 0;
@@ -89,8 +89,7 @@ Deno.serve(async (req) => {
       console.warn("dispatch failed for", conversation_id, e);
       failed++;
     }
-    // pequeno delay pra não estourar rate-limit do gateway
-    await new Promise((res) => setTimeout(res, 500));
+    await new Promise((res) => setTimeout(res, 250));
   }
 
   return new Response(JSON.stringify({ ok: true, candidates: todo.length, processed, failed }), {
