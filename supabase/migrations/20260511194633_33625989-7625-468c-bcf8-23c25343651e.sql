@@ -1,0 +1,1 @@
+UPDATE public.churn_campaigns SET scheduled_send_at = now(), status = 'scheduled' WHERE campaign_label = 'Março-25' AND sent_at IS NULL;
