@@ -18,7 +18,7 @@ import {
   filterInputClass,
 } from "@/lib/theme";
 import { useAgendaInstalacoes, type InstallationContact } from "@/hooks/useAgendaInstalacoes";
-import { ProgressBar, type Step } from "@/components/ProgressBar";
+import { ProgressCircleBar, type StageKey } from "@/components/ProgressCircleBar";
 import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 
 const PRESETS = [
@@ -28,45 +28,17 @@ const PRESETS = [
   { id: "30", label: "30 dias", days: 30 },
 ];
 
-function buildSteps(row: InstallationContact): Step[] {
-  const scheduledDate = row.scheduled_at?.slice(0, 10) ?? "";
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  const isShortFlow = scheduledDate === today || scheduledDate === tomorrow;
+function mapStatusToStage(row: InstallationContact): StageKey {
   const sc = (row.status_contato ?? "") as string;
 
-  if (isShortFlow) {
-    return [
-      {
-        label: "Boas-vindas",
-        status:
-          sc === "confirmado" ? "done" : sc === "enviado" ? "active" : "pending",
-      },
-      {
-        label: "Técnico a caminho",
-        status:
-          sc === "ciente" ? "done" : sc === "tecnico_enviado" ? "active" : "pending",
-      },
-    ];
-  }
-
-  return [
-    {
-      label: "Pré-confirmação",
-      status:
-        sc === "pre_confirmado" ? "done" : sc === "pre_enviado" ? "active" : "pending",
-    },
-    {
-      label: "Confirmação",
-      status:
-        sc === "confirmado" ? "done" : sc === "enviado" ? "active" : "pending",
-    },
-    {
-      label: "Técnico a caminho",
-      status:
-        sc === "ciente" ? "done" : sc === "tecnico_enviado" ? "active" : "pending",
-    },
-  ];
+  if (sc === "finalizada" || sc === "concluida") return "finished";
+  if (sc === "tecnico_ciente" || sc === "ciente") return "tech_ack";
+  if (sc === "tecnico_enviado") return "tech_sent";
+  if (sc === "confirmado") return "confirmation_confirmed";
+  if (sc === "confirmacao_enviada" || sc === "enviado") return "confirmation_sent";
+  if (sc === "boas_vindas_confirmada" || sc === "pre_confirmado") return "welcome_confirmed";
+  if (sc === "boas_vindas_enviada" || sc === "pre_enviado") return "welcome_sent";
+  return "none";
 }
 
 export default function AgendaInstalacoes() {
@@ -305,7 +277,7 @@ export default function AgendaInstalacoes() {
                             )}
                           </td>
                           <td className="px-4 py-3 min-w-[280px]">
-                            <ProgressBar steps={buildSteps(i)} />
+                            <ProgressCircleBar currentStage={mapStatusToStage(i)} />
                           </td>
                         </tr>
                       );
