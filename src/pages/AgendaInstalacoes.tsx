@@ -59,7 +59,7 @@ export default function AgendaInstalacoes() {
         os_id: "DEMO-1",
         client_id: "demo1",
         client_name: "[DEMO] João da Silva",
-        phone: "5562999990001",
+        phone: "5511981969605",
         city: "Goiânia",
         scheduled_at: new Date(Date.now() + 2 * 86400000).toISOString(),
         tecnico_name: "Téc. Carlos",
