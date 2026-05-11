@@ -1,0 +1,1 @@
+ALTER TABLE public.whatsapp_pending_followups ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'out_of_hours', ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb; CREATE INDEX IF NOT EXISTS idx_pending_followups_status_scheduled ON public.whatsapp_pending_followups(status, scheduled_for);
