@@ -8,7 +8,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const IXC_BASE = "https://ixc.k2telecom.net.br/webservice/v1";
+const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 const CONCURRENCY = 4;
 
 async function ixcRequest(token: string, endpoint: string, payload: Record<string, unknown>) {
