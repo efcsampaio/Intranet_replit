@@ -149,6 +149,16 @@ Deno.serve(async (req) => {
             language: CALLBACK_TEMPLATE_LANG,
             namedVariables: { nome: nomeVar },
           });
+          const templateVariableError = (sent.error ?? "").includes("#132000") &&
+            (sent.error ?? "").includes("expected number of params (0)");
+          if (!sent.ok && templateVariableError) {
+            sent = await sendTemplate({
+              creds: cloudCreds,
+              phone: p.phone,
+              templateName: CALLBACK_TEMPLATE,
+              language: CALLBACK_TEMPLATE_LANG,
+            });
+          }
           msg = buildCallbackMessage(nomeVar, reason);
         } else {
           msg = buildResumeMessage(firstName);
@@ -168,6 +178,8 @@ Deno.serve(async (req) => {
             callback_reason: isCallback ? reason : null,
             cloud_ok: sent.ok,
             cloud_error: sent.error ?? null,
+            callback_template_variable_attempted: isCallback ? "nome" : null,
+            callback_template_sent_without_variables: isCallback && sent.ok ? true : null,
           },
         });
 
