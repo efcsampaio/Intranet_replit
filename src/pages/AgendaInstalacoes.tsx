@@ -277,7 +277,7 @@ export default function AgendaInstalacoes() {
                             )}
                           </td>
                           <td className="px-4 py-3 min-w-[280px]">
-                            <ProgressBar steps={buildSteps(i)} />
+                            <ProgressCircleBar currentStage={mapStatusToStage(i)} />
                           </td>
                         </tr>
                       );
