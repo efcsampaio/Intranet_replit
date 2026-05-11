@@ -40,6 +40,18 @@ function buildResumeMessage(firstName: string | null): string {
   );
 }
 
+function buildCallbackMessage(firstName: string | null, reason: string | null): string {
+  const greet = firstName ? `Oi ${firstName}` : "Oi";
+  const ctx = reason && reason.trim().length > 0
+    ? ` Você tinha me dito que ia me passar uma resposta agora — combinamos isso na nossa última conversa.`
+    : ` Como combinamos, tô voltando aqui pra dar sequência na nossa conversa.`;
+  return (
+    `${greet}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n` +
+    `${ctx}\n\nE aí, conseguiu pensar? 🙌`
+  );
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
