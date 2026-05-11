@@ -13,11 +13,13 @@ const WHATSAPP_PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")!;
 
 type Tipo = "confirmacao_24h" | "tecnico_associado" | "tecnico_a_caminho";
 
-function firstName(full: string | null | undefined): string {
-  if (!full) return "cliente";
-  const part = full.trim().split(/\s+/)[0];
-  return part || "cliente";
-}
+const TEMPLATE_LANGUAGE = "pt_BR";
+
+const TEMPLATE_BY_TIPO: Record<Tipo, string> = {
+  confirmacao_24h: "k2_cecilia_confirmacao_direta",
+  tecnico_associado: "k2_cecilia_pre_confirmacao",
+  tecnico_a_caminho: "k2_cecilia_tecnico_a_caminho",
+};
 
 function withCountry(phone: string): string {
   const digits = (phone ?? "").replace(/\D+/g, "");
@@ -26,23 +28,9 @@ function withCountry(phone: string): string {
   return "55" + digits;
 }
 
-function buildMessage(
-  tipo: Tipo,
-  name: string,
-  tecnico?: string | null,
-  periodo?: string | null,
-): string {
-  const n = firstName(name);
-  const t = tecnico?.trim() || "nosso técnico";
-  const p = (periodo && periodo.trim()) || "A confirmar";
-  switch (tipo) {
-    case "confirmacao_24h":
-      return `Olá ${n}! 😊 Aqui é a K2 Network.\nSua instalação está agendada para amanhã no período da ${p}.\nPosso confirmar sua presença?`;
-    case "tecnico_associado":
-      return `Olá ${n}! O técnico responsável pela sua instalação será ${t} (período da ${p}). Assim que ele estiver a caminho, entraremos em contato. Qualquer dúvida, é só chamar!`;
-    case "tecnico_a_caminho":
-      return `Olá ${n}! ${t} está a caminho para realizar sua instalação. Em breve chegará até você! 🚀`;
-  }
+function formatData(s: string): string {
+  if (!s || s.length < 10) return "em breve";
+  return s.slice(0, 10).split("-").reverse().join("/");
 }
 
 Deno.serve(async (req) => {
@@ -85,9 +73,12 @@ Deno.serve(async (req) => {
       );
     }
 
-    const message = buildMessage(tipo, row.client_name, row.tecnico_name, (row as any).periodo);
-    const to = withCountry(row.phone);
+    const nome = row.client_name ?? "cliente";
+    const data = formatData(row.scheduled_at);
+    const periodo = (row as any).periodo ?? "A confirmar";
+    const tecnico = row.tecnico_name ?? "nosso técnico";
 
+    const to = withCountry(row.phone);
     if (!to) {
       return new Response(
         JSON.stringify({ ok: false, error: "telefone inválido" }),
@@ -95,7 +86,40 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Envio Meta Cloud API
+    const templateName = TEMPLATE_BY_TIPO[tipo];
+    let parameters: Array<{ type: "text"; text: string }>;
+
+    if (tipo === "tecnico_a_caminho") {
+      parameters = [
+        { type: "text", text: nome },
+        { type: "text", text: tecnico },
+        { type: "text", text: periodo },
+      ];
+    } else {
+      // confirmacao_24h e tecnico_associado
+      parameters = [
+        { type: "text", text: nome },
+        { type: "text", text: data },
+        { type: "text", text: periodo },
+      ];
+    }
+
+    const payload = {
+      messaging_product: "whatsapp",
+      to,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: TEMPLATE_LANGUAGE },
+        components: [
+          {
+            type: "body",
+            parameters,
+          },
+        ],
+      },
+    };
+
     const waRes = await fetch(
       `https://graph.facebook.com/v21.0/${WHATSAPP_PHONE_NUMBER_ID}/messages`,
       {
@@ -104,12 +128,7 @@ Deno.serve(async (req) => {
           Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to,
-          type: "text",
-          text: { body: message },
-        }),
+        body: JSON.stringify(payload),
       },
     );
 
@@ -122,10 +141,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Atualizar status
+    const messageSummary = `[template:${templateName}] ${parameters.map((p) => p.text).join(" | ")}`;
+
     const update: Record<string, unknown> = {
       whatsapp_sent_at: new Date().toISOString(),
-      whatsapp_message: message,
+      whatsapp_message: messageSummary,
     };
     if (tipo === "confirmacao_24h") {
       update.status_contato = "aguardando";
@@ -137,13 +157,13 @@ Deno.serve(async (req) => {
       .eq("id", installation_id);
 
     return new Response(
-      JSON.stringify({ ok: true, message_sent: message }),
+      JSON.stringify({ ok: true, template: templateName, parameters }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
     console.error("agenda-instalacoes-notify error:", e);
     return new Response(
-      JSON.stringify({ ok: false, error: String(e?.message ?? e) }),
+      JSON.stringify({ ok: false, error: String((e as any)?.message ?? e) }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
