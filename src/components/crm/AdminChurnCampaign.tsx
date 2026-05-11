@@ -672,7 +672,7 @@ export function AdminChurnCampaign() {
   return (
     <div className="space-y-6">
       {/* KPIs do funil de winback */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <KpiCard
           label="Cancelados analisados"
           value={stats.analisados}
@@ -717,6 +717,27 @@ export function AdminChurnCampaign() {
           delay={0.15}
           description="Ex-clientes que voltaram para a base"
         />
+        <div className="relative">
+          <KpiCard
+            label="Recuperados pela Elis"
+            value={stats.recuperadosManual + stats.recuperadosIxc}
+            icon={Trophy}
+            tone="success"
+            delay={0.2}
+            description={`${stats.recuperadosManual} manual · ${stats.recuperadosIxc} via IXC`}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="absolute bottom-2 right-2 h-7 px-2 text-[10px] gap-1 text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10"
+            onClick={verifyIxcRecovered}
+            disabled={verifyingIxc}
+            title="Verifica na base do IXC se ex-clientes em campanha já voltaram a ter contrato ativo"
+          >
+            {verifyingIxc ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+            Verificar IXC
+          </Button>
+        </div>
       </div>
 
       {/* Prontos para o comercial */}
