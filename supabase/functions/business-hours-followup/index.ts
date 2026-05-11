@@ -137,14 +137,15 @@ Deno.serve(async (req) => {
         let msg: string;
         if (isCallback) {
           // Template homologado — funciona fora da janela de 24h
+          const nomeVar = firstName ?? "tudo bem";
           sent = await sendTemplate({
             creds: cloudCreds,
             phone: p.phone,
             templateName: CALLBACK_TEMPLATE,
             language: CALLBACK_TEMPLATE_LANG,
-            variables: [],
+            variables: [nomeVar],
           });
-          msg = `[template:${CALLBACK_TEMPLATE}]`;
+          msg = `Oi ${nomeVar}, tudo bem? 😊 Aqui é a Elis, da K2 Network.\n\n Você tinha me dito que ia me passar uma resposta hoje — combinamos isso na nossa última conversa.\n\nE aí, conseguiu pensar? 🙌`;
         } else {
           msg = buildResumeMessage(firstName);
           sent = await sendText({ creds: cloudCreds, phone: p.phone, text: msg });
