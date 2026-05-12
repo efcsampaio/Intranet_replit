@@ -163,7 +163,7 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
         patch.scheduled_at = novo.toISOString();
       }
 
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from("installation_contacts")
         .update(patch)
         .eq("id", row.id);
