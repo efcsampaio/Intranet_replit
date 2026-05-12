@@ -71,35 +71,50 @@ Deno.serve(async (req) => {
       console.error("[auto-dispatch] sync falhou:", e);
     }
 
-    // 2) Determina dia-alvo. Default = amanhã (rotina diária).
-    //    Pode receber override: { target: "today" } ou { target_date: "YYYY-MM-DD" }.
+    // 2) Determina dia-alvo e modo.
+    //    mode "reforco" → today, status=aguardando, ainda sem reforço enviado
+    //    default → tomorrow, status=nao_contatado, sem nada enviado
+    const mode: string = bodyIn?.mode ?? "default";
+    const isReforco = mode === "reforco";
     const dayBR: string =
       bodyIn?.target_date ??
-      (bodyIn?.target === "today" ? todayBR() : tomorrowBR());
-    // Janela em UTC: dia BRT 00:00 -> 23:59:59 == UTC 03:00 do dayBR -> 02:59:59 do dia seguinte
+      (isReforco || bodyIn?.target === "today" ? todayBR() : tomorrowBR());
     const startUtc = `${dayBR}T03:00:00.000Z`;
     const endDate = new Date(`${dayBR}T03:00:00.000Z`);
     endDate.setUTCDate(endDate.getUTCDate() + 1);
     const endUtc = endDate.toISOString();
 
-    const { data: rows, error } = await admin
+    let query = admin
       .from("installation_contacts")
-      .select("id, client_name, phone, whatsapp_sent_at, status_contato, scheduled_at")
+      .select("id, client_name, phone, whatsapp_sent_at, whatsapp_message, status_contato, scheduled_at")
       .gte("scheduled_at", startUtc)
-      .lt("scheduled_at", endUtc)
-      .is("whatsapp_sent_at", null)
-      .eq("status_contato", "nao_contatado");
+      .lt("scheduled_at", endUtc);
 
+    if (isReforco) {
+      // Cliente já recebeu o template direto e não respondeu (status segue "aguardando")
+      query = query.eq("status_contato", "aguardando").not("whatsapp_sent_at", "is", null);
+    } else {
+      query = query.is("whatsapp_sent_at", null).eq("status_contato", "nao_contatado");
+    }
+
+    const { data: rows, error } = await query;
     if (error) throw error;
 
-    const pending = rows ?? [];
+    // No reforço, evita reenviar para quem já recebeu o template de reforço
+    const pending = (rows ?? []).filter((r: any) => {
+      if (!isReforco) return true;
+      const msg = String(r.whatsapp_message ?? "");
+      return !msg.includes("Desculpe a insistência");
+    });
     console.log(
-      `[auto-dispatch] ${pending.length} pendente(s) para ${dayBR} (BRT)`,
+      `[auto-dispatch] mode=${mode} ${pending.length} pendente(s) para ${dayBR} (BRT)`,
     );
 
     let sent = 0;
     let failed = 0;
     const failures: Array<{ id: string; error: string }> = [];
+
+    const tipoEnvio = isReforco ? "confirmacao_reforco" : "confirmacao_24h";
 
     for (const r of pending) {
       try {
@@ -113,7 +128,7 @@ Deno.serve(async (req) => {
             },
             body: JSON.stringify({
               installation_id: r.id,
-              tipo: "confirmacao_24h",
+              tipo: tipoEnvio,
             }),
           },
         );
@@ -135,6 +150,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         ok: true,
+        mode,
         started_at: startedAt,
         target_date_brt: dayBR,
         candidates: pending.length,

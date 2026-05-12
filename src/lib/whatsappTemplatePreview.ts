@@ -8,6 +8,11 @@ const TEMPLATE_RENDERERS: Record<string, (vars: string[]) => string> = {
     `Sua instalação está agendada para *${data ?? "em breve"}* no período da *${periodo ?? "A confirmar"}*.\n\n` +
     `Você confirma a instalação nesse horário? Responda com *SIM* para confirmar ou *REAGENDAR* se precisar de outra data.`,
 
+  k2_cecilia_confirmacao_reforco: ([nome, data, periodo]) =>
+    `Olá, ${nome ?? "cliente"}! Aqui é a Cecília da K2 Network 💙\n\n` +
+    `Desculpe a insistência! Ainda não recebemos sua confirmação para a instalação de *${data ?? "em breve"}* no período da *${periodo ?? "A confirmar"}*.\n\n` +
+    `É muito importante confirmarmos para que nosso técnico se prepare corretamente. Responda com *SIM* para confirmar ou *REAGENDAR* se precisar de outra data.`,
+
   k2_cecilia_pre_confirmacao: ([nome, data, periodo]) =>
     `Olá, ${nome ?? "cliente"}! Aqui é a Cecília da K2 Network 💙\n\n` +
     `Já separamos um técnico para a sua instalação no dia *${data ?? "em breve"}*, período da *${periodo ?? "A confirmar"}*.\n\n` +
