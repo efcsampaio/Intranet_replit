@@ -940,6 +940,7 @@ export type Database = {
           kind: string
           label: string
           last_seen_at: string
+          sort_order: number
         }
         Insert: {
           color?: string | null
@@ -949,6 +950,7 @@ export type Database = {
           kind: string
           label: string
           last_seen_at?: string
+          sort_order?: number
         }
         Update: {
           color?: string | null
@@ -958,6 +960,7 @@ export type Database = {
           kind?: string
           label?: string
           last_seen_at?: string
+          sort_order?: number
         }
         Relationships: []
       }
