@@ -23,7 +23,8 @@ interface Body {
     | "list_coverage"
     | "list_late_payers"
     | "list_churn"
-    | "list_os_instalacao";
+    | "list_os_instalacao"
+    | "get_os_statuses";
   whatsapp?: string;
   cpf?: string;
   client_id?: string | number;
