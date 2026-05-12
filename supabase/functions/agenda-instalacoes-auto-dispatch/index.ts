@@ -26,9 +26,14 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // Retorna a data (YYYY-MM-DD) de "amanhã" no fuso America/Sao_Paulo.
 function tomorrowBR(): string {
   const now = new Date();
-  // Converte agora para horário BRT (UTC-3, sem DST atualmente).
   const brt = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   brt.setUTCDate(brt.getUTCDate() + 1);
+  return brt.toISOString().slice(0, 10);
+}
+
+function todayBR(): string {
+  const now = new Date();
+  const brt = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   return brt.toISOString().slice(0, 10);
 }
 
@@ -36,6 +41,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+
+  // Permite override via body: { target: "today" | "tomorrow", target_date: "YYYY-MM-DD" }
+  let bodyIn: any = {};
+  try { bodyIn = await req.json(); } catch { /* ignore */ }
 
   const startedAt = new Date().toISOString();
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
@@ -62,8 +71,11 @@ Deno.serve(async (req) => {
       console.error("[auto-dispatch] sync falhou:", e);
     }
 
-    // 2) Busca instalações de amanhã que ainda NÃO receberam mensagem.
-    const dayBR = tomorrowBR(); // YYYY-MM-DD em BRT
+    // 2) Determina dia-alvo. Default = amanhã (rotina diária).
+    //    Pode receber override: { target: "today" } ou { target_date: "YYYY-MM-DD" }.
+    const dayBR: string =
+      bodyIn?.target_date ??
+      (bodyIn?.target === "today" ? todayBR() : tomorrowBR());
     // Janela em UTC: dia BRT 00:00 -> 23:59:59 == UTC 03:00 do dayBR -> 02:59:59 do dia seguinte
     const startUtc = `${dayBR}T03:00:00.000Z`;
     const endDate = new Date(`${dayBR}T03:00:00.000Z`);
