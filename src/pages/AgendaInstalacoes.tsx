@@ -41,10 +41,13 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
+type StatusFilter = "all" | "confirmed" | "pending";
+
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [preset, setPreset] = useState("7");
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<InstallationContact | null>(null);
 
@@ -121,6 +124,18 @@ export default function AgendaInstalacoes() {
   const risco = filtered.filter(
     (i) => i.status_contato === "reagendar" || i.status_contato === "aguardando",
   ).length;
+
+  const isPending = (sc: string) =>
+    sc === "aguardando" || sc === "nao_contatado";
+
+  const displayed = useMemo(() => {
+    if (statusFilter === "confirmed")
+      return filtered.filter((i) => i.status_contato === "confirmado");
+    if (statusFilter === "pending")
+      return filtered.filter((i) => isPending(i.status_contato as string));
+    return filtered;
+  }, [filtered, statusFilter]);
+
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
   return (
@@ -250,9 +265,41 @@ export default function AgendaInstalacoes() {
                 </div>
                 <h2 className={sectionTitleClass}>Instalações agendadas</h2>
               </div>
-              <span className="text-xs text-slate-400">
-                {total} instalações · <span className="text-emerald-400">{confirmadas} confirmadas</span> · <span className="text-k2-orange">{pendentes} pendentes</span>
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("all")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "all"
+                      ? "bg-k2-cyan/20 border-k2-cyan/60 text-k2-cyan shadow-[0_0_0_1px_rgba(34,211,238,0.25)]"
+                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  Todas <span className="ml-1 opacity-80">{total}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("confirmed")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "confirmed"
+                      ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-300 shadow-[0_0_0_1px_rgba(52,211,153,0.25)]"
+                      : "bg-white/5 border-white/10 text-emerald-300/80 hover:bg-emerald-500/10"
+                  }`}
+                >
+                  Confirmadas <span className="ml-1 opacity-80">{confirmadas}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("pending")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "pending"
+                      ? "bg-k2-orange/20 border-k2-orange/60 text-k2-orange shadow-[0_0_0_1px_rgba(251,146,60,0.25)]"
+                      : "bg-white/5 border-white/10 text-k2-orange/80 hover:bg-k2-orange/10"
+                  }`}
+                >
+                  Pendentes <span className="ml-1 opacity-80">{pendentes}</span>
+                </button>
+              </div>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/60">
@@ -278,14 +325,14 @@ export default function AgendaInstalacoes() {
                         </tr>
                       ))
                     )}
-                    {!isLoading && filtered.length === 0 && (
+                    {!isLoading && displayed.length === 0 && (
                       <tr>
                         <td colSpan={6} className="px-4 py-10 text-center text-slate-500 text-sm">
-                          Nenhuma instalação encontrada. Clique em "Sincronizar IXC" para buscar a agenda.
+                          Nenhuma instalação encontrada para o filtro selecionado.
                         </td>
                       </tr>
                     )}
-                    {!isLoading && filtered.map((i) => {
+                    {!isLoading && displayed.map((i) => {
                       return (
                         <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors text-center">
                           <td className="px-4 py-3 text-slate-100 whitespace-nowrap text-center">
