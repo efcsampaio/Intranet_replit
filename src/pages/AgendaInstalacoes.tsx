@@ -309,9 +309,10 @@ export default function AgendaInstalacoes() {
                       <section>
                         <h3 className="font-semibold text-white mb-2">⏰ Sincronização e disparos</h3>
                         <ul className="list-disc pl-5 space-y-1">
-                          <li>Disparo principal de boas-vindas: <b>todos os dias às 18h</b> para clientes do dia seguinte.</li>
+                          <li>Disparo principal de boas-vindas: <b>todos os dias às 18h</b> para clientes do dia seguinte (template <code className="text-k2-cyan">k2_cecilia_confirmacao_direta</code>).</li>
                           <li>A cada <b>5 minutos</b>, das 18h às 03h, o sistema verifica novas OS e dispara só para clientes novos.</li>
-                          <li><b>Hoje</b> só dispara para clientes em laranja (boas-vindas pendente) ou novos que entrarem no dia — para amanhã em diante segue o fluxo completo.</li>
+                          <li><b>Reforço de confirmação às 08h</b> do dia da instalação (template <code className="text-k2-cyan">k2_cecilia_confirmacao_reforco</code>): vai para quem recebeu o primeiro envio e ainda não respondeu, pedindo desculpas pela insistência e reforçando a importância da confirmação.</li>
+                          <li><b>Hoje</b> só dispara boas-vindas para clientes em laranja (pendente) ou novos que entrarem no dia — para amanhã em diante segue o fluxo completo.</li>
                           <li>Sincronização com IXC roda em background a cada 5 min (botão "Sync" para forçar).</li>
                           <li><b>Refresh de órfãos</b>: OS que somem da janela do IXC (ex: viraram <i>Reagendamento</i>) têm o status atualizado automaticamente via lookup por <code className="text-k2-cyan">os_id</code>.</li>
                         </ul>
