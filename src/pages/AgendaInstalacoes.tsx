@@ -37,11 +37,16 @@ const PRESETS = [
 function mapStatusToStage(row: InstallationContact): StageKey {
   const sc = (row.status_contato ?? "") as string;
 
+  if (sc === "reagendar") return "reschedule_requested";
   if (sc === "finalizada" || sc === "concluida") return "finished";
   if (sc === "tecnico_ciente" || sc === "ciente") return "tech_ack";
   if (sc === "tecnico_enviado") return "tech_sent";
   if (sc === "confirmado") return "confirmation_confirmed";
-  if (sc === "confirmacao_enviada" || sc === "enviado") return "confirmation_sent";
+  if (
+    sc === "confirmacao_enviada" ||
+    sc === "enviado" ||
+    sc === "aguardando"
+  ) return "confirmation_sent";
   if (sc === "boas_vindas_confirmada" || sc === "pre_confirmado") return "welcome_confirmed";
   if (sc === "boas_vindas_enviada" || sc === "pre_enviado") return "welcome_sent";
   return "none";

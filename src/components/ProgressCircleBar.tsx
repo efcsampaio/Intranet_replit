@@ -6,7 +6,8 @@ export type StageKey =
   | "confirmation_confirmed"
   | "tech_sent"
   | "tech_ack"
-  | "finished";
+  | "finished"
+  | "reschedule_requested";
 
 interface ProgressCircleBarProps {
   currentStage: StageKey;
@@ -25,9 +26,11 @@ function stageToCompleted(stage: StageKey): number {
     case "welcome_confirmed":
       return 1;
     case "confirmation_sent":
+      return 1;
     case "confirmation_confirmed":
       return 2;
     case "tech_sent":
+      return 2;
     case "tech_ack":
       return 3;
     case "finished":
@@ -38,6 +41,18 @@ function stageToCompleted(stage: StageKey): number {
 }
 
 export function ProgressCircleBar({ currentStage }: ProgressCircleBarProps) {
+  // Quando o cliente solicitou reagendamento, mostramos apenas o badge dedicado —
+  // os demais passos só fazem sentido na nova data agendada.
+  if (currentStage === "reschedule_requested") {
+    return (
+      <div className="w-full min-w-[320px]">
+        <div className="flex w-full items-center justify-center rounded-full border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-red-300 shadow-inner animate-pulse">
+          ⚠ Reagendamento solicitado
+        </div>
+      </div>
+    );
+  }
+
   const completed = stageToCompleted(currentStage);
 
   return (
