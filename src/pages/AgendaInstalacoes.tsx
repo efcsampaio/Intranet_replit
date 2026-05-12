@@ -107,23 +107,27 @@ export default function AgendaInstalacoes() {
     (i.status_contato as string) === "concluida" ||
     String(i.status_ixc ?? "").toUpperCase() === "F";
 
+  const isExecucao = (i: InstallationContact) =>
+    String(i.status_ixc ?? "").toUpperCase() === "EX";
+
+  const isPending = (i: InstallationContact) =>
+    !isFinished(i) &&
+    !isExecucao(i) &&
+    i.status_contato !== "confirmado" &&
+    (i.status_contato === "aguardando" ||
+      i.status_contato === "nao_contatado" ||
+      !i.status_contato);
+
   const total = filtered.length;
   const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
-  const pendentes = filtered.filter(
-    (i) =>
-      !isFinished(i) &&
-      (i.status_contato === "aguardando" || i.status_contato === "nao_contatado"),
-  ).length;
+  const pendentes = filtered.filter(isPending).length;
+  const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadas = filtered.filter(isFinished).length;
   const risco = filtered.filter(
     (i) =>
       !isFinished(i) &&
       (i.status_contato === "reagendar" || i.status_contato === "aguardando"),
   ).length;
-
-  const isPending = (i: InstallationContact) =>
-    !isFinished(i) &&
-    (i.status_contato === "aguardando" || i.status_contato === "nao_contatado");
 
   const displayed = useMemo(() => {
     if (statusFilter === "confirmed")
