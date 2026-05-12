@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-    if (!["confirmacao_24h", "tecnico_associado", "tecnico_a_caminho"].includes(tipo)) {
+    if (!["confirmacao_24h", "confirmacao_reforco", "tecnico_associado", "tecnico_a_caminho"].includes(tipo)) {
       return new Response(
         JSON.stringify({ ok: false, error: "tipo inválido" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
         { type: "text", text: periodo },
       ];
     } else {
-      // confirmacao_24h e tecnico_associado
+      // confirmacao_24h, confirmacao_reforco e tecnico_associado
       parameters = [
         { type: "text", text: nome },
         { type: "text", text: data },
