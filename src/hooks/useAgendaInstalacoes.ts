@@ -30,7 +30,9 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
 
   const query = useQuery({
     queryKey: ["installation_contacts", daysAhead],
-    staleTime: 2 * 60 * 1000,
+    staleTime: 15 * 1000,
+    refetchInterval: 30 * 1000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       // Inicia no começo do dia atual (00:00 local) para incluir agendamentos
       // de hoje cuja hora já passou — eles ainda devem aparecer na agenda.
