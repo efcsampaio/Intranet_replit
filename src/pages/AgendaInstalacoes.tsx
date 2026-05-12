@@ -129,16 +129,30 @@ export default function AgendaInstalacoes() {
       const d = new Date(iso);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     };
+    const todayYmd = toYmd(new Date());
+    const isFinishedToday = (i: InstallationContact) => {
+      const finished =
+        (i.status_contato as string) === "finalizada" ||
+        (i.status_contato as string) === "concluida" ||
+        String(i.status_ixc ?? "").toUpperCase() === "F";
+      const upd = (i as any).updated_at as string | undefined;
+      return finished && !!upd && localYmd(upd) === todayYmd;
+    };
     if (dateRange?.from) {
       const fromYmd = toYmd(dateRange.from);
       const toYmdStr = toYmd(dateRange.to ?? dateRange.from);
+      const rangeIncludesToday = fromYmd <= todayYmd && todayYmd <= toYmdStr;
       base = base.filter((i) => {
         const d = i.scheduled_at ? localYmd(i.scheduled_at) : "";
-        return d >= fromYmd && d <= toYmdStr;
+        if (d >= fromYmd && d <= toYmdStr) return true;
+        return rangeIncludesToday && isFinishedToday(i);
       });
     } else if (preset === "1") {
-      const ymd = toYmd(new Date());
-      base = base.filter((i) => i.scheduled_at && localYmd(i.scheduled_at) === ymd);
+      base = base.filter(
+        (i) =>
+          (i.scheduled_at && localYmd(i.scheduled_at) === todayYmd) ||
+          isFinishedToday(i),
+      );
     } else if (preset === "tomorrow") {
       const t = new Date();
       t.setDate(t.getDate() + 1);
