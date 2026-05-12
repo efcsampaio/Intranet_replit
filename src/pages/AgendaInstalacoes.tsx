@@ -236,22 +236,32 @@ export default function AgendaInstalacoes() {
 
                     <div className="space-y-5 text-sm text-white/80 mt-2">
                       <section>
-                        <h3 className="font-semibold text-white mb-2">⏰ Sincronização automática</h3>
+                        <h3 className="font-semibold text-white mb-2">⏰ Sincronização e disparos</h3>
                         <ul className="list-disc pl-5 space-y-1">
                           <li>Disparo principal de boas-vindas: <b>todos os dias às 18h</b> para clientes do dia seguinte.</li>
-                          <li>A cada <b>5 minutos</b>, das 18h às 03h, o sistema verifica novas OS e dispara apenas para os clientes novos.</li>
-                          <li>Sincronização com o IXC roda em background (botão "Sincronizar agora" para forçar).</li>
+                          <li>A cada <b>5 minutos</b>, das 18h às 03h, o sistema verifica novas OS e dispara só para clientes novos.</li>
+                          <li><b>Hoje</b> só dispara para clientes em laranja (boas-vindas pendente) ou novos que entrarem no dia — para amanhã em diante segue o fluxo completo.</li>
+                          <li>Sincronização com IXC roda em background a cada 5 min (botão "Sync" para forçar).</li>
+                          <li><b>Refresh de órfãos</b>: OS que somem da janela do IXC (ex: viraram <i>Reagendamento</i>) têm o status atualizado automaticamente via lookup por <code className="text-k2-cyan">os_id</code>.</li>
                         </ul>
                       </section>
 
                       <section>
-                        <h3 className="font-semibold text-white mb-2">📋 Fases do cliente</h3>
+                        <h3 className="font-semibold text-white mb-2">📋 Status do cliente</h3>
                         <ul className="list-disc pl-5 space-y-1">
-                          <li><b>Boas-vindas enviada</b> → mensagem inicial disparada.</li>
-                          <li><b>Confirmação enviada / Confirmado</b> → cliente respondeu SIM.</li>
-                          <li><b>Reagendar</b> → cliente pediu mudança (modal de tratativa manual).</li>
+                          <li><b>Boas-vindas enviada</b> (laranja) → mensagem inicial disparada, aguardando resposta.</li>
+                          <li><b>Confirmação enviada / Confirmado</b> (verde) → cliente respondeu SIM.</li>
+                          <li><b>Reagendar</b> (vermelho pulsante) → cliente pediu mudança ou IXC marcou como <code className="text-k2-cyan">RAG</code>.</li>
                           <li><b>Técnico ciente / a caminho</b> → mensagem de deslocamento enviada.</li>
-                          <li><b>Finalizada</b> → instalação concluída.</li>
+                          <li><b>Finalizada</b> → instalação concluída no IXC.</li>
+                        </ul>
+                      </section>
+
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">🔁 Mapeamento IXC</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li><code className="text-k2-cyan">A</code> = Agendada · <code className="text-k2-cyan">EN</code> = Encaminhada · <code className="text-k2-cyan">AS</code> = Assumida · <code className="text-k2-cyan">DS</code> = Deslocamento · <code className="text-k2-cyan">EX</code> = Em execução · <code className="text-k2-cyan">F</code> = Finalizada · <code className="text-k2-cyan">RAG</code> = Reagendamento · <code className="text-k2-cyan">AG</code> = Aguardando agendamento.</li>
+                          <li>OS no setor placeholder (técnico K2 - 107) ficam como <b>AG</b> até serem atribuídas a um técnico real.</li>
                         </ul>
                       </section>
 
@@ -267,19 +277,29 @@ export default function AgendaInstalacoes() {
                       <section>
                         <h3 className="font-semibold text-white mb-2">🆘 Handoff humano</h3>
                         <p className="mb-2">
-                          A IA aciona handoff quando o cliente faz pedido <b>fora do escopo</b> do bot
-                          (ex: troca de horário após confirmar, dúvidas técnicas, reclamações).
+                          A IA aciona handoff quando o cliente faz pedido <b>fora do escopo</b> do bot:
+                          troca de horário após confirmar, dúvidas técnicas, reclamações, cancelamento,
+                          ou qualquer mensagem que o bot não saiba resolver com segurança.
                         </p>
-                        <p className="mb-2">Template Meta: <code className="text-k2-cyan">handoff_humano_atendimento</code></p>
+                        <p className="mb-2">Template Meta: <code className="text-k2-cyan">handoff_humano_atendimento</code> (variáveis: nome, telefone, agendamento, resumo IA, última mensagem).</p>
                         <p className="mb-1">Números que recebem o aviso:</p>
                         <ul className="list-disc pl-5 space-y-1">
                           <li><b>(11) 96178-6502</b></li>
                           <li><b>(11) 96181-3037</b></li>
+                          <li><b>(11) 97862-5686</b></li>
                         </ul>
                         <p className="mt-2 text-xs text-white/60">
                           Anti-spam: o mesmo cliente não dispara novo handoff por 30 minutos.
-                          Resumo do pedido é gerado automaticamente pela IA.
+                          Resumo do pedido é gerado automaticamente pela IA (Gemini Flash) com base nas últimas 8 mensagens.
                         </p>
+                      </section>
+
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">📱 Responsividade (PWA)</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li>Desktop/tablet: tabela completa.</li>
+                          <li>Mobile: cards otimizados, nome pulsante para reagendamentos e calendário em 1 mês.</li>
+                        </ul>
                       </section>
 
                       <section>
