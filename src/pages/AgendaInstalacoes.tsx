@@ -219,7 +219,7 @@ export default function AgendaInstalacoes() {
                       Como funciona
                     </button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+                  <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-[#0b1220] border-white/10 text-white">
                     <DialogHeader>
                       <DialogTitle className="flex items-center gap-2">
                         <CalendarRange className="h-5 w-5 text-k2-cyan" />
