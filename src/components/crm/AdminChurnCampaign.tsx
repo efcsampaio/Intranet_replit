@@ -482,33 +482,39 @@ export function AdminChurnCampaign() {
       });
   }, [baseItems, savedProfileOptions]);
 
+  // Lista FIXA de motivos oficiais do IXC (não auto-adiciona motivos vindos da busca).
+  // Match item↔motivo é feito por label normalizado (case/acento-insensitive).
+  const normalizeReason = (s: string | null | undefined) =>
+    (s ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+
   const reasonOptions = useMemo(() => {
-    const map = new Map<string, { label: string; count: number }>();
-    savedReasonOptions.forEach((r) => {
-      map.set(r.key, { label: r.label, count: 0 });
-    });
+    const counts = new Map<string, number>();
     baseItems.forEach((i) => {
-      const key = i.cancellation_reason ?? "__none__";
-      const existing = map.get(key);
-      if (existing) existing.count += 1;
-      else map.set(key, { label: key === "__none__" ? "(sem motivo)" : key, count: 1 });
+      const norm = normalizeReason(i.cancellation_reason);
+      counts.set(norm, (counts.get(norm) ?? 0) + 1);
     });
-    return Array.from(map.entries())
-      .map(([key, v]) => ({ key, label: v.label, count: v.count }))
-      .sort((a, b) => {
-        if (a.key === "__none__") return 1;
-        if (b.key === "__none__") return -1;
-        return b.count - a.count || a.label.localeCompare(b.label, "pt-BR");
-      });
+    return savedReasonOptions
+      .map((r) => ({ key: r.key, label: r.label, count: counts.get(normalizeReason(r.label)) ?? 0 }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"));
   }, [baseItems, savedReasonOptions]);
 
   const filteredItems = useMemo(() => {
+    const selectedReasonLabels = new Set(
+      Array.from(reasonFilter)
+        .map((k) => savedReasonOptions.find((r) => r.key === k)?.label)
+        .filter(Boolean)
+        .map((l) => normalizeReason(l as string))
+    );
     return baseItems.filter((i) => {
       if (profileFilter.size > 0 && !profileFilter.has(i.profile_name ?? "__none__")) return false;
-      if (reasonFilter.size > 0 && !reasonFilter.has(i.cancellation_reason ?? "__none__")) return false;
+      if (selectedReasonLabels.size > 0 && !selectedReasonLabels.has(normalizeReason(i.cancellation_reason))) return false;
       return true;
     });
-  }, [baseItems, profileFilter, reasonFilter]);
+  }, [baseItems, profileFilter, reasonFilter, savedReasonOptions]);
 
   const eligible = useMemo(
     () => filteredItems.filter((i) => i.phone && i.phone.replace(/\D/g, "").length >= 8),
