@@ -137,20 +137,36 @@ export default function AgendaInstalacoes() {
       },
     ];
     const all = [...mocks, ...data];
-    return all.filter(
+    let base = all.filter(
       (i) =>
         !q ||
         i.client_name.toLowerCase().includes(q) ||
         i.phone.toLowerCase().includes(q) ||
         (i.city ?? "").toLowerCase().includes(q),
     );
-  }, [data, search]);
+    if (preset === "tomorrow") {
+      const t = new Date();
+      t.setDate(t.getDate() + 1);
+      const yyyy = t.getFullYear();
+      const mm = String(t.getMonth() + 1).padStart(2, "0");
+      const dd = String(t.getDate()).padStart(2, "0");
+      const ymd = `${yyyy}-${mm}-${dd}`;
+      base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
+    }
+    return base;
+  }, [data, search, preset]);
+
+  const isFinished = (i: InstallationContact) =>
+    (i.status_contato as string) === "finalizada" ||
+    (i.status_contato as string) === "concluida" ||
+    String(i.status_ixc ?? "").toUpperCase() === "F";
 
   const total = filtered.length;
   const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
   const pendentes = filtered.filter(
     (i) => i.status_contato === "aguardando" || i.status_contato === "nao_contatado",
   ).length;
+  const finalizadas = filtered.filter(isFinished).length;
   const risco = filtered.filter(
     (i) => i.status_contato === "reagendar" || i.status_contato === "aguardando",
   ).length;
@@ -163,6 +179,8 @@ export default function AgendaInstalacoes() {
       return filtered.filter((i) => i.status_contato === "confirmado");
     if (statusFilter === "pending")
       return filtered.filter((i) => isPending(i.status_contato as string));
+    if (statusFilter === "finished")
+      return filtered.filter(isFinished);
     return filtered;
   }, [filtered, statusFilter]);
 
