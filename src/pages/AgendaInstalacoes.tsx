@@ -521,7 +521,7 @@ export default function AgendaInstalacoes() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/60">
+            <div className="hidden md:block overflow-hidden rounded-xl border border-white/10 bg-slate-900/60">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
