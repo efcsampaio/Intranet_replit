@@ -193,22 +193,25 @@ export default function AgendaInstalacoes() {
           <div className="absolute top-1/3 -right-40 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" />
         </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 md:px-8 py-6 space-y-5">
+        <div className="relative max-w-7xl mx-auto px-3 sm:px-4 md:px-8 py-4 md:py-6 space-y-4 md:space-y-5">
           {/* BLOCO 1 — Cabeçalho/Filtros */}
-          <div className={glassCardClass + " animate-fade-in"}>
-            <div className="flex items-start justify-between flex-wrap gap-4 mb-3">
-              <div>
+          <div className={glassCardClass + " !px-4 !py-4 sm:!px-6 sm:!py-5 animate-fade-in"}>
+            <div className="flex items-start justify-between flex-wrap gap-3 mb-3">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15">
+                  <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-k2-cyan/15 shrink-0">
                     <CalendarRange className="h-4 w-4 text-k2-cyan" />
                   </div>
-                  <h1 className={sectionTitleClass}>Agenda Inteligente de Instalações</h1>
+                  <h1 className={sectionTitleClass + " truncate"}>
+                    <span className="sm:hidden">Agenda Inteligente</span>
+                    <span className="hidden sm:inline">Agenda Inteligente de Instalações</span>
+                  </h1>
                 </div>
-                <p className={cardDescClass}>
+                <p className={cardDescClass + " hidden sm:block"}>
                   Acompanhe as instalações agendadas, confirme com o cliente pelo WhatsApp e reduza cancelamentos e reagendamentos.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Dialog>
                   <DialogTrigger asChild>
                     <button
@@ -216,10 +219,11 @@ export default function AgendaInstalacoes() {
                       className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/[0.08] transition-colors"
                     >
                       <HelpCircle className="h-3.5 w-3.5" />
-                      Como funciona
+                      <span className="hidden sm:inline">Como funciona</span>
+                      <span className="sm:hidden">Ajuda</span>
                     </button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-[#0b1220] border-white/10 text-white">
+                  <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[85vh] overflow-y-auto bg-[#0b1220] border-white/10 text-white p-4 sm:p-6">
                     <DialogHeader>
                       <DialogTitle className="flex items-center gap-2">
                         <CalendarRange className="h-5 w-5 text-k2-cyan" />
@@ -301,11 +305,19 @@ export default function AgendaInstalacoes() {
                   ) : (
                     <RefreshCw className="h-3.5 w-3.5" />
                   )}
-                  {isSending
-                    ? "Sincronizando…"
-                    : lastSyncAt
-                      ? `Sincronizado ${lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-                      : "Sincronização automática"}
+                  {isSending ? (
+                    <span className="hidden sm:inline">Sincronizando…</span>
+                  ) : lastSyncAt ? (
+                    <>
+                      <span className="hidden sm:inline">Sincronizado {lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                      <span className="sm:hidden">{lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="hidden sm:inline">Sincronização automática</span>
+                      <span className="sm:hidden">Sync</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -365,7 +377,7 @@ export default function AgendaInstalacoes() {
                       setDateRange(r ? { from: r.from, to: r.to } : undefined);
                       if (r?.from && r?.to) setCalendarOpen(false);
                     }}
-                    numberOfMonths={2}
+                    numberOfMonths={typeof window !== "undefined" && window.innerWidth < 640 ? 1 : 2}
                     initialFocus
                     className={cn("p-3 pointer-events-auto")}
                   />
@@ -385,55 +397,64 @@ export default function AgendaInstalacoes() {
           </div>
 
           {/* BLOCO 2 — KPIs */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 [&>div]:!px-3 [&>div]:!py-3 sm:[&>div]:!px-6 sm:[&>div]:!py-5">
             <div className={glassCardClass + " animate-fade-in"}>
-              <div className="flex items-center justify-between mb-3">
-                <span className={cardLabelClass}>Instalações agendadas</span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15">
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Agendadas</span>
+                  <span className="hidden sm:inline">Instalações agendadas</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15 shrink-0">
                   <CalendarRange className="h-4 w-4 text-k2-cyan" />
                 </div>
               </div>
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+                <div className="text-2xl sm:text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
               )}
-              <p className={cardDescClass}>próximos {presetLabel.toLowerCase()}</p>
+              <p className={cardDescClass + " hidden sm:block"}>próximos {presetLabel.toLowerCase()}</p>
             </div>
 
             <div className={glassCardClass + " animate-fade-in"}>
-              <div className="flex items-center justify-between mb-3">
-                <span className={cardLabelClass}>Instalações confirmadas</span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Confirmadas</span>
+                  <span className="hidden sm:inline">Instalações confirmadas</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 shrink-0">
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                 </div>
               </div>
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-emerald-400 leading-tight">{confirmadas}</div>
+                <div className="text-2xl sm:text-3xl font-semibold text-emerald-400 leading-tight">{confirmadas}</div>
               )}
-              <p className={cardDescClass}>clientes que confirmaram via WhatsApp</p>
+              <p className={cardDescClass + " hidden sm:block"}>clientes que confirmaram via WhatsApp</p>
             </div>
 
             <div className={glassCardClass + " animate-fade-in"}>
-              <div className="flex items-center justify-between mb-3">
-                <span className={cardLabelClass}>Risco de furo</span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-orange/15">
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Risco</span>
+                  <span className="hidden sm:inline">Risco de furo</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-k2-orange/15 shrink-0">
                   <AlertCircle className="h-4 w-4 text-k2-orange" />
                 </div>
               </div>
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-k2-orange leading-tight">{risco}</div>
+                <div className="text-2xl sm:text-3xl font-semibold text-k2-orange leading-tight">{risco}</div>
               )}
-              <p className={cardDescClass}>clientes sem resposta ou que pediram reagendamento</p>
+              <p className={cardDescClass + " hidden sm:block"}>clientes sem resposta ou que pediram reagendamento</p>
             </div>
           </div>
 
           {/* BLOCO 3 — Lista */}
-          <div className={glassCardClass + " animate-fade-in"}>
+          <div className={glassCardClass + " !px-3 !py-4 sm:!px-6 sm:!py-5 animate-fade-in"}>
             <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15">
@@ -500,7 +521,7 @@ export default function AgendaInstalacoes() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/60">
+            <div className="hidden md:block overflow-hidden rounded-xl border border-white/10 bg-slate-900/60">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -613,6 +634,78 @@ export default function AgendaInstalacoes() {
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            {/* Cards — mobile */}
+            <div className="md:hidden space-y-2">
+              {isLoading && Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="skeleton-shimmer h-24 w-full rounded-xl border border-white/10 bg-slate-900/60" />
+              ))}
+              {!isLoading && displayed.length === 0 && (
+                <div className="rounded-xl border border-white/10 bg-slate-900/60 px-4 py-8 text-center text-slate-500 text-sm">
+                  Nenhuma instalação encontrada para o filtro selecionado.
+                </div>
+              )}
+              {!isLoading && displayed.map((i) => {
+                const s = i.scheduled_at;
+                const data = s && s.length >= 10 ? s.slice(0, 10).split("-").reverse().join("/") : "";
+                const periodo = (i as any).periodo as string | null;
+                const code = (i.status_ixc ?? "").toUpperCase();
+                const ixcMap: Record<string, { label: string; cls: string }> = {
+                  AB: { label: "Aberta", cls: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
+                  AN: { label: "Análise", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+                  EN: { label: "Encaminhada", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" },
+                  AS: { label: "Assumida", cls: "bg-violet-500/15 text-violet-300 border-violet-500/30" },
+                  A:  { label: "Agendada", cls: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30" },
+                  DS: { label: "Deslocamento", cls: "bg-blue-500/15 text-blue-300 border-blue-500/30" },
+                  EX: { label: "Execução", cls: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30" },
+                  F:  { label: "Finalizada", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+                  AG: { label: "Aguardando", cls: "bg-orange-500/15 text-orange-300 border-orange-500/30" },
+                  C:  { label: "Cancelada", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
+                };
+                const info = ixcMap[code] ?? { label: code || "—", cls: "bg-white/5 text-slate-400 border-white/10" };
+                const isResched = i.status_contato === "reagendar";
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    onClick={() => { setDetailRow(i); setDetailOpen(true); }}
+                    className={cn(
+                      "w-full text-left rounded-xl border bg-slate-900/60 p-3 transition-colors active:scale-[0.99]",
+                      isResched ? "border-red-500/50 animate-pulse" : "border-white/10 hover:bg-white/[0.04]",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="min-w-0 flex-1">
+                        <div className={cn("font-semibold truncate", isResched ? "text-red-400" : "text-slate-100")}>
+                          {i.client_name}
+                        </div>
+                        <div className="text-xs text-slate-400 mt-0.5">{i.phone}</div>
+                      </div>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap ${info.cls}`}>
+                        {info.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 text-slate-300 min-w-0">
+                        <CalendarIcon className="h-3 w-3 text-slate-500 shrink-0" />
+                        <span>{data}</span>
+                        <span className="text-slate-500">·</span>
+                        <span className="text-slate-400 truncate">{periodo || "A confirmar"}</span>
+                      </div>
+                      {i.tecnico_name && (
+                        <div className="flex items-center gap-1 text-slate-400 truncate max-w-[45%]">
+                          <UserCog className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{i.tecnico_name}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-white/5 overflow-x-auto">
+                      <ProgressCircleBar currentStage={mapStatusToStage(i)} />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
