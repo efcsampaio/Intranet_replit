@@ -150,6 +150,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         ok: true,
+        mode,
         started_at: startedAt,
         target_date_brt: dayBR,
         candidates: pending.length,
