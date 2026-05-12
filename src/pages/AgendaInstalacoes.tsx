@@ -193,6 +193,7 @@ export default function AgendaInstalacoes() {
               <button
                 onClick={syncFromIxc}
                 disabled={isSending}
+                title="Sincronização automática a cada 5 minutos. Clique para atualizar agora."
                 className="inline-flex items-center gap-2 rounded-lg border border-k2-cyan/30 bg-k2-cyan/10 px-3 py-1.5 text-xs font-medium text-k2-cyan hover:bg-k2-cyan/20 transition-colors disabled:opacity-50"
               >
                 {isSending ? (
@@ -200,7 +201,11 @@ export default function AgendaInstalacoes() {
                 ) : (
                   <RefreshCw className="h-3.5 w-3.5" />
                 )}
-                Sincronizar IXC
+                {isSending
+                  ? "Sincronizando…"
+                  : lastSyncAt
+                    ? `Sincronizado ${lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+                    : "Sincronização automática"}
               </button>
             </div>
 
