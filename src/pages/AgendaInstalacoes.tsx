@@ -605,6 +605,7 @@ export default function AgendaInstalacoes() {
                                 EX: { label: "Execução", cls: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30" },
                                 F:  { label: "Finalizada", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
                                 AG: { label: "Aguardando agend.", cls: "bg-orange-500/15 text-orange-300 border-orange-500/30" },
+                                RAG:{ label: "Reagendar", cls: "bg-red-500/15 text-red-300 border-red-500/30" },
                                 C:  { label: "Cancelada", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
                               };
                               const info = map[code] ?? { label: code || "—", cls: "bg-white/5 text-slate-400 border-white/10" };
