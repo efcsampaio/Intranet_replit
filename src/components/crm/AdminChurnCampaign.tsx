@@ -287,7 +287,8 @@ export function AdminChurnCampaign() {
     (async () => {
       const { data } = await supabase
         .from("ixc_churn_filter_options" as any)
-        .select("kind,key,label,color")
+        .select("kind,key,label,color,sort_order")
+        .order("sort_order", { ascending: true })
         .order("label", { ascending: true });
       if (!data) return;
       const profs: { key: string; name: string; color: string | null }[] = [];
