@@ -22,6 +22,7 @@ export interface InstallationContact {
   confirmed_at: string | null;
   reschedule_reason: string | null;
   status_ixc: string | null;
+  updated_at?: string | null;
 }
 
 export function useAgendaInstalacoes(daysAhead: number = 7) {
@@ -39,14 +40,30 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
       const startOfToday = new Date();
       startOfToday.setHours(0, 0, 0, 0);
       const end = new Date(startOfToday.getTime() + daysAhead * 24 * 60 * 60 * 1000);
-      const { data, error } = await supabase
-        .from("installation_contacts")
-        .select("*")
-        .gte("scheduled_at", startOfToday.toISOString())
-        .lte("scheduled_at", end.toISOString())
-        .order("scheduled_at", { ascending: true });
-      if (error) throw error;
-      return (data ?? []) as InstallationContact[];
+      const [windowRes, finishedTodayRes] = await Promise.all([
+        supabase
+          .from("installation_contacts")
+          .select("*")
+          .gte("scheduled_at", startOfToday.toISOString())
+          .lte("scheduled_at", end.toISOString())
+          .order("scheduled_at", { ascending: true }),
+        // Inclui OS finalizadas hoje cujo agendamento original era em outra data
+        // (ex.: instalações de ontem que só foram concluídas hoje no IXC).
+        supabase
+          .from("installation_contacts")
+          .select("*")
+          .eq("status_ixc", "F")
+          .gte("updated_at", startOfToday.toISOString())
+          .lt("scheduled_at", startOfToday.toISOString()),
+      ]);
+      if (windowRes.error) throw windowRes.error;
+      if (finishedTodayRes.error) throw finishedTodayRes.error;
+      const map = new Map<string, InstallationContact>();
+      for (const r of (windowRes.data ?? []) as InstallationContact[]) map.set(r.id, r);
+      for (const r of (finishedTodayRes.data ?? []) as InstallationContact[]) map.set(r.id, r);
+      return Array.from(map.values()).sort((a, b) =>
+        (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""),
+      );
     },
   });
 
