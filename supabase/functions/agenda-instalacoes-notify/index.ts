@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const messageSummary = `[template:${templateName}] ${parameters.map((p) => p.text).join(" | ")}`;
+    const messageSummary = renderPreview(tipo, { nome, data, periodo, tecnico });
 
     const update: Record<string, unknown> = {
       whatsapp_sent_at: new Date().toISOString(),
