@@ -11,12 +11,13 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const WHATSAPP_ACCESS_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN")!;
 const WHATSAPP_PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")!;
 
-type Tipo = "confirmacao_24h" | "tecnico_associado" | "tecnico_a_caminho";
+type Tipo = "confirmacao_24h" | "confirmacao_reforco" | "tecnico_associado" | "tecnico_a_caminho";
 
 const TEMPLATE_LANGUAGE = "pt_BR";
 
 const TEMPLATE_BY_TIPO: Record<Tipo, string> = {
   confirmacao_24h: "k2_cecilia_confirmacao_direta",
+  confirmacao_reforco: "k2_cecilia_confirmacao_reforco",
   tecnico_associado: "k2_cecilia_pre_confirmacao",
   tecnico_a_caminho: "k2_cecilia_tecnico_a_caminho",
 };
@@ -26,6 +27,9 @@ const TEMPLATE_BY_TIPO: Record<Tipo, string> = {
 function renderPreview(tipo: Tipo, vars: { nome: string; data: string; periodo: string; tecnico: string }): string {
   if (tipo === "confirmacao_24h") {
     return `Olá, ${vars.nome}! Aqui é a Cecília da K2 Network 💙\n\nSua instalação está agendada para *${vars.data}* no período da *${vars.periodo}*.\n\nVocê confirma a instalação nesse horário? Responda com *SIM* para confirmar ou *REAGENDAR* se precisar de outra data.`;
+  }
+  if (tipo === "confirmacao_reforco") {
+    return `Olá, ${vars.nome}! Aqui é a Cecília da K2 Network 💙\n\nDesculpe a insistência! Ainda não recebemos sua confirmação para a instalação de *${vars.data}* no período da *${vars.periodo}*.\n\nÉ muito importante confirmarmos para que nosso técnico se prepare corretamente. Responda com *SIM* para confirmar ou *REAGENDAR* se precisar de outra data.`;
   }
   if (tipo === "tecnico_associado") {
     return `Olá, ${vars.nome}! Aqui é a Cecília da K2 Network 💙\n\nJá separamos um técnico para a sua instalação no dia *${vars.data}*, período da *${vars.periodo}*.\n\nEm breve confirmaremos os últimos detalhes com você.`;
