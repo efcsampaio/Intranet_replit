@@ -134,6 +134,8 @@ export default function AgendaInstalacoes() {
       return filtered.filter((i) => i.status_contato === "confirmado");
     if (statusFilter === "pending")
       return filtered.filter(isPending);
+    if (statusFilter === "execucao")
+      return filtered.filter((i) => !isFinished(i) && isExecucao(i));
     if (statusFilter === "finished")
       return filtered.filter(isFinished);
     return filtered;
