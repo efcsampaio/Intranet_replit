@@ -41,10 +41,13 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
+type StatusFilter = "all" | "confirmed" | "pending";
+
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [preset, setPreset] = useState("7");
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<InstallationContact | null>(null);
 
