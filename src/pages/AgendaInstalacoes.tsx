@@ -53,6 +53,32 @@ export default function AgendaInstalacoes() {
 
   const days = PRESETS.find((p) => p.id === preset)?.days ?? 7;
   const { data, isLoading, syncFromIxc, isSending } = useAgendaInstalacoes(days);
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const syncRef = useRef(syncFromIxc);
+  syncRef.current = syncFromIxc;
+
+  // Sincronização automática com o IXC: ao abrir, ao trocar período e a cada 5 min
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        await syncRef.current();
+      } finally {
+        if (!cancelled) setLastSyncAt(new Date());
+      }
+    };
+    run();
+    const id = setInterval(run, 5 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") run();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [days]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
