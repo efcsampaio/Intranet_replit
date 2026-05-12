@@ -445,6 +445,41 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
                 })}
               </div>
             )}
+
+            {isReagendar && (
+              <div className="mt-3 rounded-lg border border-white/10 bg-[#0b141a] p-2">
+                <div className="flex items-end gap-2">
+                  <Textarea
+                    value={waText}
+                    onChange={(e) => setWaText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        enviarWhatsapp();
+                      }
+                    }}
+                    placeholder="Mensagem para o cliente via WhatsApp…"
+                    className="bg-slate-900/60 border-white/10 text-slate-100 min-h-[44px] max-h-[120px] resize-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={enviarWhatsapp}
+                    disabled={!waText.trim() || enviandoWa}
+                    title="Enviar (Enter)"
+                    className="inline-flex items-center justify-center h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {enviandoWa ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1.5 px-1">
+                  Texto livre só funciona dentro da janela de 24h após a última mensagem do cliente.
+                </p>
+              </div>
+            )}
           </section>
         </div>
       </DialogContent>
