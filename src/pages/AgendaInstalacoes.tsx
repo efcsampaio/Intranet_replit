@@ -23,6 +23,7 @@ import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 
 const PRESETS = [
   { id: "1", label: "Hoje", days: 1 },
+  { id: "tomorrow", label: "Amanhã", days: 2 },
   { id: "7", label: "7 dias", days: 7 },
   { id: "15", label: "15 dias", days: 15 },
   { id: "30", label: "30 dias", days: 30 },
@@ -41,7 +42,7 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
-type StatusFilter = "all" | "confirmed" | "pending";
+type StatusFilter = "all" | "confirmed" | "pending" | "finished";
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -136,20 +137,36 @@ export default function AgendaInstalacoes() {
       },
     ];
     const all = [...mocks, ...data];
-    return all.filter(
+    let base = all.filter(
       (i) =>
         !q ||
         i.client_name.toLowerCase().includes(q) ||
         i.phone.toLowerCase().includes(q) ||
         (i.city ?? "").toLowerCase().includes(q),
     );
-  }, [data, search]);
+    if (preset === "tomorrow") {
+      const t = new Date();
+      t.setDate(t.getDate() + 1);
+      const yyyy = t.getFullYear();
+      const mm = String(t.getMonth() + 1).padStart(2, "0");
+      const dd = String(t.getDate()).padStart(2, "0");
+      const ymd = `${yyyy}-${mm}-${dd}`;
+      base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
+    }
+    return base;
+  }, [data, search, preset]);
+
+  const isFinished = (i: InstallationContact) =>
+    (i.status_contato as string) === "finalizada" ||
+    (i.status_contato as string) === "concluida" ||
+    String(i.status_ixc ?? "").toUpperCase() === "F";
 
   const total = filtered.length;
   const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
   const pendentes = filtered.filter(
     (i) => i.status_contato === "aguardando" || i.status_contato === "nao_contatado",
   ).length;
+  const finalizadas = filtered.filter(isFinished).length;
   const risco = filtered.filter(
     (i) => i.status_contato === "reagendar" || i.status_contato === "aguardando",
   ).length;
@@ -162,6 +179,8 @@ export default function AgendaInstalacoes() {
       return filtered.filter((i) => i.status_contato === "confirmado");
     if (statusFilter === "pending")
       return filtered.filter((i) => isPending(i.status_contato as string));
+    if (statusFilter === "finished")
+      return filtered.filter(isFinished);
     return filtered;
   }, [filtered, statusFilter]);
 
@@ -332,6 +351,17 @@ export default function AgendaInstalacoes() {
                   }`}
                 >
                   Pendentes <span className="ml-1 opacity-80">{pendentes}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("finished")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "finished"
+                      ? "bg-teal-500/20 border-teal-400/60 text-teal-300 shadow-[0_0_0_1px_rgba(45,212,191,0.25)]"
+                      : "bg-white/5 border-white/10 text-teal-300/80 hover:bg-teal-500/10"
+                  }`}
+                >
+                  Finalizadas <span className="ml-1 opacity-80">{finalizadas}</span>
                 </button>
               </div>
             </div>
