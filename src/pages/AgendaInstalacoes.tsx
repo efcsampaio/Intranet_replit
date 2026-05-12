@@ -311,6 +311,17 @@ export default function AgendaInstalacoes() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setStatusFilter("execucao")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "execucao"
+                      ? "bg-fuchsia-500/20 border-fuchsia-400/60 text-fuchsia-300 shadow-[0_0_0_1px_rgba(232,121,249,0.25)]"
+                      : "bg-white/5 border-white/10 text-fuchsia-300/80 hover:bg-fuchsia-500/10"
+                  }`}
+                >
+                  Execução <span className="ml-1 opacity-80">{execucao}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setStatusFilter("finished")}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
                     statusFilter === "finished"
