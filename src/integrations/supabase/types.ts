@@ -869,6 +869,7 @@ export type Database = {
           hora_fim: string | null
           hora_inicio: string | null
           id: string
+          last_handoff_notified_at: string | null
           os_id: string
           periodo: string | null
           phone: string
@@ -891,6 +892,7 @@ export type Database = {
           hora_fim?: string | null
           hora_inicio?: string | null
           id?: string
+          last_handoff_notified_at?: string | null
           os_id: string
           periodo?: string | null
           phone: string
@@ -913,6 +915,7 @@ export type Database = {
           hora_fim?: string | null
           hora_inicio?: string | null
           id?: string
+          last_handoff_notified_at?: string | null
           os_id?: string
           periodo?: string | null
           phone?: string

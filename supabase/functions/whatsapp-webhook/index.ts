@@ -493,17 +493,35 @@ Deno.serve(async (req) => {
         .in("phone", phoneVariantsForInstall)
         .not("whatsapp_sent_at", "is", null)
         .gte("whatsapp_sent_at", sevenDaysAgo)
-        .in("status_contato", ["aguardando", "nao_contatado", "reagendar"])
+        .in("status_contato", ["aguardando", "nao_contatado", "reagendar", "confirmado", "handoff_humano"])
         .order("whatsapp_sent_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       if (pendingInstall?.id) {
-        console.log("[webhook] inbound during pending installation flow — suppressing AI:", pendingInstall.id);
+        console.log("[webhook] inbound during installation flow — suppressing AI + handoff:", pendingInstall.id);
         await admin
           .from("whatsapp_conversations")
           .update({ human_handoff: true, status: "open", last_message_at: new Date().toISOString() })
           .eq("id", conversationId);
+
+        // Dispara notificação para os responsáveis (template handoff_humano_atendimento)
+        try {
+          await fetch(`${SUPABASE_URL}/functions/v1/notify-installation-handoff`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${SERVICE_ROLE}`,
+            },
+            body: JSON.stringify({
+              installation_contact_id: pendingInstall.id,
+              conversation_id: conversationId,
+            }),
+          });
+        } catch (e) {
+          console.warn("[webhook] notify-installation-handoff dispatch failed:", e);
+        }
+
         return new Response(
           JSON.stringify({
             ok: true,
