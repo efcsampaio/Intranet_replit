@@ -208,23 +208,106 @@ export default function AgendaInstalacoes() {
                   Acompanhe as instalações agendadas, confirme com o cliente pelo WhatsApp e reduza cancelamentos e reagendamentos.
                 </p>
               </div>
-              <button
-                onClick={() => syncFromIxc()}
-                disabled={isSending}
-                title="Sincronização automática a cada 5 minutos. Clique para atualizar agora."
-                className="inline-flex items-center gap-2 rounded-lg border border-k2-cyan/30 bg-k2-cyan/10 px-3 py-1.5 text-xs font-medium text-k2-cyan hover:bg-k2-cyan/20 transition-colors disabled:opacity-50"
-              >
-                {isSending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
-                {isSending
-                  ? "Sincronizando…"
-                  : lastSyncAt
-                    ? `Sincronizado ${lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-                    : "Sincronização automática"}
-              </button>
+              <div className="flex items-center gap-2">
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <button
+                      title="Como funciona a Agenda Inteligente"
+                      className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/[0.08] transition-colors"
+                    >
+                      <HelpCircle className="h-3.5 w-3.5" />
+                      Como funciona
+                    </button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle className="flex items-center gap-2">
+                        <CalendarRange className="h-5 w-5 text-k2-cyan" />
+                        Agenda Inteligente — Como funciona
+                      </DialogTitle>
+                      <DialogDescription>
+                        Fluxo automatizado de confirmação de instalações via WhatsApp.
+                      </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-5 text-sm text-white/80 mt-2">
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">⏰ Sincronização automática</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li>Disparo principal de boas-vindas: <b>todos os dias às 18h</b> para clientes do dia seguinte.</li>
+                          <li>A cada <b>5 minutos</b>, das 18h às 03h, o sistema verifica novas OS e dispara apenas para os clientes novos.</li>
+                          <li>Sincronização com o IXC roda em background (botão "Sincronizar agora" para forçar).</li>
+                        </ul>
+                      </section>
+
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">📋 Fases do cliente</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li><b>Boas-vindas enviada</b> → mensagem inicial disparada.</li>
+                          <li><b>Confirmação enviada / Confirmado</b> → cliente respondeu SIM.</li>
+                          <li><b>Reagendar</b> → cliente pediu mudança (modal de tratativa manual).</li>
+                          <li><b>Técnico ciente / a caminho</b> → mensagem de deslocamento enviada.</li>
+                          <li><b>Finalizada</b> → instalação concluída.</li>
+                        </ul>
+                      </section>
+
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">🔄 Reagendamento</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li><b>Mesmo dia, outro período</b>: atualiza o período, marca como confirmado e segue o fluxo normal.</li>
+                          <li><b>Outro dia</b>: cliente sai da lista do dia atual e entra na nova data já confirmado.</li>
+                          <li>A nota de tratativa fica registrada no histórico do cliente.</li>
+                        </ul>
+                      </section>
+
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">🆘 Handoff humano</h3>
+                        <p className="mb-2">
+                          A IA aciona handoff quando o cliente faz pedido <b>fora do escopo</b> do bot
+                          (ex: troca de horário após confirmar, dúvidas técnicas, reclamações).
+                        </p>
+                        <p className="mb-2">Template Meta: <code className="text-k2-cyan">handoff_humano_atendimento</code></p>
+                        <p className="mb-1">Números que recebem o aviso:</p>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li><b>(11) 96178-6502</b></li>
+                          <li><b>(11) 96181-3037</b></li>
+                        </ul>
+                        <p className="mt-2 text-xs text-white/60">
+                          Anti-spam: o mesmo cliente não dispara novo handoff por 30 minutos.
+                          Resumo do pedido é gerado automaticamente pela IA.
+                        </p>
+                      </section>
+
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">🎯 Filtros e busca</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li>Presets: Hoje, Amanhã, 7/15/30 dias.</li>
+                          <li>Intervalo personalizado: <b>De / Até</b> via calendário.</li>
+                          <li>Busca por nome, telefone ou cidade.</li>
+                        </ul>
+                      </section>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+
+                <button
+                  onClick={() => syncFromIxc()}
+                  disabled={isSending}
+                  title="Sincronização automática a cada 5 minutos. Clique para atualizar agora."
+                  className="inline-flex items-center gap-2 rounded-lg border border-k2-cyan/30 bg-k2-cyan/10 px-3 py-1.5 text-xs font-medium text-k2-cyan hover:bg-k2-cyan/20 transition-colors disabled:opacity-50"
+                >
+                  {isSending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  {isSending
+                    ? "Sincronizando…"
+                    : lastSyncAt
+                      ? `Sincronizado ${lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+                      : "Sincronização automática"}
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
