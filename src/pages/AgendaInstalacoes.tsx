@@ -42,7 +42,7 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
-type StatusFilter = "all" | "confirmed" | "pending" | "finished";
+type StatusFilter = "all" | "confirmed" | "pending" | "execucao" | "finished";
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -134,6 +134,8 @@ export default function AgendaInstalacoes() {
       return filtered.filter((i) => i.status_contato === "confirmado");
     if (statusFilter === "pending")
       return filtered.filter(isPending);
+    if (statusFilter === "execucao")
+      return filtered.filter((i) => !isFinished(i) && isExecucao(i));
     if (statusFilter === "finished")
       return filtered.filter(isFinished);
     return filtered;
@@ -228,15 +230,7 @@ export default function AgendaInstalacoes() {
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="flex items-end justify-between gap-2">
-                  <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
-                  <span
-                    title="Instalações em execução pelo técnico"
-                    className="inline-flex items-center gap-1 rounded-full border border-fuchsia-500/30 bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-300"
-                  >
-                    Execução <span className="opacity-90">{execucao}</span>
-                  </span>
-                </div>
+                <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
               )}
               <p className={cardDescClass}>próximos {presetLabel.toLowerCase()}</p>
             </div>
@@ -314,6 +308,17 @@ export default function AgendaInstalacoes() {
                   }`}
                 >
                   Pendentes <span className="ml-1 opacity-80">{pendentes}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("execucao")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "execucao"
+                      ? "bg-fuchsia-500/20 border-fuchsia-400/60 text-fuchsia-300 shadow-[0_0_0_1px_rgba(232,121,249,0.25)]"
+                      : "bg-white/5 border-white/10 text-fuchsia-300/80 hover:bg-fuchsia-500/10"
+                  }`}
+                >
+                  Execução <span className="ml-1 opacity-80">{execucao}</span>
                 </button>
                 <button
                   type="button"
