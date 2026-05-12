@@ -104,7 +104,13 @@ export default function AgendaInstalacoes() {
         i.phone.toLowerCase().includes(q) ||
         (i.city ?? "").toLowerCase().includes(q),
     );
-    if (preset === "tomorrow") {
+    if (customDate) {
+      const yyyy = customDate.getFullYear();
+      const mm = String(customDate.getMonth() + 1).padStart(2, "0");
+      const dd = String(customDate.getDate()).padStart(2, "0");
+      const ymd = `${yyyy}-${mm}-${dd}`;
+      base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
+    } else if (preset === "tomorrow") {
       const t = new Date();
       t.setDate(t.getDate() + 1);
       const yyyy = t.getFullYear();
@@ -114,7 +120,7 @@ export default function AgendaInstalacoes() {
       base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
     }
     return base;
-  }, [data, search, preset]);
+  }, [data, search, preset, customDate]);
 
   const isFinished = (i: InstallationContact) =>
     (i.status_contato as string) === "finalizada" ||
