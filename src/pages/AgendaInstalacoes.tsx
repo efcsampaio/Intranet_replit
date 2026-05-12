@@ -454,7 +454,7 @@ export default function AgendaInstalacoes() {
           </div>
 
           {/* BLOCO 3 — Lista */}
-          <div className={glassCardClass + " animate-fade-in"}>
+          <div className={glassCardClass + " !px-3 !py-4 sm:!px-6 sm:!py-5 animate-fade-in"}>
             <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15">
