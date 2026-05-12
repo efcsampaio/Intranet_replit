@@ -211,11 +211,14 @@ export default function AgendaInstalacoes() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
                 {PRESETS.map((p) => {
-                  const active = preset === p.id;
+                  const active = preset === p.id && !customDate;
                   return (
                     <button
                       key={p.id}
-                      onClick={() => setPreset(p.id)}
+                      onClick={() => {
+                        setPreset(p.id);
+                        setCustomDate(undefined);
+                      }}
                       className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
                         active ? "bg-cyan-500/20 text-cyan-300" : "text-slate-400 hover:text-slate-200"
                       }`}
@@ -225,6 +228,46 @@ export default function AgendaInstalacoes() {
                   );
                 })}
               </div>
+
+              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors",
+                      customDate
+                        ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-300"
+                        : "border-white/10 bg-white/[0.03] text-slate-300 hover:text-slate-100",
+                    )}
+                  >
+                    <CalendarIcon className="h-3.5 w-3.5" />
+                    {customDate
+                      ? customDate.toLocaleDateString("pt-BR")
+                      : "Data específica"}
+                    {customDate && (
+                      <X
+                        className="h-3 w-3 opacity-70 hover:opacity-100"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCustomDate(undefined);
+                        }}
+                      />
+                    )}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={customDate}
+                    onSelect={(d) => {
+                      setCustomDate(d ?? undefined);
+                      setCalendarOpen(false);
+                    }}
+                    initialFocus
+                    className={cn("p-3 pointer-events-auto")}
+                  />
+                </PopoverContent>
+              </Popover>
 
               <div className="relative flex-1 min-w-[220px] max-w-md">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
