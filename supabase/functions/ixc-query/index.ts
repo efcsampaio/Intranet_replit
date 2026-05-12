@@ -378,10 +378,12 @@ Deno.serve(async (req) => {
         });
         const records: any[] = Array.isArray(r?.registros) ? r.registros : [];
 
-        // 2) Filtra apenas OS de instalação por id_assunto e exclui somente status finais.
-        // EX no IXC significa "Execução", então deve continuar aparecendo na agenda.
+        // 2) Filtra apenas OS de instalação por id_assunto.
+        // EX (Execução) e F (Finalizada) continuam aparecendo na agenda — clientes já
+        // instalados no dia precisam ser refletidos com status "Finalizada".
+        // Apenas C (Cancelada) é excluída.
         const INSTALL_ASSUNTO_IDS = ["7", "27", "32", "65", "83"];
-        const STATUS_EXCLUIR = new Set(["F", "C"]);
+        const STATUS_EXCLUIR = new Set(["C"]);
         const installs = records.filter((t) =>
           INSTALL_ASSUNTO_IDS.includes(String(t.id_assunto)) &&
           !STATUS_EXCLUIR.has(String(t.status ?? "").toUpperCase())
