@@ -393,11 +393,15 @@ Deno.serve(async (req) => {
       const isAtendente = /^(falar\s*com\s*atendente|📞\s*falar|atendente)/.test(norm);
 
       if (isConfirm || isReagendar || isAtendente) {
-        // Pega a instalação mais recente (futura) deste telefone
+        // O telefone vem do WhatsApp com DDI (55...), mas em installation_contacts
+        // pode estar gravado sem DDI. Tenta as duas variantes.
+        const phoneVariants = Array.from(
+          new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
+        );
         const { data: contact } = await admin
           .from("installation_contacts")
           .select("id, status_contato, scheduled_at")
-          .eq("phone", phone)
+          .in("phone", phoneVariants)
           .order("scheduled_at", { ascending: false })
           .limit(1)
           .maybeSingle();
