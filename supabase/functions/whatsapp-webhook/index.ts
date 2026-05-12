@@ -484,10 +484,13 @@ Deno.serve(async (req) => {
     // a interação cabe ao time de instalação (via botões do template ou contato direto).
     try {
       const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const phoneVariantsForInstall = Array.from(
+        new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
+      );
       const { data: pendingInstall } = await admin
         .from("installation_contacts")
         .select("id, status_contato, whatsapp_sent_at")
-        .eq("phone", phone)
+        .in("phone", phoneVariantsForInstall)
         .not("whatsapp_sent_at", "is", null)
         .gte("whatsapp_sent_at", sevenDaysAgo)
         .in("status_contato", ["aguardando", "nao_contatado", "reagendar"])
