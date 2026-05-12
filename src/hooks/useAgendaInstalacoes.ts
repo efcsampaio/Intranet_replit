@@ -47,7 +47,7 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: ["installation_contacts"] });
 
-  const syncFromIxc = async () => {
+  const syncFromIxc = async (opts?: { silent?: boolean }) => {
     try {
       setIsSending(true);
       const { data, error } = await supabase.functions.invoke(
@@ -55,10 +55,10 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
         { body: { days_ahead: daysAhead } },
       );
       if (error) throw error;
-      toast.success(`Sincronizado: ${data?.synced ?? 0} OS atualizadas`);
+      if (!opts?.silent) toast.success(`Sincronizado: ${data?.synced ?? 0} OS atualizadas`);
       await invalidate();
     } catch (e: any) {
-      toast.error(`Falha ao sincronizar: ${e?.message ?? e}`);
+      if (!opts?.silent) toast.error(`Falha ao sincronizar: ${e?.message ?? e}`);
     } finally {
       setIsSending(false);
     }
