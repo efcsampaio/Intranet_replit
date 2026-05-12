@@ -387,10 +387,19 @@ Deno.serve(async (req) => {
         const clientIds = [
           ...new Set(installs.map((t) => t.id_cliente).filter(Boolean).map(String)),
         ];
+        // No IXC o "Colaborador responsável" da OS é id_responsavel_tecnico.
+        // id_tecnico costuma apontar para um setor/grupo (ex: "INSTALAÇÃO - K2"),
+        // por isso priorizamos o responsável.
+        const pickTecId = (t: any) =>
+          t.id_responsavel_tecnico ??
+          t.id_responsavel ??
+          t.id_funcionario ??
+          t.id_tecnico ??
+          null;
         const tecnicoIds = [
           ...new Set(
             installs
-              .map((t) => t.id_tecnico ?? t.id_funcionario)
+              .map(pickTecId)
               .filter(Boolean)
               .map(String),
           ),
