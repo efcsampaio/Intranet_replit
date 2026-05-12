@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, AlertTriangle } from "lucide-react";
+import { Loader2, AlertTriangle, Send } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -52,6 +52,81 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   const [salvando, setSalvando] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
 
+  // Envio de texto livre via WhatsApp (janela 24h)
+  const [waText, setWaText] = useState("");
+  const [enviandoWa, setEnviandoWa] = useState(false);
+
+  async function reloadLogs() {
+    if (!row) return;
+    const items: LogItem[] = [];
+    const { data: insts } = await supabase
+      .from("installation_contacts")
+      .select("id, whatsapp_message, whatsapp_sent_at")
+      .eq("os_id", row.os_id)
+      .not("whatsapp_message", "is", null);
+    const sentDates = (insts ?? []).map((r) => r.whatsapp_sent_at).filter(Boolean) as string[];
+    const sinceIso = sentDates.length > 0 ? sentDates.sort()[0] : null;
+    (insts ?? []).forEach((r, idx) => {
+      if (r.whatsapp_message && r.whatsapp_sent_at) {
+        items.push({
+          id: `inst-${r.id}-${idx}`,
+          direction: "sent",
+          content: renderTemplatePreview(r.whatsapp_message as string),
+          created_at: r.whatsapp_sent_at as string,
+        });
+      }
+    });
+    if (sinceIso) {
+      const normalized = normalize(row.phone);
+      const { data: convs } = await supabase
+        .from("whatsapp_conversations")
+        .select("id")
+        .eq("phone", normalized)
+        .order("last_message_at", { ascending: false })
+        .limit(5);
+      const ids = (convs ?? []).map((c) => c.id);
+      if (ids.length > 0) {
+        const { data: msgs } = await supabase
+          .from("whatsapp_messages")
+          .select("id, role, content, created_at")
+          .in("conversation_id", ids)
+          .gte("created_at", sinceIso)
+          .order("created_at", { ascending: true })
+          .limit(200);
+        (msgs ?? []).forEach((m: any) => {
+          const isUser = m.role === "user" || m.role === "client";
+          items.push({
+            id: `conv-${m.id}`,
+            direction: isUser ? "received" : "sent",
+            content: m.content,
+            created_at: m.created_at,
+          });
+        });
+      }
+    }
+    items.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    setLogs(items);
+  }
+
+  async function enviarWhatsapp() {
+    if (!row || !waText.trim()) return;
+    try {
+      setEnviandoWa(true);
+      const { data, error } = await supabase.functions.invoke("agenda-instalacao-send-text", {
+        body: { installation_id: row.id, text: waText.trim() },
+      });
+      if (error) throw error;
+      if (!(data as any)?.ok) throw new Error((data as any)?.error ?? "falha no envio");
+      setWaText("");
+      toast.success("Mensagem enviada");
+      await reloadLogs();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar");
+    } finally {
+      setEnviandoWa(false);
+    }
+  }
+
   const isReagendar = row?.status_contato === "reagendar";
 
   useEffect(() => {
@@ -60,6 +135,7 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
     setModo("mesmo_dia");
     setNovoPeriodo((row as any)?.periodo ?? "");
     setNovaData(undefined);
+    setWaText("");
   }, [open, row]);
 
   useEffect(() => {
@@ -367,6 +443,41 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {isReagendar && (
+              <div className="mt-3 rounded-lg border border-white/10 bg-[#0b141a] p-2">
+                <div className="flex items-end gap-2">
+                  <Textarea
+                    value={waText}
+                    onChange={(e) => setWaText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        enviarWhatsapp();
+                      }
+                    }}
+                    placeholder="Mensagem para o cliente via WhatsApp…"
+                    className="bg-slate-900/60 border-white/10 text-slate-100 min-h-[44px] max-h-[120px] resize-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={enviarWhatsapp}
+                    disabled={!waText.trim() || enviandoWa}
+                    title="Enviar (Enter)"
+                    className="inline-flex items-center justify-center h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {enviandoWa ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1.5 px-1">
+                  Texto livre só funciona dentro da janela de 24h após a última mensagem do cliente.
+                </p>
               </div>
             )}
           </section>
