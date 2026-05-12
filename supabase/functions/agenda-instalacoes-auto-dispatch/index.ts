@@ -1,0 +1,142 @@
+// Auto-dispatch da mensagem de confirmação (24h) para clientes do dia seguinte.
+// Fluxo:
+//   1. Re-sincroniza a agenda com o IXC (pega clientes recém-cadastrados).
+//   2. Seleciona installation_contacts para AMANHÃ (data local Brasil) que
+//      ainda não receberam WhatsApp (whatsapp_sent_at IS NULL) e cujo
+//      status_contato seja 'nao_contatado'.
+//   3. Dispara o template k2_cecilia_confirmacao_direta para cada um via
+//      a função existente agenda-instalacoes-notify.
+//
+// Agendado via pg_cron:
+//   - 21:00 UTC (18:00 BRT) diariamente — dispara para todos do dia seguinte.
+//   - A cada 5 min das 21:05 às 02:55 UTC — pega novos clientes que
+//     entraram após o disparo principal.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+// Retorna a data (YYYY-MM-DD) de "amanhã" no fuso America/Sao_Paulo.
+function tomorrowBR(): string {
+  const now = new Date();
+  // Converte agora para horário BRT (UTC-3, sem DST atualmente).
+  const brt = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  brt.setUTCDate(brt.getUTCDate() + 1);
+  return brt.toISOString().slice(0, 10);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  const startedAt = new Date().toISOString();
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
+    auth: { persistSession: false },
+  });
+
+  try {
+    // 1) Sincroniza com IXC (silencioso, apenas logs internos).
+    try {
+      const syncRes = await fetch(
+        `${SUPABASE_URL}/functions/v1/agenda-instalacoes-sync`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${SERVICE_KEY}`,
+          },
+          body: JSON.stringify({ days_ahead: 3 }),
+        },
+      );
+      const syncJson = await syncRes.json().catch(() => ({}));
+      console.log("[auto-dispatch] sync:", syncJson);
+    } catch (e) {
+      console.error("[auto-dispatch] sync falhou:", e);
+    }
+
+    // 2) Busca instalações de amanhã que ainda NÃO receberam mensagem.
+    const dayBR = tomorrowBR(); // YYYY-MM-DD em BRT
+    // Janela em UTC: dia BRT 00:00 -> 23:59:59 == UTC 03:00 do dayBR -> 02:59:59 do dia seguinte
+    const startUtc = `${dayBR}T03:00:00.000Z`;
+    const endDate = new Date(`${dayBR}T03:00:00.000Z`);
+    endDate.setUTCDate(endDate.getUTCDate() + 1);
+    const endUtc = endDate.toISOString();
+
+    const { data: rows, error } = await admin
+      .from("installation_contacts")
+      .select("id, client_name, phone, whatsapp_sent_at, status_contato, scheduled_at")
+      .gte("scheduled_at", startUtc)
+      .lt("scheduled_at", endUtc)
+      .is("whatsapp_sent_at", null)
+      .eq("status_contato", "nao_contatado");
+
+    if (error) throw error;
+
+    const pending = rows ?? [];
+    console.log(
+      `[auto-dispatch] ${pending.length} pendente(s) para ${dayBR} (BRT)`,
+    );
+
+    let sent = 0;
+    let failed = 0;
+    const failures: Array<{ id: string; error: string }> = [];
+
+    for (const r of pending) {
+      try {
+        const res = await fetch(
+          `${SUPABASE_URL}/functions/v1/agenda-instalacoes-notify`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${SERVICE_KEY}`,
+            },
+            body: JSON.stringify({
+              installation_id: r.id,
+              tipo: "confirmacao_24h",
+            }),
+          },
+        );
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json?.ok) {
+          failed++;
+          failures.push({ id: r.id, error: json?.error ?? `HTTP ${res.status}` });
+          console.error("[auto-dispatch] notify falhou:", r.id, json);
+        } else {
+          sent++;
+        }
+      } catch (e) {
+        failed++;
+        failures.push({ id: r.id, error: String((e as any)?.message ?? e) });
+        console.error("[auto-dispatch] erro envio:", r.id, e);
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        started_at: startedAt,
+        target_date_brt: dayBR,
+        candidates: pending.length,
+        sent,
+        failed,
+        failures,
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (e) {
+    console.error("[auto-dispatch] erro:", e);
+    return new Response(
+      JSON.stringify({ ok: false, error: String((e as any)?.message ?? e) }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+});
