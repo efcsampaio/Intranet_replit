@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarRange,
   CheckCircle2,
@@ -53,6 +53,32 @@ export default function AgendaInstalacoes() {
 
   const days = PRESETS.find((p) => p.id === preset)?.days ?? 7;
   const { data, isLoading, syncFromIxc, isSending } = useAgendaInstalacoes(days);
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const syncRef = useRef(syncFromIxc);
+  syncRef.current = syncFromIxc;
+
+  // Sincronização automática com o IXC: ao abrir, ao trocar período e a cada 5 min
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        await syncRef.current({ silent: true });
+      } finally {
+        if (!cancelled) setLastSyncAt(new Date());
+      }
+    };
+    run();
+    const id = setInterval(run, 5 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") run();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [days]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -165,8 +191,9 @@ export default function AgendaInstalacoes() {
                 </p>
               </div>
               <button
-                onClick={syncFromIxc}
+                onClick={() => syncFromIxc()}
                 disabled={isSending}
+                title="Sincronização automática a cada 5 minutos. Clique para atualizar agora."
                 className="inline-flex items-center gap-2 rounded-lg border border-k2-cyan/30 bg-k2-cyan/10 px-3 py-1.5 text-xs font-medium text-k2-cyan hover:bg-k2-cyan/20 transition-colors disabled:opacity-50"
               >
                 {isSending ? (
@@ -174,7 +201,11 @@ export default function AgendaInstalacoes() {
                 ) : (
                   <RefreshCw className="h-3.5 w-3.5" />
                 )}
-                Sincronizar IXC
+                {isSending
+                  ? "Sincronizando…"
+                  : lastSyncAt
+                    ? `Sincronizado ${lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+                    : "Sincronização automática"}
               </button>
             </div>
 
