@@ -635,6 +635,78 @@ export default function AgendaInstalacoes() {
                 </table>
               </div>
             </div>
+
+            {/* Cards — mobile */}
+            <div className="md:hidden space-y-2">
+              {isLoading && Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="skeleton-shimmer h-24 w-full rounded-xl border border-white/10 bg-slate-900/60" />
+              ))}
+              {!isLoading && displayed.length === 0 && (
+                <div className="rounded-xl border border-white/10 bg-slate-900/60 px-4 py-8 text-center text-slate-500 text-sm">
+                  Nenhuma instalação encontrada para o filtro selecionado.
+                </div>
+              )}
+              {!isLoading && displayed.map((i) => {
+                const s = i.scheduled_at;
+                const data = s && s.length >= 10 ? s.slice(0, 10).split("-").reverse().join("/") : "";
+                const periodo = (i as any).periodo as string | null;
+                const code = (i.status_ixc ?? "").toUpperCase();
+                const ixcMap: Record<string, { label: string; cls: string }> = {
+                  AB: { label: "Aberta", cls: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
+                  AN: { label: "Análise", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+                  EN: { label: "Encaminhada", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" },
+                  AS: { label: "Assumida", cls: "bg-violet-500/15 text-violet-300 border-violet-500/30" },
+                  A:  { label: "Agendada", cls: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30" },
+                  DS: { label: "Deslocamento", cls: "bg-blue-500/15 text-blue-300 border-blue-500/30" },
+                  EX: { label: "Execução", cls: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30" },
+                  F:  { label: "Finalizada", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+                  AG: { label: "Aguardando", cls: "bg-orange-500/15 text-orange-300 border-orange-500/30" },
+                  C:  { label: "Cancelada", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
+                };
+                const info = ixcMap[code] ?? { label: code || "—", cls: "bg-white/5 text-slate-400 border-white/10" };
+                const isResched = i.status_contato === "reagendar";
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    onClick={() => { setDetailRow(i); setDetailOpen(true); }}
+                    className={cn(
+                      "w-full text-left rounded-xl border bg-slate-900/60 p-3 transition-colors active:scale-[0.99]",
+                      isResched ? "border-red-500/50 animate-pulse" : "border-white/10 hover:bg-white/[0.04]",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="min-w-0 flex-1">
+                        <div className={cn("font-semibold truncate", isResched ? "text-red-400" : "text-slate-100")}>
+                          {i.client_name}
+                        </div>
+                        <div className="text-xs text-slate-400 mt-0.5">{i.phone}</div>
+                      </div>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap ${info.cls}`}>
+                        {info.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 text-slate-300 min-w-0">
+                        <CalendarIcon className="h-3 w-3 text-slate-500 shrink-0" />
+                        <span>{data}</span>
+                        <span className="text-slate-500">·</span>
+                        <span className="text-slate-400 truncate">{periodo || "A confirmar"}</span>
+                      </div>
+                      {i.tecnico_name && (
+                        <div className="flex items-center gap-1 text-slate-400 truncate max-w-[45%]">
+                          <UserCog className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{i.tecnico_name}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-white/5 overflow-x-auto">
+                      <ProgressCircleBar currentStage={mapStatusToStage(i)} />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </main>
