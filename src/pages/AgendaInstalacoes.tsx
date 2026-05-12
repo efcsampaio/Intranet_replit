@@ -383,8 +383,8 @@ export default function AgendaInstalacoes() {
                                 AS: { label: "Assumida", cls: "bg-violet-500/15 text-violet-300 border-violet-500/30" },
                                 A:  { label: "Agendada", cls: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30" },
                                 DS: { label: "Deslocamento", cls: "bg-blue-500/15 text-blue-300 border-blue-500/30" },
-                                EX: { label: "Execução", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
-                                F:  { label: "Finalizada", cls: "bg-emerald-600/20 text-emerald-200 border-emerald-600/40" },
+                                EX: { label: "Execução", cls: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30" },
+                                F:  { label: "Finalizada", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
                                 AG: { label: "Aguardando agend.", cls: "bg-orange-500/15 text-orange-300 border-orange-500/30" },
                                 C:  { label: "Cancelada", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
                               };
