@@ -681,7 +681,9 @@ export default function AgendaInstalacoes() {
                 const s = i.scheduled_at;
                 const data = s && s.length >= 10 ? s.slice(0, 10).split("-").reverse().join("/") : "";
                 const periodo = (i as any).periodo as string | null;
-                const code = (i.status_ixc ?? "").toUpperCase();
+                let code = (i.status_ixc ?? "").toUpperCase();
+                const hasSchedule = !!i.scheduled_at && !!periodo && periodo !== "A confirmar";
+                if (code === "AG" && hasSchedule) code = "A";
                 const ixcMap: Record<string, { label: string; cls: string }> = {
                   AB: { label: "Aberta", cls: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
                   AN: { label: "Análise", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
