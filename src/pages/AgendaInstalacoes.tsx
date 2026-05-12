@@ -186,28 +186,22 @@ export default function AgendaInstalacoes() {
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
 
-  // Espelha o card "Instalações do dia" do Comercial: usa o mesmo range
-  // (1º do mês → hoje) que o DashboardComercial usa, para reaproveitar o cache
-  // de 2 min do edge function e evitar estourar o limite de CPU (WORKER_RESOURCE_LIMIT)
-  // que ocorre quando passamos um range diferente e forçamos recomputo total.
+  // Espelha o card "Instalações do dia" do Comercial: conta contratos com
+  // data_ativacao = hoje. Usa um endpoint dedicado e leve no ixc-query
+  // (count_instalacoes_dia) para evitar estourar o limite de CPU do
+  // comercial-dashboard (WORKER_RESOURCE_LIMIT).
   const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const monthStartSP = `${todayStrSP.slice(0, 8)}01`;
   const instalacoesDoDiaQuery = useQuery<number>({
-    queryKey: ["agenda-finalizadas-comercial", monthStartSP, todayStrSP],
+    queryKey: ["agenda-finalizadas-comercial", todayStrSP],
     staleTime: 2 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
     retry: 1,
     queryFn: async () => {
-      const { data: agg, error } = await supabase.functions.invoke("comercial-dashboard", {
-        body: {
-          startDate: monthStartSP,
-          endDate: todayStrSP,
-          rankingStartDate: monthStartSP,
-          rankingEndDate: todayStrSP,
-        },
+      const { data: agg, error } = await supabase.functions.invoke("ixc-query", {
+        body: { action: "count_instalacoes_dia", date_from: todayStrSP },
       });
       if (error) throw error;
-      return Number((agg as any)?.instalacoesDoDiaCount ?? 0);
+      return Number((agg as any)?.count ?? 0);
     },
   });
 

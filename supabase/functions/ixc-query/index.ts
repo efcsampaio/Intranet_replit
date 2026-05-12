@@ -1695,6 +1695,35 @@ Deno.serve(async (req) => {
       );
     }
 
+    // ---------------- COUNT INSTALACOES DIA ----------------
+    // Conta contratos com data_ativacao = hoje (mesma fonte do card
+    // "Instalações do dia" do Comercial), porém de forma leve para não
+    // estourar o limite de CPU do edge function.
+    if (action === "count_instalacoes_dia") {
+      const today =
+        body.date_from ??
+        new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+      const grid = JSON.stringify([
+        { TB: "cliente_contrato.data_ativacao", OP: ">=", P: today },
+        { TB: "cliente_contrato.data_ativacao", OP: "<=", P: today },
+      ]);
+      const r = await ixcRequest(API_TOKEN, "cliente_contrato", {
+        qtype: "cliente_contrato.data_ativacao",
+        query: today,
+        oper: "=",
+        grid_param: grid,
+        page: "1",
+        rp: "1",
+        sortname: "cliente_contrato.data_ativacao",
+        sortorder: "desc",
+      });
+      const total = Number(r?.total ?? 0);
+      return new Response(
+        JSON.stringify({ ok: true, count: Number.isFinite(total) ? total : 0, date: today }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     throw new Error(`action desconhecida: ${action}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
