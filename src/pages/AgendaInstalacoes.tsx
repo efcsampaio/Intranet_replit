@@ -352,6 +352,17 @@ export default function AgendaInstalacoes() {
                 >
                   Pendentes <span className="ml-1 opacity-80">{pendentes}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("finished")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "finished"
+                      ? "bg-teal-500/20 border-teal-400/60 text-teal-300 shadow-[0_0_0_1px_rgba(45,212,191,0.25)]"
+                      : "bg-white/5 border-white/10 text-teal-300/80 hover:bg-teal-500/10"
+                  }`}
+                >
+                  Finalizadas <span className="ml-1 opacity-80">{finalizadas}</span>
+                </button>
               </div>
             </div>
 
