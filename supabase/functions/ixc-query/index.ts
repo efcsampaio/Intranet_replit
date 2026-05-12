@@ -537,6 +537,7 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           },
         );
+      }
     }
 
     if (action === "get_os_statuses") {
