@@ -151,9 +151,7 @@ export default function AgendaInstalacoes() {
       });
     } else if (preset === "1") {
       base = base.filter(
-        (i) =>
-          (i.scheduled_at && localYmd(i.scheduled_at) === todayYmd) ||
-          isFinishedToday(i),
+        (i) => i.scheduled_at && localYmd(i.scheduled_at) === todayYmd,
       );
     } else if (preset === "tomorrow") {
       const t = new Date();
