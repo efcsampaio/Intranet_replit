@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
             },
             body: JSON.stringify({
               installation_id: r.id,
-              tipo: "confirmacao_24h",
+              tipo: tipoEnvio,
             }),
           },
         );
