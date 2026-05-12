@@ -98,6 +98,7 @@ export default function AgendaInstalacoes() {
         whatsapp_message: null,
         confirmed_at: null,
         reschedule_reason: null,
+        status_ixc: "A",
       },
       {
         id: "mock-2",
@@ -114,6 +115,7 @@ export default function AgendaInstalacoes() {
         whatsapp_message: null,
         confirmed_at: null,
         reschedule_reason: null,
+        status_ixc: "AS",
       },
       {
         id: "mock-3",
@@ -130,6 +132,7 @@ export default function AgendaInstalacoes() {
         whatsapp_message: null,
         confirmed_at: null,
         reschedule_reason: null,
+        status_ixc: "DS",
       },
     ];
     const all = [...mocks, ...data];
@@ -341,7 +344,7 @@ export default function AgendaInstalacoes() {
                       <th className="px-4 py-3 font-medium text-center">Data / Período</th>
                       <th className="px-4 py-3 font-medium text-center">Cliente</th>
                       <th className="px-4 py-3 font-medium text-center">Telefone</th>
-                      <th className="px-4 py-3 font-medium text-center">Cidade</th>
+                      <th className="px-4 py-3 font-medium text-center">Status IXC</th>
                       <th className="px-4 py-3 font-medium text-center">Técnico</th>
                       <th className="px-4 py-3 font-medium min-w-[280px] text-center">Status</th>
                     </tr>
@@ -394,7 +397,29 @@ export default function AgendaInstalacoes() {
                             </button>
                           </td>
                           <td className="px-4 py-3 text-slate-300 whitespace-nowrap text-center">{i.phone}</td>
-                          <td className="px-4 py-3 text-slate-300 text-center">{i.city ?? "—"}</td>
+                          <td className="px-4 py-3 text-center">
+                            {(() => {
+                              const code = (i.status_ixc ?? "").toUpperCase();
+                              const map: Record<string, { label: string; cls: string }> = {
+                                AB: { label: "Aberta", cls: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
+                                AN: { label: "Análise", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+                                EN: { label: "Encaminhada", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" },
+                                AS: { label: "Assumida", cls: "bg-violet-500/15 text-violet-300 border-violet-500/30" },
+                                A:  { label: "Agendada", cls: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30" },
+                                DS: { label: "Deslocamento", cls: "bg-blue-500/15 text-blue-300 border-blue-500/30" },
+                                EX: { label: "Execução", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
+                                F:  { label: "Finalizada", cls: "bg-emerald-600/20 text-emerald-200 border-emerald-600/40" },
+                                AG: { label: "Aguardando agend.", cls: "bg-orange-500/15 text-orange-300 border-orange-500/30" },
+                                C:  { label: "Cancelada", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
+                              };
+                              const info = map[code] ?? { label: code || "—", cls: "bg-white/5 text-slate-400 border-white/10" };
+                              return (
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${info.cls}`}>
+                                  {info.label}
+                                </span>
+                              );
+                            })()}
+                          </td>
                           <td className="px-4 py-3 text-slate-300 text-center">
                             {i.tecnico_name ? (
                               <span className="inline-flex items-center gap-1.5 justify-center">

@@ -875,6 +875,7 @@ export type Database = {
           reschedule_reason: string | null
           scheduled_at: string
           status_contato: string
+          status_ixc: string | null
           tecnico_id: string | null
           tecnico_name: string | null
           updated_at: string
@@ -896,6 +897,7 @@ export type Database = {
           reschedule_reason?: string | null
           scheduled_at: string
           status_contato?: string
+          status_ixc?: string | null
           tecnico_id?: string | null
           tecnico_name?: string | null
           updated_at?: string
@@ -917,6 +919,7 @@ export type Database = {
           reschedule_reason?: string | null
           scheduled_at?: string
           status_contato?: string
+          status_ixc?: string | null
           tecnico_id?: string | null
           tecnico_name?: string | null
           updated_at?: string
