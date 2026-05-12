@@ -124,6 +124,18 @@ export default function AgendaInstalacoes() {
   const risco = filtered.filter(
     (i) => i.status_contato === "reagendar" || i.status_contato === "aguardando",
   ).length;
+
+  const isPending = (sc: string) =>
+    sc === "aguardando" || sc === "nao_contatado";
+
+  const displayed = useMemo(() => {
+    if (statusFilter === "confirmed")
+      return filtered.filter((i) => i.status_contato === "confirmado");
+    if (statusFilter === "pending")
+      return filtered.filter((i) => isPending(i.status_contato as string));
+    return filtered;
+  }, [filtered, statusFilter]);
+
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
   return (
