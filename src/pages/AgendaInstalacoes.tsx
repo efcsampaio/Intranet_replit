@@ -228,7 +228,15 @@ export default function AgendaInstalacoes() {
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+                <div className="flex items-end justify-between gap-2">
+                  <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+                  <span
+                    title="Instalações em execução pelo técnico"
+                    className="inline-flex items-center gap-1 rounded-full border border-fuchsia-500/30 bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-300"
+                  >
+                    Execução <span className="opacity-90">{execucao}</span>
+                  </span>
+                </div>
               )}
               <p className={cardDescClass}>próximos {presetLabel.toLowerCase()}</p>
             </div>
