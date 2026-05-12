@@ -470,15 +470,26 @@ Deno.serve(async (req) => {
             const cidadeId = cli.cidade ?? cli.id_cidade;
             const city = cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "";
 
-            // Datas/horas reais do agendamento vindas do IXC
-            const dhInicio = String(t.data_hora_agendamento ?? "").trim();
-            const dhFim = String(t.data_hora_final_agendamento ?? "").trim();
+            // Datas/horas reais do agendamento vindas do IXC. Algumas bases usam
+            // data_agenda em vez de data_hora_agendamento; sem esse fallback a OS
+            // era filtrada como sem data e não atualizava técnico/status.
+            const dhInicio = String(
+              t.data_hora_agendamento ??
+              t.data_agenda ??
+              t.data_reservada ??
+              t.data_agendamento ??
+              "",
+            ).trim();
+            const dhFim = String(
+              t.data_hora_final_agendamento ??
+              t.data_fim_agendamento ??
+              t.data_final_agendamento ??
+              "",
+            ).trim();
             const data = dhInicio.slice(0, 10);
-            const horaInicio = dhInicio.slice(11, 19);
-            const horaFim = dhFim.slice(11, 19) || null;
-            const scheduled_at = data
-              ? `${data}T${horaInicio || "00:00:00"}`
-              : "";
+            const horaInicio = dhInicio.length > 10 ? dhInicio.slice(11, 19) : "00:00:00";
+            const horaFim = dhFim.length > 10 ? dhFim.slice(11, 19) : null;
+            const scheduled_at = data ? `${data}T${horaInicio || "00:00:00"}` : "";
             const periodo = periodoFromHorario(horaInicio);
 
             const tecId = pickTecId(t);
