@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loader2 } from "lucide-react";
 import type { InstallationContact } from "@/hooks/useAgendaInstalacoes";
+import { renderTemplatePreview } from "@/lib/whatsappTemplatePreview";
 
 interface Props {
   open: boolean;
@@ -65,7 +66,7 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
           items.push({
             id: `inst-${r.id}-${idx}`,
             direction: "sent",
-            content: r.whatsapp_message as string,
+            content: renderTemplatePreview(r.whatsapp_message as string),
             created_at: r.whatsapp_sent_at as string,
           });
         }
