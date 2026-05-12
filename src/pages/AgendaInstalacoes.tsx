@@ -377,7 +377,7 @@ export default function AgendaInstalacoes() {
                       setDateRange(r ? { from: r.from, to: r.to } : undefined);
                       if (r?.from && r?.to) setCalendarOpen(false);
                     }}
-                    numberOfMonths={2}
+                    numberOfMonths={typeof window !== "undefined" && window.innerWidth < 640 ? 1 : 2}
                     initialFocus
                     className={cn("p-3 pointer-events-auto")}
                   />
