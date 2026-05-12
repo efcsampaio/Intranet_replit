@@ -23,7 +23,8 @@ interface Body {
     | "list_coverage"
     | "list_late_payers"
     | "list_churn"
-    | "list_os_instalacao";
+    | "list_os_instalacao"
+    | "get_os_statuses";
   whatsapp?: string;
   cpf?: string;
   client_id?: string | number;
@@ -531,6 +532,53 @@ Deno.serve(async (req) => {
         await logCall(admin, "list_os_instalacao", false, { error: String(e?.message ?? e) });
         return new Response(
           JSON.stringify({ ok: true, os: [], ixc_error: String(e?.message ?? e).slice(0, 200) }),
+          {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
+    }
+
+    if (action === "get_os_statuses") {
+      const ids: string[] = Array.isArray((body as any).os_ids)
+        ? (body as any).os_ids.map((x: any) => String(x).trim()).filter(Boolean)
+        : [];
+      if (!ids.length) {
+        return new Response(JSON.stringify({ ok: true, statuses: {} }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      try {
+        const statuses: Record<string, string | null> = {};
+        // IXC aceita IN via query CSV com qtype=su_oss_chamado.id
+        const chunkSize = 100;
+        for (let i = 0; i < ids.length; i += chunkSize) {
+          const chunk = ids.slice(i, i + chunkSize);
+          const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
+            qtype: "su_oss_chamado.id",
+            query: chunk.join(","),
+            oper: "IN",
+            page: "1",
+            rp: String(chunk.length),
+          });
+          const recs: any[] = Array.isArray(r?.registros) ? r.registros : [];
+          for (const t of recs) {
+            statuses[String(t.id)] =
+              String(t.status ?? "").toUpperCase() || null;
+          }
+          for (const id of chunk) {
+            if (!(id in statuses)) statuses[id] = null;
+          }
+        }
+        return new Response(JSON.stringify({ ok: true, statuses }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      } catch (e: any) {
+        return new Response(
+          JSON.stringify({ ok: false, error: String(e?.message ?? e) }),
           {
             status: 200,
             headers: { ...corsHeaders, "Content-Type": "application/json" },

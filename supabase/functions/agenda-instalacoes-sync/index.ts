@@ -123,8 +123,58 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Refresh status_ixc das OS já no banco mas que não vieram nesta sync
+    // (ex.: clientes que voltaram para "Aguardando agendamento" no IXC e
+    // sumiram do range, ou ficaram com status_ixc null por sincs antigas).
+    let refreshed = 0;
+    try {
+      const startRange = new Date();
+      startRange.setUTCHours(0, 0, 0, 0);
+      const endRange = new Date(
+        startRange.getTime() + (days_ahead + 1) * 86400000,
+      );
+      const { data: dbRows } = await admin
+        .from("installation_contacts")
+        .select("os_id, status_ixc")
+        .gte("scheduled_at", startRange.toISOString())
+        .lte("scheduled_at", endRange.toISOString());
+
+      const syncedIds = new Set(
+        osList.map((o) => String(o.os_id ?? "").trim()).filter(Boolean),
+      );
+      const orphanIds = (dbRows ?? [])
+        .map((r: any) => String(r.os_id))
+        .filter((id) => id && !syncedIds.has(id));
+
+      if (orphanIds.length) {
+        const stRes = await fetch(`${SUPABASE_URL}/functions/v1/ixc-query`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${SERVICE_KEY}`,
+          },
+          body: JSON.stringify({
+            action: "get_os_statuses",
+            os_ids: orphanIds,
+          }),
+        });
+        const stData = await stRes.json();
+        const statuses: Record<string, string | null> = stData?.statuses ?? {};
+        for (const id of orphanIds) {
+          const newStatus = statuses[id] ?? null;
+          const { error } = await admin
+            .from("installation_contacts")
+            .update({ status_ixc: newStatus })
+            .eq("os_id", id);
+          if (!error) refreshed++;
+        }
+      }
+    } catch (e) {
+      console.error("orphan refresh failed:", e);
+    }
+
     return new Response(
-      JSON.stringify({ ok: true, synced, skipped }),
+      JSON.stringify({ ok: true, synced, skipped, refreshed }),
       {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
