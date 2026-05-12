@@ -219,10 +219,11 @@ export default function AgendaInstalacoes() {
                       className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/[0.08] transition-colors"
                     >
                       <HelpCircle className="h-3.5 w-3.5" />
-                      Como funciona
+                      <span className="hidden sm:inline">Como funciona</span>
+                      <span className="sm:hidden">Ajuda</span>
                     </button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-[#0b1220] border-white/10 text-white">
+                  <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[85vh] overflow-y-auto bg-[#0b1220] border-white/10 text-white p-4 sm:p-6">
                     <DialogHeader>
                       <DialogTitle className="flex items-center gap-2">
                         <CalendarRange className="h-5 w-5 text-k2-cyan" />
