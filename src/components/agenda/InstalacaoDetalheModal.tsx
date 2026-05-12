@@ -135,6 +135,7 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
     setModo("mesmo_dia");
     setNovoPeriodo((row as any)?.periodo ?? "");
     setNovaData(undefined);
+    setWaText("");
   }, [open, row]);
 
   useEffect(() => {
