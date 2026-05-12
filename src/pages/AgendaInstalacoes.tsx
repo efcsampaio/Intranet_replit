@@ -193,22 +193,25 @@ export default function AgendaInstalacoes() {
           <div className="absolute top-1/3 -right-40 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" />
         </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 md:px-8 py-6 space-y-5">
+        <div className="relative max-w-7xl mx-auto px-3 sm:px-4 md:px-8 py-4 md:py-6 space-y-4 md:space-y-5">
           {/* BLOCO 1 — Cabeçalho/Filtros */}
-          <div className={glassCardClass + " animate-fade-in"}>
-            <div className="flex items-start justify-between flex-wrap gap-4 mb-3">
-              <div>
+          <div className={glassCardClass + " !px-4 !py-4 sm:!px-6 sm:!py-5 animate-fade-in"}>
+            <div className="flex items-start justify-between flex-wrap gap-3 mb-3">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15">
+                  <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-k2-cyan/15 shrink-0">
                     <CalendarRange className="h-4 w-4 text-k2-cyan" />
                   </div>
-                  <h1 className={sectionTitleClass}>Agenda Inteligente de Instalações</h1>
+                  <h1 className={sectionTitleClass + " truncate"}>
+                    <span className="sm:hidden">Agenda Inteligente</span>
+                    <span className="hidden sm:inline">Agenda Inteligente de Instalações</span>
+                  </h1>
                 </div>
-                <p className={cardDescClass}>
+                <p className={cardDescClass + " hidden sm:block"}>
                   Acompanhe as instalações agendadas, confirme com o cliente pelo WhatsApp e reduza cancelamentos e reagendamentos.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Dialog>
                   <DialogTrigger asChild>
                     <button
