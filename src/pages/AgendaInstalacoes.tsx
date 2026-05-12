@@ -305,11 +305,19 @@ export default function AgendaInstalacoes() {
                   ) : (
                     <RefreshCw className="h-3.5 w-3.5" />
                   )}
-                  {isSending
-                    ? "Sincronizando…"
-                    : lastSyncAt
-                      ? `Sincronizado ${lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-                      : "Sincronização automática"}
+                  {isSending ? (
+                    <span className="hidden sm:inline">Sincronizando…</span>
+                  ) : lastSyncAt ? (
+                    <>
+                      <span className="hidden sm:inline">Sincronizado {lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                      <span className="sm:hidden">{lastSyncAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="hidden sm:inline">Sincronização automática</span>
+                      <span className="sm:hidden">Sync</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
