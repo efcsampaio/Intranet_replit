@@ -83,61 +83,7 @@ export default function AgendaInstalacoes() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const mocks: InstallationContact[] = [
-      {
-        id: "mock-1",
-        os_id: "DEMO-1",
-        client_id: "demo1",
-        client_name: "[DEMO] João da Silva",
-        phone: "5511981969605",
-        city: "Goiânia",
-        scheduled_at: new Date(Date.now() + 2 * 86400000).toISOString(),
-        tecnico_name: "Téc. Carlos",
-        tecnico_id: null,
-        status_contato: "boas_vindas_enviada" as any,
-        whatsapp_sent_at: null,
-        whatsapp_message: null,
-        confirmed_at: null,
-        reschedule_reason: null,
-        status_ixc: "A",
-      },
-      {
-        id: "mock-2",
-        os_id: "DEMO-2",
-        client_id: "demo2",
-        client_name: "[DEMO] Maria Oliveira",
-        phone: "5562999990002",
-        city: "Aparecida",
-        scheduled_at: new Date(Date.now() + 86400000).toISOString(),
-        tecnico_name: "Téc. Paulo",
-        tecnico_id: null,
-        status_contato: "confirmado" as any,
-        whatsapp_sent_at: null,
-        whatsapp_message: null,
-        confirmed_at: null,
-        reschedule_reason: null,
-        status_ixc: "AS",
-      },
-      {
-        id: "mock-3",
-        os_id: "DEMO-3",
-        client_id: "demo3",
-        client_name: "[DEMO] Pedro Souza",
-        phone: "5562999990003",
-        city: "Senador Canedo",
-        scheduled_at: new Date().toISOString(),
-        tecnico_name: "Téc. Marcos",
-        tecnico_id: null,
-        status_contato: "tecnico_enviado" as any,
-        whatsapp_sent_at: null,
-        whatsapp_message: null,
-        confirmed_at: null,
-        reschedule_reason: null,
-        status_ixc: "DS",
-      },
-    ];
-    const all = [...mocks, ...data];
-    let base = all.filter(
+    let base = data.filter(
       (i) =>
         !q ||
         i.client_name.toLowerCase().includes(q) ||
