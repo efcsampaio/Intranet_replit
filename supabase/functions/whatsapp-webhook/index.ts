@@ -473,6 +473,43 @@ Deno.serve(async (req) => {
       console.warn("[webhook] installation button handling failed:", e);
     }
 
+    // === Suprime resposta automática da IA para clientes em fluxo de instalação ===
+    // Se enviamos um template de confirmação/agendamento nos últimos 7 dias e o
+    // contato ainda não foi confirmado, NÃO deixamos a Elis (winback) responder —
+    // a interação cabe ao time de instalação (via botões do template ou contato direto).
+    try {
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: pendingInstall } = await admin
+        .from("installation_contacts")
+        .select("id, status_contato, whatsapp_sent_at")
+        .eq("phone", phone)
+        .not("whatsapp_sent_at", "is", null)
+        .gte("whatsapp_sent_at", sevenDaysAgo)
+        .in("status_contato", ["aguardando", "nao_contatado", "reagendar"])
+        .order("whatsapp_sent_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (pendingInstall?.id) {
+        console.log("[webhook] inbound during pending installation flow — suppressing AI:", pendingInstall.id);
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: true, status: "open", last_message_at: new Date().toISOString() })
+          .eq("id", conversationId);
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            ai_suppressed: "pending_installation",
+            installation_contact_id: pendingInstall.id,
+            conversation_id: conversationId,
+          }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+    } catch (e) {
+      console.warn("[webhook] pending-installation suppression check failed:", e);
+    }
+
     if (humanHandoff) {
       const { data: latestAssistant } = await admin
         .from("whatsapp_messages")
