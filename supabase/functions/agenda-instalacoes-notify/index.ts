@@ -21,6 +21,18 @@ const TEMPLATE_BY_TIPO: Record<Tipo, string> = {
   tecnico_a_caminho: "k2_cecilia_tecnico_a_caminho",
 };
 
+// Texto-prévia (espelha o conteúdo aprovado dos templates na Meta).
+// Usado apenas para registro no histórico interno (whatsapp_message).
+function renderPreview(tipo: Tipo, vars: { nome: string; data: string; periodo: string; tecnico: string }): string {
+  if (tipo === "confirmacao_24h") {
+    return `Olá, ${vars.nome}! Aqui é a Cecília da K2 Network 💙\n\nSua instalação está agendada para *${vars.data}* no período da *${vars.periodo}*.\n\nVocê confirma a instalação nesse horário? Responda com *SIM* para confirmar ou *REAGENDAR* se precisar de outra data.`;
+  }
+  if (tipo === "tecnico_associado") {
+    return `Olá, ${vars.nome}! Aqui é a Cecília da K2 Network 💙\n\nJá separamos um técnico para a sua instalação no dia *${vars.data}*, período da *${vars.periodo}*.\n\nEm breve confirmaremos os últimos detalhes com você.`;
+  }
+  return `Olá, ${vars.nome}! Aqui é a Cecília da K2 Network 💙\n\nO técnico *${vars.tecnico}* já está a caminho do seu endereço no período da *${vars.periodo}*.\n\nQualquer coisa, é só me chamar por aqui!`;
+}
+
 function withCountry(phone: string): string {
   const digits = (phone ?? "").replace(/\D+/g, "");
   if (!digits) return "";
@@ -141,7 +153,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const messageSummary = `[template:${templateName}] ${parameters.map((p) => p.text).join(" | ")}`;
+    const messageSummary = renderPreview(tipo, { nome, data, periodo, tecnico });
 
     const update: Record<string, unknown> = {
       whatsapp_sent_at: new Date().toISOString(),
