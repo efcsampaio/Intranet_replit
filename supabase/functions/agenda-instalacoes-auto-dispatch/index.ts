@@ -26,9 +26,14 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // Retorna a data (YYYY-MM-DD) de "amanhã" no fuso America/Sao_Paulo.
 function tomorrowBR(): string {
   const now = new Date();
-  // Converte agora para horário BRT (UTC-3, sem DST atualmente).
   const brt = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   brt.setUTCDate(brt.getUTCDate() + 1);
+  return brt.toISOString().slice(0, 10);
+}
+
+function todayBR(): string {
+  const now = new Date();
+  const brt = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   return brt.toISOString().slice(0, 10);
 }
 
