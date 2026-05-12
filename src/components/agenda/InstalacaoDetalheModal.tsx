@@ -52,6 +52,81 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   const [salvando, setSalvando] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
 
+  // Envio de texto livre via WhatsApp (janela 24h)
+  const [waText, setWaText] = useState("");
+  const [enviandoWa, setEnviandoWa] = useState(false);
+
+  async function reloadLogs() {
+    if (!row) return;
+    const items: LogItem[] = [];
+    const { data: insts } = await supabase
+      .from("installation_contacts")
+      .select("id, whatsapp_message, whatsapp_sent_at")
+      .eq("os_id", row.os_id)
+      .not("whatsapp_message", "is", null);
+    const sentDates = (insts ?? []).map((r) => r.whatsapp_sent_at).filter(Boolean) as string[];
+    const sinceIso = sentDates.length > 0 ? sentDates.sort()[0] : null;
+    (insts ?? []).forEach((r, idx) => {
+      if (r.whatsapp_message && r.whatsapp_sent_at) {
+        items.push({
+          id: `inst-${r.id}-${idx}`,
+          direction: "sent",
+          content: renderTemplatePreview(r.whatsapp_message as string),
+          created_at: r.whatsapp_sent_at as string,
+        });
+      }
+    });
+    if (sinceIso) {
+      const normalized = normalize(row.phone);
+      const { data: convs } = await supabase
+        .from("whatsapp_conversations")
+        .select("id")
+        .eq("phone", normalized)
+        .order("last_message_at", { ascending: false })
+        .limit(5);
+      const ids = (convs ?? []).map((c) => c.id);
+      if (ids.length > 0) {
+        const { data: msgs } = await supabase
+          .from("whatsapp_messages")
+          .select("id, role, content, created_at")
+          .in("conversation_id", ids)
+          .gte("created_at", sinceIso)
+          .order("created_at", { ascending: true })
+          .limit(200);
+        (msgs ?? []).forEach((m: any) => {
+          const isUser = m.role === "user" || m.role === "client";
+          items.push({
+            id: `conv-${m.id}`,
+            direction: isUser ? "received" : "sent",
+            content: m.content,
+            created_at: m.created_at,
+          });
+        });
+      }
+    }
+    items.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    setLogs(items);
+  }
+
+  async function enviarWhatsapp() {
+    if (!row || !waText.trim()) return;
+    try {
+      setEnviandoWa(true);
+      const { data, error } = await supabase.functions.invoke("agenda-instalacao-send-text", {
+        body: { installation_id: row.id, text: waText.trim() },
+      });
+      if (error) throw error;
+      if (!(data as any)?.ok) throw new Error((data as any)?.error ?? "falha no envio");
+      setWaText("");
+      toast.success("Mensagem enviada");
+      await reloadLogs();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar");
+    } finally {
+      setEnviandoWa(false);
+    }
+  }
+
   const isReagendar = row?.status_contato === "reagendar";
 
   useEffect(() => {
