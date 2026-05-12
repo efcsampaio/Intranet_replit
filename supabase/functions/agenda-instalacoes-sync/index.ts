@@ -163,6 +163,12 @@ Deno.serve(async (req) => {
         const statuses: Record<string, string | null> = stData?.statuses ?? {};
         console.log("[orphan] statuses=", JSON.stringify(statuses));
         for (const id of orphanIds) {
+          // Se a lookup não retornou status para esse OS, NÃO sobrescreve com null —
+          // mantém o valor antigo no banco para evitar apagar status existentes.
+          if (!(id in statuses)) {
+            console.log("[orphan] skip", id, "(no status returned)");
+            continue;
+          }
           const newStatus = statuses[id] ?? null;
           const { data: upd, error } = await admin
             .from("installation_contacts")
