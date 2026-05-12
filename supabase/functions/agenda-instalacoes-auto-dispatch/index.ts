@@ -71,8 +71,11 @@ Deno.serve(async (req) => {
       console.error("[auto-dispatch] sync falhou:", e);
     }
 
-    // 2) Busca instalações de amanhã que ainda NÃO receberam mensagem.
-    const dayBR = tomorrowBR(); // YYYY-MM-DD em BRT
+    // 2) Determina dia-alvo. Default = amanhã (rotina diária).
+    //    Pode receber override: { target: "today" } ou { target_date: "YYYY-MM-DD" }.
+    const dayBR: string =
+      bodyIn?.target_date ??
+      (bodyIn?.target === "today" ? todayBR() : tomorrowBR());
     // Janela em UTC: dia BRT 00:00 -> 23:59:59 == UTC 03:00 do dayBR -> 02:59:59 do dia seguinte
     const startUtc = `${dayBR}T03:00:00.000Z`;
     const endDate = new Date(`${dayBR}T03:00:00.000Z`);
