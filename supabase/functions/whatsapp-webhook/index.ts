@@ -415,8 +415,9 @@ Deno.serve(async (req) => {
           await admin.from("installation_contacts").update(patch).eq("id", contact.id);
           console.log("[webhook] installation_contacts updated:", contact.id, patch.status_contato);
 
-          // Se for handoff humano, marca a conversa também
-          if (isAtendente) {
+          // Reagendar e "Falar com atendente" também marcam handoff humano —
+          // o time precisa entrar em contato pra remarcar/atender.
+          if (isAtendente || isReagendar) {
             await admin
               .from("whatsapp_conversations")
               .update({ human_handoff: true })
@@ -428,7 +429,7 @@ Deno.serve(async (req) => {
           const replyText = isConfirm
             ? "Show! Tá tudo certinho então 💙 Nosso técnico vai chegar no horário combinado. Qualquer coisa, é só chamar por aqui!"
             : isReagendar
-            ? "Tranquilo! Vou avisar o time pra entrar em contato e remarcar com você. 🙏"
+            ? "Entendi! 🗓️ Vou passar agora pro nosso time de agendamento entrar em contato com você pra encontrar a melhor data. Em instantes alguém te chama por aqui, tá bom? 🙏"
             : "Beleza! Já vou chamar um atendente pra te ajudar por aqui. 💬";
 
           try {

@@ -452,7 +452,17 @@ export default function AgendaInstalacoes() {
                                 setDetailRow(i);
                                 setDetailOpen(true);
                               }}
-                              className="hover:underline hover:text-k2-cyan transition-colors cursor-pointer"
+                              className={cn(
+                                "hover:underline transition-colors cursor-pointer",
+                                i.status_contato === "reagendar"
+                                  ? "text-red-500 font-bold animate-pulse hover:text-red-400"
+                                  : "hover:text-k2-cyan",
+                              )}
+                              title={
+                                i.status_contato === "reagendar"
+                                  ? "Cliente solicitou reagendamento — entrar em contato"
+                                  : undefined
+                              }
                             >
                               {i.client_name}
                             </button>
