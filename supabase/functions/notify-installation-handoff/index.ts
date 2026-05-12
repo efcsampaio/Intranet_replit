@@ -14,7 +14,7 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
 
 // Números fixos dos responsáveis pelo handoff humano de instalações
-const HANDOFF_NUMBERS = ["5511961786502", "5511961813037"];
+const HANDOFF_NUMBERS = ["5511961786502", "5511961813037", "5511978625686"];
 const TEMPLATE_NAME = "handoff_humano_atendimento";
 const TEMPLATE_LANG = "pt_BR";
 
