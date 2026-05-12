@@ -146,6 +146,7 @@ Deno.serve(async (req) => {
         .map((r: any) => String(r.os_id))
         .filter((id) => id && !syncedIds.has(id));
 
+      console.log("[orphan] dbRows=", (dbRows ?? []).length, "syncedIds=", syncedIds.size, "orphanIds=", orphanIds.length);
       if (orphanIds.length) {
         const stRes = await fetch(`${SUPABASE_URL}/functions/v1/ixc-query`, {
           method: "POST",
@@ -160,13 +161,20 @@ Deno.serve(async (req) => {
         });
         const stData = await stRes.json();
         const statuses: Record<string, string | null> = stData?.statuses ?? {};
+        console.log("[orphan] statuses=", JSON.stringify(statuses));
         for (const id of orphanIds) {
           const newStatus = statuses[id] ?? null;
-          const { error } = await admin
+          const { data: upd, error } = await admin
             .from("installation_contacts")
             .update({ status_ixc: newStatus })
-            .eq("os_id", id);
-          if (!error) refreshed++;
+            .eq("os_id", id)
+            .select("os_id, status_ixc");
+          if (error) {
+            console.error("[orphan] update err for", id, error);
+          } else {
+            console.log("[orphan] updated", id, "→", newStatus, "rows=", upd?.length ?? 0);
+            refreshed++;
+          }
         }
       }
     } catch (e) {
