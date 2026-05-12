@@ -23,6 +23,7 @@ import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 
 const PRESETS = [
   { id: "1", label: "Hoje", days: 1 },
+  { id: "tomorrow", label: "Amanhã", days: 2 },
   { id: "7", label: "7 dias", days: 7 },
   { id: "15", label: "15 dias", days: 15 },
   { id: "30", label: "30 dias", days: 30 },
