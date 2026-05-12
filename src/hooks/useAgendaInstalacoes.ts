@@ -21,6 +21,7 @@ export interface InstallationContact {
   whatsapp_message: string | null;
   confirmed_at: string | null;
   reschedule_reason: string | null;
+  status_ixc: string | null;
 }
 
 export function useAgendaInstalacoes(daysAhead: number = 7) {
@@ -31,12 +32,15 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
     queryKey: ["installation_contacts", daysAhead],
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const now = new Date();
-      const end = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+      // Inicia no começo do dia atual (00:00 local) para incluir agendamentos
+      // de hoje cuja hora já passou — eles ainda devem aparecer na agenda.
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      const end = new Date(startOfToday.getTime() + daysAhead * 24 * 60 * 60 * 1000);
       const { data, error } = await supabase
         .from("installation_contacts")
         .select("*")
-        .gte("scheduled_at", now.toISOString())
+        .gte("scheduled_at", startOfToday.toISOString())
         .lte("scheduled_at", end.toISOString())
         .order("scheduled_at", { ascending: true });
       if (error) throw error;

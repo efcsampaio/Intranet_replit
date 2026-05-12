@@ -483,6 +483,7 @@ Deno.serve(async (req) => {
               hora_fim: horaFim,
               tecnico_name: tecId ? (tecnicoMap[String(tecId)] ?? null) : null,
               tecnico_id: tecId ? String(tecId) : null,
+              status_ixc: String(t.status ?? "").toUpperCase() || null,
             };
           })
           .filter((o) => o.os_id && o.client_id && o.scheduled_at);

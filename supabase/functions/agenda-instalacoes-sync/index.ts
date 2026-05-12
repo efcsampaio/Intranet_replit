@@ -105,6 +105,7 @@ Deno.serve(async (req) => {
         periodo: os.periodo ?? null,
         hora_inicio: (os as any).hora_inicio ?? null,
         hora_fim: (os as any).hora_fim ?? null,
+        status_ixc: (os as any).status_ixc ?? null,
       };
       if (!preserveStatus) {
         payload.status_contato = existing?.status_contato ?? "nao_contatado";
