@@ -22,6 +22,7 @@ export interface InstallationContact {
   confirmed_at: string | null;
   reschedule_reason: string | null;
   status_ixc: string | null;
+  updated_at?: string | null;
 }
 
 export function useAgendaInstalacoes(daysAhead: number = 7) {
