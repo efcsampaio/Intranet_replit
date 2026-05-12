@@ -42,6 +42,10 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Permite override via body: { target: "today" | "tomorrow", target_date: "YYYY-MM-DD" }
+  let bodyIn: any = {};
+  try { bodyIn = await req.json(); } catch { /* ignore */ }
+
   const startedAt = new Date().toISOString();
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
     auth: { persistSession: false },
