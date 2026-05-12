@@ -511,7 +511,7 @@ Deno.serve(async (req) => {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+              Authorization: `Bearer ${SERVICE_ROLE}`,
             },
             body: JSON.stringify({
               installation_contact_id: pendingInstall.id,
