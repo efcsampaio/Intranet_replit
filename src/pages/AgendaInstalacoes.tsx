@@ -107,23 +107,27 @@ export default function AgendaInstalacoes() {
     (i.status_contato as string) === "concluida" ||
     String(i.status_ixc ?? "").toUpperCase() === "F";
 
+  const isExecucao = (i: InstallationContact) =>
+    String(i.status_ixc ?? "").toUpperCase() === "EX";
+
+  const isPending = (i: InstallationContact) =>
+    !isFinished(i) &&
+    !isExecucao(i) &&
+    i.status_contato !== "confirmado" &&
+    (i.status_contato === "aguardando" ||
+      i.status_contato === "nao_contatado" ||
+      !i.status_contato);
+
   const total = filtered.length;
   const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
-  const pendentes = filtered.filter(
-    (i) =>
-      !isFinished(i) &&
-      (i.status_contato === "aguardando" || i.status_contato === "nao_contatado"),
-  ).length;
+  const pendentes = filtered.filter(isPending).length;
+  const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadas = filtered.filter(isFinished).length;
   const risco = filtered.filter(
     (i) =>
       !isFinished(i) &&
       (i.status_contato === "reagendar" || i.status_contato === "aguardando"),
   ).length;
-
-  const isPending = (i: InstallationContact) =>
-    !isFinished(i) &&
-    (i.status_contato === "aguardando" || i.status_contato === "nao_contatado");
 
   const displayed = useMemo(() => {
     if (statusFilter === "confirmed")
@@ -224,7 +228,15 @@ export default function AgendaInstalacoes() {
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+                <div className="flex items-end justify-between gap-2">
+                  <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+                  <span
+                    title="Instalações em execução pelo técnico"
+                    className="inline-flex items-center gap-1 rounded-full border border-fuchsia-500/30 bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-300"
+                  >
+                    Execução <span className="opacity-90">{execucao}</span>
+                  </span>
+                </div>
               )}
               <p className={cardDescClass}>próximos {presetLabel.toLowerCase()}</p>
             </div>
