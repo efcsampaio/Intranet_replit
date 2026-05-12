@@ -22,13 +22,15 @@ interface Body {
     | "list_plans"
     | "list_coverage"
     | "list_late_payers"
-    | "list_churn";
+    | "list_churn"
+    | "list_os_instalacao";
   whatsapp?: string;
   cpf?: string;
   client_id?: string | number;
   limit?: number;
   // list_churn
   days_back?: number;        // janela em dias (default 90)
+  days_ahead?: number;       // janela futura para OS de instalação
   date_from?: string;        // YYYY-MM-DD (alternativa a days_back)
   date_to?: string;          // YYYY-MM-DD
   exclude_inadimplencia?: boolean; // default true
@@ -376,9 +378,10 @@ Deno.serve(async (req) => {
         });
         const records: any[] = Array.isArray(r?.registros) ? r.registros : [];
 
-        // 2) Filtra apenas OS de instalação por id_assunto e exclui status finalizado/cancelado/excluído
+        // 2) Filtra apenas OS de instalação por id_assunto e exclui somente status finais.
+        // EX no IXC significa "Execução", então deve continuar aparecendo na agenda.
         const INSTALL_ASSUNTO_IDS = ["7", "27", "32", "65", "83"];
-        const STATUS_EXCLUIR = new Set(["F", "C", "EX"]);
+        const STATUS_EXCLUIR = new Set(["F", "C"]);
         const installs = records.filter((t) =>
           INSTALL_ASSUNTO_IDS.includes(String(t.id_assunto)) &&
           !STATUS_EXCLUIR.has(String(t.status ?? "").toUpperCase())
@@ -468,15 +471,26 @@ Deno.serve(async (req) => {
             const cidadeId = cli.cidade ?? cli.id_cidade;
             const city = cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "";
 
-            // Datas/horas reais do agendamento vindas do IXC
-            const dhInicio = String(t.data_hora_agendamento ?? "").trim();
-            const dhFim = String(t.data_hora_final_agendamento ?? "").trim();
+            // Datas/horas reais do agendamento vindas do IXC. Algumas bases usam
+            // data_agenda em vez de data_hora_agendamento; sem esse fallback a OS
+            // era filtrada como sem data e não atualizava técnico/status.
+            const dhInicio = String(
+              t.data_hora_agendamento ??
+              t.data_agenda ??
+              t.data_reservada ??
+              t.data_agendamento ??
+              "",
+            ).trim();
+            const dhFim = String(
+              t.data_hora_final_agendamento ??
+              t.data_fim_agendamento ??
+              t.data_final_agendamento ??
+              "",
+            ).trim();
             const data = dhInicio.slice(0, 10);
-            const horaInicio = dhInicio.slice(11, 19);
-            const horaFim = dhFim.slice(11, 19) || null;
-            const scheduled_at = data
-              ? `${data}T${horaInicio || "00:00:00"}`
-              : "";
+            const horaInicio = dhInicio.length > 10 ? dhInicio.slice(11, 19) : "00:00:00";
+            const horaFim = dhFim.length > 10 ? dhFim.slice(11, 19) : null;
+            const scheduled_at = data ? `${data}T${horaInicio || "00:00:00"}` : "";
             const periodo = periodoFromHorario(horaInicio);
 
             const tecId = pickTecId(t);
