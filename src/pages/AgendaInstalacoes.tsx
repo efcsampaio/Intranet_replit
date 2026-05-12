@@ -62,7 +62,7 @@ export default function AgendaInstalacoes() {
     let cancelled = false;
     const run = async () => {
       try {
-        await syncRef.current();
+        await syncRef.current({ silent: true });
       } finally {
         if (!cancelled) setLastSyncAt(new Date());
       }
