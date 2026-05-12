@@ -265,9 +265,41 @@ export default function AgendaInstalacoes() {
                 </div>
                 <h2 className={sectionTitleClass}>Instalações agendadas</h2>
               </div>
-              <span className="text-xs text-slate-400">
-                {total} instalações · <span className="text-emerald-400">{confirmadas} confirmadas</span> · <span className="text-k2-orange">{pendentes} pendentes</span>
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("all")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "all"
+                      ? "bg-k2-cyan/20 border-k2-cyan/60 text-k2-cyan shadow-[0_0_0_1px_rgba(34,211,238,0.25)]"
+                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  Todas <span className="ml-1 opacity-80">{total}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("confirmed")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "confirmed"
+                      ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-300 shadow-[0_0_0_1px_rgba(52,211,153,0.25)]"
+                      : "bg-white/5 border-white/10 text-emerald-300/80 hover:bg-emerald-500/10"
+                  }`}
+                >
+                  Confirmadas <span className="ml-1 opacity-80">{confirmadas}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("pending")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "pending"
+                      ? "bg-k2-orange/20 border-k2-orange/60 text-k2-orange shadow-[0_0_0_1px_rgba(251,146,60,0.25)]"
+                      : "bg-white/5 border-white/10 text-k2-orange/80 hover:bg-k2-orange/10"
+                  }`}
+                >
+                  Pendentes <span className="ml-1 opacity-80">{pendentes}</span>
+                </button>
+              </div>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/60">
