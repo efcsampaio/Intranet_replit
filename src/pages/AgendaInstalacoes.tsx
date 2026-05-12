@@ -7,6 +7,8 @@ import {
   UserCog,
   RefreshCw,
   Loader2,
+  CalendarIcon,
+  X,
 } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -20,6 +22,9 @@ import {
 import { useAgendaInstalacoes, type InstallationContact } from "@/hooks/useAgendaInstalacoes";
 import { ProgressCircleBar, type StageKey } from "@/components/ProgressCircleBar";
 import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 const PRESETS = [
   { id: "1", label: "Hoje", days: 1 },
