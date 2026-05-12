@@ -110,23 +110,27 @@ export default function AgendaInstalacoes() {
         i.phone.toLowerCase().includes(q) ||
         (i.city ?? "").toLowerCase().includes(q),
     );
-    if (customDate) {
-      const yyyy = customDate.getFullYear();
-      const mm = String(customDate.getMonth() + 1).padStart(2, "0");
-      const dd = String(customDate.getDate()).padStart(2, "0");
-      const ymd = `${yyyy}-${mm}-${dd}`;
-      base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
+    const toYmd = (d: Date) => {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    };
+    if (dateRange?.from) {
+      const fromYmd = toYmd(dateRange.from);
+      const toYmdStr = toYmd(dateRange.to ?? dateRange.from);
+      base = base.filter((i) => {
+        const d = (i.scheduled_at ?? "").slice(0, 10);
+        return d >= fromYmd && d <= toYmdStr;
+      });
     } else if (preset === "tomorrow") {
       const t = new Date();
       t.setDate(t.getDate() + 1);
-      const yyyy = t.getFullYear();
-      const mm = String(t.getMonth() + 1).padStart(2, "0");
-      const dd = String(t.getDate()).padStart(2, "0");
-      const ymd = `${yyyy}-${mm}-${dd}`;
+      const ymd = toYmd(t);
       base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
     }
     return base;
-  }, [data, search, preset, customDate]);
+  }, [data, search, preset, dateRange]);
 
   const isFinished = (i: InstallationContact) =>
     (i.status_contato as string) === "finalizada" ||
