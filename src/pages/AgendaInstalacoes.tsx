@@ -621,7 +621,10 @@ export default function AgendaInstalacoes() {
                           <td className="px-4 py-3 text-slate-300 whitespace-nowrap text-center">{i.phone}</td>
                           <td className="px-4 py-3 text-center">
                             {(() => {
-                              const code = (i.status_ixc ?? "").toUpperCase();
+                              let code = (i.status_ixc ?? "").toUpperCase();
+                              const periodoVal = (i as any).periodo as string | null;
+                              const hasSchedule = !!i.scheduled_at && !!periodoVal && periodoVal !== "A confirmar";
+                              if (code === "AG" && hasSchedule) code = "A";
                               const map: Record<string, { label: string; cls: string }> = {
                                 AB: { label: "Aberta", cls: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
                                 AN: { label: "Análise", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
