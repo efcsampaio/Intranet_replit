@@ -42,7 +42,7 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
-type StatusFilter = "all" | "confirmed" | "pending";
+type StatusFilter = "all" | "confirmed" | "pending" | "finished";
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
