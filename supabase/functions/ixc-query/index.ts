@@ -456,9 +456,9 @@ Deno.serve(async (req) => {
           if (!horaStr) return "A confirmar";
           const h = parseInt(horaStr.slice(0, 2), 10);
           if (Number.isNaN(h)) return "A confirmar";
-          if (h >= 0 && h < 13) return "Manhã";
+          if (h >= 9 && h < 13) return "Manhã";
           if (h >= 13 && h < 18) return "Tarde";
-          if (h >= 18 && h <= 23) return "Noite";
+          if (h >= 18 && h < 20) return "Noite";
           return "A confirmar";
         };
 
