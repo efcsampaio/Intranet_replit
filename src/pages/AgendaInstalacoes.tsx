@@ -325,14 +325,14 @@ export default function AgendaInstalacoes() {
                         </tr>
                       ))
                     )}
-                    {!isLoading && filtered.length === 0 && (
+                    {!isLoading && displayed.length === 0 && (
                       <tr>
                         <td colSpan={6} className="px-4 py-10 text-center text-slate-500 text-sm">
-                          Nenhuma instalação encontrada. Clique em "Sincronizar IXC" para buscar a agenda.
+                          Nenhuma instalação encontrada para o filtro selecionado.
                         </td>
                       </tr>
                     )}
-                    {!isLoading && filtered.map((i) => {
+                    {!isLoading && displayed.map((i) => {
                       return (
                         <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors text-center">
                           <td className="px-4 py-3 text-slate-100 whitespace-nowrap text-center">
