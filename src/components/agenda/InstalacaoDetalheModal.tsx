@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2 } from "lucide-react";
+import { Loader2, AlertTriangle } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { InstallationContact } from "@/hooks/useAgendaInstalacoes";
 import { renderTemplatePreview } from "@/lib/whatsappTemplatePreview";
 
@@ -32,9 +37,30 @@ function normalize(p: string) {
   return d.startsWith("55") ? d : "55" + d;
 }
 
+const PERIODOS = ["Manhã", "Tarde", "Noite"];
+
 export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Props) {
+  const qc = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [logs, setLogs] = useState<LogItem[]>([]);
+
+  // Tratativa de reagendamento
+  const [nota, setNota] = useState("");
+  const [modo, setModo] = useState<"mesmo_dia" | "outro_dia">("mesmo_dia");
+  const [novoPeriodo, setNovoPeriodo] = useState<string>("");
+  const [novaData, setNovaData] = useState<Date | undefined>();
+  const [salvando, setSalvando] = useState(false);
+  const [calOpen, setCalOpen] = useState(false);
+
+  const isReagendar = row?.status_contato === "reagendar";
+
+  useEffect(() => {
+    if (!open) return;
+    setNota("");
+    setModo("mesmo_dia");
+    setNovoPeriodo((row as any)?.periodo ?? "");
+    setNovaData(undefined);
+  }, [open, row]);
 
   useEffect(() => {
     if (!open || !row) return;
@@ -45,21 +71,16 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
 
       const items: LogItem[] = [];
 
-      // 1) Mensagens enviadas pelo módulo de instalações para esta OS
       const { data: insts } = await supabase
         .from("installation_contacts")
         .select("id, whatsapp_message, whatsapp_sent_at")
         .eq("os_id", row.os_id)
         .not("whatsapp_message", "is", null);
 
-      // Marco temporal: primeiro envio (boas-vindas) desta OS
       const sentDates = (insts ?? [])
         .map((r) => r.whatsapp_sent_at)
         .filter(Boolean) as string[];
-      const sinceIso =
-        sentDates.length > 0
-          ? sentDates.sort()[0]
-          : null;
+      const sinceIso = sentDates.length > 0 ? sentDates.sort()[0] : null;
 
       (insts ?? []).forEach((r, idx) => {
         if (r.whatsapp_message && r.whatsapp_sent_at) {
@@ -72,7 +93,6 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
         }
       });
 
-      // 2) Conversas (recebidas/enviadas) pelo telefone — somente depois do envio das boas-vindas
       if (sinceIso) {
         const normalized = normalize(row.phone);
         const { data: convs } = await supabase
@@ -113,6 +133,52 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
     };
   }, [open, row]);
 
+  const podeSalvar = useMemo(() => {
+    if (!nota.trim()) return false;
+    if (modo === "mesmo_dia") return !!novoPeriodo;
+    return !!novaData && !!novoPeriodo;
+  }, [nota, modo, novoPeriodo, novaData]);
+
+  async function salvarTratativa() {
+    if (!row || !podeSalvar) return;
+    try {
+      setSalvando(true);
+      const noteStamp = `[${new Date().toLocaleString("pt-BR")}] ${nota.trim()}`;
+      const novaReason = row.reschedule_reason
+        ? `${row.reschedule_reason}\n---\n${noteStamp}`
+        : noteStamp;
+
+      const patch: Record<string, any> = {
+        reschedule_reason: novaReason,
+        status_contato: "confirmado",
+        confirmed_at: new Date().toISOString(),
+        periodo: novoPeriodo,
+      };
+
+      if (modo === "outro_dia" && novaData) {
+        // Mantém hora original (caso exista) e troca a data
+        const orig = new Date(row.scheduled_at);
+        const novo = new Date(novaData);
+        novo.setHours(orig.getHours(), orig.getMinutes(), 0, 0);
+        patch.scheduled_at = novo.toISOString();
+      }
+
+      const { error } = await supabase
+        .from("installation_contacts")
+        .update(patch)
+        .eq("id", row.id);
+      if (error) throw error;
+
+      toast.success("Tratativa registrada — cliente confirmado");
+      await qc.invalidateQueries({ queryKey: ["installation_contacts"] });
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(`Falha ao salvar: ${e?.message ?? e}`);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   if (!row) return null;
 
   const dataFmt =
@@ -130,12 +196,12 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[600px] bg-slate-950 border-white/10 text-slate-100 backdrop-blur">
+      <DialogContent className="max-w-[640px] bg-slate-950 border-white/10 text-slate-100 backdrop-blur">
         <DialogHeader>
           <DialogTitle>Detalhes da instalação</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+        <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
           <section className="grid grid-cols-2 gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
             <Field label="OS" value={row.os_id} />
             <Field label="Cliente" value={row.client_name} />
@@ -146,6 +212,124 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
             <Field label="Período" value={periodo} />
             <Field label="Status" value={row.status_contato} />
           </section>
+
+          {isReagendar && (
+            <section className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 space-y-3">
+              <div className="flex items-center gap-2 text-red-300 text-sm font-semibold">
+                <AlertTriangle className="h-4 w-4" />
+                Tratativa de reagendamento
+              </div>
+
+              <div>
+                <label className="text-[11px] uppercase tracking-wider text-slate-400">
+                  Nota da tratativa
+                </label>
+                <Textarea
+                  value={nota}
+                  onChange={(e) => setNota(e.target.value)}
+                  placeholder="Ex.: Cliente pediu para mudar para o período da manhã. Confirmado por telefone."
+                  className="mt-1 bg-slate-900/60 border-white/10 text-slate-100 min-h-[70px]"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModo("mesmo_dia")}
+                  className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    modo === "mesmo_dia"
+                      ? "bg-cyan-500/20 border-cyan-400/60 text-cyan-300"
+                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  Mesmo dia / outro período
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModo("outro_dia")}
+                  className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    modo === "outro_dia"
+                      ? "bg-cyan-500/20 border-cyan-400/60 text-cyan-300"
+                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  Outro dia
+                </button>
+              </div>
+
+              {modo === "outro_dia" && (
+                <div>
+                  <label className="text-[11px] uppercase tracking-wider text-slate-400">
+                    Nova data
+                  </label>
+                  <Popover open={calOpen} onOpenChange={setCalOpen}>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className="mt-1 w-full text-left px-3 py-2 rounded-lg border border-white/10 bg-slate-900/60 text-sm text-slate-100"
+                      >
+                        {novaData
+                          ? novaData.toLocaleDateString("pt-BR")
+                          : "Selecionar data"}
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={novaData}
+                        onSelect={(d) => {
+                          setNovaData(d ?? undefined);
+                          setCalOpen(false);
+                        }}
+                        initialFocus
+                        className="p-3 pointer-events-auto"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              )}
+
+              <div>
+                <label className="text-[11px] uppercase tracking-wider text-slate-400">
+                  {modo === "mesmo_dia" ? "Novo período" : "Período"}
+                </label>
+                <div className="mt-1 flex gap-2">
+                  {PERIODOS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setNovoPeriodo(p)}
+                      className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        novoPeriodo === p
+                          ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-300"
+                          : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Ao salvar, o cliente passa para <b>Confirmado</b> (boas-vindas + confirmação na barra
+                de progressão). Quando o técnico estiver em deslocamento, o cliente recebe a próxima
+                mensagem automaticamente.
+              </p>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={!podeSalvar || salvando}
+                  onClick={salvarTratativa}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-500/20 border border-emerald-400/50 px-4 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Salvar tratativa
+                </button>
+              </div>
+            </section>
+          )}
 
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
