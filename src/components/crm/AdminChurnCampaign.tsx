@@ -302,10 +302,10 @@ export function AdminChurnCampaign() {
     })();
   }, []);
 
-  // Persiste no banco as opções de perfil/motivo descobertas em uma busca
+  // Persiste no banco apenas as opções de PERFIL descobertas em uma busca.
+  // Motivos são fixos (lista oficial do IXC) e não são auto-adicionados aqui.
   const persistFilterOptions = async (churn: ChurnItem[]) => {
     const profMap = new Map<string, { name: string; color: string | null }>();
-    const reasonMap = new Map<string, string>();
     churn.forEach((i) => {
       const pKey = i.profile_name ?? "__none__";
       if (!profMap.has(pKey)) {
@@ -314,22 +314,12 @@ export function AdminChurnCampaign() {
           color: i.profile_color ?? null,
         });
       }
-      const rKey = i.cancellation_reason ?? "__none__";
-      if (!reasonMap.has(rKey)) {
-        reasonMap.set(rKey, rKey === "__none__" ? "(sem motivo)" : rKey);
-      }
     });
-    const rows = [
-      ...Array.from(profMap.entries()).map(([key, v]) => ({
-        kind: "profile", key, label: v.name, color: v.color, last_seen_at: new Date().toISOString(),
-      })),
-      ...Array.from(reasonMap.entries()).map(([key, label]) => ({
-        kind: "reason", key, label, color: null, last_seen_at: new Date().toISOString(),
-      })),
-    ];
+    const rows = Array.from(profMap.entries()).map(([key, v]) => ({
+      kind: "profile", key, label: v.name, color: v.color, last_seen_at: new Date().toISOString(),
+    }));
     if (rows.length === 0) return;
     await supabase.from("ixc_churn_filter_options" as any).upsert(rows, { onConflict: "kind,key" });
-    // Atualiza estado local de opções salvas
     setSavedProfileOptions((prev) => {
       const merged = new Map(prev.map((p) => [p.key, p]));
       profMap.forEach((v, k) => merged.set(k, { key: k, name: v.name, color: v.color }));
@@ -337,15 +327,6 @@ export function AdminChurnCampaign() {
         if (a.key === "__none__") return 1;
         if (b.key === "__none__") return -1;
         return a.name.localeCompare(b.name, "pt-BR");
-      });
-    });
-    setSavedReasonOptions((prev) => {
-      const merged = new Map(prev.map((r) => [r.key, r]));
-      reasonMap.forEach((label, k) => merged.set(k, { key: k, label }));
-      return Array.from(merged.values()).sort((a, b) => {
-        if (a.key === "__none__") return 1;
-        if (b.key === "__none__") return -1;
-        return a.label.localeCompare(b.label, "pt-BR");
       });
     });
   };
