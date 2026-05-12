@@ -22,13 +22,15 @@ interface Body {
     | "list_plans"
     | "list_coverage"
     | "list_late_payers"
-    | "list_churn";
+    | "list_churn"
+    | "list_os_instalacao";
   whatsapp?: string;
   cpf?: string;
   client_id?: string | number;
   limit?: number;
   // list_churn
   days_back?: number;        // janela em dias (default 90)
+  days_ahead?: number;       // janela futura para OS de instalação
   date_from?: string;        // YYYY-MM-DD (alternativa a days_back)
   date_to?: string;          // YYYY-MM-DD
   exclude_inadimplencia?: boolean; // default true
