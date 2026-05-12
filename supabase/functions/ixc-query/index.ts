@@ -479,7 +479,7 @@ Deno.serve(async (req) => {
               : "";
             const periodo = periodoFromHorario(horaInicio);
 
-            const tecId = t.id_tecnico ?? t.id_funcionario;
+            const tecId = pickTecId(t);
             return {
               os_id: String(t.id),
               client_id: String(t.id_cliente ?? ""),
