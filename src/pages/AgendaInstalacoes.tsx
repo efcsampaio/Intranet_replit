@@ -399,48 +399,57 @@ export default function AgendaInstalacoes() {
           {/* BLOCO 2 — KPIs */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 [&>div]:!px-3 [&>div]:!py-3 sm:[&>div]:!px-6 sm:[&>div]:!py-5">
             <div className={glassCardClass + " animate-fade-in"}>
-              <div className="flex items-center justify-between mb-3">
-                <span className={cardLabelClass}>Instalações agendadas</span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15">
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Agendadas</span>
+                  <span className="hidden sm:inline">Instalações agendadas</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-k2-cyan/15 shrink-0">
                   <CalendarRange className="h-4 w-4 text-k2-cyan" />
                 </div>
               </div>
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
+                <div className="text-2xl sm:text-3xl font-semibold text-k2-cyan leading-tight">{total}</div>
               )}
-              <p className={cardDescClass}>próximos {presetLabel.toLowerCase()}</p>
+              <p className={cardDescClass + " hidden sm:block"}>próximos {presetLabel.toLowerCase()}</p>
             </div>
 
             <div className={glassCardClass + " animate-fade-in"}>
-              <div className="flex items-center justify-between mb-3">
-                <span className={cardLabelClass}>Instalações confirmadas</span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10">
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Confirmadas</span>
+                  <span className="hidden sm:inline">Instalações confirmadas</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 shrink-0">
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                 </div>
               </div>
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-emerald-400 leading-tight">{confirmadas}</div>
+                <div className="text-2xl sm:text-3xl font-semibold text-emerald-400 leading-tight">{confirmadas}</div>
               )}
-              <p className={cardDescClass}>clientes que confirmaram via WhatsApp</p>
+              <p className={cardDescClass + " hidden sm:block"}>clientes que confirmaram via WhatsApp</p>
             </div>
 
             <div className={glassCardClass + " animate-fade-in"}>
-              <div className="flex items-center justify-between mb-3">
-                <span className={cardLabelClass}>Risco de furo</span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-k2-orange/15">
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Risco</span>
+                  <span className="hidden sm:inline">Risco de furo</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-k2-orange/15 shrink-0">
                   <AlertCircle className="h-4 w-4 text-k2-orange" />
                 </div>
               </div>
               {isLoading ? (
                 <div className="skeleton-shimmer h-8 w-16 rounded-md" />
               ) : (
-                <div className="text-3xl font-semibold text-k2-orange leading-tight">{risco}</div>
+                <div className="text-2xl sm:text-3xl font-semibold text-k2-orange leading-tight">{risco}</div>
               )}
-              <p className={cardDescClass}>clientes sem resposta ou que pediram reagendamento</p>
+              <p className={cardDescClass + " hidden sm:block"}>clientes sem resposta ou que pediram reagendamento</p>
             </div>
           </div>
 
