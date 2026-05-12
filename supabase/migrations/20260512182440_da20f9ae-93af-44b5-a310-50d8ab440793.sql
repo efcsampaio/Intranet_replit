@@ -1,0 +1,1 @@
+ALTER TABLE public.installation_contacts ADD COLUMN IF NOT EXISTS status_ixc text;
