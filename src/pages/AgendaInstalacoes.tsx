@@ -56,8 +56,17 @@ export default function AgendaInstalacoes() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<InstallationContact | null>(null);
+  const [customDate, setCustomDate] = useState<Date | undefined>(undefined);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
-  const days = PRESETS.find((p) => p.id === preset)?.days ?? 7;
+  const presetDays = PRESETS.find((p) => p.id === preset)?.days ?? 7;
+  const days = useMemo(() => {
+    if (!customDate) return presetDays;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diff = Math.ceil((customDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    return Math.max(1, diff);
+  }, [customDate, presetDays]);
   const { data, isLoading, syncFromIxc, isSending } = useAgendaInstalacoes(days);
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const syncRef = useRef(syncFromIxc);
