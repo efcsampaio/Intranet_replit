@@ -61,17 +61,18 @@ export default function AgendaInstalacoes() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<InstallationContact | null>(null);
-  const [customDate, setCustomDate] = useState<Date | undefined>(undefined);
+  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date } | undefined>(undefined);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   const presetDays = PRESETS.find((p) => p.id === preset)?.days ?? 7;
   const days = useMemo(() => {
-    if (!customDate) return presetDays;
+    const ref = dateRange?.to ?? dateRange?.from;
+    if (!ref) return presetDays;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const diff = Math.ceil((customDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    const diff = Math.ceil((ref.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) + 1;
     return Math.max(1, diff);
-  }, [customDate, presetDays]);
+  }, [dateRange, presetDays]);
   const { data, isLoading, syncFromIxc, isSending } = useAgendaInstalacoes(days);
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const syncRef = useRef(syncFromIxc);
@@ -109,23 +110,27 @@ export default function AgendaInstalacoes() {
         i.phone.toLowerCase().includes(q) ||
         (i.city ?? "").toLowerCase().includes(q),
     );
-    if (customDate) {
-      const yyyy = customDate.getFullYear();
-      const mm = String(customDate.getMonth() + 1).padStart(2, "0");
-      const dd = String(customDate.getDate()).padStart(2, "0");
-      const ymd = `${yyyy}-${mm}-${dd}`;
-      base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
+    const toYmd = (d: Date) => {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    };
+    if (dateRange?.from) {
+      const fromYmd = toYmd(dateRange.from);
+      const toYmdStr = toYmd(dateRange.to ?? dateRange.from);
+      base = base.filter((i) => {
+        const d = (i.scheduled_at ?? "").slice(0, 10);
+        return d >= fromYmd && d <= toYmdStr;
+      });
     } else if (preset === "tomorrow") {
       const t = new Date();
       t.setDate(t.getDate() + 1);
-      const yyyy = t.getFullYear();
-      const mm = String(t.getMonth() + 1).padStart(2, "0");
-      const dd = String(t.getDate()).padStart(2, "0");
-      const ymd = `${yyyy}-${mm}-${dd}`;
+      const ymd = toYmd(t);
       base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
     }
     return base;
-  }, [data, search, preset, customDate]);
+  }, [data, search, preset, dateRange]);
 
   const isFinished = (i: InstallationContact) =>
     (i.status_contato as string) === "finalizada" ||
@@ -216,13 +221,13 @@ export default function AgendaInstalacoes() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
                 {PRESETS.map((p) => {
-                  const active = preset === p.id && !customDate;
+                  const active = preset === p.id && !dateRange?.from;
                   return (
                     <button
                       key={p.id}
                       onClick={() => {
                         setPreset(p.id);
-                        setCustomDate(undefined);
+                        setDateRange(undefined);
                       }}
                       className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
                         active ? "bg-cyan-500/20 text-cyan-300" : "text-slate-400 hover:text-slate-200"
@@ -240,21 +245,21 @@ export default function AgendaInstalacoes() {
                     type="button"
                     className={cn(
                       "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors",
-                      customDate
+                      dateRange?.from
                         ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-300"
                         : "border-white/10 bg-white/[0.03] text-slate-300 hover:text-slate-100",
                     )}
                   >
                     <CalendarIcon className="h-3.5 w-3.5" />
-                    {customDate
-                      ? customDate.toLocaleDateString("pt-BR")
-                      : "Data específica"}
-                    {customDate && (
+                    {dateRange?.from
+                      ? `De: ${dateRange.from.toLocaleDateString("pt-BR")} até: ${(dateRange.to ?? dateRange.from).toLocaleDateString("pt-BR")}`
+                      : "De: / Até:"}
+                    {dateRange?.from && (
                       <X
                         className="h-3 w-3 opacity-70 hover:opacity-100"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setCustomDate(undefined);
+                          setDateRange(undefined);
                         }}
                       />
                     )}
@@ -262,12 +267,13 @@ export default function AgendaInstalacoes() {
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
-                    mode="single"
-                    selected={customDate}
-                    onSelect={(d) => {
-                      setCustomDate(d ?? undefined);
-                      setCalendarOpen(false);
+                    mode="range"
+                    selected={dateRange as { from: Date; to?: Date } | undefined}
+                    onSelect={(r) => {
+                      setDateRange(r ? { from: r.from, to: r.to } : undefined);
+                      if (r?.from && r?.to) setCalendarOpen(false);
                     }}
+                    numberOfMonths={2}
                     initialFocus
                     className={cn("p-3 pointer-events-auto")}
                   />
