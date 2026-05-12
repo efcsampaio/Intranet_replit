@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loader2 } from "lucide-react";
 import type { InstallationContact } from "@/hooks/useAgendaInstalacoes";
+import { renderTemplatePreview } from "@/lib/whatsappTemplatePreview";
 
 interface Props {
   open: boolean;
