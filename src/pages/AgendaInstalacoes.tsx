@@ -186,20 +186,23 @@ export default function AgendaInstalacoes() {
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
 
-  // Espelha o card "Instalações do dia" do Comercial: conta contratos com
-  // data_ativacao = hoje (mesma fonte/cálculo do dashboard comercial), para
-  // garantir que a agenda mostre o mesmo número de instalações finalizadas hoje.
+  // Espelha o card "Instalações do dia" do Comercial: usa o mesmo range
+  // (1º do mês → hoje) que o DashboardComercial usa, para reaproveitar o cache
+  // de 2 min do edge function e evitar estourar o limite de CPU (WORKER_RESOURCE_LIMIT)
+  // que ocorre quando passamos um range diferente e forçamos recomputo total.
   const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const monthStartSP = `${todayStrSP.slice(0, 8)}01`;
   const instalacoesDoDiaQuery = useQuery<number>({
-    queryKey: ["agenda-finalizadas-comercial", todayStrSP],
-    staleTime: 60 * 1000,
-    refetchInterval: 2 * 60 * 1000,
+    queryKey: ["agenda-finalizadas-comercial", monthStartSP, todayStrSP],
+    staleTime: 2 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+    retry: 1,
     queryFn: async () => {
       const { data: agg, error } = await supabase.functions.invoke("comercial-dashboard", {
         body: {
-          startDate: todayStrSP,
+          startDate: monthStartSP,
           endDate: todayStrSP,
-          rankingStartDate: todayStrSP,
+          rankingStartDate: monthStartSP,
           rankingEndDate: todayStrSP,
         },
       });
