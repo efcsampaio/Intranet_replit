@@ -34,6 +34,8 @@ import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 const PRESETS = [
   { id: "1", label: "Hoje", days: 1 },
