@@ -184,7 +184,50 @@ export default function AgendaInstalacoes() {
   const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
   const pendentes = filtered.filter(isPending).length;
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
-  const finalizadas = filtered.filter(isFinished).length;
+  const finalizadasLocal = filtered.filter(isFinished).length;
+
+  // Espelha o card "Instalações do dia" do Comercial: conta contratos com
+  // data_ativacao = hoje (mesma fonte/cálculo do dashboard comercial), para
+  // garantir que a agenda mostre o mesmo número de instalações finalizadas hoje.
+  const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const instalacoesDoDiaQuery = useQuery<number>({
+    queryKey: ["agenda-finalizadas-comercial", todayStrSP],
+    staleTime: 60 * 1000,
+    refetchInterval: 2 * 60 * 1000,
+    queryFn: async () => {
+      const { data: agg, error } = await supabase.functions.invoke("comercial-dashboard", {
+        body: {
+          startDate: todayStrSP,
+          endDate: todayStrSP,
+          rankingStartDate: todayStrSP,
+          rankingEndDate: todayStrSP,
+        },
+      });
+      if (error) throw error;
+      return Number((agg as any)?.instalacoesDoDiaCount ?? 0);
+    },
+  });
+
+  // Quando o filtro de período cobre o dia atual, exibimos o número canônico
+  // do dashboard comercial. Caso contrário, mantemos a contagem local da agenda.
+  const scopeIncludesToday = (() => {
+    if (dateRange?.from) {
+      const toYmd = (d: Date) => {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+      };
+      const fromY = toYmd(dateRange.from);
+      const toY = toYmd(dateRange.to ?? dateRange.from);
+      return fromY <= todayStrSP && todayStrSP <= toY;
+    }
+    return preset === "1" || preset === "7" || preset === "15" || preset === "30";
+  })();
+
+  const finalizadas = scopeIncludesToday && typeof instalacoesDoDiaQuery.data === "number"
+    ? instalacoesDoDiaQuery.data
+    : finalizadasLocal;
   const risco = filtered.filter(
     (i) =>
       !isFinished(i) &&
