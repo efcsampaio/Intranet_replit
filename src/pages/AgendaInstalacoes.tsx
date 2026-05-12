@@ -158,6 +158,16 @@ export default function AgendaInstalacoes() {
       t.setDate(t.getDate() + 1);
       const ymd = toYmd(t);
       base = base.filter((i) => i.scheduled_at && localYmd(i.scheduled_at) === ymd);
+    } else if (preset === "7" || preset === "15" || preset === "30") {
+      const days = preset === "7" ? 7 : preset === "15" ? 15 : 30;
+      const end = new Date();
+      end.setDate(end.getDate() + days);
+      const endYmd = toYmd(end);
+      base = base.filter((i) => {
+        if (!i.scheduled_at) return false;
+        const d = localYmd(i.scheduled_at);
+        return d >= todayYmd && d <= endYmd;
+      });
     }
     return base;
   }, [data, search, preset, dateRange]);
