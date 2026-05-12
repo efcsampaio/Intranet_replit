@@ -125,18 +125,25 @@ export default function AgendaInstalacoes() {
       const dd = String(d.getDate()).padStart(2, "0");
       return `${yyyy}-${mm}-${dd}`;
     };
+    const localYmd = (iso: string) => {
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
     if (dateRange?.from) {
       const fromYmd = toYmd(dateRange.from);
       const toYmdStr = toYmd(dateRange.to ?? dateRange.from);
       base = base.filter((i) => {
-        const d = (i.scheduled_at ?? "").slice(0, 10);
+        const d = i.scheduled_at ? localYmd(i.scheduled_at) : "";
         return d >= fromYmd && d <= toYmdStr;
       });
+    } else if (preset === "1") {
+      const ymd = toYmd(new Date());
+      base = base.filter((i) => i.scheduled_at && localYmd(i.scheduled_at) === ymd);
     } else if (preset === "tomorrow") {
       const t = new Date();
       t.setDate(t.getDate() + 1);
       const ymd = toYmd(t);
-      base = base.filter((i) => (i.scheduled_at ?? "").slice(0, 10) === ymd);
+      base = base.filter((i) => i.scheduled_at && localYmd(i.scheduled_at) === ymd);
     }
     return base;
   }, [data, search, preset, dateRange]);
