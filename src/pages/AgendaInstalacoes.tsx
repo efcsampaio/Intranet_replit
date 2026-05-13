@@ -134,40 +134,15 @@ export default function AgendaInstalacoes() {
     // de amanhã para "hoje" e vice-versa.
     const localYmd = (iso: string) => (iso ?? "").slice(0, 10);
     const todayYmd = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    // "Finalizada hoje" só vale para OS cujo agendamento foi nos últimos 2 dias.
-    // O sync em massa do IXC bumpa updated_at de TODAS as linhas com status F,
-    // então sem essa janela a lista de "Hoje" inflaria com instalações antigas.
-    const twoDaysAgoYmd = (() => {
-      const d = new Date();
-      d.setDate(d.getDate() - 2);
-      return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    })();
-    const isFinishedToday = (i: InstallationContact) => {
-      const finished =
-        (i.status_contato as string) === "finalizada" ||
-        (i.status_contato as string) === "concluida" ||
-        String(i.status_ixc ?? "").toUpperCase() === "F";
-      if (!finished) return false;
-      const upd = (i as any).updated_at as string | undefined;
-      if (!upd || localYmd(upd) !== todayYmd) return false;
-      const sched = i.scheduled_at ? localYmd(i.scheduled_at) : "";
-      return sched >= twoDaysAgoYmd && sched <= todayYmd;
-    };
     if (dateRange?.from) {
       const fromYmd = toYmd(dateRange.from);
       const toYmdStr = toYmd(dateRange.to ?? dateRange.from);
-      const rangeIncludesToday = fromYmd <= todayYmd && todayYmd <= toYmdStr;
       base = base.filter((i) => {
         const d = i.scheduled_at ? localYmd(i.scheduled_at) : "";
-        if (d >= fromYmd && d <= toYmdStr) return true;
-        return rangeIncludesToday && isFinishedToday(i);
+        return d >= fromYmd && d <= toYmdStr;
       });
     } else if (preset === "1") {
-      base = base.filter(
-        (i) =>
-          (i.scheduled_at && localYmd(i.scheduled_at) === todayYmd) ||
-          isFinishedToday(i),
-      );
+      base = base.filter((i) => i.scheduled_at && localYmd(i.scheduled_at) === todayYmd);
     } else if (preset === "tomorrow") {
       const t = new Date();
       t.setDate(t.getDate() + 1);
@@ -181,8 +156,7 @@ export default function AgendaInstalacoes() {
       base = base.filter((i) => {
         if (!i.scheduled_at) return false;
         const d = localYmd(i.scheduled_at);
-        if (d >= todayYmd && d <= endYmd) return true;
-        return isFinishedToday(i);
+        return d >= todayYmd && d <= endYmd;
       });
     }
     return base;
