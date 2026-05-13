@@ -24,19 +24,38 @@ const PERIODO_META: Record<string, { label: string; Icon: typeof Sun; horario?: 
   noite: { label: "Noite", Icon: Moon, horario: "18h às 20h" },
 };
 
+function periodoFromHour(h: number): keyof typeof PERIODO_META | null {
+  if (h >= 13 && h < 18) return "tarde";
+  if (h >= 18) return "noite";
+  if (h >= 5 && h < 13) return "manha";
+  return null;
+}
+
 function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string | null): keyof typeof PERIODO_META {
   const s = (raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   if (s.startsWith("manh")) return "manha";
   if (s.startsWith("tard")) return "tarde";
   if (s.startsWith("noit")) return "noite";
-  // Fallback: derive from scheduled_at hour when período não informado
+  // Fallback: deriva do horário agendado quando o período não foi informado
   if (scheduledAt) {
-    const h = new Date(scheduledAt).getHours();
-    if (h >= 13 && h < 18) return "tarde";
-    if (h >= 18) return "noite";
-    if (h >= 5 && h < 13) return "manha";
+    const fromSched = periodoFromHour(new Date(scheduledAt).getHours());
+    if (fromSched) return fromSched;
   }
   return "manha";
+}
+
+// Para OSs finalizadas, o período do agendamento pode estar incorreto/genérico
+// (ex: todas marcadas como manhã). Quando possível, usamos o horário real de
+// finalização (updated_at) para distribuir corretamente nos buckets.
+function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META {
+  const rawPeriodo = (i as any).periodo as string | null | undefined;
+  const hasExplicit = !!(rawPeriodo && rawPeriodo.trim());
+
+  if (isFinished(i) && !hasExplicit && i.updated_at) {
+    const fromUpd = periodoFromHour(new Date(i.updated_at).getHours());
+    if (fromUpd) return fromUpd;
+  }
+  return normalizePeriodo(rawPeriodo, i.scheduled_at);
 }
 
 function isFinished(i: InstallationContact) {
@@ -67,7 +86,7 @@ export default function PeriodoChart({ rows }: Props) {
       });
     }
     for (const r of rows) {
-      const k = normalizePeriodo((r as any).periodo, r.scheduled_at);
+      const k = bucketKeyFor(r);
       const b = map.get(k)!;
       if (isFinished(r)) b.finalizadas++;
       else if (isExecucao(r)) b.execucao++;
