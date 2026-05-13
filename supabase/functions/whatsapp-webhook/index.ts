@@ -493,39 +493,62 @@ Deno.serve(async (req) => {
         .in("phone", phoneVariantsForInstall)
         .not("whatsapp_sent_at", "is", null)
         .gte("whatsapp_sent_at", sevenDaysAgo)
-        .in("status_contato", ["aguardando", "nao_contatado", "reagendar", "confirmado", "handoff_humano"])
+        .in("status_contato", [
+          "aguardando",
+          "nao_contatado",
+          "reagendar",
+          "confirmado",
+          "handoff_humano",
+          "tecnico_a_caminho",
+        ])
         .order("whatsapp_sent_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       if (pendingInstall?.id) {
-        console.log("[webhook] inbound during installation flow — suppressing AI + handoff:", pendingInstall.id);
-        await admin
-          .from("whatsapp_conversations")
-          .update({ human_handoff: true, status: "open", last_message_at: new Date().toISOString() })
-          .eq("id", conversationId);
+        // Detecta acks simples ("ok", "obg", "valeu", emoji) — não acionam handoff
+        // nem geram resposta da IA. Apenas suprimem o fluxo da Elis.
+        const ackText = (text || "").trim().toLowerCase().replace(/[!.…]+$/g, "");
+        const isSimpleAck =
+          ackText.length <= 25 &&
+          /^(ok|okay|okey|blz|beleza|ciente|certo|combinado|perfeito|show|tranquilo|tranquilow|valeu|vlw|obrigad[oa]|obg|grat[oa]|tá|ta|tá bom|ta bom|tudo bem|👍+|🙏+|✅+|💙+|❤️+|👌+|😊+)$/u.test(ackText);
 
-        // Dispara notificação para os responsáveis (template handoff_humano_atendimento)
-        try {
-          await fetch(`${SUPABASE_URL}/functions/v1/notify-installation-handoff`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${SERVICE_ROLE}`,
-            },
-            body: JSON.stringify({
-              installation_contact_id: pendingInstall.id,
-              conversation_id: conversationId,
-            }),
-          });
-        } catch (e) {
-          console.warn("[webhook] notify-installation-handoff dispatch failed:", e);
+        console.log(
+          "[webhook] inbound during installation flow — suppressing AI:",
+          pendingInstall.id,
+          "status=", pendingInstall.status_contato,
+          "ack=", isSimpleAck,
+        );
+
+        if (!isSimpleAck) {
+          await admin
+            .from("whatsapp_conversations")
+            .update({ human_handoff: true, status: "open", last_message_at: new Date().toISOString() })
+            .eq("id", conversationId);
+
+          // Dispara notificação para os responsáveis (template handoff_humano_atendimento)
+          try {
+            await fetch(`${SUPABASE_URL}/functions/v1/notify-installation-handoff`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${SERVICE_ROLE}`,
+              },
+              body: JSON.stringify({
+                installation_contact_id: pendingInstall.id,
+                conversation_id: conversationId,
+              }),
+            });
+          } catch (e) {
+            console.warn("[webhook] notify-installation-handoff dispatch failed:", e);
+          }
         }
 
         return new Response(
           JSON.stringify({
             ok: true,
             ai_suppressed: "pending_installation",
+            simple_ack: isSimpleAck,
             installation_contact_id: pendingInstall.id,
             conversation_id: conversationId,
           }),
