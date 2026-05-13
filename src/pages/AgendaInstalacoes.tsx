@@ -114,6 +114,26 @@ export default function AgendaInstalacoes() {
     };
   }, [days]);
 
+  // Espelha o card "Instalações do dia" do Comercial: usa data_ativacao = hoje
+  // para saber exatamente quais clientes foram instalados hoje.
+  const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const instalacoesDoDiaQuery = useQuery<{ count: number; clientIds: Set<string> }>({
+    queryKey: ["agenda-finalizadas-comercial", todayStrSP],
+    staleTime: 2 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+    retry: 1,
+    queryFn: async () => {
+      const { data: agg, error } = await supabase.functions.invoke("ixc-query", {
+        body: { action: "count_instalacoes_dia", date_from: todayStrSP },
+      });
+      if (error) throw error;
+      return {
+        count: Number((agg as any)?.count ?? 0),
+        clientIds: new Set(((agg as any)?.client_ids ?? []).map((id: unknown) => String(id))),
+      };
+    },
+  });
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     let base = data.filter(
@@ -134,15 +154,20 @@ export default function AgendaInstalacoes() {
     // de amanhã para "hoje" e vice-versa.
     const localYmd = (iso: string) => (iso ?? "").slice(0, 10);
     const todayYmd = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const isActivatedToday = (i: InstallationContact) =>
+      Boolean(instalacoesDoDiaQuery.data?.clientIds.has(String(i.client_id)));
     if (dateRange?.from) {
       const fromYmd = toYmd(dateRange.from);
       const toYmdStr = toYmd(dateRange.to ?? dateRange.from);
+      const rangeIncludesToday = fromYmd <= todayYmd && todayYmd <= toYmdStr;
       base = base.filter((i) => {
         const d = i.scheduled_at ? localYmd(i.scheduled_at) : "";
-        return d >= fromYmd && d <= toYmdStr;
+        return (d >= fromYmd && d <= toYmdStr) || (rangeIncludesToday && isActivatedToday(i));
       });
     } else if (preset === "1") {
-      base = base.filter((i) => i.scheduled_at && localYmd(i.scheduled_at) === todayYmd);
+      base = base.filter(
+        (i) => (i.scheduled_at && localYmd(i.scheduled_at) === todayYmd) || isActivatedToday(i),
+      );
     } else if (preset === "tomorrow") {
       const t = new Date();
       t.setDate(t.getDate() + 1);
@@ -156,11 +181,11 @@ export default function AgendaInstalacoes() {
       base = base.filter((i) => {
         if (!i.scheduled_at) return false;
         const d = localYmd(i.scheduled_at);
-        return d >= todayYmd && d <= endYmd;
+        return (d >= todayYmd && d <= endYmd) || isActivatedToday(i);
       });
     }
     return base;
-  }, [data, search, preset, dateRange]);
+  }, [data, search, preset, dateRange, instalacoesDoDiaQuery.data]);
 
   const isFinished = (i: InstallationContact) =>
     (i.status_contato as string) === "finalizada" ||
