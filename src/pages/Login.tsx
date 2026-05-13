@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import LogoK2 from "@/components/LogoK2";
 
 const Login = () => {
-  const { login, isAuthenticated, loading: authLoading, user } = useAuth();
+  const { login, isAuthenticated, loading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
