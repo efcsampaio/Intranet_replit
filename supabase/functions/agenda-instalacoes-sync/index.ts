@@ -85,13 +85,16 @@ Deno.serve(async (req) => {
       // Buscar existente para preservar status finais
       const { data: existing } = await admin
         .from("installation_contacts")
-        .select("id, status_contato")
+        .select("id, status_contato, status_ixc")
         .eq("os_id", os_id)
         .maybeSingle();
 
       const preserveStatus =
         existing?.status_contato === "confirmado" ||
-        existing?.status_contato === "reagendar";
+        existing?.status_contato === "reagendar" ||
+        existing?.status_contato === "tecnico_a_caminho";
+
+      const newStatusIxc = (os as any).status_ixc ?? null;
 
       const payload: Record<string, unknown> = {
         os_id,
@@ -105,9 +108,18 @@ Deno.serve(async (req) => {
         periodo: os.periodo ?? null,
         hora_inicio: (os as any).hora_inicio ?? null,
         hora_fim: (os as any).hora_fim ?? null,
-        status_ixc: (os as any).status_ixc ?? null,
+        status_ixc: newStatusIxc,
       };
-      if (!preserveStatus) {
+      // Auto-promove para "tecnico_a_caminho" quando IXC entra em EX
+      // (em execução). O trigger do banco irá disparar a notificação.
+      if (
+        newStatusIxc === "EX" &&
+        existing?.status_contato !== "tecnico_a_caminho" &&
+        existing?.status_contato !== "finalizada" &&
+        existing?.status_contato !== "concluida"
+      ) {
+        payload.status_contato = "tecnico_a_caminho";
+      } else if (!preserveStatus) {
         payload.status_contato = existing?.status_contato ?? "nao_contatado";
       }
 
