@@ -24,10 +24,18 @@ const PERIODO_META: Record<string, { label: string; Icon: typeof Sun; horario?: 
   noite: { label: "Noite", Icon: Moon, horario: "18h às 20h" },
 };
 
-function normalizePeriodo(raw: string | null | undefined): keyof typeof PERIODO_META {
+function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string | null): keyof typeof PERIODO_META {
   const s = (raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  if (s.startsWith("manh")) return "manha";
   if (s.startsWith("tard")) return "tarde";
   if (s.startsWith("noit")) return "noite";
+  // Fallback: derive from scheduled_at hour when período não informado
+  if (scheduledAt) {
+    const h = new Date(scheduledAt).getHours();
+    if (h >= 13 && h < 18) return "tarde";
+    if (h >= 18) return "noite";
+    if (h >= 5 && h < 13) return "manha";
+  }
   return "manha";
 }
 
