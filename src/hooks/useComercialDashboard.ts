@@ -765,11 +765,20 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
         const condominio = clienteCondominioMap.get(idCliente) ?? "";
         const idCondReal = clienteIdCondominioMap.get(idCliente);
         const condominioReal = idCondReal ? (condominioNomeMap.get(idCondReal) ?? "") : "";
+        const cliente_nome = clienteNomeMap.get(idCliente) ?? (idCliente ? `#${idCliente}` : "—");
+        const plano_nome = String(c.contrato ?? "").trim() || "Sem plano";
+        const idVd = String(c.id_vd_contrato ?? "").trim();
+        const planoValorLookup = idVd && idVd !== "0" ? (planoValorMap.get(idVd) ?? 0) : 0;
+        const fallbackValor = parseFloat(String((c as unknown as Record<string, unknown>).valor_contrato ?? (c as unknown as Record<string, unknown>).valor_plano ?? "0"));
+        const plano_valor = planoValorLookup > 0 ? planoValorLookup : (Number.isFinite(fallbackValor) ? fallbackValor : 0);
         return {
           ...c,
           condominio,
           condominio_real: condominioReal,
-        } as IxcContrato & { condominio: string; condominio_real: string };
+          cliente_nome,
+          plano_nome,
+          plano_valor,
+        } as IxcContrato & { condominio: string; condominio_real: string; cliente_nome: string; plano_nome: string; plano_valor: number };
       });
 
 
