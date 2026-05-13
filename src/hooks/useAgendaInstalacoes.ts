@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,6 +33,14 @@ export interface InstallationContact {
 export function useAgendaInstalacoes(daysAhead: number = 7) {
   const qc = useQueryClient();
   const [isSending, setIsSending] = useState(false);
+
+  // Garante JWT atualizado antes de consultar installation_contacts
+  useEffect(() => {
+    const ensureFreshToken = async () => {
+      await supabase.auth.refreshSession();
+    };
+    ensureFreshToken();
+  }, []);
 
   const query = useQuery({
     queryKey: ["installation_contacts", daysAhead],
