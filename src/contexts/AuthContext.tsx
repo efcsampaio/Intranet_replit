@@ -99,7 +99,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
-        setTimeout(() => fetchProfile(session.user), 0);
+        setTimeout(async () => {
+          await fetchProfile(session.user);
+          if (event === "SIGNED_IN") {
+            // Força emissão de JWT novo com claims atualizadas (role/permissões)
+            const { error: refreshError } = await supabase.auth.refreshSession();
+            if (refreshError) {
+              console.warn("Erro ao renovar sessão:", refreshError.message);
+            }
+          }
+        }, 0);
       } else {
         setUser(null);
         setLoading(false);
