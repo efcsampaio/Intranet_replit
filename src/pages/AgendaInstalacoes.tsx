@@ -218,7 +218,7 @@ export default function AgendaInstalacoes() {
   // (count_instalacoes_dia) para evitar estourar o limite de CPU do
   // comercial-dashboard (WORKER_RESOURCE_LIMIT).
   const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const instalacoesDoDiaQuery = useQuery<number>({
+  const instalacoesDoDiaQuery = useQuery<{ count: number; clientIds: Set<string> }>({
     queryKey: ["agenda-finalizadas-comercial", todayStrSP],
     staleTime: 2 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
@@ -228,7 +228,10 @@ export default function AgendaInstalacoes() {
         body: { action: "count_instalacoes_dia", date_from: todayStrSP },
       });
       if (error) throw error;
-      return Number((agg as any)?.count ?? 0);
+      return {
+        count: Number((agg as any)?.count ?? 0),
+        clientIds: new Set(((agg as any)?.client_ids ?? []).map((id: unknown) => String(id))),
+      };
     },
   });
 
@@ -249,8 +252,8 @@ export default function AgendaInstalacoes() {
     return preset === "1" || preset === "7" || preset === "15" || preset === "30";
   })();
 
-  const finalizadas = scopeIncludesToday && typeof instalacoesDoDiaQuery.data === "number"
-    ? instalacoesDoDiaQuery.data
+  const finalizadas = scopeIncludesToday && typeof instalacoesDoDiaQuery.data?.count === "number"
+    ? instalacoesDoDiaQuery.data.count
     : finalizadasLocal;
   const risco = filtered.filter(
     (i) =>
