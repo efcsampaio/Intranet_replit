@@ -105,43 +105,43 @@ const router = createBrowserRouter([
   },
   {
     path: "/dashboard",
-    element: <SuspenseWrap><ProtectedRoute><Dashboard /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/dashboard"><Dashboard /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/admin/announcements",
-    element: <SuspenseWrap><ProtectedRoute><AdminAnnouncements /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/admin/announcements"><AdminAnnouncements /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/comercial",
-    element: <SuspenseWrap><ProtectedRoute><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/comercial"><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/financeiro",
-    element: <SuspenseWrap><ProtectedRoute><Financeiro /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/financeiro"><Financeiro /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/usuarios",
-    element: <SuspenseWrap><ProtectedRoute><GerenciamentoUsuarios /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/usuarios"><GerenciamentoUsuarios /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/gamificacao",
-    element: <SuspenseWrap><ProtectedRoute><Gamificacao /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/gamificacao"><Gamificacao /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/gamificacao/admin",
-    element: <SuspenseWrap><ProtectedRoute><AdminGamificacao /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/gamificacao/admin"><AdminGamificacao /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/crm",
-    element: <SuspenseWrap><ProtectedRoute><CRM /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/crm"><CRM /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/ia-analytics",
-    element: <SuspenseWrap><ProtectedRoute><IaAnalytics /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/ia-analytics"><IaAnalytics /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/agenda-instalacoes",
-    element: <SuspenseWrap><ProtectedRoute><AgendaInstalacoes /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/agenda-instalacoes"><AgendaInstalacoes /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/privacy",
