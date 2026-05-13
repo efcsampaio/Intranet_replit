@@ -55,6 +55,26 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   // Envio de texto livre via WhatsApp (janela 24h)
   const [waText, setWaText] = useState("");
   const [enviandoWa, setEnviandoWa] = useState(false);
+  const [marcandoCaminho, setMarcandoCaminho] = useState(false);
+
+  async function marcarTecnicoACaminho() {
+    if (!row) return;
+    try {
+      setMarcandoCaminho(true);
+      const { error } = await (supabase as any)
+        .from("installation_contacts")
+        .update({ status_contato: "tecnico_a_caminho" })
+        .eq("id", row.id);
+      if (error) throw error;
+      toast.success("Status atualizado — mensagem de deslocamento será enviada");
+      await qc.invalidateQueries({ queryKey: ["installation_contacts"] });
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(`Falha ao atualizar: ${e?.message ?? e}`);
+    } finally {
+      setMarcandoCaminho(false);
+    }
+  }
 
   async function reloadLogs() {
     if (!row) return;
@@ -288,6 +308,21 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
             <Field label="Período" value={periodo} />
             <Field label="Status" value={row.status_contato} />
           </section>
+
+          {row.status_contato !== "tecnico_a_caminho" && row.status_contato !== "reagendar" && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={marcandoCaminho}
+                onClick={marcarTecnicoACaminho}
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-500/20 border border-amber-400/50 px-4 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Dispara automaticamente a mensagem de técnico em deslocamento via WhatsApp"
+              >
+                {marcandoCaminho && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Marcar técnico em deslocamento
+              </button>
+            </div>
+          )}
 
           {isReagendar && (
             <section className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 space-y-3">
