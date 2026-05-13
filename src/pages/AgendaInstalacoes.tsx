@@ -127,11 +127,11 @@ export default function AgendaInstalacoes() {
       const dd = String(d.getDate()).padStart(2, "0");
       return `${yyyy}-${mm}-${dd}`;
     };
-    const localYmd = (iso: string) => {
-      const d = new Date(iso);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
-    const todayYmd = toYmd(new Date());
+    // Usa o mesmo recorte de data que é exibido na tabela (parte YYYY-MM-DD do
+    // ISO bruto), evitando que conversão para o fuso local jogue agendamentos
+    // de amanhã para "hoje" e vice-versa.
+    const localYmd = (iso: string) => (iso ?? "").slice(0, 10);
+    const todayYmd = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
     const isFinishedToday = (i: InstallationContact) => {
       const finished =
         (i.status_contato as string) === "finalizada" ||
