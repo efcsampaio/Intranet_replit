@@ -1763,19 +1763,36 @@ Deno.serve(async (req) => {
         if (c) cidadeMap[String(c.id ?? id)] = c.nome ?? c.cidade ?? "";
       }));
 
-      const tecnicoIds = [
-        ...new Set(
-          registros
-            .map((c: any) => c.id_vendedor_ativ ?? c.id_responsavel ?? c.id_vendedor)
-            .filter(Boolean)
-            .map(String),
-        ),
-      ];
+      // Busca técnico real da OS de instalação (su_oss_chamado) por contrato.
+      // NÃO usar id_vendedor_ativ/id_responsavel do contrato — esses são campos
+      // comerciais (vendedor) e acabam mostrando, p.ex., "Édson Fernando" no lugar
+      // do técnico que executou a instalação.
+      const contratoIds = registros
+        .map((c: any) => String(c.id_contrato ?? c.id ?? "").trim())
+        .filter(Boolean);
+      const tecnicoPorContrato: Record<string, { id: string | null; name: string | null }> = {};
+      const tecnicoIdsToFetch = new Set<string>();
+      const osPorContrato: Record<string, any> = {};
+      await Promise.all(contratoIds.map(async (cid) => {
+        const os = await fetchOne("su_oss_chamado", "id_contrato", cid);
+        if (!os) return;
+        osPorContrato[cid] = os;
+        const tid = os.id_responsavel_tecnico ?? os.id_tecnico ?? null;
+        if (tid) tecnicoIdsToFetch.add(String(tid));
+      }));
       const tecnicoMap: Record<string, string> = {};
-      await Promise.all(tecnicoIds.map(async (id) => {
+      await Promise.all(Array.from(tecnicoIdsToFetch).map(async (id) => {
         const f = await fetchOne("funcionarios", "funcionarios.id", id);
         if (f) tecnicoMap[String(f.id ?? id)] = f.funcionario ?? f.nome ?? "";
       }));
+      for (const cid of contratoIds) {
+        const os = osPorContrato[cid];
+        const tid = os ? (os.id_responsavel_tecnico ?? os.id_tecnico ?? null) : null;
+        tecnicoPorContrato[cid] = {
+          id: tid ? String(tid) : null,
+          name: tid ? (tecnicoMap[String(tid)] ?? null) : null,
+        };
+      }
 
       const onlyDigits = (s: any) => String(s ?? "").replace(/\D+/g, "");
       const instalacoes = registros.map((c: any) => {
