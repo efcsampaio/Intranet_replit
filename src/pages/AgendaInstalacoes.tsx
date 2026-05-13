@@ -50,8 +50,8 @@ function mapStatusToStage(row: InstallationContact): StageKey {
 
   if (sc === "reagendar") return "reschedule_requested";
   if (sc === "finalizada" || sc === "concluida") return "finished";
-  if (sc === "tecnico_ciente" || sc === "ciente") return "tech_ack";
-  if (sc === "tecnico_a_caminho" || sc === "tecnico_enviado") return "tech_sent";
+  if (sc === "tecnico_ciente" || sc === "ciente" || sc === "tecnico_a_caminho") return "tech_ack";
+  if (sc === "tecnico_enviado") return "tech_sent";
   if (sc === "confirmado") return "confirmation_confirmed";
   if (
     sc === "confirmacao_enviada" ||
