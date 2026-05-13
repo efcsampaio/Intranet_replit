@@ -193,6 +193,11 @@ export default function AgendaInstalacoes() {
     (i.status_contato as string) === "concluida" ||
     String(i.status_ixc ?? "").toUpperCase() === "F";
 
+  const isFinishedTodayByActivation = (i: InstallationContact) =>
+    i.scheduled_at &&
+    i.scheduled_at.slice(0, 10) === todayStrSP &&
+    Boolean(instalacoesDoDiaQuery.data?.clientIds.has(String(i.client_id)));
+
   const isExecucao = (i: InstallationContact) =>
     String(i.status_ixc ?? "").toUpperCase() === "EX";
 
@@ -271,9 +276,11 @@ export default function AgendaInstalacoes() {
     if (statusFilter === "execucao")
       return filtered.filter((i) => !isFinished(i) && isExecucao(i));
     if (statusFilter === "finished")
-      return filtered.filter(isFinished);
+      return scopeIncludesToday && instalacoesDoDiaQuery.data
+        ? filtered.filter(isFinishedTodayByActivation)
+        : filtered.filter(isFinished);
     return filtered;
-  }, [filtered, statusFilter]);
+  }, [filtered, statusFilter, scopeIncludesToday, instalacoesDoDiaQuery.data]);
 
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
