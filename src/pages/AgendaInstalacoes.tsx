@@ -215,28 +215,6 @@ export default function AgendaInstalacoes() {
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
 
-  // Espelha o card "Instalações do dia" do Comercial: conta contratos com
-  // data_ativacao = hoje. Usa um endpoint dedicado e leve no ixc-query
-  // (count_instalacoes_dia) para evitar estourar o limite de CPU do
-  // comercial-dashboard (WORKER_RESOURCE_LIMIT).
-  const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const instalacoesDoDiaQuery = useQuery<{ count: number; clientIds: Set<string> }>({
-    queryKey: ["agenda-finalizadas-comercial", todayStrSP],
-    staleTime: 2 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
-    retry: 1,
-    queryFn: async () => {
-      const { data: agg, error } = await supabase.functions.invoke("ixc-query", {
-        body: { action: "count_instalacoes_dia", date_from: todayStrSP },
-      });
-      if (error) throw error;
-      return {
-        count: Number((agg as any)?.count ?? 0),
-        clientIds: new Set(((agg as any)?.client_ids ?? []).map((id: unknown) => String(id))),
-      };
-    },
-  });
-
   // Quando o filtro de período cobre o dia atual, exibimos o número canônico
   // do dashboard comercial. Caso contrário, mantemos a contagem local da agenda.
   const scopeIncludesToday = (() => {
