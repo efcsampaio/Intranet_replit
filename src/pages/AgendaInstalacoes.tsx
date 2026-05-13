@@ -63,7 +63,7 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
-type StatusFilter = "all" | "confirmed" | "pending" | "execucao" | "finished";
+type StatusFilter = "all" | "confirmed" | "pending" | "reschedule" | "execucao" | "finished";
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -127,11 +127,11 @@ export default function AgendaInstalacoes() {
       const dd = String(d.getDate()).padStart(2, "0");
       return `${yyyy}-${mm}-${dd}`;
     };
-    const localYmd = (iso: string) => {
-      const d = new Date(iso);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
-    const todayYmd = toYmd(new Date());
+    // Usa o mesmo recorte de data que é exibido na tabela (parte YYYY-MM-DD do
+    // ISO bruto), evitando que conversão para o fuso local jogue agendamentos
+    // de amanhã para "hoje" e vice-versa.
+    const localYmd = (iso: string) => (iso ?? "").slice(0, 10);
+    const todayYmd = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
     const isFinishedToday = (i: InstallationContact) => {
       const finished =
         (i.status_contato as string) === "finalizada" ||
@@ -191,6 +191,9 @@ export default function AgendaInstalacoes() {
   const total = filtered.length;
   const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
   const pendentes = filtered.filter(isPending).length;
+  const reagendamentos = filtered.filter(
+    (i) => !isFinished(i) && i.status_contato === "reagendar",
+  ).length;
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
 
@@ -244,6 +247,8 @@ export default function AgendaInstalacoes() {
       return filtered.filter((i) => i.status_contato === "confirmado");
     if (statusFilter === "pending")
       return filtered.filter(isPending);
+    if (statusFilter === "reschedule")
+      return filtered.filter((i) => !isFinished(i) && i.status_contato === "reagendar");
     if (statusFilter === "execucao")
       return filtered.filter((i) => !isFinished(i) && isExecucao(i));
     if (statusFilter === "finished")
@@ -587,6 +592,17 @@ export default function AgendaInstalacoes() {
                   }`}
                 >
                   Pendentes <span className="ml-1 opacity-80">{pendentes}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("reschedule")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "reschedule"
+                      ? "bg-red-500/20 border-red-400/60 text-red-300 shadow-[0_0_0_1px_rgba(248,113,113,0.25)] animate-pulse"
+                      : "bg-white/5 border-white/10 text-red-300/80 hover:bg-red-500/10"
+                  }`}
+                >
+                  Reagendamento <span className="ml-1 opacity-80">{reagendamentos}</span>
                 </button>
                 <button
                   type="button"
