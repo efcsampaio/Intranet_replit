@@ -44,7 +44,7 @@ function isExecucao(i: InstallationContact) {
 
 export default function PeriodoChart({ rows }: Props) {
   const buckets = useMemo<Bucket[]>(() => {
-    const order: Array<keyof typeof PERIODO_META> = ["manha", "tarde", "noite", "a_confirmar"];
+    const order: Array<keyof typeof PERIODO_META> = ["manha", "tarde", "noite"];
     const map = new Map<string, Bucket>();
     for (const k of order) {
       map.set(k, {
