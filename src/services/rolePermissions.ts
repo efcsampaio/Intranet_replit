@@ -20,7 +20,7 @@ export const CONFIGURABLE_DASHBOARD_CARDS = [
   { id: "kpis_financeiro", label: "KPIs Financeiro" },
 ] as const;
 
-export const GLOBAL_SIDEBAR_ITEMS = ["home", "ixc", "gamificacao", "elearning"];
+export const GLOBAL_SIDEBAR_ITEMS = ["home", "ixc", "elearning"];
 
 export const rolePermissionsService = {
   async listAll(): Promise<RolePermissionRecord[]> {
