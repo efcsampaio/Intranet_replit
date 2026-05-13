@@ -1801,7 +1801,7 @@ Deno.serve(async (req) => {
           confirmed_at: String(c.data_ativacao ?? today).slice(0, 10),
           reschedule_reason: null,
           updated_at: String(c.data_ativacao ?? today).slice(0, 10),
-          periodo: "Finalizada",
+          periodo: "manha",
         };
       });
       return new Response(

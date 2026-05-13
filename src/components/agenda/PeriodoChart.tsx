@@ -22,15 +22,13 @@ const PERIODO_META: Record<string, { label: string; Icon: typeof Sun; horario?: 
   manha: { label: "Manhã", Icon: Sun, horario: "8h às 12h" },
   tarde: { label: "Tarde", Icon: Sunset, horario: "13h às 17h" },
   noite: { label: "Noite", Icon: Moon, horario: "18h às 20h" },
-  a_confirmar: { label: "A confirmar", Icon: HelpCircle },
 };
 
 function normalizePeriodo(raw: string | null | undefined): keyof typeof PERIODO_META {
   const s = (raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-  if (s.startsWith("manh")) return "manha";
   if (s.startsWith("tard")) return "tarde";
   if (s.startsWith("noit")) return "noite";
-  return "a_confirmar";
+  return "manha";
 }
 
 function isFinished(i: InstallationContact) {
@@ -46,7 +44,7 @@ function isExecucao(i: InstallationContact) {
 
 export default function PeriodoChart({ rows }: Props) {
   const buckets = useMemo<Bucket[]>(() => {
-    const order: Array<keyof typeof PERIODO_META> = ["manha", "tarde", "noite", "a_confirmar"];
+    const order: Array<keyof typeof PERIODO_META> = ["manha", "tarde", "noite"];
     const map = new Map<string, Bucket>();
     for (const k of order) {
       map.set(k, {
