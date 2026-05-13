@@ -1912,6 +1912,9 @@ Deno.serve(async (req) => {
         const cidadeId = cli.cidade ?? cli.id_cidade;
         const contratoId = String(c.id_contrato ?? c.id ?? `${clientId}-${today}`).trim();
         const tec = tecnicoPorContrato[contratoId] ?? { id: null, name: null };
+          const byClientDate = clientId ? osPorClienteData[`${clientId}:${String(c.data_ativacao ?? today).slice(0, 10)}`] : null;
+          const os = pickTec(osPorContrato[contratoId]) ? osPorContrato[contratoId] : (byClientDate ?? osPorContrato[contratoId]);
+          const finishedAt = os?.data_fechamento ?? os?.data_final ?? os?.data_hora_final ?? os?.data_hora_finalizacao ?? os?.data_finalizacao ?? os?.data_hora_final_agendamento ?? String(c.data_ativacao ?? today).slice(0, 10);
         return {
           id: `ativacao-${contratoId}`,
           os_id: contratoId,
@@ -1928,8 +1931,10 @@ Deno.serve(async (req) => {
           whatsapp_message: null,
           confirmed_at: String(c.data_ativacao ?? today).slice(0, 10),
           reschedule_reason: null,
-          updated_at: String(c.data_ativacao ?? today).slice(0, 10),
-          periodo: "manha",
+            updated_at: finishedAt,
+            data_finalizacao: finishedAt,
+            hora_fim: String(finishedAt ?? "").match(/[T\s](\d{1,2}:\d{2}(?::\d{2})?)/)?.[1] ?? null,
+            periodo: null,
         };
       });
       return new Response(
