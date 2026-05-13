@@ -24,7 +24,8 @@ interface Body {
     | "list_late_payers"
     | "list_churn"
     | "list_os_instalacao"
-    | "get_os_statuses";
+    | "get_os_statuses"
+    | "count_instalacoes_dia";
   whatsapp?: string;
   cpf?: string;
   client_id?: string | number;
@@ -1726,12 +1727,90 @@ Deno.serve(async (req) => {
             .filter(Boolean),
         ),
       ];
+
+      const fetchOne = async (endpoint: string, idField: string, id: string) => {
+        try {
+          const item = await ixcRequest(API_TOKEN, endpoint, {
+            qtype: idField,
+            query: id,
+            oper: "=",
+            page: "1",
+            rp: "1",
+          });
+          return item?.registros?.[0] ?? null;
+        } catch (_) {
+          return null;
+        }
+      };
+
+      const clientesMap: Record<string, any> = {};
+      await Promise.all(client_ids.map(async (id) => {
+        const c = await fetchOne("cliente", "cliente.id", id);
+        if (c) clientesMap[String(c.id ?? id)] = c;
+      }));
+
+      const cidadeIds = [
+        ...new Set(
+          Object.values(clientesMap)
+            .map((c: any) => c.cidade ?? c.id_cidade)
+            .filter(Boolean)
+            .map(String),
+        ),
+      ];
+      const cidadeMap: Record<string, string> = {};
+      await Promise.all(cidadeIds.map(async (id) => {
+        const c = await fetchOne("cidade", "cidade.id", id);
+        if (c) cidadeMap[String(c.id ?? id)] = c.nome ?? c.cidade ?? "";
+      }));
+
+      const tecnicoIds = [
+        ...new Set(
+          registros
+            .map((c: any) => c.id_vendedor_ativ ?? c.id_responsavel ?? c.id_vendedor)
+            .filter(Boolean)
+            .map(String),
+        ),
+      ];
+      const tecnicoMap: Record<string, string> = {};
+      await Promise.all(tecnicoIds.map(async (id) => {
+        const f = await fetchOne("funcionarios", "funcionarios.id", id);
+        if (f) tecnicoMap[String(f.id ?? id)] = f.funcionario ?? f.nome ?? "";
+      }));
+
+      const onlyDigits = (s: any) => String(s ?? "").replace(/\D+/g, "");
+      const instalacoes = registros.map((c: any) => {
+        const clientId = String(c.id_cliente ?? c.cliente_id ?? "").trim();
+        const cli = clientesMap[clientId] ?? {};
+        const cidadeId = cli.cidade ?? cli.id_cidade;
+        const tecnicoId = c.id_vendedor_ativ ?? c.id_responsavel ?? c.id_vendedor ?? null;
+        const contratoId = String(c.id_contrato ?? c.id ?? `${clientId}-${today}`).trim();
+        return {
+          id: `ativacao-${contratoId}`,
+          os_id: contratoId,
+          client_id: clientId,
+          client_name: cli.razao ?? cli.nome ?? cli.fantasia ?? c.razao ?? c.cliente ?? `Cliente #${clientId}`,
+          phone: onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone),
+          city: cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "",
+          scheduled_at: `${String(c.data_ativacao ?? today).slice(0, 10)}T12:00:00`,
+          tecnico_name: tecnicoId ? (tecnicoMap[String(tecnicoId)] ?? null) : null,
+          tecnico_id: tecnicoId ? String(tecnicoId) : null,
+          status_contato: "finalizada",
+          status_ixc: "F",
+          whatsapp_sent_at: null,
+          whatsapp_message: null,
+          confirmed_at: String(c.data_ativacao ?? today).slice(0, 10),
+          reschedule_reason: null,
+          updated_at: String(c.data_ativacao ?? today).slice(0, 10),
+          periodo: "Finalizada",
+        };
+      });
       return new Response(
         JSON.stringify({
           ok: true,
           count: Number.isFinite(total) ? total : 0,
           date: today,
           client_ids,
+          instalacoes,
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
