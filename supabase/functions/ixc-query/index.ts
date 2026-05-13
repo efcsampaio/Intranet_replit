@@ -1773,12 +1773,35 @@ Deno.serve(async (req) => {
       const tecnicoPorContrato: Record<string, { id: string | null; name: string | null }> = {};
       const tecnicoIdsToFetch = new Set<string>();
       const osPorContrato: Record<string, any> = {};
+      const INSTALL_ASSUNTO_IDS = new Set(["7", "27", "32", "65", "83"]);
+      const pickTec = (o: any) =>
+        o?.id_responsavel_tecnico ?? o?.id_responsavel ?? o?.id_funcionario ?? o?.id_tecnico ?? null;
       await Promise.all(contratoIds.map(async (cid) => {
-        const os = await fetchOne("su_oss_chamado", "id_contrato", cid);
-        if (!os) return;
-        osPorContrato[cid] = os;
-        const tid = os.id_responsavel_tecnico ?? os.id_tecnico ?? null;
-        if (tid) tecnicoIdsToFetch.add(String(tid));
+        try {
+          const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
+            qtype: "su_oss_chamado.id_contrato",
+            query: cid,
+            oper: "=",
+            page: "1",
+            rp: "20",
+            sortname: "su_oss_chamado.id",
+            sortorder: "desc",
+          });
+          const list: any[] = Array.isArray(r?.registros) ? r.registros : [];
+          // Prefere OS de instalação finalizada com técnico atribuído
+          const installs = list.filter((o) => INSTALL_ASSUNTO_IDS.has(String(o.id_assunto)));
+          const candidates = installs.length ? installs : list;
+          const chosen =
+            candidates.find((o) => String(o.status ?? "").toUpperCase() === "F" && pickTec(o)) ??
+            candidates.find((o) => pickTec(o)) ??
+            candidates.find((o) => String(o.status ?? "").toUpperCase() === "F") ??
+            candidates[0] ??
+            null;
+          if (!chosen) return;
+          osPorContrato[cid] = chosen;
+          const tid = pickTec(chosen);
+          if (tid) tecnicoIdsToFetch.add(String(tid));
+        } catch (_) { /* ignore */ }
       }));
       const tecnicoMap: Record<string, string> = {};
       await Promise.all(Array.from(tecnicoIdsToFetch).map(async (id) => {
@@ -1787,7 +1810,7 @@ Deno.serve(async (req) => {
       }));
       for (const cid of contratoIds) {
         const os = osPorContrato[cid];
-        const tid = os ? (os.id_responsavel_tecnico ?? os.id_tecnico ?? null) : null;
+        const tid = pickTec(os);
         tecnicoPorContrato[cid] = {
           id: tid ? String(tid) : null,
           name: tid ? (tecnicoMap[String(tid)] ?? null) : null,
