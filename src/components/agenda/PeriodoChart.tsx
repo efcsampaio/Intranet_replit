@@ -69,15 +69,15 @@ function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string |
 // (ex: todas marcadas como manhã). Quando possível, usamos o horário real de
 // finalização (updated_at) para distribuir corretamente nos buckets.
 function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META {
-  const rawPeriodo = (i as any).periodo as string | null | undefined;
+  const rawPeriodo = i.periodo;
 
   if (isFinished(i)) {
     const finishedHour = [
-      (i as any).data_finalizacao,
-      (i as any).data_fechamento,
-      (i as any).data_final,
-      (i as any).data_hora_final,
-      (i as any).hora_fim,
+      i.data_finalizacao,
+      i.data_fechamento,
+      i.data_final,
+      i.data_hora_final,
+      i.hora_fim,
       i.updated_at,
     ].map(hourFromValue).find((h): h is number => h !== null);
     const fromFinished = finishedHour !== undefined ? periodoFromHour(finishedHour) : null;
