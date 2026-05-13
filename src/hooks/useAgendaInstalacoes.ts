@@ -34,6 +34,14 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
   const qc = useQueryClient();
   const [isSending, setIsSending] = useState(false);
 
+  // Garante JWT atualizado antes de consultar installation_contacts
+  useEffect(() => {
+    const ensureFreshToken = async () => {
+      await supabase.auth.refreshSession();
+    };
+    ensureFreshToken();
+  }, []);
+
   const query = useQuery({
     queryKey: ["installation_contacts", daysAhead],
     staleTime: 15 * 1000,
