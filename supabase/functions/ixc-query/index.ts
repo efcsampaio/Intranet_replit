@@ -486,6 +486,11 @@ Deno.serve(async (req) => {
               "",
             ).trim();
             const dhFim = String(
+              t.data_fechamento ??
+              t.data_final ??
+              t.data_hora_final ??
+              t.data_hora_finalizacao ??
+              t.data_finalizacao ??
               t.data_hora_final_agendamento ??
               t.data_fim_agendamento ??
               t.data_final_agendamento ??
