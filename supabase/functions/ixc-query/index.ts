@@ -1799,8 +1799,8 @@ Deno.serve(async (req) => {
         const clientId = String(c.id_cliente ?? c.cliente_id ?? "").trim();
         const cli = clientesMap[clientId] ?? {};
         const cidadeId = cli.cidade ?? cli.id_cidade;
-        const tecnicoId = c.id_vendedor_ativ ?? c.id_responsavel ?? c.id_vendedor ?? null;
         const contratoId = String(c.id_contrato ?? c.id ?? `${clientId}-${today}`).trim();
+        const tec = tecnicoPorContrato[contratoId] ?? { id: null, name: null };
         return {
           id: `ativacao-${contratoId}`,
           os_id: contratoId,
@@ -1809,8 +1809,8 @@ Deno.serve(async (req) => {
           phone: onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone),
           city: cidadeId ? (cidadeMap[String(cidadeId)] ?? "") : "",
           scheduled_at: `${String(c.data_ativacao ?? today).slice(0, 10)}T12:00:00`,
-          tecnico_name: tecnicoId ? (tecnicoMap[String(tecnicoId)] ?? null) : null,
-          tecnico_id: tecnicoId ? String(tecnicoId) : null,
+          tecnico_name: tec.name,
+          tecnico_id: tec.id,
           status_contato: "finalizada",
           status_ixc: "F",
           whatsapp_sent_at: null,
