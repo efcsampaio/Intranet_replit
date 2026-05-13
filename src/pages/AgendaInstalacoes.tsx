@@ -117,7 +117,7 @@ export default function AgendaInstalacoes() {
   // Espelha o card "Instalações do dia" do Comercial: usa data_ativacao = hoje
   // para saber exatamente quais clientes foram instalados hoje.
   const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const instalacoesDoDiaQuery = useQuery<{ count: number; clientIds: Set<string> }>({
+  const instalacoesDoDiaQuery = useQuery<{ count: number; clientIds: Set<string>; rows: InstallationContact[] }>({
     queryKey: ["agenda-finalizadas-comercial", todayStrSP],
     staleTime: 2 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
@@ -130,13 +130,23 @@ export default function AgendaInstalacoes() {
       return {
         count: Number((agg as any)?.count ?? 0),
         clientIds: new Set(((agg as any)?.client_ids ?? []).map((id: unknown) => String(id))),
+        rows: Array.isArray((agg as any)?.instalacoes) ? (agg as any).instalacoes : [],
       };
     },
   });
 
+  const agendaRows = useMemo(() => {
+    const map = new Map<string, InstallationContact>();
+    for (const row of data) map.set(`${row.client_id}:${(row.scheduled_at ?? "").slice(0, 10)}`, row);
+    for (const row of instalacoesDoDiaQuery.data?.rows ?? []) {
+      map.set(`${row.client_id}:${(row.scheduled_at ?? "").slice(0, 10)}`, row);
+    }
+    return Array.from(map.values());
+  }, [data, instalacoesDoDiaQuery.data?.rows]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    let base = data.filter(
+    let base = agendaRows.filter(
       (i) =>
         !q ||
         i.client_name.toLowerCase().includes(q) ||
@@ -185,7 +195,7 @@ export default function AgendaInstalacoes() {
       });
     }
     return base;
-  }, [data, search, preset, dateRange, instalacoesDoDiaQuery.data]);
+  }, [agendaRows, search, preset, dateRange, instalacoesDoDiaQuery.data]);
 
   const isFinished = (i: InstallationContact) =>
     (i.status_contato as string) === "finalizada" ||
