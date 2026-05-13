@@ -28,6 +28,11 @@ export interface InstallationContact {
   reschedule_reason: string | null;
   status_ixc: string | null;
   updated_at?: string | null;
+  hora_fim?: string | null;
+  data_finalizacao?: string | null;
+  data_fechamento?: string | null;
+  data_final?: string | null;
+  data_hora_final?: string | null;
 }
 
 export function useAgendaInstalacoes(daysAhead: number = 7) {
