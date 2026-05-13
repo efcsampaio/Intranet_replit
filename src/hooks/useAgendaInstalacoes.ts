@@ -3,7 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-export type ConfirmStatus = "nao_contatado" | "aguardando" | "confirmado" | "reagendar";
+export type ConfirmStatus =
+  | "nao_contatado"
+  | "aguardando"
+  | "confirmado"
+  | "reagendar"
+  | "tecnico_a_caminho";
 export type NotifyTipo = "confirmacao_24h" | "tecnico_associado" | "tecnico_a_caminho";
 
 export interface InstallationContact {
