@@ -21,8 +21,7 @@ const Login = () => {
   }
 
   if (isAuthenticated) {
-    const dest = user?.role === "noc" ? "/comercial" : "/dashboard";
-    return <Navigate to={dest} replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
