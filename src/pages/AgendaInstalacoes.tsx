@@ -63,7 +63,7 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
-type StatusFilter = "all" | "confirmed" | "pending" | "execucao" | "finished";
+type StatusFilter = "all" | "confirmed" | "pending" | "reschedule" | "execucao" | "finished";
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
