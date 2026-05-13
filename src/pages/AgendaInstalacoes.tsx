@@ -275,6 +275,16 @@ export default function AgendaInstalacoes() {
     return filtered;
   }, [filtered, statusFilter, scopeIncludesToday, instalacoesDoDiaQuery.data]);
 
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [statusFilter, search, preset, dateRange, days]);
+  const totalPages = Math.max(1, Math.ceil(displayed.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => displayed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [displayed, currentPage],
+  );
+
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
   return (
