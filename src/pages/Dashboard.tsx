@@ -202,7 +202,9 @@ const Dashboard = () => {
             <Tabs defaultValue="atual" className="w-full">
               <TabsList className="bg-white/[0.04] border border-white/10">
                 <TabsTrigger value="atual">Atual</TabsTrigger>
-                <TabsTrigger value="historico">Histórico</TabsTrigger>
+                {user?.role !== "noc" && (
+                  <TabsTrigger value="historico">Histórico</TabsTrigger>
+                )}
               </TabsList>
 
               <TabsContent value="atual" className="space-y-6 md:space-y-8 mt-6">
