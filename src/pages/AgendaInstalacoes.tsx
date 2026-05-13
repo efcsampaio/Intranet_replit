@@ -31,6 +31,7 @@ import {
 import { useAgendaInstalacoes, type InstallationContact } from "@/hooks/useAgendaInstalacoes";
 import { ProgressCircleBar, type StageKey } from "@/components/ProgressCircleBar";
 import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
+import PeriodoChart from "@/components/agenda/PeriodoChart";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -550,6 +551,9 @@ export default function AgendaInstalacoes() {
               <p className={cardDescClass + " hidden sm:block"}>clientes sem resposta ou que pediram reagendamento</p>
             </div>
           </div>
+
+          {/* BLOCO 2.5 — Gráfico carga por período */}
+          <PeriodoChart rows={filtered} />
 
           {/* BLOCO 3 — Lista */}
           <div className={glassCardClass + " !px-3 !py-4 sm:!px-6 sm:!py-5 animate-fade-in"}>
