@@ -86,7 +86,7 @@ export default function PeriodoChart({ rows }: Props) {
       });
     }
     for (const r of rows) {
-      const k = normalizePeriodo((r as any).periodo, r.scheduled_at);
+      const k = bucketKeyFor(r);
       const b = map.get(k)!;
       if (isFinished(r)) b.finalizadas++;
       else if (isExecucao(r)) b.execucao++;
