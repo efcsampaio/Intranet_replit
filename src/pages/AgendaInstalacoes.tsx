@@ -69,7 +69,7 @@ type StatusFilter = "all" | "confirmed" | "pending" | "reschedule" | "execucao" 
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [preset, setPreset] = useState("7");
+  const [preset, setPreset] = useState("1");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [detailOpen, setDetailOpen] = useState(false);
