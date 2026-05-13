@@ -173,7 +173,7 @@ const DashboardComercial = () => {
 
   const roleLabel = role === "admin"
     ? "Supervisor"
-    : role === "financeiro" || role === "rh"
+    : role === "financeiro" || role === "rh" || role === "noc"
       ? "Backoffice"
       : role === "comercial"
         ? "Vendedor"
