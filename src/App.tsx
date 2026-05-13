@@ -21,6 +21,7 @@ const CRM = lazy(() => import("./pages/CRM"));
 const IaAnalytics = lazy(() => import("./pages/IaAnalytics"));
 const AgendaInstalacoes = lazy(() => import("./pages/AgendaInstalacoes"));
 const Privacy = lazy(() => import("./pages/Privacy"));
+const AccessDenied = lazy(() => import("./pages/AccessDenied"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
