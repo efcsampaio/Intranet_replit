@@ -191,6 +191,9 @@ export default function AgendaInstalacoes() {
   const total = filtered.length;
   const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
   const pendentes = filtered.filter(isPending).length;
+  const reagendamentos = filtered.filter(
+    (i) => !isFinished(i) && i.status_contato === "reagendar",
+  ).length;
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
 
