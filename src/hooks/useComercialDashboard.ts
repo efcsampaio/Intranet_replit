@@ -1045,7 +1045,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
     // Visibility rules
     const isSupervisor = role === "admin";
-    const isBackoffice = role === "financeiro" || role === "rh" || role === "noc";
+    const isBackoffice = role === "financeiro" || role === "rh";
     const isVendedor = role === "comercial";
 
     // Se currentUserId não estiver vinculado, não filtrar por vendedor
@@ -1065,7 +1065,7 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
 
     // Ranking
     const vendasParaRanking =
-      isSupervisor || isBackoffice || !hasUserId
+      isSupervisor || !hasUserId
         ? vendasEfetivadas
         : vendasEfetivadas.filter(isOwn);
 
