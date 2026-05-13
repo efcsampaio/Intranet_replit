@@ -32,12 +32,45 @@ const PageLoader = () => (
   </div>
 );
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+// Mapa: rota -> id de sidebar_item necessário para acessar
+// Rotas não listadas aqui são acessíveis a qualquer usuário autenticado.
+const ROUTE_PERMISSION: Record<string, string> = {
+  "/dashboard": "home",
+  "/comercial": "vendas",
+  "/financeiro": "financeiro",
+  "/usuarios": "usuarios",
+  "/crm": "crm",
+  "/ia-analytics": "ia-analytics",
+  "/agenda-instalacoes": "agenda-instalacoes",
+  "/gamificacao": "gamificacao",
+  "/gamificacao/admin": "gamificacao",
+  "/admin/announcements": "announcements",
+};
+
+const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; routePath?: string }) => {
   const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
+
+  // Admin sempre tem acesso
+  if (user?.role !== "admin" && routePath) {
+    const required = ROUTE_PERMISSION[routePath];
+    if (required) {
+      const allowed =
+        user?.sidebarItems?.includes(required) ||
+        user?.permissions?.includes(required);
+      if (!allowed) {
+        return (
+          <>
+            <PushPermissionBanner />
+            <AccessDenied />
+          </>
+        );
+      }
+    }
+  }
 
   return (
     <>
