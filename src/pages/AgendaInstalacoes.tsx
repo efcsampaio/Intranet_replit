@@ -168,8 +168,6 @@ export default function AgendaInstalacoes() {
     String(i.status_ixc ?? "").toUpperCase() === "F";
 
   const isFinishedTodayByActivation = (i: InstallationContact) =>
-    i.scheduled_at &&
-    i.scheduled_at.slice(0, 10) === todayStrSP &&
     Boolean(instalacoesDoDiaQuery.data?.clientIds.has(String(i.client_id)));
 
   const isExecucao = (i: InstallationContact) =>
