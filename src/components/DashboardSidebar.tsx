@@ -28,7 +28,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", adminOnly: true, route: "/ia-analytics" },
   { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
-  { id: "gamificacao", icon: Trophy, label: "Gamificação", route: "/gamificacao" },
+  { id: "gamificacao", icon: Trophy, label: "Gamificação", configurable: true, route: "/gamificacao" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", external: "https://k2network.cademi.com.br/auth/login" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
 ];
