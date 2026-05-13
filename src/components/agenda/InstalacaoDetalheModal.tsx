@@ -168,11 +168,6 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
         .eq("os_id", row.os_id)
         .not("whatsapp_message", "is", null);
 
-      const sentDates = (insts ?? [])
-        .map((r) => r.whatsapp_sent_at)
-        .filter(Boolean) as string[];
-      const sinceIso = sentDates.length > 0 ? sentDates.sort()[0] : null;
-
       (insts ?? []).forEach((r, idx) => {
         if (r.whatsapp_message && r.whatsapp_sent_at) {
           items.push({
@@ -184,33 +179,30 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
         }
       });
 
-      if (sinceIso) {
-        const normalized = normalize(row.phone);
-        const { data: convs } = await supabase
-          .from("whatsapp_conversations")
-          .select("id")
-          .eq("phone", normalized)
-          .order("last_message_at", { ascending: false })
-          .limit(5);
-        const ids = (convs ?? []).map((c) => c.id);
-        if (ids.length > 0) {
-          const { data: msgs } = await supabase
-            .from("whatsapp_messages")
-            .select("id, role, content, created_at")
-            .in("conversation_id", ids)
-            .gte("created_at", sinceIso)
-            .order("created_at", { ascending: true })
-            .limit(200);
-          (msgs ?? []).forEach((m: any) => {
-            const isUser = m.role === "user" || m.role === "client";
-            items.push({
-              id: `conv-${m.id}`,
-              direction: isUser ? "received" : "sent",
-              content: m.content,
-              created_at: m.created_at,
-            });
+      const normalized = normalize(row.phone);
+      const { data: convs } = await supabase
+        .from("whatsapp_conversations")
+        .select("id")
+        .eq("phone", normalized)
+        .order("last_message_at", { ascending: false })
+        .limit(5);
+      const ids = (convs ?? []).map((c) => c.id);
+      if (ids.length > 0) {
+        const { data: msgs } = await supabase
+          .from("whatsapp_messages")
+          .select("id, role, content, created_at")
+          .in("conversation_id", ids)
+          .order("created_at", { ascending: false })
+          .limit(80);
+        (msgs ?? []).forEach((m: any) => {
+          const isUser = m.role === "user" || m.role === "client";
+          items.push({
+            id: `conv-${m.id}`,
+            direction: isUser ? "received" : "sent",
+            content: m.content,
+            created_at: m.created_at,
           });
-        }
+        });
       }
 
       items.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
