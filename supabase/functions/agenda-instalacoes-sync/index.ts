@@ -110,9 +110,12 @@ Deno.serve(async (req) => {
         hora_fim: (os as any).hora_fim ?? null,
         status_ixc: newStatusIxc,
       };
+      // Auto-promove para "finalizada" quando IXC marca F (finalizada).
       // Auto-promove para "tecnico_a_caminho" quando IXC entra em EX
       // (em execução). O trigger do banco irá disparar a notificação.
-      if (
+      if (newStatusIxc === "F" && existing?.status_contato !== "finalizada") {
+        payload.status_contato = "finalizada";
+      } else if (
         newStatusIxc === "EX" &&
         existing?.status_contato !== "tecnico_a_caminho" &&
         existing?.status_contato !== "finalizada" &&
