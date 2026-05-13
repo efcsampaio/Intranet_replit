@@ -1763,19 +1763,37 @@ Deno.serve(async (req) => {
         if (c) cidadeMap[String(c.id ?? id)] = c.nome ?? c.cidade ?? "";
       }));
 
-      // Busca técnico real da OS de instalação (su_oss_chamado) por contrato.
+      // Busca técnico real da OS de instalação (su_oss_chamado).
       // NÃO usar id_vendedor_ativ/id_responsavel do contrato — esses são campos
       // comerciais (vendedor) e acabam mostrando, p.ex., "Édson Fernando" no lugar
       // do técnico que executou a instalação.
       const contratoIds = registros
         .map((c: any) => String(c.id_contrato ?? c.id ?? "").trim())
         .filter(Boolean);
+      const clientToActivation = new Map<string, string>();
+      const contractToClient = new Map<string, string>();
+      for (const c of registros) {
+        const contratoId = String(c.id_contrato ?? c.id ?? "").trim();
+        const clientId = String(c.id_cliente ?? c.cliente_id ?? "").trim();
+        const activationDate = String(c.data_ativacao ?? today).slice(0, 10);
+        if (contratoId && clientId) contractToClient.set(contratoId, clientId);
+        if (clientId) clientToActivation.set(clientId, activationDate);
+      }
       const tecnicoPorContrato: Record<string, { id: string | null; name: string | null }> = {};
       const tecnicoIdsToFetch = new Set<string>();
       const osPorContrato: Record<string, any> = {};
       const INSTALL_ASSUNTO_IDS = new Set(["7", "27", "32", "65", "83"]);
       const pickTec = (o: any) =>
         o?.id_responsavel_tecnico ?? o?.id_responsavel ?? o?.id_funcionario ?? o?.id_tecnico ?? null;
+      const pickOs = (list: any[]) => {
+        const installs = list.filter((o) => INSTALL_ASSUNTO_IDS.has(String(o.id_assunto)));
+        const candidates = installs.length ? installs : list;
+        return candidates.find((o) => String(o.status ?? "").toUpperCase() === "F" && pickTec(o)) ??
+          candidates.find((o) => pickTec(o)) ??
+          candidates.find((o) => String(o.status ?? "").toUpperCase() === "F") ??
+          candidates[0] ??
+          null;
+      };
       await Promise.all(contratoIds.map(async (cid) => {
         try {
           const r = await ixcRequest(API_TOKEN, "su_oss_chamado", {
@@ -1788,15 +1806,31 @@ Deno.serve(async (req) => {
             sortorder: "desc",
           });
           const list: any[] = Array.isArray(r?.registros) ? r.registros : [];
-          // Prefere OS de instalação finalizada com técnico atribuído
-          const installs = list.filter((o) => INSTALL_ASSUNTO_IDS.has(String(o.id_assunto)));
-          const candidates = installs.length ? installs : list;
-          const chosen =
-            candidates.find((o) => String(o.status ?? "").toUpperCase() === "F" && pickTec(o)) ??
-            candidates.find((o) => pickTec(o)) ??
-            candidates.find((o) => String(o.status ?? "").toUpperCase() === "F") ??
-            candidates[0] ??
-            null;
+          let chosen = pickOs(list);
+          // Algumas bases IXC não vinculam a OS finalizada pelo id_contrato; nesses
+          // casos, busca pela combinação cliente + data de ativação para trazer o
+          // técnico real também nas finalizadas sintéticas do dia.
+          if (!chosen || !pickTec(chosen)) {
+            const clientId = contractToClient.get(cid);
+            const activationDate = clientId ? clientToActivation.get(clientId) : null;
+            if (clientId && activationDate) {
+              const byClient = await ixcRequest(API_TOKEN, "su_oss_chamado", {
+                qtype: "su_oss_chamado.id_cliente",
+                query: clientId,
+                oper: "=",
+                page: "1",
+                rp: "50",
+                sortname: "su_oss_chamado.id",
+                sortorder: "desc",
+                grid_param: JSON.stringify([
+                  { TB: "su_oss_chamado.data_fechamento", OP: ">=", P: `${activationDate} 00:00:00` },
+                  { TB: "su_oss_chamado.data_fechamento", OP: "<=", P: `${activationDate} 23:59:59` },
+                ]),
+              });
+              const clientList: any[] = Array.isArray(byClient?.registros) ? byClient.registros : [];
+              chosen = pickOs(clientList) ?? chosen;
+            }
+          }
           if (!chosen) return;
           osPorContrato[cid] = chosen;
           const tid = pickTec(chosen);
