@@ -84,8 +84,11 @@ const ChangePasswordRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, loading, user } = useAuth();
   if (loading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  // Se não precisa trocar senha, redireciona pro dashboard
-  if (!user?.mustChangePassword) return <Navigate to="/dashboard" replace />;
+  // Se não precisa trocar senha, redireciona conforme o perfil
+  if (!user?.mustChangePassword) {
+    const dest = user?.role === "noc" ? "/comercial" : "/dashboard";
+    return <Navigate to={dest} replace />;
+  }
   return <>{children}</>;
 };
 
