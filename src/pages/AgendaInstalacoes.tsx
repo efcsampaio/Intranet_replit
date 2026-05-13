@@ -199,7 +199,9 @@ export default function AgendaInstalacoes() {
       base = base.filter((i) => {
         if (!i.scheduled_at) return false;
         const d = localYmd(i.scheduled_at);
-        return (d >= todayYmd && d <= endYmd) || isActivatedToday(i);
+        // Apenas agendamentos dentro da janela [hoje, hoje+N]; não inclui
+        // instalações de datas anteriores mesmo que tenham sido ativadas hoje.
+        return d >= todayYmd && d <= endYmd;
       });
     }
     return base;
