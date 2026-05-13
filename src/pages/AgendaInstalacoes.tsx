@@ -32,6 +32,7 @@ import { useAgendaInstalacoes, type InstallationContact } from "@/hooks/useAgend
 import { ProgressCircleBar, type StageKey } from "@/components/ProgressCircleBar";
 import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 import PeriodoChart from "@/components/agenda/PeriodoChart";
+import InstaladoresRanking from "@/components/agenda/InstaladoresRanking";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -273,6 +274,16 @@ export default function AgendaInstalacoes() {
         : filtered.filter(isFinished);
     return filtered;
   }, [filtered, statusFilter, scopeIncludesToday, instalacoesDoDiaQuery.data]);
+
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [statusFilter, search, preset, dateRange, days]);
+  const totalPages = Math.max(1, Math.ceil(displayed.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => displayed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [displayed, currentPage],
+  );
 
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
@@ -680,7 +691,7 @@ export default function AgendaInstalacoes() {
                         </td>
                       </tr>
                     )}
-                    {!isLoading && displayed.map((i) => {
+                    {!isLoading && paginated.map((i) => {
                       return (
                         <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors text-center">
                           <td className="px-4 py-3 text-slate-100 whitespace-nowrap text-center">
@@ -779,7 +790,7 @@ export default function AgendaInstalacoes() {
                   Nenhuma instalação encontrada para o filtro selecionado.
                 </div>
               )}
-              {!isLoading && displayed.map((i) => {
+              {!isLoading && paginated.map((i) => {
                 const s = i.scheduled_at;
                 const data = s && s.length >= 10 ? s.slice(0, 10).split("-").reverse().join("/") : "";
                 const periodo = (i as any).periodo as string | null;
@@ -843,7 +854,53 @@ export default function AgendaInstalacoes() {
                 );
               })}
             </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-white/5 flex-wrap">
+                <span className="text-xs text-slate-400">
+                  Mostrando {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, displayed.length)} de {displayed.length}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-2.5 py-1 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Anterior
+                  </button>
+                  {Array.from({ length: totalPages }).map((_, idx) => {
+                    const n = idx + 1;
+                    if (totalPages > 7 && Math.abs(n - currentPage) > 2 && n !== 1 && n !== totalPages) {
+                      if (n === 2 || n === totalPages - 1) return <span key={n} className="text-slate-500 text-xs px-1">…</span>;
+                      return null;
+                    }
+                    return (
+                      <button
+                        key={n}
+                        onClick={() => setPage(n)}
+                        className={`min-w-[28px] px-2 py-1 text-xs rounded-lg border transition ${
+                          n === currentPage
+                            ? "bg-cyan-500/20 border-cyan-500/60 text-cyan-300"
+                            : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/10"
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    );
+                  })}
+                  <button
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="px-2.5 py-1 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
+
+          <InstaladoresRanking />
         </div>
       </main>
 
