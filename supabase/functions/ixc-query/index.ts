@@ -1785,10 +1785,25 @@ Deno.serve(async (req) => {
       const INSTALL_ASSUNTO_IDS = new Set(["7", "27", "32", "65", "83"]);
       const pickTec = (o: any) =>
         o?.id_responsavel_tecnico ?? o?.id_responsavel ?? o?.id_funcionario ?? o?.id_tecnico ?? null;
-      const pickOs = (list: any[]) => {
+      const hasDate = (o: any, ymd: string | null | undefined) => {
+        if (!ymd) return false;
+        return [
+          o?.data_fechamento,
+          o?.data_final,
+          o?.data_hora_final,
+          o?.data_hora_final_agendamento,
+          o?.data_agenda,
+          o?.data_abertura,
+          o?.ultima_atualizacao,
+        ].some((v) => String(v ?? "").slice(0, 10) === ymd);
+      };
+      const pickOs = (list: any[], activationDate?: string | null) => {
         const installs = list.filter((o) => INSTALL_ASSUNTO_IDS.has(String(o.id_assunto)));
         const candidates = installs.length ? installs : list;
-        return candidates.find((o) => String(o.status ?? "").toUpperCase() === "F" && pickTec(o)) ??
+        return candidates.find((o) => String(o.status ?? "").toUpperCase() === "F" && pickTec(o) && hasDate(o, activationDate)) ??
+          candidates.find((o) => pickTec(o) && hasDate(o, activationDate)) ??
+          candidates.find((o) => String(o.status ?? "").toUpperCase() === "F" && hasDate(o, activationDate)) ??
+          candidates.find((o) => String(o.status ?? "").toUpperCase() === "F" && pickTec(o)) ??
           candidates.find((o) => pickTec(o)) ??
           candidates.find((o) => String(o.status ?? "").toUpperCase() === "F") ??
           candidates[0] ??
@@ -1806,29 +1821,25 @@ Deno.serve(async (req) => {
             sortorder: "desc",
           });
           const list: any[] = Array.isArray(r?.registros) ? r.registros : [];
-          let chosen = pickOs(list);
+          const clientId = contractToClient.get(cid);
+          const activationDate = clientId ? clientToActivation.get(clientId) : null;
+          let chosen = pickOs(list, activationDate);
           // Algumas bases IXC não vinculam a OS finalizada pelo id_contrato; nesses
           // casos, busca pela combinação cliente + data de ativação para trazer o
           // técnico real também nas finalizadas sintéticas do dia.
           if (!chosen || !pickTec(chosen)) {
-            const clientId = contractToClient.get(cid);
-            const activationDate = clientId ? clientToActivation.get(clientId) : null;
             if (clientId && activationDate) {
               const byClient = await ixcRequest(API_TOKEN, "su_oss_chamado", {
                 qtype: "su_oss_chamado.id_cliente",
                 query: clientId,
                 oper: "=",
                 page: "1",
-                rp: "50",
+                rp: "100",
                 sortname: "su_oss_chamado.id",
                 sortorder: "desc",
-                grid_param: JSON.stringify([
-                  { TB: "su_oss_chamado.data_fechamento", OP: ">=", P: `${activationDate} 00:00:00` },
-                  { TB: "su_oss_chamado.data_fechamento", OP: "<=", P: `${activationDate} 23:59:59` },
-                ]),
               });
               const clientList: any[] = Array.isArray(byClient?.registros) ? byClient.registros : [];
-              chosen = pickOs(clientList) ?? chosen;
+              chosen = pickOs(clientList, activationDate) ?? chosen;
             }
           }
           if (!chosen) return;
