@@ -115,7 +115,11 @@ const SidebarNav = ({
 const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: DashboardSidebarProps) => {
   const { user } = useAuth();
 
+  const isNoc = user?.role === "noc";
+
   const allowedMenuItems = menuItems.filter((item) => {
+    // NOC: vê apenas o que está explicitamente liberado em sidebarItems
+    if (isNoc) return user?.sidebarItems?.includes(item.id) ?? false;
     if (item.adminOnly) return user?.role === "admin";
     if (!item.configurable) return true;
     return user?.sidebarItems?.includes(item.id) ?? false;
