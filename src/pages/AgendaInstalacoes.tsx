@@ -114,6 +114,26 @@ export default function AgendaInstalacoes() {
     };
   }, [days]);
 
+  // Espelha o card "Instalações do dia" do Comercial: usa data_ativacao = hoje
+  // para saber exatamente quais clientes foram instalados hoje.
+  const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const instalacoesDoDiaQuery = useQuery<{ count: number; clientIds: Set<string> }>({
+    queryKey: ["agenda-finalizadas-comercial", todayStrSP],
+    staleTime: 2 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+    retry: 1,
+    queryFn: async () => {
+      const { data: agg, error } = await supabase.functions.invoke("ixc-query", {
+        body: { action: "count_instalacoes_dia", date_from: todayStrSP },
+      });
+      if (error) throw error;
+      return {
+        count: Number((agg as any)?.count ?? 0),
+        clientIds: new Set(((agg as any)?.client_ids ?? []).map((id: unknown) => String(id))),
+      };
+    },
+  });
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     let base = data.filter(
@@ -134,39 +154,19 @@ export default function AgendaInstalacoes() {
     // de amanhã para "hoje" e vice-versa.
     const localYmd = (iso: string) => (iso ?? "").slice(0, 10);
     const todayYmd = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    // "Finalizada hoje" só vale para OS cujo agendamento foi nos últimos 2 dias.
-    // O sync em massa do IXC bumpa updated_at de TODAS as linhas com status F,
-    // então sem essa janela a lista de "Hoje" inflaria com instalações antigas.
-    const twoDaysAgoYmd = (() => {
-      const d = new Date();
-      d.setDate(d.getDate() - 2);
-      return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    })();
-    const isFinishedToday = (i: InstallationContact) => {
-      const finished =
-        (i.status_contato as string) === "finalizada" ||
-        (i.status_contato as string) === "concluida" ||
-        String(i.status_ixc ?? "").toUpperCase() === "F";
-      if (!finished) return false;
-      const upd = (i as any).updated_at as string | undefined;
-      if (!upd || localYmd(upd) !== todayYmd) return false;
-      const sched = i.scheduled_at ? localYmd(i.scheduled_at) : "";
-      return sched >= twoDaysAgoYmd && sched <= todayYmd;
-    };
+    const isActivatedToday = (i: InstallationContact) =>
+      Boolean(instalacoesDoDiaQuery.data?.clientIds.has(String(i.client_id)));
     if (dateRange?.from) {
       const fromYmd = toYmd(dateRange.from);
       const toYmdStr = toYmd(dateRange.to ?? dateRange.from);
       const rangeIncludesToday = fromYmd <= todayYmd && todayYmd <= toYmdStr;
       base = base.filter((i) => {
         const d = i.scheduled_at ? localYmd(i.scheduled_at) : "";
-        if (d >= fromYmd && d <= toYmdStr) return true;
-        return rangeIncludesToday && isFinishedToday(i);
+        return (d >= fromYmd && d <= toYmdStr) || (rangeIncludesToday && isActivatedToday(i));
       });
     } else if (preset === "1") {
       base = base.filter(
-        (i) =>
-          (i.scheduled_at && localYmd(i.scheduled_at) === todayYmd) ||
-          isFinishedToday(i),
+        (i) => (i.scheduled_at && localYmd(i.scheduled_at) === todayYmd) || isActivatedToday(i),
       );
     } else if (preset === "tomorrow") {
       const t = new Date();
@@ -181,17 +181,19 @@ export default function AgendaInstalacoes() {
       base = base.filter((i) => {
         if (!i.scheduled_at) return false;
         const d = localYmd(i.scheduled_at);
-        if (d >= todayYmd && d <= endYmd) return true;
-        return isFinishedToday(i);
+        return (d >= todayYmd && d <= endYmd) || isActivatedToday(i);
       });
     }
     return base;
-  }, [data, search, preset, dateRange]);
+  }, [data, search, preset, dateRange, instalacoesDoDiaQuery.data]);
 
   const isFinished = (i: InstallationContact) =>
     (i.status_contato as string) === "finalizada" ||
     (i.status_contato as string) === "concluida" ||
     String(i.status_ixc ?? "").toUpperCase() === "F";
+
+  const isFinishedTodayByActivation = (i: InstallationContact) =>
+    Boolean(instalacoesDoDiaQuery.data?.clientIds.has(String(i.client_id)));
 
   const isExecucao = (i: InstallationContact) =>
     String(i.status_ixc ?? "").toUpperCase() === "EX";
@@ -213,25 +215,6 @@ export default function AgendaInstalacoes() {
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
 
-  // Espelha o card "Instalações do dia" do Comercial: conta contratos com
-  // data_ativacao = hoje. Usa um endpoint dedicado e leve no ixc-query
-  // (count_instalacoes_dia) para evitar estourar o limite de CPU do
-  // comercial-dashboard (WORKER_RESOURCE_LIMIT).
-  const todayStrSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const instalacoesDoDiaQuery = useQuery<number>({
-    queryKey: ["agenda-finalizadas-comercial", todayStrSP],
-    staleTime: 2 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
-    retry: 1,
-    queryFn: async () => {
-      const { data: agg, error } = await supabase.functions.invoke("ixc-query", {
-        body: { action: "count_instalacoes_dia", date_from: todayStrSP },
-      });
-      if (error) throw error;
-      return Number((agg as any)?.count ?? 0);
-    },
-  });
-
   // Quando o filtro de período cobre o dia atual, exibimos o número canônico
   // do dashboard comercial. Caso contrário, mantemos a contagem local da agenda.
   const scopeIncludesToday = (() => {
@@ -249,8 +232,8 @@ export default function AgendaInstalacoes() {
     return preset === "1" || preset === "7" || preset === "15" || preset === "30";
   })();
 
-  const finalizadas = scopeIncludesToday && typeof instalacoesDoDiaQuery.data === "number"
-    ? instalacoesDoDiaQuery.data
+  const finalizadas = scopeIncludesToday && typeof instalacoesDoDiaQuery.data?.count === "number"
+    ? instalacoesDoDiaQuery.data.count
     : finalizadasLocal;
   const risco = filtered.filter(
     (i) =>
@@ -268,9 +251,11 @@ export default function AgendaInstalacoes() {
     if (statusFilter === "execucao")
       return filtered.filter((i) => !isFinished(i) && isExecucao(i));
     if (statusFilter === "finished")
-      return filtered.filter(isFinished);
+      return scopeIncludesToday && instalacoesDoDiaQuery.data
+        ? filtered.filter(isFinishedTodayByActivation)
+        : filtered.filter(isFinished);
     return filtered;
-  }, [filtered, statusFilter]);
+  }, [filtered, statusFilter, scopeIncludesToday, instalacoesDoDiaQuery.data]);
 
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 

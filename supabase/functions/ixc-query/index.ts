@@ -1713,13 +1713,26 @@ Deno.serve(async (req) => {
         oper: "=",
         grid_param: grid,
         page: "1",
-        rp: "1",
+        rp: "5000",
         sortname: "cliente_contrato.data_ativacao",
         sortorder: "desc",
       });
       const total = Number(r?.total ?? 0);
+      const registros = Array.isArray(r?.registros) ? r.registros : [];
+      const client_ids = [
+        ...new Set(
+          registros
+            .map((c: any) => String(c.id_cliente ?? c.cliente_id ?? "").trim())
+            .filter(Boolean),
+        ),
+      ];
       return new Response(
-        JSON.stringify({ ok: true, count: Number.isFinite(total) ? total : 0, date: today }),
+        JSON.stringify({
+          ok: true,
+          count: Number.isFinite(total) ? total : 0,
+          date: today,
+          client_ids,
+        }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
