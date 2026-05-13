@@ -596,13 +596,13 @@ export default function AgendaInstalacoes() {
                 <button
                   type="button"
                   onClick={() => setStatusFilter("reschedule")}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition animate-pulse ${
                     statusFilter === "reschedule"
-                      ? "bg-red-500/20 border-red-400/60 text-red-300 shadow-[0_0_0_1px_rgba(248,113,113,0.25)] animate-pulse"
-                      : "bg-white/5 border-white/10 text-red-300/80 hover:bg-red-500/10"
+                      ? "bg-red-500/25 border-red-500/70 text-red-500 shadow-[0_0_0_1px_rgba(239,68,68,0.35)]"
+                      : "bg-red-500/10 border-red-500/40 text-red-500 hover:bg-red-500/20"
                   }`}
                 >
-                  Reagendamento <span className="ml-1 opacity-80">{reagendamentos}</span>
+                  Reagendamento <span className="ml-1 opacity-90">{reagendamentos}</span>
                 </button>
                 <button
                   type="button"
