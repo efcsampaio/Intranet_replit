@@ -35,6 +35,11 @@ function hourFromValue(value: unknown): number | null {
   const text = String(value ?? "").trim();
   if (!text || /^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
 
+  if (/(?:z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+    const d = new Date(text);
+    return Number.isNaN(d.getTime()) ? null : d.getHours();
+  }
+
   const timeOnly = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if (timeOnly) {
     if (timeOnly[1] === "00" && timeOnly[2] === "00" && (!timeOnly[3] || timeOnly[3] === "00")) return null;
@@ -65,9 +70,8 @@ function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string |
   return "manha";
 }
 
-// Para OSs finalizadas, o período do agendamento pode estar incorreto/genérico
-// (ex: todas marcadas como manhã). Quando possível, usamos o horário real de
-// finalização (updated_at) para distribuir corretamente nos buckets.
+// Para OSs finalizadas, o período do agendamento pode estar incorreto/genérico.
+// Quando possível, usa o horário real de finalização da OS antes de qualquer fallback.
 function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META {
   const rawPeriodo = i.periodo;
 
