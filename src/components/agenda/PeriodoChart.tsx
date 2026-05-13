@@ -11,16 +11,17 @@ type Bucket = {
   key: string;
   label: string;
   Icon: typeof Sun;
+  horario?: string;
   agendadas: number;
   execucao: number;
   finalizadas: number;
   total: number;
 };
 
-const PERIODO_META: Record<string, { label: string; Icon: typeof Sun }> = {
-  manha: { label: "Manhã", Icon: Sun },
-  tarde: { label: "Tarde", Icon: Sunset },
-  noite: { label: "Noite", Icon: Moon },
+const PERIODO_META: Record<string, { label: string; Icon: typeof Sun; horario?: string }> = {
+  manha: { label: "Manhã", Icon: Sun, horario: "8h às 12h" },
+  tarde: { label: "Tarde", Icon: Sunset, horario: "13h às 17h" },
+  noite: { label: "Noite", Icon: Moon, horario: "18h às 20h" },
   a_confirmar: { label: "A confirmar", Icon: HelpCircle },
 };
 
@@ -52,6 +53,7 @@ export default function PeriodoChart({ rows }: Props) {
         key: k,
         label: PERIODO_META[k].label,
         Icon: PERIODO_META[k].Icon,
+        horario: PERIODO_META[k].horario,
         agendadas: 0,
         execucao: 0,
         finalizadas: 0,
@@ -116,6 +118,11 @@ export default function PeriodoChart({ rows }: Props) {
                 <div className="flex items-center gap-2 text-slate-200">
                   <b.Icon className="h-3.5 w-3.5 text-slate-300" />
                   <span className="font-medium">{b.label}</span>
+                  {b.horario && (
+                    <span className="text-[10px] sm:text-[11px] text-slate-400 font-normal">
+                      ({b.horario})
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 text-slate-400">
                   {b.execucao > 0 && (
