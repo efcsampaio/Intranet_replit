@@ -31,6 +31,32 @@ function periodoFromHour(h: number): keyof typeof PERIODO_META | null {
   return null;
 }
 
+function hourFromValue(value: unknown): number | null {
+  const text = String(value ?? "").trim();
+  if (!text || /^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+
+  if (/(?:z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+    const d = new Date(text);
+    return Number.isNaN(d.getTime()) ? null : d.getHours();
+  }
+
+  const timeOnly = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (timeOnly) {
+    if (timeOnly[1] === "00" && timeOnly[2] === "00" && (!timeOnly[3] || timeOnly[3] === "00")) return null;
+    const h = Number(timeOnly[1]);
+    return Number.isFinite(h) ? h : null;
+  }
+
+  const dateTime = text.match(/[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (dateTime) {
+    if (dateTime[1] === "00" && dateTime[2] === "00" && (!dateTime[3] || dateTime[3] === "00")) return null;
+    const h = Number(dateTime[1]);
+    return Number.isFinite(h) ? h : null;
+  }
+
+  return null;
+}
+
 function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string | null): keyof typeof PERIODO_META {
   const s = (raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   if (s.startsWith("manh")) return "manha";
@@ -44,16 +70,22 @@ function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string |
   return "manha";
 }
 
-// Para OSs finalizadas, o período do agendamento pode estar incorreto/genérico
-// (ex: todas marcadas como manhã). Quando possível, usamos o horário real de
-// finalização (updated_at) para distribuir corretamente nos buckets.
+// Para OSs finalizadas, o período do agendamento pode estar incorreto/genérico.
+// Quando possível, usa o horário real de finalização da OS antes de qualquer fallback.
 function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META {
-  const rawPeriodo = (i as any).periodo as string | null | undefined;
-  const hasExplicit = !!(rawPeriodo && rawPeriodo.trim());
+  const rawPeriodo = i.periodo;
 
-  if (isFinished(i) && !hasExplicit && i.updated_at) {
-    const fromUpd = periodoFromHour(new Date(i.updated_at).getHours());
-    if (fromUpd) return fromUpd;
+  if (isFinished(i)) {
+    const finishedHour = [
+      i.data_finalizacao,
+      i.data_fechamento,
+      i.data_final,
+      i.data_hora_final,
+      i.hora_fim,
+      i.updated_at,
+    ].map(hourFromValue).find((h): h is number => h !== null);
+    const fromFinished = finishedHour !== undefined ? periodoFromHour(finishedHour) : null;
+    if (fromFinished) return fromFinished;
   }
   return normalizePeriodo(rawPeriodo, i.scheduled_at);
 }
