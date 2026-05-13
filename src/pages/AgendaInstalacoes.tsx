@@ -139,7 +139,14 @@ export default function AgendaInstalacoes() {
     const map = new Map<string, InstallationContact>();
     for (const row of data) map.set(`${row.client_id}:${(row.scheduled_at ?? "").slice(0, 10)}`, row);
     for (const row of instalacoesDoDiaQuery.data?.rows ?? []) {
-      map.set(`${row.client_id}:${(row.scheduled_at ?? "").slice(0, 10)}`, row);
+      const key = `${row.client_id}:${(row.scheduled_at ?? "").slice(0, 10)}`;
+      const existing = map.get(key);
+      map.set(key, {
+        ...existing,
+        ...row,
+        tecnico_name: row.tecnico_name ?? existing?.tecnico_name ?? null,
+        tecnico_id: row.tecnico_id ?? existing?.tecnico_id ?? null,
+      });
     }
     return Array.from(map.values());
   }, [data, instalacoesDoDiaQuery.data?.rows]);
