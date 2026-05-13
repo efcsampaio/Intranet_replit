@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { BarChart3, TrendingUp } from "lucide-react";
+import { useMemo, useState } from "react";
+import { BarChart3, TrendingUp, Users } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -16,6 +16,9 @@ import ModalCloseButton from "@/components/ModalCloseButton";
 type IxcContratoComCond = IxcContrato & {
   condominio?: string | null;
   condominio_real?: string | null;
+  cliente_nome?: string | null;
+  plano_nome?: string | null;
+  plano_valor?: number | null;
 };
 
 interface InstalacoesPeriodoModalProps {
@@ -33,6 +36,9 @@ const fmtBr = (iso: string) => {
   return `${d}/${m}/${y}`;
 };
 
+const fmtMoney = (v: number) =>
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 const todayIso = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
@@ -45,6 +51,8 @@ const InstalacoesPeriodoModal = ({
   instalacoes,
   meta = 0,
 }: InstalacoesPeriodoModalProps) => {
+  const [diaSelecionado, setDiaSelecionado] = useState<string | null>(null);
+
   const { porDia, mediaDia, totalDias, diasComInst, totalRealizado, totalProjecao, totalGap } = useMemo(() => {
     // 1) Conta realizado por dia (apenas seg-sáb para média)
     const mapa = new Map<string, number>();
@@ -137,6 +145,24 @@ const InstalacoesPeriodoModal = ({
       totalGap: gapTotal,
     };
   }, [instalacoes, startDate, endDate, meta]);
+
+  // Instalações do dia selecionado
+  const instalacoesDoDia = useMemo(() => {
+    if (!diaSelecionado) return [];
+    return instalacoes.filter(
+      (c) => String(c.data_ativacao ?? "").substring(0, 10) === diaSelecionado,
+    );
+  }, [instalacoes, diaSelecionado]);
+
+  const totalValorDia = useMemo(
+    () => instalacoesDoDia.reduce((s, c) => s + Number(c.plano_valor ?? 0), 0),
+    [instalacoesDoDia],
+  );
+
+  const ticketMedioDia = useMemo(
+    () => (instalacoesDoDia.length === 0 ? 0 : totalValorDia / instalacoesDoDia.length),
+    [instalacoesDoDia, totalValorDia],
+  );
 
   if (!isOpen) return null;
 
@@ -231,6 +257,9 @@ const InstalacoesPeriodoModal = ({
               )}
             </div>
           </div>
+          <p className="text-[11px] text-slate-500 mb-2">
+            💡 Clique em uma barra (Realizado) para ver os clientes, planos e mensalidades do dia.
+          </p>
           {porDia.length > 0 ? (
             <ResponsiveContainer width="100%" height={Math.max(320, Math.min(460, porDia.length * 30))}>
               <BarChart data={porDia} margin={{ top: 16, right: 20, left: 0, bottom: 8 }}>
@@ -242,6 +271,7 @@ const InstalacoesPeriodoModal = ({
                 />
                 <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} allowDecimals={false} />
                 <Tooltip
+                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
                   contentStyle={{
                     backgroundColor: "#0f172a",
                     border: "1px solid rgba(255,255,255,0.1)",
@@ -259,7 +289,18 @@ const InstalacoesPeriodoModal = ({
                     return [`${v}`, labels[n] ?? n];
                   }}
                 />
-                <Bar dataKey="realizado" stackId="a" fill="#14b8a6" radius={[0, 0, 0, 0]}>
+                <Bar
+                  dataKey="realizado"
+                  stackId="a"
+                  fill="#14b8a6"
+                  radius={[0, 0, 0, 0]}
+                  cursor="pointer"
+                  onClick={(payload: { iso?: string; realizado?: number }) => {
+                    if (payload?.iso && (payload.realizado ?? 0) > 0) {
+                      setDiaSelecionado(payload.iso);
+                    }
+                  }}
+                >
                   <LabelList
                     dataKey="realizado"
                     position="top"
@@ -293,6 +334,85 @@ const InstalacoesPeriodoModal = ({
         </div>
 
       </div>
+
+      {/* Sub-modal: detalhes do dia */}
+      {diaSelecionado && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          onClick={() => setDiaSelecionado(null)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-900/95 border border-white/10 p-6 shadow-2xl animate-fade-in mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-100">
+                  Instalações em {fmtBr(diaSelecionado)}
+                </h3>
+                <p className="text-sm text-slate-400 mt-1">
+                  {instalacoesDoDia.length} instalaç{instalacoesDoDia.length !== 1 ? "ões" : "ão"} realizada{instalacoesDoDia.length !== 1 ? "s" : ""} no dia
+                </p>
+              </div>
+              <ModalCloseButton onClick={() => setDiaSelecionado(null)} />
+            </div>
+
+            <div className="rounded-xl bg-slate-800/50 border border-white/5 p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Users className="h-4 w-4 text-teal-400" />
+                <h4 className="text-sm font-semibold text-slate-200">
+                  Clientes, planos e mensalidades
+                </h4>
+              </div>
+              <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
+                    <tr className="text-left text-slate-400 border-b border-white/5">
+                      <th className="py-2 px-2 font-medium">Cliente</th>
+                      <th className="py-2 px-2 font-medium">Plano</th>
+                      <th className="py-2 px-2 font-medium text-right">Mensalidade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {instalacoesDoDia.map((c, i) => {
+                      const nome = String(c.cliente_nome ?? "—");
+                      const plano = String(c.plano_nome ?? c.contrato ?? "—");
+                      const valor = Number(c.plano_valor ?? 0);
+                      return (
+                        <tr key={c.id ?? i} className="border-b border-white/5 hover:bg-white/5">
+                          <td className="py-2 px-2 text-slate-200">{nome}</td>
+                          <td className="py-2 px-2 text-slate-300">{plano}</td>
+                          <td className="py-2 px-2 text-right text-teal-300 font-medium">
+                            {valor > 0 ? fmtMoney(valor) : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="sticky bottom-0 bg-slate-900/95 backdrop-blur">
+                    <tr className="border-t border-white/10">
+                      <td className="py-2 px-2 text-slate-400 font-semibold" colSpan={2}>
+                        Total
+                      </td>
+                      <td className="py-2 px-2 text-right text-teal-300 font-bold">
+                        {fmtMoney(totalValorDia)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2 text-slate-400 font-semibold" colSpan={2}>
+                        Ticket médio
+                      </td>
+                      <td className="py-2 px-2 text-right text-cyan-300 font-bold">
+                        {fmtMoney(ticketMedioDia)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
