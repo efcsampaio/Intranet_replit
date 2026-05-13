@@ -153,7 +153,9 @@ export default function AgendaInstalacoes() {
       });
     } else if (preset === "1") {
       base = base.filter(
-        (i) => i.scheduled_at && localYmd(i.scheduled_at) === todayYmd,
+        (i) =>
+          (i.scheduled_at && localYmd(i.scheduled_at) === todayYmd) ||
+          isFinishedToday(i),
       );
     } else if (preset === "tomorrow") {
       const t = new Date();
@@ -168,7 +170,8 @@ export default function AgendaInstalacoes() {
       base = base.filter((i) => {
         if (!i.scheduled_at) return false;
         const d = localYmd(i.scheduled_at);
-        return d >= todayYmd && d <= endYmd;
+        if (d >= todayYmd && d <= endYmd) return true;
+        return isFinishedToday(i);
       });
     }
     return base;
