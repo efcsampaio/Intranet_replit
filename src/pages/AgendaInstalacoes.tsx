@@ -691,7 +691,7 @@ export default function AgendaInstalacoes() {
                         </td>
                       </tr>
                     )}
-                    {!isLoading && displayed.map((i) => {
+                    {!isLoading && paginated.map((i) => {
                       return (
                         <tr key={i.id} className="border-b border-white/5 last:border-b-0 hover:bg-white/5 transition-colors text-center">
                           <td className="px-4 py-3 text-slate-100 whitespace-nowrap text-center">
@@ -790,7 +790,7 @@ export default function AgendaInstalacoes() {
                   Nenhuma instalação encontrada para o filtro selecionado.
                 </div>
               )}
-              {!isLoading && displayed.map((i) => {
+              {!isLoading && paginated.map((i) => {
                 const s = i.scheduled_at;
                 const data = s && s.length >= 10 ? s.slice(0, 10).split("-").reverse().join("/") : "";
                 const periodo = (i as any).periodo as string | null;
