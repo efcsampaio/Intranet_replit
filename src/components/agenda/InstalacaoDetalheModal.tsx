@@ -55,6 +55,26 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   // Envio de texto livre via WhatsApp (janela 24h)
   const [waText, setWaText] = useState("");
   const [enviandoWa, setEnviandoWa] = useState(false);
+  const [marcandoCaminho, setMarcandoCaminho] = useState(false);
+
+  async function marcarTecnicoACaminho() {
+    if (!row) return;
+    try {
+      setMarcandoCaminho(true);
+      const { error } = await (supabase as any)
+        .from("installation_contacts")
+        .update({ status_contato: "tecnico_a_caminho" })
+        .eq("id", row.id);
+      if (error) throw error;
+      toast.success("Status atualizado — mensagem de deslocamento será enviada");
+      await qc.invalidateQueries({ queryKey: ["installation_contacts"] });
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(`Falha ao atualizar: ${e?.message ?? e}`);
+    } finally {
+      setMarcandoCaminho(false);
+    }
+  }
 
   async function reloadLogs() {
     if (!row) return;
