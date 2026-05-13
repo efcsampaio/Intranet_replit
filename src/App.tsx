@@ -21,6 +21,7 @@ const CRM = lazy(() => import("./pages/CRM"));
 const IaAnalytics = lazy(() => import("./pages/IaAnalytics"));
 const AgendaInstalacoes = lazy(() => import("./pages/AgendaInstalacoes"));
 const Privacy = lazy(() => import("./pages/Privacy"));
+const AccessDenied = lazy(() => import("./pages/AccessDenied"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
@@ -31,12 +32,45 @@ const PageLoader = () => (
   </div>
 );
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+// Mapa: rota -> id de sidebar_item necessário para acessar
+// Rotas não listadas aqui são acessíveis a qualquer usuário autenticado.
+const ROUTE_PERMISSION: Record<string, string> = {
+  "/dashboard": "home",
+  "/comercial": "vendas",
+  "/financeiro": "financeiro",
+  "/usuarios": "usuarios",
+  "/crm": "crm",
+  "/ia-analytics": "ia-analytics",
+  "/agenda-instalacoes": "agenda-instalacoes",
+  "/gamificacao": "gamificacao",
+  "/gamificacao/admin": "gamificacao",
+  "/admin/announcements": "announcements",
+};
+
+const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; routePath?: string }) => {
   const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
+
+  // Admin sempre tem acesso
+  if (user?.role !== "admin" && routePath) {
+    const required = ROUTE_PERMISSION[routePath];
+    if (required) {
+      const allowed =
+        user?.sidebarItems?.includes(required) ||
+        user?.permissions?.includes(required);
+      if (!allowed) {
+        return (
+          <>
+            <PushPermissionBanner />
+            <AccessDenied />
+          </>
+        );
+      }
+    }
+  }
 
   return (
     <>
@@ -50,8 +84,11 @@ const ChangePasswordRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, loading, user } = useAuth();
   if (loading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  // Se não precisa trocar senha, redireciona pro dashboard
-  if (!user?.mustChangePassword) return <Navigate to="/dashboard" replace />;
+  // Se não precisa trocar senha, redireciona conforme o perfil
+  if (!user?.mustChangePassword) {
+    const dest = user?.role === "noc" ? "/comercial" : "/dashboard";
+    return <Navigate to={dest} replace />;
+  }
   return <>{children}</>;
 };
 
@@ -71,43 +108,43 @@ const router = createBrowserRouter([
   },
   {
     path: "/dashboard",
-    element: <SuspenseWrap><ProtectedRoute><Dashboard /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/dashboard"><Dashboard /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/admin/announcements",
-    element: <SuspenseWrap><ProtectedRoute><AdminAnnouncements /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/admin/announcements"><AdminAnnouncements /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/comercial",
-    element: <SuspenseWrap><ProtectedRoute><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/comercial"><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/financeiro",
-    element: <SuspenseWrap><ProtectedRoute><Financeiro /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/financeiro"><Financeiro /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/usuarios",
-    element: <SuspenseWrap><ProtectedRoute><GerenciamentoUsuarios /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/usuarios"><GerenciamentoUsuarios /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/gamificacao",
-    element: <SuspenseWrap><ProtectedRoute><Gamificacao /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/gamificacao"><Gamificacao /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/gamificacao/admin",
-    element: <SuspenseWrap><ProtectedRoute><AdminGamificacao /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/gamificacao/admin"><AdminGamificacao /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/crm",
-    element: <SuspenseWrap><ProtectedRoute><CRM /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/crm"><CRM /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/ia-analytics",
-    element: <SuspenseWrap><ProtectedRoute><IaAnalytics /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/ia-analytics"><IaAnalytics /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/agenda-instalacoes",
-    element: <SuspenseWrap><ProtectedRoute><AgendaInstalacoes /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/agenda-instalacoes"><AgendaInstalacoes /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/privacy",

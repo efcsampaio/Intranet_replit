@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import LogoK2 from "@/components/LogoK2";
 
 const Login = () => {
-  const { login, isAuthenticated, loading: authLoading } = useAuth();
+  const { login, isAuthenticated, loading: authLoading, user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,7 +20,10 @@ const Login = () => {
     );
   }
 
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  if (isAuthenticated) {
+    const dest = user?.role === "noc" ? "/comercial" : "/dashboard";
+    return <Navigate to={dest} replace />;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
