@@ -1202,7 +1202,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const businessHoursNote = `\n\n[HORÁRIO DE ATENDIMENTO]\nVocê atende de segunda a sábado, das 9h às 20h (horário de Brasília). Mensagens recebidas fora desse horário recebem uma resposta automática educada e são respondidas no próximo dia útil às 9h. Se o cliente perguntar o horário, informe assim, com gentileza. Se você estiver retornando um contato no dia seguinte (porque o cliente escreveu de madrugada/domingo), comece reconhecendo a espera de forma humana ("Oi, bom dia! Desculpa retornar só agora — vi que você me chamou fora do nosso horário..."). NUNCA prometa atendimento 24/7.`;
 
     const systemPrompt = (isChurnConversation
-      ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
+      ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
       : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote;
 
     // ============ LOOP DE TOOL CALLING ============
