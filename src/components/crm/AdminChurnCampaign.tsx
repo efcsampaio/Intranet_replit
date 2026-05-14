@@ -51,6 +51,7 @@ export type StatusWinback =
   | "respondeu"
   | "interesse"
   | "em_negociacao"
+  | "agendado"
   | "sem_interesse"
   | "sem_resposta"
   | "recuperado";
