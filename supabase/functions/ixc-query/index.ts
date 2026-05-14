@@ -1951,26 +1951,12 @@ Deno.serve(async (req) => {
             updated_at: finishedAt,
             data_finalizacao: finishedAt,
             hora_fim: String(finishedAt ?? "").match(/[T\s](\d{1,2}:\d{2}(?::\d{2})?)/)?.[1] ?? null,
-            // Derivar período a partir da hora real de finalização,
-            // com fallback para o período do agendamento original
-            // (scheduled_at = meia-dia → Manhã/Tarde heurístico).
-            // Isso garante que o PeriodoChart sempre tenha algo para
-            // exibir mesmo quando o IXC não retorna horário.
-            periodo: (() => {
-              // Tenta extrair hora de finishedAt (ex: "2026-05-14T14:30:00")
-              const horaMatch = String(finishedAt ?? "").match(/[T\s](\d{1,2}):/);
-              if (horaMatch) {
-                const h = parseInt(horaMatch[1], 10);
-                if (!Number.isNaN(h) && !(h === 0 && String(finishedAt ?? "").match(/T00:00:00/))) {
-                  if (h >= 5 && h < 13) return "Manhã";
-                  if (h >= 13 && h < 18) return "Tarde";
-                  if (h >= 18) return "Noite";
-                }
-              }
-              // Fallback: usa o periodo que já existe no banco
-              // (virá preenchido quando a OS está no windowRes)
-              return null;
-            })(),
+            // Período NUNCA é derivado de hora aqui. A fonte oficial é
+            // o "Melhor horário agendamento" da OS no IXC, mapeado em
+            // list_os_instalacao e persistido em installation_contacts.
+            // Retornar null aqui faz o merge no frontend preservar o
+            // periodo já salvo no banco (ex.: "Qualquer" → barra "Livre").
+            periodo: null,
         };
       });
       return new Response(
