@@ -405,6 +405,12 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             icon: UserCheck,
             accent: "text-amber-300 border-amber-400/40 bg-amber-400/[0.06] hover:bg-amber-400/10",
             pred: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao",
+            action: {
+              icon: RefreshCw,
+              title: "Verificar no IXC quem voltou para a base",
+              busy: verifyingIxc,
+              onClick: verifyIxcRecovered,
+            },
           },
           {
             key: "agendados",
