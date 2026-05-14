@@ -279,9 +279,20 @@ async function executeHandoffCommercial(opts: {
 }): Promise<{ ok: boolean; reason?: string }> {
   const { admin, evoUrl, evoKey, evoInstance, campaign, phone, args, commercialNumber } = opts;
 
-  if (!campaign) return { ok: false, reason: "no_campaign" };
+  console.log("[handoff] start", {
+    campaignId: campaign?.id ?? null,
+    conversationId: campaign?.conversation_id ?? null,
+    phone,
+    number: commercialNumber,
+    hasNumber: !!commercialNumber,
+  });
+
+  if (!campaign) {
+    console.error("[handoff] no campaign in context");
+    return { ok: false, reason: "no_campaign" };
+  }
   if (campaign.handoff_sent_at) {
-    console.log("handoff already sent for", campaign.id);
+    console.log("[handoff] already sent for", campaign.id);
     return { ok: true, reason: "already_sent" };
   }
 
