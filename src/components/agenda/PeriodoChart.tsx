@@ -57,7 +57,7 @@ function hourFromValue(value: unknown): number | null {
   return null;
 }
 
-function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string | null): keyof typeof PERIODO_META {
+function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string | null): keyof typeof PERIODO_META | null {
   const s = (raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   if (s.startsWith("manh")) return "manha";
   if (s.startsWith("tard")) return "tarde";
@@ -67,27 +67,17 @@ function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string |
     const fromSched = periodoFromHour(new Date(scheduledAt).getHours());
     if (fromSched) return fromSched;
   }
-  return "manha";
+  return null;
 }
 
-// Para OSs finalizadas, o período do agendamento pode estar incorreto/genérico.
-// Quando possível, usa o horário real de finalização da OS antes de qualquer fallback.
-function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META {
-  const rawPeriodo = i.periodo;
-
+// Para finalizadas, usa apenas o `periodo` da row (já enriquecido no hook
+// a partir do horário real de finalização). Se não houver período identificável,
+// retorna null para que a OS NÃO seja contada (melhor omitir do que distorcer).
+function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META | null {
   if (isFinished(i)) {
-    const finishedHour = [
-      i.data_finalizacao,
-      i.data_fechamento,
-      i.data_final,
-      i.data_hora_final,
-      i.hora_fim,
-      i.updated_at,
-    ].map(hourFromValue).find((h): h is number => h !== null);
-    const fromFinished = finishedHour !== undefined ? periodoFromHour(finishedHour) : null;
-    if (fromFinished) return fromFinished;
+    return normalizePeriodo(i.periodo, null);
   }
-  return normalizePeriodo(rawPeriodo, i.scheduled_at);
+  return normalizePeriodo(i.periodo, i.scheduled_at);
 }
 
 function isFinished(i: InstallationContact) {
@@ -119,6 +109,7 @@ export default function PeriodoChart({ rows }: Props) {
     }
     for (const r of rows) {
       const k = bucketKeyFor(r);
+      if (!k) continue;
       const b = map.get(k)!;
       if (isFinished(r)) b.finalizadas++;
       else if (isExecucao(r)) b.execucao++;

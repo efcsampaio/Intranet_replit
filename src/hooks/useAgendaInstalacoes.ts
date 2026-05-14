@@ -71,7 +71,48 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
       const map = new Map<string, InstallationContact>();
       for (const r of (windowRes.data ?? []) as InstallationContact[]) map.set(r.id, r);
       for (const r of (finishedTodayRes.data ?? []) as InstallationContact[]) map.set(r.id, r);
-      return Array.from(map.values()).sort((a, b) =>
+
+      const periodoFromHorario = (horaStr: string | null | undefined): string | null => {
+        if (!horaStr) return null;
+        const h = parseInt(String(horaStr).slice(0, 2), 10);
+        if (Number.isNaN(h)) return null;
+        if (h >= 6 && h < 12) return "Manhã";
+        if (h >= 12 && h < 18) return "Tarde";
+        return "Noite";
+      };
+
+      const extractHora = (val: string | null | undefined): string | null => {
+        if (!val) return null;
+        const s = String(val);
+        // ISO/timestamp: pega HH:mm após 'T' ou espaço
+        const m = s.match(/[T\s](\d{2}:\d{2})/);
+        if (m) return m[1];
+        // já é "HH:mm"
+        const t = s.match(/^(\d{2}:\d{2})/);
+        if (t) return t[1];
+        return null;
+      };
+
+      const rows = Array.from(map.values()).map((r) => {
+        if (String(r.status_ixc ?? "").toUpperCase() === "F") {
+          let periodo = r.periodo ?? null;
+          if (!periodo || periodo === "A confirmar") {
+            const horaBase =
+              extractHora(r.hora_fim) ||
+              extractHora(r.data_hora_final) ||
+              extractHora(r.data_finalizacao) ||
+              extractHora(r.data_fechamento) ||
+              extractHora(r.data_final) ||
+              extractHora(r.scheduled_at);
+            const derived = periodoFromHorario(horaBase);
+            if (derived) periodo = derived;
+          }
+          return { ...r, periodo };
+        }
+        return r;
+      });
+
+      return rows.sort((a, b) =>
         (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""),
       );
     },
