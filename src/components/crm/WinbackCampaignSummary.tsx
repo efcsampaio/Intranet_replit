@@ -119,7 +119,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           lifecycle: (c.campaign_lifecycle as CampaignLifecycle) ?? "ativa",
           ids: [],
           total: 0,
-          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
+          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, agendado: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
           pending: [],
           secondShot: { sent: 0, waiting: 0, responded: 0, noInterest: 0, eligible: 0 },
         };
