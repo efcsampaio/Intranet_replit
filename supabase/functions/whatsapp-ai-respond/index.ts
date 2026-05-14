@@ -1157,17 +1157,22 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // Fallback: se a mensagem do usuário contém frases típicas de autorização e a campanha
     // de win-back ainda não fez handoff, instruímos a IA explicitamente a chamar a tool agora.
     let handoffNudge = "";
-    if (
-      churn &&
-      !(churn as any).handoff_sent_at &&
-      detectsCommercialHandoff(lastUserMsg.content)
-    ) {
-      handoffNudge =
-        `\n\n## ⚠️ AÇÃO OBRIGATÓRIA AGORA\nO cliente acabou de autorizar contato comercial nesta última mensagem. ` +
-        `Você DEVE chamar a tool **handoff_commercial** AGORA, antes de responder qualquer outra coisa, ` +
-        `passando suggested_plan, offer_used, interest_level e summary com base no que apurou na conversa. ` +
-        `Depois responda ao cliente confirmando o repasse de forma curta e gentil.`;
+    if (churn && !(churn as any).handoff_sent_at) {
+      if (detectsFinancialIntent(lastUserMsg.content)) {
+        handoffNudge =
+          `\n\n## ⚠️ INTENÇÃO FINANCEIRA DETECTADA\nO cliente está pedindo algo financeiro (débitos, boletos, 2ª via, negociação). ` +
+          `Você DEVE chamar a tool **handoff_financeiro** AGORA, com subject e summary, e NÃO chame handoff_commercial. ` +
+          `Depois responda gentilmente avisando que o time financeiro vai verificar e retornar.`;
+      } else if (detectsCommercialHandoff(lastUserMsg.content)) {
+        handoffNudge =
+          `\n\n## ⚠️ AÇÃO OBRIGATÓRIA AGORA\nO cliente acabou de autorizar contato comercial nesta última mensagem. ` +
+          `Você DEVE chamar a tool **handoff_commercial** AGORA, antes de responder qualquer outra coisa, ` +
+          `passando suggested_plan, offer_used, interest_level e summary com base no que apurou na conversa. ` +
+          `Depois responda ao cliente confirmando o repasse de forma curta e gentil.`;
+      }
     }
+
+    const financialPolicyNote = `\n\n[POLÍTICA — PEDIDOS FINANCEIROS]\nQuando o cliente perguntar sobre débitos, boletos, 2ª via de fatura, negociação de dívida, parcelamento ou qualquer assunto claramente financeiro, NÃO trate como lead comercial e NÃO chame handoff_commercial. Use a tool **handoff_financeiro** com subject e summary do pedido — isso registra a pendência para o time financeiro verificar e retornar ao cliente.`;
 
     // 🎭 SEPARAÇÃO DE PERSONAS:
     // - Se a conversa pertence a uma campanha de churn → persona é ELIS (K2 Network), SEM o prompt da Cecília/VerificaNet
