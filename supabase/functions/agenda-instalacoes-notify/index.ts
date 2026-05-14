@@ -91,7 +91,12 @@ Deno.serve(async (req) => {
 
     const nome = row.client_name ?? "cliente";
     const data = formatData(row.scheduled_at);
-    const periodo = (row as any).periodo ?? "A confirmar";
+    // "Qualquer" no IXC = sem preferência de horário → enviado como "livre"
+    // para que o template do WhatsApp leia "no período da livre".
+    const periodoRaw = (row as any).periodo ?? "A confirmar";
+    const periodo = String(periodoRaw).trim().toLowerCase().startsWith("qualquer")
+      ? "livre"
+      : periodoRaw;
     const tecnico = row.tecnico_name ?? "nosso técnico";
 
     const to = withCountry(row.phone);
