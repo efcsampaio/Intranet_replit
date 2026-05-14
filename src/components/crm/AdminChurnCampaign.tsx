@@ -1817,7 +1817,23 @@ export function AdminChurnCampaign() {
         {(() => {
           let filtered = campaigns.filter((c) => {
             if (statusFilter === "reacionar" && !isPrecisaReacionar(c)) return false;
-            if (statusFilter !== "todos" && statusFilter !== "reacionar" && c.status_winback !== statusFilter) return false;
+            if (statusFilter === "agendado") {
+              if (c.status_winback !== "agendado" && !c.scheduled_callback_at) return false;
+            } else if (statusFilter !== "todos" && statusFilter !== "reacionar" && c.status_winback !== statusFilter) {
+              return false;
+            }
+            // Filtro de performance (cards do WinbackCampaignSummary)
+            if (perfFilter !== "all") {
+              const perfPred: Record<Exclude<PerfFilter, "all">, (x: CampaignRow) => boolean> = {
+                disparados: (x) => !!x.sent_at,
+                responderam: (x) => ["respondeu","interesse","em_negociacao","sem_interesse","recuperado"].includes(x.status_winback),
+                prontos: (x) => x.status_winback === "interesse" || x.status_winback === "em_negociacao",
+                agendados: (x) => !!x.scheduled_callback_at && x.status_winback !== "recuperado",
+                recuperados: (x) => x.status_winback === "recuperado",
+                handoff: (x) => !!x.handoff_sent_at,
+              };
+              if (!perfPred[perfFilter](c)) return false;
+            }
             if (searchQuery.trim()) {
               const q = searchQuery.toLowerCase();
               if (!c.client_name.toLowerCase().includes(q) && !c.phone.toLowerCase().includes(q)) return false;
@@ -1847,8 +1863,14 @@ export function AdminChurnCampaign() {
             return true;
           });
 
-          // Ordenação
+          // Ordenação — quando filtrando agendados, prioriza data do callback (mais próximo primeiro)
+          const isAgendadosView = statusFilter === "agendado" || perfFilter === "agendados";
           filtered = [...filtered].sort((a, b) => {
+            if (isAgendadosView) {
+              const ta = a.scheduled_callback_at ? new Date(a.scheduled_callback_at).getTime() : Infinity;
+              const tb = b.scheduled_callback_at ? new Date(b.scheduled_callback_at).getTime() : Infinity;
+              return ta - tb;
+            }
             if (campaignSort === "antigos") {
               return new Date(a.cancellation_date).getTime() - new Date(b.cancellation_date).getTime();
             }
