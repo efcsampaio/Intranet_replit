@@ -322,14 +322,22 @@ async function executeHandoffCommercial(opts: {
   if (commercialNumber) {
     try {
       const instance = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
+      console.log("[handoff] sending whatsapp", { instance, to: commercialNumber, briefingLen: briefing.length });
       const sent = await sendWhatsApp(evoUrl, evoKey, instance, commercialNumber, briefing);
       evoOk = sent.ok;
-      if (!sent.ok) console.error("commercial handoff send failed", sent.status, sent.response);
-    } catch (e) {
-      console.error("commercial handoff exception", e);
+      if (!sent.ok) {
+        console.error("[handoff] send failed", { status: sent.status, response: sent.response });
+      } else {
+        console.log("[handoff] send ok", { status: sent.status });
+      }
+    } catch (err) {
+      console.error("[handoff] failed", {
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
     }
   } else {
-    console.warn("COMMERCIAL_HANDOFF_NUMBER not set — briefing salvo no DB mas não enviado");
+    console.error("[handoff] COMMERCIAL_HANDOFF_NUMBER not configured — briefing salvo no DB mas não enviado");
   }
 
   await admin
