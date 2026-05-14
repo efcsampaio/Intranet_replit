@@ -22,7 +22,7 @@ const PERIODO_META: Record<string, { label: string; Icon: typeof Sun; horario?: 
   manha: { label: "Manhã", Icon: Sun, horario: "8h às 12h" },
   tarde: { label: "Tarde", Icon: Sunset, horario: "13h às 17h" },
   noite: { label: "Noite", Icon: Moon, horario: "18h às 20h" },
-  qualquer: { label: "Período livre", Icon: HelpCircle, horario: "sem preferência" },
+  livre: { label: "Livre", Icon: HelpCircle, horario: "Qualquer horário" },
 };
 
 function normalizePeriodo(raw: string | null | undefined): keyof typeof PERIODO_META | null {
@@ -30,13 +30,13 @@ function normalizePeriodo(raw: string | null | undefined): keyof typeof PERIODO_
   if (s.startsWith("manh")) return "manha";
   if (s.startsWith("tard")) return "tarde";
   if (s.startsWith("noit")) return "noite";
-  if (s.startsWith("qualquer") || s === "livre") return "qualquer";
+  if (s.startsWith("qualquer") || s === "livre") return "livre";
   return null;
 }
 
 function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META | null {
   // Período sempre vem do banco (fonte: "Melhor horário agendamento" do IXC).
-  // Não tentar derivar de scheduled_at.
+  // Não derivar de scheduled_at nem de qualquer hora.
   return normalizePeriodo(i.periodo);
 }
 
