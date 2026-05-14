@@ -279,20 +279,20 @@ async function executeHandoffCommercial(opts: {
 }): Promise<{ ok: boolean; reason?: string }> {
   const { admin, evoUrl, evoKey, evoInstance, campaign, phone, args, commercialNumber } = opts;
 
-  console.log("[handoff] start", {
+  console.log("[handoff-comercial] iniciando", {
     campaignId: campaign?.id ?? null,
     conversationId: campaign?.conversation_id ?? null,
-    phone,
-    number: commercialNumber,
+    contactId: campaign?.id ?? null,
+    phone: commercialNumber,
     hasNumber: !!commercialNumber,
   });
 
   if (!campaign) {
-    console.error("[handoff] no campaign in context");
+    console.error("[handoff-comercial] no campaign in context");
     return { ok: false, reason: "no_campaign" };
   }
   if (campaign.handoff_sent_at) {
-    console.log("[handoff] already sent for", campaign.id);
+    console.log("[handoff-comercial] already sent for", campaign.id);
     return { ok: true, reason: "already_sent" };
   }
 
@@ -322,22 +322,22 @@ async function executeHandoffCommercial(opts: {
   if (commercialNumber) {
     try {
       const instance = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
-      console.log("[handoff] sending whatsapp", { instance, to: commercialNumber, briefingLen: briefing.length });
+      console.log("[handoff-comercial] sending whatsapp", { instance, to: commercialNumber, briefingLen: briefing.length });
       const sent = await sendWhatsApp(evoUrl, evoKey, instance, commercialNumber, briefing);
       evoOk = sent.ok;
       if (!sent.ok) {
-        console.error("[handoff] send failed", { status: sent.status, response: sent.response });
+        console.error("[handoff-comercial] send failed", { status: sent.status, response: sent.response });
       } else {
-        console.log("[handoff] send ok", { status: sent.status });
+        console.log("[handoff-comercial] send ok", { status: sent.status });
       }
     } catch (err) {
-      console.error("[handoff] failed", {
-        error: err instanceof Error ? err.message : String(err),
+      console.error("[handoff-comercial] falha no envio", {
+        message: err instanceof Error ? err.message : String(err),
         stack: err instanceof Error ? err.stack : undefined,
       });
     }
   } else {
-    console.error("[handoff] COMMERCIAL_HANDOFF_NUMBER not configured — briefing salvo no DB mas não enviado");
+    console.error("[handoff-comercial] COMMERCIAL_HANDOFF_NUMBER ausente — briefing salvo no DB mas não enviado");
   }
 
   const { error: updErr } = await admin
