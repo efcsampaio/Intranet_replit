@@ -84,9 +84,21 @@ export default function InstaladoresRanking() {
 
   const ranking = useMemo<RankingItem[]>(() => {
     const list = rows ?? [];
+    const EXCLUDED_NAMES = new Set([
+      "a - instalação - k2",
+      "a - instalacao - k2",
+      "noc ausentes",
+      "a - instalação - argo",
+      "a - instalacao - argo",
+    ]);
+    const isExcluded = (name: string | null | undefined) => {
+      const n = (name ?? "").trim().toLowerCase();
+      return EXCLUDED_NAMES.has(n);
+    };
     const byTec = new Map<string, { id: string; name: string; rows: Raw[] }>();
     for (const r of list) {
       if (!r.tecnico_id && !r.tecnico_name) continue;
+      if (isExcluded(r.tecnico_name)) continue;
       const key = (r.tecnico_id || r.tecnico_name || "sem_tecnico").toString();
       const name = r.tecnico_name || (r.tecnico_id ? `Técnico ${r.tecnico_id}` : "Sem técnico");
       const entry = byTec.get(key) ?? { id: key, name, rows: [] };
