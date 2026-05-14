@@ -54,7 +54,9 @@ export type StatusWinback =
   | "agendado"
   | "sem_interesse"
   | "sem_resposta"
-  | "recuperado";
+  | "recuperado"
+  | "pendencia_financeira"
+  | "resolvido_financeiro";
 
 interface CampaignRow {
   id: string;
