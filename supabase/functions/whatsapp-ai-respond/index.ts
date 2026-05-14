@@ -156,6 +156,28 @@ const IXC_TOOLS = [
   {
     type: "function",
     function: {
+      name: "handoff_financeiro",
+      description:
+        "Use quando o cliente pedir algo CLARAMENTE FINANCEIRO: verificar débitos/boletos/faturas, 2ª via, negociar dívida, parcelar, acordo, quitar conta em aberto. NÃO é lead comercial — não chame handoff_commercial nesses casos. Apenas registra a pendência para o time financeiro retornar.",
+      parameters: {
+        type: "object",
+        properties: {
+          subject: {
+            type: "string",
+            description: "Assunto curto (ex.: 'Verificar débitos', '2ª via de fatura', 'Negociação de dívida').",
+          },
+          summary: {
+            type: "string",
+            description: "Resumo de 1-3 frases em português, neutro, sem emojis. Conta o que o cliente pediu para o financeiro verificar/resolver.",
+          },
+        },
+        required: ["subject", "summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "send_marketing_material",
       description:
         "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
@@ -259,7 +281,60 @@ const COMMERCIAL_HANDOFF_KEYWORDS = [
 
 function detectsCommercialHandoff(text: string): boolean {
   const t = text.toLowerCase();
+  if (detectsFinancialIntent(t)) return false;
   return COMMERCIAL_HANDOFF_KEYWORDS.some((kw) => t.includes(kw));
+}
+
+const FINANCIAL_KEYWORDS = [
+  "débito", "debito", "debitos", "débitos",
+  "boleto", "boletos",
+  "fatura", "faturas",
+  "2a via", "2ª via", "segunda via", "2 via",
+  "negociar dívida", "negociar divida", "negociação", "negociacao",
+  "acordo", "parcelar", "parcelamento",
+  "conta em aberto", "em atraso", "atrasado",
+  "quitar", "pagar dívida", "pagar divida",
+  "linha digitável", "linha digitavel", "código de barras", "codigo de barras",
+];
+
+function detectsFinancialIntent(text: string): boolean {
+  const t = (text || "").toLowerCase();
+  return FINANCIAL_KEYWORDS.some((kw) => t.includes(kw));
+}
+
+async function executeHandoffFinanceiro(opts: {
+  admin: any;
+  campaign: any;
+  phone: string;
+  args: { summary?: string; subject?: string };
+}): Promise<{ ok: boolean; reason?: string }> {
+  const { admin, campaign, phone, args } = opts;
+  if (!campaign) return { ok: false, reason: "no_campaign" };
+
+  const briefing =
+    `💰 *PENDÊNCIA FINANCEIRA — verificar e retornar*\n\n` +
+    `👤 *${campaign.client_name}*\n` +
+    `📱 wa.me/${phone}\n` +
+    `📍 ${campaign.city ?? "—"}\n` +
+    (campaign.ixc_contract_id ? `🧾 Contrato IXC: ${campaign.ixc_contract_id}\n` : "") +
+    `\n*Assunto:* ${args.subject ?? "Verificação financeira"}\n\n` +
+    `📝 *Resumo da conversa:*\n${args.summary ?? "Cliente solicitou verificação financeira."}\n\n` +
+    `_Necessário que o time financeiro verifique e retorne para a cliente._`;
+
+  const { error: updErr } = await admin
+    .from("churn_campaigns")
+    .update({
+      status_winback: "pendencia_financeira",
+      handoff_briefing: briefing,
+      responded_at: campaign.responded_at ?? new Date().toISOString(),
+    })
+    .eq("id", campaign.id);
+  if (updErr) {
+    console.error("[handoff-financeiro] update error", updErr.message);
+    return { ok: false, reason: updErr.message };
+  }
+  console.log("[handoff-financeiro] campaign marked as pendencia_financeira", campaign.id);
+  return { ok: true, reason: "saved" };
 }
 
 async function executeHandoffCommercial(opts: {
@@ -1082,17 +1157,22 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // Fallback: se a mensagem do usuário contém frases típicas de autorização e a campanha
     // de win-back ainda não fez handoff, instruímos a IA explicitamente a chamar a tool agora.
     let handoffNudge = "";
-    if (
-      churn &&
-      !(churn as any).handoff_sent_at &&
-      detectsCommercialHandoff(lastUserMsg.content)
-    ) {
-      handoffNudge =
-        `\n\n## ⚠️ AÇÃO OBRIGATÓRIA AGORA\nO cliente acabou de autorizar contato comercial nesta última mensagem. ` +
-        `Você DEVE chamar a tool **handoff_commercial** AGORA, antes de responder qualquer outra coisa, ` +
-        `passando suggested_plan, offer_used, interest_level e summary com base no que apurou na conversa. ` +
-        `Depois responda ao cliente confirmando o repasse de forma curta e gentil.`;
+    if (churn && !(churn as any).handoff_sent_at) {
+      if (detectsFinancialIntent(lastUserMsg.content)) {
+        handoffNudge =
+          `\n\n## ⚠️ INTENÇÃO FINANCEIRA DETECTADA\nO cliente está pedindo algo financeiro (débitos, boletos, 2ª via, negociação). ` +
+          `Você DEVE chamar a tool **handoff_financeiro** AGORA, com subject e summary, e NÃO chame handoff_commercial. ` +
+          `Depois responda gentilmente avisando que o time financeiro vai verificar e retornar.`;
+      } else if (detectsCommercialHandoff(lastUserMsg.content)) {
+        handoffNudge =
+          `\n\n## ⚠️ AÇÃO OBRIGATÓRIA AGORA\nO cliente acabou de autorizar contato comercial nesta última mensagem. ` +
+          `Você DEVE chamar a tool **handoff_commercial** AGORA, antes de responder qualquer outra coisa, ` +
+          `passando suggested_plan, offer_used, interest_level e summary com base no que apurou na conversa. ` +
+          `Depois responda ao cliente confirmando o repasse de forma curta e gentil.`;
+      }
     }
+
+    const financialPolicyNote = `\n\n[POLÍTICA — PEDIDOS FINANCEIROS]\nQuando o cliente perguntar sobre débitos, boletos, 2ª via de fatura, negociação de dívida, parcelamento ou qualquer assunto claramente financeiro, NÃO trate como lead comercial e NÃO chame handoff_commercial. Use a tool **handoff_financeiro** com subject e summary do pedido — isso registra a pendência para o time financeiro verificar e retornar ao cliente.`;
 
     // 🎭 SEPARAÇÃO DE PERSONAS:
     // - Se a conversa pertence a uma campanha de churn → persona é ELIS (K2 Network), SEM o prompt da Cecília/VerificaNet
@@ -1122,7 +1202,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const businessHoursNote = `\n\n[HORÁRIO DE ATENDIMENTO]\nVocê atende de segunda a sábado, das 9h às 20h (horário de Brasília). Mensagens recebidas fora desse horário recebem uma resposta automática educada e são respondidas no próximo dia útil às 9h. Se o cliente perguntar o horário, informe assim, com gentileza. Se você estiver retornando um contato no dia seguinte (porque o cliente escreveu de madrugada/domingo), comece reconhecendo a espera de forma humana ("Oi, bom dia! Desculpa retornar só agora — vi que você me chamou fora do nosso horário..."). NUNCA prometa atendimento 24/7.`;
 
     const systemPrompt = (isChurnConversation
-      ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${handoffNudge}`
+      ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
       : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote;
 
     // ============ LOOP DE TOOL CALLING ============
@@ -1204,6 +1284,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               commercialNumber: COMMERCIAL_NUMBER,
             });
             result = { ok: handoffRes.ok, reason: handoffRes.reason };
+          } else if (fname === "handoff_financeiro") {
+            const finRes = await executeHandoffFinanceiro({ admin, campaign: churn, phone, args: fargs });
+            result = { ok: finRes.ok, reason: finRes.reason };
           } else if (fname === "send_marketing_material") {
             const matRes = await executeSendMarketingMaterial({
               admin,

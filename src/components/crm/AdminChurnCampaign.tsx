@@ -54,7 +54,9 @@ export type StatusWinback =
   | "agendado"
   | "sem_interesse"
   | "sem_resposta"
-  | "recuperado";
+  | "recuperado"
+  | "pendencia_financeira"
+  | "resolvido_financeiro";
 
 interface CampaignRow {
   id: string;
@@ -101,6 +103,8 @@ export const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: st
   sem_interesse: { label: "Sem interesse",  cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
   sem_resposta:  { label: "Sem resposta",   cls: "bg-slate-600/30 border-slate-400/30 text-slate-300" },
   recuperado:    { label: "Recuperado",     cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
+  pendencia_financeira: { label: "Pendência financeira", cls: "bg-amber-500/15 border-amber-500/40 text-amber-200" },
+  resolvido_financeiro: { label: "Atendido (financeiro)", cls: "bg-slate-500/15 border-slate-400/40 text-slate-300" },
 };
 
 // Considera um cliente "pronto para reacionar" se foi acionado há >3 dias e não houve resposta.
@@ -191,7 +195,7 @@ export function AdminChurnCampaign() {
   const [modalSearch, setModalSearch] = useState<string>("");
 
   // Filtro de performance (vindo dos cards do WinbackCampaignSummary)
-  type PerfFilter = "all" | "disparados" | "responderam" | "prontos" | "agendados" | "recuperados" | "handoff";
+  type PerfFilter = "all" | "disparados" | "responderam" | "prontos" | "agendados" | "recuperados" | "handoff" | "financeiro";
   const [perfFilter, setPerfFilter] = useState<PerfFilter>("all");
 
   // Dialog "Como funciona"
@@ -598,7 +602,12 @@ export function AdminChurnCampaign() {
 
 
   const readyForSales = useMemo(
-    () => campaigns.filter((c) => c.status === "ready_for_sales"),
+    () => campaigns.filter((c) => c.status === "ready_for_sales" && c.status_winback !== "pendencia_financeira"),
+    [campaigns],
+  );
+
+  const financePending = useMemo(
+    () => campaigns.filter((c) => c.status_winback === "pendencia_financeira"),
     [campaigns],
   );
 
@@ -665,6 +674,24 @@ export function AdminChurnCampaign() {
       return;
     }
     toast({ title: "Marcado como recuperado 🎉" });
+    loadCampaigns();
+  };
+
+  const handleFinanceResolved = async (id: string, currentNote: string | null) => {
+    const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
+    const newNote = `${currentNote ? `${currentNote}\n` : ""}[Financeiro] Marcado como atendido em ${stamp}`;
+    const { error } = await supabase
+      .from("churn_campaigns")
+      .update({
+        status_winback: "resolvido_financeiro",
+        winback_note: newNote,
+      })
+      .eq("id", id);
+    if (error) {
+      toast({ title: "Erro ao marcar como atendido", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Cliente marcado como atendido pelo financeiro ✅" });
     loadCampaigns();
   };
 
@@ -900,6 +927,67 @@ export function AdminChurnCampaign() {
                     className="bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium shadow-[0_0_18px_rgba(0,217,163,0.25)]"
                   >
                     <CheckCircle2 className="w-3 h-3 mr-1" /> Marcar como convertido
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Pendências financeiras */}
+      {financePending.length > 0 && (
+        <Card className="p-6 border-amber-500/40 bg-amber-500/5">
+          <div className="flex items-center gap-2 mb-4">
+            <AlertCircle className="w-5 h-5 text-amber-300" />
+            <h3 className="text-lg font-semibold">Pendências financeiras ({financePending.length})</h3>
+            <Badge variant="outline" className="ml-2 text-[10px] border-amber-400/40 text-amber-200">
+              ação do time financeiro
+            </Badge>
+          </div>
+          <div className="space-y-3">
+            {financePending.map((c) => (
+              <div key={c.id} className="border border-amber-500/40 rounded-xl p-4 bg-slate-900/60 hover:border-amber-400/60 transition-all duration-200 animate-fade-in">
+                <div className="flex items-start justify-between gap-3 flex-wrap mb-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-slate-100">{c.client_name}</span>
+                      <span className="font-mono text-xs text-slate-400">{c.phone}</span>
+                      <Badge variant="outline" className="text-[10px] border-amber-400/40 text-amber-200">
+                        Pendência financeira
+                      </Badge>
+                    </div>
+                    <div className="text-xs text-slate-400 mt-1">
+                      {c.city ? `${c.city} · ` : ""}
+                      Plano: {c.old_plan_name ?? "—"}
+                      {c.ixc_contract_id ? ` · Contrato ${c.ixc_contract_id}` : ""}
+                    </div>
+                  </div>
+                </div>
+                {c.handoff_briefing && (
+                  <pre className="text-xs bg-slate-950/60 border border-white/10 text-slate-200 rounded-lg p-3 whitespace-pre-wrap font-sans max-h-60 overflow-y-auto">
+                    {c.handoff_briefing}
+                  </pre>
+                )}
+                {c.winback_note && (
+                  <div className="text-[11px] text-slate-400 mt-2 whitespace-pre-wrap">{c.winback_note}</div>
+                )}
+                <div className="flex gap-2 mt-3 flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g, "")}`, "_blank")}
+                    className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-amber-400/40 hover:text-amber-200"
+                  >
+                    <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp do cliente
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleFinanceResolved(c.id, c.winback_note)}
+                    className="border-amber-500/50 text-amber-200 hover:bg-amber-500/10"
+                  >
+                    <CheckCircle2 className="w-3 h-3 mr-1" /> Cliente atendido
                   </Button>
                 </div>
               </div>
@@ -1838,6 +1926,7 @@ export function AdminChurnCampaign() {
                 agendados: (x) => !!x.scheduled_callback_at && x.status_winback !== "recuperado",
                 recuperados: (x) => x.status_winback === "recuperado",
                 handoff: (x) => !!x.handoff_sent_at,
+                financeiro: (x) => x.status_winback === "pendencia_financeira",
               };
               if (!perfPred[perfFilter](c)) return false;
             }

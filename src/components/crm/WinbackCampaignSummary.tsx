@@ -37,7 +37,8 @@ export type WinbackPerfFilter =
   | "prontos"
   | "agendados"
   | "recuperados"
-  | "handoff";
+  | "handoff"
+  | "financeiro";
 
 interface Props {
   campaigns: CampaignLite[];
@@ -81,6 +82,8 @@ const STATUS_COLORS: Record<StatusWinback, string> = {
   sem_interesse: "bg-rose-400/80",
   sem_resposta: "bg-slate-400/60",
   recuperado: "bg-emerald-400/90",
+  pendencia_financeira: "bg-amber-500/80",
+  resolvido_financeiro: "bg-slate-400/70",
 };
 
 const STATUS_LABELS: Record<StatusWinback, string> = {
@@ -93,10 +96,12 @@ const STATUS_LABELS: Record<StatusWinback, string> = {
   sem_interesse: "Sem interesse",
   sem_resposta: "Sem resposta",
   recuperado: "Recuperado",
+  pendencia_financeira: "Pendência financeira",
+  resolvido_financeiro: "Atendido (financeiro)",
 };
 
 const ALL_STATUSES: StatusWinback[] = [
-  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "agendado", "sem_interesse", "sem_resposta", "recuperado",
+  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "agendado", "sem_interesse", "sem_resposta", "recuperado", "pendencia_financeira", "resolvido_financeiro",
 ];
 
 const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; dot: string }> = {
@@ -132,7 +137,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           lifecycle: (c.campaign_lifecycle as CampaignLifecycle) ?? "ativa",
           ids: [],
           total: 0,
-          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, agendado: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
+          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, agendado: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0, pendencia_financeira: 0, resolvido_financeiro: 0 },
           pending: [],
           secondShot: { sent: 0, waiting: 0, responded: 0, noInterest: 0, eligible: 0 },
         };
@@ -435,6 +440,14 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             icon: Headphones,
             accent: "text-orange-300 border-orange-400/40 bg-orange-400/[0.06] hover:bg-orange-400/10",
             pred: (c) => (c as any).handoff_sent_at != null,
+          },
+          {
+            key: "financeiro",
+            label: "Pendência financeira",
+            legend: "aguardando financeiro",
+            icon: Headphones,
+            accent: "text-amber-200 border-amber-500/40 bg-amber-500/[0.06] hover:bg-amber-500/10",
+            pred: (c) => c.status_winback === "pendencia_financeira",
           },
         ];
         return (
