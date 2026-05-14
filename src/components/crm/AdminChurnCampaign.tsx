@@ -602,12 +602,22 @@ export function AdminChurnCampaign() {
 
 
   const readyForSales = useMemo(
-    () => campaigns.filter((c) => c.status === "ready_for_sales" && c.status_winback !== "pendencia_financeira"),
+    () => campaigns.filter(
+      (c) =>
+        c.status === "ready_for_sales"
+        && c.status_winback !== "pendencia_financeira"
+        && c.status_winback !== "resolvido_financeiro"
+        && (c.campaign_lifecycle ?? "ativa") !== "encerrada",
+    ),
     [campaigns],
   );
 
   const financePending = useMemo(
-    () => campaigns.filter((c) => c.status_winback === "pendencia_financeira"),
+    () => campaigns.filter(
+      (c) =>
+        c.status_winback === "pendencia_financeira"
+        && (c.campaign_lifecycle ?? "ativa") !== "encerrada",
+    ),
     [campaigns],
   );
 
