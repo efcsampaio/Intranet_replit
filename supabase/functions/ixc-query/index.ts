@@ -519,7 +519,8 @@ Deno.serve(async (req) => {
             const scheduled_at = data ? `${data}T${horaInicio || "00:00:00"}` : "";
             const periodo =
               mapMelhorHorario(
-                t.melhor_horario_agendamento ??
+                t.melhor_horario_agenda ??
+                  t.melhor_horario_agendamento ??
                   t.melhor_horario ??
                   t.best_time ??
                   t.horario_preferencial,
