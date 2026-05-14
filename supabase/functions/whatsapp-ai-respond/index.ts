@@ -156,6 +156,28 @@ const IXC_TOOLS = [
   {
     type: "function",
     function: {
+      name: "handoff_financeiro",
+      description:
+        "Use quando o cliente pedir algo CLARAMENTE FINANCEIRO: verificar débitos/boletos/faturas, 2ª via, negociar dívida, parcelar, acordo, quitar conta em aberto. NÃO é lead comercial — não chame handoff_commercial nesses casos. Apenas registra a pendência para o time financeiro retornar.",
+      parameters: {
+        type: "object",
+        properties: {
+          subject: {
+            type: "string",
+            description: "Assunto curto (ex.: 'Verificar débitos', '2ª via de fatura', 'Negociação de dívida').",
+          },
+          summary: {
+            type: "string",
+            description: "Resumo de 1-3 frases em português, neutro, sem emojis. Conta o que o cliente pediu para o financeiro verificar/resolver.",
+          },
+        },
+        required: ["subject", "summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "send_marketing_material",
       description:
         "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
