@@ -70,13 +70,12 @@ function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string |
   return null;
 }
 
-// Para finalizadas, usa apenas o `periodo` da row (já enriquecido no hook
-// a partir do horário real de finalização). Se não houver período identificável,
-// retorna null para que a OS NÃO seja contada (melhor omitir do que distorcer).
 function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META | null {
-  if (isFinished(i)) {
-    return normalizePeriodo(i.periodo, null);
-  }
+  // Para finalizadas: usa periodo se existir;
+  // se não, usa scheduled_at como fallback
+  // (melhor aproximação do período real do que descartar).
+  // Isso resolve o caso em que o IXC retorna apenas
+  // YYYY-MM-DD sem horário e periodo fica null.
   return normalizePeriodo(i.periodo, i.scheduled_at);
 }
 

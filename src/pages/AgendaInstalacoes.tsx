@@ -145,6 +145,8 @@ export default function AgendaInstalacoes() {
       map.set(key, {
         ...existing,
         ...row,
+        // Preserva o periodo do banco se o ixc-query retornar null
+        periodo: row.periodo ?? existing?.periodo ?? null,
         tecnico_name: row.tecnico_name ?? existing?.tecnico_name ?? null,
         tecnico_id: row.tecnico_id ?? existing?.tecnico_id ?? null,
       });
