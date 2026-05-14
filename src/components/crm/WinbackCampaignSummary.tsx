@@ -26,7 +26,18 @@ interface CampaignLite {
   conversation_id?: string | null;
   total_tentativas?: number | null;
   responded_at?: string | null;
+  scheduled_callback_at?: string | null;
+  handoff_sent_at?: string | null;
 }
+
+export type WinbackPerfFilter =
+  | "all"
+  | "disparados"
+  | "responderam"
+  | "prontos"
+  | "agendados"
+  | "recuperados"
+  | "handoff";
 
 interface Props {
   campaigns: CampaignLite[];
@@ -34,6 +45,8 @@ interface Props {
   onSelectDay: (day: string | null) => void;
   onChanged?: () => void;
   onOpenClients?: (bucket: { label: string; ids: string[] }) => void;
+  perfFilter?: WinbackPerfFilter;
+  onPerfFilterChange?: (key: WinbackPerfFilter) => void;
 }
 
 interface Bucket {
