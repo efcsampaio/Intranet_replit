@@ -259,7 +259,60 @@ const COMMERCIAL_HANDOFF_KEYWORDS = [
 
 function detectsCommercialHandoff(text: string): boolean {
   const t = text.toLowerCase();
+  if (detectsFinancialIntent(t)) return false;
   return COMMERCIAL_HANDOFF_KEYWORDS.some((kw) => t.includes(kw));
+}
+
+const FINANCIAL_KEYWORDS = [
+  "débito", "debito", "debitos", "débitos",
+  "boleto", "boletos",
+  "fatura", "faturas",
+  "2a via", "2ª via", "segunda via", "2 via",
+  "negociar dívida", "negociar divida", "negociação", "negociacao",
+  "acordo", "parcelar", "parcelamento",
+  "conta em aberto", "em atraso", "atrasado",
+  "quitar", "pagar dívida", "pagar divida",
+  "linha digitável", "linha digitavel", "código de barras", "codigo de barras",
+];
+
+function detectsFinancialIntent(text: string): boolean {
+  const t = (text || "").toLowerCase();
+  return FINANCIAL_KEYWORDS.some((kw) => t.includes(kw));
+}
+
+async function executeHandoffFinanceiro(opts: {
+  admin: any;
+  campaign: any;
+  phone: string;
+  args: { summary?: string; subject?: string };
+}): Promise<{ ok: boolean; reason?: string }> {
+  const { admin, campaign, phone, args } = opts;
+  if (!campaign) return { ok: false, reason: "no_campaign" };
+
+  const briefing =
+    `💰 *PENDÊNCIA FINANCEIRA — verificar e retornar*\n\n` +
+    `👤 *${campaign.client_name}*\n` +
+    `📱 wa.me/${phone}\n` +
+    `📍 ${campaign.city ?? "—"}\n` +
+    (campaign.ixc_contract_id ? `🧾 Contrato IXC: ${campaign.ixc_contract_id}\n` : "") +
+    `\n*Assunto:* ${args.subject ?? "Verificação financeira"}\n\n` +
+    `📝 *Resumo da conversa:*\n${args.summary ?? "Cliente solicitou verificação financeira."}\n\n` +
+    `_Necessário que o time financeiro verifique e retorne para a cliente._`;
+
+  const { error: updErr } = await admin
+    .from("churn_campaigns")
+    .update({
+      status_winback: "pendencia_financeira",
+      handoff_briefing: briefing,
+      responded_at: campaign.responded_at ?? new Date().toISOString(),
+    })
+    .eq("id", campaign.id);
+  if (updErr) {
+    console.error("[handoff-financeiro] update error", updErr.message);
+    return { ok: false, reason: updErr.message };
+  }
+  console.log("[handoff-financeiro] campaign marked as pendencia_financeira", campaign.id);
+  return { ok: true, reason: "saved" };
 }
 
 async function executeHandoffCommercial(opts: {
