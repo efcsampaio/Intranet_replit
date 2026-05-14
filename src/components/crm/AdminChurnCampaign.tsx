@@ -677,6 +677,24 @@ export function AdminChurnCampaign() {
     loadCampaigns();
   };
 
+  const handleFinanceResolved = async (id: string, currentNote: string | null) => {
+    const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
+    const newNote = `${currentNote ? `${currentNote}\n` : ""}[Financeiro] Marcado como atendido em ${stamp}`;
+    const { error } = await supabase
+      .from("churn_campaigns")
+      .update({
+        status_winback: "resolvido_financeiro",
+        winback_note: newNote,
+      })
+      .eq("id", id);
+    if (error) {
+      toast({ title: "Erro ao marcar como atendido", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Cliente marcado como atendido pelo financeiro ✅" });
+    loadCampaigns();
+  };
+
   return (
     <div className="space-y-6">
       {/* Header com botão "Como funciona" */}
