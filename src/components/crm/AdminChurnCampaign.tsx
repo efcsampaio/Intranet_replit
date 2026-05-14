@@ -1842,6 +1842,7 @@ export function AdminChurnCampaign() {
                 agendados: (x) => !!x.scheduled_callback_at && x.status_winback !== "recuperado",
                 recuperados: (x) => x.status_winback === "recuperado",
                 handoff: (x) => !!x.handoff_sent_at,
+                financeiro: (x) => x.status_winback === "pendencia_financeira",
               };
               if (!perfPred[perfFilter](c)) return false;
             }
