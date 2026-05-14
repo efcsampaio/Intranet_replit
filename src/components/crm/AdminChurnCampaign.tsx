@@ -190,6 +190,13 @@ export function AdminChurnCampaign() {
   // Busca dentro do modal de campanha
   const [modalSearch, setModalSearch] = useState<string>("");
 
+  // Filtro de performance (vindo dos cards do WinbackCampaignSummary)
+  type PerfFilter = "all" | "disparados" | "responderam" | "prontos" | "agendados" | "recuperados" | "handoff";
+  const [perfFilter, setPerfFilter] = useState<PerfFilter>("all");
+
+  // Dialog "Como funciona"
+  const [howItWorksOpen, setHowItWorksOpen] = useState(false);
+
   // Dialog de configuração da campanha (nome + cadência)
   const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
   const [launchName, setLaunchName] = useState("");
