@@ -670,8 +670,91 @@ export function AdminChurnCampaign() {
 
   return (
     <div className="space-y-6">
+      {/* Header com botão "Como funciona" */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-xl font-semibold text-slate-100">Winback</h2>
+          <p className="text-xs text-slate-400">Recuperação de ex-clientes via IA conversacional</p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setHowItWorksOpen(true)}
+          className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/40 hover:text-k2-cyan"
+        >
+          <HelpCircle className="w-4 h-4 mr-2" />
+          Como funciona
+        </Button>
+      </div>
+
+      {/* Dialog: Como funciona */}
+      <Dialog open={howItWorksOpen} onOpenChange={setHowItWorksOpen}>
+        <DialogContent className="sm:max-w-2xl bg-slate-900 border-white/10 text-slate-100 max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100 flex items-center gap-2">
+              <HelpCircle className="w-5 h-5 text-k2-cyan" />
+              Como funciona o Winback
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Entenda o ciclo da campanha, os status do funil e os indicadores de performance.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 text-sm text-slate-200">
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <Send className="w-4 h-4" /> Fluxo da campanha
+              </h4>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
+                <li>Clientes cancelados são importados para a campanha Winback.</li>
+                <li>A IA dispara mensagem via WhatsApp no horário agendado.</li>
+                <li>O bot identifica interesse, objeções e intenção de retorno.</li>
+                <li>Clientes interessados são marcados como <strong className="text-amber-300">"Pronto p/ comercial"</strong>.</li>
+                <li>Clientes que pedem retorno têm callback agendado (<code className="text-violet-300">scheduled_callback_at</code> preenchido automaticamente).</li>
+                <li>Casos fora do escopo acionam handoff para equipe humana.</li>
+                <li>2º disparo automático ocorre <strong>24h depois</strong> para quem não respondeu.</li>
+                <li>Cron verifica reativações no IXC e marca como <strong className="text-emerald-300">"Recuperado"</strong>.</li>
+              </ul>
+            </section>
+
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <MessageSquare className="w-4 h-4" /> Status do funil
+              </h4>
+              <div className="flex flex-wrap gap-1.5">
+                {(["nao_acionado","acionado","respondeu","interesse","em_negociacao","agendado","sem_interesse","sem_resposta","recuperado"] as StatusWinback[]).map((s) => (
+                  <Badge key={s} className={cn("font-medium border text-[10px]", WINBACK_STATUS_META[s].cls)}>
+                    {WINBACK_STATUS_META[s].label}
+                  </Badge>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
+                Sequência típica: <strong>Não acionado → Acionado → Respondeu → Interesse → Em negociação → Sem interesse / Sem resposta → Recuperado</strong>.
+                <br />
+                <strong className="text-violet-300">Agendado</strong>: cliente pediu retorno em data futura — o bot já gravou o horário do callback.
+              </p>
+            </section>
+
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <Trophy className="w-4 h-4" /> Performance da campanha
+              </h4>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
+                <li><strong className="text-slate-100">Contatos disparados:</strong> receberam ao menos 1 mensagem.</li>
+                <li><strong className="text-slate-100">Taxa de resposta:</strong> % que interagiu com o bot.</li>
+                <li><strong className="text-slate-100">Prontos para comercial:</strong> status "interesse" ou "em_negociacao".</li>
+                <li><strong className="text-slate-100">Agendados:</strong> <code className="text-violet-300">scheduled_callback_at</code> preenchido.</li>
+                <li><strong className="text-slate-100">Recuperados:</strong> voltaram para a base (status "recuperado").</li>
+                <li><strong className="text-slate-100">Handoff:</strong> transferidos para a equipe humana.</li>
+              </ul>
+            </section>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* KPIs do funil de winback */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+
         <KpiCard
           label="Cancelados analisados"
           value={stats.analisados}
