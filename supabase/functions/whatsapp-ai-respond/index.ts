@@ -340,7 +340,7 @@ async function executeHandoffCommercial(opts: {
     console.error("[handoff] COMMERCIAL_HANDOFF_NUMBER not configured — briefing salvo no DB mas não enviado");
   }
 
-  await admin
+  const { error: updErr } = await admin
     .from("churn_campaigns")
     .update({
       status: "ready_for_sales",
@@ -353,6 +353,14 @@ async function executeHandoffCommercial(opts: {
       status_winback: "interesse",
     })
     .eq("id", campaign.id);
+  if (updErr) {
+    console.error("[handoff] failed to update churn_campaigns → interesse", {
+      error: updErr.message,
+      campaignId: campaign.id,
+    });
+  } else {
+    console.log("[handoff] churn_campaigns updated → interesse", { campaignId: campaign.id });
+  }
 
   // Fire-and-forget: gera log estruturado de acionamento p/ remarketing
   try {
