@@ -453,14 +453,26 @@ Deno.serve(async (req) => {
 
         const onlyDigits = (s: any) => String(s ?? "").replace(/\D+/g, "");
 
-        const periodoFromHorario = (horaStr: string): string => {
-          if (!horaStr) return "A confirmar";
-          const h = parseInt(horaStr.slice(0, 2), 10);
-          if (Number.isNaN(h)) return "A confirmar";
-          if (h >= 0 && h < 13) return "Manhã";
-          if (h >= 13 && h < 18) return "Tarde";
-          if (h >= 18 && h <= 23) return "Noite";
-          return "A confirmar";
+        // Mapeia o campo "Melhor horário agendamento" (aba Principal da OS no IXC)
+        // para os buckets que a Agenda usa. Esta é a fonte oficial — não derivar
+        // mais período de horários livres.
+        const mapMelhorHorario = (raw: unknown): string | null => {
+          const s = String(raw ?? "")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .trim();
+          if (!s || s === "0") return null;
+          if (s.startsWith("manha")) return "Manhã";
+          if (s.startsWith("tarde")) return "Tarde";
+          if (s.startsWith("noite")) return "Noite";
+          if (s.startsWith("qualquer")) return "Qualquer";
+          // Alguns provedores codificam: 1=Manhã, 2=Tarde, 3=Noite, 4=Qualquer
+          if (s === "1") return "Manhã";
+          if (s === "2") return "Tarde";
+          if (s === "3") return "Noite";
+          if (s === "4") return "Qualquer";
+          return null;
         };
 
         const os = installs
