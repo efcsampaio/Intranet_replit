@@ -64,6 +64,7 @@ const STATUS_COLORS: Record<StatusWinback, string> = {
   respondeu: "bg-k2-cyan/80",
   interesse: "bg-amber-400/80",
   em_negociacao: "bg-violet-400/80",
+  agendado: "bg-violet-400/80",
   sem_interesse: "bg-rose-400/80",
   sem_resposta: "bg-slate-400/60",
   recuperado: "bg-emerald-400/90",
@@ -75,13 +76,14 @@ const STATUS_LABELS: Record<StatusWinback, string> = {
   respondeu: "Respondeu",
   interesse: "Interesse",
   em_negociacao: "Em negociação",
+  agendado: "Agendado",
   sem_interesse: "Sem interesse",
   sem_resposta: "Sem resposta",
   recuperado: "Recuperado",
 };
 
 const ALL_STATUSES: StatusWinback[] = [
-  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "sem_interesse", "sem_resposta", "recuperado",
+  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "agendado", "sem_interesse", "sem_resposta", "recuperado",
 ];
 
 const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; dot: string }> = {
