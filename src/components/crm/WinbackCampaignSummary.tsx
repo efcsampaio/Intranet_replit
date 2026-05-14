@@ -346,6 +346,12 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           icon: any;
           accent: string;
           pred: (c: CampaignLite) => boolean;
+          action?: {
+            icon: any;
+            title: string;
+            busy: boolean;
+            onClick: () => void;
+          };
         }> = [
           {
             key: "disparados",
