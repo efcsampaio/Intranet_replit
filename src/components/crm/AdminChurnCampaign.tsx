@@ -95,6 +95,7 @@ export const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: st
   respondeu:     { label: "Respondeu",      cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
   interesse:     { label: "Interesse",      cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
   em_negociacao: { label: "Em negociação",  cls: "bg-violet-500/15 border-violet-500/40 text-violet-300" },
+  agendado:      { label: "Agendado",       cls: "bg-violet-500/15 border-violet-500/40 text-violet-300" },
   sem_interesse: { label: "Sem interesse",  cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
   sem_resposta:  { label: "Sem resposta",   cls: "bg-slate-600/30 border-slate-400/30 text-slate-300" },
   recuperado:    { label: "Recuperado",     cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
