@@ -511,9 +511,13 @@ Deno.serve(async (req) => {
             const data = dhInicio.slice(0, 10);
             const horaInicio = dhInicio.length > 10 ? dhInicio.slice(11, 19) : "00:00:00";
             const horaFim = dhFim.length > 10 ? dhFim.slice(11, 19) : null;
-            const scheduled_at = data ? `${data}T${horaInicio || "00:00:00"}` : "";
-            const periodo = periodoFromHorario(horaInicio);
-
+            const periodo =
+              mapMelhorHorario(
+                t.melhor_horario_agendamento ??
+                  t.melhor_horario ??
+                  t.best_time ??
+                  t.horario_preferencial,
+              );
             const tecId = pickTecId(t);
             return {
               os_id: String(t.id),
