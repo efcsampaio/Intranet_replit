@@ -119,6 +119,8 @@ export type Database = {
           recuperado_origem: string | null
           responded_at: string | null
           responsavel_id: string | null
+          scheduled_callback_at: string | null
+          scheduled_callback_note: string | null
           scheduled_send_at: string | null
           selected_by: string | null
           sent_at: string | null
@@ -160,6 +162,8 @@ export type Database = {
           recuperado_origem?: string | null
           responded_at?: string | null
           responsavel_id?: string | null
+          scheduled_callback_at?: string | null
+          scheduled_callback_note?: string | null
           scheduled_send_at?: string | null
           selected_by?: string | null
           sent_at?: string | null
@@ -201,6 +205,8 @@ export type Database = {
           recuperado_origem?: string | null
           responded_at?: string | null
           responsavel_id?: string | null
+          scheduled_callback_at?: string | null
+          scheduled_callback_note?: string | null
           scheduled_send_at?: string | null
           selected_by?: string | null
           sent_at?: string | null
