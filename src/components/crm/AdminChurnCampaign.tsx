@@ -602,12 +602,22 @@ export function AdminChurnCampaign() {
 
 
   const readyForSales = useMemo(
-    () => campaigns.filter((c) => c.status === "ready_for_sales" && c.status_winback !== "pendencia_financeira"),
+    () => campaigns.filter(
+      (c) =>
+        c.status === "ready_for_sales"
+        && c.status_winback !== "pendencia_financeira"
+        && c.status_winback !== "resolvido_financeiro"
+        && (c.campaign_lifecycle ?? "ativa") !== "encerrada",
+    ),
     [campaigns],
   );
 
   const financePending = useMemo(
-    () => campaigns.filter((c) => c.status_winback === "pendencia_financeira"),
+    () => campaigns.filter(
+      (c) =>
+        c.status_winback === "pendencia_financeira"
+        && (c.campaign_lifecycle ?? "ativa") !== "encerrada",
+    ),
     [campaigns],
   );
 
@@ -679,11 +689,12 @@ export function AdminChurnCampaign() {
 
   const handleFinanceResolved = async (id: string, currentNote: string | null) => {
     const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
-    const newNote = `${currentNote ? `${currentNote}\n` : ""}[Financeiro] Marcado como atendido em ${stamp}`;
+    const newNote = `${currentNote ? `${currentNote}\n` : ""}[Financeiro] Marcado como atendido em ${stamp} — fluxo encerrado`;
     const { error } = await supabase
       .from("churn_campaigns")
       .update({
         status_winback: "resolvido_financeiro",
+        campaign_lifecycle: "encerrada",
         winback_note: newNote,
       })
       .eq("id", id);
@@ -691,7 +702,7 @@ export function AdminChurnCampaign() {
       toast({ title: "Erro ao marcar como atendido", description: error.message, variant: "destructive" });
       return;
     }
-    toast({ title: "Cliente marcado como atendido pelo financeiro ✅" });
+    toast({ title: "Cliente atendido pelo financeiro — fluxo encerrado ✅" });
     loadCampaigns();
   };
 
