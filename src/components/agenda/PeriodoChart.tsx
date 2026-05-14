@@ -24,59 +24,20 @@ const PERIODO_META: Record<string, { label: string; Icon: typeof Sun; horario?: 
   noite: { label: "Noite", Icon: Moon, horario: "18h às 20h" },
 };
 
-function periodoFromHour(h: number): keyof typeof PERIODO_META | null {
-  if (h >= 13 && h < 18) return "tarde";
-  if (h >= 18) return "noite";
-  if (h >= 5 && h < 13) return "manha";
-  return null;
-}
-
-function hourFromValue(value: unknown): number | null {
-  const text = String(value ?? "").trim();
-  if (!text || /^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
-
-  if (/(?:z|[+-]\d{2}:?\d{2})$/i.test(text)) {
-    const d = new Date(text);
-    return Number.isNaN(d.getTime()) ? null : d.getHours();
-  }
-
-  const timeOnly = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-  if (timeOnly) {
-    if (timeOnly[1] === "00" && timeOnly[2] === "00" && (!timeOnly[3] || timeOnly[3] === "00")) return null;
-    const h = Number(timeOnly[1]);
-    return Number.isFinite(h) ? h : null;
-  }
-
-  const dateTime = text.match(/[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?/);
-  if (dateTime) {
-    if (dateTime[1] === "00" && dateTime[2] === "00" && (!dateTime[3] || dateTime[3] === "00")) return null;
-    const h = Number(dateTime[1]);
-    return Number.isFinite(h) ? h : null;
-  }
-
-  return null;
-}
-
-function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string | null): keyof typeof PERIODO_META | null {
+function normalizePeriodo(raw: string | null | undefined): keyof typeof PERIODO_META | null {
   const s = (raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   if (s.startsWith("manh")) return "manha";
   if (s.startsWith("tard")) return "tarde";
   if (s.startsWith("noit")) return "noite";
-  // Fallback: deriva do horário agendado quando o período não foi informado
-  if (scheduledAt) {
-    const fromSched = periodoFromHour(new Date(scheduledAt).getHours());
-    if (fromSched) return fromSched;
-  }
+  // "Qualquer" (sem preferência no IXC) cai no bucket Manhã para efeito de carga.
+  if (s.startsWith("qualquer")) return "manha";
   return null;
 }
 
 function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META | null {
-  // Para finalizadas: usa periodo se existir;
-  // se não, usa scheduled_at como fallback
-  // (melhor aproximação do período real do que descartar).
-  // Isso resolve o caso em que o IXC retorna apenas
-  // YYYY-MM-DD sem horário e periodo fica null.
-  return normalizePeriodo(i.periodo, i.scheduled_at);
+  // Período sempre vem do banco (fonte: "Melhor horário agendamento" do IXC).
+  // Não tentar derivar de scheduled_at.
+  return normalizePeriodo(i.periodo);
 }
 
 function isFinished(i: InstallationContact) {
