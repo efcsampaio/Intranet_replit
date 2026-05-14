@@ -453,27 +453,51 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                 }
               };
               return (
-                <button
+                <div
                   key={card.key}
-                  type="button"
-                  onClick={handleClick}
-                  disabled={value === 0}
                   className={cn(
-                    "group rounded-xl border p-3 text-left transition-all bg-slate-950/40",
+                    "relative group rounded-xl border transition-all bg-slate-950/40",
                     active
                       ? "border-k2-cyan/60 ring-1 ring-k2-cyan/40 shadow-[0_0_18px_rgba(0,217,163,0.18)] bg-k2-cyan/[0.06]"
                       : "border-white/10 hover:border-white/20",
-                    value === 0 && "opacity-50 cursor-not-allowed",
+                    value === 0 && !card.action && "opacity-50",
                   )}
-                  title={value > 0 ? `Ver ${value} contato(s): ${card.label}` : `Sem contatos em "${card.label}"`}
                 >
-                  <div className={cn("inline-flex items-center justify-center w-8 h-8 rounded-lg border mb-2", card.accent)}>
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div className="text-2xl font-semibold text-slate-100 tabular-nums leading-none">{value}</div>
-                  <div className="text-[11px] font-medium text-slate-200 mt-1">{card.label}</div>
-                  <div className="text-[10px] text-slate-400">{card.legend}</div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleClick}
+                    disabled={value === 0}
+                    className={cn(
+                      "block w-full p-3 text-left rounded-xl",
+                      value === 0 && "cursor-not-allowed",
+                    )}
+                    title={value > 0 ? `Ver ${value} contato(s): ${card.label}` : `Sem contatos em "${card.label}"`}
+                  >
+                    <div className={cn("inline-flex items-center justify-center w-8 h-8 rounded-lg border mb-2", card.accent)}>
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div className="text-2xl font-semibold text-slate-100 tabular-nums leading-none">{value}</div>
+                    <div className="text-[11px] font-medium text-slate-200 mt-1">{card.label}</div>
+                    <div className="text-[10px] text-slate-400">{card.legend}</div>
+                  </button>
+                  {card.action && (() => {
+                    const ActionIcon = card.action.icon;
+                    return (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); card.action!.onClick(); }}
+                        disabled={card.action.busy}
+                        title={card.action.title}
+                        className={cn(
+                          "absolute top-2 right-2 inline-flex items-center justify-center w-7 h-7 rounded-md border border-white/10 bg-slate-900/70 text-slate-300 hover:text-k2-cyan hover:border-k2-cyan/40 transition-colors",
+                          card.action.busy && "opacity-70 cursor-wait",
+                        )}
+                      >
+                        <ActionIcon className={cn("w-3.5 h-3.5", card.action.busy && "animate-spin")} />
+                      </button>
+                    );
+                  })()}
+                </div>
               );
             })}
           </div>
