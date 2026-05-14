@@ -82,10 +82,10 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Buscar existente para preservar status finais
+      // Buscar existente para preservar status finais e período já salvo
       const { data: existing } = await admin
         .from("installation_contacts")
-        .select("id, status_contato, status_ixc")
+        .select("id, status_contato, status_ixc, periodo")
         .eq("os_id", os_id)
         .maybeSingle();
 
@@ -96,6 +96,10 @@ Deno.serve(async (req) => {
 
       const newStatusIxc = (os as any).status_ixc ?? null;
 
+      // Período: fonte oficial é o "Melhor horário agendamento" da OS no IXC
+      // (já mapeado em ixc-query). Nunca sobrescrever um valor válido com null.
+      const periodoFinal = os.periodo ?? existing?.periodo ?? null;
+
       const payload: Record<string, unknown> = {
         os_id,
         client_id,
@@ -105,7 +109,7 @@ Deno.serve(async (req) => {
         scheduled_at,
         tecnico_name: os.tecnico_name ?? null,
         tecnico_id: os.tecnico_id ?? null,
-        periodo: os.periodo ?? null,
+        periodo: periodoFinal,
         hora_inicio: (os as any).hora_inicio ?? null,
         hora_fim: (os as any).hora_fim ?? null,
         status_ixc: newStatusIxc,
