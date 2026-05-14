@@ -193,6 +193,34 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
   const [convStats, setConvStats] = useState<Record<string, { sent: boolean; delivered: boolean; read: boolean; failed: boolean }>>({});
   const [refreshing, setRefreshing] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [verifyingIxc, setVerifyingIxc] = useState(false);
+
+  const verifyIxcRecovered = async () => {
+    if (verifyingIxc) return;
+    setVerifyingIxc(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("winback-verify-recovered", {
+        body: { limit: 500 },
+      });
+      if (error) throw error;
+      const recovered = (data as any)?.recovered ?? 0;
+      const checked = (data as any)?.checked ?? 0;
+      toast({
+        title: recovered > 0 ? `${recovered} cliente(s) recuperado(s) ✓` : "Nenhum novo recuperado",
+        description: `Verificados ${checked} contato(s) na base do IXC.`,
+      });
+      await Promise.resolve(onChanged?.());
+      setRefreshTick((n) => n + 1);
+    } catch (e: any) {
+      toast({
+        title: "Falha ao verificar IXC",
+        description: e?.message ?? "Tente novamente em instantes.",
+        variant: "destructive",
+      });
+    } finally {
+      setVerifyingIxc(false);
+    }
+  };
 
   const refreshNow = async () => {
     if (refreshing) return;
