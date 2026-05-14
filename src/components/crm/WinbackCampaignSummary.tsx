@@ -105,7 +105,7 @@ const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; do
   encerrada: { label: "Encerrada", cls: "border-slate-400/30 bg-slate-500/10 text-slate-300", dot: "bg-slate-400" },
 };
 
-export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, onChanged, onOpenClients }: Props) {
+export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, onChanged, onOpenClients, perfFilter = "all", onPerfFilterChange }: Props) {
   const [lifecycleFilter, setLifecycleFilter] = useState<"todas" | CampaignLifecycle>("ativa");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingBucket, setPendingBucket] = useState<Bucket | null>(null);
