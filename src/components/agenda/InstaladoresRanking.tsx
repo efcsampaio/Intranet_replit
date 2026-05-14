@@ -33,6 +33,19 @@ type RankingItem = {
   clients: Cliente[];
 };
 
+type Raw = {
+  id: string;
+  os_id: string | null;
+  client_id: string | null;
+  client_name: string | null;
+  tecnico_id: string | null;
+  tecnico_name: string | null;
+  scheduled_at: string | null;
+  status_ixc: string | null;
+  status_contato: string | null;
+  updated_at: string | null;
+};
+
 const fmtMoney = (n: number | null | undefined) =>
   typeof n === "number"
     ? n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
@@ -51,22 +64,70 @@ export default function InstaladoresRanking() {
   const [to, setTo] = useState<string>(format(today, "yyyy-MM-dd"));
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const { data, isFetching, refetch } = useQuery<RankingItem[]>({
-    queryKey: ["instaladores-ranking", from, to],
-    staleTime: 5 * 60 * 1000,
+  const { data: rows, isFetching, refetch } = useQuery<Raw[]>({
+    queryKey: ["instaladores-ranking-local", from, to],
+    staleTime: 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("instaladores-ranking", {
-        body: { date_from: from, date_to: to },
-      });
+      const { data, error } = await supabase
+        .from("installation_contacts")
+        .select(
+          "id, os_id, client_id, client_name, tecnico_id, tecnico_name, scheduled_at, status_ixc, status_contato, updated_at",
+        )
+        .gte("scheduled_at", `${from}T00:00:00`)
+        .lte("scheduled_at", `${to}T23:59:59`);
       if (error) throw error;
-      if (!data?.ok) throw new Error(data?.error ?? "erro");
-      return (data.ranking ?? []) as RankingItem[];
+      return (data ?? []) as Raw[];
     },
   });
 
   useEffect(() => { refetch(); }, [from, to, refetch]);
 
-  const ranking = data ?? [];
+  const ranking = useMemo<RankingItem[]>(() => {
+    const list = rows ?? [];
+    const byTec = new Map<string, { id: string; name: string; rows: Raw[] }>();
+    for (const r of list) {
+      if (!r.tecnico_id && !r.tecnico_name) continue;
+      const key = (r.tecnico_id || r.tecnico_name || "sem_tecnico").toString();
+      const name = r.tecnico_name || (r.tecnico_id ? `Técnico ${r.tecnico_id}` : "Sem técnico");
+      const entry = byTec.get(key) ?? { id: key, name, rows: [] };
+      entry.rows.push(r);
+      byTec.set(key, entry);
+    }
+
+    const items: RankingItem[] = Array.from(byTec.values()).map((g) => {
+      const days = new Set(
+        g.rows
+          .map((r) => (r.scheduled_at ?? "").slice(0, 10))
+          .filter(Boolean),
+      );
+      const active_days = days.size || 1;
+      const clients: Cliente[] = g.rows
+        .map((r) => ({
+          contrato_id: r.os_id ?? "",
+          client_id: r.client_id ?? "",
+          client_name: r.client_name ?? "—",
+          data_ativacao: (r.scheduled_at ?? "").slice(0, 10),
+          plan_name: null,
+          plan_value: null,
+          duration_min: null,
+        }))
+        .sort((a, b) => (b.data_ativacao ?? "").localeCompare(a.data_ativacao ?? ""));
+
+      return {
+        tecnico_id: g.id,
+        tecnico_name: g.name,
+        total: g.rows.length,
+        active_days,
+        avg_per_day: g.rows.length / active_days,
+        avg_duration_min: null,
+        total_plan_value: 0,
+        clients,
+      };
+    });
+
+    return items.sort((a, b) => b.total - a.total);
+  }, [rows]);
+
   const total = ranking.reduce((acc, r) => acc + r.total, 0);
   const selected = ranking.find((r) => r.tecnico_id === openId) ?? null;
 
