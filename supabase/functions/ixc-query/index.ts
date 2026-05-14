@@ -463,11 +463,11 @@ Deno.serve(async (req) => {
             .replace(/[\u0300-\u036f]/g, "")
             .trim();
           if (!s || s === "0") return null;
-          if (s.startsWith("manha")) return "Manhã";
-          if (s.startsWith("tarde")) return "Tarde";
-          if (s.startsWith("noite")) return "Noite";
-          if (s.startsWith("qualquer")) return "Qualquer";
-          // Alguns provedores codificam: 1=Manhã, 2=Tarde, 3=Noite, 4=Qualquer
+          if (s.startsWith("manha") || s === "m") return "Manhã";
+          if (s.startsWith("tarde") || s === "t") return "Tarde";
+          if (s.startsWith("noite") || s === "n") return "Noite";
+          if (s.startsWith("qualquer") || s === "q" || s === "l" || s.startsWith("livre")) return "Qualquer";
+          // Códigos numéricos usados por algumas bases
           if (s === "1") return "Manhã";
           if (s === "2") return "Tarde";
           if (s === "3") return "Noite";
