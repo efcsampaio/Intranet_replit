@@ -2031,6 +2031,30 @@ export function AdminChurnCampaign() {
                         <p className="text-xs text-slate-400">
                           Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
                         </p>
+                        {/* Info extra quando filtrando agendados */}
+                        {(statusFilter === "agendado" || perfFilter === "agendados") && c.scheduled_callback_at && (() => {
+                          const when = new Date(c.scheduled_callback_at);
+                          const diffMs = when.getTime() - Date.now();
+                          const isLate = diffMs < 0;
+                          const isSoon = !isLate && diffMs < 2 * 60 * 60 * 1000;
+                          const cls = isLate
+                            ? "bg-rose-500/15 border-rose-500/40 text-rose-300"
+                            : isSoon
+                              ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                              : "bg-slate-700/40 border-slate-500/30 text-slate-300";
+                          const tagLabel = isLate ? "Atrasado" : isSoon ? "Em breve" : "Agendado";
+                          return (
+                            <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px]">
+                              <Badge className={cn("border font-medium", cls)}>
+                                <CalendarClock className="w-3 h-3 mr-1 inline" />
+                                {tagLabel} · {format(when, "dd/MM HH:mm", { locale: ptBR })}
+                              </Badge>
+                              <span className="text-slate-400 italic truncate max-w-[28ch]" title={c.scheduled_callback_note ?? ""}>
+                                {c.scheduled_callback_note ?? "—"}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </button>
                       <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
                         {c.total_tentativas > 0 && (
