@@ -935,6 +935,67 @@ export function AdminChurnCampaign() {
         </Card>
       )}
 
+      {/* Pendências financeiras */}
+      {financePending.length > 0 && (
+        <Card className="p-6 border-amber-500/40 bg-amber-500/5">
+          <div className="flex items-center gap-2 mb-4">
+            <AlertCircle className="w-5 h-5 text-amber-300" />
+            <h3 className="text-lg font-semibold">Pendências financeiras ({financePending.length})</h3>
+            <Badge variant="outline" className="ml-2 text-[10px] border-amber-400/40 text-amber-200">
+              ação do time financeiro
+            </Badge>
+          </div>
+          <div className="space-y-3">
+            {financePending.map((c) => (
+              <div key={c.id} className="border border-amber-500/40 rounded-xl p-4 bg-slate-900/60 hover:border-amber-400/60 transition-all duration-200 animate-fade-in">
+                <div className="flex items-start justify-between gap-3 flex-wrap mb-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-slate-100">{c.client_name}</span>
+                      <span className="font-mono text-xs text-slate-400">{c.phone}</span>
+                      <Badge variant="outline" className="text-[10px] border-amber-400/40 text-amber-200">
+                        Pendência financeira
+                      </Badge>
+                    </div>
+                    <div className="text-xs text-slate-400 mt-1">
+                      {c.city ? `${c.city} · ` : ""}
+                      Plano: {c.old_plan_name ?? "—"}
+                      {c.ixc_contract_id ? ` · Contrato ${c.ixc_contract_id}` : ""}
+                    </div>
+                  </div>
+                </div>
+                {c.handoff_briefing && (
+                  <pre className="text-xs bg-slate-950/60 border border-white/10 text-slate-200 rounded-lg p-3 whitespace-pre-wrap font-sans max-h-60 overflow-y-auto">
+                    {c.handoff_briefing}
+                  </pre>
+                )}
+                {c.winback_note && (
+                  <div className="text-[11px] text-slate-400 mt-2 whitespace-pre-wrap">{c.winback_note}</div>
+                )}
+                <div className="flex gap-2 mt-3 flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g, "")}`, "_blank")}
+                    className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-amber-400/40 hover:text-amber-200"
+                  >
+                    <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp do cliente
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleFinanceResolved(c.id, c.winback_note)}
+                    className="border-amber-500/50 text-amber-200 hover:bg-amber-500/10"
+                  >
+                    <CheckCircle2 className="w-3 h-3 mr-1" /> Cliente atendido
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Busca de cancelados */}
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6 space-y-4">
         <div className="flex items-center gap-2">
