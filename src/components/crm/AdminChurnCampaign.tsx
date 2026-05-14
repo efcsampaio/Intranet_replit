@@ -1660,6 +1660,7 @@ export function AdminChurnCampaign() {
                 { key: "respondeu", label: "Respondeu", count: campaigns.filter(c => c.status_winback === "respondeu").length },
                 { key: "interesse", label: "Interesse", count: campaigns.filter(c => c.status_winback === "interesse").length },
                 { key: "em_negociacao", label: "Em negociação", count: campaigns.filter(c => c.status_winback === "em_negociacao").length },
+                { key: "agendado", label: "📅 Agendados", count: campaigns.filter(c => c.status_winback === "agendado" || !!c.scheduled_callback_at).length },
                 { key: "sem_interesse", label: "Sem interesse", count: campaigns.filter(c => c.status_winback === "sem_interesse").length },
                 { key: "sem_resposta", label: "Sem resposta", count: campaigns.filter(c => c.status_winback === "sem_resposta").length },
                 { key: "recuperado", label: "Recuperados", count: campaigns.filter(c => c.status_winback === "recuperado").length },
