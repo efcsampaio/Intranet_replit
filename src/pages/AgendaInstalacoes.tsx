@@ -705,10 +705,11 @@ export default function AgendaInstalacoes() {
                                 ? s.slice(0, 10).split("-").reverse().join("/")
                                 : "";
                               const periodo = (i as any).periodo as string | null;
+                              const periodoLabel = periodo === "Qualquer" ? "Livre" : (periodo || "A confirmar");
                               return (
                                 <div className="flex flex-col items-center">
                                   <span>{data}</span>
-                                  <span className="text-xs text-slate-400">{periodo || "A confirmar"}</span>
+                                  <span className="text-xs text-slate-400">{periodoLabel}</span>
                                 </div>
                               );
                             })()}
