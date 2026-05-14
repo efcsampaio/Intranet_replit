@@ -1481,6 +1481,13 @@ export function AdminChurnCampaign() {
           onSelectDay={setSelectedCampaignDay}
           onChanged={loadCampaigns}
           onOpenClients={(b) => { setModalSearch(""); setCampaignModal(b); }}
+          perfFilter={perfFilter}
+          onPerfFilterChange={(k) => {
+            setPerfFilter(k);
+            // Quando o usuário clica em "Agendados", também ativa a aba Agendados
+            if (k === "agendados") setStatusFilter("agendado");
+            else if (k !== "all") setStatusFilter("todos");
+          }}
         />
       )}
 
