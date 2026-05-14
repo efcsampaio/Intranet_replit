@@ -475,6 +475,11 @@ Deno.serve(async (req) => {
           return null;
         };
 
+        // DEBUG: dump raw IXC keys for first install to discover field name
+        if (installs[0]) {
+          console.log("[ixc-query] raw OS keys:", Object.keys(installs[0]).sort().join(","));
+          console.log("[ixc-query] raw OS sample:", JSON.stringify(installs[0]));
+        }
         const os = installs
           .map((t: any) => {
             const cli = clientMap[String(t.id_cliente)] ?? {};
