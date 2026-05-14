@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock, Check, CheckCheck, Send, RefreshCw } from "lucide-react";
+import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock, Check, CheckCheck, Send, RefreshCw, MessageCircle, UserCheck, Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +26,18 @@ interface CampaignLite {
   conversation_id?: string | null;
   total_tentativas?: number | null;
   responded_at?: string | null;
+  scheduled_callback_at?: string | null;
+  handoff_sent_at?: string | null;
 }
+
+export type WinbackPerfFilter =
+  | "all"
+  | "disparados"
+  | "responderam"
+  | "prontos"
+  | "agendados"
+  | "recuperados"
+  | "handoff";
 
 interface Props {
   campaigns: CampaignLite[];
@@ -34,6 +45,8 @@ interface Props {
   onSelectDay: (day: string | null) => void;
   onChanged?: () => void;
   onOpenClients?: (bucket: { label: string; ids: string[] }) => void;
+  perfFilter?: WinbackPerfFilter;
+  onPerfFilterChange?: (key: WinbackPerfFilter) => void;
 }
 
 interface Bucket {
@@ -64,6 +77,7 @@ const STATUS_COLORS: Record<StatusWinback, string> = {
   respondeu: "bg-k2-cyan/80",
   interesse: "bg-amber-400/80",
   em_negociacao: "bg-violet-400/80",
+  agendado: "bg-violet-400/80",
   sem_interesse: "bg-rose-400/80",
   sem_resposta: "bg-slate-400/60",
   recuperado: "bg-emerald-400/90",
@@ -75,13 +89,14 @@ const STATUS_LABELS: Record<StatusWinback, string> = {
   respondeu: "Respondeu",
   interesse: "Interesse",
   em_negociacao: "Em negociação",
+  agendado: "Agendado",
   sem_interesse: "Sem interesse",
   sem_resposta: "Sem resposta",
   recuperado: "Recuperado",
 };
 
 const ALL_STATUSES: StatusWinback[] = [
-  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "sem_interesse", "sem_resposta", "recuperado",
+  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "agendado", "sem_interesse", "sem_resposta", "recuperado",
 ];
 
 const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; dot: string }> = {
@@ -90,7 +105,7 @@ const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; do
   encerrada: { label: "Encerrada", cls: "border-slate-400/30 bg-slate-500/10 text-slate-300", dot: "bg-slate-400" },
 };
 
-export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, onChanged, onOpenClients }: Props) {
+export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, onChanged, onOpenClients, perfFilter = "all", onPerfFilterChange }: Props) {
   const [lifecycleFilter, setLifecycleFilter] = useState<"todas" | CampaignLifecycle>("ativa");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingBucket, setPendingBucket] = useState<Bucket | null>(null);
@@ -117,7 +132,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           lifecycle: (c.campaign_lifecycle as CampaignLifecycle) ?? "ativa",
           ids: [],
           total: 0,
-          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
+          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, agendado: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0 },
           pending: [],
           secondShot: { sent: 0, waiting: 0, responded: 0, noInterest: 0, eligible: 0 },
         };
@@ -321,6 +336,102 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           );
         })}
       </div>
+
+      {/* Cards de performance — clicáveis, filtram a lista de contatos abaixo */}
+      {(() => {
+        const cards: Array<{
+          key: WinbackPerfFilter;
+          label: string;
+          legend: string;
+          icon: any;
+          accent: string;
+          value: number;
+        }> = [
+          {
+            key: "disparados",
+            label: "Contatos disparados",
+            legend: "mensagens enviadas",
+            icon: Send,
+            accent: "text-k2-cyan border-k2-cyan/40 bg-k2-cyan/[0.06] hover:bg-k2-cyan/10",
+            value: campaigns.filter((c) => c.sent_at !== null).length,
+          },
+          {
+            key: "responderam",
+            label: "Responderam",
+            legend: "interagiram com o bot",
+            icon: MessageCircle,
+            accent: "text-k2-blue-accent border-k2-blue-accent/40 bg-k2-blue-accent/[0.06] hover:bg-k2-blue-accent/10",
+            value: campaigns.filter((c) =>
+              ["respondeu", "interesse", "em_negociacao", "sem_interesse", "recuperado"].includes(c.status_winback),
+            ).length,
+          },
+          {
+            key: "prontos",
+            label: "Prontos para comercial",
+            legend: "aguardando contato da equipe",
+            icon: UserCheck,
+            accent: "text-amber-300 border-amber-400/40 bg-amber-400/[0.06] hover:bg-amber-400/10",
+            value: campaigns.filter(
+              (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao",
+            ).length,
+          },
+          {
+            key: "agendados",
+            label: "Agendados (callback)",
+            legend: "retorno agendado pela IA",
+            icon: CalendarClock,
+            accent: "text-violet-300 border-violet-400/40 bg-violet-400/[0.06] hover:bg-violet-400/10",
+            value: campaigns.filter(
+              (c) => c.scheduled_callback_at != null && c.status_winback !== "recuperado",
+            ).length,
+          },
+          {
+            key: "recuperados",
+            label: "Recuperados",
+            legend: "voltaram para a base",
+            icon: TrendingUp,
+            accent: "text-emerald-300 border-emerald-400/40 bg-emerald-400/[0.06] hover:bg-emerald-400/10",
+            value: campaigns.filter((c) => c.status_winback === "recuperado").length,
+          },
+          {
+            key: "handoff",
+            label: "Handoff / Humano",
+            legend: "transferidos para equipe",
+            icon: Headphones,
+            accent: "text-orange-300 border-orange-400/40 bg-orange-400/[0.06] hover:bg-orange-400/10",
+            value: campaigns.filter((c) => c.handoff_sent_at != null).length,
+          },
+        ];
+        return (
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+            {cards.map((card) => {
+              const Icon = card.icon;
+              const active = perfFilter === card.key;
+              return (
+                <button
+                  key={card.key}
+                  type="button"
+                  onClick={() => onPerfFilterChange?.(active ? "all" : card.key)}
+                  className={cn(
+                    "group rounded-xl border p-3 text-left transition-all bg-slate-950/40",
+                    active
+                      ? "border-k2-cyan/60 ring-1 ring-k2-cyan/40 shadow-[0_0_18px_rgba(0,217,163,0.18)] bg-k2-cyan/[0.06]"
+                      : "border-white/10 hover:border-white/20",
+                  )}
+                  title={`Filtrar lista por: ${card.label}`}
+                >
+                  <div className={cn("inline-flex items-center justify-center w-8 h-8 rounded-lg border mb-2", card.accent)}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="text-2xl font-semibold text-slate-100 tabular-nums leading-none">{card.value}</div>
+                  <div className="text-[11px] font-medium text-slate-200 mt-1">{card.label}</div>
+                  <div className="text-[10px] text-slate-400">{card.legend}</div>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {filteredBuckets.map((b) => {

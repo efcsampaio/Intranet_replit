@@ -15,7 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X, Search } from "lucide-react";
+import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock } from "lucide-react";
 import { KpiCard } from "@/components/crm/KpiCard";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
 import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
@@ -51,6 +51,7 @@ export type StatusWinback =
   | "respondeu"
   | "interesse"
   | "em_negociacao"
+  | "agendado"
   | "sem_interesse"
   | "sem_resposta"
   | "recuperado";
@@ -85,6 +86,8 @@ interface CampaignRow {
   current_provider: string | null;
   winback_note: string | null;
   ixc_contract_id: string | null;
+  scheduled_callback_at: string | null;
+  scheduled_callback_note: string | null;
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
@@ -94,6 +97,7 @@ export const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: st
   respondeu:     { label: "Respondeu",      cls: "bg-k2-cyan/15 border-k2-cyan/40 text-k2-cyan" },
   interesse:     { label: "Interesse",      cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" },
   em_negociacao: { label: "Em negociação",  cls: "bg-violet-500/15 border-violet-500/40 text-violet-300" },
+  agendado:      { label: "Agendado",       cls: "bg-violet-500/15 border-violet-500/40 text-violet-300" },
   sem_interesse: { label: "Sem interesse",  cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
   sem_resposta:  { label: "Sem resposta",   cls: "bg-slate-600/30 border-slate-400/30 text-slate-300" },
   recuperado:    { label: "Recuperado",     cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
@@ -186,6 +190,13 @@ export function AdminChurnCampaign() {
   // Busca dentro do modal de campanha
   const [modalSearch, setModalSearch] = useState<string>("");
 
+  // Filtro de performance (vindo dos cards do WinbackCampaignSummary)
+  type PerfFilter = "all" | "disparados" | "responderam" | "prontos" | "agendados" | "recuperados" | "handoff";
+  const [perfFilter, setPerfFilter] = useState<PerfFilter>("all");
+
+  // Dialog "Como funciona"
+  const [howItWorksOpen, setHowItWorksOpen] = useState(false);
+
   // Dialog de configuração da campanha (nome + cadência)
   const [launchDialogOpen, setLaunchDialogOpen] = useState(false);
   const [launchName, setLaunchName] = useState("");
@@ -245,7 +256,7 @@ export function AdminChurnCampaign() {
   const loadCampaigns = async () => {
     const { data } = await supabase
       .from("churn_campaigns")
-      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note,ixc_contract_id")
+      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note,ixc_contract_id,scheduled_callback_at,scheduled_callback_note")
       .order("created_at", { ascending: false })
       .limit(200);
     if (data) {
@@ -659,8 +670,91 @@ export function AdminChurnCampaign() {
 
   return (
     <div className="space-y-6">
+      {/* Header com botão "Como funciona" */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-xl font-semibold text-slate-100">Winback</h2>
+          <p className="text-xs text-slate-400">Recuperação de ex-clientes via IA conversacional</p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setHowItWorksOpen(true)}
+          className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/40 hover:text-k2-cyan"
+        >
+          <HelpCircle className="w-4 h-4 mr-2" />
+          Como funciona
+        </Button>
+      </div>
+
+      {/* Dialog: Como funciona */}
+      <Dialog open={howItWorksOpen} onOpenChange={setHowItWorksOpen}>
+        <DialogContent className="sm:max-w-2xl bg-slate-900 border-white/10 text-slate-100 max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100 flex items-center gap-2">
+              <HelpCircle className="w-5 h-5 text-k2-cyan" />
+              Como funciona o Winback
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Entenda o ciclo da campanha, os status do funil e os indicadores de performance.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 text-sm text-slate-200">
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <Send className="w-4 h-4" /> Fluxo da campanha
+              </h4>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
+                <li>Clientes cancelados são importados para a campanha Winback.</li>
+                <li>A IA dispara mensagem via WhatsApp no horário agendado.</li>
+                <li>O bot identifica interesse, objeções e intenção de retorno.</li>
+                <li>Clientes interessados são marcados como <strong className="text-amber-300">"Pronto p/ comercial"</strong>.</li>
+                <li>Clientes que pedem retorno têm callback agendado (<code className="text-violet-300">scheduled_callback_at</code> preenchido automaticamente).</li>
+                <li>Casos fora do escopo acionam handoff para equipe humana.</li>
+                <li>2º disparo automático ocorre <strong>24h depois</strong> para quem não respondeu.</li>
+                <li>Cron verifica reativações no IXC e marca como <strong className="text-emerald-300">"Recuperado"</strong>.</li>
+              </ul>
+            </section>
+
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <MessageSquare className="w-4 h-4" /> Status do funil
+              </h4>
+              <div className="flex flex-wrap gap-1.5">
+                {(["nao_acionado","acionado","respondeu","interesse","em_negociacao","agendado","sem_interesse","sem_resposta","recuperado"] as StatusWinback[]).map((s) => (
+                  <Badge key={s} className={cn("font-medium border text-[10px]", WINBACK_STATUS_META[s].cls)}>
+                    {WINBACK_STATUS_META[s].label}
+                  </Badge>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
+                Sequência típica: <strong>Não acionado → Acionado → Respondeu → Interesse → Em negociação → Sem interesse / Sem resposta → Recuperado</strong>.
+                <br />
+                <strong className="text-violet-300">Agendado</strong>: cliente pediu retorno em data futura — o bot já gravou o horário do callback.
+              </p>
+            </section>
+
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <Trophy className="w-4 h-4" /> Performance da campanha
+              </h4>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
+                <li><strong className="text-slate-100">Contatos disparados:</strong> receberam ao menos 1 mensagem.</li>
+                <li><strong className="text-slate-100">Taxa de resposta:</strong> % que interagiu com o bot.</li>
+                <li><strong className="text-slate-100">Prontos para comercial:</strong> status "interesse" ou "em_negociacao".</li>
+                <li><strong className="text-slate-100">Agendados:</strong> <code className="text-violet-300">scheduled_callback_at</code> preenchido.</li>
+                <li><strong className="text-slate-100">Recuperados:</strong> voltaram para a base (status "recuperado").</li>
+                <li><strong className="text-slate-100">Handoff:</strong> transferidos para a equipe humana.</li>
+              </ul>
+            </section>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* KPIs do funil de winback */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+
         <KpiCard
           label="Cancelados analisados"
           value={stats.analisados}
@@ -1387,6 +1481,13 @@ export function AdminChurnCampaign() {
           onSelectDay={setSelectedCampaignDay}
           onChanged={loadCampaigns}
           onOpenClients={(b) => { setModalSearch(""); setCampaignModal(b); }}
+          perfFilter={perfFilter}
+          onPerfFilterChange={(k) => {
+            setPerfFilter(k);
+            // Quando o usuário clica em "Agendados", também ativa a aba Agendados
+            if (k === "agendados") setStatusFilter("agendado");
+            else if (k !== "all") setStatusFilter("todos");
+          }}
         />
       )}
 
@@ -1566,6 +1667,7 @@ export function AdminChurnCampaign() {
                 { key: "respondeu", label: "Respondeu", count: campaigns.filter(c => c.status_winback === "respondeu").length },
                 { key: "interesse", label: "Interesse", count: campaigns.filter(c => c.status_winback === "interesse").length },
                 { key: "em_negociacao", label: "Em negociação", count: campaigns.filter(c => c.status_winback === "em_negociacao").length },
+                { key: "agendado", label: "📅 Agendados", count: campaigns.filter(c => c.status_winback === "agendado" || !!c.scheduled_callback_at).length },
                 { key: "sem_interesse", label: "Sem interesse", count: campaigns.filter(c => c.status_winback === "sem_interesse").length },
                 { key: "sem_resposta", label: "Sem resposta", count: campaigns.filter(c => c.status_winback === "sem_resposta").length },
                 { key: "recuperado", label: "Recuperados", count: campaigns.filter(c => c.status_winback === "recuperado").length },
@@ -1722,7 +1824,23 @@ export function AdminChurnCampaign() {
         {(() => {
           let filtered = campaigns.filter((c) => {
             if (statusFilter === "reacionar" && !isPrecisaReacionar(c)) return false;
-            if (statusFilter !== "todos" && statusFilter !== "reacionar" && c.status_winback !== statusFilter) return false;
+            if (statusFilter === "agendado") {
+              if (c.status_winback !== "agendado" && !c.scheduled_callback_at) return false;
+            } else if (statusFilter !== "todos" && statusFilter !== "reacionar" && c.status_winback !== statusFilter) {
+              return false;
+            }
+            // Filtro de performance (cards do WinbackCampaignSummary)
+            if (perfFilter !== "all") {
+              const perfPred: Record<Exclude<PerfFilter, "all">, (x: CampaignRow) => boolean> = {
+                disparados: (x) => !!x.sent_at,
+                responderam: (x) => ["respondeu","interesse","em_negociacao","sem_interesse","recuperado"].includes(x.status_winback),
+                prontos: (x) => x.status_winback === "interesse" || x.status_winback === "em_negociacao",
+                agendados: (x) => !!x.scheduled_callback_at && x.status_winback !== "recuperado",
+                recuperados: (x) => x.status_winback === "recuperado",
+                handoff: (x) => !!x.handoff_sent_at,
+              };
+              if (!perfPred[perfFilter](c)) return false;
+            }
             if (searchQuery.trim()) {
               const q = searchQuery.toLowerCase();
               if (!c.client_name.toLowerCase().includes(q) && !c.phone.toLowerCase().includes(q)) return false;
@@ -1752,8 +1870,14 @@ export function AdminChurnCampaign() {
             return true;
           });
 
-          // Ordenação
+          // Ordenação — quando filtrando agendados, prioriza data do callback (mais próximo primeiro)
+          const isAgendadosView = statusFilter === "agendado" || perfFilter === "agendados";
           filtered = [...filtered].sort((a, b) => {
+            if (isAgendadosView) {
+              const ta = a.scheduled_callback_at ? new Date(a.scheduled_callback_at).getTime() : Infinity;
+              const tb = b.scheduled_callback_at ? new Date(b.scheduled_callback_at).getTime() : Infinity;
+              return ta - tb;
+            }
             if (campaignSort === "antigos") {
               return new Date(a.cancellation_date).getTime() - new Date(b.cancellation_date).getTime();
             }
@@ -1914,6 +2038,30 @@ export function AdminChurnCampaign() {
                         <p className="text-xs text-slate-400">
                           Plano antigo: {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
                         </p>
+                        {/* Info extra quando filtrando agendados */}
+                        {(statusFilter === "agendado" || perfFilter === "agendados") && c.scheduled_callback_at && (() => {
+                          const when = new Date(c.scheduled_callback_at);
+                          const diffMs = when.getTime() - Date.now();
+                          const isLate = diffMs < 0;
+                          const isSoon = !isLate && diffMs < 2 * 60 * 60 * 1000;
+                          const cls = isLate
+                            ? "bg-rose-500/15 border-rose-500/40 text-rose-300"
+                            : isSoon
+                              ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                              : "bg-slate-700/40 border-slate-500/30 text-slate-300";
+                          const tagLabel = isLate ? "Atrasado" : isSoon ? "Em breve" : "Agendado";
+                          return (
+                            <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px]">
+                              <Badge className={cn("border font-medium", cls)}>
+                                <CalendarClock className="w-3 h-3 mr-1 inline" />
+                                {tagLabel} · {format(when, "dd/MM HH:mm", { locale: ptBR })}
+                              </Badge>
+                              <span className="text-slate-400 italic truncate max-w-[28ch]" title={c.scheduled_callback_note ?? ""}>
+                                {c.scheduled_callback_note ?? "—"}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </button>
                       <div className="flex flex-col items-end gap-0.5 text-xs text-slate-400 whitespace-nowrap">
                         {c.total_tentativas > 0 && (
