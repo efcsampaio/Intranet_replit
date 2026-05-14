@@ -57,26 +57,20 @@ function hourFromValue(value: unknown): number | null {
   return null;
 }
 
-function normalizePeriodo(raw: string | null | undefined, scheduledAt?: string | null): keyof typeof PERIODO_META | null {
+function normalizePeriodo(raw: string | null | undefined): keyof typeof PERIODO_META | null {
   const s = (raw ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   if (s.startsWith("manh")) return "manha";
   if (s.startsWith("tard")) return "tarde";
   if (s.startsWith("noit")) return "noite";
-  // Fallback: deriva do horário agendado quando o período não foi informado
-  if (scheduledAt) {
-    const fromSched = periodoFromHour(new Date(scheduledAt).getHours());
-    if (fromSched) return fromSched;
-  }
+  // "Qualquer" (sem preferência no IXC) cai no bucket Manhã para efeito de carga.
+  if (s.startsWith("qualquer")) return "manha";
   return null;
 }
 
 function bucketKeyFor(i: InstallationContact): keyof typeof PERIODO_META | null {
-  // Para finalizadas: usa periodo se existir;
-  // se não, usa scheduled_at como fallback
-  // (melhor aproximação do período real do que descartar).
-  // Isso resolve o caso em que o IXC retorna apenas
-  // YYYY-MM-DD sem horário e periodo fica null.
-  return normalizePeriodo(i.periodo, i.scheduled_at);
+  // Período sempre vem do banco (fonte: "Melhor horário agendamento" do IXC).
+  // Não tentar derivar de scheduled_at.
+  return normalizePeriodo(i.periodo);
 }
 
 function isFinished(i: InstallationContact) {
