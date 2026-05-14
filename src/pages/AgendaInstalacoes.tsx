@@ -843,7 +843,7 @@ export default function AgendaInstalacoes() {
                         <CalendarIcon className="h-3 w-3 text-slate-500 shrink-0" />
                         <span>{data}</span>
                         <span className="text-slate-500">·</span>
-                        <span className="text-slate-400 truncate">{periodo || "A confirmar"}</span>
+                        <span className="text-slate-400 truncate">{periodo === "Qualquer" ? "Livre" : (periodo || "A confirmar")}</span>
                       </div>
                       {i.tecnico_name && (
                         <div className="flex items-center gap-1 text-slate-400 truncate max-w-[45%]">
