@@ -360,15 +360,20 @@ Deno.serve(async (req) => {
     // que o cliente está interagindo — sem esperar handoff/sweep da IA.
     try {
       const nowIso = new Date().toISOString();
-      const { data: activeCamp } = await admin
+      const { data: activeCamp, error: lookupErr } = await admin
         .from("churn_campaigns")
-        .select("id, status_winback, responded_at")
+        .select("id, status_winback, responded_at, campaign_lifecycle")
         .eq("phone", phone)
         .eq("campaign_lifecycle", "ativa")
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (activeCamp?.id) {
+      if (lookupErr) {
+        console.error("[webhook] lookup churn_campaigns failed", { error: lookupErr.message, phone });
+      }
+      if (!activeCamp?.id) {
+        console.log("[webhook] no active churn campaign for inbound", { phone });
+      } else {
         const advance = new Set(["nao_acionado", "acionado", "sem_resposta"]);
         const patch: Record<string, any> = {
           ultimo_contato_em: nowIso,
@@ -377,10 +382,27 @@ Deno.serve(async (req) => {
         if (advance.has((activeCamp as any).status_winback)) {
           patch.status_winback = "respondeu";
         }
-        await admin.from("churn_campaigns").update(patch).eq("id", activeCamp.id);
+        const { error: updErr } = await admin
+          .from("churn_campaigns")
+          .update(patch)
+          .eq("id", activeCamp.id);
+        if (updErr) {
+          console.error("[webhook] failed to update status_winback", {
+            error: updErr.message,
+            campaignId: activeCamp.id,
+            phone,
+            patch,
+          });
+        } else {
+          console.log("[webhook] churn_campaigns bumped", { campaignId: activeCamp.id, patch });
+        }
       }
     } catch (e) {
-      console.warn("[webhook] failed to bump churn_campaigns on inbound:", e);
+      console.error("[webhook] failed to bump churn_campaigns on inbound:", {
+        error: e instanceof Error ? e.message : String(e),
+        stack: e instanceof Error ? e.stack : undefined,
+        phone,
+      });
     }
 
     // === Botões de confirmação de instalação ===
