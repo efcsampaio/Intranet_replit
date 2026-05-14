@@ -1377,6 +1377,36 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
             });
             console.log(`[callback] agendado para ${promise.scheduled_for} — ${promise.reason}`);
           }
+
+          // Marca o card da campanha de winback como "agendado", para a aba Winback
+          // exibir esse cliente em "Agendados". Não sobrescreve estados mais avançados
+          // (interesse / recuperado / reativado).
+          if (churn?.id) {
+            const noOverwrite = new Set(["interesse", "recuperado", "reativado", "ready_for_sales"]);
+            const patch: Record<string, any> = {
+              scheduled_callback_at: promise.scheduled_for,
+              scheduled_callback_note: promise.reason,
+              ultimo_contato_em: new Date().toISOString(),
+            };
+            if (!noOverwrite.has((churn as any).status_winback)) {
+              patch.status_winback = "agendado";
+            }
+            const { error: cbUpdErr } = await admin
+              .from("churn_campaigns")
+              .update(patch)
+              .eq("id", (churn as any).id);
+            if (cbUpdErr) {
+              console.error("[callback] failed to update churn_campaigns → agendado", {
+                error: cbUpdErr.message,
+                campaignId: (churn as any).id,
+              });
+            } else {
+              console.log("[callback] churn_campaigns marcado como agendado", {
+                campaignId: (churn as any).id,
+                scheduled_for: promise.scheduled_for,
+              });
+            }
+          }
         }
       }
     } catch (e) {
