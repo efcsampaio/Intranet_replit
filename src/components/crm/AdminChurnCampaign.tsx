@@ -86,6 +86,8 @@ interface CampaignRow {
   current_provider: string | null;
   winback_note: string | null;
   ixc_contract_id: string | null;
+  scheduled_callback_at: string | null;
+  scheduled_callback_note: string | null;
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
