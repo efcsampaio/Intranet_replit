@@ -303,25 +303,60 @@ export function AdminChurnCampaign() {
     };
   }, []);
 
-  // Carrega opções salvas de perfil/motivo do banco (para preencher os filtros antes da busca)
+  // Lista FIXA e oficial dos 25 motivos reais do IXC.
+  // O filtro de "motivo" deve exibir SOMENTE estes itens, independentemente
+  // do que vier do banco/IXC.
+  const OFFICIAL_IXC_REASONS = useMemo(
+    () => [
+      "Alteração de contrato - Financeiro",
+      "Cancelamento prazo de sete dias",
+      "Contratou outro Provedor com combo",
+      "Contratou outro Provedor com melhor custo",
+      "Desligamento (25)",
+      "Desligamento (26)",
+      "Desligamento (27)",
+      "Inadimplência - Pré-Pago",
+      "Inadimplência - Problemas Financeiros",
+      "Inadimplência - Sumiu",
+      "Insatisfação - Custos Atuais",
+      "Insatisfação - Processos ADM's ou Atendimento",
+      "Insatisfação - Qualidade do serviço",
+      "Insatisfação - Reajuste",
+      "Insatisfação com falta de acesso",
+      "Insatisfação com IPTV ou Streaming",
+      "Insatisfação com jogos online",
+      "Insatisfação com velocidade",
+      "Limpeza da base",
+      "Mudança de endereço - Não atendemos",
+      "Mudança de endereço - Não temos cobertura",
+      "Problemas Financeiros",
+      "Problemas Pessoais",
+      "Titular faleceu",
+      "Troca de Titularidade",
+    ],
+    [],
+  );
+
+  // Carrega opções salvas de perfil do banco (motivos são FIXOS, vide acima).
   useEffect(() => {
+    setSavedReasonOptions(
+      OFFICIAL_IXC_REASONS.map((label) => ({ key: label, label })),
+    );
     (async () => {
       const { data } = await supabase
         .from("ixc_churn_filter_options" as any)
         .select("kind,key,label,color,sort_order")
+        .eq("kind", "profile")
         .order("sort_order", { ascending: true })
         .order("label", { ascending: true });
       if (!data) return;
       const profs: { key: string; name: string; color: string | null }[] = [];
-      const reasons: { key: string; label: string }[] = [];
       (data as any[]).forEach((r) => {
-        if (r.kind === "profile") profs.push({ key: r.key, name: r.label, color: r.color ?? null });
-        else if (r.kind === "reason") reasons.push({ key: r.key, label: r.label });
+        profs.push({ key: r.key, name: r.label, color: r.color ?? null });
       });
       setSavedProfileOptions(profs);
-      setSavedReasonOptions(reasons);
     })();
-  }, []);
+  }, [OFFICIAL_IXC_REASONS]);
 
   // Persiste no banco apenas as opções de PERFIL descobertas em uma busca.
   // Motivos são fixos (lista oficial do IXC) e não são auto-adicionados aqui.
