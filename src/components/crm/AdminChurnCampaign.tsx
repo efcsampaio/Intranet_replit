@@ -563,28 +563,59 @@ export function AdminChurnCampaign() {
   }, [OFFICIAL_IXC_REASONS]);
 
   // Encontra a label oficial que case com o motivo bruto do item (ou null).
+  // Estratégia (bidirecional, pega o casamento mais longo):
+  //   1) chave canônica idêntica
+  //   2) raw começa com a oficial (ex.: "Insatisfação - Qualidade do serviço - Contrato Vigente")
+  //   3) oficial começa com a raw (ex.: raw curto "Mudança de endereço")
+  //   4) raw contém a oficial em qualquer posição
+  // Isso reduz drasticamente os "não casados" que faziam a soma do dropdown
+  // ficar muito abaixo do total (ex.: 64/193) por causa de variações de texto.
   const matchOfficialLabel = (raw: string | null | undefined): string | null => {
     const k = canonicalKey(raw);
     if (!k) return null;
-    let best: { label: string; len: number } | null = null;
+    let best: { label: string; score: number } | null = null;
     for (const [label, oKey] of officialKeyFor) {
-      if (k === oKey || k.startsWith(oKey)) {
-        if (!best || oKey.length > best.len) best = { label, len: oKey.length };
-      }
+      if (!oKey) continue;
+      let score = 0;
+      if (k === oKey) score = oKey.length + 1000;
+      else if (k.startsWith(oKey)) score = oKey.length + 500;
+      else if (oKey.startsWith(k)) score = k.length + 250;
+      else if (k.includes(oKey)) score = oKey.length + 100;
+      if (score > 0 && (!best || score > best.score)) best = { label, score };
     }
     return best?.label ?? null;
   };
 
   const reasonOptions = useMemo(() => {
     const counts = new Map<string, number>();
+    let unmatched = 0;
     baseItems.forEach((i) => {
       const matched = matchOfficialLabel(i.cancellation_reason);
       if (matched) counts.set(matched, (counts.get(matched) ?? 0) + 1);
+      else if (i.cancellation_reason) unmatched++;
     });
+    if (typeof window !== "undefined" && baseItems.length > 0) {
+      // Debug temporário — comparar com `motivo_summary` retornado pela edge function.
+      // eslint-disable-next-line no-console
+      console.log(
+        "[reasonOptions] base=", baseItems.length,
+        "casados=", baseItems.length - unmatched,
+        "sem_match_oficial=", unmatched,
+      );
+    }
     return savedReasonOptions
       .map((r) => ({ key: r.key, label: r.label, count: counts.get(r.label) ?? 0 }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"));
   }, [baseItems, savedReasonOptions, officialKeyFor]);
+
+  // Quantos cancelados não bateram com nenhum motivo oficial — exibido na UI.
+  const unmatchedReasonCount = useMemo(() => {
+    let n = 0;
+    baseItems.forEach((i) => {
+      if (i.cancellation_reason && !matchOfficialLabel(i.cancellation_reason)) n++;
+    });
+    return n;
+  }, [baseItems, officialKeyFor]);
 
   const filteredItems = useMemo(() => {
     const selectedLabels = new Set(
