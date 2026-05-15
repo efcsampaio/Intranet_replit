@@ -627,10 +627,6 @@ export function AdminChurnCampaign() {
     const counts = new Map<string, number>();
     let matchedCount = 0;
     let noMatchCount = 0;
-  const reasonOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    let matchedCount = 0;
-    let noMatchCount = 0;
     baseItems.forEach((i) => {
       const matchedLabel = matchOfficialLabel(i.cancellation_reason);
       const labelToUse = matchedLabel !== null ? matchedLabel : OTHER_REASON_LABEL;
