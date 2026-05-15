@@ -3,6 +3,7 @@
 // Eventos: MESSAGES_UPSERT
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance } from "../_shared/evolution.ts";
+import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
