@@ -110,7 +110,6 @@ async function agregarGastosContasPagar(apiToken: string, startDate: string, end
     if (pagina === 1) {
       const t = parseInt(String(data?.total ?? registros.length), 10);
       total = Number.isFinite(t) && t > 0 ? t : registros.length;
-      console.log(`[financeiro-gastos] pg1 total=${total} regs=${registros.length} sample=${JSON.stringify(registros[0] ?? {}).substring(0, 300)}`);
     }
     if (registros.length === 0) break;
 
