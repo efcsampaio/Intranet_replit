@@ -24,6 +24,7 @@ export interface PresenceState {
 
 // ---------- Singleton de canal de presença ----------
 let presenceChannel: RealtimeChannel | null = null;
+let presenceSubscribed = false;
 let presenceState = new Map<string, PresenceState>();
 const presenceListeners = new Set<(m: Map<string, PresenceState>) => void>();
 let refCount = 0;
