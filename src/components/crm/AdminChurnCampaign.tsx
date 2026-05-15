@@ -935,10 +935,10 @@ export function AdminChurnCampaign() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g, "")}`, "_blank")}
+                    onClick={() => setInteractionClient({ phone: c.phone, client_name: c.client_name })}
                     className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-amber-400/40 hover:text-amber-200"
                   >
-                    <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp do cliente
+                    <MessageCircle className="w-3 h-3 mr-1" /> Interagir
                   </Button>
                   <Button
                     size="sm"
