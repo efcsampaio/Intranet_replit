@@ -211,7 +211,7 @@ const GerenciamentoUsuarios = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((profile) => {
+                  {paginated.map((profile) => {
                     const edit = getEdit(profile);
                     const dirty = isDirty(profile);
                     const saving = savingId === profile.user_id;
