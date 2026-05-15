@@ -2172,4 +2172,7 @@ export function AdminChurnCampaign() {
         onClose={() => setInteractionClient(null)}
         client={interactionClient}
       />
+    </div>
+  );
+}
 
