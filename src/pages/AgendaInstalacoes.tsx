@@ -405,6 +405,37 @@ export default function AgendaInstalacoes() {
                       </section>
 
                       <section>
+                        <h3 className="font-semibold text-white mb-2">⚡ Antecipação de instalações</h3>
+                        <p className="mb-2">
+                          Todos os dias, de <b>segunda a sábado</b>, às <b>19h</b>, o sistema verifica se ainda existem horários disponíveis na agenda de instalações do <b>dia seguinte</b>.
+                        </p>
+                        <p className="mb-1"><b>Limites de agenda:</b></p>
+                        <ul className="list-disc pl-5 space-y-1 mb-2">
+                          <li><b>Segunda a sexta:</b> até <b>31 instalações</b> agendadas.</li>
+                          <li><b>Sábado:</b> até <b>25 instalações</b> agendadas.</li>
+                          <li><b>Domingo:</b> não realizamos instalações, portanto não há antecipação para domingo.</li>
+                        </ul>
+                        <p className="mb-2">
+                          Se o limite do dia seguinte já estiver completo, nenhuma ação é tomada. Se ainda houver vagas, o sistema procura clientes com instalação marcada para datas <b>depois do dia seguinte</b> (D+2, D+3, etc.) e envia uma mensagem no WhatsApp oferecendo a possibilidade de antecipar para o dia seguinte, usando o template <code className="text-k2-cyan">agenda_antecipacao</code>:
+                        </p>
+                        <blockquote className="border-l-2 border-k2-cyan/40 pl-3 italic text-white/70 mb-3">
+                          "Olá {`{{nome}}`}, vimos que sua instalação na K2 Network está agendada para {`{{data_atual}}`}, mas surgiu uma oportunidade de anteciparmos para {`{{data_nova}}`}. Você gostaria de antecipar sua instalação?"
+                        </blockquote>
+                        <p className="mb-1"><b>Respostas do cliente:</b></p>
+                        <ul className="list-disc pl-5 space-y-2">
+                          <li>
+                            <b>"Quero antecipar"</b> — um atendimento humano do <b>Comercial</b> é acionado para falar com o cliente; o Comercial ajusta a <b>data e o período da instalação no IXC</b>; após a sincronização com o IXC, o agendamento passa a constar no dia antecipado.
+                          </li>
+                          <li>
+                            <b>"Não, manter agendamento"</b> — o bot agradece a interação, confirma com o cliente a <b>data e o período atuais</b>, e esse cliente deixa de ser convidado novamente para antecipar (também pode ser removido da rotina de lembretes de véspera).
+                          </li>
+                        </ul>
+                        <p className="mt-2 text-xs text-white/60">
+                          Objetivo: aproveitar ao máximo os horários livres do dia seguinte e melhorar a experiência do cliente, oferecendo instalações mais rápidas sempre que possível.
+                        </p>
+                      </section>
+
+                      <section>
                         <h3 className="font-semibold text-white mb-2">📱 Responsividade (PWA)</h3>
                         <ul className="list-disc pl-5 space-y-1">
                           <li>Desktop/tablet: tabela completa.</li>
