@@ -539,38 +539,63 @@ export function AdminChurnCampaign() {
   }, [baseItems, savedProfileOptions]);
 
   // Lista FIXA de motivos oficiais do IXC (não auto-adiciona motivos vindos da busca).
-  // Match item↔motivo é feito por label normalizado (case/acento-insensitive).
-  const normalizeReason = (s: string | null | undefined) =>
+  // O motivo real vindo do IXC pode chegar em variações de caixa, acento, pontuação
+  // e até com sufixos (ex.: "Insatisfação - Qualidade Do Serviço - Contrato Vigente").
+  // Por isso o match é feito por chave canônica (só alfanumérico, sem acento, lower)
+  // usando `startsWith` em relação à label oficial — assim qualquer variação que
+  // comece com a label canônica é considerada o mesmo motivo.
+  const canonicalKey = (s: string | null | undefined) =>
     (s ?? "")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .trim();
+      .replace(/[^a-z0-9]+/g, "");
+
+  const officialKeyFor = useMemo(() => {
+    const m = new Map<string, string>(); // filter key (label) → canonical
+    OFFICIAL_IXC_REASONS.forEach((label) => m.set(label, canonicalKey(label)));
+    return m;
+  }, [OFFICIAL_IXC_REASONS]);
+
+  // Encontra a label oficial que case com o motivo bruto do item (ou null).
+  const matchOfficialLabel = (raw: string | null | undefined): string | null => {
+    const k = canonicalKey(raw);
+    if (!k) return null;
+    let best: { label: string; len: number } | null = null;
+    for (const [label, oKey] of officialKeyFor) {
+      if (k === oKey || k.startsWith(oKey)) {
+        if (!best || oKey.length > best.len) best = { label, len: oKey.length };
+      }
+    }
+    return best?.label ?? null;
+  };
 
   const reasonOptions = useMemo(() => {
     const counts = new Map<string, number>();
     baseItems.forEach((i) => {
-      const norm = normalizeReason(i.cancellation_reason);
-      counts.set(norm, (counts.get(norm) ?? 0) + 1);
+      const matched = matchOfficialLabel(i.cancellation_reason);
+      if (matched) counts.set(matched, (counts.get(matched) ?? 0) + 1);
     });
     return savedReasonOptions
-      .map((r) => ({ key: r.key, label: r.label, count: counts.get(normalizeReason(r.label)) ?? 0 }))
+      .map((r) => ({ key: r.key, label: r.label, count: counts.get(r.label) ?? 0 }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"));
-  }, [baseItems, savedReasonOptions]);
+  }, [baseItems, savedReasonOptions, officialKeyFor]);
 
   const filteredItems = useMemo(() => {
-    const selectedReasonLabels = new Set(
+    const selectedLabels = new Set(
       Array.from(reasonFilter)
         .map((k) => savedReasonOptions.find((r) => r.key === k)?.label)
-        .filter(Boolean)
-        .map((l) => normalizeReason(l as string))
+        .filter(Boolean) as string[]
     );
     return baseItems.filter((i) => {
       if (profileFilter.size > 0 && !profileFilter.has(i.profile_name ?? "__none__")) return false;
-      if (selectedReasonLabels.size > 0 && !selectedReasonLabels.has(normalizeReason(i.cancellation_reason))) return false;
+      if (selectedLabels.size > 0) {
+        const matched = matchOfficialLabel(i.cancellation_reason);
+        if (!matched || !selectedLabels.has(matched)) return false;
+      }
       return true;
     });
-  }, [baseItems, profileFilter, reasonFilter, savedReasonOptions]);
+  }, [baseItems, profileFilter, reasonFilter, savedReasonOptions, officialKeyFor]);
 
   const eligible = useMemo(
     () => filteredItems.filter((i) => i.phone && i.phone.replace(/\D/g, "").length >= 8),
