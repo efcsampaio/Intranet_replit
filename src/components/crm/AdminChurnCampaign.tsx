@@ -2166,7 +2166,10 @@ export function AdminChurnCampaign() {
           setCampaignModal(back);
         } : undefined}
       />
-    </div>
-  );
-}
+
+      <WinbackClientInteractionModal
+        open={!!interactionClient}
+        onClose={() => setInteractionClient(null)}
+        client={interactionClient}
+      />
 
