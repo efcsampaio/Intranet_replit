@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Users, Save, Search, Link as LinkIcon, UserPlus, KeyRound, Shield } from "lucide-react";
+import { Users, Save, Search, Link as LinkIcon, UserPlus, KeyRound, Shield, ShieldAlert, Smartphone, Monitor, Tablet } from "lucide-react";
 import AddUserModal from "@/components/Usuarios/AddUserModal";
 import ResetPasswordModal from "@/components/Usuarios/ResetPasswordModal";
 import RolePermissionsModal from "@/components/Usuarios/RolePermissionsModal";
+import SecurityEventsModal from "@/components/Usuarios/SecurityEventsModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfiles, useUpdateProfile } from "@/hooks/useProfiles";
+import { useOnlineUsers } from "@/hooks/useSessionMonitor";
 import type { UserRole } from "@/contexts/AuthContext";
 import type { ProfileRecord } from "@/services/profiles";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -19,6 +21,7 @@ const ROLES: { value: UserRole; label: string }[] = [
   { value: "financeiro", label: "Financeiro" },
   { value: "rh", label: "RH" },
   { value: "noc", label: "NOC" },
+  { value: "supervisor", label: "Supervisor" },
 ];
 
 interface EditState {
