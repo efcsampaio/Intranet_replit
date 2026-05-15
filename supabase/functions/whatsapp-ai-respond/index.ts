@@ -307,8 +307,10 @@ async function executeHandoffFinanceiro(opts: {
   campaign: any;
   phone: string;
   args: { summary?: string; subject?: string };
+  cloudCreds: CloudCredentials | null;
+  handoffNumber: string | null;
 }): Promise<{ ok: boolean; reason?: string }> {
-  const { admin, campaign, phone, args } = opts;
+  const { admin, campaign, phone, args, cloudCreds, handoffNumber } = opts;
   if (!campaign) return { ok: false, reason: "no_campaign" };
 
   const briefing =
@@ -334,6 +336,21 @@ async function executeHandoffFinanceiro(opts: {
     return { ok: false, reason: updErr.message };
   }
   console.log("[handoff-financeiro] campaign marked as pendencia_financeira", campaign.id);
+
+  // Notifica equipe via WhatsApp respeitando janela de 24h (free vs template)
+  if (cloudCreds && handoffNumber) {
+    const r = await sendHandoffMessage({
+      admin,
+      creds: cloudCreds,
+      phone: handoffNumber,
+      channel: "financeiro",
+      customerName: campaign.client_name,
+      briefing,
+    });
+    console.log("[handoff-financeiro] notify", { mode: r.mode, ok: r.ok, status: r.status });
+  } else {
+    console.warn("[handoff-financeiro] cloud creds ou número de handoff ausente — apenas registrado no DB");
+  }
   return { ok: true, reason: "saved" };
 }
 
