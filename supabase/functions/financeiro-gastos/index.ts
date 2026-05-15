@@ -87,7 +87,7 @@ async function agregarGastosContasPagar(apiToken: string, startDate: string, end
     { TB: "fn_apagar.data_pagamento", OP: "<=", P: `${endDate} 23:59:59` },
   ]);
 
-  const rp = 5000;
+  const rp = 500;
   let pagina = 1;
   let total = Number.POSITIVE_INFINITY;
   let acumulados = 0;
