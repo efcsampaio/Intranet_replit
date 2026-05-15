@@ -189,6 +189,7 @@ const GerenciamentoUsuarios = () => {
               <table className="min-w-full text-left text-xs text-slate-200">
                 <thead className="bg-white/5">
                   <tr>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Status</th>
                     <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Nome</th>
                     <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">E-mail</th>
                     <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Perfil</th>
@@ -207,9 +208,28 @@ const GerenciamentoUsuarios = () => {
                     const edit = getEdit(profile);
                     const dirty = isDirty(profile);
                     const saving = savingId === profile.user_id;
+                    const presence = onlineUsers.get(profile.user_id);
+                    const isOnline = !!presence;
+                    const DeviceIcon =
+                      presence?.device_type === "mobile" ? Smartphone :
+                      presence?.device_type === "tablet" ? Tablet : Monitor;
 
                     return (
                       <tr key={profile.user_id} className="border-t border-white/5 hover:bg-white/5 transition-colors">
+                        <td className="px-4 py-3">
+                          {isOnline ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                              <DeviceIcon className="h-3 w-3" />
+                              Online
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-slate-500">
+                              <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
+                              Offline
+                            </span>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-sm font-medium text-slate-100">{profile.name}</td>
                         <td className="px-4 py-3 text-xs text-slate-400">{profile.email}</td>
                         <td className="px-4 py-3">
