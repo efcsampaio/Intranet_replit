@@ -1248,7 +1248,14 @@ export function AdminChurnCampaign() {
               </PopoverTrigger>
               <PopoverContent className="w-96 p-2 bg-slate-900 border-white/10 text-slate-100 max-h-96 overflow-y-auto z-50" align="start">
                 <div className="flex items-center justify-between mb-2 px-1">
-                  <span className="text-xs text-slate-400">Filtrar por motivo ({reasonOptions.length})</span>
+                  <span className="text-xs text-slate-400">
+                    Filtrar por motivo ({reasonOptions.length})
+                    {unmatchedReasonCount > 0 && (
+                      <span className="ml-2 text-[10px] text-amber-400" title="Motivos do IXC que não bateram com nenhum dos 25 oficiais">
+                        · {unmatchedReasonCount} sem match
+                      </span>
+                    )}
+                  </span>
                   {reasonFilter.size > 0 && (
                     <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs text-slate-400 hover:text-k2-cyan" onClick={() => setReasonFilter(new Set())}>
                       <X className="w-3 h-3 mr-1" /> Limpar
