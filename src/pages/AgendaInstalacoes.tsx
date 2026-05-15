@@ -824,7 +824,7 @@ export default function AgendaInstalacoes() {
                             )}
                           </td>
                           <td className="px-4 py-3 min-w-[280px]">
-                            <ProgressCircleBar currentStage={mapStatusToStage(i)} />
+                            <ProgressCircleBar currentStage={mapStatusToStage(i)} anticipationStatus={(i as any).anticipation_status} />
                           </td>
                         </tr>
                       );
@@ -902,7 +902,7 @@ export default function AgendaInstalacoes() {
                       )}
                     </div>
                     <div className="mt-3 pt-3 border-t border-white/5 overflow-x-auto">
-                      <ProgressCircleBar currentStage={mapStatusToStage(i)} />
+                      <ProgressCircleBar currentStage={mapStatusToStage(i)} anticipationStatus={(i as any).anticipation_status} />
                     </div>
                   </button>
                 );
