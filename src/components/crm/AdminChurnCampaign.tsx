@@ -1563,7 +1563,7 @@ export function AdminChurnCampaign() {
               { key: "all", label: "Total", value: list.length, cls: "text-slate-200", pred: null },
               { key: "acionados", label: "Acionados", value: count(c => c.status_winback !== "nao_acionado"), cls: "text-k2-blue-accent", pred: (c) => c.status_winback !== "nao_acionado" },
               { key: "responderam", label: "Responderam", value: count(respondeuPred), cls: "text-k2-cyan", pred: respondeuPred },
-              { key: "nao_interagiu", label: "Não interagiu", value: count(c => c.status_winback === "acionado"), cls: "text-slate-400", pred: (c) => c.status_winback === "acionado" },
+              { key: "provedor_atual", label: "Provedor atual", value: count(c => !!c.current_provider), cls: "text-sky-300", pred: (c) => !!c.current_provider },
               { key: "interesse", label: "Interesse", value: count(c => c.status_winback === "interesse" || c.status_winback === "em_negociacao"), cls: "text-amber-300", pred: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao" },
               { key: "sem_interesse", label: "Sem interesse", value: count(c => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta"), cls: "text-rose-300", pred: (c) => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta" },
               { key: "recuperados", label: "Recuperados", value: count(c => c.status_winback === "recuperado"), cls: "text-emerald-300", pred: (c) => c.status_winback === "recuperado" },
