@@ -6,6 +6,7 @@ import {
   getCloudCredentials,
   sendTemplate,
   firstName,
+  sanitizePhone,
 } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
