@@ -1306,6 +1306,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               phone,
               args: fargs,
               commercialNumber: COMMERCIAL_NUMBER,
+              cloudCreds,
             });
             result = { ok: handoffRes.ok, reason: handoffRes.reason };
           } else if (fname === "handoff_financeiro") {
