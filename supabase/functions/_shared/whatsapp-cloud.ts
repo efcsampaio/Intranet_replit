@@ -47,6 +47,19 @@ async function postGraph(
     });
     const json = await res.json().catch(() => ({}));
     const messageId = json?.messages?.[0]?.id;
+    if (!res.ok) {
+      const err = json?.error ?? {};
+      console.error("[whatsapp-cloud] send failed", {
+        http_status: res.status,
+        type: body?.type,
+        template: (body as any)?.template?.name,
+        meta_code: err?.code,
+        meta_subcode: err?.error_subcode,
+        meta_message: err?.message,
+        meta_details: err?.error_data?.details,
+        meta_type: err?.type,
+      });
+    }
     return {
       ok: res.ok,
       status: res.status,
@@ -54,7 +67,7 @@ async function postGraph(
       messageId,
       error: res.ok
         ? undefined
-        : `HTTP ${res.status}: ${JSON.stringify(json).slice(0, 300)}`,
+        : `HTTP ${res.status}: ${JSON.stringify(json).slice(0, 400)}`,
     };
   } catch (e) {
     return {
