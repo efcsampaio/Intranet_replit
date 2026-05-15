@@ -495,7 +495,7 @@ async function executeHandoffCommercial(opts: {
     console.warn("post-handoff notify error:", e);
   }
 
-  return { ok: true, reason: evoOk ? "sent" : "saved_only" };
+  return { ok: true, reason: sendOk ? `sent_${sendMode}` : "saved_only" };
 }
 
 // Busca KB por keyword
