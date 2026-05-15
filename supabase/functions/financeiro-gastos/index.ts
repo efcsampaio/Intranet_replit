@@ -94,7 +94,7 @@ async function agregarGastosContasPagar(apiToken: string, startDate: string, end
   let titulosPagos = 0;
   let totalPago = 0;
 
-  while (acumulados < total && pagina <= 30) {
+  while (acumulados < total && pagina <= 200) {
     const data = await ixcListar(apiToken, "/fn_apagar", {
       qtype: "fn_apagar.id",
       query: "",
