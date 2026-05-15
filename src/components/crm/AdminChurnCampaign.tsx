@@ -1676,6 +1676,21 @@ export function AdminChurnCampaign() {
         </DialogContent>
       </Dialog>
 
+      <WinbackProviderBreakdownModal
+        open={showProviderModal}
+        onClose={() => setShowProviderModal(false)}
+        contacts={(campaignModal
+          ? campaigns.filter((c) => campaignModal.ids.includes(c.id) && !!c.current_provider)
+          : []
+        ).map((c) => ({
+          id: c.id,
+          client_name: c.client_name,
+          phone: c.phone,
+          ixc_contract_id: c.ixc_contract_id,
+          current_provider: c.current_provider,
+        }))}
+      />
+
       {/* Lista de clientes em funil de winback */}
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
