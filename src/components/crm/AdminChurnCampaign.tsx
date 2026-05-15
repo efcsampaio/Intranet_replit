@@ -622,12 +622,12 @@ export function AdminChurnCampaign() {
     return best?.label ?? null;
   };
 
-  const matchOfficialLabelLogged = (raw: string | null | undefined): string | null => {
-    const matchedLabel = matchOfficialLabel(raw);
-    console.log('### DEBUG_MATCH_LABEL_OUTPUT ###', { rawReason: raw, matchedLabel });
-    return matchedLabel;
-  };
+  const reasonOptions = useMemo(() => {
     const counts = new Map<string, number>();
+    let unmatched = 0;
+    baseItems.forEach((i) => {
+      const matched = matchOfficialLabel(i.cancellation_reason);
+      console.log('### DEBUG_MATCH_LABEL_OUTPUT ###', { rawReason: i.cancellation_reason, matchedLabel: matched });
     let unmatched = 0;
     baseItems.forEach((i) => {
       const matched = matchOfficialLabel(i.cancellation_reason);
