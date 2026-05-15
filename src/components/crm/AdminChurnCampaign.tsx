@@ -1835,6 +1835,49 @@ export function AdminChurnCampaign() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-slate-950/60 border-white/10 text-slate-100 placeholder:text-slate-500 text-sm"
             />
+
+            {/* Visões rápidas — combinações pré-definidas usadas pelo time */}
+            {(() => {
+              const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+              const todayMs = todayStart.getTime();
+              const isToday = (iso: string | null) => !!iso && new Date(iso).getTime() >= todayMs;
+              const hasProvider = (c: CampaignRow) => !!(c.current_provider && c.current_provider.trim());
+              const isOportHoje = (c: CampaignRow) =>
+                (c.status_winback === "interesse" || c.status_winback === "em_negociacao")
+                && isToday(c.created_at);
+              const isFinProvedor = (c: CampaignRow) =>
+                c.status_winback === "pendencia_financeira" && hasProvider(c);
+              const quickOpts = [
+                { key: "todas" as const, label: "Todas as oportunidades", count: campaigns.length },
+                { key: "oport_hoje" as const, label: "Oportunidades comerciais (hoje)", count: campaigns.filter(isOportHoje).length },
+                { key: "fin_provedor" as const, label: "Pendências financeiras (com provedor)", count: campaigns.filter(isFinProvedor).length },
+              ];
+              return (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="uppercase tracking-wide text-[10px] text-slate-400 mr-1">Visões rápidas:</span>
+                  {quickOpts.map((opt) => {
+                    const active = quickFilter === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setQuickFilter(opt.key)}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all",
+                          active
+                            ? "border-k2-cyan/60 bg-k2-cyan/10 text-k2-cyan"
+                            : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-white/20 hover:text-slate-100",
+                        )}
+                      >
+                        {opt.label}
+                        <span className="text-[10px] text-slate-400 tabular-nums">{opt.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+
             <div className="flex flex-wrap gap-1.5">
               {([
                 { key: "todos", label: "Todos", count: campaigns.length },
