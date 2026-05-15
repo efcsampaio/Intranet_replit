@@ -1254,6 +1254,48 @@ export type Database = {
         }
         Relationships: []
       }
+      security_events: {
+        Row: {
+          created_at: string
+          details: Json | null
+          device_type: string | null
+          event_type: string
+          id: string
+          page_url: string | null
+          severity: string
+          user_agent: string | null
+          user_email: string | null
+          user_id: string
+          user_name: string | null
+        }
+        Insert: {
+          created_at?: string
+          details?: Json | null
+          device_type?: string | null
+          event_type: string
+          id?: string
+          page_url?: string | null
+          severity?: string
+          user_agent?: string | null
+          user_email?: string | null
+          user_id: string
+          user_name?: string | null
+        }
+        Update: {
+          created_at?: string
+          details?: Json | null
+          device_type?: string | null
+          event_type?: string
+          id?: string
+          page_url?: string | null
+          severity?: string
+          user_agent?: string | null
+          user_email?: string | null
+          user_id?: string
+          user_name?: string | null
+        }
+        Relationships: []
+      }
       teams: {
         Row: {
           created_at: string

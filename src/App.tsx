@@ -6,6 +6,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import PushPermissionBanner from "@/components/PushPermissionBanner";
+import { useSessionMonitor } from "@/hooks/useSessionMonitor";
+
+const SessionMonitorMount = () => {
+  useSessionMonitor();
+  return null;
+};
 
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -74,6 +80,7 @@ const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; ro
 
   return (
     <>
+      <SessionMonitorMount />
       <PushPermissionBanner />
       {children}
     </>
