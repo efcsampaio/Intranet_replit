@@ -43,6 +43,8 @@ const GerenciamentoUsuarios = () => {
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<ProfileRecord | null>(null);
   const [securityOpen, setSecurityOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const onlineUsers = useOnlineUsers();
 
   if (user?.role !== "admin") {
@@ -58,6 +60,11 @@ const GerenciamentoUsuarios = () => {
       p.name?.toLowerCase().includes(search.toLowerCase()) ||
       p.email?.toLowerCase().includes(search.toLowerCase())
   );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const startIdx = (currentPage - 1) * pageSize;
+  const paginated = filtered.slice(startIdx, startIdx + pageSize);
 
   function getEdit(profile: ProfileRecord): EditState {
     return (
@@ -175,7 +182,7 @@ const GerenciamentoUsuarios = () => {
             type="text"
             placeholder="Buscar por nome ou e-mail..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className={filterInputClass + " w-full pl-9 pr-4 py-2 text-sm"}
           />
         </div>
@@ -204,7 +211,7 @@ const GerenciamentoUsuarios = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((profile) => {
+                  {paginated.map((profile) => {
                     const edit = getEdit(profile);
                     const dirty = isDirty(profile);
                     const saving = savingId === profile.user_id;
@@ -296,6 +303,44 @@ const GerenciamentoUsuarios = () => {
                   })}
                 </tbody>
               </table>
+            </div>
+            {/* Paginação */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-white/5 text-xs text-slate-400">
+              <div className="flex items-center gap-2">
+                <span>
+                  {filtered.length === 0
+                    ? "Nenhum usuário"
+                    : `${startIdx + 1}-${Math.min(startIdx + pageSize, filtered.length)} de ${filtered.length}`}
+                </span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className={filterInputClass + " py-1 text-xs"}
+                >
+                  {[10, 20, 50, 100].map((n) => (
+                    <option key={n} value={n}>{n} / pág.</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="rounded-full border border-white/10 px-3 py-1 text-slate-300 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  Anterior
+                </button>
+                <span className="text-slate-300">
+                  Página {currentPage} de {totalPages}
+                </span>
+                <button
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="rounded-full border border-white/10 px-3 py-1 text-slate-300 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  Próxima
+                </button>
+              </div>
             </div>
           </div>
         )}

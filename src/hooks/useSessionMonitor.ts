@@ -24,6 +24,7 @@ export interface PresenceState {
 
 // ---------- Singleton de canal de presença ----------
 let presenceChannel: RealtimeChannel | null = null;
+let presenceSubscribed = false;
 let presenceState = new Map<string, PresenceState>();
 const presenceListeners = new Set<(m: Map<string, PresenceState>) => void>();
 let refCount = 0;
@@ -76,8 +77,8 @@ export function useSessionMonitor() {
     const channel = ensurePresenceChannel(user.id);
     refCount += 1;
 
-    channel.subscribe(async (status) => {
-      if (status === "SUBSCRIBED") {
+    const trackSelf = async () => {
+      try {
         await channel.track({
           user_id: user.id,
           name: user.name,
@@ -85,8 +86,20 @@ export function useSessionMonitor() {
           device_type: device,
           online_at: new Date().toISOString(),
         } satisfies PresenceState);
+      } catch {
+        /* silencioso */
       }
-    });
+    };
+
+    if (!presenceSubscribed) {
+      presenceSubscribed = true;
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") void trackSelf();
+      });
+    } else {
+      void trackSelf();
+    }
+
 
     // ---------- Monitoria silenciosa ----------
     async function logEvent(event_type: string, severity: "info" | "warn" | "alert", details: Record<string, unknown> = {}) {
@@ -172,6 +185,7 @@ export function useSessionMonitor() {
       if (refCount <= 0 && presenceChannel) {
         supabase.removeChannel(presenceChannel);
         presenceChannel = null;
+        presenceSubscribed = false;
         presenceState = new Map();
         notifyPresence();
       }
