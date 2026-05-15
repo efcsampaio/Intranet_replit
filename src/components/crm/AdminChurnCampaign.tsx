@@ -1662,11 +1662,7 @@ export function AdminChurnCampaign() {
                       <span className="font-medium text-slate-100">{c.client_name}</span>
                       <span className="font-mono text-xs text-slate-400">{c.phone}</span>
                       <Badge className={cn("font-medium border text-[10px]", wb.cls)}>{wb.label}</Badge>
-                      {c.current_provider && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-k2-cyan/50 bg-k2-cyan/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-k2-cyan">
-                          📡 {c.current_provider}
-                        </span>
-                      )}
+                      <ProviderBadge provider={c.current_provider} />
                     </div>
                     <p className="text-xs text-slate-400">
                       {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
