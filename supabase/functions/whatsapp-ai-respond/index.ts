@@ -368,8 +368,9 @@ async function executeHandoffCommercial(opts: {
     summary?: string;
   };
   commercialNumber: string | null;
+  cloudCreds: CloudCredentials | null;
 }): Promise<{ ok: boolean; reason?: string }> {
-  const { admin, evoUrl, evoKey, evoInstance, campaign, phone, args, commercialNumber } = opts;
+  const { admin, campaign, phone, args, commercialNumber, cloudCreds } = opts;
 
   console.log("[handoff-comercial] iniciando", {
     campaignId: campaign?.id ?? null,
@@ -410,26 +411,32 @@ async function executeHandoffCommercial(opts: {
     `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
     `_Continue o atendimento direto com o cliente._`;
 
-  let evoOk = false;
-  if (commercialNumber) {
+  let sendOk = false;
+  let sendMode: "freeform" | "template" | "skipped" = "skipped";
+  if (commercialNumber && cloudCreds) {
     try {
-      const instance = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
-      console.log("[handoff-comercial] sending whatsapp", { instance, to: commercialNumber, briefingLen: briefing.length });
-      const sent = await sendWhatsApp(evoUrl, evoKey, instance, commercialNumber, briefing);
-      evoOk = sent.ok;
-      if (!sent.ok) {
-        console.error("[handoff-comercial] send failed", { status: sent.status, response: sent.response });
+      const r = await sendHandoffMessage({
+        admin,
+        creds: cloudCreds,
+        phone: commercialNumber,
+        channel: "comercial",
+        customerName: campaign.client_name,
+        briefing,
+      });
+      sendOk = r.ok;
+      sendMode = r.mode;
+      if (!r.ok) {
+        console.error("[handoff-comercial] envio falhou", { mode: r.mode, status: r.status, error: r.error });
       } else {
-        console.log("[handoff-comercial] send ok", { status: sent.status });
+        console.log("[handoff-comercial] enviado", { mode: r.mode, status: r.status });
       }
     } catch (err) {
-      console.error("[handoff-comercial] falha no envio", {
+      console.error("[handoff-comercial] erro no envio", {
         message: err instanceof Error ? err.message : String(err),
-        stack: err instanceof Error ? err.stack : undefined,
       });
     }
   } else {
-    console.error("[handoff-comercial] COMMERCIAL_HANDOFF_NUMBER ausente — briefing salvo no DB mas não enviado");
+    console.error("[handoff-comercial] commercialNumber ou cloudCreds ausentes — briefing salvo no DB mas não enviado");
   }
 
   const { error: updErr } = await admin
