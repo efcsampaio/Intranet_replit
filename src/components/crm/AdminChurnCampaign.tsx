@@ -514,6 +514,8 @@ export function AdminChurnCampaign() {
     [items, excludeInad],
   );
 
+  console.log('>>> baseItems cancellation_reasons:', baseItems.map(i => i.cancellation_reason));
+
   const profileOptions = useMemo(() => {
     const map = new Map<string, { name: string; color: string | null; count: number }>();
     // Mescla opções salvas (count 0) para aparecerem mesmo antes de buscar
