@@ -15,8 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, SendHorizonal, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock, XCircle } from "lucide-react";
-import { KpiCard } from "@/components/crm/KpiCard";
+import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock, XCircle } from "lucide-react";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
 import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
 import { format } from "date-fns";
