@@ -788,79 +788,29 @@ export function AdminChurnCampaign() {
                 <li><strong className="text-slate-100">Handoff:</strong> transferidos para a equipe humana.</li>
               </ul>
             </section>
+
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <XCircle className="w-4 h-4" /> Encerramento das campanhas
+              </h4>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Uma campanha sai de <strong className="text-emerald-300">Ativa</strong> e vai para
+                {" "}<strong className="text-slate-200">Encerrada</strong> quando:
+              </p>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
+                <li>Todos os contatos da campanha já receberam o 1º e o 2º disparo (Copa do Mundo, +24h sem resposta).</li>
+                <li>Não há mais contatos em <code className="text-slate-200">nao_acionado</code> ou <code className="text-slate-200">acionado</code> aguardando interação — o cron <code className="text-violet-300">winback-auto-second-shot</code> finaliza os pendentes como <em>sem_resposta</em>.</li>
+                <li>Casos de <strong className="text-amber-300">pendência financeira</strong> são encerrados ao clicar em "Cliente atendido".</li>
+                <li>Encerramento manual: botão <strong className="text-rose-300">Encerrar</strong> em cada card de campanha.</li>
+              </ul>
+              <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
+                Cada card de campanha mostra <strong>"Previsto encerrar em"</strong> (estimativa: data do último disparo agendado + 1 dia)
+                ou <strong>"Encerrada em"</strong> (data do último registro encerrado).
+              </p>
+            </section>
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* KPIs do funil de winback */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-
-        <KpiCard
-          label="Cancelados analisados"
-          value={stats.analisados}
-          icon={UserMinus}
-          tone="neutral"
-          delay={0}
-          description="Clientes que saíram da base no período selecionado"
-        />
-        <KpiCard
-          label="Acionados pela Elis"
-          value={stats.acionados}
-          icon={SendHorizonal}
-          tone="info"
-          delay={0.05}
-          description={
-            stats.precisaReacionar > 0
-              ? `Cancelados contatados pela Elis · ${stats.precisaReacionar} prontos p/ reacionar`
-              : "Cancelados que já receberam contato da Elis"
-          }
-        />
-        <KpiCard
-          label="Responderam"
-          value={
-            stats.acionados > 0
-              ? `${stats.responderam} (${stats.taxaResposta}%)`
-              : stats.responderam
-          }
-          icon={MessageSquare}
-          tone="highlight"
-          delay={0.1}
-          description="Clientes que interagiram com a pesquisa Elis"
-        />
-        <KpiCard
-          label="Recuperados"
-          value={
-            stats.analisados > 0
-              ? `${stats.recuperados} (${stats.taxaRecuperados}%)`
-              : stats.recuperados
-          }
-          icon={Trophy}
-          tone="success"
-          delay={0.15}
-          description="Ex-clientes que voltaram para a base"
-        />
-        <div className="relative">
-          <KpiCard
-            label="Recuperados pela Elis"
-            value={stats.recuperadosManual + stats.recuperadosIxc}
-            icon={Trophy}
-            tone="success"
-            delay={0.2}
-            description={`${stats.recuperadosManual} manual · ${stats.recuperadosIxc} via IXC`}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            className="absolute bottom-2 right-2 h-7 px-2 text-[10px] gap-1 text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10"
-            onClick={verifyIxcRecovered}
-            disabled={verifyingIxc}
-            title="Verifica na base do IXC se ex-clientes em campanha já voltaram a ter contrato ativo"
-          >
-            {verifyingIxc ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-            Verificar IXC
-          </Button>
-        </div>
-      </div>
 
       {/* Prontos para o comercial */}
       {readyForSales.length > 0 && (
