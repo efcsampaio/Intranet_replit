@@ -186,9 +186,6 @@ const GerenciamentoUsuarios = () => {
             className={filterInputClass + " w-full pl-9 pr-4 py-2 text-sm"}
           />
         </div>
-            className={filterInputClass + " w-full pl-9 pr-4 py-2 text-sm"}
-          />
-        </div>
 
         {/* Tabela */}
         {isLoading ? (
