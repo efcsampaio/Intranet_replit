@@ -7,7 +7,7 @@ const AccessDenied = () => {
   const { user } = useAuth();
 
   // Para NOC, voltar para Comercial; demais voltam para Dashboard
-  const fallback = user?.role === "noc" ? "/comercial" : "/dashboard";
+  const fallback = user?.role === "noc" || user?.role === "supervisor" ? "/comercial" : "/dashboard";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#040c20] p-6">

@@ -1766,7 +1766,14 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "comercial" | "suporte" | "financeiro" | "rh" | "noc"
+      app_role:
+        | "admin"
+        | "comercial"
+        | "suporte"
+        | "financeiro"
+        | "rh"
+        | "noc"
+        | "supervisor"
       badge_tier: "bronze" | "prata" | "ouro" | "platina" | "diamante"
       outreach_engagement_level: "frio" | "morno" | "quente" | "muito_quente"
       outreach_next_status:
@@ -1922,7 +1929,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "comercial", "suporte", "financeiro", "rh", "noc"],
+      app_role: [
+        "admin",
+        "comercial",
+        "suporte",
+        "financeiro",
+        "rh",
+        "noc",
+        "supervisor",
+      ],
       badge_tier: ["bronze", "prata", "ouro", "platina", "diamante"],
       outreach_engagement_level: ["frio", "morno", "quente", "muito_quente"],
       outreach_next_status: [

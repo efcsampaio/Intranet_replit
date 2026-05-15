@@ -116,10 +116,12 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const { user } = useAuth();
 
   const isNoc = user?.role === "noc";
+  const isSupervisor = user?.role === "supervisor";
+  const strictSidebar = isNoc || isSupervisor;
 
   const allowedMenuItems = menuItems.filter((item) => {
-    // NOC: vê apenas o que está explicitamente liberado em sidebarItems
-    if (isNoc) return user?.sidebarItems?.includes(item.id) ?? false;
+    // NOC e Supervisor: veem apenas o que está explicitamente liberado em sidebarItems
+    if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;
     if (item.adminOnly) return user?.role === "admin";
     if (!item.configurable) return true;
     return user?.sidebarItems?.includes(item.id) ?? false;
