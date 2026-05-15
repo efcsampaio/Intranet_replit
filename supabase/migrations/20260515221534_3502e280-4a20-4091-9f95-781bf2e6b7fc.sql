@@ -1,0 +1,1 @@
+update public.installation_contacts set anticipation_status='declined', anticipation_responded_at=now(), confirmed_keep_original=true, status_contato='confirmado', confirmed_at=now() where id='4c63198b-0e68-4cdf-81b1-d841c6309a04';
