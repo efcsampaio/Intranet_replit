@@ -1302,7 +1302,14 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
             });
             result = { ok: handoffRes.ok, reason: handoffRes.reason };
           } else if (fname === "handoff_financeiro") {
-            const finRes = await executeHandoffFinanceiro({ admin, campaign: churn, phone, args: fargs });
+            const finRes = await executeHandoffFinanceiro({
+              admin,
+              campaign: churn,
+              phone,
+              args: fargs,
+              cloudCreds,
+              handoffNumber: COMMERCIAL_NUMBER,
+            });
             result = { ok: finRes.ok, reason: finRes.reason };
           } else if (fname === "send_marketing_material") {
             const matRes = await executeSendMarketingMaterial({
