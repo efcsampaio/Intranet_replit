@@ -17,6 +17,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock, XCircle } from "lucide-react";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
+import { WinbackClientInteractionModal } from "@/components/crm/WinbackClientInteractionModal";
 import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
 import { WinbackProviderBreakdownModal } from "@/components/crm/WinbackProviderBreakdownModal";
 import { ProviderBadge } from "@/components/crm/ProviderBadge";
