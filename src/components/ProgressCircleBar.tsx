@@ -63,11 +63,9 @@ export function ProgressCircleBar({ currentStage, anticipationStatus }: Progress
 
   let completed = stageToCompleted(currentStage);
   if (hasAntecipacao) {
-    // invited / wants_anticipate → passo "Antecipação" amarelo (current); demais cinzas
-    // declined / anticipated → passo "Antecipação" verde (concluído); fluxo segue
-    const antDone =
-      anticipationStatus === "declined" || anticipationStatus === "anticipated";
-    completed = antDone ? 1 + completed : 0;
+    // Qualquer cliente que recebeu o template (invited/wants_anticipate/declined/anticipated)
+    // já tem a etapa "Antecipação" concluída (verde).
+    completed = 1 + completed;
   }
 
   return (
