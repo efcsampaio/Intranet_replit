@@ -134,6 +134,17 @@ const GerenciamentoUsuarios = () => {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-medium text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                {onlineUsers.size} online
+              </span>
+              <button
+                onClick={() => setSecurityOpen(true)}
+                className="flex items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-400/10 px-3 py-1.5 text-[11px] font-medium text-rose-300 hover:bg-rose-400/20 transition-colors"
+              >
+                <ShieldAlert className="h-3 w-3" />
+                Monitoria
+              </button>
               <button
                 onClick={() => setPermissionsOpen(true)}
                 className="flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1.5 text-[11px] font-medium text-cyan-300 hover:bg-cyan-400/20 transition-colors"
@@ -155,6 +166,7 @@ const GerenciamentoUsuarios = () => {
         <AddUserModal open={addOpen} onClose={() => setAddOpen(false)} />
         <RolePermissionsModal open={permissionsOpen} onClose={() => setPermissionsOpen(false)} />
         <ResetPasswordModal profile={resetTarget} onClose={() => setResetTarget(null)} />
+        <SecurityEventsModal open={securityOpen} onClose={() => setSecurityOpen(false)} />
 
         {/* Busca */}
         <div className="relative mb-4 max-w-sm">
