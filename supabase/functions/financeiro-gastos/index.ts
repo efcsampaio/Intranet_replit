@@ -62,9 +62,13 @@ const num = (v: unknown): number => {
 };
 
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
+// IXC fn_apagar status: F = Finalizado/pago, P (legado) = pago, A = aberto, C = cancelado.
+// Considera pago se houver data_pagamento válida ou status pago/finalizado.
 const isPago = (r: Record<string, unknown>) => {
-  const valores = [r.status, r.status_titulo, r.situacao, r.status_baixa, r.liberado].map(norm);
-  return valores.some((v) => ["p", "pago", "paga", "baixado", "liquidado", "s"].includes(v));
+  const dp = String(r.data_pagamento ?? "").trim();
+  if (dp && dp !== "0000-00-00" && dp !== "0000-00-00 00:00:00") return true;
+  const valores = [r.status, r.status_titulo, r.situacao, r.status_baixa].map(norm);
+  return valores.some((v) => ["f", "p", "pago", "paga", "baixado", "liquidado", "finalizado"].includes(v));
 };
 
 async function agregarGastos(apiToken: string, startDate: string, endDate: string) {
