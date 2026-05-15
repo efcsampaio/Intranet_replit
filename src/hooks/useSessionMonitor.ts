@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 
 type DeviceType = "mobile" | "tablet" | "desktop";
 
@@ -21,6 +22,43 @@ export interface PresenceState {
   online_at: string;
 }
 
+// ---------- Singleton de canal de presença ----------
+let presenceChannel: RealtimeChannel | null = null;
+let presenceState = new Map<string, PresenceState>();
+const presenceListeners = new Set<(m: Map<string, PresenceState>) => void>();
+let refCount = 0;
+
+function notifyPresence() {
+  presenceListeners.forEach((fn) => fn(new Map(presenceState)));
+}
+
+function ensurePresenceChannel(userId: string) {
+  if (presenceChannel) return presenceChannel;
+  const channel = supabase.channel(PRESENCE_CHANNEL, {
+    config: { presence: { key: userId } },
+  });
+
+  const sync = () => {
+    const state = channel.presenceState() as Record<string, PresenceState[]>;
+    const map = new Map<string, PresenceState>();
+    Object.values(state).forEach((arr) => {
+      arr.forEach((p) => {
+        if (p?.user_id) map.set(p.user_id, p);
+      });
+    });
+    presenceState = map;
+    notifyPresence();
+  };
+
+  channel
+    .on("presence", { event: "sync" }, sync)
+    .on("presence", { event: "join" }, sync)
+    .on("presence", { event: "leave" }, sync);
+
+  presenceChannel = channel;
+  return channel;
+}
+
 /**
  * Mantém o usuário atual visível em um canal Realtime de presença
  * e registra silenciosamente eventos suspeitos (copiar, PrintScreen,
@@ -35,13 +73,8 @@ export function useSessionMonitor() {
     const device = detectDevice();
 
     // ---------- Presença ----------
-    const channel = supabase.channel(PRESENCE_CHANNEL, {
-      config: { presence: { key: user.id } },
-    });
-
-    channel.on("presence", { event: "sync" }, () => {
-      // sincronização gerenciada pelos consumidores via useOnlineUsers
-    });
+    const channel = ensurePresenceChannel(user.id);
+    refCount += 1;
 
     channel.subscribe(async (status) => {
       if (status === "SUBSCRIBED") {
@@ -57,7 +90,6 @@ export function useSessionMonitor() {
 
     // ---------- Monitoria silenciosa ----------
     async function logEvent(event_type: string, severity: "info" | "warn" | "alert", details: Record<string, unknown> = {}) {
-      // Throttle: ignora repetição do mesmo evento em menos de 3s
       const now = Date.now();
       const last = lastEventAt.current[event_type] ?? 0;
       if (now - last < 3000) return;
@@ -104,7 +136,6 @@ export function useSessionMonitor() {
       if (document.visibilityState === "hidden") logEvent("tab_hidden", "info");
     };
 
-    // Heurística para detectar DevTools aberto (diferença de tamanho da janela)
     let devtoolsOpen = false;
     const devtoolsCheck = () => {
       const threshold = 160;
@@ -127,7 +158,6 @@ export function useSessionMonitor() {
     document.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onVisibility);
 
-    // Login event (uma vez por sessão)
     logEvent("session_started", "info", { device });
 
     return () => {
@@ -138,7 +168,13 @@ export function useSessionMonitor() {
       document.removeEventListener("contextmenu", onContextMenu);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVisibility);
-      supabase.removeChannel(channel);
+      refCount -= 1;
+      if (refCount <= 0 && presenceChannel) {
+        supabase.removeChannel(presenceChannel);
+        presenceChannel = null;
+        presenceState = new Map();
+        notifyPresence();
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
@@ -146,39 +182,20 @@ export function useSessionMonitor() {
 
 /**
  * Hook para consumir os usuários online via canal de presença.
+ * Reaproveita o mesmo canal do useSessionMonitor para evitar
+ * conflitos de "presence callbacks after subscribe".
  */
 export function useOnlineUsers(): Map<string, PresenceState> {
-  const { user } = useAuth();
-  const [presences, setPresences] = useState<Map<string, PresenceState>>(new Map());
+  const [presences, setPresences] = useState<Map<string, PresenceState>>(() => new Map(presenceState));
 
   useEffect(() => {
-    if (!user) return;
-    const channel = supabase.channel(PRESENCE_CHANNEL, {
-      config: { presence: { key: `viewer-${user.id}` } },
-    });
-
-    const sync = () => {
-      const state = channel.presenceState() as Record<string, PresenceState[]>;
-      const map = new Map<string, PresenceState>();
-      Object.values(state).forEach((arr) => {
-        arr.forEach((p) => {
-          if (p?.user_id) map.set(p.user_id, p);
-        });
-      });
-      setPresences(map);
-    };
-
-    channel
-      .on("presence", { event: "sync" }, sync)
-      .on("presence", { event: "join" }, sync)
-      .on("presence", { event: "leave" }, sync)
-      .subscribe();
-
+    const listener = (m: Map<string, PresenceState>) => setPresences(m);
+    presenceListeners.add(listener);
+    setPresences(new Map(presenceState));
     return () => {
-      supabase.removeChannel(channel);
+      presenceListeners.delete(listener);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, []);
 
   return presences;
 }
