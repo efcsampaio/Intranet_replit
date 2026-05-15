@@ -62,9 +62,13 @@ const num = (v: unknown): number => {
 };
 
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
+// IXC fn_apagar status: F = Finalizado/pago, P (legado) = pago, A = aberto, C = cancelado.
+// Considera pago se houver data_pagamento válida ou status pago/finalizado.
 const isPago = (r: Record<string, unknown>) => {
-  const valores = [r.status, r.status_titulo, r.situacao, r.status_baixa, r.liberado].map(norm);
-  return valores.some((v) => ["p", "pago", "paga", "baixado", "liquidado", "s"].includes(v));
+  const dp = String(r.data_pagamento ?? "").trim();
+  if (dp && dp !== "0000-00-00" && dp !== "0000-00-00 00:00:00") return true;
+  const valores = [r.status, r.status_titulo, r.situacao, r.status_baixa].map(norm);
+  return valores.some((v) => ["f", "p", "pago", "paga", "baixado", "liquidado", "finalizado"].includes(v));
 };
 
 async function agregarGastos(apiToken: string, startDate: string, endDate: string) {
@@ -79,24 +83,23 @@ async function agregarGastos(apiToken: string, startDate: string, endDate: strin
 
 async function agregarGastosContasPagar(apiToken: string, startDate: string, endDate: string) {
   const grid = JSON.stringify([
-    { TB: "fn_apagar.data_vencimento", OP: ">=", P: startDate },
-    { TB: "fn_apagar.data_vencimento", OP: "<=", P: endDate },
-    { TB: "fn_apagar.status", OP: "=", P: "P" },
+    { TB: "fn_apagar.data_pagamento", OP: ">=", P: `${startDate} 00:00:00` },
+    { TB: "fn_apagar.data_pagamento", OP: "<=", P: `${endDate} 23:59:59` },
   ]);
 
-  const rp = 5000;
+  const rp = 500;
   let pagina = 1;
   let total = Number.POSITIVE_INFINITY;
   let acumulados = 0;
   let titulosPagos = 0;
   let totalPago = 0;
 
-  while (acumulados < total && pagina <= 30) {
+  while (acumulados < total && pagina <= 200) {
     const data = await ixcListar(apiToken, "/fn_apagar", {
       qtype: "fn_apagar.id",
       query: "",
       session: "1",
-      sortname: "fn_apagar.data_vencimento",
+      sortname: "fn_apagar.data_pagamento",
       sortorder: "desc",
       rp: String(rp),
       page: String(pagina),
@@ -197,7 +200,7 @@ Deno.serve(async (req) => {
     }
 
     const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-    const cacheKey = `v2|${startDate}|${endDate}|${hojeSP}`;
+    const cacheKey = `v4|${startDate}|${endDate}|${hojeSP}`;
     const now = Date.now();
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
