@@ -17,6 +17,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock, XCircle } from "lucide-react";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
+import { WinbackClientInteractionModal } from "@/components/crm/WinbackClientInteractionModal";
 import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
 import { WinbackProviderBreakdownModal } from "@/components/crm/WinbackProviderBreakdownModal";
 import { ProviderBadge } from "@/components/crm/ProviderBadge";
@@ -169,6 +170,7 @@ export function AdminChurnCampaign() {
   // Modal de timeline (Fase 2)
   const [selectedCampaign, setSelectedCampaign] = useState<CampaignRow | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [interactionClient, setInteractionClient] = useState<{ phone: string; client_name: string } | null>(null);
 
   // Filtro de status do funil de winback
   const [statusFilter, setStatusFilter] = useState<StatusWinback | "todos" | "reacionar">("todos");
@@ -873,10 +875,10 @@ export function AdminChurnCampaign() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g, "")}`, "_blank")}
+                    onClick={() => setInteractionClient({ phone: c.phone, client_name: c.client_name })}
                     className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-k2-cyan/30 hover:text-k2-cyan"
                   >
-                    <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp do cliente
+                    <MessageCircle className="w-3 h-3 mr-1" /> Interagir
                   </Button>
                   <Button
                     size="sm"
@@ -933,10 +935,10 @@ export function AdminChurnCampaign() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g, "")}`, "_blank")}
+                    onClick={() => setInteractionClient({ phone: c.phone, client_name: c.client_name })}
                     className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5 hover:border-amber-400/40 hover:text-amber-200"
                   >
-                    <MessageCircle className="w-3 h-3 mr-1" /> Abrir WhatsApp do cliente
+                    <MessageCircle className="w-3 h-3 mr-1" /> Interagir
                   </Button>
                   <Button
                     size="sm"
@@ -2163,6 +2165,12 @@ export function AdminChurnCampaign() {
           setLastCampaignModal(null);
           setCampaignModal(back);
         } : undefined}
+      />
+
+      <WinbackClientInteractionModal
+        open={!!interactionClient}
+        onClose={() => setInteractionClient(null)}
+        client={interactionClient}
       />
     </div>
   );
