@@ -185,6 +185,7 @@ export function useSessionMonitor() {
       if (refCount <= 0 && presenceChannel) {
         supabase.removeChannel(presenceChannel);
         presenceChannel = null;
+        presenceSubscribed = false;
         presenceState = new Map();
         notifyPresence();
       }
