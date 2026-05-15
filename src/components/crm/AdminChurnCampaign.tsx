@@ -170,6 +170,7 @@ export function AdminChurnCampaign() {
   // Modal de timeline (Fase 2)
   const [selectedCampaign, setSelectedCampaign] = useState<CampaignRow | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [interactionClient, setInteractionClient] = useState<{ phone: string; client_name: string } | null>(null);
 
   // Filtro de status do funil de winback
   const [statusFilter, setStatusFilter] = useState<StatusWinback | "todos" | "reacionar">("todos");
