@@ -666,7 +666,8 @@ export function AdminChurnCampaign() {
       if (profileFilter.size > 0 && !profileFilter.has(i.profile_name ?? "__none__")) return false;
       if (selectedLabels.size > 0) {
         const matched = matchOfficialLabel(i.cancellation_reason);
-        if (!matched || !selectedLabels.has(matched)) return false;
+        const labelToCheck = matched !== null ? matched : OTHER_REASON_LABEL;
+        if (!selectedLabels.has(labelToCheck)) return false;
       }
       return true;
     });
