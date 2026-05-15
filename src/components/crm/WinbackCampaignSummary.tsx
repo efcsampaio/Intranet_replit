@@ -558,6 +558,28 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
                         : format(b.date, "dd/MM/yy", { locale: ptBR })}
                       {" · "}{b.total} {b.total === 1 ? "cliente" : "clientes"}
                     </div>
+                    {(() => {
+                      // Previsto encerrar (ativa) = data do último disparo + 1 dia.
+                      // Encerrada em = data do último registro do bucket.
+                      if (b.lifecycle === "encerrada") {
+                        return (
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            Encerrada em <span className="text-slate-300">{format(b.endDate ?? b.date, "dd/MM/yy", { locale: ptBR })}</span>
+                          </div>
+                        );
+                      }
+                      if (b.lifecycle === "ativa") {
+                        const ref = b.endDate ?? b.date;
+                        const est = new Date(ref.getTime() + 24 * 60 * 60 * 1000);
+                        return (
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            Previsto encerrar em <span className="text-slate-300">{format(est, "dd/MM/yy", { locale: ptBR })}</span>
+                            <span className="text-slate-600"> · estimativa</span>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
                   <div className="flex flex-col items-end gap-0.5 text-[10px]">
                     <span className="inline-flex items-center gap-1 text-k2-cyan">
