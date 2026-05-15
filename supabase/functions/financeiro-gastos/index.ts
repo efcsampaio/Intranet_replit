@@ -99,7 +99,7 @@ async function agregarGastosContasPagar(apiToken: string, startDate: string, end
       qtype: "fn_apagar.id",
       query: "",
       session: "1",
-      sortname: "fn_apagar.data_vencimento",
+      sortname: "fn_apagar.data_pagamento",
       sortorder: "desc",
       rp: String(rp),
       page: String(pagina),
