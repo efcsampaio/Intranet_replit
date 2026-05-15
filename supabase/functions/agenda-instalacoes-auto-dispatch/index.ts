@@ -96,6 +96,8 @@ Deno.serve(async (req) => {
     } else {
       query = query.is("whatsapp_sent_at", null).eq("status_contato", "nao_contatado");
     }
+    // Pula clientes que já confirmaram (via botão "manter agendamento" da rotina de antecipação)
+    query = query.eq("confirmed_keep_original", false);
 
     const { data: rows, error } = await query;
     if (error) throw error;

@@ -405,6 +405,116 @@ Deno.serve(async (req) => {
       });
     }
 
+    // === Botões de antecipação (template agenda_antecipacao) ===
+    try {
+      const rawNorm = text.trim().toLowerCase();
+      // Aceita payloads exatos dos quick-reply OU heurística pelo título do botão
+      const isAntSim =
+        rawNorm === "antecipar_sim" ||
+        /^(quero\s*antecipar|sim,?\s*antecipar|✅\s*antecipar|antecipar)$/.test(rawNorm);
+      const isAntNao =
+        rawNorm === "antecipar_nao" ||
+        /^(n[aã]o,?\s*manter|manter\s*agendamento|❌\s*manter|n[aã]o\s*antecipar)$/.test(rawNorm);
+
+      if (isAntSim || isAntNao) {
+        const phoneVariants = Array.from(
+          new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
+        );
+        const { data: ant } = await admin
+          .from("installation_contacts")
+          .select("id, client_name, scheduled_at, periodo, anticipation_target_date, anticipation_status")
+          .in("phone", phoneVariants)
+          .eq("anticipation_status", "invited")
+          .order("anticipation_invited_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (ant?.id) {
+          const nowIso = new Date().toISOString();
+          if (isAntSim) {
+            await admin.from("installation_contacts").update({
+              anticipation_status: "wants_anticipate",
+              anticipation_responded_at: nowIso,
+            }).eq("id", ant.id);
+
+            // Notifica master/comercial
+            try {
+              await admin.from("crm_master_notifications").insert({
+                kind: "antecipacao_solicitada",
+                phone,
+                client_name: ant.client_name,
+                payload: {
+                  installation_contact_id: ant.id,
+                  scheduled_at: ant.scheduled_at,
+                  periodo: ant.periodo,
+                  target_date: ant.anticipation_target_date,
+                  alert: `[AGENDA – ANTECIPAÇÃO] ${ant.client_name} quer antecipar para ${ant.anticipation_target_date}`,
+                },
+              });
+            } catch (e) {
+              console.warn("[webhook] insert master_notifications falhou:", e);
+            }
+
+            const replyText = "Show! Já avisei o time, em instantes te chamamos pra confirmar a antecipação. 💙";
+            try {
+              const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+              const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+              if (WA_TOKEN && WA_PHONE_ID) {
+                await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({ messaging_product: "whatsapp", to: phone, type: "text", text: { body: replyText } }),
+                });
+                await admin.from("whatsapp_messages").insert({
+                  conversation_id: conversationId, role: "assistant", content: replyText,
+                  metadata: { kind: "antecipacao_aceita" },
+                });
+              }
+            } catch (e) {
+              console.warn("[webhook] reply antecipacao_sim falhou:", e);
+            }
+          } else {
+            // isAntNao
+            const periodo = (ant.periodo || "a confirmar").toLowerCase();
+            const dataAtual = (ant.scheduled_at || "").slice(0, 10).split("-").reverse().join("/");
+            await admin.from("installation_contacts").update({
+              anticipation_status: "declined",
+              anticipation_responded_at: nowIso,
+              confirmed_keep_original: true,
+              status_contato: "confirmado",
+              confirmed_at: nowIso,
+            }).eq("id", ant.id);
+
+            const replyText = `Combinado! Mantemos sua instalação para *${dataAtual}* no período da *${periodo}*. Até lá! 💙`;
+            try {
+              const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+              const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+              if (WA_TOKEN && WA_PHONE_ID) {
+                await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({ messaging_product: "whatsapp", to: phone, type: "text", text: { body: replyText } }),
+                });
+                await admin.from("whatsapp_messages").insert({
+                  conversation_id: conversationId, role: "assistant", content: replyText,
+                  metadata: { kind: "antecipacao_recusada" },
+                });
+              }
+            } catch (e) {
+              console.warn("[webhook] reply antecipacao_nao falhou:", e);
+            }
+          }
+
+          return new Response(
+            JSON.stringify({ ok: true, antecipacao: isAntSim ? "wants_anticipate" : "declined", conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    } catch (e) {
+      console.warn("[webhook] antecipacao button handling falhou:", e);
+    }
+
     // === Botões de confirmação de instalação ===
     // Detecta resposta de botão (Confirmar / Reagendar / Falar com atendente)
     // do template `confirmacao_instalacao_k2` e atualiza installation_contacts.

@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       // Buscar existente para preservar status finais e período já salvo
       const { data: existing } = await admin
         .from("installation_contacts")
-        .select("id, status_contato, status_ixc, periodo")
+        .select("id, status_contato, status_ixc, periodo, anticipation_status, anticipation_target_date")
         .eq("os_id", os_id)
         .maybeSingle();
 
@@ -128,6 +128,16 @@ Deno.serve(async (req) => {
         payload.status_contato = "tecnico_a_caminho";
       } else if (!preserveStatus) {
         payload.status_contato = existing?.status_contato ?? "nao_contatado";
+      }
+
+      // Detecta antecipação efetivada: cliente quis antecipar e o IXC moveu
+      // a OS para a data oferecida → marca como "anticipated" para parar o "piscando".
+      if (
+        existing?.anticipation_status === "wants_anticipate" &&
+        existing?.anticipation_target_date &&
+        scheduled_at.slice(0, 10) === existing.anticipation_target_date
+      ) {
+        payload.anticipation_status = "anticipated";
       }
 
       const { error } = await admin

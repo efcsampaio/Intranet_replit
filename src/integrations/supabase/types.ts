@@ -44,6 +44,51 @@ export type Database = {
         }
         Relationships: []
       }
+      anticipation_runs: {
+        Row: {
+          accepted: number
+          capacity: number
+          created_at: string
+          declined: number
+          id: string
+          invited: number
+          notes: string | null
+          occupied: number
+          run_date: string
+          target_date: string
+          vacancies: number
+          weekday: number
+        }
+        Insert: {
+          accepted?: number
+          capacity: number
+          created_at?: string
+          declined?: number
+          id?: string
+          invited?: number
+          notes?: string | null
+          occupied: number
+          run_date: string
+          target_date: string
+          vacancies: number
+          weekday: number
+        }
+        Update: {
+          accepted?: number
+          capacity?: number
+          created_at?: string
+          declined?: number
+          id?: string
+          invited?: number
+          notes?: string | null
+          occupied?: number
+          run_date?: string
+          target_date?: string
+          vacancies?: number
+          weekday?: number
+        }
+        Relationships: []
+      }
       bot_marketing_materials: {
         Row: {
           active: boolean
@@ -867,10 +912,16 @@ export type Database = {
       }
       installation_contacts: {
         Row: {
+          anticipation_invited_at: string | null
+          anticipation_original_scheduled_at: string | null
+          anticipation_responded_at: string | null
+          anticipation_status: string | null
+          anticipation_target_date: string | null
           city: string | null
           client_id: string
           client_name: string
           confirmed_at: string | null
+          confirmed_keep_original: boolean
           created_at: string
           hora_fim: string | null
           hora_inicio: string | null
@@ -890,10 +941,16 @@ export type Database = {
           whatsapp_sent_at: string | null
         }
         Insert: {
+          anticipation_invited_at?: string | null
+          anticipation_original_scheduled_at?: string | null
+          anticipation_responded_at?: string | null
+          anticipation_status?: string | null
+          anticipation_target_date?: string | null
           city?: string | null
           client_id: string
           client_name: string
           confirmed_at?: string | null
+          confirmed_keep_original?: boolean
           created_at?: string
           hora_fim?: string | null
           hora_inicio?: string | null
@@ -913,10 +970,16 @@ export type Database = {
           whatsapp_sent_at?: string | null
         }
         Update: {
+          anticipation_invited_at?: string | null
+          anticipation_original_scheduled_at?: string | null
+          anticipation_responded_at?: string | null
+          anticipation_status?: string | null
+          anticipation_target_date?: string | null
           city?: string | null
           client_id?: string
           client_name?: string
           confirmed_at?: string | null
+          confirmed_keep_original?: boolean
           created_at?: string
           hora_fim?: string | null
           hora_inicio?: string | null

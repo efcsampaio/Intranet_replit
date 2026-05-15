@@ -1,81 +1,101 @@
-# Migração Evolution API → WhatsApp Cloud API (Meta)
 
-## Mapeamento dos templates
+# Rotina de antecipação de instalações
 
-| Template Meta | Variáveis | Usado em |
-|---|---|---|
-| `elis_posso_te_apresentar` (pt_BR) | `{{1}}=nome` | **whatsapp-outreach** (1º contato com lead frio / sem teste de velocidade detalhado) |
-| `_vi_que_seu_teste_indicou` (pt_BR) | `{{1}}=nome`, `{{2}}=plano`, `{{3}}=provedor` | **whatsapp-outreach** (quando o lead tem dados de speed test) e **churn-seed-test** |
-| `aqui__a_elis_da_k2_network` (pt_BR) | `{{1}}=nome`, `{{2}}=data`, `{{3}}=plano` | **winback-reactivate** + **churn-campaign-drain** |
+Objetivo: todo dia às 19h (seg-sáb), se houver vaga em D+1, convidar clientes agendados de D+2 a D+14 a antecipar. Processar respostas dos botões do template `agenda_antecipacao`, sinalizar visualmente os "pendentes" na Agenda e refletir confirmações/recusas.
 
-Regra no `whatsapp-outreach`: se o lead tem `provider`+`download` → usa `_vi_que_seu_teste_indicou`. Senão → `elis_posso_te_apresentar`.
+## 1. Banco de dados
 
-## Notificação interna (notify-master)
+### Novas colunas em `installation_contacts`
+- `anticipation_status` text — `null | 'invited' | 'wants_anticipate' | 'declined' | 'anticipated'`
+- `anticipation_invited_at` timestamptz
+- `anticipation_responded_at` timestamptz
+- `anticipation_target_date` date — D+1 oferecido na última invitação
+- `anticipation_original_scheduled_at` timestamptz — guarda data original p/ detectar quando IXC sync moveu para D+1
+- `confirmed_keep_original` boolean default false — cliente disse "manter agendamento" (também pula reforço da véspera)
 
-Vamos criar um template novo `notificacao_handoff_master` na Meta (1 var: `{{1}}=resumo`). Enquanto não for aprovado, o `notify-master` fica desativado (retorna skipped). Te passo o texto exato pra colar na Meta no final.
+### Nova tabela `anticipation_runs` (log diário)
+- `id uuid pk`, `run_date date`, `target_date date`, `weekday int`, `capacity int`, `occupied int`, `vacancies int`, `invited int`, `accepted int`, `declined int`, `created_at`
 
-## O que muda no código
+RLS: admin/noc leitura; service-role escreve.
 
-### 1. Novo helper compartilhado
-`supabase/functions/_shared/whatsapp-cloud.ts` com:
-- `sendTemplate({ phone, template, language, variables[] })` → POST `https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages`
-- `sendText({ phone, text })` → mensagem de texto livre (só funciona dentro da janela de 24h após resposta do cliente)
-- Sanitização de telefone (E.164 sem `+`, garante DDI 55)
-- Lê `WHATSAPP_ACCESS_TOKEN` e `WHATSAPP_PHONE_NUMBER_ID` (já existem nos secrets ✅)
+## 2. Edge function `agenda-antecipacao-run`
 
-### 2. Edge functions atualizadas
-- **`whatsapp-outreach`**: troca `sendEvolutionText` por `sendTemplate` com seleção dinâmica de template baseada nos dados do lead
-- **`winback-reactivate`**: usa `aqui__a_elis_da_k2_network` com `{nome, data_cancelamento, plano_antigo}`
-- **`churn-campaign-drain`**: idem winback
-- **`churn-seed-test`**: usa `_vi_que_seu_teste_indicou` (mock data)
-- **`resend-last-handoff`**: usa `sendText` (mensagem livre — só serve em conversas já abertas)
-- **`notify-master`**: desativado por enquanto (retorna `skipped: template_pending`)
-- **`whatsapp-webhook`**: já recebe webhook da Cloud API hoje? Vou verificar e ajustar parsing se necessário
+Disparada por pg_cron às 19h BRT (22:00 UTC), seg-sáb. Aceita override `{ target_date?: 'YYYY-MM-DD' }` p/ teste manual.
 
-### 3. Limpeza
-- Remover dependência de `EVOLUTION_API_URL` / `EVOLUTION_API_KEY` / `EVOLUTION_INSTANCE` das funções acima
-- `evolution-healthcheck` e o componente `EvolutionHealthcheck.tsx`: trocar por um healthcheck que pinga `GET /v21.0/{PHONE_NUMBER_ID}` da Cloud API (valida token + número)
-- Manter `whatsapp_outreach.evolution_response` (só renomeio o uso pra `provider_response` no novo código, sem migration de coluna pra não quebrar histórico)
+Fluxo:
+1. Calcula D+1 BRT. Se domingo → encerra com log "domingo, sem instalações".
+2. `capacity = weekday===6 ? 25 : 31`.
+3. Conta `installation_contacts` em D+1 (`scheduled_at` no range BRT, status_ixc não cancelado). 
+4. Se `occupied >= capacity` → grava run com `invited=0` e encerra.
+5. `vacancies = capacity - occupied`. Busca candidatos em D+2..D+14:
+   - status_ixc ativo, não cancelado
+   - `anticipation_status` ∈ {null, 'invited' (>72h atrás)}  — evita reconvite no dia seguinte
+   - `confirmed_keep_original = false`
+   - phone preenchido
+   - ordena por `scheduled_at` ASC, limita a `vacancies`
+6. Para cada candidato envia template `agenda_antecipacao` via WhatsApp Cloud API com `{{1}}=nome curto`, `{{2}}=data atual formatada (DD/MM período)`, `{{3}}=amanhã formatado`.
+7. Atualiza candidato: `anticipation_status='invited'`, `anticipation_invited_at=now()`, `anticipation_target_date=D+1`, `anticipation_original_scheduled_at=scheduled_at`.
+8. Grava `anticipation_runs`.
 
-### 4. Tabela `whatsapp_settings`
-Adicionar (via migration) colunas opcionais:
-- `outreach_template_default text` (default `'elis_posso_te_apresentar'`)
-- `outreach_template_speedtest text` (default `'_vi_que_seu_teste_indicou'`)
-- `winback_template text` (default `'aqui__a_elis_da_k2_network'`)
-- `template_language text` (default `'pt_BR'`)
+Reusa helpers de `supabase/functions/_shared/whatsapp-cloud.ts` e padrão do `agenda-instalacoes-auto-dispatch`.
 
-Permite trocar templates futuramente sem mexer em código.
+## 3. Cron schedule (pg_cron)
 
-## Detalhes técnicos
-
-Payload Cloud API (exemplo winback):
-```json
-POST /v21.0/{PHONE_NUMBER_ID}/messages
-Authorization: Bearer {WHATSAPP_ACCESS_TOKEN}
-{
-  "messaging_product": "whatsapp",
-  "to": "5511981969605",
-  "type": "template",
-  "template": {
-    "name": "aqui__a_elis_da_k2_network",
-    "language": { "code": "pt_BR" },
-    "components": [{
-      "type": "body",
-      "parameters": [
-        { "type": "text", "text": "Edson" },
-        { "type": "text", "text": "15/01/2026" },
-        { "type": "text", "text": "400 MEGAS" }
-      ]
-    }]
-  }
-}
+```sql
+select cron.schedule(
+  'agenda-antecipacao-19h',
+  '0 22 * * 1-6',  -- 22:00 UTC = 19:00 BRT, seg a sáb
+  $$ select net.http_post(
+       url:='https://qzzhdsrerqvbgrenptyo.supabase.co/functions/v1/agenda-antecipacao-run',
+       headers:='{"Content-Type":"application/json","apikey":"<ANON>"}'::jsonb,
+       body:='{}'::jsonb
+     ); $$
+);
 ```
 
-## Ordem de execução
-1. Criar migration (colunas em `whatsapp_settings`)
-2. Criar helper `whatsapp-cloud.ts`
-3. Refatorar as 6 edge functions
-4. Atualizar `evolution-healthcheck` → `whatsapp-cloud-healthcheck` (mantenho o nome do arquivo pra não quebrar UI; só troco a lógica interna) e o componente React
-5. Te passar o texto do template `notificacao_handoff_master` pra você criar na Meta
+## 4. Webhook `whatsapp-webhook` — tratar respostas
 
-Posso seguir?
+Extender o handler atual para reconhecer payloads dos quick-reply do template `agenda_antecipacao`:
+
+- Botão "Quero antecipar" (payload `ANTECIPAR_SIM` ou texto correspondente):
+  - Marca `anticipation_status='wants_anticipate'`, `anticipation_responded_at=now()`.
+  - Envia `crm_master_notifications` com `kind='antecipacao_solicitada'` (já existe rota de notificação master) → time comercial recebe alerta `[AGENDA – ANTECIPAÇÃO]` com nome, data atual, nova data D+1.
+  - Bot responde texto curto: "Show! Já avisei o time, em instantes te chamamos pra confirmar a antecipação. 💙"
+
+- Botão "Não, manter agendamento" (`ANTECIPAR_NAO`):
+  - `anticipation_status='declined'`, `anticipation_responded_at=now()`, `confirmed_keep_original=true`, `status_contato='confirmado'`.
+  - Bot responde com data + período atuais: "Combinado! Mantemos sua instalação para *DD/MM* no período da *manhã/tarde*. Até lá! 💙"
+
+`confirmed_keep_original=true` faz a função `agenda-instalacoes-auto-dispatch` (modo default e reforço) pular o cliente — adicionar filtro `eq('confirmed_keep_original', false)`.
+
+## 5. Sync IXC detecta antecipação efetivada
+
+Em `agenda-instalacoes-sync`, após upsert: se um registro com `anticipation_status='wants_anticipate'` agora tem `scheduled_at` na mesma data de `anticipation_target_date`, marcar `anticipation_status='anticipated'`. Isso remove o "piscando" da UI.
+
+## 6. UI — sinalização "pendente antecipação"
+
+Em `src/pages/AgendaInstalacoes.tsx` (e/ou cards/lista relevante), adicionar:
+- Badge animado (`animate-pulse`, cor accent/warning) na linha quando `anticipation_status='invited'` ou `'wants_anticipate'`, com tooltip "Convidado a antecipar para DD/MM" / "Cliente quer antecipar — comercial precisa atualizar IXC".
+- Tokens semânticos do design system (sem cores hardcoded).
+
+Hook `useAgendaInstalacoes` já carrega esses campos automaticamente após regenerar `types.ts` pós-migration.
+
+## 7. Logs / observabilidade
+
+- Cada run grava em `anticipation_runs` (vagas, convidados, aceites, recusas — agregado nightly).
+- Logs estruturados nos `console.log` da edge: `[antecipacao] target=YYYY-MM-DD capacity=X occupied=Y invited=Z`.
+
+## Ordem de execução
+
+1. Migration: colunas + tabela `anticipation_runs` + RLS.
+2. Edge function `agenda-antecipacao-run`.
+3. Patch em `whatsapp-webhook` p/ botões.
+4. Patch em `agenda-instalacoes-sync` p/ marcar `anticipated`.
+5. Patch em `agenda-instalacoes-auto-dispatch` p/ pular `confirmed_keep_original`.
+6. UI: badge "piscando" na Agenda.
+7. Cron via `supabase--insert` (contém URL/anon do projeto).
+
+## Pendências que preciso de você ANTES de codar
+
+- **Nome exato do template** na Meta (ex.: `agenda_antecipacao`?) e idioma (`pt_BR`).
+- **Payloads dos 2 quick-reply buttons** configurados no template (string que a Meta devolve no webhook). Sem isso eu uso heurística de texto ("antecipar"/"manter") como fallback, mas o ideal é o payload exato.
