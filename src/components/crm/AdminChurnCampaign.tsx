@@ -194,6 +194,10 @@ export function AdminChurnCampaign() {
   const [lastCampaignModal, setLastCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
+  // Visões rápidas (Quick Filters) — combinações pré-definidas usadas pelo time.
+  // Derivam de campos já existentes (status_winback, current_provider, created_at).
+  type QuickFilter = "todas" | "oport_hoje" | "fin_provedor";
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>("todas");
   // Busca global por cliente (nome, telefone ou contrato IXC)
   const [globalSearch, setGlobalSearch] = useState<string>("");
   // Busca dentro do modal de campanha
