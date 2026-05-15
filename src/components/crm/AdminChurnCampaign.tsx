@@ -342,6 +342,10 @@ export function AdminChurnCampaign() {
     [],
   );
 
+  // Motivo sintético usado APENAS no frontend para agrupar cancelamentos cujo
+  // `cancellation_reason` não casa com nenhum dos 25 motivos oficiais.
+  const OTHER_REASON_LABEL = "Outros motivos / Não classificado";
+
   // Carrega opções salvas de perfil do banco (motivos são FIXOS, vide acima).
   useEffect(() => {
     setSavedReasonOptions([
