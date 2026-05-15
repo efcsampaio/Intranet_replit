@@ -61,6 +61,11 @@ const GerenciamentoUsuarios = () => {
       p.email?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const startIdx = (currentPage - 1) * pageSize;
+  const paginated = filtered.slice(startIdx, startIdx + pageSize);
+
   function getEdit(profile: ProfileRecord): EditState {
     return (
       editMap[profile.user_id] ?? {
