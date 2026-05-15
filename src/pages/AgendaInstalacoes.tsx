@@ -735,6 +735,24 @@ export default function AgendaInstalacoes() {
                             >
                               {i.client_name}
                             </button>
+                            {((i as any).anticipation_status === "invited" ||
+                              (i as any).anticipation_status === "wants_anticipate") && (
+                              <span
+                                className={cn(
+                                  "ml-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold animate-pulse align-middle",
+                                  (i as any).anticipation_status === "wants_anticipate"
+                                    ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                    : "border-cyan-500/40 bg-cyan-500/15 text-cyan-300",
+                                )}
+                                title={
+                                  (i as any).anticipation_status === "wants_anticipate"
+                                    ? `Cliente quer antecipar para ${(i as any).anticipation_target_date} — atualizar OS no IXC`
+                                    : `Convidado a antecipar para ${(i as any).anticipation_target_date}`
+                                }
+                              >
+                                {(i as any).anticipation_status === "wants_anticipate" ? "⚡ Quer antecipar" : "⏱ Antecipação?"}
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-3 text-slate-300 whitespace-nowrap text-center">{i.phone}</td>
                           <td className="px-4 py-3 text-center">
