@@ -83,9 +83,8 @@ async function agregarGastos(apiToken: string, startDate: string, endDate: strin
 
 async function agregarGastosContasPagar(apiToken: string, startDate: string, endDate: string) {
   const grid = JSON.stringify([
-    { TB: "fn_apagar.data_vencimento", OP: ">=", P: startDate },
-    { TB: "fn_apagar.data_vencimento", OP: "<=", P: endDate },
-    { TB: "fn_apagar.status", OP: "=", P: "P" },
+    { TB: "fn_apagar.data_pagamento", OP: ">=", P: `${startDate} 00:00:00` },
+    { TB: "fn_apagar.data_pagamento", OP: "<=", P: `${endDate} 23:59:59` },
   ]);
 
   const rp = 5000;
