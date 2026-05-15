@@ -570,8 +570,12 @@ export function AdminChurnCampaign() {
   // Estratégia: normaliza raw/oficial, tenta regras explícitas conhecidas do IXC
   // e depois aplica match genérico bidirecional, escolhendo o casamento mais longo.
   const matchOfficialLabel = (raw: string | null | undefined): string | null => {
+    console.log('### DEBUG_MATCH_LABEL_INPUT ###', { rawReason: raw });
     const normalizedRaw = normalizeReason(raw);
-    if (!normalizedRaw) return null;
+    if (!normalizedRaw) {
+      console.log('### DEBUG_MATCH_LABEL_OUTPUT ###', { rawReason: raw, matchedLabel: null, reason: 'empty_normalized' });
+      return null;
+    }
 
     if (/^motivo\s+#?\s*\d+$/i.test(raw ?? "") || /^motivo\s+\d+$/.test(normalizedRaw)) {
       // TODO: futuramente tentar fallback via `obs_cancelamento` ou cache de `motivo_cancela` do IXC.
