@@ -750,11 +750,54 @@ export function AdminChurnCampaign() {
                 <Send className="w-4 h-4" /> Como a Elis trabalha o Winback
               </h4>
               <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
-                <li>Elis identifica clientes cancelados com potencial de retorno.</li>
-                <li>Dispara mensagens automáticas oferecendo retorno para a K2.</li>
-                <li>Quando o cliente demonstra interesse, vira uma <strong className="text-amber-300">oportunidade comercial</strong>.</li>
-                <li>Quando o cliente pede financeiro, vira uma <strong className="text-amber-200">pendência financeira</strong>.</li>
+                <li>A Elis identifica clientes cancelados com potencial de retorno e coloca em campanhas de Winback.</li>
+                <li>As mensagens não são enviadas em tempo real: cada campanha entra numa <strong className="text-slate-100">fila controlada</strong> para proteger o número da Meta.</li>
+                <li>
+                  Por padrão, a Elis dispara até <strong className="text-slate-100">20 clientes por minuto</strong>, respeitando:
+                  <ul className="list-[circle] pl-5 mt-1 space-y-0.5">
+                    <li>fila já existente,</li>
+                    <li>horário comercial (segunda a sábado, 9h–20h, horário de São Paulo),</li>
+                    <li>limite diário de envios.</li>
+                  </ul>
+                </li>
               </ul>
+              <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
+                Quando o cliente demonstra interesse, ele vira uma <strong className="text-amber-300">oportunidade comercial</strong> aqui no CRM.
+                Quando pede ajuda com boletos/débitos, vira uma <strong className="text-amber-200">pendência financeira</strong>.
+              </p>
+            </section>
+
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <HelpCircle className="w-4 h-4" /> Por que minha campanha ainda não começou?
+              </h4>
+              <p className="text-xs text-slate-300">
+                Quando você inicia uma campanha, o sistema apenas <strong className="text-slate-100">agenda</strong> cada cliente com um horário de envio (<code className="text-violet-300">scheduled_send_at</code>):
+              </p>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
+                <li>As novas campanhas começam <strong>depois</strong> de tudo que já está agendado.</li>
+                <li>Os envios são feitos em <strong>lotes de até 20 clientes por minuto</strong>.</li>
+                <li>Se o horário calculado cair fora do horário comercial, o disparo é automaticamente empurrado para a <strong>próxima janela útil (9h do próximo dia útil)</strong>.</li>
+                <li>Se o limite diário de envios for atingido, o restante é movido para o <strong>próximo dia útil às 9h</strong>.</li>
+              </ul>
+              <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
+                Um processo executor roda em segundo plano, olhando os horários que "venceram" e disparando as mensagens com o template aprovado na Meta.
+              </p>
+            </section>
+
+            <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
+              <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
+                <MessageSquare className="w-4 h-4" /> Como funciona o botão "Interagir"
+              </h4>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
+                <li>O botão <strong className="text-slate-100">Interagir</strong> abre a conversa completa entre o cliente e a Elis, em ordem cronológica.</li>
+                <li>Ali você vê tudo o que já foi dito pela IA e pelo cliente, e pode <strong>continuar o papo direto</strong>, sem sair do CRM.</li>
+                <li>Quando você escreve e clica em <strong>Enviar</strong>, a mensagem vai via <strong className="text-k2-cyan">API oficial da Meta</strong> e entra no mesmo histórico.</li>
+                <li>Cada mensagem enviada pelo operador é registrada com o seu <strong>login do sistema</strong> (ex.: <code className="text-violet-300">JOAO_SILVA_CRM</code>), para que fique claro quem falou o quê.</li>
+              </ul>
+              <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
+                Assim, o time humano consegue assumir o atendimento com contexto total e rastreabilidade, sem precisar abrir o WhatsApp manualmente.
+              </p>
             </section>
 
             <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
