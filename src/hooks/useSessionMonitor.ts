@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -147,17 +147,9 @@ export function useSessionMonitor() {
 /**
  * Hook para consumir os usuários online via canal de presença.
  */
-export function useOnlineUsers() {
+export function useOnlineUsers(): Map<string, PresenceState> {
   const { user } = useAuth();
-  const stateRef = useRef<Map<string, PresenceState>>(new Map());
-  const [, force] = (function useForce() {
-    // pequeno re-render trigger
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const r = useRef(0);
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const [, set] = (require("react") as typeof import("react")).useState(0);
-    return [r.current, () => set((n) => n + 1)] as const;
-  })();
+  const [presences, setPresences] = useState<Map<string, PresenceState>>(new Map());
 
   useEffect(() => {
     if (!user) return;
@@ -173,8 +165,7 @@ export function useOnlineUsers() {
           if (p?.user_id) map.set(p.user_id, p);
         });
       });
-      stateRef.current = map;
-      force();
+      setPresences(map);
     };
 
     channel
@@ -189,5 +180,5 @@ export function useOnlineUsers() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  return stateRef.current;
+  return presences;
 }
