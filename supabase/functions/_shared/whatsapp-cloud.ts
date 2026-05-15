@@ -367,13 +367,18 @@ export async function sendHandoffTemplate(opts: {
 }): Promise<SendResult> {
   const templateName = Deno.env.get("HANDOFF_TEMPLATE_NAME") || "handoff_k2";
   const language = Deno.env.get("HANDOFF_TEMPLATE_LANG") || "pt_BR";
+  const brand = Deno.env.get("HANDOFF_TEMPLATE_BRAND") || "K2 Network";
   const nome = firstName(opts.customerName) || opts.customerName || "";
+  // Template handoff_k2 aprovado na Meta com 3 variáveis:
+  //   {{1}} = nome do cliente
+  //   {{2}} = contexto curto do handoff
+  //   {{3}} = marca / time (ex.: "K2 Network")
   return await sendTemplate({
     creds: opts.creds,
     phone: opts.phone,
     templateName,
     language,
-    variables: [nome, opts.contexto || ""],
+    variables: [nome, opts.contexto || "", brand],
   });
 }
 
