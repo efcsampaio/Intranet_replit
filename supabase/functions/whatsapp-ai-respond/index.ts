@@ -2,7 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
-import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText } from "../_shared/whatsapp-cloud.ts";
+import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText, sendHandoffMessage } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -307,8 +307,10 @@ async function executeHandoffFinanceiro(opts: {
   campaign: any;
   phone: string;
   args: { summary?: string; subject?: string };
+  cloudCreds: CloudCredentials | null;
+  handoffNumber: string | null;
 }): Promise<{ ok: boolean; reason?: string }> {
-  const { admin, campaign, phone, args } = opts;
+  const { admin, campaign, phone, args, cloudCreds, handoffNumber } = opts;
   if (!campaign) return { ok: false, reason: "no_campaign" };
 
   const briefing =
@@ -334,6 +336,21 @@ async function executeHandoffFinanceiro(opts: {
     return { ok: false, reason: updErr.message };
   }
   console.log("[handoff-financeiro] campaign marked as pendencia_financeira", campaign.id);
+
+  // Notifica equipe via WhatsApp respeitando janela de 24h (free vs template)
+  if (cloudCreds && handoffNumber) {
+    const r = await sendHandoffMessage({
+      admin,
+      creds: cloudCreds,
+      phone: handoffNumber,
+      channel: "financeiro",
+      customerName: campaign.client_name,
+      briefing,
+    });
+    console.log("[handoff-financeiro] notify", { mode: r.mode, ok: r.ok, status: r.status });
+  } else {
+    console.warn("[handoff-financeiro] cloud creds ou número de handoff ausente — apenas registrado no DB");
+  }
   return { ok: true, reason: "saved" };
 }
 
@@ -351,8 +368,9 @@ async function executeHandoffCommercial(opts: {
     summary?: string;
   };
   commercialNumber: string | null;
+  cloudCreds: CloudCredentials | null;
 }): Promise<{ ok: boolean; reason?: string }> {
-  const { admin, evoUrl, evoKey, evoInstance, campaign, phone, args, commercialNumber } = opts;
+  const { admin, campaign, phone, args, commercialNumber, cloudCreds } = opts;
 
   console.log("[handoff-comercial] iniciando", {
     campaignId: campaign?.id ?? null,
@@ -393,26 +411,32 @@ async function executeHandoffCommercial(opts: {
     `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
     `_Continue o atendimento direto com o cliente._`;
 
-  let evoOk = false;
-  if (commercialNumber) {
+  let sendOk = false;
+  let sendMode: "freeform" | "template" | "skipped" = "skipped";
+  if (commercialNumber && cloudCreds) {
     try {
-      const instance = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
-      console.log("[handoff-comercial] sending whatsapp", { instance, to: commercialNumber, briefingLen: briefing.length });
-      const sent = await sendWhatsApp(evoUrl, evoKey, instance, commercialNumber, briefing);
-      evoOk = sent.ok;
-      if (!sent.ok) {
-        console.error("[handoff-comercial] send failed", { status: sent.status, response: sent.response });
+      const r = await sendHandoffMessage({
+        admin,
+        creds: cloudCreds,
+        phone: commercialNumber,
+        channel: "comercial",
+        customerName: campaign.client_name,
+        briefing,
+      });
+      sendOk = r.ok;
+      sendMode = r.mode;
+      if (!r.ok) {
+        console.error("[handoff-comercial] envio falhou", { mode: r.mode, status: r.status, error: r.error });
       } else {
-        console.log("[handoff-comercial] send ok", { status: sent.status });
+        console.log("[handoff-comercial] enviado", { mode: r.mode, status: r.status });
       }
     } catch (err) {
-      console.error("[handoff-comercial] falha no envio", {
+      console.error("[handoff-comercial] erro no envio", {
         message: err instanceof Error ? err.message : String(err),
-        stack: err instanceof Error ? err.stack : undefined,
       });
     }
   } else {
-    console.error("[handoff-comercial] COMMERCIAL_HANDOFF_NUMBER ausente — briefing salvo no DB mas não enviado");
+    console.error("[handoff-comercial] commercialNumber ou cloudCreds ausentes — briefing salvo no DB mas não enviado");
   }
 
   const { error: updErr } = await admin
@@ -471,7 +495,7 @@ async function executeHandoffCommercial(opts: {
     console.warn("post-handoff notify error:", e);
   }
 
-  return { ok: true, reason: evoOk ? "sent" : "saved_only" };
+  return { ok: true, reason: sendOk ? `sent_${sendMode}` : "saved_only" };
 }
 
 // Busca KB por keyword
@@ -1172,7 +1196,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       }
     }
 
-    const financialPolicyNote = `\n\n[POLÍTICA — PEDIDOS FINANCEIROS]\nQuando o cliente perguntar sobre débitos, boletos, 2ª via de fatura, negociação de dívida, parcelamento ou qualquer assunto claramente financeiro, NÃO trate como lead comercial e NÃO chame handoff_commercial. Use a tool **handoff_financeiro** com subject e summary do pedido — isso registra a pendência para o time financeiro verificar e retornar ao cliente.`;
+    const financialPolicyNote = `\n\n[POLÍTICA — ROTEAMENTO DE HANDOFF]\n- Necessidade COMERCIAL (plano novo, voltar a ser cliente, upgrade, oferta): use a tool **handoff_commercial**.\n- Necessidade FINANCEIRA (débito, boleto, 2ª via, negociação, parcelamento, acordo, atraso): use a tool **handoff_financeiro** com subject e summary.\nVocê NÃO precisa se preocupar com template/janela de 24h — o backend decide automaticamente como entregar a mensagem ao time. Apenas escolha a tool correta.`;
 
     // 🎭 SEPARAÇÃO DE PERSONAS:
     // - Se a conversa pertence a uma campanha de churn → persona é ELIS (K2 Network), SEM o prompt da Cecília/VerificaNet
@@ -1282,10 +1306,18 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               phone,
               args: fargs,
               commercialNumber: COMMERCIAL_NUMBER,
+              cloudCreds,
             });
             result = { ok: handoffRes.ok, reason: handoffRes.reason };
           } else if (fname === "handoff_financeiro") {
-            const finRes = await executeHandoffFinanceiro({ admin, campaign: churn, phone, args: fargs });
+            const finRes = await executeHandoffFinanceiro({
+              admin,
+              campaign: churn,
+              phone,
+              args: fargs,
+              cloudCreds,
+              handoffNumber: COMMERCIAL_NUMBER,
+            });
             result = { ok: finRes.ok, reason: finRes.reason };
           } else if (fname === "send_marketing_material") {
             const matRes = await executeSendMarketingMaterial({
