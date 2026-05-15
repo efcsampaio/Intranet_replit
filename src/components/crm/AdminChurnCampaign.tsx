@@ -570,12 +570,8 @@ export function AdminChurnCampaign() {
   // Estratégia: normaliza raw/oficial, tenta regras explícitas conhecidas do IXC
   // e depois aplica match genérico bidirecional, escolhendo o casamento mais longo.
   const matchOfficialLabel = (raw: string | null | undefined): string | null => {
-    console.log('### DEBUG_MATCH_LABEL_INPUT ###', { rawReason: raw });
     const normalizedRaw = normalizeReason(raw);
-    if (!normalizedRaw) {
-      console.log('### DEBUG_MATCH_LABEL_OUTPUT ###', { rawReason: raw, matchedLabel: null, reason: 'empty_normalized' });
-      return null;
-    }
+    if (!normalizedRaw) return null;
 
     if (/^motivo\s+#?\s*\d+$/i.test(raw ?? "") || /^motivo\s+\d+$/.test(normalizedRaw)) {
       // TODO: futuramente tentar fallback via `obs_cancelamento` ou cache de `motivo_cancela` do IXC.
@@ -624,20 +620,23 @@ export function AdminChurnCampaign() {
 
   const reasonOptions = useMemo(() => {
     const counts = new Map<string, number>();
-    let unmatched = 0;
+    let matchedCount = 0;
+    let noMatchCount = 0;
     baseItems.forEach((i) => {
-      const matched = matchOfficialLabel(i.cancellation_reason);
-      console.log('### DEBUG_MATCH_LABEL_OUTPUT ###', { rawReason: i.cancellation_reason, matchedLabel: matched });
-      if (matched) counts.set(matched, (counts.get(matched) ?? 0) + 1);
-      else if (i.cancellation_reason) unmatched++;
+      const matchedLabel = matchOfficialLabel(i.cancellation_reason);
+      if (matchedLabel !== null) {
+        matchedCount++;
+        counts.set(matchedLabel, (counts.get(matchedLabel) ?? 0) + 1);
+      } else {
+        noMatchCount++;
+      }
     });
     if (typeof window !== "undefined" && baseItems.length > 0) {
-      // Debug temporário — comparar com `motivo_summary` retornado pela edge function.
       // eslint-disable-next-line no-console
       console.log(
         "[reasonOptions] base=", baseItems.length,
-        "casados=", baseItems.length - unmatched,
-        "sem_match_oficial=", unmatched,
+        "casados=", matchedCount,
+        "sem_match_oficial=", noMatchCount,
       );
     }
     return savedReasonOptions
