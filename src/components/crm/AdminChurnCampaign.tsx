@@ -344,9 +344,10 @@ export function AdminChurnCampaign() {
 
   // Carrega opções salvas de perfil do banco (motivos são FIXOS, vide acima).
   useEffect(() => {
-    setSavedReasonOptions(
-      OFFICIAL_IXC_REASONS.map((label) => ({ key: label, label })),
-    );
+    setSavedReasonOptions([
+      ...OFFICIAL_IXC_REASONS.map((label) => ({ key: label, label })),
+      { key: OTHER_REASON_LABEL, label: OTHER_REASON_LABEL },
+    ]);
     (async () => {
       const { data } = await supabase
         .from("ixc_churn_filter_options" as any)
