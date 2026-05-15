@@ -1626,7 +1626,7 @@ export function AdminChurnCampaign() {
                 all: () => true,
                 acionados: (c) => c.status_winback !== "nao_acionado",
                 responderam: (c) => ["respondeu","interesse","em_negociacao","recuperado"].includes(c.status_winback),
-                nao_interagiu: (c) => c.status_winback === "acionado",
+                provedor_atual: (c) => !!c.current_provider,
                 interesse: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao",
                 sem_interesse: (c) => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta",
                 recuperados: (c) => c.status_winback === "recuperado",
