@@ -254,3 +254,97 @@ export function renderTemplatePreview(
       return `[template:${templateName}] ${v.join(" | ")}`;
   }
 }
+
+// =====================================================================
+// Janela de 24h + handoff (comercial / financeiro)
+// Regra Meta: dentro da janela de 24h da última mensagem inbound do número,
+// podemos enviar texto livre. Fora da janela, somente template aprovado.
+// =====================================================================
+
+export type HandoffChannel = "comercial" | "financeiro";
+
+/**
+ * Retorna true se houve mensagem INBOUND (role='user') desse telefone
+ * nas últimas 24h em qualquer conversation. Usa whatsapp_conversations
+ * (que guarda o phone) join com whatsapp_messages.
+ */
+export async function isInside24hWindow(
+  admin: any,
+  phone: string,
+): Promise<boolean> {
+  try {
+    const sanitized = sanitizePhone(phone);
+    if (!sanitized) return false;
+    const { data: convs } = await admin
+      .from("whatsapp_conversations")
+      .select("id")
+      .eq("phone", sanitized);
+    const ids = (convs ?? []).map((c: any) => c.id);
+    if (ids.length === 0) return false;
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data: msgs } = await admin
+      .from("whatsapp_messages")
+      .select("created_at")
+      .in("conversation_id", ids)
+      .eq("role", "user")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    return Array.isArray(msgs) && msgs.length > 0;
+  } catch (e) {
+    console.warn("[isInside24hWindow] error:", e);
+    return false;
+  }
+}
+
+/**
+ * Envia mensagem de handoff respeitando a janela de 24h da Meta.
+ * - Dentro de 24h → texto livre (briefing completo se fornecido).
+ * - Fora de 24h → template padrão `handoff_k2` (configurável via env
+ *   HANDOFF_TEMPLATE_NAME) com variáveis [nome, canal, "K2 Telecom"].
+ */
+export async function sendHandoffMessage(opts: {
+  admin: any;
+  creds: CloudCredentials;
+  phone: string;
+  channel: HandoffChannel;
+  customerName?: string;
+  briefing?: string; // texto rico p/ modo livre (interno)
+}): Promise<SendResult & { mode: "freeform" | "template" }> {
+  const { admin, creds, phone, channel, customerName, briefing } = opts;
+  const inside = await isInside24hWindow(admin, phone);
+
+  if (inside) {
+    const text =
+      briefing && briefing.trim().length > 0
+        ? briefing
+        : channel === "comercial"
+          ? `Olá ${customerName ?? ""}, aqui é o time comercial da K2. Podemos continuar seu atendimento por aqui?`
+          : `Olá ${customerName ?? ""}, aqui é o time financeiro da K2. Podemos te ajudar com débitos/boletos por aqui?`;
+    const r = await sendText({ creds, phone, text });
+    console.log("[handoff] freeform", { phone, channel, ok: r.ok, status: r.status });
+    return { ...r, mode: "freeform" };
+  }
+
+  const templateName = Deno.env.get("HANDOFF_TEMPLATE_NAME") || "handoff_k2";
+  const r = await sendTemplate({
+    creds,
+    phone,
+    templateName,
+    language: "pt_BR",
+    variables: [
+      customerName ?? "",
+      channel === "comercial" ? "comercial" : "financeiro",
+      "K2 Telecom",
+    ],
+  });
+  console.log("[handoff] template", {
+    phone,
+    channel,
+    template: templateName,
+    ok: r.ok,
+    status: r.status,
+    error: r.error,
+  });
+  return { ...r, mode: "template" };
+}
