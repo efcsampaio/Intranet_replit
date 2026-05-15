@@ -205,6 +205,55 @@ Deno.serve(async (req) => {
       if (updErr) {
         console.error("[antecipacao] update falhou", cand.id, updErr.message);
       }
+
+      // Registra disparo no histórico de WhatsApp para aparecer no modal de conversas
+      try {
+        const phoneNorm = sanitizePhone(cand.phone);
+        const previewText =
+          `Olá ${nome}! 👋\n\nSua instalação está agendada para *${dataAtual}*.\n\n` +
+          `Surgiu uma vaga para *amanhã, ${targetDateBR}* — quer antecipar? ` +
+          `Toque em *Quero antecipar* ou *Não, manter agendamento*.`;
+        let convId: string | null = null;
+        const { data: convExisting } = await admin
+          .from("whatsapp_conversations")
+          .select("id")
+          .eq("phone", phoneNorm)
+          .order("last_message_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (convExisting?.id) {
+          convId = convExisting.id;
+        } else {
+          const { data: newConv } = await admin
+            .from("whatsapp_conversations")
+            .insert({ phone: phoneNorm, status: "open" })
+            .select("id")
+            .single();
+          convId = newConv?.id ?? null;
+        }
+        if (convId) {
+          await admin.from("whatsapp_messages").insert({
+            conversation_id: convId,
+            role: "bot",
+            content: previewText,
+            wa_message_id: result.messageId ?? null,
+            status: "sent",
+            metadata: {
+              kind: "agenda_antecipacao",
+              template: TEMPLATE_NAME,
+              target_date: target.iso,
+              installation_id: cand.id,
+            },
+          });
+          await admin
+            .from("whatsapp_conversations")
+            .update({ last_message_at: nowIso })
+            .eq("id", convId);
+        }
+      } catch (logErr) {
+        console.error("[antecipacao] falha ao logar conversa", cand.id, logErr);
+      }
+
       invited++;
     }
 
