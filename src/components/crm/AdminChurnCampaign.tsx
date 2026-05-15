@@ -1576,7 +1576,13 @@ export function AdminChurnCampaign() {
                     <button
                       key={k.key}
                       type="button"
-                      onClick={() => setCampaignStatusFilter(active ? "all" : k.key)}
+                      onClick={() => {
+                        if (k.key === "provedor_atual") {
+                          setShowProviderModal(true);
+                          return;
+                        }
+                        setCampaignStatusFilter(active ? "all" : k.key);
+                      }}
                       className={cn(
                         "text-center rounded-md px-1 py-1 transition-all border",
                         active ? "border-k2-cyan/60 bg-k2-cyan/10" : "border-transparent hover:border-white/10 hover:bg-white/5",
