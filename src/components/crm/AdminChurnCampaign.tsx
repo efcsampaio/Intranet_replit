@@ -622,7 +622,11 @@ export function AdminChurnCampaign() {
     return best?.label ?? null;
   };
 
-  const reasonOptions = useMemo(() => {
+  const matchOfficialLabelLogged = (raw: string | null | undefined): string | null => {
+    const matchedLabel = matchOfficialLabel(raw);
+    console.log('### DEBUG_MATCH_LABEL_OUTPUT ###', { rawReason: raw, matchedLabel });
+    return matchedLabel;
+  };
     const counts = new Map<string, number>();
     let unmatched = 0;
     baseItems.forEach((i) => {
