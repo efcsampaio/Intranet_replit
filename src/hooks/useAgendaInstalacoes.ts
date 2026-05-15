@@ -34,6 +34,10 @@ export interface InstallationContact {
   data_fechamento?: string | null;
   data_final?: string | null;
   data_hora_final?: string | null;
+  anticipation_status?: "invited" | "wants_anticipate" | "declined" | "anticipated" | null;
+  anticipation_target_date?: string | null;
+  anticipation_invited_at?: string | null;
+  confirmed_keep_original?: boolean | null;
 }
 
 export function useAgendaInstalacoes(daysAhead: number = 7) {
