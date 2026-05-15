@@ -412,10 +412,10 @@ Deno.serve(async (req) => {
       // Aceita payloads exatos dos quick-reply OU heurística pelo título do botão
       const isAntSim =
         rawNorm === "antecipar_sim" ||
-        /^(quero\s*antecipar|sim,?\s*antecipar|✅\s*antecipar|antecipar)$/.test(rawNorm);
+        /(quero\s*antecipar|sim,?\s*antecipar|✅\s*antecipar|antecipar\s*amanh|^antecipar\b)/.test(rawNorm);
       const isAntNao =
         rawNorm === "antecipar_nao" ||
-        /^(n[aã]o,?\s*manter|manter\s*agendamento|❌\s*manter|n[aã]o\s*antecipar)$/.test(rawNorm);
+        /(n[aã]o,?\s*manter|manter\s*(o\s*)?agendamento|❌\s*manter|n[aã]o\s*antecipar|n[aã]o\s*quero\s*antecipar)/.test(rawNorm);
 
       if (isAntSim || isAntNao) {
         const phoneVariants = Array.from(
