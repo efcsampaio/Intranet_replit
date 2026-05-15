@@ -182,7 +182,10 @@ const GerenciamentoUsuarios = () => {
             type="text"
             placeholder="Buscar por nome ou e-mail..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            className={filterInputClass + " w-full pl-9 pr-4 py-2 text-sm"}
+          />
+        </div>
             className={filterInputClass + " w-full pl-9 pr-4 py-2 text-sm"}
           />
         </div>
