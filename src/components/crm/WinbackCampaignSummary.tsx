@@ -97,7 +97,7 @@ const STATUS_LABELS: Record<StatusWinback, string> = {
   sem_resposta: "Sem resposta",
   recuperado: "Recuperado",
   pendencia_financeira: "Pendência financeira",
-  resolvido_financeiro: "Atendido (financeiro)",
+  resolvido_financeiro: "Pendência resolvida",
 };
 
 const ALL_STATUSES: StatusWinback[] = [
@@ -388,8 +388,8 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
         }> = [
           {
             key: "disparados",
-            label: "Contatos disparados",
-            legend: "mensagens enviadas",
+            label: "Mensagens disparadas",
+            legend: "Clientes já acionados pela Elis",
             icon: Send,
             accent: "text-k2-cyan border-k2-cyan/40 bg-k2-cyan/[0.06] hover:bg-k2-cyan/10",
             pred: (c) => c.sent_at !== null,
@@ -397,7 +397,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           {
             key: "responderam",
             label: "Responderam",
-            legend: "interagiram com o bot",
+            legend: "Clientes que interagiram com a Elis",
             icon: MessageCircle,
             accent: "text-k2-blue-accent border-k2-blue-accent/40 bg-k2-blue-accent/[0.06] hover:bg-k2-blue-accent/10",
             pred: (c) =>
@@ -405,8 +405,8 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           },
           {
             key: "prontos",
-            label: "Prontos para comercial",
-            legend: "aguardando contato da equipe",
+            label: "Oportunidades comerciais",
+            legend: "Clientes prontos para atendimento do time",
             icon: UserCheck,
             accent: "text-amber-300 border-amber-400/40 bg-amber-400/[0.06] hover:bg-amber-400/10",
             pred: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao",
@@ -419,8 +419,8 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           },
           {
             key: "agendados",
-            label: "Agendados (callback)",
-            legend: "retorno agendado pela IA",
+            label: "Agendados",
+            legend: "Instalações/contatos já agendados",
             icon: CalendarClock,
             accent: "text-violet-300 border-violet-400/40 bg-violet-400/[0.06] hover:bg-violet-400/10",
             pred: (c) => (c as any).scheduled_callback_at != null && c.status_winback !== "recuperado",
@@ -428,23 +428,23 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           {
             key: "recuperados",
             label: "Recuperados",
-            legend: "voltaram para a base",
+            legend: "Clientes que voltaram a ser K2",
             icon: TrendingUp,
             accent: "text-emerald-300 border-emerald-400/40 bg-emerald-400/[0.06] hover:bg-emerald-400/10",
             pred: (c) => c.status_winback === "recuperado",
           },
           {
             key: "handoff",
-            label: "Handoff / Humano",
-            legend: "transferidos para equipe",
+            label: "Atendimentos humanos",
+            legend: "Conversas encaminhadas para a equipe",
             icon: Headphones,
             accent: "text-orange-300 border-orange-400/40 bg-orange-400/[0.06] hover:bg-orange-400/10",
             pred: (c) => (c as any).handoff_sent_at != null,
           },
           {
             key: "financeiro",
-            label: "Pendência financeira",
-            legend: "aguardando financeiro",
+            label: "Pendências financeiras",
+            legend: "Clientes aguardando retorno do financeiro",
             icon: Headphones,
             accent: "text-amber-200 border-amber-500/40 bg-amber-500/[0.06] hover:bg-amber-500/10",
             pred: (c) => c.status_winback === "pendencia_financeira",

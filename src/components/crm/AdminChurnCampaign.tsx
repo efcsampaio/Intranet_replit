@@ -105,7 +105,7 @@ export const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: st
   sem_resposta:  { label: "Sem resposta",   cls: "bg-slate-600/30 border-slate-400/30 text-slate-300" },
   recuperado:    { label: "Recuperado",     cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
   pendencia_financeira: { label: "Pendência financeira", cls: "bg-amber-500/15 border-amber-500/40 text-amber-200" },
-  resolvido_financeiro: { label: "Atendido (financeiro)", cls: "bg-slate-500/15 border-slate-400/40 text-slate-300" },
+  resolvido_financeiro: { label: "Pendência resolvida", cls: "bg-slate-500/15 border-slate-400/40 text-slate-300" },
 };
 
 // Considera um cliente "pronto para reacionar" se foi acionado há >3 dias e não houve resposta.
@@ -745,17 +745,13 @@ export function AdminChurnCampaign() {
           <div className="space-y-5 text-sm text-slate-200">
             <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
               <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
-                <Send className="w-4 h-4" /> Fluxo da campanha
+                <Send className="w-4 h-4" /> Como a Elis trabalha o Winback
               </h4>
               <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
-                <li>Clientes cancelados são importados para a campanha Winback.</li>
-                <li>A IA dispara mensagem via WhatsApp no horário agendado.</li>
-                <li>O bot identifica interesse, objeções e intenção de retorno.</li>
-                <li>Clientes interessados são marcados como <strong className="text-amber-300">"Pronto p/ comercial"</strong>.</li>
-                <li>Clientes que pedem retorno têm callback agendado (<code className="text-violet-300">scheduled_callback_at</code> preenchido automaticamente).</li>
-                <li>Casos fora do escopo acionam handoff para equipe humana.</li>
-                <li>2º disparo automático ocorre <strong>24h depois</strong> para quem não respondeu.</li>
-                <li>Cron verifica reativações no IXC e marca como <strong className="text-emerald-300">"Recuperado"</strong>.</li>
+                <li>Elis identifica clientes cancelados com potencial de retorno.</li>
+                <li>Dispara mensagens automáticas oferecendo retorno para a K2.</li>
+                <li>Quando o cliente demonstra interesse, vira uma <strong className="text-amber-300">oportunidade comercial</strong>.</li>
+                <li>Quando o cliente pede financeiro, vira uma <strong className="text-amber-200">pendência financeira</strong>.</li>
               </ul>
             </section>
 
@@ -793,17 +789,13 @@ export function AdminChurnCampaign() {
 
             <section className="rounded-lg border border-white/10 bg-slate-950/60 p-4 space-y-2">
               <h4 className="font-semibold text-k2-cyan flex items-center gap-2">
-                <XCircle className="w-4 h-4" /> Encerramento das campanhas
+                <XCircle className="w-4 h-4" /> Quando uma campanha é encerrada?
               </h4>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Uma campanha sai de <strong className="text-emerald-300">Ativa</strong> e vai para
-                {" "}<strong className="text-slate-200">Encerrada</strong> quando:
-              </p>
               <ul className="list-disc pl-5 space-y-1 text-xs text-slate-300">
-                <li>Todos os contatos da campanha já receberam o 1º e o 2º disparo (Copa do Mundo, +24h sem resposta).</li>
-                <li>Não há mais contatos em <code className="text-slate-200">nao_acionado</code> ou <code className="text-slate-200">acionado</code> aguardando interação — o cron <code className="text-violet-300">winback-auto-second-shot</code> finaliza os pendentes como <em>sem_resposta</em>.</li>
-                <li>Casos de <strong className="text-amber-300">pendência financeira</strong> são encerrados ao clicar em "Cliente atendido".</li>
-                <li>Encerramento manual: botão <strong className="text-rose-300">Encerrar</strong> em cada card de campanha.</li>
+                <li>Todos os clientes da fila foram acionados (1º disparo).</li>
+                <li>As tentativas de 2º disparo foram concluídas.</li>
+                <li>Não existem mais contatos em status "Não acionado" ou "Acionado".</li>
+                <li>Pendências financeiras foram marcadas como "Resolvidas" ou a campanha foi encerrada manualmente.</li>
               </ul>
               <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
                 Cada card de campanha mostra <strong>"Previsto encerrar em"</strong> (estimativa: data do último disparo agendado + 1 dia)
@@ -950,9 +942,10 @@ export function AdminChurnCampaign() {
                     size="sm"
                     variant="outline"
                     onClick={() => handleFinanceResolved(c.id, c.winback_note)}
+                    title="Marcar pendência financeira como resolvida"
                     className="border-amber-500/50 text-amber-200 hover:bg-amber-500/10"
                   >
-                    <CheckCircle2 className="w-3 h-3 mr-1" /> Cliente atendido
+                    <CheckCircle2 className="w-3 h-3 mr-1" /> Resolver pendência
                   </Button>
                 </div>
               </div>
@@ -1563,7 +1556,7 @@ export function AdminChurnCampaign() {
               { key: "all", label: "Total", value: list.length, cls: "text-slate-200", pred: null },
               { key: "acionados", label: "Acionados", value: count(c => c.status_winback !== "nao_acionado"), cls: "text-k2-blue-accent", pred: (c) => c.status_winback !== "nao_acionado" },
               { key: "responderam", label: "Responderam", value: count(respondeuPred), cls: "text-k2-cyan", pred: respondeuPred },
-              { key: "provedor_atual", label: "Provedor atual", value: count(c => !!c.current_provider), cls: "text-sky-300", pred: (c) => !!c.current_provider },
+              { key: "provedor_atual", label: "Provedor atual", value: count(c => !!c.current_provider), cls: "text-sky-300", pred: (c) => !!c.current_provider, hint: "Quem informou concorrente" } as any,
               { key: "interesse", label: "Interesse", value: count(c => c.status_winback === "interesse" || c.status_winback === "em_negociacao"), cls: "text-amber-300", pred: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao" },
               { key: "sem_interesse", label: "Sem interesse", value: count(c => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta"), cls: "text-rose-300", pred: (c) => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta" },
               { key: "recuperados", label: "Recuperados", value: count(c => c.status_winback === "recuperado"), cls: "text-emerald-300", pred: (c) => c.status_winback === "recuperado" },
@@ -1576,6 +1569,7 @@ export function AdminChurnCampaign() {
                     <button
                       key={k.key}
                       type="button"
+                      title={(k as any).hint ?? undefined}
                       onClick={() => {
                         if (k.key === "provedor_atual") {
                           setShowProviderModal(true);
@@ -1590,6 +1584,9 @@ export function AdminChurnCampaign() {
                     >
                       <div className={cn("text-lg font-semibold tabular-nums", k.cls)}>{k.value}</div>
                       <div className="text-[10px] uppercase tracking-wide text-slate-400">{k.label}</div>
+                      {k.key === "provedor_atual" && (
+                        <div className="text-[9px] text-slate-500 normal-case mt-0.5">Quem informou concorrente</div>
+                      )}
                     </button>
                   );
                 })}

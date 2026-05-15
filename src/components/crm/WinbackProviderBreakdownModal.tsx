@@ -62,14 +62,14 @@ export function WinbackProviderBreakdownModal({ open, onClose, contacts }: Props
         className="w-full sm:max-w-2xl bg-slate-900 border-white/10 text-slate-100 overflow-y-auto"
       >
         <SheetHeader>
-          <SheetTitle className="text-slate-100">Provedor Atual - Detalhamento</SheetTitle>
+          <SheetTitle className="text-slate-100">Análise de concorrentes</SheetTitle>
           <SheetDescription className="text-slate-400">
-            {total} cliente{total === 1 ? "" : "s"}
+            Clientes que informaram o provedor atual · {total} cliente{total === 1 ? "" : "s"}
           </SheetDescription>
         </SheetHeader>
 
         <section className="mt-6">
-          <h4 className="text-sm font-semibold text-slate-200 mb-3">Principais Provedores Informados</h4>
+          <h4 className="text-sm font-semibold text-slate-200 mb-3">Principais provedores informados</h4>
           {grouped.length === 0 ? (
             <p className="text-sm text-slate-400 text-center py-6">
               Nenhum cliente informou o provedor atual ainda.
@@ -77,7 +77,11 @@ export function WinbackProviderBreakdownModal({ open, onClose, contacts }: Props
           ) : (
             <div className="space-y-2 rounded-lg border border-white/10 bg-slate-950/60 p-4">
               {grouped.map((g) => (
-                <div key={g.name} className="flex items-center gap-3">
+                <div
+                  key={g.name}
+                  className="flex items-center gap-3"
+                  title={`${g.name}: ${g.count} clientes (${g.pct.toFixed(0)}%)`}
+                >
                   <div className="w-24 text-xs text-slate-300 font-medium truncate">{g.name}</div>
                   <div className="flex-1 h-5 rounded bg-slate-800/80 overflow-hidden">
                     <div
