@@ -2088,6 +2088,16 @@ export function AdminChurnCampaign() {
             if (campaignLabelFilter === "__sem_rotulo__") {
               if (c.campaign_label && c.campaign_label.trim()) return false;
             } else if (campaignLabelFilter !== "todas" && c.campaign_label !== campaignLabelFilter) return false;
+            // Visões rápidas (Quick Filters)
+            if (quickFilter === "oport_hoje") {
+              const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+              const isInteresse = c.status_winback === "interesse" || c.status_winback === "em_negociacao";
+              const created = c.created_at ? new Date(c.created_at).getTime() : 0;
+              if (!isInteresse || created < todayStart.getTime()) return false;
+            } else if (quickFilter === "fin_provedor") {
+              if (c.status_winback !== "pendencia_financeira") return false;
+              if (!c.current_provider || !c.current_provider.trim()) return false;
+            }
             return true;
           });
 
