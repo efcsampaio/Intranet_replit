@@ -130,6 +130,16 @@ Deno.serve(async (req) => {
         payload.status_contato = existing?.status_contato ?? "nao_contatado";
       }
 
+      // Detecta antecipação efetivada: cliente quis antecipar e o IXC moveu
+      // a OS para a data oferecida → marca como "anticipated" para parar o "piscando".
+      if (
+        existing?.anticipation_status === "wants_anticipate" &&
+        existing?.anticipation_target_date &&
+        scheduled_at.slice(0, 10) === existing.anticipation_target_date
+      ) {
+        payload.anticipation_status = "anticipated";
+      }
+
       const { error } = await admin
         .from("installation_contacts")
         .upsert(payload, { onConflict: "os_id" });
