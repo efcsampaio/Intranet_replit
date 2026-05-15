@@ -1196,7 +1196,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       }
     }
 
-    const financialPolicyNote = `\n\n[POLÍTICA — PEDIDOS FINANCEIROS]\nQuando o cliente perguntar sobre débitos, boletos, 2ª via de fatura, negociação de dívida, parcelamento ou qualquer assunto claramente financeiro, NÃO trate como lead comercial e NÃO chame handoff_commercial. Use a tool **handoff_financeiro** com subject e summary do pedido — isso registra a pendência para o time financeiro verificar e retornar ao cliente.`;
+    const financialPolicyNote = `\n\n[POLÍTICA — ROTEAMENTO DE HANDOFF]\n- Necessidade COMERCIAL (plano novo, voltar a ser cliente, upgrade, oferta): use a tool **handoff_commercial**.\n- Necessidade FINANCEIRA (débito, boleto, 2ª via, negociação, parcelamento, acordo, atraso): use a tool **handoff_financeiro** com subject e summary.\nVocê NÃO precisa se preocupar com template/janela de 24h — o backend decide automaticamente como entregar a mensagem ao time. Apenas escolha a tool correta.`;
 
     // 🎭 SEPARAÇÃO DE PERSONAS:
     // - Se a conversa pertence a uma campanha de churn → persona é ELIS (K2 Network), SEM o prompt da Cecília/VerificaNet
