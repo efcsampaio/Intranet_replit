@@ -546,43 +546,73 @@ export function AdminChurnCampaign() {
   }, [baseItems, savedProfileOptions]);
 
   // Lista FIXA de motivos oficiais do IXC (não auto-adiciona motivos vindos da busca).
-  // O motivo real vindo do IXC pode chegar em variações de caixa, acento, pontuação
-  // e até com sufixos (ex.: "Insatisfação - Qualidade Do Serviço - Contrato Vigente").
-  // Por isso o match é feito por chave canônica (só alfanumérico, sem acento, lower)
-  // usando `startsWith` em relação à label oficial — assim qualquer variação que
-  // comece com a label canônica é considerada o mesmo motivo.
-  const canonicalKey = (s: string | null | undefined) =>
-    (s ?? "")
+  // O motivo real vindo do IXC pode chegar em variações de caixa, acento, hífen,
+  // pontuação, erro de digitação e até com sufixos. A normalização abaixo deixa
+  // raw e labels oficiais na mesma base textual antes do casamento.
+  const normalizeReason = (text: string | null | undefined): string =>
+    (text ?? "")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "");
+      .replace(/\s*[-–—]\s*/g, " ")
+      .replace(/[’']/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
 
   const officialKeyFor = useMemo(() => {
-    const m = new Map<string, string>(); // filter key (label) → canonical
-    OFFICIAL_IXC_REASONS.forEach((label) => m.set(label, canonicalKey(label)));
+    const m = new Map<string, string>(); // filter key (label) → normalized
+    OFFICIAL_IXC_REASONS.forEach((label) => m.set(label, normalizeReason(label)));
     return m;
   }, [OFFICIAL_IXC_REASONS]);
 
   // Encontra a label oficial que case com o motivo bruto do item (ou null).
-  // Estratégia (bidirecional, pega o casamento mais longo):
-  //   1) chave canônica idêntica
-  //   2) raw começa com a oficial (ex.: "Insatisfação - Qualidade do serviço - Contrato Vigente")
-  //   3) oficial começa com a raw (ex.: raw curto "Mudança de endereço")
-  //   4) raw contém a oficial em qualquer posição
-  // Isso reduz drasticamente os "não casados" que faziam a soma do dropdown
-  // ficar muito abaixo do total (ex.: 64/193) por causa de variações de texto.
+  // Estratégia: normaliza raw/oficial, tenta regras explícitas conhecidas do IXC
+  // e depois aplica match genérico bidirecional, escolhendo o casamento mais longo.
   const matchOfficialLabel = (raw: string | null | undefined): string | null => {
-    const k = canonicalKey(raw);
-    if (!k) return null;
+    const normalizedRaw = normalizeReason(raw);
+    if (!normalizedRaw) return null;
+
+    if (/^motivo\s+#?\s*\d+$/i.test(raw ?? "") || /^motivo\s+\d+$/.test(normalizedRaw)) {
+      // TODO: futuramente tentar fallback via `obs_cancelamento` ou cache de `motivo_cancela` do IXC.
+      return null;
+    }
+
+    if (normalizedRaw.includes("qualidade") && normalizedRaw.includes("servico")) {
+      return "Insatisfação - Qualidade do serviço";
+    }
+    if (
+      normalizedRaw.includes("combo") ||
+      (normalizedRaw.includes("tv") && normalizedRaw.includes("internet movel"))
+    ) {
+      return "Contratou outro Provedor com combo";
+    }
+    if (normalizedRaw.includes("processos adm")) {
+      return "Insatisfação - Processos ADM's ou Atendimento";
+    }
+    if (normalizedRaw.startsWith("mudanca de endereco nao atendemos")) {
+      return "Mudança de endereço - Não atendemos";
+    }
+    if (normalizedRaw.startsWith("mudanca de endereco nao temos cobertura")) {
+      return "Mudança de endereço - Não temos cobertura";
+    }
+    if (normalizedRaw.startsWith("mudanca de endereco")) {
+      // Fallback temporário: motivo genérico de mudança de endereço vai para a opção oficial mais próxima.
+      return "Mudança de endereço - Não atendemos";
+    }
+    if (normalizedRaw.includes("problemas pessoais") || normalizedRaw.includes("probelmas pessoais")) {
+      return "Problemas Pessoais";
+    }
+
     let best: { label: string; score: number } | null = null;
     for (const [label, oKey] of officialKeyFor) {
       if (!oKey) continue;
       let score = 0;
-      if (k === oKey) score = oKey.length + 1000;
-      else if (k.startsWith(oKey)) score = oKey.length + 500;
-      else if (oKey.startsWith(k)) score = k.length + 250;
-      else if (k.includes(oKey)) score = oKey.length + 100;
+      if (normalizedRaw === oKey) score = oKey.length + 1000;
+      else if (normalizedRaw.startsWith(oKey)) score = oKey.length + 500;
+      else if (oKey.startsWith(normalizedRaw)) score = normalizedRaw.length + 250;
+      else if (normalizedRaw.includes(oKey)) score = oKey.length + 100;
+      else if (oKey.includes(normalizedRaw)) score = normalizedRaw.length + 50;
       if (score > 0 && (!best || score > best.score)) best = { label, score };
     }
     return best?.label ?? null;
