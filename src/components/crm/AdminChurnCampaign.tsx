@@ -627,14 +627,16 @@ export function AdminChurnCampaign() {
     const counts = new Map<string, number>();
     let matchedCount = 0;
     let noMatchCount = 0;
+  const reasonOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    let matchedCount = 0;
+    let noMatchCount = 0;
     baseItems.forEach((i) => {
       const matchedLabel = matchOfficialLabel(i.cancellation_reason);
-      if (matchedLabel !== null) {
-        matchedCount++;
-        counts.set(matchedLabel, (counts.get(matchedLabel) ?? 0) + 1);
-      } else {
-        noMatchCount++;
-      }
+      const labelToUse = matchedLabel !== null ? matchedLabel : OTHER_REASON_LABEL;
+      if (matchedLabel !== null) matchedCount++;
+      else noMatchCount++;
+      counts.set(labelToUse, (counts.get(labelToUse) ?? 0) + 1);
     });
     if (typeof window !== "undefined" && baseItems.length > 0) {
       // eslint-disable-next-line no-console
