@@ -1691,6 +1691,25 @@ Deno.serve(async (req) => {
           return rest;
         });
 
+      // DEBUG: agrupa motivos por descrição (já após filtro de inadimplência/retorno-à-base)
+      // para conferir se o que chega ao frontend bate com o dropdown.
+      const motivoCounts = new Map<string, number>();
+      let semMotivo = 0;
+      let motivoFallback = 0; // "Motivo #N" — IXC não retornou descrição
+      churn.forEach((x: any) => {
+        const r = (x.cancellation_reason ?? "").toString();
+        if (!r) { semMotivo++; return; }
+        if (/^Motivo #\d+$/.test(r)) motivoFallback++;
+        motivoCounts.set(r, (motivoCounts.get(r) ?? 0) + 1);
+      });
+      const motivoSummary = Array.from(motivoCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([reason, count]) => ({ reason, count }));
+      console.log(
+        `[list_churn] motivos distintos=${motivoSummary.length} sem_motivo=${semMotivo} fallback_motivo_n=${motivoFallback}`,
+      );
+      console.log(`[list_churn] motivo_breakdown:`, JSON.stringify(motivoSummary));
+
       await logCall(admin, "list_churn", true, {
         from: fromDate,
         to: toDate,
@@ -1701,6 +1720,9 @@ Deno.serve(async (req) => {
         exclude_inadimplencia: excludeInad,
         returned_to_base_excluded: returnedClients.size,
         perfil_debug: perfilDebug,
+        motivo_summary: motivoSummary,
+        motivo_sem_descricao: semMotivo,
+        motivo_fallback_n: motivoFallback,
       });
 
       return new Response(
@@ -1711,6 +1733,11 @@ Deno.serve(async (req) => {
           fetched: records.length,
           returned_to_base_excluded: returnedClients.size,
           filters: { date_from: fromDate, date_to: toDate, exclude_inadimplencia: excludeInad },
+          debug: {
+            motivo_summary: motivoSummary,
+            motivo_sem_descricao: semMotivo,
+            motivo_fallback_n: motivoFallback,
+          },
         }),
         {
           status: 200,
