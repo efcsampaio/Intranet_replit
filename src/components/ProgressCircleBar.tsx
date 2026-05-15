@@ -11,9 +11,15 @@ export type StageKey =
 
 interface ProgressCircleBarProps {
   currentStage: StageKey;
+  /**
+   * Status da rotina de antecipação. Quando preenchido, adiciona o passo
+   * "Antecipação" no início da barra. Apenas para clientes que receberam
+   * o convite de antecipação.
+   */
+  anticipationStatus?: string | null;
 }
 
-const STEPS = [
+const BASE_STEPS = [
   "Msg boas vindas",
   "Confirmação",
   "Técnico em deslocamento",
@@ -40,9 +46,8 @@ function stageToCompleted(stage: StageKey): number {
   }
 }
 
-export function ProgressCircleBar({ currentStage }: ProgressCircleBarProps) {
-  // Quando o cliente solicitou reagendamento, mostramos apenas o badge dedicado —
-  // os demais passos só fazem sentido na nova data agendada.
+export function ProgressCircleBar({ currentStage, anticipationStatus }: ProgressCircleBarProps) {
+  // Quando o cliente solicitou reagendamento, mostramos apenas o badge dedicado.
   if (currentStage === "reschedule_requested") {
     return (
       <div className="w-full min-w-[320px]">
@@ -53,28 +58,41 @@ export function ProgressCircleBar({ currentStage }: ProgressCircleBarProps) {
     );
   }
 
-  const completed = stageToCompleted(currentStage);
+  const hasAntecipacao = !!anticipationStatus;
+  const steps = hasAntecipacao ? ["Antecipação", ...BASE_STEPS] : BASE_STEPS;
+
+  let completed = stageToCompleted(currentStage);
+  if (hasAntecipacao) {
+    // invited / wants_anticipate → passo "Antecipação" amarelo (current); demais cinzas
+    // declined / anticipated → passo "Antecipação" verde (concluído); fluxo segue
+    const antDone =
+      anticipationStatus === "declined" || anticipationStatus === "anticipated";
+    completed = antDone ? 1 + completed : 0;
+  }
 
   return (
     <div className="w-full min-w-[320px]">
       <div className="flex w-full overflow-hidden rounded-full border border-white/10 shadow-inner">
-        {STEPS.map((label, index) => {
+        {steps.map((label, index) => {
           const stepIndex = index + 1;
           let bg = "bg-slate-800";
           let text = "text-slate-400";
+          let extra = "";
           if (completed >= stepIndex) {
             bg = "bg-emerald-500";
             text = "text-white";
           } else if (completed + 1 === stepIndex) {
             bg = "bg-yellow-500";
             text = "text-slate-900";
+            // pulsa o passo de antecipação enquanto aguarda resposta do cliente
+            if (hasAntecipacao && index === 0) extra = "animate-pulse";
           }
           const isFirst = index === 0;
-          const isLast = index === STEPS.length - 1;
+          const isLast = index === steps.length - 1;
           return (
             <div
               key={label}
-              className={`flex-1 px-2 py-1.5 text-center text-[10px] font-bold leading-tight transition-colors ${bg} ${text} ${
+              className={`flex-1 px-2 py-1.5 text-center text-[10px] font-bold leading-tight transition-colors ${bg} ${text} ${extra} ${
                 !isFirst ? "border-l border-black/20" : ""
               } ${!isLast ? "border-r border-black/10" : ""}`}
               title={label}
