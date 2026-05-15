@@ -263,6 +263,13 @@ export function renderTemplatePreview(
 
 export type HandoffChannel = "comercial" | "financeiro";
 
+/** Mapeia o canal interno para um contexto curto exibido ao cliente. */
+function channelToContext(channel: HandoffChannel): string {
+  return channel === "comercial"
+    ? "o seu retorno como cliente"
+    : "a regularização da sua conta";
+}
+
 /**
  * Retorna true se houve mensagem INBOUND (role='user') desse telefone
  * nas últimas 24h em qualquer conversation. Usa whatsapp_conversations
@@ -310,13 +317,16 @@ export async function sendHandoffMessage(opts: {
   channel: HandoffChannel;
   customerName?: string;
   briefing?: string; // texto rico p/ modo livre (interno)
+  /** Contexto curto inserido em {{2}} do template handoff_k2. Default: derivado do channel. */
+  contexto?: string;
 }): Promise<SendResult & { mode: "freeform" | "template" }> {
-  const { admin, creds, phone, channel, customerName, briefing } = opts;
+  const { admin, creds, phone, channel, customerName, briefing, contexto } = opts;
   const inside = await isInside24hWindow(admin, phone);
 
   if (inside) {
-    const textComercial = `Olá ${customerName ?? ""}, aqui é o time comercial da K2 Network.\nVi que você demonstrou interesse em voltar a ser cliente.\nPodemos continuar seu atendimento por aqui?`;
-    const textFinanceiro = `Olá ${customerName ?? ""}, aqui é o time financeiro da K2 Network.\nVi que você pediu ajuda com débitos/boletos.\nPodemos continuar seu atendimento por aqui?`;
+    const ctx = contexto || channelToContext(channel);
+    const textComercial = `Olá ${customerName ?? ""}, aqui é o time comercial da K2 Network.\nVi que você demonstrou interesse em ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
+    const textFinanceiro = `Olá ${customerName ?? ""}, aqui é o time financeiro da K2 Network.\nVi que você pediu ajuda com ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
     const text =
       briefing && briefing.trim().length > 0
         ? briefing
@@ -328,25 +338,117 @@ export async function sendHandoffMessage(opts: {
     return { ...r, mode: "freeform" };
   }
 
-  const templateName = Deno.env.get("HANDOFF_TEMPLATE_NAME") || "handoff_k2";
-  const r = await sendTemplate({
+  const r = await sendHandoffTemplate({
     creds,
     phone,
-    templateName,
-    language: "pt_BR",
-    variables: [
-      customerName ?? "",
-      channel === "comercial" ? "comercial" : "financeiro",
-      "K2 Network",
-    ],
+    customerName: customerName ?? "",
+    contexto: contexto || channelToContext(channel),
   });
   console.log("[handoff] template", {
-    phone,
-    channel,
-    template: templateName,
+    phone, channel, ok: r.ok, status: r.status, error: r.error,
+  });
+  return { ...r, mode: "template" };
+}
+
+/**
+ * Envia o template `handoff_k2` (pt_BR) com 2 variáveis:
+ *   {{1}} = nome do cliente (primeiro nome quando possível)
+ *   {{2}} = contexto curto do handoff (ex.: "a antecipação da sua instalação")
+ *
+ * Configurável via env:
+ *   HANDOFF_TEMPLATE_NAME (default "handoff_k2")
+ *   HANDOFF_TEMPLATE_LANG (default "pt_BR")
+ */
+export async function sendHandoffTemplate(opts: {
+  creds: CloudCredentials;
+  phone: string;
+  customerName: string;
+  contexto: string;
+}): Promise<SendResult> {
+  const templateName = Deno.env.get("HANDOFF_TEMPLATE_NAME") || "handoff_k2";
+  const language = Deno.env.get("HANDOFF_TEMPLATE_LANG") || "pt_BR";
+  const nome = firstName(opts.customerName) || opts.customerName || "";
+  return await sendTemplate({
+    creds: opts.creds,
+    phone: opts.phone,
+    templateName,
+    language,
+    variables: [nome, opts.contexto || ""],
+  });
+}
+
+/**
+ * Helper de alto nível: busca um installation_contact, dispara o template
+ * `handoff_k2` para o telefone do cliente e registra a mensagem em
+ * whatsapp_messages (quando há conversation associada).
+ */
+export async function sendHandoffByContact(opts: {
+  admin: any;
+  creds: CloudCredentials;
+  installationContactId: string;
+  contexto: string;
+}): Promise<SendResult & { mode: "template"; contact_id: string }> {
+  const { admin, creds, installationContactId, contexto } = opts;
+  const { data: contact, error } = await admin
+    .from("installation_contacts")
+    .select("id, client_name, phone")
+    .eq("id", installationContactId)
+    .maybeSingle();
+  if (error || !contact) {
+    return {
+      ok: false, status: 0, response: {},
+      error: error?.message || "installation_contact não encontrado",
+      mode: "template", contact_id: installationContactId,
+    };
+  }
+
+  const r = await sendHandoffTemplate({
+    creds,
+    phone: contact.phone,
+    customerName: contact.client_name || "",
+    contexto,
+  });
+
+  // Log no whatsapp_messages — anexa à conversa existente do telefone, se houver
+  try {
+    const sanitized = sanitizePhone(contact.phone);
+    const { data: conv } = await admin
+      .from("whatsapp_conversations")
+      .select("id")
+      .eq("phone", sanitized)
+      .order("last_message_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (conv?.id) {
+      const previewText =
+        `Olá ${firstName(contact.client_name)}, tudo bem? Aqui é do time da K2 Network.\n` +
+        `Estou assumindo seu atendimento para te ajudar com ${contexto}.\n` +
+        `Pode me explicar em poucas palavras o que você precisa neste momento?`;
+      await admin.from("whatsapp_messages").insert({
+        conversation_id: conv.id,
+        role: "assistant",
+        content: previewText,
+        wa_message_id: r.messageId ?? null,
+        metadata: {
+          kind: "handoff_k2",
+          contexto,
+          template_ok: r.ok,
+          installation_contact_id: contact.id,
+        },
+      });
+    }
+  } catch (e) {
+    console.warn("[sendHandoffByContact] log whatsapp_messages falhou:", e);
+  }
+
+  console.log("[handoff_k2] sent", {
+    contact_id: contact.id,
+    phone: contact.phone,
+    contexto,
     ok: r.ok,
     status: r.status,
     error: r.error,
   });
-  return { ...r, mode: "template" };
+
+  return { ...r, mode: "template", contact_id: contact.id };
 }
