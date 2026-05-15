@@ -92,6 +92,7 @@ interface CampaignRow {
   ixc_contract_id: string | null;
   scheduled_callback_at: string | null;
   scheduled_callback_note: string | null;
+  created_at: string | null;
 }
 
 // Mapa visual dos status do winback (segue paleta K2 dark-glass).
@@ -193,6 +194,10 @@ export function AdminChurnCampaign() {
   const [lastCampaignModal, setLastCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
   const [campaignLabelFilter, setCampaignLabelFilter] = useState<string>("todas");
+  // Visões rápidas (Quick Filters) — combinações pré-definidas usadas pelo time.
+  // Derivam de campos já existentes (status_winback, current_provider, created_at).
+  type QuickFilter = "todas" | "oport_hoje" | "fin_provedor";
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>("todas");
   // Busca global por cliente (nome, telefone ou contrato IXC)
   const [globalSearch, setGlobalSearch] = useState<string>("");
   // Busca dentro do modal de campanha
@@ -266,7 +271,7 @@ export function AdminChurnCampaign() {
     // de "Acionados" / "Encerradas" / etc. reflitam o volume real.
     const { data } = await supabase
       .from("churn_campaigns")
-      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note,ixc_contract_id,scheduled_callback_at,scheduled_callback_note")
+      .select("id,client_name,phone,city,old_plan_name,old_plan_value,cancellation_date,tenure_days,status,conversation_id,sent_at,scheduled_send_at,responded_at,detected_sentiment,handoff_briefing,handoff_sent_at,suggested_plan,offer_used,status_winback,total_tentativas,ultimo_contato_em,responsavel_id,recuperado_em,recuperado_origem,campaign_label,campaign_lifecycle,current_provider,winback_note,ixc_contract_id,scheduled_callback_at,scheduled_callback_note,created_at")
       .order("created_at", { ascending: false })
       .limit(5000);
     if (data) {
@@ -1830,6 +1835,49 @@ export function AdminChurnCampaign() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-slate-950/60 border-white/10 text-slate-100 placeholder:text-slate-500 text-sm"
             />
+
+            {/* Visões rápidas — combinações pré-definidas usadas pelo time */}
+            {(() => {
+              const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+              const todayMs = todayStart.getTime();
+              const isToday = (iso: string | null) => !!iso && new Date(iso).getTime() >= todayMs;
+              const hasProvider = (c: CampaignRow) => !!(c.current_provider && c.current_provider.trim());
+              const isOportHoje = (c: CampaignRow) =>
+                (c.status_winback === "interesse" || c.status_winback === "em_negociacao")
+                && isToday(c.created_at);
+              const isFinProvedor = (c: CampaignRow) =>
+                c.status_winback === "pendencia_financeira" && hasProvider(c);
+              const quickOpts = [
+                { key: "todas" as const, label: "Todas as oportunidades", count: campaigns.length },
+                { key: "oport_hoje" as const, label: "Oportunidades comerciais (hoje)", count: campaigns.filter(isOportHoje).length },
+                { key: "fin_provedor" as const, label: "Pendências financeiras (com provedor)", count: campaigns.filter(isFinProvedor).length },
+              ];
+              return (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="uppercase tracking-wide text-[10px] text-slate-400 mr-1">Visões rápidas:</span>
+                  {quickOpts.map((opt) => {
+                    const active = quickFilter === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setQuickFilter(opt.key)}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all",
+                          active
+                            ? "border-k2-cyan/60 bg-k2-cyan/10 text-k2-cyan"
+                            : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-white/20 hover:text-slate-100",
+                        )}
+                      >
+                        {opt.label}
+                        <span className="text-[10px] text-slate-400 tabular-nums">{opt.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+
             <div className="flex flex-wrap gap-1.5">
               {([
                 { key: "todos", label: "Todos", count: campaigns.length },
@@ -2040,6 +2088,16 @@ export function AdminChurnCampaign() {
             if (campaignLabelFilter === "__sem_rotulo__") {
               if (c.campaign_label && c.campaign_label.trim()) return false;
             } else if (campaignLabelFilter !== "todas" && c.campaign_label !== campaignLabelFilter) return false;
+            // Visões rápidas (Quick Filters)
+            if (quickFilter === "oport_hoje") {
+              const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+              const isInteresse = c.status_winback === "interesse" || c.status_winback === "em_negociacao";
+              const created = c.created_at ? new Date(c.created_at).getTime() : 0;
+              if (!isInteresse || created < todayStart.getTime()) return false;
+            } else if (quickFilter === "fin_provedor") {
+              if (c.status_winback !== "pendencia_financeira") return false;
+              if (!c.current_provider || !c.current_provider.trim()) return false;
+            }
             return true;
           });
 
