@@ -1569,6 +1569,7 @@ export function AdminChurnCampaign() {
                     <button
                       key={k.key}
                       type="button"
+                      title={(k as any).hint ?? undefined}
                       onClick={() => {
                         if (k.key === "provedor_atual") {
                           setShowProviderModal(true);
@@ -1583,6 +1584,9 @@ export function AdminChurnCampaign() {
                     >
                       <div className={cn("text-lg font-semibold tabular-nums", k.cls)}>{k.value}</div>
                       <div className="text-[10px] uppercase tracking-wide text-slate-400">{k.label}</div>
+                      {k.key === "provedor_atual" && (
+                        <div className="text-[9px] text-slate-500 normal-case mt-0.5">Quem informou concorrente</div>
+                      )}
                     </button>
                   );
                 })}
