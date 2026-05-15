@@ -42,6 +42,8 @@ const GerenciamentoUsuarios = () => {
   const [addOpen, setAddOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<ProfileRecord | null>(null);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const onlineUsers = useOnlineUsers();
 
   if (user?.role !== "admin") {
     return (
