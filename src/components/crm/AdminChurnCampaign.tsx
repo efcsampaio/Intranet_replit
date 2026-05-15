@@ -628,9 +628,6 @@ export function AdminChurnCampaign() {
     baseItems.forEach((i) => {
       const matched = matchOfficialLabel(i.cancellation_reason);
       console.log('### DEBUG_MATCH_LABEL_OUTPUT ###', { rawReason: i.cancellation_reason, matchedLabel: matched });
-    let unmatched = 0;
-    baseItems.forEach((i) => {
-      const matched = matchOfficialLabel(i.cancellation_reason);
       if (matched) counts.set(matched, (counts.get(matched) ?? 0) + 1);
       else if (i.cancellation_reason) unmatched++;
     });
