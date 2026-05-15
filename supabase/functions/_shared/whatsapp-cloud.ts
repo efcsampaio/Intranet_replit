@@ -263,6 +263,13 @@ export function renderTemplatePreview(
 
 export type HandoffChannel = "comercial" | "financeiro";
 
+/** Mapeia o canal interno para um contexto curto exibido ao cliente. */
+function channelToContext(channel: HandoffChannel): string {
+  return channel === "comercial"
+    ? "o seu retorno como cliente"
+    : "a regularização da sua conta";
+}
+
 /**
  * Retorna true se houve mensagem INBOUND (role='user') desse telefone
  * nas últimas 24h em qualquer conversation. Usa whatsapp_conversations
