@@ -18,6 +18,8 @@ import { toast } from "@/hooks/use-toast";
 import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock, XCircle } from "lucide-react";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
 import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
+import { WinbackProviderBreakdownModal } from "@/components/crm/WinbackProviderBreakdownModal";
+import { ProviderBadge } from "@/components/crm/ProviderBadge";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -184,6 +186,7 @@ export function AdminChurnCampaign() {
   // Modal "clientes da campanha"
   const [campaignModal, setCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   const [campaignStatusFilter, setCampaignStatusFilter] = useState<string>("all");
+  const [showProviderModal, setShowProviderModal] = useState(false);
   // Lembra o último modal de campanha aberto para permitir "voltar" da timeline do cliente
   const [lastCampaignModal, setLastCampaignModal] = useState<{ label: string; ids: string[] } | null>(null);
   // Filtro por label de campanha (no card "Clientes em funil de winback")
@@ -1560,7 +1563,7 @@ export function AdminChurnCampaign() {
               { key: "all", label: "Total", value: list.length, cls: "text-slate-200", pred: null },
               { key: "acionados", label: "Acionados", value: count(c => c.status_winback !== "nao_acionado"), cls: "text-k2-blue-accent", pred: (c) => c.status_winback !== "nao_acionado" },
               { key: "responderam", label: "Responderam", value: count(respondeuPred), cls: "text-k2-cyan", pred: respondeuPred },
-              { key: "nao_interagiu", label: "Não interagiu", value: count(c => c.status_winback === "acionado"), cls: "text-slate-400", pred: (c) => c.status_winback === "acionado" },
+              { key: "provedor_atual", label: "Provedor atual", value: count(c => !!c.current_provider), cls: "text-sky-300", pred: (c) => !!c.current_provider },
               { key: "interesse", label: "Interesse", value: count(c => c.status_winback === "interesse" || c.status_winback === "em_negociacao"), cls: "text-amber-300", pred: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao" },
               { key: "sem_interesse", label: "Sem interesse", value: count(c => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta"), cls: "text-rose-300", pred: (c) => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta" },
               { key: "recuperados", label: "Recuperados", value: count(c => c.status_winback === "recuperado"), cls: "text-emerald-300", pred: (c) => c.status_winback === "recuperado" },
@@ -1573,7 +1576,13 @@ export function AdminChurnCampaign() {
                     <button
                       key={k.key}
                       type="button"
-                      onClick={() => setCampaignStatusFilter(active ? "all" : k.key)}
+                      onClick={() => {
+                        if (k.key === "provedor_atual") {
+                          setShowProviderModal(true);
+                          return;
+                        }
+                        setCampaignStatusFilter(active ? "all" : k.key);
+                      }}
                       className={cn(
                         "text-center rounded-md px-1 py-1 transition-all border",
                         active ? "border-k2-cyan/60 bg-k2-cyan/10" : "border-transparent hover:border-white/10 hover:bg-white/5",
@@ -1617,7 +1626,7 @@ export function AdminChurnCampaign() {
                 all: () => true,
                 acionados: (c) => c.status_winback !== "nao_acionado",
                 responderam: (c) => ["respondeu","interesse","em_negociacao","recuperado"].includes(c.status_winback),
-                nao_interagiu: (c) => c.status_winback === "acionado",
+                provedor_atual: (c) => !!c.current_provider,
                 interesse: (c) => c.status_winback === "interesse" || c.status_winback === "em_negociacao",
                 sem_interesse: (c) => c.status_winback === "sem_interesse" || c.status_winback === "sem_resposta",
                 recuperados: (c) => c.status_winback === "recuperado",
@@ -1653,11 +1662,7 @@ export function AdminChurnCampaign() {
                       <span className="font-medium text-slate-100">{c.client_name}</span>
                       <span className="font-mono text-xs text-slate-400">{c.phone}</span>
                       <Badge className={cn("font-medium border text-[10px]", wb.cls)}>{wb.label}</Badge>
-                      {c.current_provider && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-k2-cyan/50 bg-k2-cyan/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-k2-cyan">
-                          📡 {c.current_provider}
-                        </span>
-                      )}
+                      <ProviderBadge provider={c.current_provider} />
                     </div>
                     <p className="text-xs text-slate-400">
                       {c.old_plan_name ?? "—"} · cancelou em {format(new Date(c.cancellation_date), "dd/MM/yy", { locale: ptBR })}
@@ -1670,6 +1675,21 @@ export function AdminChurnCampaign() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <WinbackProviderBreakdownModal
+        open={showProviderModal}
+        onClose={() => setShowProviderModal(false)}
+        contacts={(campaignModal
+          ? campaigns.filter((c) => campaignModal.ids.includes(c.id) && !!c.current_provider)
+          : []
+        ).map((c) => ({
+          id: c.id,
+          client_name: c.client_name,
+          phone: c.phone,
+          ixc_contract_id: c.ixc_contract_id,
+          current_provider: c.current_provider,
+        }))}
+      />
 
       {/* Lista de clientes em funil de winback */}
       <Card className="bg-slate-900/60 border-white/10 backdrop-blur p-6">
