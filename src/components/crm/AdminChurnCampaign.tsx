@@ -342,11 +342,16 @@ export function AdminChurnCampaign() {
     [],
   );
 
+  // Motivo sintético usado APENAS no frontend para agrupar cancelamentos cujo
+  // `cancellation_reason` não casa com nenhum dos 25 motivos oficiais.
+  const OTHER_REASON_LABEL = "Outros motivos / Não classificado";
+
   // Carrega opções salvas de perfil do banco (motivos são FIXOS, vide acima).
   useEffect(() => {
-    setSavedReasonOptions(
-      OFFICIAL_IXC_REASONS.map((label) => ({ key: label, label })),
-    );
+    setSavedReasonOptions([
+      ...OFFICIAL_IXC_REASONS.map((label) => ({ key: label, label })),
+      { key: OTHER_REASON_LABEL, label: OTHER_REASON_LABEL },
+    ]);
     (async () => {
       const { data } = await supabase
         .from("ixc_churn_filter_options" as any)
@@ -624,12 +629,10 @@ export function AdminChurnCampaign() {
     let noMatchCount = 0;
     baseItems.forEach((i) => {
       const matchedLabel = matchOfficialLabel(i.cancellation_reason);
-      if (matchedLabel !== null) {
-        matchedCount++;
-        counts.set(matchedLabel, (counts.get(matchedLabel) ?? 0) + 1);
-      } else {
-        noMatchCount++;
-      }
+      const labelToUse = matchedLabel !== null ? matchedLabel : OTHER_REASON_LABEL;
+      if (matchedLabel !== null) matchedCount++;
+      else noMatchCount++;
+      counts.set(labelToUse, (counts.get(labelToUse) ?? 0) + 1);
     });
     if (typeof window !== "undefined" && baseItems.length > 0) {
       // eslint-disable-next-line no-console
@@ -663,7 +666,8 @@ export function AdminChurnCampaign() {
       if (profileFilter.size > 0 && !profileFilter.has(i.profile_name ?? "__none__")) return false;
       if (selectedLabels.size > 0) {
         const matched = matchOfficialLabel(i.cancellation_reason);
-        if (!matched || !selectedLabels.has(matched)) return false;
+        const labelToCheck = matched !== null ? matched : OTHER_REASON_LABEL;
+        if (!selectedLabels.has(labelToCheck)) return false;
       }
       return true;
     });
