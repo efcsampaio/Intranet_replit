@@ -456,23 +456,22 @@ Deno.serve(async (req) => {
               console.warn("[webhook] insert master_notifications falhou:", e);
             }
 
-            const replyText = "Show! Já avisei o time, em instantes te chamamos pra confirmar a antecipação. 💙";
+            // Dispara template handoff_k2 para o cliente (substitui o texto livre).
             try {
-              const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
-              const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
-              if (WA_TOKEN && WA_PHONE_ID) {
-                await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
-                  method: "POST",
-                  headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
-                  body: JSON.stringify({ messaging_product: "whatsapp", to: phone, type: "text", text: { body: replyText } }),
+              const creds = getCloudCredentials();
+              if (creds) {
+                const r = await sendHandoffByContact({
+                  admin,
+                  creds,
+                  installationContactId: ant.id,
+                  contexto: "a antecipação da sua instalação",
                 });
-                await admin.from("whatsapp_messages").insert({
-                  conversation_id: conversationId, role: "assistant", content: replyText,
-                  metadata: { kind: "antecipacao_aceita" },
-                });
+                console.log("[webhook] handoff_k2 antecipacao_sim:", { ok: r.ok, status: r.status, error: r.error });
+              } else {
+                console.warn("[webhook] handoff_k2: cloud creds ausentes");
               }
             } catch (e) {
-              console.warn("[webhook] reply antecipacao_sim falhou:", e);
+              console.warn("[webhook] handoff_k2 antecipacao_sim falhou:", e);
             }
           } else {
             // isAntNao
