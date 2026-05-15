@@ -165,15 +165,35 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const batchSize = Math.max(1, Math.min(Number(body.batch_size ?? 1), 100));
-    const intervalMinutes = body.interval_minutes !== undefined
-      ? Math.max(1, Math.min(Number(body.interval_minutes), 720))
-      : null;
-    // Se interval_minutes vier definido, usa-o como intervalo entre LOTES.
-    // Caso contrário, mantém compatibilidade com interval_seconds (intervalo por cliente).
-    const intervalSec = intervalMinutes !== null
-      ? intervalMinutes * 60
-      : Math.max(30, Math.min(Number(body.interval_seconds ?? 120), 43200));
+    // Defaults: 20 mensagens por minuto (batch_size=20, interval_minutes=1)
+    const DEFAULT_BATCH_SIZE = 20;
+    const DEFAULT_INTERVAL_MINUTES = 1;
+
+    const hasIntervalSeconds = body.interval_seconds !== undefined && body.interval_seconds !== null;
+    const hasIntervalMinutes = body.interval_minutes !== undefined && body.interval_minutes !== null;
+    const hasBatchSize = body.batch_size !== undefined && body.batch_size !== null;
+
+    let batchSize: number;
+    let intervalSec: number;
+
+    if (hasIntervalSeconds) {
+      // Prioridade 1: modo legado linear (1 cliente a cada interval_seconds)
+      batchSize = hasBatchSize ? Math.max(1, Math.min(Number(body.batch_size), 100)) : 1;
+      intervalSec = Math.max(30, Math.min(Number(body.interval_seconds), 43200));
+    } else if (hasIntervalMinutes || hasBatchSize) {
+      // Prioridade 2: payload customizado parcial — completa com defaults
+      batchSize = hasBatchSize
+        ? Math.max(1, Math.min(Number(body.batch_size), 100))
+        : DEFAULT_BATCH_SIZE;
+      const im = hasIntervalMinutes
+        ? Math.max(1, Math.min(Number(body.interval_minutes), 720))
+        : DEFAULT_INTERVAL_MINUTES;
+      intervalSec = im * 60;
+    } else {
+      // Prioridade 3: default — 20 por minuto
+      batchSize = DEFAULT_BATCH_SIZE;
+      intervalSec = DEFAULT_INTERVAL_MINUTES * 60;
+    }
     const campaignLabel = (body.campaign_label ?? "").slice(0, 80) || null;
 
     // Para evitar empilhar com a fila já existente, calcula o "próximo slot" disponível.
