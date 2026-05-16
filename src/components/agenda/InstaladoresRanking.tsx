@@ -63,6 +63,8 @@ export default function InstaladoresRanking() {
   const [from, setFrom] = useState<string>(format(startOfMonth(today), "yyyy-MM-dd"));
   const [to, setTo] = useState<string>(format(today, "yyyy-MM-dd"));
   const [openId, setOpenId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   const { data: rows, isFetching, refetch } = useQuery<Raw[]>({
     queryKey: ["instaladores-ranking-local", from, to],
