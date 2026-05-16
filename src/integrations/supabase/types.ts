@@ -151,6 +151,8 @@ export type Database = {
           detected_pain_points: Json | null
           detected_sentiment: string | null
           handoff_briefing: string | null
+          handoff_humano_due_at: string | null
+          handoff_humano_em: string | null
           handoff_sent_at: string | null
           id: string
           ixc_client_id: string
@@ -167,6 +169,7 @@ export type Database = {
           scheduled_callback_at: string | null
           scheduled_callback_note: string | null
           scheduled_send_at: string | null
+          segunda_chamada_em: string | null
           selected_by: string | null
           sent_at: string | null
           status: string
@@ -194,6 +197,8 @@ export type Database = {
           detected_pain_points?: Json | null
           detected_sentiment?: string | null
           handoff_briefing?: string | null
+          handoff_humano_due_at?: string | null
+          handoff_humano_em?: string | null
           handoff_sent_at?: string | null
           id?: string
           ixc_client_id: string
@@ -210,6 +215,7 @@ export type Database = {
           scheduled_callback_at?: string | null
           scheduled_callback_note?: string | null
           scheduled_send_at?: string | null
+          segunda_chamada_em?: string | null
           selected_by?: string | null
           sent_at?: string | null
           status?: string
@@ -237,6 +243,8 @@ export type Database = {
           detected_pain_points?: Json | null
           detected_sentiment?: string | null
           handoff_briefing?: string | null
+          handoff_humano_due_at?: string | null
+          handoff_humano_em?: string | null
           handoff_sent_at?: string | null
           id?: string
           ixc_client_id?: string
@@ -253,6 +261,7 @@ export type Database = {
           scheduled_callback_at?: string | null
           scheduled_callback_note?: string | null
           scheduled_send_at?: string | null
+          segunda_chamada_em?: string | null
           selected_by?: string | null
           sent_at?: string | null
           status?: string
