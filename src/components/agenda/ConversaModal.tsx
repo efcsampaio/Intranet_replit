@@ -70,8 +70,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName }:
         .from("whatsapp_conversations")
         .select("id")
         .eq("phone", normalized)
-        .order("last_message_at", { ascending: false })
-        .limit(5);
+        .order("last_message_at", { ascending: false });
       if (cancelled) return;
       if (e1) {
         setError(e1.message);
