@@ -70,8 +70,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName }:
         .from("whatsapp_conversations")
         .select("id")
         .eq("phone", normalized)
-        .order("last_message_at", { ascending: false })
-        .limit(5);
+        .order("last_message_at", { ascending: false });
       if (cancelled) return;
       if (e1) {
         setError(e1.message);
@@ -86,7 +85,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName }:
           .select("id, role, content, created_at, status")
           .in("conversation_id", ids)
           .order("created_at", { ascending: true })
-          .limit(500);
+          .limit(2000);
         if (cancelled) return;
         if (e2) {
           setError(e2.message);
