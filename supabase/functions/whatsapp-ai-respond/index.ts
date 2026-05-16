@@ -1482,6 +1482,47 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       }
     }
 
+    // === Safeguard: se a IA prometeu transferir/encaminhar mas NÃO chamou
+    // a tool handoff_commercial, dispara o handoff automaticamente para
+    // evitar conversa órfã (cliente esperando humano que nunca chega).
+    try {
+      const calledHandoff = toolCallsMade.some((t) =>
+        t?.name === "handoff_commercial" || t?.name === "handoff_financeiro"
+      );
+      const churnRow = churn as any;
+      if (
+        sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff &&
+        churnRow && !churnRow.handoff_sent_at && !detectsFinancialIntent(reply)
+      ) {
+        console.warn("[handoff-safeguard] IA prometeu handoff sem tool — disparando auto", {
+          campaignId: churnRow.id,
+          reply_excerpt: reply.slice(0, 160),
+        });
+        const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
+        await executeHandoffCommercial({
+          admin,
+          evoUrl: EVO_URL ?? "",
+          evoKey: EVO_KEY ?? "",
+          evoInstance: EVO_INSTANCE ?? "",
+          campaign: churnRow,
+          phone,
+          args: {
+            suggested_plan: churnRow.suggested_plan ?? undefined,
+            offer_used: churnRow.offer_used ?? "nenhuma",
+            interest_level: "medio",
+            summary:
+              `[Auto-handoff por promessa da IA sem tool-call] ` +
+              `Última msg do cliente: "${(lastUser?.content ?? "").toString().slice(0, 200)}". ` +
+              `Elis respondeu prometendo encaminhar: "${reply.slice(0, 200)}".`,
+          },
+          commercialNumber: COMMERCIAL_NUMBER,
+          cloudCreds,
+        });
+      }
+    } catch (e) {
+      console.warn("[handoff-safeguard] erro:", e);
+    }
+
     // === Detecta promessa de retorno do cliente e enfileira followup ===
     try {
       const lastUserMsgObj = [...messages].reverse().find((m: any) => m.role === "user");
