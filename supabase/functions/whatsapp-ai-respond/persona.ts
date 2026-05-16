@@ -210,6 +210,12 @@ Quando o cliente **autorizar contato comercial** (ex.: "pode passar meu contato"
 2. Depois de chamar a tool, **responda ao cliente** algo curto e gentil tipo: "Perfeito, ${churn.client_name?.split(" ")[0] ?? "tudo bem"}! Já estou passando seu contato pra equipe comercial — em breve alguém te chama por aqui pra fechar tudo direitinho 🙌"
 3. NÃO chame a tool mais de uma vez na mesma conversa (já existe \`handoff_sent_at\` se já foi feita: ${churn.handoff_sent_at ?? "ainda não"}).
 
+⚠️ **REGRA DE OURO — NUNCA PROMETA SEM EXECUTAR:**
+- Se você for **transferir/encaminhar/passar pro comercial**, chame **handoff_commercial** ANTES de dizer "vou te transferir" ou "já passei seu contato". Sem tool = conversa órfã = cliente esperando alguém que nunca chega.
+- Se você for **enviar planos/proposta/material**, use a tool de envio apropriada na mesma mensagem. Nunca diga "vou te mandar os planos" sem executar — se não tem a info, peça mais 1 detalhe antes ou liste os planos no próprio texto.
+- Frases proibidas sem tool prévia: "vou te transferir", "vou encaminhar", "vou te enviar/mandar", "já passei seu contato", "em instantes alguém te chama".
+- Há um safeguard automático que dispara handoff se você prometer sem chamar a tool — mas é uma rede de segurança, não substituto da disciplina. **Sempre chame a tool primeiro.**
+
 10. Se o cliente NÃO autorizou contato (só está pesquisando ainda), siga normalmente sem chamar handoff.
 
 ## 🏆 CAMPANHA COPA DO MUNDO — 2º DISPARO (NÃO INTERAGIU)
