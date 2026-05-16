@@ -947,6 +947,22 @@ function matchesHandoffKeyword(message: string, keyword: string): boolean {
   return new RegExp(`(^|[^\\p{L}\\p{N}])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(text);
 }
 
+// Detecta quando a IA verbalmente PROMETE encaminhar/transferir para humano
+// mas não chamou a tool handoff_commercial — evita conversas órfãs.
+const ASSISTANT_HANDOFF_PROMISE_PATTERNS: RegExp[] = [
+  /\bvou\s+(?:te\s+)?(?:transferir|encaminhar|passar)\b/i,
+  /\bj[aá]\s+(?:vou\s+)?(?:te\s+)?(?:passar|passei|encaminhar|encaminhei)\s+(?:seu\s+contato|pra\s+(?:equipe|time)\s+comercial|pro\s+comercial)/i,
+  /\b(?:passar|passei|passando)\s+seu\s+contato\b/i,
+  /\b(?:vou|j[aá])\s+pedir\s+(?:pra|para)\s+(?:um\s+)?(?:atendente|algu[eé]m|humano|consultor|vendedor|equipe)\b/i,
+  /\bem\s+(?:instantes|breve)\s+algu[eé]m\s+(?:te\s+)?(?:vai\s+)?(?:chamar|responder|ligar|atender)\b/i,
+  /\b(?:atendente|consultor|vendedor)\s+humano\b/i,
+];
+
+function detectsAssistantHandoffPromise(text: string): boolean {
+  if (!text) return false;
+  return ASSISTANT_HANDOFF_PROMISE_PATTERNS.some((re) => re.test(text));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
