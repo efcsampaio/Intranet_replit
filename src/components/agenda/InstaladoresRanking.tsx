@@ -144,6 +144,10 @@ export default function InstaladoresRanking() {
 
   const total = ranking.reduce((acc, r) => acc + r.total, 0);
   const selected = ranking.find((r) => r.tecnico_id === openId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(ranking.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedRanking = ranking.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  useEffect(() => { setPage(1); }, [from, to]);
 
   const setPreset = (kind: "hoje" | "mes" | "30d") => {
     const t = new Date();
