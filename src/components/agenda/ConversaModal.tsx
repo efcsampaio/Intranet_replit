@@ -85,7 +85,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName }:
           .select("id, role, content, created_at, status")
           .in("conversation_id", ids)
           .order("created_at", { ascending: true })
-          .limit(500);
+          .limit(2000);
         if (cancelled) return;
         if (e2) {
           setError(e2.message);
