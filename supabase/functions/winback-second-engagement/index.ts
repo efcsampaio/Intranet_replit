@@ -192,8 +192,55 @@ Deno.serve(async (req) => {
           .eq("id", c.id);
         secondResults.push({ id: c.id, sent: true, due_at: dueAt.toISOString() });
       } else {
+        // Envio falhou — quase sempre janela de 24h fechada. Direciona
+        // imediatamente para o handoff comercial (texto livre pro vendedor
+        // continuar pelo próprio canal) em vez de esperar handoff humano.
         secondFailed++;
-        secondResults.push({ id: c.id, sent: false, error: sent.error });
+        const briefing =
+          `🎯 *LEAD WIN-BACK — JANELA WHATSAPP FECHADA*\n\n` +
+          `👤 *${c.client_name}*\n` +
+          `📱 wa.me/${phone}\n` +
+          `📍 ${c.city ?? "—"}\n\n` +
+          `_Cliente demonstrou interesse na conversa anterior mas ficou em silêncio. ` +
+          `Tentamos enviar a 2ª chamada com os 3 planos, porém a janela de 24h do ` +
+          `WhatsApp já estava fechada (texto livre não entrega mais)._\n\n` +
+          `*Ação sugerida:* iniciar contato ativo (template aprovado, ligação ` +
+          `ou outro canal) usando a condição especial de retorno reservada.`;
+
+        let handoffOk = false;
+        if (HANDOFF_NUMBER) {
+          try {
+            const r = await sendHandoffMessage({
+              admin,
+              creds,
+              phone: HANDOFF_NUMBER,
+              channel: "comercial",
+              customerName: c.client_name,
+              briefing,
+            });
+            handoffOk = r.ok;
+          } catch (e) {
+            console.error("[winback-2nd] commercial handoff (24h closed) fail", e);
+          }
+        }
+        await admin
+          .from("churn_campaigns")
+          .update({
+            segunda_chamada_em: now.toISOString(),
+            status_winback: "handoff_humano",
+            handoff_humano_em: now.toISOString(),
+            handoff_briefing: briefing,
+            handoff_sent_at: handoffOk ? now.toISOString() : null,
+            ultimo_contato_em: now.toISOString(),
+          })
+          .eq("id", c.id);
+        secondResults.push({
+          id: c.id,
+          sent: false,
+          error: sent.error,
+          escalated_to: "commercial_handoff_24h_closed",
+          handoff_ok: handoffOk,
+        });
       }
     }
 
