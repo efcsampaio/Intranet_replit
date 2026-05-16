@@ -947,6 +947,22 @@ function matchesHandoffKeyword(message: string, keyword: string): boolean {
   return new RegExp(`(^|[^\\p{L}\\p{N}])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(text);
 }
 
+// Detecta quando a IA verbalmente PROMETE encaminhar/transferir para humano
+// mas não chamou a tool handoff_commercial — evita conversas órfãs.
+const ASSISTANT_HANDOFF_PROMISE_PATTERNS: RegExp[] = [
+  /\bvou\s+(?:te\s+)?(?:transferir|encaminhar|passar)\b/i,
+  /\bj[aá]\s+(?:vou\s+)?(?:te\s+)?(?:passar|passei|encaminhar|encaminhei)\s+(?:seu\s+contato|pra\s+(?:equipe|time)\s+comercial|pro\s+comercial)/i,
+  /\b(?:passar|passei|passando)\s+seu\s+contato\b/i,
+  /\b(?:vou|j[aá])\s+pedir\s+(?:pra|para)\s+(?:um\s+)?(?:atendente|algu[eé]m|humano|consultor|vendedor|equipe)\b/i,
+  /\bem\s+(?:instantes|breve)\s+algu[eé]m\s+(?:te\s+)?(?:vai\s+)?(?:chamar|responder|ligar|atender)\b/i,
+  /\b(?:atendente|consultor|vendedor)\s+humano\b/i,
+];
+
+function detectsAssistantHandoffPromise(text: string): boolean {
+  if (!text) return false;
+  return ASSISTANT_HANDOFF_PROMISE_PATTERNS.some((re) => re.test(text));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -1464,6 +1480,47 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       } catch (e) {
         console.warn("notify-master block error:", e);
       }
+    }
+
+    // === Safeguard: se a IA prometeu transferir/encaminhar mas NÃO chamou
+    // a tool handoff_commercial, dispara o handoff automaticamente para
+    // evitar conversa órfã (cliente esperando humano que nunca chega).
+    try {
+      const calledHandoff = toolCallsMade.some((t) =>
+        t?.name === "handoff_commercial" || t?.name === "handoff_financeiro"
+      );
+      const churnRow = churn as any;
+      if (
+        sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff &&
+        churnRow && !churnRow.handoff_sent_at && !detectsFinancialIntent(reply)
+      ) {
+        console.warn("[handoff-safeguard] IA prometeu handoff sem tool — disparando auto", {
+          campaignId: churnRow.id,
+          reply_excerpt: reply.slice(0, 160),
+        });
+        const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
+        await executeHandoffCommercial({
+          admin,
+          evoUrl: EVO_URL ?? "",
+          evoKey: EVO_KEY ?? "",
+          evoInstance: EVO_INSTANCE ?? "",
+          campaign: churnRow,
+          phone,
+          args: {
+            suggested_plan: churnRow.suggested_plan ?? undefined,
+            offer_used: churnRow.offer_used ?? "nenhuma",
+            interest_level: "medio",
+            summary:
+              `[Auto-handoff por promessa da IA sem tool-call] ` +
+              `Última msg do cliente: "${(lastUser?.content ?? "").toString().slice(0, 200)}". ` +
+              `Elis respondeu prometendo encaminhar: "${reply.slice(0, 200)}".`,
+          },
+          commercialNumber: COMMERCIAL_NUMBER,
+          cloudCreds,
+        });
+      }
+    } catch (e) {
+      console.warn("[handoff-safeguard] erro:", e);
     }
 
     // === Detecta promessa de retorno do cliente e enfileira followup ===
