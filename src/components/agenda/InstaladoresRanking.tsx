@@ -212,8 +212,11 @@ export default function InstaladoresRanking() {
           Nenhuma instalação encontrada no período.
         </div>
       ) : (
+        <>
         <ul className="space-y-1.5">
-          {ranking.map((item, index) => (
+          {pagedRanking.map((item, idx) => {
+            const index = (currentPage - 1) * PAGE_SIZE + idx;
+            return (
             <li
               key={item.tecnico_id}
               onClick={() => setOpenId(item.tecnico_id)}
@@ -243,8 +246,33 @@ export default function InstaladoresRanking() {
                 {item.total} instal.
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5">
+            <span className="text-[11px] text-slate-500">
+              Página {currentPage} de {totalPages} · {ranking.length} instaladores
+            </span>
+            <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1 gap-1">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-2.5 py-1 text-[11px] rounded-lg text-slate-300 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Anterior
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-2.5 py-1 text-[11px] rounded-lg text-slate-300 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Próxima
+              </button>
+            </div>
+          </div>
+        )}
+        </>
       )}
 
       <Dialog open={!!selected} onOpenChange={(o) => !o && setOpenId(null)}>
