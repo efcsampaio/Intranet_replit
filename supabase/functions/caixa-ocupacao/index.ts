@@ -16,7 +16,7 @@ async function ixcRequest(token: string, endpoint: string, payload: Record<strin
     method: "POST",
     headers: {
       "ixcsoft": "listar",
-      "Authorization": `Basic ${token}`,
+      "Authorization": `Basic ${btoa(token)}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
@@ -29,7 +29,7 @@ async function ixcGet(token: string, endpoint: string) {
   const res = await fetch(`${IXC_BASE}/${endpoint}`, {
     method: "GET",
     headers: {
-      "Authorization": `Basic ${token}`,
+      "Authorization": `Basic ${btoa(token)}`,
       "Content-Type": "application/json",
     },
   });
