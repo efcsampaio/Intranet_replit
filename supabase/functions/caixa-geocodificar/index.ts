@@ -34,16 +34,12 @@ Deno.serve(async (req) => {
     if (!authHeader?.startsWith("Bearer ")) {
       return err(401, "Usuário não autorizado", "Authorization header ausente");
     }
-    const userClient = createClient(SUPABASE_URL, ANON, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData?.user) {
-      return err(401, "Usuário não autorizado", userErr?.message);
-    }
-    const email = String(userData.user.email || "").toLowerCase();
-    if (email !== ALLOWED_EMAIL) {
-      return err(403, "Usuário não autorizado", "feature em desenvolvimento");
+    const token = authHeader.replace("Bearer ", "");
+    const userClient = createClient(SUPABASE_URL, ANON);
+    const { data: { user }, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !user || String(user.email || "").toLowerCase() !== ALLOWED_EMAIL) {
+      console.error("[caixa-geocodificar] usuário não autorizado", { authError, email: user?.email });
+      return err(403, "Usuário não autorizado", authError?.message ?? "e-mail não permitido");
     }
 
     // ---- Input ----
