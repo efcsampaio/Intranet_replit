@@ -28,6 +28,7 @@ const IaAnalytics = lazy(() => import("./pages/IaAnalytics"));
 const AgendaInstalacoes = lazy(() => import("./pages/AgendaInstalacoes"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const AccessDenied = lazy(() => import("./pages/AccessDenied"));
+const AdminGeocodificacao = lazy(() => import("./pages/AdminGeocodificacao"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
@@ -119,6 +120,10 @@ const router = createBrowserRouter([
   {
     path: "/admin/announcements",
     element: <SuspenseWrap><ProtectedRoute routePath="/admin/announcements"><AdminAnnouncements /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/admin/geocodificacao",
+    element: <SuspenseWrap><ProtectedRoute><AdminGeocodificacao /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/comercial",
