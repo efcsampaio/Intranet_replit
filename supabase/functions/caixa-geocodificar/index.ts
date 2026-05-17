@@ -53,16 +53,30 @@ Deno.serve(async (req) => {
       return err(400, "id_cliente obrigatório");
     }
 
-    // ---- Busca cliente no IXC ----
-    const cliRes = await fetch(`${IXC_BASE}/cliente/${idCliente}`, {
-      headers: { "Authorization": `Basic ${btoa(IXC_TOKEN)}`, "Content-Type": "application/json" },
+    // ---- Busca cliente no IXC (POST listar) ----
+    const ixcHeaders = {
+      "ixcsoft": "listar",
+      "Authorization": `Basic ${btoa(IXC_TOKEN)}`,
+      "Content-Type": "application/json",
+    };
+    const cliRes = await fetch(`${IXC_BASE}/cliente`, {
+      method: "POST",
+      headers: ixcHeaders,
+      body: JSON.stringify({
+        qtype: "cliente.id",
+        query: String(idCliente),
+        oper: "=",
+        page: "1",
+        rp: "1",
+      }),
     });
     if (!cliRes.ok) {
       const txt = await cliRes.text().catch(() => "");
       return err(502, `Erro ao buscar cliente no IXC: ${cliRes.status}`, txt.slice(0, 300));
     }
-    const cliente = await cliRes.json();
-    if (!cliente || !cliente.id) {
+    const cliJson = await cliRes.json();
+    const cliente = Array.isArray(cliJson?.registros) ? cliJson.registros[0] : null;
+    if (!cliente) {
       return err(404, `Cliente ${idCliente} não encontrado no IXC`);
     }
 
@@ -82,11 +96,14 @@ Deno.serve(async (req) => {
     let cidadeNome = "";
     if (cidadeId && /^\d+$/.test(cidadeId)) {
       try {
-        const cidRes = await fetch(`${IXC_BASE}/cidade/${cidadeId}`, {
-          headers: { "Authorization": `Basic ${btoa(IXC_TOKEN)}`, "Content-Type": "application/json" },
+        const cidRes = await fetch(`${IXC_BASE}/cidade`, {
+          method: "POST",
+          headers: ixcHeaders,
+          body: JSON.stringify({ qtype: "cidade.id", query: cidadeId, oper: "=", page: "1", rp: "1" }),
         });
         if (cidRes.ok) {
-          const cid = await cidRes.json();
+          const cidJson = await cidRes.json();
+          const cid = Array.isArray(cidJson?.registros) ? cidJson.registros[0] : null;
           cidadeNome = String(cid?.nome ?? "").trim();
         }
       } catch (e) {
