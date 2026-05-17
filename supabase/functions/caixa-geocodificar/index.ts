@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
 
     // ---- Busca cliente no IXC ----
     const cliRes = await fetch(`${IXC_BASE}/cliente/${idCliente}`, {
-      headers: { "Authorization": `Basic ${IXC_TOKEN}`, "Content-Type": "application/json" },
+      headers: { "Authorization": `Basic ${btoa(IXC_TOKEN)}`, "Content-Type": "application/json" },
     });
     if (!cliRes.ok) {
       const txt = await cliRes.text().catch(() => "");
@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
     if (cidadeId && /^\d+$/.test(cidadeId)) {
       try {
         const cidRes = await fetch(`${IXC_BASE}/cidade/${cidadeId}`, {
-          headers: { "Authorization": `Basic ${IXC_TOKEN}`, "Content-Type": "application/json" },
+          headers: { "Authorization": `Basic ${btoa(IXC_TOKEN)}`, "Content-Type": "application/json" },
         });
         if (cidRes.ok) {
           const cid = await cidRes.json();
