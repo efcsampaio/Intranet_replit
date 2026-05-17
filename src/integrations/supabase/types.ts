@@ -134,6 +134,87 @@ export type Database = {
         }
         Relationships: []
       }
+      caixas_consultas_log: {
+        Row: {
+          agendamento_id: number | null
+          capacidade_portas: number | null
+          clientes_ativos: number
+          clientes_inativos: number
+          consultado_em: string | null
+          id: number
+          numero_caixa: number
+          percentual_ocupacao: number | null
+          status_ocupacao: string
+        }
+        Insert: {
+          agendamento_id?: number | null
+          capacidade_portas?: number | null
+          clientes_ativos: number
+          clientes_inativos: number
+          consultado_em?: string | null
+          id?: number
+          numero_caixa: number
+          percentual_ocupacao?: number | null
+          status_ocupacao: string
+        }
+        Update: {
+          agendamento_id?: number | null
+          capacidade_portas?: number | null
+          clientes_ativos?: number
+          clientes_inativos?: number
+          consultado_em?: string | null
+          id?: number
+          numero_caixa?: number
+          percentual_ocupacao?: number | null
+          status_ocupacao?: string
+        }
+        Relationships: []
+      }
+      caixas_nap: {
+        Row: {
+          atualizado_em: string | null
+          atualizado_por: string | null
+          capacidade_portas: number | null
+          criado_em: string | null
+          id: number
+          latitude: number | null
+          localizacao: string | null
+          longitude: number | null
+          numero_caixa: number
+          observacoes: string | null
+          prefixo_login: string
+          raio_metros: number | null
+        }
+        Insert: {
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          capacidade_portas?: number | null
+          criado_em?: string | null
+          id?: number
+          latitude?: number | null
+          localizacao?: string | null
+          longitude?: number | null
+          numero_caixa: number
+          observacoes?: string | null
+          prefixo_login: string
+          raio_metros?: number | null
+        }
+        Update: {
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          capacidade_portas?: number | null
+          criado_em?: string | null
+          id?: number
+          latitude?: number | null
+          localizacao?: string | null
+          longitude?: number | null
+          numero_caixa?: number
+          observacoes?: string | null
+          prefixo_login?: string
+          raio_metros?: number | null
+        }
+        Relationships: []
+      }
       churn_campaigns: {
         Row: {
           activation_date: string | null
@@ -401,6 +482,30 @@ export type Database = {
           summary?: string | null
           triggered_at?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      clientes_geolocalizacao: {
+        Row: {
+          atualizado_em: string | null
+          endereco_completo: string | null
+          id_cliente: number
+          latitude: number | null
+          longitude: number | null
+        }
+        Insert: {
+          atualizado_em?: string | null
+          endereco_completo?: string | null
+          id_cliente: number
+          latitude?: number | null
+          longitude?: number | null
+        }
+        Update: {
+          atualizado_em?: string | null
+          endereco_completo?: string | null
+          id_cliente?: number
+          latitude?: number | null
+          longitude?: number | null
         }
         Relationships: []
       }
@@ -1834,6 +1939,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      caixas_proximas: {
+        Args: {
+          p_excluir?: number
+          p_lat: number
+          p_lng: number
+          p_raio_km?: number
+        }
+        Returns: {
+          capacidade_portas: number
+          distancia_km: number
+          latitude: number
+          localizacao: string
+          longitude: number
+          numero_caixa: number
+        }[]
+      }
       get_monthly_ranking: {
         Args: { _limit?: number; _month: number; _year: number }
         Returns: {
