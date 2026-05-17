@@ -9,6 +9,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { InstallationContact } from "@/hooks/useAgendaInstalacoes";
 import { renderTemplatePreview } from "@/lib/whatsappTemplatePreview";
+import MonitorCaixaDev from "@/components/Agenda/MonitorCaixaDev";
 
 interface Props {
   open: boolean;
@@ -295,6 +296,8 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
             <Field label="Período" value={periodo} />
             <Field label="Status" value={row.status_contato} />
           </section>
+
+          <MonitorCaixaDev agendamentoId={row.id} clienteId={row.client_id} />
 
           {row.status_contato !== "tecnico_a_caminho" && row.status_contato !== "reagendar" && (
             <div className="flex justify-end">
