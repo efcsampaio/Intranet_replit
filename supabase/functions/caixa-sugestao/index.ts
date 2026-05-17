@@ -20,27 +20,15 @@ Deno.serve(async (req) => {
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 
     // ---- Auth ----
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    const userClient = createClient(SUPABASE_URL, ANON, {
-      global: { headers: { Authorization: authHeader } },
-    });
+    const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsErr } = await userClient.auth.getClaims(token);
-    if (claimsErr || !claimsData?.claims) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    const email = String(claimsData.claims.email || "").toLowerCase();
-    if (email !== ALLOWED_EMAIL) {
-      return new Response(JSON.stringify({ error: "Forbidden - feature em desenvolvimento" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const userClient = createClient(SUPABASE_URL, ANON);
+    const { data: { user }, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !user || String(user.email || "").toLowerCase() !== ALLOWED_EMAIL) {
+      return new Response(
+        JSON.stringify({ erro: "Usuário não autorizado", detalhe: authError?.message ?? "e-mail não permitido" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     // ---- Input ----
