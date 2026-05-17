@@ -1,0 +1,362 @@
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Loader2, Play, Pause, MapPin, AlertCircle, CheckCircle2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { devlem1 } from "@/services/devlem1";
+import { DEV_USER_EMAIL } from "@/config/devFlags";
+
+const STORAGE_KEY = "geocodificacao-lote-progress";
+const BATCH_SIZE = 4;
+const NOMINATIM_DELAY_MS = 1000;
+
+interface LogItem {
+  id_cliente: number | string;
+  ok: boolean;
+  message: string;
+  at: number;
+}
+
+interface PersistedState {
+  pending: number[];
+  processed: number;
+  errors: number;
+  total: number;
+  startedAt: number;
+}
+
+export default function GeoCodificacaoLote() {
+  const { user } = useAuth();
+
+  const [loading, setLoading] = useState(true);
+  const [geocodificados, setGeocodificados] = useState(0);
+  const [totalAtivos, setTotalAtivos] = useState(0);
+  const [running, setRunning] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [processed, setProcessed] = useState(0);
+  const [errors, setErrors] = useState(0);
+  const [totalRun, setTotalRun] = useState(0);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [logs, setLogs] = useState<LogItem[]>([]);
+  const [done, setDone] = useState(false);
+
+  const pendingRef = useRef<number[]>([]);
+  const pausedRef = useRef(false);
+  const runningRef = useRef(false);
+
+  const isAllowed = user?.email?.toLowerCase() === DEV_USER_EMAIL;
+
+  const pushLog = useCallback((item: LogItem) => {
+    setLogs((prev) => [item, ...prev].slice(0, 20));
+  }, []);
+
+  const persist = useCallback((state: PersistedState | null) => {
+    try {
+      if (state) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch {}
+  }, []);
+
+  // Carrega contadores iniciais
+  const refreshCounters = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { count } = await supabase
+        .from("clientes_geolocalizacao")
+        .select("id_cliente", { count: "exact", head: true });
+      setGeocodificados(count ?? 0);
+
+      const resp = await devlem1.listar("radusuarios", {
+        qtype: "radusuarios.ativo",
+        query: "S",
+        oper: "=",
+        rp: 1,
+        page: 1,
+      } as any);
+      setTotalAtivos(Number(resp?.total ?? 0));
+    } catch (e) {
+      console.error("[GeoCodificacaoLote] counters", e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAllowed) return;
+    refreshCounters();
+  }, [isAllowed, refreshCounters]);
+
+  // Restaura estado persistido
+  useEffect(() => {
+    if (!isAllowed) return;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const st = JSON.parse(raw) as PersistedState;
+      if (st?.pending?.length) {
+        pendingRef.current = st.pending;
+        setProcessed(st.processed);
+        setErrors(st.errors);
+        setTotalRun(st.total);
+        setStartedAt(st.startedAt);
+        setPaused(true);
+        pausedRef.current = true;
+      }
+    } catch {}
+  }, [isAllowed]);
+
+  if (!isAllowed) return null;
+
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  async function fetchAtivos(): Promise<number[]> {
+    const ids = new Set<number>();
+    let page = 1;
+    const rp = 500;
+    // paginar
+    while (true) {
+      const resp: any = await devlem1.listar("radusuarios", {
+        qtype: "radusuarios.ativo",
+        query: "S",
+        oper: "=",
+        rp,
+        page,
+        sortname: "radusuarios.id_cliente",
+        sortorder: "asc",
+      } as any);
+      const regs: any[] = Array.isArray(resp?.registros) ? resp.registros : [];
+      for (const r of regs) {
+        const id = Number(r?.id_cliente);
+        if (Number.isFinite(id) && id > 0) ids.add(id);
+      }
+      const total = Number(resp?.total ?? 0);
+      if (page * rp >= total || regs.length === 0) break;
+      page++;
+      if (page > 200) break; // safety
+    }
+    return [...ids];
+  }
+
+  async function processOne(id: number): Promise<{ ok: boolean; message: string }> {
+    try {
+      const { data, error } = await supabase.functions.invoke("caixa-geocodificar", {
+        body: { id_cliente: id },
+      });
+      if (error) return { ok: false, message: error.message || "Erro" };
+      if (data?.error) return { ok: false, message: String(data.error) };
+      return { ok: true, message: data?.endereco_completo || "Geocodificado" };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  async function runLoop() {
+    runningRef.current = true;
+    setRunning(true);
+    setDone(false);
+
+    while (pendingRef.current.length > 0) {
+      if (pausedRef.current) break;
+
+      const batch = pendingRef.current.slice(0, BATCH_SIZE);
+      const results = await Promise.all(batch.map((id) => processOne(id).then((r) => ({ id, ...r }))));
+
+      let okBatch = 0;
+      let errBatch = 0;
+      for (const r of results) {
+        if (r.ok) okBatch++;
+        else errBatch++;
+        pushLog({ id_cliente: r.id, ok: r.ok, message: r.message, at: Date.now() });
+      }
+
+      pendingRef.current = pendingRef.current.slice(batch.length);
+      setProcessed((p) => p + okBatch + errBatch);
+      setErrors((e) => e + errBatch);
+      setGeocodificados((g) => g + okBatch);
+
+      persist({
+        pending: pendingRef.current,
+        processed: processed + okBatch + errBatch,
+        errors: errors + errBatch,
+        total: totalRun,
+        startedAt: startedAt ?? Date.now(),
+      });
+
+      if (pendingRef.current.length > 0) await sleep(NOMINATIM_DELAY_MS);
+    }
+
+    runningRef.current = false;
+    setRunning(false);
+
+    if (pendingRef.current.length === 0) {
+      setDone(true);
+      persist(null);
+    }
+  }
+
+  async function handleStart() {
+    if (runningRef.current) return;
+    setLogs([]);
+    pausedRef.current = false;
+    setPaused(false);
+
+    let pending = pendingRef.current;
+    let total = totalRun;
+    let start = startedAt;
+
+    if (pending.length === 0) {
+      pushLog({ id_cliente: "-", ok: true, message: "Buscando clientes ativos no IXC...", at: Date.now() });
+      try {
+        const ativos = await fetchAtivos();
+        const { data: existentes } = await supabase
+          .from("clientes_geolocalizacao")
+          .select("id_cliente");
+        const jaFeitos = new Set((existentes ?? []).map((r: any) => Number(r.id_cliente)));
+        pending = ativos.filter((id) => !jaFeitos.has(id));
+        total = pending.length;
+        start = Date.now();
+        pendingRef.current = pending;
+        setTotalRun(total);
+        setStartedAt(start);
+        setProcessed(0);
+        setErrors(0);
+        pushLog({ id_cliente: "-", ok: true, message: `${ativos.length} ativos, ${pending.length} pendentes.`, at: Date.now() });
+      } catch (e) {
+        pushLog({ id_cliente: "-", ok: false, message: e instanceof Error ? e.message : String(e), at: Date.now() });
+        return;
+      }
+    }
+
+    if (pending.length === 0) {
+      setDone(true);
+      return;
+    }
+
+    runLoop();
+  }
+
+  function handlePause() {
+    pausedRef.current = true;
+    setPaused(true);
+  }
+
+  async function handleResume() {
+    pausedRef.current = false;
+    setPaused(false);
+    runLoop();
+  }
+
+  // Métricas derivadas
+  const elapsedMin = startedAt ? (Date.now() - startedAt) / 60000 : 0;
+  const speed = elapsedMin > 0 ? processed / elapsedMin : 0;
+  const remaining = pendingRef.current.length;
+  const etaMin = speed > 0 ? remaining / speed : null;
+  const pctGlobal = totalAtivos > 0 ? Math.min(100, (geocodificados / totalAtivos) * 100) : 0;
+
+  return (
+    <div className="border-2 border-dashed border-pink-500/50 rounded-lg p-4 bg-card/50 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <MapPin className="h-4 w-4 text-pink-500" />
+          <span className="text-xs font-mono uppercase tracking-wider text-pink-500">[DEV]</span>
+          <h2 className="text-sm font-semibold">Geocodificação em Lote</h2>
+        </div>
+        {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+      </div>
+
+      {/* Progresso global */}
+      <div className="space-y-1.5">
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>{geocodificados.toLocaleString("pt-BR")} de {totalAtivos.toLocaleString("pt-BR")} clientes geocodificados</span>
+          <span>{pctGlobal.toFixed(1)}%</span>
+        </div>
+        <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+          <div className="h-full bg-pink-500 transition-all" style={{ width: `${pctGlobal}%` }} />
+        </div>
+      </div>
+
+      {/* Métricas da execução atual */}
+      {(running || paused || totalRun > 0) && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div className="rounded border border-border/50 px-2 py-1.5">
+            <div className="text-muted-foreground">Processados</div>
+            <div className="font-mono font-semibold">{processed} / {totalRun}</div>
+          </div>
+          <div className="rounded border border-border/50 px-2 py-1.5">
+            <div className="text-muted-foreground">Erros</div>
+            <div className="font-mono font-semibold text-red-500">{errors}</div>
+          </div>
+          <div className="rounded border border-border/50 px-2 py-1.5">
+            <div className="text-muted-foreground">Velocidade</div>
+            <div className="font-mono font-semibold">{speed.toFixed(1)}/min</div>
+          </div>
+          <div className="rounded border border-border/50 px-2 py-1.5">
+            <div className="text-muted-foreground">ETA</div>
+            <div className="font-mono font-semibold">{etaMin !== null ? `${Math.ceil(etaMin)} min` : "—"}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Controles */}
+      <div className="flex flex-wrap gap-2">
+        {!running && !paused && (
+          <button
+            onClick={handleStart}
+            disabled={loading || totalAtivos === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-pink-500 text-white rounded hover:bg-pink-600 disabled:opacity-50 disabled:cursor-not-allowed transition"
+          >
+            <Play className="h-3.5 w-3.5" />
+            Iniciar geocodificação
+          </button>
+        )}
+        {running && (
+          <button
+            onClick={handlePause}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-amber-500 text-white rounded hover:bg-amber-600 transition"
+          >
+            <Pause className="h-3.5 w-3.5" />
+            Pausar
+          </button>
+        )}
+        {paused && !running && pendingRef.current.length > 0 && (
+          <button
+            onClick={handleResume}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-500 text-white rounded hover:bg-emerald-600 transition"
+          >
+            <Play className="h-3.5 w-3.5" />
+            Retomar ({pendingRef.current.length} restantes)
+          </button>
+        )}
+        {running && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground self-center" />}
+      </div>
+
+      {done && (
+        <div className="flex items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          <span>
+            Concluído: {processed} processados, {processed - errors} sucessos, {errors} erros.
+          </span>
+        </div>
+      )}
+
+      {/* Log */}
+      {logs.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-xs text-muted-foreground font-medium">Últimas operações</div>
+          <div className="max-h-56 overflow-y-auto rounded border border-border/50 bg-background/50 text-xs font-mono divide-y divide-border/30">
+            {logs.map((l, i) => (
+              <div key={i} className="flex items-start gap-2 px-2 py-1">
+                {l.ok ? (
+                  <CheckCircle2 className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" />
+                ) : (
+                  <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 shrink-0" />
+                )}
+                <span className="text-muted-foreground w-16 shrink-0">#{l.id_cliente}</span>
+                <span className={l.ok ? "" : "text-red-500"}>{l.message}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
