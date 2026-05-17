@@ -138,31 +138,36 @@ export default function GeoCodificacaoLote() {
 
   async function processOne(id: number): Promise<{ ok: boolean; message: string }> {
     try {
-      const { data, error } = await supabase.functions.invoke("caixa-geocodificar", {
-        body: { id_cliente: id },
+      const { data: { session } } = await supabase.auth.getSession();
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const response = await fetch(`${supabaseUrl}/functions/v1/caixa-geocodificar`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session?.access_token ?? ""}`,
+          "apikey": import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        },
+        body: JSON.stringify({ id_cliente: id }),
       });
-      if (error) {
-        // Tenta extrair corpo da resposta da edge function
-        let bodyMsg = "";
-        const resp = (error as any)?.context?.response as Response | undefined;
-        if (resp) {
+
+      if (!response.ok) {
+        let mensagemErro = `HTTP ${response.status}`;
+        try {
+          const corpo = await response.json();
+          mensagemErro = corpo?.erro
+            ? `${corpo.erro}${corpo.detalhe ? ` — ${corpo.detalhe}` : ""}`
+            : JSON.stringify(corpo);
+        } catch {
           try {
-            const txt = await resp.clone().text();
-            try {
-              const j = JSON.parse(txt);
-              bodyMsg = j.erro || j.error || txt;
-              if (j.detalhe) bodyMsg += ` — ${j.detalhe}`;
-            } catch {
-              bodyMsg = txt;
-            }
-          } catch { /* ignore */ }
+            const texto = await response.text();
+            mensagemErro = texto || mensagemErro;
+          } catch { /* mantém */ }
         }
-        const status = (error as any)?.context?.response?.status ?? "";
-        return { ok: false, message: `[${status}] ${bodyMsg || error.message || "Erro"}` };
+        console.error("Erro ao chamar caixa-geocodificar:", mensagemErro);
+        return { ok: false, message: mensagemErro };
       }
-      if (data?.erro || data?.error) {
-        return { ok: false, message: String(data.erro || data.error) };
-      }
+
+      const data = await response.json();
       return { ok: true, message: data?.endereco_completo || "Geocodificado" };
     } catch (e) {
       return { ok: false, message: e instanceof Error ? e.message : String(e) };

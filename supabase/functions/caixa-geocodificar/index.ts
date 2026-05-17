@@ -53,6 +53,12 @@ Deno.serve(async (req) => {
       return err(400, "id_cliente obrigatório");
     }
 
+    console.log("[caixa-geocodificar] chamada recebida", {
+      id_cliente: idCliente,
+      user_email: user?.email,
+      timestamp: new Date().toISOString(),
+    });
+
     // ---- Busca cliente no IXC (POST listar) ----
     const ixcHeaders = {
       "ixcsoft": "listar",
