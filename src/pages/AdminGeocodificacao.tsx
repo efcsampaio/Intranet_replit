@@ -17,8 +17,8 @@ const AdminGeocodificacao = () => {
 
   return (
     <div className={pageBgClass}>
-      <DashboardHeader onMenuClick={() => setSidebarOpen(true)} />
-      <DashboardSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+      <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
       <main className="container mx-auto px-4 py-6 max-w-4xl">
         <div className="mb-4">
           <h1 className="text-xl font-semibold">Geocodificação de Clientes</h1>
