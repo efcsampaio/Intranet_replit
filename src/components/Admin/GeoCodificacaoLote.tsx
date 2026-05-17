@@ -141,8 +141,28 @@ export default function GeoCodificacaoLote() {
       const { data, error } = await supabase.functions.invoke("caixa-geocodificar", {
         body: { id_cliente: id },
       });
-      if (error) return { ok: false, message: error.message || "Erro" };
-      if (data?.error) return { ok: false, message: String(data.error) };
+      if (error) {
+        // Tenta extrair corpo da resposta da edge function
+        let bodyMsg = "";
+        const resp = (error as any)?.context?.response as Response | undefined;
+        if (resp) {
+          try {
+            const txt = await resp.clone().text();
+            try {
+              const j = JSON.parse(txt);
+              bodyMsg = j.erro || j.error || txt;
+              if (j.detalhe) bodyMsg += ` — ${j.detalhe}`;
+            } catch {
+              bodyMsg = txt;
+            }
+          } catch { /* ignore */ }
+        }
+        const status = (error as any)?.context?.response?.status ?? "";
+        return { ok: false, message: `[${status}] ${bodyMsg || error.message || "Erro"}` };
+      }
+      if (data?.erro || data?.error) {
+        return { ok: false, message: String(data.erro || data.error) };
+      }
       return { ok: true, message: data?.endereco_completo || "Geocodificado" };
     } catch (e) {
       return { ok: false, message: e instanceof Error ? e.message : String(e) };

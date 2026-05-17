@@ -11,16 +11,12 @@ const corsHeaders = {
 const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 const ALLOWED_EMAIL = "edson@k2network.com.br";
 
-async function ixcGet(token: string, endpoint: string) {
-  const res = await fetch(`${IXC_BASE}/${endpoint}`, {
-    method: "GET",
-    headers: {
-      "Authorization": `Basic ${token}`,
-      "Content-Type": "application/json",
-    },
-  });
-  if (!res.ok) throw new Error(`IXC GET ${endpoint} ${res.status}`);
-  return await res.json();
+function err(status: number, erro: string, detalhe?: unknown) {
+  console.error(`[caixa-geocodificar] ${erro}`, detalhe ?? "");
+  return new Response(
+    JSON.stringify({ erro, detalhe: detalhe ? String(detalhe) : undefined }),
+    { status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+  );
 }
 
 Deno.serve(async (req) => {
@@ -31,47 +27,45 @@ Deno.serve(async (req) => {
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
     const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN");
-    if (!IXC_TOKEN) {
-      return new Response(JSON.stringify({ error: "DEVLEM1_API_TOKEN missing" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    if (!IXC_TOKEN) return err(500, "DEVLEM1_API_TOKEN não configurado");
 
     // ---- Auth ----
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return err(401, "Usuário não autorizado", "Authorization header ausente");
     }
     const userClient = createClient(SUPABASE_URL, ANON, {
       global: { headers: { Authorization: authHeader } },
     });
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsErr } = await userClient.auth.getClaims(token);
-    if (claimsErr || !claimsData?.claims) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    if (userErr || !userData?.user) {
+      return err(401, "Usuário não autorizado", userErr?.message);
     }
-    const email = String(claimsData.claims.email || "").toLowerCase();
+    const email = String(userData.user.email || "").toLowerCase();
     if (email !== ALLOWED_EMAIL) {
-      return new Response(JSON.stringify({ error: "Forbidden - feature em desenvolvimento" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return err(403, "Usuário não autorizado", "feature em desenvolvimento");
     }
 
     // ---- Input ----
     const body = await req.json().catch(() => ({}));
     const idCliente = body?.id_cliente ? Number(body.id_cliente) : null;
     if (!idCliente || !Number.isFinite(idCliente)) {
-      return new Response(JSON.stringify({ error: "id_cliente inválido" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return err(400, "id_cliente obrigatório");
     }
 
     // ---- Busca cliente no IXC ----
-    const cliente = await ixcGet(IXC_TOKEN, `cliente/${idCliente}`);
+    const cliRes = await fetch(`${IXC_BASE}/cliente/${idCliente}`, {
+      headers: { "Authorization": `Basic ${IXC_TOKEN}`, "Content-Type": "application/json" },
+    });
+    if (!cliRes.ok) {
+      const txt = await cliRes.text().catch(() => "");
+      return err(502, `Erro ao buscar cliente no IXC: ${cliRes.status}`, txt.slice(0, 300));
+    }
+    const cliente = await cliRes.json();
+    if (!cliente || !cliente.id) {
+      return err(404, `Cliente ${idCliente} não encontrado no IXC`);
+    }
+
     const endereco = String(cliente?.endereco ?? "").trim();
     const numero = String(cliente?.numero ?? "").trim();
     const bairro = String(cliente?.bairro ?? "").trim();
@@ -79,49 +73,40 @@ Deno.serve(async (req) => {
     const uf = String(cliente?.uf ?? "").trim();
     const cidadeId = String(cliente?.cidade ?? "").trim();
 
-    // Tenta resolver nome da cidade
+    if (!cep || !uf) {
+      const presentes = { endereco: !!endereco, numero: !!numero, bairro: !!bairro, cep: !!cep, uf: !!uf };
+      return err(400, "Endereço incompleto para geocodificação", JSON.stringify(presentes));
+    }
+
+    // Tenta resolver nome da cidade (best-effort)
     let cidadeNome = "";
     if (cidadeId && /^\d+$/.test(cidadeId)) {
       try {
-        const cid = await ixcGet(IXC_TOKEN, `cidade/${cidadeId}`);
-        cidadeNome = String(cid?.nome ?? "").trim();
+        const cidRes = await fetch(`${IXC_BASE}/cidade/${cidadeId}`, {
+          headers: { "Authorization": `Basic ${IXC_TOKEN}`, "Content-Type": "application/json" },
+        });
+        if (cidRes.ok) {
+          const cid = await cidRes.json();
+          cidadeNome = String(cid?.nome ?? "").trim();
+        }
       } catch (e) {
         console.warn("[caixa-geocodificar] cidade não resolvida", cidadeId, e);
       }
     }
 
-    // Monta endereço — se cidadeNome não disponível, usa apenas CEP+UF
-    let enderecoFormatado: string;
-    if (cidadeNome) {
-      enderecoFormatado = [endereco, numero, bairro, `${cidadeNome} - ${uf}`, cep, "Brasil"]
-        .filter(Boolean).join(", ");
-    } else {
-      enderecoFormatado = [endereco, numero, bairro, cep, uf, "Brasil"]
-        .filter(Boolean).join(", ");
-    }
-
-    if (!enderecoFormatado || (!cep && !endereco)) {
-      return new Response(JSON.stringify({ error: "Endereço do cliente incompleto no IXC" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const enderecoFormatado = cidadeNome
+      ? [endereco, numero, bairro, `${cidadeNome} - ${uf}`, cep, "Brasil"].filter(Boolean).join(", ")
+      : [endereco, numero, bairro, cep, uf, "Brasil"].filter(Boolean).join(", ");
 
     // ---- Nominatim ----
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(enderecoFormatado)}&format=json&limit=1&countrycodes=br`;
-    const nomRes = await fetch(url, {
-      headers: { "User-Agent": "K2Network-Intranet/1.0" },
-    });
+    const nomRes = await fetch(url, { headers: { "User-Agent": "K2Network-Intranet/1.0" } });
     if (!nomRes.ok) {
-      throw new Error(`Nominatim ${nomRes.status}`);
+      return err(502, `Erro ao chamar Nominatim: ${nomRes.status}`);
     }
     const nomData = await nomRes.json();
     if (!Array.isArray(nomData) || nomData.length === 0) {
-      return new Response(JSON.stringify({
-        error: "Endereço não encontrado no OpenStreetMap",
-        endereco_tentado: enderecoFormatado,
-      }), {
-        status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return err(404, `Endereço não encontrado no OpenStreetMap: ${enderecoFormatado}`);
     }
 
     const latitude = Number(nomData[0].lat);
@@ -138,7 +123,9 @@ Deno.serve(async (req) => {
         longitude,
         atualizado_em: new Date().toISOString(),
       }, { onConflict: "id_cliente" });
-    if (upErr) throw upErr;
+    if (upErr) {
+      return err(500, `Erro ao salvar geolocalização: ${upErr.message}`, upErr.details);
+    }
 
     return new Response(JSON.stringify({
       id_cliente: idCliente,
@@ -149,9 +136,6 @@ Deno.serve(async (req) => {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    console.error("[caixa-geocodificar]", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return err(500, "Erro inesperado", e instanceof Error ? e.message : String(e));
   }
 });
