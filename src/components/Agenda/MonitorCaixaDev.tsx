@@ -186,6 +186,12 @@ export default function MonitorCaixaDev({ agendamentoId, clienteId }: Props) {
             </div>
           </div>
 
+          {resp.capacidade == null && (
+            <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
+              Capacidade ainda não cadastrada. Atualize no painel de caixas NAP (admin).
+            </div>
+          )}
+
           {resp.status.acionar_infra && (
             <div className="flex items-start gap-2 rounded-lg border border-red-500/50 bg-red-500/15 p-3 text-red-200 text-sm">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
