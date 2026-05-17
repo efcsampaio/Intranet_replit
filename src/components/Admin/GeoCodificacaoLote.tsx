@@ -65,7 +65,7 @@ export default function GeoCodificacaoLote() {
         .select("id_cliente", { count: "exact", head: true });
       setGeocodificados(count ?? 0);
 
-      const resp = await devlem1.listar("radusuarios", {
+      const resp = await devlem1.listar("/radusuarios", {
         qtype: "radusuarios.ativo",
         query: "S",
         oper: "=",
@@ -114,7 +114,7 @@ export default function GeoCodificacaoLote() {
     const rp = 500;
     // paginar
     while (true) {
-      const resp: any = await devlem1.listar("radusuarios", {
+      const resp: any = await devlem1.listar("/radusuarios", {
         qtype: "radusuarios.ativo",
         query: "S",
         oper: "=",
