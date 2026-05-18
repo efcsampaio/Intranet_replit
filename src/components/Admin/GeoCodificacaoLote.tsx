@@ -388,6 +388,22 @@ export default function GeoCodificacaoLote() {
         </div>
       </div>
 
+      {/* Resumo do banco */}
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="rounded border border-emerald-500/30 bg-emerald-500/5 px-2 py-1.5">
+          <div className="text-muted-foreground">Geocodificados</div>
+          <div className="font-mono font-semibold text-emerald-500">{geocodificados.toLocaleString("pt-BR")}</div>
+        </div>
+        <div className="rounded border border-border/50 px-2 py-1.5">
+          <div className="text-muted-foreground">Pendentes</div>
+          <div className="font-mono font-semibold">{Math.max(0, totalAtivos - geocodificados - idsComErro.length).toLocaleString("pt-BR")}</div>
+        </div>
+        <div className="rounded border border-orange-500/30 bg-orange-500/5 px-2 py-1.5">
+          <div className="text-muted-foreground">Com erro</div>
+          <div className="font-mono font-semibold text-orange-500">{idsComErro.length.toLocaleString("pt-BR")}</div>
+        </div>
+      </div>
+
       {/* Métricas da execução atual */}
       {(running || paused || totalRun > 0) && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
