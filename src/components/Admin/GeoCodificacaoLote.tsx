@@ -198,6 +198,13 @@ export default function GeoCodificacaoLote() {
       }
 
       const data = await response.json();
+      if (data && data.ok === false) {
+        const mensagemErro = data.erro
+          ? `${data.erro}${data.detalhe ? ` — ${data.detalhe}` : ""}`
+          : "Falha desconhecida";
+        console.warn("[caixa-geocodificar] falha esperada:", mensagemErro);
+        return { ok: false, message: mensagemErro };
+      }
       return { ok: true, message: data?.endereco_completo || "Geocodificado" };
     } catch (e) {
       return { ok: false, message: e instanceof Error ? e.message : String(e) };
