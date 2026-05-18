@@ -62,15 +62,19 @@ Deno.serve(async (req) => {
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const rp = Math.max(50, Math.min(Number(body.rp ?? 500), 1000));
     const maxPaginas = Math.max(1, Math.min(Number(body.max_paginas ?? 50), 200));
+    const paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? 1), 10000));
     const CONCURRENCY = 8;
 
-    console.log(`[ixc-sync-clientes] INICIO rp=${rp} max_paginas=${maxPaginas}`);
+    console.log(`[ixc-sync-clientes] INICIO rp=${rp} max_paginas=${maxPaginas} pagina_inicial=${paginaInicial}`);
 
     // 1) Pagina radusuarios
     type Rad = { login: string | null; id_cliente: string | null; id_contrato: string | null };
     const radAll: Rad[] = [];
     let totalRad = 0;
-    for (let page = 1; page <= maxPaginas; page++) {
+    const paginaFim = paginaInicial + maxPaginas - 1;
+    let page = paginaInicial;
+    let ultimaPaginaProcessada = paginaInicial - 1;
+    for (; page <= paginaFim; page++) {
       const r = await ixcRequest(API_TOKEN, "radusuarios", {
         qtype: "radusuarios.id",
         query: "",
@@ -89,6 +93,7 @@ Deno.serve(async (req) => {
           id_contrato: cleanText(reg.id_contrato),
         });
       }
+      ultimaPaginaProcessada = page;
       console.log(`[ixc-sync-clientes] radusuarios page ${page}: ${regs.length} (acumulado ${radAll.length}/${totalRad})`);
       if (regs.length < rp) break;
     }
