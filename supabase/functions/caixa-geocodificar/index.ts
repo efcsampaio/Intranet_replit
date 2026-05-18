@@ -19,6 +19,41 @@ function err(status: number, erro: string, detalhe?: unknown) {
   );
 }
 
+function normalizarBairroOuCidade(valor?: string | null): string | undefined {
+  if (!valor) return undefined;
+  const raw = valor.trim();
+  if (!raw) return undefined;
+
+  const substituicoes: Record<string, string> = {
+    "VL S Pedro": "Vila São Pedro",
+    "Vl S Pedro": "Vila São Pedro",
+    "VL S. Pedro": "Vila São Pedro",
+    "Vl S. Pedro": "Vila São Pedro",
+  };
+  if (substituicoes[raw]) return substituicoes[raw];
+
+  if (/^VL\s+/i.test(raw)) return raw.replace(/^VL\s+/i, "Vila ");
+  if (/^Vl\s+/i.test(raw)) return raw.replace(/^Vl\s+/i, "Vila ");
+  return raw;
+}
+
+async function geocodificarNominatim(endereco: string) {
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("q", endereco);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("limit", "1");
+  url.searchParams.set("countrycodes", "br");
+
+  const resp = await fetch(url.toString(), {
+    headers: { "User-Agent": "K2Network-Intranet/1.0" },
+  });
+  if (!resp.ok) {
+    throw new Error(`Erro ao chamar Nominatim: HTTP ${resp.status}`);
+  }
+  const json = await resp.json();
+  return json as Array<{ lat: string; lon: string; display_name: string }>;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -113,23 +148,62 @@ Deno.serve(async (req) => {
       }
     }
 
-    const enderecoFormatado = cidadeNome
-      ? [endereco, numero, bairro, `${cidadeNome} - ${uf}`, cep, "Brasil"].filter(Boolean).join(", ")
-      : [endereco, numero, bairro, cep, uf, "Brasil"].filter(Boolean).join(", ");
+    const bairroNormalizado = normalizarBairroOuCidade(bairro);
+    const cidadeNormalizada = normalizarBairroOuCidade(cidadeNome);
 
-    // ---- Nominatim ----
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(enderecoFormatado)}&format=json&limit=1&countrycodes=br`;
-    const nomRes = await fetch(url, { headers: { "User-Agent": "K2Network-Intranet/1.0" } });
-    if (!nomRes.ok) {
-      return err(502, `Erro ao chamar Nominatim: ${nomRes.status}`);
-    }
-    const nomData = await nomRes.json();
-    if (!Array.isArray(nomData) || nomData.length === 0) {
-      return err(404, `Endereço não encontrado no OpenStreetMap: ${enderecoFormatado}`);
+    const enderecoCompleto = [
+      endereco,
+      numero,
+      bairroNormalizado ?? bairro,
+      cidadeNormalizada ?? cidadeNome ? `${cidadeNormalizada ?? cidadeNome} - ${uf}` : uf,
+      cep,
+      "Brasil",
+    ].filter(Boolean).join(", ");
+
+    const enderecoFallback = [
+      cep,
+      cidadeNormalizada ?? cidadeNome ? `${cidadeNormalizada ?? cidadeNome} - ${uf}` : uf,
+      "Brasil",
+    ].filter(Boolean).join(", ");
+
+    // ---- Nominatim com fallback ----
+    let resultadoUsado: { lat: string; lon: string; display_name: string } | undefined;
+    let enderecoUsado = enderecoCompleto;
+    try {
+      const primarios = await geocodificarNominatim(enderecoCompleto);
+      resultadoUsado = primarios[0];
+      if (!resultadoUsado && cep && enderecoFallback !== enderecoCompleto) {
+        const fb = await geocodificarNominatim(enderecoFallback);
+        if (fb[0]) {
+          resultadoUsado = fb[0];
+          enderecoUsado = enderecoFallback;
+        }
+      }
+    } catch (e) {
+      console.error("[caixa-geocodificar] falha Nominatim", {
+        id_cliente: idCliente,
+        enderecoCompleto,
+        enderecoFallback,
+        motivo: e instanceof Error ? e.message : String(e),
+      });
+      return err(502, e instanceof Error ? e.message : "Erro ao chamar Nominatim");
     }
 
-    const latitude = Number(nomData[0].lat);
-    const longitude = Number(nomData[0].lon);
+    if (!resultadoUsado) {
+      console.error("[caixa-geocodificar] endereço não encontrado", {
+        id_cliente: idCliente,
+        enderecoCompleto,
+        enderecoFallback,
+      });
+      return err(
+        404,
+        "Endereço não encontrado no OpenStreetMap",
+        `Tentativas: "${enderecoCompleto}" e "${enderecoFallback}"`,
+      );
+    }
+
+    const latitude = Number(resultadoUsado.lat);
+    const longitude = Number(resultadoUsado.lon);
 
     // ---- Upsert ----
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
@@ -137,7 +211,7 @@ Deno.serve(async (req) => {
       .from("clientes_geolocalizacao")
       .upsert({
         id_cliente: idCliente,
-        endereco_completo: enderecoFormatado,
+        endereco_completo: enderecoUsado,
         latitude,
         longitude,
         atualizado_em: new Date().toISOString(),
@@ -150,7 +224,7 @@ Deno.serve(async (req) => {
       id_cliente: idCliente,
       latitude,
       longitude,
-      endereco_completo: enderecoFormatado,
+      endereco_completo: enderecoUsado,
     }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
