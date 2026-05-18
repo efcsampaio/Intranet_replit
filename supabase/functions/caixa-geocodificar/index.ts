@@ -93,6 +93,27 @@ Deno.serve(async (req) => {
       return err(400, "id_cliente obrigatório");
     }
 
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+    const marcarFalha = async (motivo: string) => {
+      try {
+        const { data: atual } = await admin
+          .from("clientes_geolocalizacao")
+          .select("geocodificacao_tentativas")
+          .eq("id_cliente", idCliente)
+          .maybeSingle();
+        const tentativasAtuais = Number(atual?.geocodificacao_tentativas ?? 0);
+        await admin.from("clientes_geolocalizacao").upsert({
+          id_cliente: idCliente,
+          geocodificacao_status: "falhou",
+          geocodificacao_erro: motivo.slice(0, 500),
+          geocodificacao_tentativas: tentativasAtuais + 1,
+          atualizado_em: new Date().toISOString(),
+        }, { onConflict: "id_cliente" });
+      } catch (e) {
+        console.error("[caixa-geocodificar] falha ao marcar status=falhou", e);
+      }
+    };
+
     console.log("[caixa-geocodificar] chamada recebida", {
       id_cliente: idCliente,
       user_email: user?.email,
