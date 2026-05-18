@@ -224,13 +224,17 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       const motivo = e instanceof Error ? e.message : String(e);
-      console.error("[caixa-geocodificar] falha Nominatim", {
+      console.warn("[caixa-geocodificar] falha Nominatim", {
         id_cliente: idCliente,
         tentativas,
         motivo,
       });
       await marcarFalha(`Nominatim: ${motivo}`);
-      return err(502, e instanceof Error ? e.message : "Erro ao chamar Nominatim");
+      // Retornamos 200 com ok=false para não poluir o overlay do Lovable com RUNTIME_ERROR.
+      return new Response(
+        JSON.stringify({ ok: false, erro: `Erro ao chamar Nominatim: ${motivo}` }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     if (!resultadoUsado || !enderecoUsado) {
