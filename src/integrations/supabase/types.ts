@@ -518,6 +518,60 @@ export type Database = {
         }
         Relationships: []
       }
+      clientes_ixc: {
+        Row: {
+          bairro: string | null
+          cidade: string | null
+          data_ativacao: string | null
+          data_cancelamento: string | null
+          endereco: string | null
+          id_cliente: number
+          id_contrato: number | null
+          login_pppoe: string | null
+          logradouro: string | null
+          nome: string | null
+          numero: string | null
+          prefixo_nap: string | null
+          status_cliente: string | null
+          status_internet: string | null
+          sync_em: string
+        }
+        Insert: {
+          bairro?: string | null
+          cidade?: string | null
+          data_ativacao?: string | null
+          data_cancelamento?: string | null
+          endereco?: string | null
+          id_cliente: number
+          id_contrato?: number | null
+          login_pppoe?: string | null
+          logradouro?: string | null
+          nome?: string | null
+          numero?: string | null
+          prefixo_nap?: string | null
+          status_cliente?: string | null
+          status_internet?: string | null
+          sync_em?: string
+        }
+        Update: {
+          bairro?: string | null
+          cidade?: string | null
+          data_ativacao?: string | null
+          data_cancelamento?: string | null
+          endereco?: string | null
+          id_cliente?: number
+          id_contrato?: number | null
+          login_pppoe?: string | null
+          logradouro?: string | null
+          nome?: string | null
+          numero?: string | null
+          prefixo_nap?: string | null
+          status_cliente?: string | null
+          status_internet?: string | null
+          sync_em?: string
+        }
+        Relationships: []
+      }
       comercial_instaladas_cache: {
         Row: {
           cache_key: string
