@@ -92,19 +92,32 @@ export default function GeoCodificacaoLote() {
     if (!isAllowed) return;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const st = JSON.parse(raw) as PersistedState;
-      if (st?.pending?.length) {
-        pendingRef.current = st.pending;
-        setProcessed(st.processed);
-        setErrors(st.errors);
-        setTotalRun(st.total);
-        setStartedAt(st.startedAt);
-        setPaused(true);
-        pausedRef.current = true;
+      if (raw) {
+        const st = JSON.parse(raw) as PersistedState;
+        if (st?.pending?.length) {
+          pendingRef.current = st.pending;
+          setProcessed(st.processed);
+          setErrors(st.errors);
+          setTotalRun(st.total);
+          setStartedAt(st.startedAt);
+          setPaused(true);
+          pausedRef.current = true;
+        }
+      }
+      const rawErros = localStorage.getItem(ERROS_STORAGE_KEY);
+      if (rawErros) {
+        const arr = JSON.parse(rawErros);
+        if (Array.isArray(arr)) setIdsComErro(arr.map(Number).filter(Number.isFinite));
       }
     } catch {}
   }, [isAllowed]);
+
+  const persistErros = useCallback((arr: number[]) => {
+    try {
+      if (arr.length) localStorage.setItem(ERROS_STORAGE_KEY, JSON.stringify(arr));
+      else localStorage.removeItem(ERROS_STORAGE_KEY);
+    } catch {}
+  }, []);
 
   if (!isAllowed) return null;
 
