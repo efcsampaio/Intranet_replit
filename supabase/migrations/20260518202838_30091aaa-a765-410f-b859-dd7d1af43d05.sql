@@ -1,0 +1,1 @@
+ALTER VIEW public.nap_ocupacao SET (security_invoker = true);
