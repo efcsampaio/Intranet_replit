@@ -145,23 +145,6 @@ Deno.serve(async (req) => {
       "Authorization": `Basic ${btoa(IXC_TOKEN)}`,
       "Content-Type": "application/json",
     };
-    const cliRes = await fetch(`${IXC_BASE}/cliente`, {
-      method: "POST",
-      headers: ixcHeaders,
-      body: JSON.stringify({
-        qtype: "cliente.id",
-        query: String(idCliente),
-        oper: "=",
-        page: "1",
-        rp: "1",
-      }),
-    });
-    if (!cliRes.ok) {
-      const txt = await cliRes.text().catch(() => "");
-      return err(502, `Erro ao buscar cliente no IXC: ${cliRes.status}`, txt.slice(0, 300));
-    }
-    const cliJson = await cliRes.json();
-    const cliente = Array.isArray(cliJson?.registros) ? cliJson.registros[0] : null;
     let cliRes: Response;
     try {
       cliRes = await fetchComRetry(`${IXC_BASE}/cliente`, {
