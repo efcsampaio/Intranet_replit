@@ -302,7 +302,8 @@ export default function GeoCodificacaoLote() {
         const ativos = await fetchAtivos();
         const { data: existentes } = await supabase
           .from("clientes_geolocalizacao")
-          .select("id_cliente");
+          .select("id_cliente, geocodificacao_status")
+          .in("geocodificacao_status", ["ok", "falhou"]);
         const jaFeitos = new Set((existentes ?? []).map((r: any) => Number(r.id_cliente)));
         pending = ativos.filter((id) => !jaFeitos.has(id));
         total = pending.length;
@@ -312,7 +313,7 @@ export default function GeoCodificacaoLote() {
         setStartedAt(start);
         setProcessed(0);
         setErrors(0);
-        pushLog({ id_cliente: "-", ok: true, message: `${ativos.length} ativos, ${pending.length} pendentes.`, at: Date.now() });
+        pushLog({ id_cliente: "-", ok: true, message: `${ativos.length} ativos, ${jaFeitos.size} já processados (ok/falhou), ${pending.length} pendentes.`, at: Date.now() });
       } catch (e) {
         pushLog({ id_cliente: "-", ok: false, message: e instanceof Error ? e.message : String(e), at: Date.now() });
         return;
