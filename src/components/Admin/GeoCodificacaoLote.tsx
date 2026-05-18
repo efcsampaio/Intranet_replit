@@ -202,9 +202,13 @@ export default function GeoCodificacaoLote() {
 
       let okBatch = 0;
       let errBatch = 0;
+      const errIds: number[] = [];
       for (const r of results) {
         if (r.ok) okBatch++;
-        else errBatch++;
+        else {
+          errBatch++;
+          errIds.push(r.id);
+        }
         pushLog({ id_cliente: r.id, ok: r.ok, message: r.message, at: Date.now() });
       }
 
@@ -212,6 +216,13 @@ export default function GeoCodificacaoLote() {
       setProcessed((p) => p + okBatch + errBatch);
       setErrors((e) => e + errBatch);
       setGeocodificados((g) => g + okBatch);
+      if (errIds.length) {
+        setIdsComErro((prev) => {
+          const merged = Array.from(new Set([...prev, ...errIds]));
+          persistErros(merged);
+          return merged;
+        });
+      }
 
       persist({
         pending: pendingRef.current,
@@ -231,6 +242,33 @@ export default function GeoCodificacaoLote() {
       setDone(true);
       persist(null);
     }
+  }
+
+  async function handleReprocessarErros() {
+    if (runningRef.current) return;
+    const ids = [...idsComErro];
+    if (ids.length === 0) return;
+
+    setIdsComErro([]);
+    persistErros([]);
+    setLogs([]);
+    setDone(false);
+    pausedRef.current = false;
+    setPaused(false);
+
+    pendingRef.current = [...ids];
+    setTotalRun(ids.length);
+    setStartedAt(Date.now());
+    setProcessed(0);
+    setErrors(0);
+    pushLog({ id_cliente: "-", ok: true, message: `Reprocessando ${ids.length} clientes com erro...`, at: Date.now() });
+
+    await runLoop();
+  }
+
+  function handleLimparErros() {
+    setIdsComErro([]);
+    persistErros([]);
   }
 
   async function handleStart() {
