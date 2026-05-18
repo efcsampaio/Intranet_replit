@@ -228,30 +228,6 @@ Deno.serve(async (req) => {
     }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-
-    // ---- Upsert ----
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
-    const { error: upErr } = await admin
-      .from("clientes_geolocalizacao")
-      .upsert({
-        id_cliente: idCliente,
-        endereco_completo: enderecoFormatado,
-        latitude,
-        longitude,
-        atualizado_em: new Date().toISOString(),
-      }, { onConflict: "id_cliente" });
-    if (upErr) {
-      return err(500, `Erro ao salvar geolocalização: ${upErr.message}`, upErr.details);
-    }
-
-    return new Response(JSON.stringify({
-      id_cliente: idCliente,
-      latitude,
-      longitude,
-      endereco_completo: enderecoFormatado,
-    }), {
-      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
   } catch (e) {
     return err(500, "Erro inesperado", e instanceof Error ? e.message : String(e));
   }
