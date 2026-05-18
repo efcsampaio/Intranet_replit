@@ -162,6 +162,34 @@ Deno.serve(async (req) => {
     }
     const cliJson = await cliRes.json();
     const cliente = Array.isArray(cliJson?.registros) ? cliJson.registros[0] : null;
+    let cliRes: Response;
+    try {
+      cliRes = await fetchComRetry(`${IXC_BASE}/cliente`, {
+        method: "POST",
+        headers: ixcHeaders,
+        body: JSON.stringify({
+          qtype: "cliente.id",
+          query: String(idCliente),
+          oper: "=",
+          page: "1",
+          rp: "1",
+        }),
+      });
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
+      console.warn("[caixa-geocodificar] falha de rede ao buscar cliente no IXC", { id_cliente: idCliente, motivo });
+      await marcarFalha(`IXC indisponível: ${motivo}`);
+      return new Response(
+        JSON.stringify({ ok: false, erro: "IXC indisponível", detalhe: motivo }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    if (!cliRes.ok) {
+      const txt = await cliRes.text().catch(() => "");
+      return err(502, `Erro ao buscar cliente no IXC: ${cliRes.status}`, txt.slice(0, 300));
+    }
+    const cliJson = await cliRes.json();
+    const cliente = Array.isArray(cliJson?.registros) ? cliJson.registros[0] : null;
     if (!cliente) {
       return err(404, `Cliente ${idCliente} não encontrado no IXC`);
     }
@@ -182,7 +210,7 @@ Deno.serve(async (req) => {
     let cidadeNome = "";
     if (cidadeId && /^\d+$/.test(cidadeId)) {
       try {
-        const cidRes = await fetch(`${IXC_BASE}/cidade`, {
+        const cidRes = await fetchComRetry(`${IXC_BASE}/cidade`, {
           method: "POST",
           headers: ixcHeaders,
           body: JSON.stringify({ qtype: "cidade.id", query: cidadeId, oper: "=", page: "1", rp: "1" }),
