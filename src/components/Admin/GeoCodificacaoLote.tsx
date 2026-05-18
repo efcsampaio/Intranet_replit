@@ -404,6 +404,24 @@ export default function GeoCodificacaoLote() {
             Retomar ({pendingRef.current.length} restantes)
           </button>
         )}
+        {!running && idsComErro.length > 0 && (
+          <>
+            <button
+              onClick={handleReprocessarErros}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-orange-500 text-white rounded hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Reprocessar com erros ({idsComErro.length})
+            </button>
+            <button
+              onClick={handleLimparErros}
+              className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-muted-foreground rounded hover:bg-muted transition"
+            >
+              Limpar lista de erros
+            </button>
+          </>
+        )}
         {running && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground self-center" />}
       </div>
 
