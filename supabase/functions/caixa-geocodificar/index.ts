@@ -150,55 +150,65 @@ Deno.serve(async (req) => {
 
     const bairroNormalizado = normalizarBairroOuCidade(bairro);
     const cidadeNormalizada = normalizarBairroOuCidade(cidadeNome);
+    const cidadeFinal = cidadeNormalizada ?? cidadeNome;
+    const bairroFinal = bairroNormalizado ?? bairro;
+    const enderecoRua = [endereco, numero].filter(Boolean).join(", ").trim();
 
+    // 1) Completo
     const enderecoCompleto = [
-      endereco,
-      numero,
-      bairroNormalizado ?? bairro,
-      cidadeNormalizada ?? cidadeNome ? `${cidadeNormalizada ?? cidadeNome} - ${uf}` : uf,
-      cep,
+      enderecoRua || null,
+      bairroFinal || null,
+      cidadeFinal ? `${cidadeFinal} - ${uf}` : (uf || null),
+      cep || null,
       "Brasil",
     ].filter(Boolean).join(", ");
 
-    const enderecoFallback = [
-      cep,
-      cidadeNormalizada ?? cidadeNome ? `${cidadeNormalizada ?? cidadeNome} - ${uf}` : uf,
+    // 2) CEP + cidade + UF
+    const enderecoCepCidade = [
+      cep || null,
+      cidadeFinal ? `${cidadeFinal} - ${uf}` : (uf || null),
       "Brasil",
     ].filter(Boolean).join(", ");
 
-    // ---- Nominatim com fallback ----
-    let resultadoUsado: { lat: string; lon: string; display_name: string } | undefined;
-    let enderecoUsado = enderecoCompleto;
+    // 3) Só CEP
+    const enderecoCepApenas = cep ? `${cep}, Brasil` : null;
+
+    // ---- Nominatim em cascata ----
+    let resultadoUsado: { lat: string; lon: string; display_name: string } | null = null;
+    let enderecoUsado: string | null = null;
+    const tentativas: string[] = [];
+
     try {
-      const primarios = await geocodificarNominatim(enderecoCompleto);
-      resultadoUsado = primarios[0];
-      if (!resultadoUsado && cep && enderecoFallback !== enderecoCompleto) {
-        const fb = await geocodificarNominatim(enderecoFallback);
-        if (fb[0]) {
-          resultadoUsado = fb[0];
-          enderecoUsado = enderecoFallback;
+      const candidatos = [enderecoCompleto, enderecoCepCidade, enderecoCepApenas].filter(
+        (c): c is string => !!c && !tentativas.includes(c),
+      );
+      for (const cand of candidatos) {
+        tentativas.push(cand);
+        const r = await geocodificarNominatim(cand);
+        if (r[0]) {
+          resultadoUsado = r[0];
+          enderecoUsado = cand;
+          break;
         }
       }
     } catch (e) {
       console.error("[caixa-geocodificar] falha Nominatim", {
         id_cliente: idCliente,
-        enderecoCompleto,
-        enderecoFallback,
+        tentativas,
         motivo: e instanceof Error ? e.message : String(e),
       });
       return err(502, e instanceof Error ? e.message : "Erro ao chamar Nominatim");
     }
 
-    if (!resultadoUsado) {
-      console.error("[caixa-geocodificar] endereço não encontrado", {
+    if (!resultadoUsado || !enderecoUsado) {
+      console.error("[caixa-geocodificar] endereço não encontrado em nenhuma tentativa", {
         id_cliente: idCliente,
-        enderecoCompleto,
-        enderecoFallback,
+        tentativas,
       });
       return err(
         404,
         "Endereço não encontrado no OpenStreetMap",
-        `Tentativas: "${enderecoCompleto}" e "${enderecoFallback}"`,
+        `Tentativas: ${tentativas.map((t) => `"${t}"`).join(" | ")}`,
       );
     }
 
