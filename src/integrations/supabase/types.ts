@@ -489,6 +489,9 @@ export type Database = {
         Row: {
           atualizado_em: string | null
           endereco_completo: string | null
+          geocodificacao_erro: string | null
+          geocodificacao_status: string
+          geocodificacao_tentativas: number
           id_cliente: number
           latitude: number | null
           longitude: number | null
@@ -496,6 +499,9 @@ export type Database = {
         Insert: {
           atualizado_em?: string | null
           endereco_completo?: string | null
+          geocodificacao_erro?: string | null
+          geocodificacao_status?: string
+          geocodificacao_tentativas?: number
           id_cliente: number
           latitude?: number | null
           longitude?: number | null
@@ -503,6 +509,9 @@ export type Database = {
         Update: {
           atualizado_em?: string | null
           endereco_completo?: string | null
+          geocodificacao_erro?: string | null
+          geocodificacao_status?: string
+          geocodificacao_tentativas?: number
           id_cliente?: number
           latitude?: number | null
           longitude?: number | null
