@@ -193,7 +193,7 @@ export default function GeoCodificacaoLote() {
             mensagemErro = texto || mensagemErro;
           } catch { /* mantém */ }
         }
-        console.error("Erro ao chamar caixa-geocodificar:", mensagemErro);
+        console.warn("[caixa-geocodificar] falha esperada:", mensagemErro);
         return { ok: false, message: mensagemErro };
       }
 
