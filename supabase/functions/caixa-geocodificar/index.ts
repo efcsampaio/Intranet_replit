@@ -19,6 +19,41 @@ function err(status: number, erro: string, detalhe?: unknown) {
   );
 }
 
+function normalizarBairroOuCidade(valor?: string | null): string | undefined {
+  if (!valor) return undefined;
+  const raw = valor.trim();
+  if (!raw) return undefined;
+
+  const substituicoes: Record<string, string> = {
+    "VL S Pedro": "Vila São Pedro",
+    "Vl S Pedro": "Vila São Pedro",
+    "VL S. Pedro": "Vila São Pedro",
+    "Vl S. Pedro": "Vila São Pedro",
+  };
+  if (substituicoes[raw]) return substituicoes[raw];
+
+  if (/^VL\s+/i.test(raw)) return raw.replace(/^VL\s+/i, "Vila ");
+  if (/^Vl\s+/i.test(raw)) return raw.replace(/^Vl\s+/i, "Vila ");
+  return raw;
+}
+
+async function geocodificarNominatim(endereco: string) {
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("q", endereco);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("limit", "1");
+  url.searchParams.set("countrycodes", "br");
+
+  const resp = await fetch(url.toString(), {
+    headers: { "User-Agent": "K2Network-Intranet/1.0" },
+  });
+  if (!resp.ok) {
+    throw new Error(`Erro ao chamar Nominatim: HTTP ${resp.status}`);
+  }
+  const json = await resp.json();
+  return json as Array<{ lat: string; lon: string; display_name: string }>;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
