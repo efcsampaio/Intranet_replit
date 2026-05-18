@@ -505,7 +505,7 @@ export default function GeoCodificacaoLote() {
       {logs.length > 0 && (
         <div className="space-y-1">
           <div className="text-xs text-muted-foreground font-medium">Últimas operações</div>
-          <div className="max-h-56 overflow-y-auto rounded border border-border/50 bg-background/50 text-xs font-mono divide-y divide-border/30">
+          <div className="max-h-56 overflow-y-auto rounded border border-pink-500/30 bg-slate-950 text-xs font-mono divide-y divide-slate-800">
             {logs.map((l, i) => (
               <div key={i} className="flex items-start gap-2 px-2 py-1">
                 {l.ok ? (
