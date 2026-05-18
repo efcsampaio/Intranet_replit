@@ -6,6 +6,7 @@ import { devlem1 } from "@/services/devlem1";
 import { DEV_USER_EMAIL } from "@/config/devFlags";
 
 const STORAGE_KEY = "geocodificacao-lote-progress";
+const ERROS_STORAGE_KEY = "geo_ids_com_erro";
 const BATCH_SIZE = 4;
 const NOMINATIM_DELAY_MS = 1000;
 
