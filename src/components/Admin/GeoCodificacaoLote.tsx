@@ -64,8 +64,23 @@ export default function GeoCodificacaoLote() {
     try {
       const { count } = await supabase
         .from("clientes_geolocalizacao")
-        .select("id_cliente", { count: "exact", head: true });
+        .select("id_cliente", { count: "exact", head: true })
+        .eq("geocodificacao_status", "ok");
       setGeocodificados(count ?? 0);
+
+      // Sincroniza lista de erros com o banco
+      const { data: falhas } = await supabase
+        .from("clientes_geolocalizacao")
+        .select("id_cliente")
+        .eq("geocodificacao_status", "falhou");
+      if (Array.isArray(falhas)) {
+        const ids = falhas.map((r: any) => Number(r.id_cliente)).filter(Number.isFinite);
+        setIdsComErro(ids);
+        try {
+          if (ids.length) localStorage.setItem(ERROS_STORAGE_KEY, JSON.stringify(ids));
+          else localStorage.removeItem(ERROS_STORAGE_KEY);
+        } catch {}
+      }
 
       const resp = await devlem1.listar("/radusuarios", {
         qtype: "radusuarios.ativo",
