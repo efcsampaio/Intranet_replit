@@ -474,6 +474,14 @@ export default function GeoCodificacaoLote() {
             </button>
           </>
         )}
+        {!running && (
+          <button
+            onClick={handleLimparHistorico}
+            className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-muted-foreground rounded hover:bg-muted transition ml-auto"
+          >
+            Limpar histórico
+          </button>
+        )}
         {running && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground self-center" />}
       </div>
 
