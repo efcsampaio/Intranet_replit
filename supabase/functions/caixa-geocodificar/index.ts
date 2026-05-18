@@ -64,6 +64,24 @@ async function geocodificarNominatim(endereco: string) {
   return json as Array<{ lat: string; lon: string; display_name: string }>;
 }
 
+// fetch com retry para lidar com "tls handshake eof" intermitente do IXC
+async function fetchComRetry(url: string, init: RequestInit, tentativas = 3): Promise<Response> {
+  let ultimoErro: unknown = null;
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      return await fetch(url, init);
+    } catch (e) {
+      ultimoErro = e;
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`[caixa-geocodificar] fetch falhou (tentativa ${i + 1}/${tentativas}) ${url}: ${msg}`);
+      if (i < tentativas - 1) {
+        await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+      }
+    }
+  }
+  throw ultimoErro instanceof Error ? ultimoErro : new Error(String(ultimoErro));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -127,17 +145,28 @@ Deno.serve(async (req) => {
       "Authorization": `Basic ${btoa(IXC_TOKEN)}`,
       "Content-Type": "application/json",
     };
-    const cliRes = await fetch(`${IXC_BASE}/cliente`, {
-      method: "POST",
-      headers: ixcHeaders,
-      body: JSON.stringify({
-        qtype: "cliente.id",
-        query: String(idCliente),
-        oper: "=",
-        page: "1",
-        rp: "1",
-      }),
-    });
+    let cliRes: Response;
+    try {
+      cliRes = await fetchComRetry(`${IXC_BASE}/cliente`, {
+        method: "POST",
+        headers: ixcHeaders,
+        body: JSON.stringify({
+          qtype: "cliente.id",
+          query: String(idCliente),
+          oper: "=",
+          page: "1",
+          rp: "1",
+        }),
+      });
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
+      console.warn("[caixa-geocodificar] falha de rede ao buscar cliente no IXC", { id_cliente: idCliente, motivo });
+      await marcarFalha(`IXC indisponível: ${motivo}`);
+      return new Response(
+        JSON.stringify({ ok: false, erro: "IXC indisponível", detalhe: motivo }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     if (!cliRes.ok) {
       const txt = await cliRes.text().catch(() => "");
       return err(502, `Erro ao buscar cliente no IXC: ${cliRes.status}`, txt.slice(0, 300));
@@ -164,7 +193,7 @@ Deno.serve(async (req) => {
     let cidadeNome = "";
     if (cidadeId && /^\d+$/.test(cidadeId)) {
       try {
-        const cidRes = await fetch(`${IXC_BASE}/cidade`, {
+        const cidRes = await fetchComRetry(`${IXC_BASE}/cidade`, {
           method: "POST",
           headers: ixcHeaders,
           body: JSON.stringify({ qtype: "cidade.id", query: cidadeId, oper: "=", page: "1", rp: "1" }),
