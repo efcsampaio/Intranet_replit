@@ -367,7 +367,7 @@ export default function GeoCodificacaoLote() {
   const pctGlobal = totalAtivos > 0 ? Math.min(100, (geocodificados / totalAtivos) * 100) : 0;
 
   return (
-    <div className="border-2 border-dashed border-pink-500/50 rounded-lg p-4 bg-card/50 space-y-4">
+    <div className="border border-pink-500/30 rounded-lg p-5 bg-slate-950 text-slate-100 shadow-lg shadow-pink-500/5 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-pink-500" />
