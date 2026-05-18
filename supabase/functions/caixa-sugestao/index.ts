@@ -8,7 +8,7 @@ const corsHeaders = {
 };
 
 const ALLOWED_EMAIL = "edson@k2network.com.br";
-const RAIO_KM = 2;
+const RAIO_KM = 3; // 3 km temporariamente para depuração
 const MAX_SUGESTOES = 3;
 
 Deno.serve(async (req) => {
@@ -36,47 +36,91 @@ Deno.serve(async (req) => {
     const idCliente = body?.id_cliente ? Number(body.id_cliente) : null;
     const caixaExcluir = body?.caixa_excluir ? Number(body.caixa_excluir) : null;
     if (!idCliente || !Number.isFinite(idCliente)) {
-      return new Response(JSON.stringify({ error: "id_cliente inválido" }), {
+      return new Response(JSON.stringify({ erro: "id_cliente inválido" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    console.log("[caixa-sugestao] INICIO", { id_cliente: idCliente, caixa_excluir: caixaExcluir });
+
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
     // ---- Coordenadas do cliente ----
-    const { data: geo } = await admin
+    const { data: geo, error: geoErr } = await admin
       .from("clientes_geolocalizacao")
-      .select("latitude, longitude, endereco_completo")
+      .select("latitude, longitude, endereco_completo, geocodificacao_status")
       .eq("id_cliente", idCliente)
       .maybeSingle();
 
-    if (!geo?.latitude || !geo?.longitude) {
+    console.log("[caixa-sugestao] cliente/geo", {
+      id_cliente: idCliente,
+      geo_error: geoErr?.message,
+      geo: geo ? {
+        latitude: geo.latitude,
+        longitude: geo.longitude,
+        status: geo.geocodificacao_status,
+        endereco: geo.endereco_completo,
+      } : null,
+    });
+
+    if (!geo || !geo.latitude || !geo.longitude) {
       return new Response(JSON.stringify({
-        error: "Cliente sem geolocalização. Execute a geocodificação primeiro.",
+        erro: "CLIENTE_SEM_GEO",
+        detalhe: "Cliente não possui geolocalização registrada em clientes_geolocalizacao.",
+        id_cliente: idCliente,
       }), {
-        status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     // ---- Caixas próximas ----
+    console.log("[caixa-sugestao] busca caixas proximas", {
+      id_cliente: idCliente,
+      latitude: geo.latitude,
+      longitude: geo.longitude,
+      raio_km: RAIO_KM,
+    });
+
     const { data: proximas, error: rpcErr } = await admin.rpc("caixas_proximas", {
       p_lat: Number(geo.latitude),
       p_lng: Number(geo.longitude),
       p_raio_km: RAIO_KM,
       p_excluir: caixaExcluir,
     });
-    if (rpcErr) throw rpcErr;
+
+    if (rpcErr) {
+      console.error("[caixa-sugestao] erro busca caixas", { id_cliente: idCliente, error: rpcErr });
+      return new Response(JSON.stringify({
+        erro: "ERRO_BUSCA_CAIXAS",
+        detalhe: rpcErr.message ?? String(rpcErr),
+      }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const listaProximas: any[] = Array.isArray(proximas) ? proximas : [];
-    if (listaProximas.length === 0) {
-      return new Response(JSON.stringify({ sugestoes: [], total_proximas: 0 }), {
+    const totalBruto = listaProximas.length;
+    console.log("[caixa-sugestao] caixas encontradas (bruto)", { id_cliente: idCliente, totalBruto });
+
+    const raioMetros = RAIO_KM * 1000;
+
+    if (totalBruto === 0) {
+      return new Response(JSON.stringify({
+        sugestoes: [],
+        total_proximas: 0,
+        motivo: "SEM_CAIXAS_NO_RAIO",
+        raio_metros: raioMetros,
+        cliente_lat: Number(geo.latitude),
+        cliente_lng: Number(geo.longitude),
+        endereco_completo: geo.endereco_completo,
+      }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     // ---- Para cada caixa próxima, consulta ocupação via caixa-ocupacao ----
     const ocupacaoUrl = `${SUPABASE_URL}/functions/v1/caixa-ocupacao`;
-    const sugestoes: any[] = [];
+    const sugestoesRaw: any[] = [];
     const CONCURRENCY = 4;
 
     for (let i = 0; i < listaProximas.length; i += CONCURRENCY) {
@@ -100,10 +144,10 @@ Deno.serve(async (req) => {
           return null;
         }
       }));
-      for (const it of results) if (it) sugestoes.push(it);
+      for (const it of results) if (it) sugestoesRaw.push(it);
     }
 
-    const filtradas = sugestoes
+    const filtradas = sugestoesRaw
       .filter((s) => s.ocupacao?.status?.codigo && s.ocupacao.status.codigo !== "critico")
       .sort((a, b) => (a.caixa.distancia_km ?? 0) - (b.caixa.distancia_km ?? 0))
       .slice(0, MAX_SUGESTOES)
@@ -117,16 +161,44 @@ Deno.serve(async (req) => {
         status: s.ocupacao.status,
       }));
 
+    console.log("[caixa-sugestao] filtros aplicados", {
+      id_cliente: idCliente,
+      totalBruto,
+      totalAnalisadas: sugestoesRaw.length,
+      totalAposFiltros: filtradas.length,
+    });
+
+    if (filtradas.length === 0) {
+      return new Response(JSON.stringify({
+        sugestoes: [],
+        total_proximas: 0,
+        motivo: "TODAS_FILTRADAS",
+        total_bruto: totalBruto,
+        total_analisadas: sugestoesRaw.length,
+        raio_metros: raioMetros,
+        cliente_lat: Number(geo.latitude),
+        cliente_lng: Number(geo.longitude),
+        endereco_completo: geo.endereco_completo,
+      }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({
       sugestoes: filtradas,
       total_proximas: listaProximas.length,
-      total_analisadas: sugestoes.length,
+      total_analisadas: sugestoesRaw.length,
+      total_bruto: totalBruto,
+      raio_metros: raioMetros,
+      cliente_lat: Number(geo.latitude),
+      cliente_lng: Number(geo.longitude),
+      endereco_completo: geo.endereco_completo,
     }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("[caixa-sugestao]", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+    return new Response(JSON.stringify({ erro: e instanceof Error ? e.message : String(e) }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

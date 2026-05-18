@@ -18,6 +18,9 @@ interface Resultado {
   sugestoes?: Sugestao[];
   total_proximas?: number;
   total_analisadas?: number;
+  total_bruto?: number;
+  raio_metros?: number;
+  motivo?: string;
   cliente_lat?: number;
   cliente_lng?: number;
   endereco_completo?: string;
@@ -133,7 +136,14 @@ export default function TesteSugestaoCaixa() {
             </div>
             {sugestoes.length === 0 ? (
               <div className="text-sm text-slate-500 italic px-3 py-2 rounded border border-slate-800 bg-slate-900/40">
-                Nenhuma caixa sugerida para este cliente.
+                <div>Nenhuma caixa sugerida para este cliente.</div>
+                {resultado.motivo && (
+                  <div className="text-xs text-slate-400 mt-1 not-italic">
+                    Motivo: <span className="text-slate-200">{resultado.motivo}</span>
+                    {resultado.raio_metros != null && <> · raio: {resultado.raio_metros} m</>}
+                    {resultado.total_bruto != null && <> · caixas no raio antes dos filtros: {resultado.total_bruto}</>}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-2">
