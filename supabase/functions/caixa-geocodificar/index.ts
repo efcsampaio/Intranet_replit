@@ -234,7 +234,7 @@ Deno.serve(async (req) => {
     }
 
     if (!resultadoUsado || !enderecoUsado) {
-      console.error("[caixa-geocodificar] endereço não encontrado em nenhuma tentativa", {
+      console.warn("[caixa-geocodificar] endereço não encontrado em nenhuma tentativa", {
         id_cliente: idCliente,
         tentativas,
       });
