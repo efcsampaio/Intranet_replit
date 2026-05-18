@@ -35,7 +35,11 @@ const toDate = (v: unknown): string | null => {
   const t = cleanText(v);
   if (!t) return null;
   const d = t.slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  if (d.startsWith("0000") || d === "0000-00-00") return null;
+  const [y, m, day] = d.split("-").map(Number);
+  if (!y || !m || !day) return null;
+  return d;
 };
 const extractNap = (login: string | null): string | null => {
   if (!login) return null;
