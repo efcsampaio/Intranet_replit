@@ -158,8 +158,8 @@ Deno.serve(async (req) => {
     }
 
     const bairroNormalizado = normalizarBairroOuCidade(bairro);
-    const cidadeNormalizada = normalizarBairroOuCidade(cidadeNome);
-    const cidadeFinal = cidadeNormalizada ?? cidadeNome;
+    const cidadeNormalizada = limparCidade(normalizarBairroOuCidade(cidadeNome) ?? cidadeNome);
+    const cidadeFinal = cidadeNormalizada;
     const bairroFinal = bairroNormalizado ?? bairro;
     const enderecoRua = [endereco, numero].filter(Boolean).join(", ").trim();
 
