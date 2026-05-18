@@ -240,7 +240,11 @@ Deno.serve(async (req) => {
       });
       const detalhe = `Tentativas: ${tentativas.map((t) => `"${t}"`).join(" | ")}`;
       await marcarFalha(`Endereço não encontrado. ${detalhe}`);
-      return err(404, "Endereço não encontrado no OpenStreetMap", detalhe);
+      // Retornamos 200 com ok=false para evitar que o overlay do Lovable trate como RUNTIME_ERROR.
+      return new Response(
+        JSON.stringify({ ok: false, erro: "Endereço não encontrado no OpenStreetMap", detalhe }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     const latitude = Number(resultadoUsado.lat);
