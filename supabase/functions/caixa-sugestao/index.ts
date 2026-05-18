@@ -8,7 +8,7 @@ const corsHeaders = {
 };
 
 const ALLOWED_EMAIL = "edson@k2network.com.br";
-const RAIO_KM = 3; // 3 km temporariamente para depuração
+const RAIO_KM_DEFAULT = 3; // 3 km temporariamente para depuração
 const MAX_SUGESTOES = 3;
 
 Deno.serve(async (req) => {
@@ -35,13 +35,17 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const idCliente = body?.id_cliente ? Number(body.id_cliente) : null;
     const caixaExcluir = body?.caixa_excluir ? Number(body.caixa_excluir) : null;
+    const raioMetrosInput = body?.raio_metros ? Number(body.raio_metros) : null;
+    const RAIO_KM = raioMetrosInput && Number.isFinite(raioMetrosInput) && raioMetrosInput > 0
+      ? raioMetrosInput / 1000
+      : RAIO_KM_DEFAULT;
     if (!idCliente || !Number.isFinite(idCliente)) {
       return new Response(JSON.stringify({ erro: "id_cliente inválido" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    console.log("[caixa-sugestao] INICIO", { id_cliente: idCliente, caixa_excluir: caixaExcluir });
+    console.log("[caixa-sugestao] INICIO", { id_cliente: idCliente, caixa_excluir: caixaExcluir, raio_km: RAIO_KM });
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 

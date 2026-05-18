@@ -30,6 +30,7 @@ interface Resultado {
 export default function TesteSugestaoCaixa() {
   const [idCliente, setIdCliente] = useState("");
   const [caixaExcluir, setCaixaExcluir] = useState("");
+  const [raioMetros, setRaioMetros] = useState(3000);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -46,7 +47,7 @@ export default function TesteSugestaoCaixa() {
 
     setLoading(true);
     try {
-      const body: Record<string, number> = { id_cliente: id };
+      const body: Record<string, number> = { id_cliente: id, raio_metros: raioMetros };
       const excluir = Number(caixaExcluir);
       if (Number.isInteger(excluir) && excluir > 0) body.caixa_excluir = excluir;
 
@@ -99,6 +100,18 @@ export default function TesteSugestaoCaixa() {
             onChange={(e) => setCaixaExcluir(e.target.value)}
             placeholder="Nº caixa atual"
             className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm w-44 text-slate-100 placeholder:text-slate-500"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-slate-400">Raio (metros)</label>
+          <input
+            type="number"
+            value={raioMetros}
+            onChange={(e) => setRaioMetros(Number(e.target.value))}
+            min={100}
+            max={50000}
+            step={500}
+            className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm w-32 text-slate-100"
           />
         </div>
         <button
