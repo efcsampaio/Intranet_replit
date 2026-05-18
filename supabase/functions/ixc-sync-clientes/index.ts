@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     if (!API_TOKEN) throw new Error("DEVLEM1_API_TOKEN não configurado");
 
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-    const rp = Math.max(50, Math.min(Number(body.rp ?? 500), 1000));
+    const rp = Math.max(50, Math.min(Number(body.rp ?? 100), 1000));
     const maxPaginas = Math.max(1, Math.min(Number(body.max_paginas ?? 50), 200));
     const paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? 1), 10000));
     const CONCURRENCY = 8;
