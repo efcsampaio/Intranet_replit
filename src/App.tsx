@@ -132,6 +132,10 @@ const router = createBrowserRouter([
     element: <SuspenseWrap><ProtectedRoute><AdminCaixasNap /></ProtectedRoute></SuspenseWrap>,
   },
   {
+    path: "/dev/teste-sugestao-caixa",
+    element: <SuspenseWrap><ProtectedRoute><DevTesteSugestaoCaixa /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
     path: "/comercial",
     element: <SuspenseWrap><ProtectedRoute routePath="/comercial"><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
   },
