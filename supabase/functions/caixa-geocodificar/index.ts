@@ -222,11 +222,13 @@ Deno.serve(async (req) => {
         }
       }
     } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
       console.error("[caixa-geocodificar] falha Nominatim", {
         id_cliente: idCliente,
         tentativas,
-        motivo: e instanceof Error ? e.message : String(e),
+        motivo,
       });
+      await marcarFalha(`Nominatim: ${motivo}`);
       return err(502, e instanceof Error ? e.message : "Erro ao chamar Nominatim");
     }
 
@@ -235,18 +237,21 @@ Deno.serve(async (req) => {
         id_cliente: idCliente,
         tentativas,
       });
-      return err(
-        404,
-        "Endereço não encontrado no OpenStreetMap",
-        `Tentativas: ${tentativas.map((t) => `"${t}"`).join(" | ")}`,
-      );
+      const detalhe = `Tentativas: ${tentativas.map((t) => `"${t}"`).join(" | ")}`;
+      await marcarFalha(`Endereço não encontrado. ${detalhe}`);
+      return err(404, "Endereço não encontrado no OpenStreetMap", detalhe);
     }
 
     const latitude = Number(resultadoUsado.lat);
     const longitude = Number(resultadoUsado.lon);
 
     // ---- Upsert ----
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+    const { data: atualOk } = await admin
+      .from("clientes_geolocalizacao")
+      .select("geocodificacao_tentativas")
+      .eq("id_cliente", idCliente)
+      .maybeSingle();
+    const tentativasAtuaisOk = Number(atualOk?.geocodificacao_tentativas ?? 0);
     const { error: upErr } = await admin
       .from("clientes_geolocalizacao")
       .upsert({
@@ -254,6 +259,9 @@ Deno.serve(async (req) => {
         endereco_completo: enderecoUsado,
         latitude,
         longitude,
+        geocodificacao_status: "ok",
+        geocodificacao_erro: null,
+        geocodificacao_tentativas: tentativasAtuaisOk + 1,
         atualizado_em: new Date().toISOString(),
       }, { onConflict: "id_cliente" });
     if (upErr) {
