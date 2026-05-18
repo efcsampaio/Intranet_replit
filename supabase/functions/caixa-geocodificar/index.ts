@@ -37,6 +37,15 @@ function normalizarBairroOuCidade(valor?: string | null): string | undefined {
   return raw;
 }
 
+function limparCidade(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  let valor = raw.trim();
+  if (!valor) return undefined;
+  // remove sufixos tipo "- 4", "-4", " - 4" no fim
+  valor = valor.replace(/\s*-\s*\d+$/, "").trim();
+  return valor || undefined;
+}
+
 async function geocodificarNominatim(endereco: string) {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", endereco);
@@ -149,8 +158,8 @@ Deno.serve(async (req) => {
     }
 
     const bairroNormalizado = normalizarBairroOuCidade(bairro);
-    const cidadeNormalizada = normalizarBairroOuCidade(cidadeNome);
-    const cidadeFinal = cidadeNormalizada ?? cidadeNome;
+    const cidadeNormalizada = limparCidade(normalizarBairroOuCidade(cidadeNome) ?? cidadeNome);
+    const cidadeFinal = cidadeNormalizada;
     const bairroFinal = bairroNormalizado ?? bairro;
     const enderecoRua = [endereco, numero].filter(Boolean).join(", ").trim();
 
