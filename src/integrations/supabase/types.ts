@@ -1999,7 +1999,18 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      nap_ocupacao: {
+        Row: {
+          cancelados_ultimo_ano: number | null
+          capacidade: number | null
+          id: number | null
+          numero_caixa: number | null
+          numero_nap: string | null
+          ocupacao_pct: number | null
+          total_ativos: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       caixas_proximas: {
