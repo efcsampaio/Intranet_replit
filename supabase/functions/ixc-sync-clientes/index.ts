@@ -62,7 +62,8 @@ const toDate = (v: unknown): string | null => {
 };
 const extractNap = (login: string | null): string | null => {
   if (!login) return null;
-  const m = login.match(/^ca_(\d{3})/i);
+  // Captura TODOS os dígitos entre "ca_" e o próximo caractere não-dígito (ex: "@")
+  const m = login.match(/^ca_(\d+)/i);
   return m ? m[1] : null;
 };
 
