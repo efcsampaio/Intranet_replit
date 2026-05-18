@@ -6,6 +6,7 @@ import { devlem1 } from "@/services/devlem1";
 import { DEV_USER_EMAIL } from "@/config/devFlags";
 
 const STORAGE_KEY = "geocodificacao-lote-progress";
+const ERROS_STORAGE_KEY = "geo_ids_com_erro";
 const BATCH_SIZE = 4;
 const NOMINATIM_DELAY_MS = 1000;
 
@@ -38,6 +39,7 @@ export default function GeoCodificacaoLote() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [done, setDone] = useState(false);
+  const [idsComErro, setIdsComErro] = useState<number[]>([]);
 
   const pendingRef = useRef<number[]>([]);
   const pausedRef = useRef(false);
@@ -90,19 +92,32 @@ export default function GeoCodificacaoLote() {
     if (!isAllowed) return;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const st = JSON.parse(raw) as PersistedState;
-      if (st?.pending?.length) {
-        pendingRef.current = st.pending;
-        setProcessed(st.processed);
-        setErrors(st.errors);
-        setTotalRun(st.total);
-        setStartedAt(st.startedAt);
-        setPaused(true);
-        pausedRef.current = true;
+      if (raw) {
+        const st = JSON.parse(raw) as PersistedState;
+        if (st?.pending?.length) {
+          pendingRef.current = st.pending;
+          setProcessed(st.processed);
+          setErrors(st.errors);
+          setTotalRun(st.total);
+          setStartedAt(st.startedAt);
+          setPaused(true);
+          pausedRef.current = true;
+        }
+      }
+      const rawErros = localStorage.getItem(ERROS_STORAGE_KEY);
+      if (rawErros) {
+        const arr = JSON.parse(rawErros);
+        if (Array.isArray(arr)) setIdsComErro(arr.map(Number).filter(Number.isFinite));
       }
     } catch {}
   }, [isAllowed]);
+
+  const persistErros = useCallback((arr: number[]) => {
+    try {
+      if (arr.length) localStorage.setItem(ERROS_STORAGE_KEY, JSON.stringify(arr));
+      else localStorage.removeItem(ERROS_STORAGE_KEY);
+    } catch {}
+  }, []);
 
   if (!isAllowed) return null;
 
@@ -187,9 +202,13 @@ export default function GeoCodificacaoLote() {
 
       let okBatch = 0;
       let errBatch = 0;
+      const errIds: number[] = [];
       for (const r of results) {
         if (r.ok) okBatch++;
-        else errBatch++;
+        else {
+          errBatch++;
+          errIds.push(r.id);
+        }
         pushLog({ id_cliente: r.id, ok: r.ok, message: r.message, at: Date.now() });
       }
 
@@ -197,6 +216,13 @@ export default function GeoCodificacaoLote() {
       setProcessed((p) => p + okBatch + errBatch);
       setErrors((e) => e + errBatch);
       setGeocodificados((g) => g + okBatch);
+      if (errIds.length) {
+        setIdsComErro((prev) => {
+          const merged = Array.from(new Set([...prev, ...errIds]));
+          persistErros(merged);
+          return merged;
+        });
+      }
 
       persist({
         pending: pendingRef.current,
@@ -216,6 +242,33 @@ export default function GeoCodificacaoLote() {
       setDone(true);
       persist(null);
     }
+  }
+
+  async function handleReprocessarErros() {
+    if (runningRef.current) return;
+    const ids = [...idsComErro];
+    if (ids.length === 0) return;
+
+    setIdsComErro([]);
+    persistErros([]);
+    setLogs([]);
+    setDone(false);
+    pausedRef.current = false;
+    setPaused(false);
+
+    pendingRef.current = [...ids];
+    setTotalRun(ids.length);
+    setStartedAt(Date.now());
+    setProcessed(0);
+    setErrors(0);
+    pushLog({ id_cliente: "-", ok: true, message: `Reprocessando ${ids.length} clientes com erro...`, at: Date.now() });
+
+    await runLoop();
+  }
+
+  function handleLimparErros() {
+    setIdsComErro([]);
+    persistErros([]);
   }
 
   async function handleStart() {
@@ -350,6 +403,24 @@ export default function GeoCodificacaoLote() {
             <Play className="h-3.5 w-3.5" />
             Retomar ({pendingRef.current.length} restantes)
           </button>
+        )}
+        {!running && idsComErro.length > 0 && (
+          <>
+            <button
+              onClick={handleReprocessarErros}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-orange-500 text-white rounded hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Reprocessar com erros ({idsComErro.length})
+            </button>
+            <button
+              onClick={handleLimparErros}
+              className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-muted-foreground rounded hover:bg-muted transition"
+            >
+              Limpar lista de erros
+            </button>
+          </>
         )}
         {running && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground self-center" />}
       </div>
