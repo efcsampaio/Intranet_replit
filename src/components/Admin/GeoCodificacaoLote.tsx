@@ -39,6 +39,7 @@ export default function GeoCodificacaoLote() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [done, setDone] = useState(false);
+  const [idsComErro, setIdsComErro] = useState<number[]>([]);
 
   const pendingRef = useRef<number[]>([]);
   const pausedRef = useRef(false);
