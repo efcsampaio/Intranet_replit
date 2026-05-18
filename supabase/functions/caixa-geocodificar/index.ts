@@ -64,6 +64,24 @@ async function geocodificarNominatim(endereco: string) {
   return json as Array<{ lat: string; lon: string; display_name: string }>;
 }
 
+// fetch com retry para lidar com "tls handshake eof" intermitente do IXC
+async function fetchComRetry(url: string, init: RequestInit, tentativas = 3): Promise<Response> {
+  let ultimoErro: unknown = null;
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      return await fetch(url, init);
+    } catch (e) {
+      ultimoErro = e;
+      const msg = e instanceof Error ? e.message : String(e);
+      console.warn(`[caixa-geocodificar] fetch falhou (tentativa ${i + 1}/${tentativas}) ${url}: ${msg}`);
+      if (i < tentativas - 1) {
+        await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+      }
+    }
+  }
+  throw ultimoErro instanceof Error ? ultimoErro : new Error(String(ultimoErro));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
