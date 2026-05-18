@@ -18,6 +18,9 @@ interface Resultado {
   sugestoes?: Sugestao[];
   total_proximas?: number;
   total_analisadas?: number;
+  total_bruto?: number;
+  raio_metros?: number;
+  motivo?: string;
   cliente_lat?: number;
   cliente_lng?: number;
   endereco_completo?: string;
