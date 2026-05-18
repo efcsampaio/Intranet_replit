@@ -37,6 +37,15 @@ function normalizarBairroOuCidade(valor?: string | null): string | undefined {
   return raw;
 }
 
+function limparCidade(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  let valor = raw.trim();
+  if (!valor) return undefined;
+  // remove sufixos tipo "- 4", "-4", " - 4" no fim
+  valor = valor.replace(/\s*-\s*\d+$/, "").trim();
+  return valor || undefined;
+}
+
 async function geocodificarNominatim(endereco: string) {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", endereco);
