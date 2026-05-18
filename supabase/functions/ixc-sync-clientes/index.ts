@@ -227,6 +227,8 @@ Deno.serve(async (req) => {
       total_clientes_distintos: clienteIds.length,
       upserts,
       duracao_ms,
+      pagina_inicial: paginaInicial,
+      pagina_final: ultimaPaginaProcessada,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
