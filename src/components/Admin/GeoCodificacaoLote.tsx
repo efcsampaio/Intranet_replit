@@ -286,6 +286,26 @@ export default function GeoCodificacaoLote() {
     persistErros([]);
   }
 
+  function handleLimparHistorico() {
+    if (runningRef.current) return;
+    setLogs([]);
+    setProcessed(0);
+    setErrors(0);
+    setTotalRun(0);
+    setStartedAt(null);
+    setDone(false);
+    pendingRef.current = [];
+    pausedRef.current = false;
+    setPaused(false);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(ERROS_STORAGE_KEY);
+    } catch {}
+    setIdsComErro([]);
+    pushLog({ id_cliente: "-", ok: true, message: "Histórico de sessão limpo. Recarregando contadores do banco...", at: Date.now() });
+    refreshCounters();
+  }
+
   async function handleStart() {
     if (runningRef.current) return;
     setLogs([]);
@@ -368,6 +388,22 @@ export default function GeoCodificacaoLote() {
         </div>
       </div>
 
+      {/* Resumo do banco */}
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="rounded border border-emerald-500/30 bg-emerald-500/5 px-2 py-1.5">
+          <div className="text-muted-foreground">Geocodificados</div>
+          <div className="font-mono font-semibold text-emerald-500">{geocodificados.toLocaleString("pt-BR")}</div>
+        </div>
+        <div className="rounded border border-border/50 px-2 py-1.5">
+          <div className="text-muted-foreground">Pendentes</div>
+          <div className="font-mono font-semibold">{Math.max(0, totalAtivos - geocodificados - idsComErro.length).toLocaleString("pt-BR")}</div>
+        </div>
+        <div className="rounded border border-orange-500/30 bg-orange-500/5 px-2 py-1.5">
+          <div className="text-muted-foreground">Com erro</div>
+          <div className="font-mono font-semibold text-orange-500">{idsComErro.length.toLocaleString("pt-BR")}</div>
+        </div>
+      </div>
+
       {/* Métricas da execução atual */}
       {(running || paused || totalRun > 0) && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -437,6 +473,14 @@ export default function GeoCodificacaoLote() {
               Limpar lista de erros
             </button>
           </>
+        )}
+        {!running && (
+          <button
+            onClick={handleLimparHistorico}
+            className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-muted-foreground rounded hover:bg-muted transition ml-auto"
+          >
+            Limpar histórico
+          </button>
         )}
         {running && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground self-center" />}
       </div>
