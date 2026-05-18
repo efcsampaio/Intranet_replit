@@ -12,7 +12,8 @@ const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 const ALLOWED_EMAIL = "edson@k2network.com.br";
 
 function err(status: number, erro: string, detalhe?: unknown) {
-  console.error(`[caixa-geocodificar] ${erro}`, detalhe ?? "");
+  const log = status >= 500 ? console.error : console.warn;
+  log(`[caixa-geocodificar] ${erro}`, detalhe ?? "");
   return new Response(
     JSON.stringify({ erro, detalhe: detalhe ? String(detalhe) : undefined }),
     { status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
