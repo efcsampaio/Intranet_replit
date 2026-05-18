@@ -167,7 +167,7 @@ const DevMonitorNap = () => {
           </div>
         </div>
 
-        <div className="rounded-md border bg-card">
+        <div className="rounded-md border border-white/10 bg-slate-900/70 text-slate-100 shadow-sm">
           <Table>
             <TableHeader>
               <TableRow>
