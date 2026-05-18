@@ -1,0 +1,315 @@
+import { useEffect, useMemo, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import DashboardHeader from "@/components/DashboardHeader";
+import DashboardSidebar from "@/components/DashboardSidebar";
+import { DEV_USER_EMAIL } from "@/config/devFlags";
+import { pageBgClass } from "@/lib/theme";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+
+type NapRow = {
+  id: number | string;
+  numero_nap: string | number | null;
+  capacidade: number | null;
+  total_ativos: number | null;
+  cancelados_ultimo_ano: number | null;
+  ocupacao_pct: number | null;
+};
+
+type ClienteAtivo = {
+  id_cliente: number;
+  nome: string | null;
+  login_pppoe: string | null;
+  endereco: string | null;
+};
+
+type ClienteCancelado = {
+  id_cliente: number;
+  nome: string | null;
+  login_pppoe: string | null;
+  data_cancelamento: string | null;
+};
+
+function statusFromPct(pct: number | null): { label: string; variant: "default" | "secondary" | "destructive"; className: string } {
+  const p = pct ?? 0;
+  if (p >= 85) return { label: "Crítica", variant: "destructive", className: "bg-red-500/15 text-red-600 border-red-500/30" };
+  if (p >= 60) return { label: "Alerta", variant: "secondary", className: "bg-yellow-500/15 text-yellow-700 border-yellow-500/30" };
+  return { label: "OK", variant: "default", className: "bg-green-500/15 text-green-700 border-green-500/30" };
+}
+
+const DevMonitorNap = () => {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const isDev = user?.email?.toLowerCase() === DEV_USER_EMAIL;
+
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [rows, setRows] = useState<NapRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas">("todas");
+
+  const [selected, setSelected] = useState<NapRow | null>(null);
+  const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
+  const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
+  const [detLoading, setDetLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("nap_ocupacao" as never)
+        .select("*")
+        .order("ocupacao_pct", { ascending: false, nullsFirst: false });
+      if (!cancelado) {
+        if (error) console.error("nap_ocupacao error:", error);
+        setRows(((data as NapRow[]) || []));
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((r) => {
+      const napStr = String(r.numero_nap ?? "").toLowerCase();
+      if (q && !napStr.includes(q)) return false;
+      const p = r.ocupacao_pct ?? 0;
+      if (statusFilter === "alerta" && p < 75) return false;
+      if (statusFilter === "criticas" && p < 85) return false;
+      return true;
+    });
+  }, [rows, query, statusFilter]);
+
+  async function openDetail(row: NapRow) {
+    setSelected(row);
+    setDetLoading(true);
+    setAtivos([]);
+    setCancelados([]);
+
+    const napStr = String(row.numero_nap ?? "");
+    const umAnoAtras = new Date();
+    umAnoAtras.setFullYear(umAnoAtras.getFullYear() - 1);
+    const isoLimite = umAnoAtras.toISOString().slice(0, 10);
+
+    const [a, c] = await Promise.all([
+      supabase
+        .from("clientes_ixc")
+        .select("id_cliente,nome,login_pppoe,endereco")
+        .eq("prefixo_nap", napStr)
+        .eq("status_internet", "A")
+        .order("endereco", { ascending: true })
+        .limit(500),
+      supabase
+        .from("clientes_ixc")
+        .select("id_cliente,nome,login_pppoe,data_cancelamento")
+        .eq("prefixo_nap", napStr)
+        .eq("status_internet", "C")
+        .gte("data_cancelamento", isoLimite)
+        .order("data_cancelamento", { ascending: false })
+        .limit(500),
+    ]);
+    if (a.error) console.error(a.error);
+    if (c.error) console.error(c.error);
+    setAtivos((a.data as ClienteAtivo[]) || []);
+    setCancelados((c.data as ClienteCancelado[]) || []);
+    setDetLoading(false);
+  }
+
+  if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
+
+  return (
+    <div className={pageBgClass}>
+      <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+      <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
+      <main className="container mx-auto px-4 py-6 max-w-6xl">
+        <div className="mb-4">
+          <h1 className="text-xl font-semibold">Monitor de NAPs</h1>
+          <p className="text-sm text-muted-foreground">
+            Visão de ocupação por caixa NAP. Clique numa linha para ver clientes ativos e cancelamentos do último ano.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3 mb-4">
+          <Input
+            placeholder="Buscar por NAP (ex: 203)"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="sm:max-w-xs"
+          />
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
+            <SelectTrigger className="sm:max-w-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">Todas</SelectItem>
+              <SelectItem value="alerta">Em alerta (≥75%)</SelectItem>
+              <SelectItem value="criticas">Críticas (≥85%)</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="text-sm text-muted-foreground self-center">
+            {loading ? "Carregando..." : `${filtered.length} NAPs`}
+          </div>
+        </div>
+
+        <div className="rounded-md border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>NAP</TableHead>
+                <TableHead className="text-right">Ativos</TableHead>
+                <TableHead className="text-right">Capacidade</TableHead>
+                <TableHead className="text-right">Ocupação</TableHead>
+                <TableHead className="text-right">Cancelados (1a)</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((r) => {
+                const st = statusFromPct(r.ocupacao_pct);
+                return (
+                  <TableRow
+                    key={String(r.id)}
+                    className="cursor-pointer"
+                    onClick={() => openDetail(r)}
+                  >
+                    <TableCell className="font-medium">{r.numero_nap}</TableCell>
+                    <TableCell className="text-right">{r.total_ativos ?? 0}</TableCell>
+                    <TableCell className="text-right">{r.capacidade ?? "-"}</TableCell>
+                    <TableCell className="text-right">
+                      {r.ocupacao_pct != null ? `${Number(r.ocupacao_pct).toFixed(1)}%` : "-"}
+                    </TableCell>
+                    <TableCell className="text-right">{r.cancelados_ultimo_ano ?? 0}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={cn("border", st.className)}>
+                        {st.label}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {!loading && filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                    Nenhuma NAP encontrada
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+          <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>NAP {selected?.numero_nap}</SheetTitle>
+            </SheetHeader>
+
+            {selected && (
+              <div className="mt-4 space-y-6">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-md border p-3">
+                    <div className="text-xs text-muted-foreground">Ativos</div>
+                    <div className="text-lg font-semibold">{selected.total_ativos ?? 0}</div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <div className="text-xs text-muted-foreground">Capacidade</div>
+                    <div className="text-lg font-semibold">{selected.capacidade ?? "-"}</div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <div className="text-xs text-muted-foreground">Ocupação</div>
+                    <div className="text-lg font-semibold">
+                      {selected.ocupacao_pct != null ? `${Number(selected.ocupacao_pct).toFixed(1)}%` : "-"}
+                    </div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <div className="text-xs text-muted-foreground">Cancelados (1a)</div>
+                    <div className="text-lg font-semibold">{selected.cancelados_ultimo_ano ?? 0}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold mb-2">Clientes ativos ({ativos.length})</h3>
+                  <div className="rounded-md border max-h-80 overflow-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>ID</TableHead>
+                          <TableHead>Nome</TableHead>
+                          <TableHead>Login</TableHead>
+                          <TableHead>Endereço</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detLoading && (
+                          <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Carregando...</TableCell></TableRow>
+                        )}
+                        {!detLoading && ativos.map((c) => (
+                          <TableRow key={`a-${c.id_cliente}`}>
+                            <TableCell>{c.id_cliente}</TableCell>
+                            <TableCell>{c.nome}</TableCell>
+                            <TableCell className="font-mono text-xs">{c.login_pppoe}</TableCell>
+                            <TableCell className="text-xs">{c.endereco}</TableCell>
+                          </TableRow>
+                        ))}
+                        {!detLoading && ativos.length === 0 && (
+                          <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Nenhum ativo</TableCell></TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold mb-2">Cancelados no último ano ({cancelados.length})</h3>
+                  <div className="rounded-md border max-h-80 overflow-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>ID</TableHead>
+                          <TableHead>Nome</TableHead>
+                          <TableHead>Login</TableHead>
+                          <TableHead>Cancelamento</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {!detLoading && cancelados.map((c) => (
+                          <TableRow key={`c-${c.id_cliente}`}>
+                            <TableCell>{c.id_cliente}</TableCell>
+                            <TableCell>{c.nome}</TableCell>
+                            <TableCell className="font-mono text-xs">{c.login_pppoe}</TableCell>
+                            <TableCell>{c.data_cancelamento}</TableCell>
+                          </TableRow>
+                        ))}
+                        {!detLoading && cancelados.length === 0 && (
+                          <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Nenhum cancelamento no último ano</TableCell></TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </div>
+            )}
+          </SheetContent>
+        </Sheet>
+      </main>
+    </div>
+  );
+};
+
+export default DevMonitorNap;

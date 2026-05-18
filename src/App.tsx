@@ -31,6 +31,7 @@ const AccessDenied = lazy(() => import("./pages/AccessDenied"));
 const AdminGeocodificacao = lazy(() => import("./pages/AdminGeocodificacao"));
 const AdminCaixasNap = lazy(() => import("./pages/AdminCaixasNap"));
 const DevTesteSugestaoCaixa = lazy(() => import("./pages/DevTesteSugestaoCaixa"));
+const DevMonitorNap = lazy(() => import("./pages/DevMonitorNap"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
@@ -134,6 +135,10 @@ const router = createBrowserRouter([
   {
     path: "/dev/teste-sugestao-caixa",
     element: <SuspenseWrap><ProtectedRoute><DevTesteSugestaoCaixa /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/dev/monitor-nap",
+    element: <SuspenseWrap><ProtectedRoute><DevMonitorNap /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/comercial",
