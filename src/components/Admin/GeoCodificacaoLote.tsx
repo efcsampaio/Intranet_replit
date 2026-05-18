@@ -286,6 +286,26 @@ export default function GeoCodificacaoLote() {
     persistErros([]);
   }
 
+  function handleLimparHistorico() {
+    if (runningRef.current) return;
+    setLogs([]);
+    setProcessed(0);
+    setErrors(0);
+    setTotalRun(0);
+    setStartedAt(null);
+    setDone(false);
+    pendingRef.current = [];
+    pausedRef.current = false;
+    setPaused(false);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(ERROS_STORAGE_KEY);
+    } catch {}
+    setIdsComErro([]);
+    pushLog({ id_cliente: "-", ok: true, message: "Histórico de sessão limpo. Recarregando contadores do banco...", at: Date.now() });
+    refreshCounters();
+  }
+
   async function handleStart() {
     if (runningRef.current) return;
     setLogs([]);
