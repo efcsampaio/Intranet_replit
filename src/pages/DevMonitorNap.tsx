@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 type NapRow = {
@@ -50,6 +51,8 @@ type NapMeta = {
   num_min: number | null;
   num_max: number | null;
   total_clientes: number | null;
+  qtd_logradouros: number | null;
+  logradouros: string[] | null;
 };
 
 function statusFromPct(pct: number | null): { label: string; variant: "default" | "secondary" | "destructive"; className: string } {
@@ -137,7 +140,7 @@ const DevMonitorNap = () => {
         .limit(500),
       supabase
         .from("naps" as never)
-        .select("prefixo_nap,descricao,logradouro_base,bairro_base,num_min,num_max,total_clientes")
+        .select("prefixo_nap,descricao,logradouro_base,bairro_base,num_min,num_max,total_clientes,qtd_logradouros,logradouros")
         .eq("prefixo_nap", napStr)
         .maybeSingle(),
     ]);
@@ -245,6 +248,27 @@ const DevMonitorNap = () => {
                         : ""
                     }`}
               </SheetTitle>
+              {napMeta?.qtd_logradouros != null && napMeta.qtd_logradouros > 1 && (
+                <div className="mt-2">
+                  <TooltipProvider delayDuration={150}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Badge variant="secondary" className="cursor-help">
+                          {napMeta.qtd_logradouros} ruas diferentes
+                        </Badge>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">
+                        <div className="text-xs font-semibold mb-1">Logradouros atendidos:</div>
+                        <ul className="text-xs space-y-0.5 list-disc list-inside">
+                          {(napMeta.logradouros ?? []).map((l) => (
+                            <li key={l}>{l}</li>
+                          ))}
+                        </ul>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+              )}
             </SheetHeader>
 
             {selected && (
