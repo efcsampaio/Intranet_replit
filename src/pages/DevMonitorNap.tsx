@@ -42,6 +42,16 @@ type ClienteCancelado = {
   data_cancelamento: string | null;
 };
 
+type NapMeta = {
+  prefixo_nap: string;
+  descricao: string | null;
+  logradouro_base: string | null;
+  bairro_base: string | null;
+  num_min: number | null;
+  num_max: number | null;
+  total_clientes: number | null;
+};
+
 function statusFromPct(pct: number | null): { label: string; variant: "default" | "secondary" | "destructive"; className: string } {
   const p = pct ?? 0;
   if (p >= 85) return { label: "Crítica", variant: "destructive", className: "bg-red-500/15 text-red-600 border-red-500/30" };
