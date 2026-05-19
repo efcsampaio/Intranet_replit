@@ -1345,6 +1345,36 @@ export type Database = {
         }
         Relationships: []
       }
+      nap_faixa_numeracao: {
+        Row: {
+          bairro: string | null
+          criado_em: string | null
+          numero_fim: number
+          numero_ini: number
+          origem: string | null
+          prefixo_nap: string
+          rua: string
+        }
+        Insert: {
+          bairro?: string | null
+          criado_em?: string | null
+          numero_fim: number
+          numero_ini: number
+          origem?: string | null
+          prefixo_nap: string
+          rua: string
+        }
+        Update: {
+          bairro?: string | null
+          criado_em?: string | null
+          numero_fim?: number
+          numero_ini?: number
+          origem?: string | null
+          prefixo_nap?: string
+          rua?: string
+        }
+        Relationships: []
+      }
       nap_geocode: {
         Row: {
           endereco_usado: string | null
