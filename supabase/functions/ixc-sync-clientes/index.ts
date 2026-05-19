@@ -120,17 +120,45 @@ async function processarPagina(opts: {
   }
 
   // 3) cliente_contrato
+  // Fallback: se rad.id_contrato vier vazio, busca por cliente_contrato.id_cliente
+  // e escolhe o "melhor" contrato (preferindo ativo 'A', depois maior id).
   const contratoInfo = new Map<string, { status_internet: string | null; data_ativacao: string | null; data_cancelamento: string | null }>();
+  const pickFromList = (regs: any[]) => {
+    if (!regs?.length) return null;
+    const score = (r: any) => {
+      const st = cleanText(r.status_internet);
+      if (st === "A") return 4;
+      if (st === "FA" || st === "CM") return 3;
+      if (st === "CA" || st === "D") return 2;
+      if (st) return 1;
+      return 0;
+    };
+    return [...regs].sort((a, b) => {
+      const ds = score(b) - score(a);
+      if (ds !== 0) return ds;
+      return Number(b.id ?? 0) - Number(a.id ?? 0);
+    })[0];
+  };
   for (let i = 0; i < clienteIds.length; i += concurrency) {
     const batch = clienteIds.slice(i, i + concurrency);
     await Promise.all(batch.map(async (cid) => {
       const rad = byCliente.get(cid)!;
-      if (!rad.id_contrato) return;
       try {
-        const r2 = await ixcRequest(apiToken, "cliente_contrato", {
-          qtype: "cliente_contrato.id", query: rad.id_contrato, oper: "=", page: "1", rp: "1",
-        });
-        const reg = (r2?.registros ?? [])[0];
+        let reg: any = null;
+        if (rad.id_contrato) {
+          const r2 = await ixcRequest(apiToken, "cliente_contrato", {
+            qtype: "cliente_contrato.id", query: rad.id_contrato, oper: "=", page: "1", rp: "1",
+          });
+          reg = (r2?.registros ?? [])[0] ?? null;
+        }
+        if (!reg) {
+          // Fallback via id_cliente
+          const r3 = await ixcRequest(apiToken, "cliente_contrato", {
+            qtype: "cliente_contrato.id_cliente", query: cid, oper: "=", page: "1", rp: "50",
+            sortname: "cliente_contrato.id", sortorder: "desc",
+          });
+          reg = pickFromList(r3?.registros ?? []);
+        }
         if (reg) contratoInfo.set(cid, {
           status_internet: cleanText(reg.status_internet),
           data_ativacao: toDate(reg.data_ativacao ?? reg.data_inicio ?? reg.data_inclusao),
