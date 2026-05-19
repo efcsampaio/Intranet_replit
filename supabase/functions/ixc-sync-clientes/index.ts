@@ -79,19 +79,31 @@ async function processarPagina(opts: {
   page: number;
   rp: number;
   concurrency: number;
+  since?: string | null; // ISO datetime para filtro incremental por data_alteracao
 }): Promise<{ rad_count: number; clientes_distintos: number; upserts: number; total_api: number }> {
-  const { apiToken, admin, page, rp, concurrency } = opts;
+  const { apiToken, admin, page, rp, concurrency, since } = opts;
 
-  // 1) radusuarios desta página
-  const r = await ixcRequest(apiToken, "radusuarios", {
-    qtype: "radusuarios.id",
-    query: "",
-    oper: ">",
-    page: String(page),
-    rp: String(rp),
-    sortname: "radusuarios.id",
-    sortorder: "asc",
-  });
+  // 1) radusuarios desta página (full ou incremental por data_alteracao)
+  const radPayload: Record<string, unknown> = since
+    ? {
+        qtype: "radusuarios.data_alteracao",
+        query: since.replace("T", " ").slice(0, 19), // "YYYY-MM-DD HH:MM:SS"
+        oper: ">",
+        page: String(page),
+        rp: String(rp),
+        sortname: "radusuarios.data_alteracao",
+        sortorder: "asc",
+      }
+    : {
+        qtype: "radusuarios.id",
+        query: "",
+        oper: ">",
+        page: String(page),
+        rp: String(rp),
+        sortname: "radusuarios.id",
+        sortorder: "asc",
+      };
+  const r = await ixcRequest(apiToken, "radusuarios", radPayload);
   const regs: any[] = Array.isArray(r?.registros) ? r.registros : [];
   const totalApi = Number(r?.total ?? 0);
 
@@ -262,11 +274,32 @@ Deno.serve(async (req) => {
     const rp = Math.max(50, Math.min(Number(body.rp ?? 100), 1000));
     const CONCURRENCY = 8;
 
-    // Determina modo: "intervalo" se vier pagina_inicial+pagina_final OU pagina_inicial+max_paginas; senão "auto_full_sync".
+    // Modo: 'full' (todas as páginas), 'incremental' (filtra por data_alteracao > ultimo_sync_incremental),
+    // ou 'intervalo' (legado: pagina_inicial+pagina_final/max_paginas).
     const hasInicial = body.pagina_inicial !== undefined && body.pagina_inicial !== null;
     const hasFinal = body.pagina_final !== undefined && body.pagina_final !== null;
     const hasMax = body.max_paginas !== undefined && body.max_paginas !== null;
-    const modo: "intervalo" | "auto_full_sync" = (hasInicial && (hasFinal || hasMax)) ? "intervalo" : "auto_full_sync";
+    const modoIn: string = String(body.modo ?? "").toLowerCase();
+    let modo: "intervalo" | "auto_full_sync" | "incremental";
+    if (modoIn === "incremental") modo = "incremental";
+    else if (modoIn === "full") modo = "auto_full_sync";
+    else if (hasInicial && (hasFinal || hasMax)) modo = "intervalo";
+    else modo = "auto_full_sync";
+
+    // Carrega timestamp para modo incremental
+    let since: string | null = null;
+    if (modo === "incremental") {
+      const { data: ctrl } = await admin
+        .from("sync_control")
+        .select("ultimo_sync_incremental")
+        .eq("id", "ixc-clientes")
+        .maybeSingle();
+      since = (ctrl as any)?.ultimo_sync_incremental ?? null;
+      if (!since) {
+        // Sem marco anterior: usar janela de 24h como fallback
+        since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      }
+    }
 
     let paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? 1), 10000));
     let paginaFinal: number | null = null;
@@ -275,7 +308,10 @@ Deno.serve(async (req) => {
       else paginaFinal = paginaInicial + Math.max(1, Math.min(Number(body.max_paginas), 200)) - 1;
     }
 
-    console.log(`[ixc-sync-clientes] INICIO modo=${modo} rp=${rp} pagina_inicial=${paginaInicial} pagina_final=${paginaFinal ?? "auto"}`);
+    // Marca início do sync (para gravar como novo "since" no final, evita perder alterações ocorridas durante o sync)
+    const runStartedAt = new Date().toISOString();
+
+    console.log(`[ixc-sync-clientes] INICIO modo=${modo} rp=${rp} pagina_inicial=${paginaInicial} pagina_final=${paginaFinal ?? "auto"} since=${since ?? "-"}`);
 
     let totalRad = 0;
     let totalClientes = 0;
@@ -293,12 +329,12 @@ Deno.serve(async (req) => {
       // Time budget: se faltam menos de 25s, paramos e marcamos incompleto
       const elapsed = Date.now() - t0;
       if (elapsed > TIME_BUDGET_MS - 25_000) {
-        if (modo === "auto_full_sync") incompleto = true;
+        if (modo === "auto_full_sync" || modo === "incremental") incompleto = true;
         console.log(`[ixc-sync-clientes] time-budget: parando antes da página ${page} (elapsed=${elapsed}ms)`);
         break;
       }
 
-      const res = await processarPagina({ apiToken: API_TOKEN, admin, page, rp, concurrency: CONCURRENCY });
+      const res = await processarPagina({ apiToken: API_TOKEN, admin, page, rp, concurrency: CONCURRENCY, since });
       totalRad += res.rad_count;
       totalClientes += res.clientes_distintos;
       upserts += res.upserts;
@@ -311,12 +347,22 @@ Deno.serve(async (req) => {
       // Fim natural: API devolveu menos que rp → última página
       if (res.rad_count < rp) break;
 
-      // No modo auto, também respeita totalPaginas se conhecido
-      if (modo === "auto_full_sync" && totalPaginas !== null && page >= totalPaginas) break;
+      // Respeita totalPaginas se conhecido (vale para auto_full_sync e incremental)
+      if (modo !== "intervalo" && totalPaginas !== null && page >= totalPaginas) break;
 
       page++;
-      // pequeno respiro pra não saturar IXC
       await new Promise((r) => setTimeout(r, 200));
+    }
+
+    // Atualiza sync_control quando completou (apenas para full/incremental e não incompleto)
+    if (!incompleto && (modo === "auto_full_sync" || modo === "incremental")) {
+      const patch: Record<string, unknown> = {
+        ultimo_sync_incremental: runStartedAt,
+        total_registros_ultimo_sync: upserts,
+        atualizado_em: new Date().toISOString(),
+      };
+      if (modo === "auto_full_sync") patch.ultimo_sync_full = runStartedAt;
+      await admin.from("sync_control").update(patch).eq("id", "ixc-clientes");
     }
 
     const duracao_ms = Date.now() - t0;
@@ -330,8 +376,9 @@ Deno.serve(async (req) => {
       upserts,
       duracao_ms,
     };
-    if (modo === "auto_full_sync") {
+    if (modo === "auto_full_sync" || modo === "incremental") {
       if (totalPaginas !== null) respBase.total_paginas = totalPaginas;
+      if (since) respBase.since = since;
       if (incompleto) {
         respBase.incompleto = true;
         respBase.ultima_pagina_processada = ultimaPagina;

@@ -1575,6 +1575,33 @@ export type Database = {
         }
         Relationships: []
       }
+      sync_control: {
+        Row: {
+          atualizado_em: string
+          criado_em: string
+          id: string
+          total_registros_ultimo_sync: number | null
+          ultimo_sync_full: string | null
+          ultimo_sync_incremental: string | null
+        }
+        Insert: {
+          atualizado_em?: string
+          criado_em?: string
+          id: string
+          total_registros_ultimo_sync?: number | null
+          ultimo_sync_full?: string | null
+          ultimo_sync_incremental?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          criado_em?: string
+          id?: string
+          total_registros_ultimo_sync?: number | null
+          ultimo_sync_full?: string | null
+          ultimo_sync_incremental?: string | null
+        }
+        Relationships: []
+      }
       teams: {
         Row: {
           created_at: string
