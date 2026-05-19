@@ -66,7 +66,7 @@ const corLabel: Record<NapResumo["status_cor"], string> = {
 };
 
 // Comprimento aproximado do trecho de rua pintado por NAP, em metros
-const NAP_SEGMENT_METERS = 80;
+const NAP_SEGMENT_METERS = 40;
 
 // Aproximação simples: converte deslocamento em metros para graus de lat/lng
 function offsetLatLng(lat: number, lng: number, dxMeters: number, dyMeters: number) {
