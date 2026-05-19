@@ -855,6 +855,49 @@ export function AdminChurnCampaign() {
     loadCampaigns();
   };
 
+  // Demanda operacional (ex.: retirada de equipamento). Sai do funil comercial.
+  const handleSendToSupport = async (c: CampaignRow) => {
+    const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
+    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Atendimento] Encaminhado ao time de atendimento em ${stamp}`;
+    const { error } = await supabase
+      .from("churn_campaigns")
+      .update({
+        status_winback: "atendimento",
+        status: "support_handoff",
+        campaign_lifecycle: "encerrada",
+        winback_note: note,
+      })
+      .eq("id", c.id);
+    if (error) {
+      toast({ title: "Erro ao encaminhar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Encaminhado para o atendimento ✅", description: "Saiu da fila comercial." });
+    loadCampaigns();
+  };
+
+  // Cliente negociou com o comercial, mas não fechou.
+  const handleNaoFechou = async (c: CampaignRow) => {
+    const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
+    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Comercial] Negociou e não fechou em ${stamp}`;
+    const { error } = await supabase
+      .from("churn_campaigns")
+      .update({
+        status_winback: "nao_fechou",
+        status: "not_closed",
+        campaign_lifecycle: "encerrada",
+        winback_note: note,
+      })
+      .eq("id", c.id);
+    if (error) {
+      toast({ title: "Erro ao marcar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Marcado como 'Não fechou' 📌" });
+    loadCampaigns();
+  };
+
+
   return (
     <div className="space-y-6">
       {/* Header com botão "Como funciona" */}
