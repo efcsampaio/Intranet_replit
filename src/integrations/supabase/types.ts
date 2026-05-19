@@ -2077,6 +2077,19 @@ export type Database = {
         }
         Relationships: []
       }
+      nap_ruas: {
+        Row: {
+          bairro: string | null
+          capacidade: number | null
+          ocupacao_pct: number | null
+          prefixo_nap: string | null
+          qtd_clientes_na_rua: number | null
+          rua: string | null
+          status_cor: string | null
+          total_clientes_nap: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       atualizar_descricoes_naps: {
