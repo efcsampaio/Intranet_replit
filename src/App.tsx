@@ -142,6 +142,10 @@ const router = createBrowserRouter([
     element: <SuspenseWrap><ProtectedRoute><DevMonitorNap /></ProtectedRoute></SuspenseWrap>,
   },
   {
+    path: "/dev/mapa-leve",
+    element: <SuspenseWrap><ProtectedRoute><DevMapaLeve /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
     path: "/comercial",
     element: <SuspenseWrap><ProtectedRoute routePath="/comercial"><DashboardComercial /></ProtectedRoute></SuspenseWrap>,
   },
