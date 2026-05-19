@@ -311,6 +311,16 @@ const DevMonitorNap = () => {
               {syncingFaixa ? "Sincronizando..." : "Sincronizar faixas NAP"}
             </Button>
           )}
+          {(isAdmin || isDev) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={syncRuasOsm}
+              disabled={syncingOsm}
+            >
+              {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
+            </Button>
+          )}
         </div>
 
         {enrichResult && (
