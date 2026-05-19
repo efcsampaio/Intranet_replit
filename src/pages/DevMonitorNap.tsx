@@ -140,7 +140,7 @@ const DevMonitorNap = () => {
         .limit(500),
       supabase
         .from("naps" as never)
-        .select("prefixo_nap,descricao,logradouro_base,bairro_base,num_min,num_max,total_clientes")
+        .select("prefixo_nap,descricao,logradouro_base,bairro_base,num_min,num_max,total_clientes,qtd_logradouros,logradouros")
         .eq("prefixo_nap", napStr)
         .maybeSingle(),
     ]);
