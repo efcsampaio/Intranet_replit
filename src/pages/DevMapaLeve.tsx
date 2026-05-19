@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -11,13 +10,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MapPin, Loader2, Filter, X } from "lucide-react";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { ChevronRight, MapPin, Loader2 } from "lucide-react";
+  MapContainer,
+  TileLayer,
+  CircleMarker,
+  Tooltip,
+  Popup,
+  useMap,
+} from "react-leaflet";
+import L, { LatLngBoundsExpression } from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 type NapResumo = {
   prefixo_nap: string;
@@ -33,63 +36,69 @@ type NapRua = {
   rua: string;
   bairro: string;
   qtd_clientes_na_rua: number;
-  total_clientes_nap: number;
-  ocupacao_pct: number;
-  status_cor: "verde" | "amarelo" | "vermelho";
 };
 
-const COR_ORDER = { vermelho: 0, amarelo: 1, verde: 2 } as const;
-
-const corStyles: Record<NapResumo["status_cor"], {
-  badge: string;
-  border: string;
-  label: string;
-}> = {
-  verde: {
-    badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-    border: "border-l-emerald-500",
-    label: "Saudável",
-  },
-  amarelo: {
-    badge: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
-    border: "border-l-amber-500",
-    label: "Atenção",
-  },
-  vermelho: {
-    badge: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30",
-    border: "border-l-red-500",
-    label: "Crítico",
-  },
+type NapCoord = {
+  prefixo_nap: string;
+  lat: number;
+  lng: number;
 };
+
+type NapPlot = NapResumo & {
+  lat: number;
+  lng: number;
+  ruaPrincipal: string;
+  bairroPrincipal: string;
+};
+
+const corHex: Record<NapResumo["status_cor"], string> = {
+  verde: "#10b981",
+  amarelo: "#f59e0b",
+  vermelho: "#ef4444",
+};
+
+const corLabel: Record<NapResumo["status_cor"], string> = {
+  verde: "Saudável",
+  amarelo: "Atenção",
+  vermelho: "Crítico",
+};
+
+function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (bounds) {
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+    }
+  }, [bounds, map]);
+  return null;
+}
 
 export default function DevMapaLeve() {
   const [resumos, setResumos] = useState<NapResumo[]>([]);
   const [ruas, setRuas] = useState<NapRua[]>([]);
+  const [coords, setCoords] = useState<NapCoord[]>([]);
   const [loading, setLoading] = useState(true);
   const [bairroFiltro, setBairroFiltro] = useState<string>("__all__");
   const [busca, setBusca] = useState("");
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   useEffect(() => {
     (async () => {
       setLoading(true);
-      const [{ data: resumoData, error: e1 }, { data: ruasData, error: e2 }] =
-        await Promise.all([
-          supabase.from("nap_resumo" as any).select("*"),
-          supabase.from("nap_ruas" as any).select("*"),
-        ]);
-      if (e1) console.error(e1);
-      if (e2) console.error(e2);
-      setResumos((resumoData as any) || []);
-      setRuas((ruasData as any) || []);
+      const [r1, r2, r3] = await Promise.all([
+        supabase.from("nap_resumo" as any).select("*"),
+        supabase.from("nap_ruas" as any).select("*"),
+        supabase.from("nap_coords" as any).select("*"),
+      ]);
+      if (r1.error) console.error(r1.error);
+      if (r2.error) console.error(r2.error);
+      if (r3.error) console.error(r3.error);
+      setResumos((r1.data as any) || []);
+      setRuas((r2.data as any) || []);
+      setCoords((r3.data as any) || []);
       setLoading(false);
     })();
   }, []);
-
-  const bairrosDistintos = useMemo(() => {
-    const s = new Set<string>();
-    ruas.forEach((r) => r.bairro && s.add(r.bairro));
-    return Array.from(s).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [ruas]);
 
   const ruasPorNap = useMemo(() => {
     const map = new Map<string, NapRua[]>();
@@ -104,72 +113,217 @@ export default function DevMapaLeve() {
     return map;
   }, [ruas]);
 
-  const napsBairrosFiltrados = useMemo(() => {
-    if (bairroFiltro === "__all__") return null;
-    const set = new Set<string>();
-    ruas.forEach((r) => {
-      if (r.bairro === bairroFiltro) set.add(r.prefixo_nap);
-    });
-    return set;
-  }, [ruas, bairroFiltro]);
+  const coordsMap = useMemo(() => {
+    const m = new Map<string, NapCoord>();
+    coords.forEach((c) => m.set(c.prefixo_nap, c));
+    return m;
+  }, [coords]);
 
-  const lista = useMemo(() => {
-    let l = resumos.slice();
-    if (napsBairrosFiltrados) {
-      l = l.filter((n) => napsBairrosFiltrados.has(n.prefixo_nap));
-    }
-    if (busca.trim()) {
-      const q = busca.trim().toLowerCase();
-      l = l.filter((n) => n.prefixo_nap.toLowerCase().includes(q));
-    }
-    l.sort((a, b) => {
-      const c = COR_ORDER[a.status_cor] - COR_ORDER[b.status_cor];
-      if (c !== 0) return c;
-      return b.total_clientes_nap - a.total_clientes_nap;
-    });
-    return l;
-  }, [resumos, napsBairrosFiltrados, busca]);
+  const bairrosDistintos = useMemo(() => {
+    const s = new Set<string>();
+    ruas.forEach((r) => r.bairro && s.add(r.bairro));
+    return Array.from(s).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [ruas]);
 
-  const totais = useMemo(() => {
-    return {
-      total: resumos.length,
-      verde: resumos.filter((r) => r.status_cor === "verde").length,
-      amarelo: resumos.filter((r) => r.status_cor === "amarelo").length,
-      vermelho: resumos.filter((r) => r.status_cor === "vermelho").length,
-    };
-  }, [resumos]);
+  // NAPs com coordenadas + dados principais
+  const napsPlot: NapPlot[] = useMemo(() => {
+    return resumos
+      .map((n) => {
+        const c = coordsMap.get(n.prefixo_nap);
+        if (!c) return null;
+        const ruasN = ruasPorNap.get(n.prefixo_nap) || [];
+        const principal = ruasN[0];
+        return {
+          ...n,
+          lat: c.lat,
+          lng: c.lng,
+          ruaPrincipal: principal?.rua || "—",
+          bairroPrincipal:
+            principal?.bairro || (n.bairros && n.bairros[0]) || "—",
+        } as NapPlot;
+      })
+      .filter((x): x is NapPlot => x !== null);
+  }, [resumos, coordsMap, ruasPorNap]);
+
+  const napsFiltrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return napsPlot.filter((n) => {
+      if (bairroFiltro !== "__all__") {
+        const ruasN = ruasPorNap.get(n.prefixo_nap) || [];
+        if (!ruasN.some((r) => r.bairro === bairroFiltro)) return false;
+      }
+      if (q) {
+        const matchNap = n.prefixo_nap.toLowerCase().includes(q);
+        const ruasN = ruasPorNap.get(n.prefixo_nap) || [];
+        const matchRua = ruasN.some((r) => r.rua.toLowerCase().includes(q));
+        if (!matchNap && !matchRua) return false;
+      }
+      return true;
+    });
+  }, [napsPlot, ruasPorNap, bairroFiltro, busca]);
+
+  const bounds = useMemo<LatLngBoundsExpression | null>(() => {
+    if (napsFiltrados.length === 0) return null;
+    const lats = napsFiltrados.map((n) => n.lat);
+    const lngs = napsFiltrados.map((n) => n.lng);
+    return [
+      [Math.min(...lats), Math.min(...lngs)],
+      [Math.max(...lats), Math.max(...lngs)],
+    ];
+  }, [napsFiltrados]);
+
+  const totais = useMemo(
+    () => ({
+      total: napsPlot.length,
+      verde: napsPlot.filter((r) => r.status_cor === "verde").length,
+      amarelo: napsPlot.filter((r) => r.status_cor === "amarelo").length,
+      vermelho: napsPlot.filter((r) => r.status_cor === "vermelho").length,
+    }),
+    [napsPlot]
+  );
+
+  // ordenar para render: críticos por cima
+  const napsRender = useMemo(() => {
+    const order = { verde: 0, amarelo: 1, vermelho: 2 } as const;
+    return [...napsFiltrados].sort(
+      (a, b) => order[a.status_cor] - order[b.status_cor]
+    );
+  }, [napsFiltrados]);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center gap-3">
-          <MapPin className="h-5 w-5 text-primary" />
-          <div>
-            <h1 className="text-xl font-semibold">Mapa Leve de NAPs</h1>
-            <p className="text-xs text-muted-foreground">
-              Visão consolidada de ocupação das caixas por prefixo
+    <div className="h-screen flex flex-col bg-background">
+      {/* Header */}
+      <div className="border-b bg-card z-[1000]">
+        <div className="px-4 py-3 flex items-center gap-3">
+          <MapPin className="h-5 w-5 text-primary shrink-0" />
+          <div className="min-w-0">
+            <h1 className="text-base md:text-lg font-semibold truncate">
+              Mapa de Infraestrutura de Rede das NAPs
+            </h1>
+            <p className="text-xs text-muted-foreground hidden md:block">
+              Visualização de ocupação das caixas no mapa
             </p>
+          </div>
+          <div className="ml-auto flex items-center gap-2 w-full max-w-md">
+            <Input
+              placeholder="Pesquisar NAP ou Rua"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              className="h-9"
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              className="shrink-0 lg:hidden"
+              onClick={() => setFiltrosAbertos((v) => !v)}
+            >
+              <Filter className="h-4 w-4" />
+            </Button>
           </div>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
-        {/* Sidebar de filtros */}
-        <aside className="space-y-4">
-          <Card>
-            <CardHeader className="pb-3">
+      {/* Map area */}
+      <div className="flex-1 relative">
+        {loading ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/60 z-[500]">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : null}
+
+        <MapContainer
+          center={[-23.71, -46.55]}
+          zoom={13}
+          scrollWheelZoom
+          className="h-full w-full"
+          style={{ background: "#0b1220" }}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+
+          <FitBounds bounds={bounds} />
+
+          {napsRender.map((n) => (
+            <CircleMarker
+              key={n.prefixo_nap}
+              center={[n.lat, n.lng]}
+              radius={11}
+              pathOptions={{
+                color: "#0b1220",
+                weight: 2,
+                fillColor: corHex[n.status_cor],
+                fillOpacity: 0.95,
+              }}
+            >
+              <Tooltip
+                direction="top"
+                offset={[0, -10]}
+                opacity={1}
+                permanent={napsRender.length <= 60}
+                className="!bg-card !text-foreground !border !border-border !shadow-md !px-1.5 !py-0.5 !rounded !text-[10px] !font-medium"
+              >
+                NAP-{n.prefixo_nap}
+              </Tooltip>
+              <Popup>
+                <div className="text-xs leading-relaxed min-w-[200px]">
+                  <div>
+                    <strong>NAP:</strong> {n.prefixo_nap}
+                  </div>
+                  <div>
+                    <strong>Local:</strong> {n.ruaPrincipal} – {n.bairroPrincipal}
+                  </div>
+                  <div>
+                    <strong>Clientes Ativos:</strong> {n.total_clientes_nap}
+                  </div>
+                  <div>
+                    <strong>Capacidade:</strong> 16
+                  </div>
+                  <div className="mt-1">
+                    <strong>Ocupação:</strong>{" "}
+                    {Number(n.ocupacao_pct).toFixed(1)}%
+                  </div>
+                  <div>
+                    <strong>Status:</strong>{" "}
+                    <span style={{ color: corHex[n.status_cor], fontWeight: 600 }}>
+                      {corLabel[n.status_cor]}
+                    </span>
+                  </div>
+                </div>
+              </Popup>
+            </CircleMarker>
+          ))}
+        </MapContainer>
+
+        {/* Sidebar / filtros (overlay esquerda) */}
+        <div
+          className={`absolute top-3 left-3 z-[500] w-64 transition-transform ${
+            filtrosAbertos ? "translate-x-0" : "-translate-x-[110%] lg:translate-x-0"
+          }`}
+        >
+          <Card className="shadow-lg">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-sm">Filtros</CardTitle>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 lg:hidden"
+                onClick={() => setFiltrosAbertos(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3">
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">
                   Bairro
                 </label>
                 <Select value={bairroFiltro} onValueChange={setBairroFiltro}>
-                  <SelectTrigger>
+                  <SelectTrigger className="h-9">
                     <SelectValue placeholder="Todos" />
                   </SelectTrigger>
-                  <SelectContent className="max-h-[300px]">
+                  <SelectContent className="max-h-[300px] z-[1100]">
                     <SelectItem value="__all__">Todos os bairros</SelectItem>
                     {bairrosDistintos.map((b) => (
                       <SelectItem key={b} value={b}>
@@ -179,21 +333,12 @@ export default function DevMapaLeve() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                  Buscar NAP
-                </label>
-                <Input
-                  placeholder="ex: 117"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                />
-              </div>
+
               {(bairroFiltro !== "__all__" || busca) && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full"
+                  className="w-full h-8"
                   onClick={() => {
                     setBairroFiltro("__all__");
                     setBusca("");
@@ -202,160 +347,70 @@ export default function DevMapaLeve() {
                   Limpar filtros
                 </Button>
               )}
+
+              <div className="border-t pt-3 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">No mapa</span>
+                  <span className="font-medium">
+                    {napsFiltrados.length} / {napsPlot.length}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    Saudáveis
+                  </span>
+                  <span className="font-medium">{totais.verde}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" />
+                    Atenção
+                  </span>
+                  <span className="font-medium">{totais.amarelo}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-red-500" />
+                    Críticas
+                  </span>
+                  <span className="font-medium">{totais.vermelho}</span>
+                </div>
+                <div className="text-[10px] text-muted-foreground pt-2 border-t mt-2">
+                  {resumos.length - napsPlot.length > 0 && (
+                    <>
+                      {resumos.length - napsPlot.length} NAP(s) sem
+                      geolocalização não exibidas.
+                    </>
+                  )}
+                </div>
+              </div>
             </CardContent>
           </Card>
+        </div>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Resumo</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Total de NAPs</span>
-                <span className="font-medium">{totais.total}</span>
+        {/* Legenda (overlay direita) */}
+        <div className="absolute top-3 right-3 z-[500]">
+          <Card className="shadow-lg">
+            <CardContent className="p-3 space-y-1.5 text-xs">
+              <div className="font-semibold text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+                Legenda
               </div>
-              <div className="flex justify-between">
-                <span className="text-emerald-600 dark:text-emerald-400">Saudáveis</span>
-                <span className="font-medium">{totais.verde}</span>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-background" />
+                <span>Saudável (≤10 clientes)</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-amber-600 dark:text-amber-400">Atenção</span>
-                <span className="font-medium">{totais.amarelo}</span>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full bg-amber-500 ring-2 ring-background" />
+                <span>Atenção (11–14 clientes)</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-red-600 dark:text-red-400">Críticas</span>
-                <span className="font-medium">{totais.vermelho}</span>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
+                <span>Crítico (≥15 clientes)</span>
               </div>
             </CardContent>
           </Card>
-        </aside>
-
-        {/* Área principal */}
-        <main>
-          {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : lista.length === 0 ? (
-            <div className="text-center py-20 text-muted-foreground">
-              Nenhuma NAP encontrada com os filtros atuais.
-            </div>
-          ) : (
-            <>
-              <div className="mb-3 text-sm text-muted-foreground">
-                Exibindo {lista.length} NAP{lista.length !== 1 && "s"}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {lista.map((nap) => {
-                  const styles = corStyles[nap.status_cor];
-                  const ruasNap = ruasPorNap.get(nap.prefixo_nap) || [];
-                  return (
-                    <Card
-                      key={nap.prefixo_nap}
-                      className={`border-l-4 ${styles.border}`}
-                    >
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                          <div className="min-w-0">
-                            <div className="font-semibold text-base">
-                              NAP {nap.prefixo_nap}
-                            </div>
-                            <div className="text-xs text-muted-foreground truncate">
-                              {(nap.bairros || []).join(" / ") || "—"} ·{" "}
-                              {nap.qtd_ruas} rua{nap.qtd_ruas !== 1 && "s"}
-                            </div>
-                          </div>
-                          <Badge variant="outline" className={styles.badge}>
-                            {styles.label}
-                          </Badge>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 mt-3 text-sm">
-                          <div>
-                            <div className="text-xs text-muted-foreground">
-                              Clientes
-                            </div>
-                            <div className="font-medium">
-                              {nap.total_clientes_nap} / 16
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-xs text-muted-foreground">
-                              Ocupação
-                            </div>
-                            <div className="font-medium">
-                              {Number(nap.ocupacao_pct).toFixed(1)}%
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="mt-3 h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                          <div
-                            className={
-                              nap.status_cor === "vermelho"
-                                ? "h-full bg-red-500"
-                                : nap.status_cor === "amarelo"
-                                ? "h-full bg-amber-500"
-                                : "h-full bg-emerald-500"
-                            }
-                            style={{
-                              width: `${Math.min(
-                                100,
-                                Number(nap.ocupacao_pct)
-                              )}%`,
-                            }}
-                          />
-                        </div>
-
-                        <Accordion type="single" collapsible className="mt-2">
-                          <AccordionItem
-                            value="detalhes"
-                            className="border-none"
-                          >
-                            <AccordionTrigger className="py-2 text-xs hover:no-underline">
-                              <span className="flex items-center gap-1 text-muted-foreground">
-                                <ChevronRight className="h-3 w-3" />
-                                Ver detalhes por rua
-                              </span>
-                            </AccordionTrigger>
-                            <AccordionContent>
-                              <ul className="space-y-1.5 text-xs">
-                                {ruasNap.map((r, i) => (
-                                  <li
-                                    key={`${r.rua}-${r.bairro}-${i}`}
-                                    className="flex justify-between gap-2 py-1 border-b border-border/40 last:border-0"
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="truncate font-medium">
-                                        {r.rua}
-                                      </div>
-                                      <div className="text-muted-foreground truncate">
-                                        {r.bairro}
-                                      </div>
-                                    </div>
-                                    <div className="shrink-0 text-right">
-                                      <span className="font-medium">
-                                        {r.qtd_clientes_na_rua}
-                                      </span>
-                                      <span className="text-muted-foreground">
-                                        {" "}
-                                        cli.
-                                      </span>
-                                    </div>
-                                  </li>
-                                ))}
-                              </ul>
-                            </AccordionContent>
-                          </AccordionItem>
-                        </Accordion>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </main>
+        </div>
       </div>
     </div>
   );
