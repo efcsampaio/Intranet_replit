@@ -225,6 +225,9 @@ export function AdminChurnCampaign() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [ticketsCache, setTicketsCache] = useState<Record<string, { loading: boolean; tickets: any[]; error?: string }>>({});
 
+  // Dialog "Negociou e não fechou" — captura motivo antes de encerrar
+  const [naoFechouDialog, setNaoFechouDialog] = useState<{ campaign: CampaignRow | null; motivo: string; saving: boolean }>({ campaign: null, motivo: "", saving: false });
+
   // Filtros pós-busca (perfil e motivo) — pré-selecionáveis junto com o período
   const [profileFilter, setProfileFilter] = useState<Set<string>>(new Set());
   const [reasonFilter, setReasonFilter] = useState<Set<string>>(new Set());
