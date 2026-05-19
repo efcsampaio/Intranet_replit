@@ -858,7 +858,8 @@ export function AdminChurnCampaign() {
     loadCampaigns();
   };
 
-  // Demanda operacional (ex.: retirada de equipamento). Sai do funil comercial.
+  // Demanda operacional (ex.: retirada de equipamento). Sai do funil comercial
+  // e cria um registro em crm_master_notifications para a equipe de atendimento.
   const handleSendToSupport = async (c: CampaignRow) => {
     const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
     const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Atendimento] Encaminhado ao time de atendimento em ${stamp}`;
@@ -875,14 +876,48 @@ export function AdminChurnCampaign() {
       toast({ title: "Erro ao encaminhar", description: error.message, variant: "destructive" });
       return;
     }
-    toast({ title: "Encaminhado para o atendimento ✅", description: "Saiu da fila comercial." });
+    // Registro/notificação para a equipe de suporte (lida em crm_master_notifications)
+    const { error: notifErr } = await supabase.from("crm_master_notifications").insert({
+      kind: "support_handoff",
+      client_name: c.client_name,
+      phone: c.phone,
+      conversation_id: c.conversation_id ?? null,
+      payload: {
+        campaign_id: c.id,
+        ixc_client_id: c.ixc_client_id,
+        ixc_contract_id: c.ixc_contract_id,
+        city: c.city,
+        origem: "winback_admin",
+        motivo: "Demanda operacional identificada na interação (não comercial)",
+        encaminhado_em: new Date().toISOString(),
+      },
+      sent_ok: null,
+    });
+    if (notifErr) {
+      console.warn("Falha ao registrar notificação de suporte:", notifErr);
+      toast({ title: "Encaminhado, mas notificação falhou", description: notifErr.message, variant: "destructive" });
+    } else {
+      toast({ title: "Encaminhado para o atendimento ✅", description: "Equipe de suporte notificada." });
+    }
     loadCampaigns();
   };
 
-  // Cliente negociou com o comercial, mas não fechou.
-  const handleNaoFechou = async (c: CampaignRow) => {
+  // Cliente negociou com o comercial, mas não fechou. Abre dialog para registrar motivo.
+  const handleNaoFechou = (c: CampaignRow) => {
+    setNaoFechouDialog({ campaign: c, motivo: "", saving: false });
+  };
+
+  const confirmNaoFechou = async () => {
+    const c = naoFechouDialog.campaign;
+    if (!c) return;
+    const motivo = naoFechouDialog.motivo.trim();
+    if (!motivo) {
+      toast({ title: "Informe o motivo", description: "Descreva por que o cliente não fechou.", variant: "destructive" });
+      return;
+    }
+    setNaoFechouDialog((s) => ({ ...s, saving: true }));
     const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
-    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Comercial] Negociou e não fechou em ${stamp}`;
+    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Comercial] Negociou e não fechou em ${stamp} — Motivo: ${motivo}`;
     const { error } = await supabase
       .from("churn_campaigns")
       .update({
@@ -894,11 +929,15 @@ export function AdminChurnCampaign() {
       .eq("id", c.id);
     if (error) {
       toast({ title: "Erro ao marcar", description: error.message, variant: "destructive" });
+      setNaoFechouDialog((s) => ({ ...s, saving: false }));
       return;
     }
-    toast({ title: "Marcado como 'Não fechou' 📌" });
+    toast({ title: "Marcado como 'Negociou e não fechou' 📌", description: "Card disponível na campanha." });
+    setNaoFechouDialog({ campaign: null, motivo: "", saving: false });
     loadCampaigns();
   };
+
+
 
 
   return (
