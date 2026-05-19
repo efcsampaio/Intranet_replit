@@ -254,28 +254,25 @@ export default function DevMapaLeve() {
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Header */}
-      <div className="border-b bg-card z-[1000]">
-        <div className="px-4 py-3 flex items-center gap-3">
+      <div className="border-b bg-card/95 backdrop-blur z-[1000]">
+        <div className="px-4 py-2.5 flex items-center gap-3">
           <MapPin className="h-5 w-5 text-primary shrink-0" />
-          <div className="min-w-0">
-            <h1 className="text-base md:text-lg font-semibold truncate">
-              Mapa de Infraestrutura de Rede das NAPs
-            </h1>
-            <p className="text-xs text-muted-foreground hidden md:block">
-              Visualização de ocupação das caixas no mapa
-            </p>
-          </div>
-          <div className="ml-auto flex items-center gap-2 w-full max-w-xl">
+          <h1 className="text-base md:text-lg font-semibold whitespace-nowrap">
+            Mapa de Infraestrutura das NAPs
+          </h1>
+          <div className="flex-1 max-w-2xl">
             <Input
               placeholder="Pesquisar NAP ou Rua"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               className="h-9"
             />
+          </div>
+          <div className="flex items-center gap-1.5 ml-auto">
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="shrink-0 gap-1.5"
+              className="shrink-0 gap-1.5 h-9"
               onClick={rodarGeocode}
               disabled={geocodLoading}
               title="Geocodificar próximo lote de 50 NAPs via Nominatim"
@@ -285,22 +282,22 @@ export default function DevMapaLeve() {
               ) : (
                 <Zap className="h-4 w-4" />
               )}
-              <span className="hidden md:inline">
-                Geocodificar ({geocodStats.feitos}/{geocodStats.total})
+              <span className="hidden md:inline text-xs">
+                {geocodStats.feitos}/{geocodStats.total}
               </span>
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
-              className="shrink-0 lg:hidden"
+              className="shrink-0 h-9 w-9 lg:hidden"
               onClick={() => setFiltrosAbertos((v) => !v)}
             >
               <Filter className="h-4 w-4" />
             </Button>
           </div>
-
         </div>
       </div>
+
 
       {/* Map area */}
       <div className="flex-1 relative">
