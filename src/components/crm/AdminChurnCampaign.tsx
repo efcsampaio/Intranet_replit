@@ -225,6 +225,9 @@ export function AdminChurnCampaign() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [ticketsCache, setTicketsCache] = useState<Record<string, { loading: boolean; tickets: any[]; error?: string }>>({});
 
+  // Dialog "Negociou e não fechou" — captura motivo antes de encerrar
+  const [naoFechouDialog, setNaoFechouDialog] = useState<{ campaign: CampaignRow | null; motivo: string; saving: boolean }>({ campaign: null, motivo: "", saving: false });
+
   // Filtros pós-busca (perfil e motivo) — pré-selecionáveis junto com o período
   const [profileFilter, setProfileFilter] = useState<Set<string>>(new Set());
   const [reasonFilter, setReasonFilter] = useState<Set<string>>(new Set());
@@ -855,7 +858,8 @@ export function AdminChurnCampaign() {
     loadCampaigns();
   };
 
-  // Demanda operacional (ex.: retirada de equipamento). Sai do funil comercial.
+  // Demanda operacional (ex.: retirada de equipamento). Sai do funil comercial
+  // e cria um registro em crm_master_notifications para a equipe de atendimento.
   const handleSendToSupport = async (c: CampaignRow) => {
     const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
     const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Atendimento] Encaminhado ao time de atendimento em ${stamp}`;
@@ -872,14 +876,47 @@ export function AdminChurnCampaign() {
       toast({ title: "Erro ao encaminhar", description: error.message, variant: "destructive" });
       return;
     }
-    toast({ title: "Encaminhado para o atendimento ✅", description: "Saiu da fila comercial." });
+    // Registro/notificação para a equipe de suporte (lida em crm_master_notifications)
+    const { error: notifErr } = await supabase.from("crm_master_notifications").insert({
+      kind: "support_handoff",
+      client_name: c.client_name,
+      phone: c.phone,
+      conversation_id: c.conversation_id ?? null,
+      payload: {
+        campaign_id: c.id,
+        ixc_contract_id: c.ixc_contract_id,
+        city: c.city,
+        origem: "winback_admin",
+        motivo: "Demanda operacional identificada na interação (não comercial)",
+        encaminhado_em: new Date().toISOString(),
+      },
+      sent_ok: null,
+    });
+    if (notifErr) {
+      console.warn("Falha ao registrar notificação de suporte:", notifErr);
+      toast({ title: "Encaminhado, mas notificação falhou", description: notifErr.message, variant: "destructive" });
+    } else {
+      toast({ title: "Encaminhado para o atendimento ✅", description: "Equipe de suporte notificada." });
+    }
     loadCampaigns();
   };
 
-  // Cliente negociou com o comercial, mas não fechou.
-  const handleNaoFechou = async (c: CampaignRow) => {
+  // Cliente negociou com o comercial, mas não fechou. Abre dialog para registrar motivo.
+  const handleNaoFechou = (c: CampaignRow) => {
+    setNaoFechouDialog({ campaign: c, motivo: "", saving: false });
+  };
+
+  const confirmNaoFechou = async () => {
+    const c = naoFechouDialog.campaign;
+    if (!c) return;
+    const motivo = naoFechouDialog.motivo.trim();
+    if (!motivo) {
+      toast({ title: "Informe o motivo", description: "Descreva por que o cliente não fechou.", variant: "destructive" });
+      return;
+    }
+    setNaoFechouDialog((s) => ({ ...s, saving: true }));
     const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
-    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Comercial] Negociou e não fechou em ${stamp}`;
+    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Comercial] Negociou e não fechou em ${stamp} — Motivo: ${motivo}`;
     const { error } = await supabase
       .from("churn_campaigns")
       .update({
@@ -891,11 +928,15 @@ export function AdminChurnCampaign() {
       .eq("id", c.id);
     if (error) {
       toast({ title: "Erro ao marcar", description: error.message, variant: "destructive" });
+      setNaoFechouDialog((s) => ({ ...s, saving: false }));
       return;
     }
-    toast({ title: "Marcado como 'Não fechou' 📌" });
+    toast({ title: "Marcado como 'Negociou e não fechou' 📌", description: "Card disponível na campanha." });
+    setNaoFechouDialog({ campaign: null, motivo: "", saving: false });
     loadCampaigns();
   };
+
+
 
 
   return (
@@ -2479,6 +2520,52 @@ export function AdminChurnCampaign() {
         onClose={() => setInteractionClient(null)}
         client={interactionClient}
       />
+
+      {/* Dialog: capturar motivo do "Negociou e não fechou" */}
+      <Dialog
+        open={!!naoFechouDialog.campaign}
+        onOpenChange={(o) => { if (!o && !naoFechouDialog.saving) setNaoFechouDialog({ campaign: null, motivo: "", saving: false }); }}
+      >
+        <DialogContent className="bg-slate-900 border-white/10 text-slate-100 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-orange-300 flex items-center gap-2">
+              <XCircle className="w-4 h-4" /> Negociou e não fechou
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              {naoFechouDialog.campaign?.client_name} — registre o motivo da não conversão. Vai aparecer como card "Não fechou" na campanha.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label className="text-xs text-slate-300">Motivo</Label>
+            <Textarea
+              value={naoFechouDialog.motivo}
+              onChange={(e) => setNaoFechouDialog((s) => ({ ...s, motivo: e.target.value }))}
+              placeholder="Ex.: cliente achou caro, já contratou outra operadora, prefere internet móvel…"
+              rows={4}
+              disabled={naoFechouDialog.saving}
+              className="bg-slate-950/60 border-white/10 text-slate-100"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setNaoFechouDialog({ campaign: null, motivo: "", saving: false })}
+              disabled={naoFechouDialog.saving}
+              className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={confirmNaoFechou}
+              disabled={naoFechouDialog.saving || !naoFechouDialog.motivo.trim()}
+              className="bg-orange-500 hover:bg-orange-400 text-slate-900 font-medium"
+            >
+              {naoFechouDialog.saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <XCircle className="w-4 h-4 mr-2" />}
+              Confirmar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
