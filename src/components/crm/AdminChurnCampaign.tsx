@@ -753,6 +753,9 @@ export function AdminChurnCampaign() {
         c.status === "ready_for_sales"
         && c.status_winback !== "pendencia_financeira"
         && c.status_winback !== "resolvido_financeiro"
+        && c.status_winback !== "atendimento"
+        && c.status_winback !== "nao_fechou"
+        && c.status_winback !== "recuperado"
         && (c.campaign_lifecycle ?? "ativa") !== "encerrada",
     ),
     [campaigns],
