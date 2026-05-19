@@ -376,8 +376,9 @@ Deno.serve(async (req) => {
       upserts,
       duracao_ms,
     };
-    if (modo === "auto_full_sync") {
+    if (modo === "auto_full_sync" || modo === "incremental") {
       if (totalPaginas !== null) respBase.total_paginas = totalPaginas;
+      if (since) respBase.since = since;
       if (incompleto) {
         respBase.incompleto = true;
         respBase.ultima_pagina_processada = ultimaPagina;
