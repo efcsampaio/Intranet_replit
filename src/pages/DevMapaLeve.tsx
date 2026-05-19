@@ -53,6 +53,14 @@ type NapFaixa = {
   bairro: string | null;
   numero_ini: number | null;
   numero_fim: number | null;
+  osm_id: number | null;
+};
+
+type RuaOsm = {
+  osm_id: number;
+  nome: string;
+  bairro: string | null;
+  coords: Coord[];
 };
 
 type NapPlot = NapResumo & {
