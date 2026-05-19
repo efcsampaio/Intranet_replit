@@ -42,6 +42,16 @@ type ClienteCancelado = {
   data_cancelamento: string | null;
 };
 
+type NapMeta = {
+  prefixo_nap: string;
+  descricao: string | null;
+  logradouro_base: string | null;
+  bairro_base: string | null;
+  num_min: number | null;
+  num_max: number | null;
+  total_clientes: number | null;
+};
+
 function statusFromPct(pct: number | null): { label: string; variant: "default" | "secondary" | "destructive"; className: string } {
   const p = pct ?? 0;
   if (p >= 85) return { label: "Crítica", variant: "destructive", className: "bg-red-500/15 text-red-600 border-red-500/30" };
@@ -61,6 +71,7 @@ const DevMonitorNap = () => {
   const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas">("todas");
 
   const [selected, setSelected] = useState<NapRow | null>(null);
+  const [napMeta, setNapMeta] = useState<NapMeta | null>(null);
   const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
   const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
   const [detLoading, setDetLoading] = useState(false);
@@ -101,13 +112,14 @@ const DevMonitorNap = () => {
     setDetLoading(true);
     setAtivos([]);
     setCancelados([]);
+    setNapMeta(null);
 
     const napStr = String(row.numero_nap ?? "");
     const umAnoAtras = new Date();
     umAnoAtras.setFullYear(umAnoAtras.getFullYear() - 1);
     const isoLimite = umAnoAtras.toISOString().slice(0, 10);
 
-    const [a, c] = await Promise.all([
+    const [a, c, meta] = await Promise.all([
       supabase
         .from("clientes_ixc")
         .select("id_cliente,nome,login_pppoe,endereco")
@@ -123,11 +135,18 @@ const DevMonitorNap = () => {
         .gte("data_cancelamento", isoLimite)
         .order("data_cancelamento", { ascending: false })
         .limit(500),
+      supabase
+        .from("naps" as never)
+        .select("prefixo_nap,descricao,logradouro_base,bairro_base,num_min,num_max,total_clientes")
+        .eq("prefixo_nap", napStr)
+        .maybeSingle(),
     ]);
     if (a.error) console.error(a.error);
     if (c.error) console.error(c.error);
+    if (meta.error) console.warn("naps meta error:", meta.error);
     setAtivos((a.data as ClienteAtivo[]) || []);
     setCancelados((c.data as ClienteCancelado[]) || []);
+    setNapMeta((meta.data as NapMeta | null) ?? null);
     setDetLoading(false);
   }
 
@@ -217,7 +236,15 @@ const DevMonitorNap = () => {
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
           <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
             <SheetHeader>
-              <SheetTitle>NAP {selected?.numero_nap}</SheetTitle>
+              <SheetTitle className="text-base sm:text-lg leading-snug">
+                {napMeta?.descricao
+                  ? napMeta.descricao
+                  : `NAP ${selected?.numero_nap}${
+                      napMeta?.total_clientes != null
+                        ? ` (${napMeta.total_clientes} clientes ativos)`
+                        : ""
+                    }`}
+              </SheetTitle>
             </SheetHeader>
 
             {selected && (
