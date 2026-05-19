@@ -2246,6 +2246,7 @@ export function AdminChurnCampaign() {
                 recuperados: (x) => x.status_winback === "recuperado",
                 handoff: (x) => !!x.handoff_sent_at,
                 financeiro: (x) => x.status_winback === "pendencia_financeira",
+                nao_fechou: (x) => x.status_winback === "nao_fechou",
               };
               if (!perfPred[perfFilter](c)) return false;
             }
