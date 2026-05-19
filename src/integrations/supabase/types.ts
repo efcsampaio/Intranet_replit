@@ -2049,8 +2049,8 @@ export type Database = {
       atualizar_descricoes_naps: {
         Args: never
         Returns: {
-          descricao: string
-          prefixo_nap: string
+          out_descricao: string
+          out_prefixo_nap: string
         }[]
       }
       caixas_proximas: {
