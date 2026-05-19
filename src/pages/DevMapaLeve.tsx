@@ -110,6 +110,7 @@ export default function DevMapaLeve() {
   const [ruas, setRuas] = useState<NapRua[]>([]);
   const [coords, setCoords] = useState<NapCoord[]>([]);
   const [faixas, setFaixas] = useState<NapFaixa[]>([]);
+  const [ruasOsm, setRuasOsm] = useState<RuaOsm[]>([]);
   const [loading, setLoading] = useState(true);
   const [bairroFiltro, setBairroFiltro] = useState<string>("__all__");
   const [busca, setBusca] = useState("");
