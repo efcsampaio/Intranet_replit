@@ -122,6 +122,7 @@ const DevMonitorNap = () => {
     setAtivos([]);
     setCancelados([]);
     setNapMeta(null);
+    setEditCap(row.capacidade != null ? String(row.capacidade) : "");
 
     const napStr = String(row.numero_nap ?? "");
     const umAnoAtras = new Date();
