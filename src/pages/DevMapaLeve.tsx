@@ -393,9 +393,11 @@ export default function DevMapaLeve() {
             filtrosAbertos ? "translate-x-0" : "-translate-x-[110%] lg:translate-x-0"
           }`}
         >
-          <Card className="shadow-lg">
+          <Card className="shadow-lg bg-card/85 backdrop-blur border-border/60">
             <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-sm">Filtros</CardTitle>
+              <CardTitle className="text-xs uppercase tracking-wide text-muted-foreground">
+                Filtros
+              </CardTitle>
               <Button
                 variant="ghost"
                 size="icon"
