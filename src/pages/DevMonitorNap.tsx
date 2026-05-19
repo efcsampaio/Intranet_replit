@@ -239,6 +239,23 @@ const DevMonitorNap = () => {
     }
   }
 
+  const [syncingOsm, setSyncingOsm] = useState(false);
+  async function syncRuasOsm() {
+    setSyncingOsm(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("sync-ruas-osm", { body: { limit: 30 } });
+      if (error) throw error;
+      toast({
+        title: "Ruas OSM sincronizadas",
+        description: `Processadas ${data?.processados ?? 0} • Ruas: ${data?.upserted_ruas ?? 0} • Faixas ligadas: ${data?.linked_faixas ?? 0}`,
+      });
+    } catch (e: any) {
+      toast({ title: "Erro ao sincronizar ruas OSM", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setSyncingOsm(false);
+    }
+  }
+
   if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
 
   return (
@@ -292,6 +309,16 @@ const DevMonitorNap = () => {
               disabled={syncingFaixa}
             >
               {syncingFaixa ? "Sincronizando..." : "Sincronizar faixas NAP"}
+            </Button>
+          )}
+          {(isAdmin || isDev) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={syncRuasOsm}
+              disabled={syncingOsm}
+            >
+              {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
             </Button>
           )}
         </div>

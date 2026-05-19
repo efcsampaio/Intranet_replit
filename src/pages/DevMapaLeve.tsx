@@ -23,6 +23,7 @@ import {
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { sliceLineByFraction, type Coord } from "@/lib/geo";
 
 type NapResumo = {
   prefixo_nap: string;
@@ -52,6 +53,14 @@ type NapFaixa = {
   bairro: string | null;
   numero_ini: number | null;
   numero_fim: number | null;
+  osm_id: number | null;
+};
+
+type RuaOsm = {
+  osm_id: number;
+  nome: string;
+  bairro: string | null;
+  coords: Coord[];
 };
 
 type NapPlot = NapResumo & {
@@ -61,6 +70,7 @@ type NapPlot = NapResumo & {
   bairroPrincipal: string;
   numero_ini: number | null;
   numero_fim: number | null;
+  osm_id: number | null;
 };
 
 const corHex: Record<NapResumo["status_cor"], string> = {
@@ -100,6 +110,7 @@ export default function DevMapaLeve() {
   const [ruas, setRuas] = useState<NapRua[]>([]);
   const [coords, setCoords] = useState<NapCoord[]>([]);
   const [faixas, setFaixas] = useState<NapFaixa[]>([]);
+  const [ruasOsm, setRuasOsm] = useState<RuaOsm[]>([]);
   const [loading, setLoading] = useState(true);
   const [bairroFiltro, setBairroFiltro] = useState<string>("__all__");
   const [busca, setBusca] = useState("");
@@ -112,7 +123,7 @@ export default function DevMapaLeve() {
 
   async function loadAll() {
     setLoading(true);
-    const [r1, r2, r3, r4, r5, r6] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
       supabase.from("nap_resumo" as any).select("*"),
       supabase.from("nap_ruas" as any).select("*"),
       supabase.from("nap_coords" as any).select("*"),
@@ -121,16 +132,22 @@ export default function DevMapaLeve() {
         .select("prefixo_nap", { count: "exact", head: true })
         .not("latitude", "is", null),
       supabase.from("nap_resumo" as any).select("prefixo_nap", { count: "exact", head: true }),
-      supabase.from("nap_faixa_numeracao" as any).select("prefixo_nap,rua,bairro,numero_ini,numero_fim"),
+      supabase.from("nap_faixa_numeracao" as any).select("prefixo_nap,rua,bairro,numero_ini,numero_fim,osm_id"),
+      supabase.from("rua_osm" as any).select("osm_id,nome,bairro,coords"),
     ]);
     if (r1.error) console.error(r1.error);
     if (r2.error) console.error(r2.error);
     if (r3.error) console.error(r3.error);
     if (r6.error) console.error(r6.error);
+    if (r7.error) console.error(r7.error);
     setResumos((r1.data as any) || []);
     setRuas((r2.data as any) || []);
     setCoords((r3.data as any) || []);
     setFaixas((r6.data as any) || []);
+    setRuasOsm(((r7.data as any) || []).map((r: any) => ({
+      ...r,
+      coords: Array.isArray(r.coords) ? r.coords : [],
+    })));
     setGeocodStats({ feitos: r4.count || 0, total: r5.count || 0 });
     setLoading(false);
   }
@@ -248,6 +265,7 @@ export default function DevMapaLeve() {
             principal?.bairro || (n.bairros && n.bairros[0]) || "—",
           numero_ini: faixa?.numero_ini ?? null,
           numero_fim: faixa?.numero_fim ?? null,
+          osm_id: faixa?.osm_id ?? null,
         } as NapPlot;
       })
       .filter((x): x is NapPlot => x !== null);
@@ -311,6 +329,26 @@ export default function DevMapaLeve() {
     });
     return m;
   }, [napsFiltrados]);
+
+  // Indexa rua_osm por osm_id
+  const ruaOsmById = useMemo(() => {
+    const m = new Map<number, RuaOsm>();
+    ruasOsm.forEach((r) => m.set(Number(r.osm_id), r));
+    return m;
+  }, [ruasOsm]);
+
+  // Agrupa NAPs (filtradas) por osm_id — para fatiar a polyline da rua entre as NAPs
+  const napsPorOsm = useMemo(() => {
+    const m = new Map<number, NapPlot[]>();
+    napsFiltrados.forEach((n) => {
+      if (n.osm_id == null) return;
+      const arr = m.get(n.osm_id) ?? [];
+      arr.push(n);
+      m.set(n.osm_id, arr);
+    });
+    return m;
+  }, [napsFiltrados]);
+
 
   return (
     <div className="h-screen flex flex-col bg-background">
@@ -382,19 +420,71 @@ export default function DevMapaLeve() {
 
           <FitBounds bounds={bounds} />
 
+          {/* Camada base: ruas OSM com NAPs (cinza, discreta) */}
+          {Array.from(napsPorOsm.keys()).map((osmId) => {
+            const rua = ruaOsmById.get(osmId);
+            if (!rua || rua.coords.length < 2) return null;
+            return (
+              <Polyline
+                key={`base-${osmId}`}
+                positions={rua.coords as any}
+                pathOptions={{
+                  color: "#cbd5e1",
+                  weight: 3,
+                  opacity: 0.55,
+                  interactive: false,
+                }}
+              />
+            );
+          })}
+
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
             return (
               <Fragment key={n.prefixo_nap}>
-                {/* Trecho de rua pintado na cor da NAP, dimensionado pela faixa numérica */}
+                {/* Trecho de rua pintado na cor da NAP */}
                 {(() => {
+                  const rua = n.osm_id != null ? ruaOsmById.get(n.osm_id) : null;
+
+                  // Caminho 1: temos geometria OSM → fatiar a polyline real
+                  if (rua && rua.coords.length >= 2) {
+                    const grupo = napsPorOsm.get(n.osm_id!) ?? [n];
+                    const numeros = grupo
+                      .flatMap((g) => [g.numero_ini, g.numero_fim])
+                      .filter((v): v is number => typeof v === "number");
+                    const minN = numeros.length ? Math.min(...numeros) : 0;
+                    const maxN = numeros.length ? Math.max(...numeros) : 0;
+                    const total = Math.max(1, maxN - minN);
+
+                    const ini = typeof n.numero_ini === "number" ? n.numero_ini : minN;
+                    const fim = typeof n.numero_fim === "number" ? n.numero_fim : ini;
+
+                    const iniFrac = numeros.length ? (ini - minN) / total : 0;
+                    const fimFrac = numeros.length ? (fim - minN) / total : 1;
+
+                    const sub = sliceLineByFraction(rua.coords, iniFrac, fimFrac);
+                    if (sub.length >= 2) {
+                      return (
+                        <Polyline
+                          positions={sub as any}
+                          pathOptions={{
+                            color: cor,
+                            weight: 6,
+                            opacity: 0.92,
+                            lineCap: "round",
+                            interactive: false,
+                          }}
+                        />
+                      );
+                    }
+                  }
+
+                  // Caminho 2 (fallback): segmento sintético em cima do ponto da NAP
                   const key = `${(n.ruaPrincipal ?? "").toLowerCase()}|${(n.bairroPrincipal ?? "").toLowerCase()}`;
                   const grupoRua = napsPorRua.get(key) ?? [n];
-
                   const numeros = grupoRua
                     .flatMap((g) => [g.numero_ini, g.numero_fim])
                     .filter((v): v is number => typeof v === "number");
-
                   const minNumero = numeros.length ? Math.min(...numeros) : 0;
                   const maxNumero = numeros.length ? Math.max(...numeros) : 0;
                   const total = Math.max(1, maxNumero - minNumero);

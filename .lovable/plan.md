@@ -1,50 +1,63 @@
-# Segunda tentativa de engajamento (após silêncio do cliente interessado)
+# Mapa NAP com geometria real das ruas (OSM)
 
-## Comportamento
+Hoje o `/dev/mapa-leve` desenha um segmento sintético em cima da NAP, dividido proporcionalmente entre as NAPs da mesma rua. Vamos trocar isso pela curva real da rua vinda do OpenStreetMap, fatiando a polyline em pedaços por NAP.
 
-1. Cliente reage ao winback e pede proposta → Elis manda pergunta de perfil de uso (fluxo já existente).
-2. **Se cliente fica em silêncio por ≥ 2h** após a pergunta de perfil → enviar **Mensagem 2** (texto livre, dentro da janela de 24h do WhatsApp — sem template novo).
-3. Se cliente **interagir** na Mensagem 2 → Elis continua até a escolha do plano → `handoff_commercial` (já existente).
-4. Se cliente **não interagir** até o primeiro horário comercial do próximo dia útil → handoff para **humano** (telefone) com briefing.
+## Passos
 
-## Texto da Mensagem 2 (livre)
+### 1. Tabela `rua_osm` (jsonb, sem PostGIS)
+```sql
+CREATE TABLE public.rua_osm (
+  osm_id     BIGINT PRIMARY KEY,
+  nome       TEXT NOT NULL,
+  nome_norm  TEXT NOT NULL,         -- minúsculo, sem acento, sem "Rua/Av"
+  bairro     TEXT,
+  coords     jsonb NOT NULL,         -- [[lat,lng], ...]
+  criado_em  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX ON public.rua_osm (nome_norm);
+```
+RLS: leitura `authenticated`, escrita só admin (igual `nap_faixa_numeracao`).
 
-> Sr(a) {nome}, imagino que o dia esteja corrido por aí 🙏
->
-> Pra facilitar, já te adianto nossos 3 planos mais procurados aqui em {cidade}:
->
-> 1️⃣ *300 Mega* — Wi-Fi 6, ideal pra casa com 2–3 pessoas
-> 2️⃣ *600 Mega* — Wi-Fi 6, perfeito pra home office + streaming
-> 3️⃣ *1 Giga* — máxima performance, várias TVs/jogos ao mesmo tempo
->
-> Todos com instalação rápida e suporte local da K2. Me diz só o número que faz mais sentido pro seu uso (1, 2 ou 3) e eu já passo o valor com a condição especial de retorno que reservei pra você ✨
+Adicionar `osm_id BIGINT` em `nap_faixa_numeracao` + índice.
 
-## Texto curto para handoff humano (registro interno)
+### 2. Edge function `sync-ruas-osm`
+- Lista `DISTINCT rua, bairro` de `nap_faixa_numeracao WHERE osm_id IS NULL`.
+- Para cada rua, consulta Overpass API limitada a um bbox da região (SBC/ABC). Query:
+  ```
+  [out:json][timeout:25];
+  way["highway"]["name"~"^<rua>$",i](bbox);
+  out geom;
+  ```
+- Pega o primeiro `way` com match (e bairro se possível); extrai `id` + `geometry[]`.
+- Upsert em `rua_osm` (coords como `[[lat,lon],...]`).
+- Em seguida, faz UPDATE em `nap_faixa_numeracao` ligando `osm_id` pelo `nome_norm` (+ bairro quando bate).
+- Throttle entre chamadas (Overpass pede ~1 req/s).
+- Body opcional `{ rua, bairro }` para sincronizar uma só.
 
-> Cliente demonstrou interesse e pediu proposta, recebeu 2ª chamada com planos mas não respondeu até o próximo dia útil. Acionar por telefone.
+### 3. Front `/dev/mapa-leve`
+- Novo state `ruas: RuaOsm[]`. Carrega `rua_osm` filtrando pelos `osm_id` presentes nas faixas das NAPs visíveis.
+- Renderização:
+  1. Para cada rua: `<Polyline>` base cinza (`#cbd5e1`, weight 3, opacity 0.6).
+  2. Para cada NAP que tem `osm_id` + `numero_ini/fim`:
+     - Calcula `minNumero`/`maxNumero` do grupo de NAPs da mesma rua.
+     - `iniFrac = (numero_ini - min) / (max - min)`, idem `fimFrac`.
+     - `sliceLineByFraction(coords, iniFrac, fimFrac)` retorna o subtrecho.
+     - `<Polyline>` colorida (`corHex[status_cor]`, weight 6, opacity 0.9, `lineCap: round`).
+  3. Fallback (sem `osm_id`): mantém o segmento sintético atual.
+- Helpers em `src/lib/geo.ts`: `haversine`, `interpolate`, `computeTotalLength`, `sliceLineByFraction`.
 
-## Implementação técnica
+### 4. Trigger de sync
+- Botão "Sincronizar ruas OSM" no `/dev/monitor-nap` que invoca `sync-ruas-osm` (full ou por rua).
+- Não vou colocar cron — roda manual por enquanto.
 
-### Banco (`churn_campaigns`)
-Adicionar colunas:
-- `proposta_pedida_em timestamptz` — preenchido quando Elis dispara a pergunta de perfil de uso.
-- `segunda_chamada_em timestamptz` — preenchido quando Mensagem 2 é enviada.
-- `handoff_humano_em timestamptz` — preenchido no handoff telefônico.
+## Ordem de entrega
+1. Migration: `rua_osm` + `osm_id` em `nap_faixa_numeracao` (pede aprovação).
+2. Edge `sync-ruas-osm` + botão no Monitor de NAP.
+3. Front: helpers `geo.ts` + ajuste no `DevMapaLeve.tsx` (Polylines OSM + fallback).
 
-Novo `status_winback`: `aguardando_segunda_chamada`, `segunda_chamada_enviada`, `handoff_humano`.
+## Pontos de decisão
+- **Bbox da Overpass**: vou usar bbox do ABC paulista (~−24.0,−46.7,−23.5,−46.4). Se as NAPs forem de outra região, me avisa.
+- **Match de rua**: normalização básica (lower + remove acento + remove prefixo "Rua/Av/Avenida/Travessa/Rod"). Se Overpass devolver vários `ways` com mesmo nome (rua longa fatiada), pego o mais próximo do `lat/lng` da NAP.
+- **Sem PostGIS** — coords em jsonb. Fatiamento feito no front. Funciona bem até alguns milhares de ruas.
 
-### Edge function nova: `winback-second-engagement` (cron a cada 15 min, em horário comercial)
-- **Job A — disparar Mensagem 2**: busca campanhas com `proposta_pedida_em ≤ now() - 2h`, sem resposta posterior, e `segunda_chamada_em IS NULL`. Envia texto livre via `whatsapp-cloud` (free-form, dentro de 24h), grava em `whatsapp_messages`, atualiza `segunda_chamada_em` + `status_winback='segunda_chamada_enviada'`.
-- **Job B — handoff humano no próximo dia útil**: busca campanhas com `segunda_chamada_em` preenchido, sem resposta, e cuja hora atual seja a primeira hora do próximo dia útil após o disparo (usa `isWithinBusinessHours` + cálculo de "primeiro slot comercial após X"). Dispara notificação para `COMMERCIAL_HANDOFF_NUMBER` com briefing telefônico e atualiza `status_winback='handoff_humano'`.
-
-### Wiring no `whatsapp-ai-respond`
-- Quando Elis enviar a pergunta de perfil de uso, marcar `proposta_pedida_em = now()` e `status_winback = 'aguardando_segunda_chamada'`.
-- Quando qualquer mensagem nova do cliente chegar (no `whatsapp-webhook`), limpar `proposta_pedida_em` e `segunda_chamada_em` (já existe `responded_at` — usar como sinal para os jobs A/B pularem).
-
-### Cron
-`pg_cron` rodando `winback-second-engagement` a cada 15 minutos (com proteção `isWithinBusinessHours`).
-
-## Observação
-A Mensagem 2 é texto livre porque os 2h ficam dentro da janela de 24h do WhatsApp, sem necessidade de template novo aprovado pela Meta. Só o handoff humano (telefônico) acontece fora da Elis — o cliente não recebe nova mensagem, só o time é acionado.
-
-Posso seguir com a migration e a edge function?
+Confirma que posso seguir? Se sim, começo pela migration.
