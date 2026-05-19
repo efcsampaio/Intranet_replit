@@ -46,11 +46,21 @@ type NapCoord = {
   lng: number;
 };
 
+type NapFaixa = {
+  prefixo_nap: string;
+  rua: string;
+  bairro: string | null;
+  numero_ini: number | null;
+  numero_fim: number | null;
+};
+
 type NapPlot = NapResumo & {
   lat: number;
   lng: number;
   ruaPrincipal: string;
   bairroPrincipal: string;
+  numero_ini: number | null;
+  numero_fim: number | null;
 };
 
 const corHex: Record<NapResumo["status_cor"], string> = {
@@ -89,6 +99,7 @@ export default function DevMapaLeve() {
   const [resumos, setResumos] = useState<NapResumo[]>([]);
   const [ruas, setRuas] = useState<NapRua[]>([]);
   const [coords, setCoords] = useState<NapCoord[]>([]);
+  const [faixas, setFaixas] = useState<NapFaixa[]>([]);
   const [loading, setLoading] = useState(true);
   const [bairroFiltro, setBairroFiltro] = useState<string>("__all__");
   const [busca, setBusca] = useState("");
@@ -101,7 +112,7 @@ export default function DevMapaLeve() {
 
   async function loadAll() {
     setLoading(true);
-    const [r1, r2, r3, r4, r5] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6] = await Promise.all([
       supabase.from("nap_resumo" as any).select("*"),
       supabase.from("nap_ruas" as any).select("*"),
       supabase.from("nap_coords" as any).select("*"),
@@ -110,13 +121,16 @@ export default function DevMapaLeve() {
         .select("prefixo_nap", { count: "exact", head: true })
         .not("latitude", "is", null),
       supabase.from("nap_resumo" as any).select("prefixo_nap", { count: "exact", head: true }),
+      supabase.from("nap_faixa_numeracao" as any).select("prefixo_nap,rua,bairro,numero_ini,numero_fim"),
     ]);
     if (r1.error) console.error(r1.error);
     if (r2.error) console.error(r2.error);
     if (r3.error) console.error(r3.error);
+    if (r6.error) console.error(r6.error);
     setResumos((r1.data as any) || []);
     setRuas((r2.data as any) || []);
     setCoords((r3.data as any) || []);
+    setFaixas((r6.data as any) || []);
     setGeocodStats({ feitos: r4.count || 0, total: r5.count || 0 });
     setLoading(false);
   }
@@ -166,6 +180,23 @@ export default function DevMapaLeve() {
     return m;
   }, [coords]);
 
+  // Faixa de numeração por (prefixo_nap, rua) — e fallback só por prefixo_nap
+  const faixaPorNapRua = useMemo(() => {
+    const m = new Map<string, NapFaixa>();
+    faixas.forEach((f) => {
+      m.set(`${f.prefixo_nap}::${(f.rua || "").toLowerCase()}`, f);
+    });
+    return m;
+  }, [faixas]);
+
+  const faixaPorNap = useMemo(() => {
+    const m = new Map<string, NapFaixa>();
+    faixas.forEach((f) => {
+      if (!m.has(f.prefixo_nap)) m.set(f.prefixo_nap, f);
+    });
+    return m;
+  }, [faixas]);
+
   /**
    * Prioridade de coordenada para uma NAP:
    * 1) naps.latitude/longitude (coordenada real da caixa) — quando essas
@@ -203,18 +234,25 @@ export default function DevMapaLeve() {
         if (!c) return null;
         const ruasN = ruasPorNap.get(n.prefixo_nap) || [];
         const principal = ruasN[0];
+        const ruaP = principal?.rua || "";
+        const faixa =
+          faixaPorNapRua.get(`${n.prefixo_nap}::${ruaP.toLowerCase()}`) ||
+          faixaPorNap.get(n.prefixo_nap) ||
+          null;
         return {
           ...n,
           lat: c.lat,
           lng: c.lng,
-          ruaPrincipal: principal?.rua || "—",
+          ruaPrincipal: ruaP || "—",
           bairroPrincipal:
             principal?.bairro || (n.bairros && n.bairros[0]) || "—",
+          numero_ini: faixa?.numero_ini ?? null,
+          numero_fim: faixa?.numero_fim ?? null,
         } as NapPlot;
       })
       .filter((x): x is NapPlot => x !== null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resumos, coordsMap, ruasPorNap]);
+  }, [resumos, coordsMap, ruasPorNap, faixaPorNapRua, faixaPorNap]);
 
 
   const napsFiltrados = useMemo(() => {
