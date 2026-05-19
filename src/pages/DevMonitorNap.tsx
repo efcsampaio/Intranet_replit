@@ -131,7 +131,7 @@ const DevMonitorNap = () => {
         .from("clientes_ixc")
         .select("id_cliente,nome,login_pppoe,data_cancelamento")
         .eq("prefixo_nap", napStr)
-        .eq("status_internet", "C")
+        .eq("status_internet", "D")
         .gte("data_cancelamento", isoLimite)
         .order("data_cancelamento", { ascending: false })
         .limit(500),
