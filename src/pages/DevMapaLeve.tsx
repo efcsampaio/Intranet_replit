@@ -265,13 +265,30 @@ export default function DevMapaLeve() {
               Visualização de ocupação das caixas no mapa
             </p>
           </div>
-          <div className="ml-auto flex items-center gap-2 w-full max-w-md">
+          <div className="ml-auto flex items-center gap-2 w-full max-w-xl">
             <Input
               placeholder="Pesquisar NAP ou Rua"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               className="h-9"
             />
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 gap-1.5"
+              onClick={rodarGeocode}
+              disabled={geocodLoading}
+              title="Geocodificar próximo lote de 50 NAPs via Nominatim"
+            >
+              {geocodLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Zap className="h-4 w-4" />
+              )}
+              <span className="hidden md:inline">
+                Geocodificar ({geocodStats.feitos}/{geocodStats.total})
+              </span>
+            </Button>
             <Button
               variant="outline"
               size="icon"
@@ -281,6 +298,7 @@ export default function DevMapaLeve() {
               <Filter className="h-4 w-4" />
             </Button>
           </div>
+
         </div>
       </div>
 
