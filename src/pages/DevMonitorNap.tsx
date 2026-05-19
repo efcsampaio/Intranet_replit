@@ -248,6 +248,27 @@ const DevMonitorNap = () => {
                         : ""
                     }`}
               </SheetTitle>
+              {napMeta?.qtd_logradouros != null && napMeta.qtd_logradouros > 1 && (
+                <div className="mt-2">
+                  <TooltipProvider delayDuration={150}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Badge variant="secondary" className="cursor-help">
+                          {napMeta.qtd_logradouros} ruas diferentes
+                        </Badge>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">
+                        <div className="text-xs font-semibold mb-1">Logradouros atendidos:</div>
+                        <ul className="text-xs space-y-0.5 list-disc list-inside">
+                          {(napMeta.logradouros ?? []).map((l) => (
+                            <li key={l}>{l}</li>
+                          ))}
+                        </ul>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+              )}
             </SheetHeader>
 
             {selected && (
