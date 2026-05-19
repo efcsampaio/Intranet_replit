@@ -16,7 +16,7 @@ import {
   MapContainer,
   TileLayer,
   CircleMarker,
-  Circle,
+  Polyline,
   Tooltip,
   Popup,
   useMap,
@@ -65,8 +65,15 @@ const corLabel: Record<NapResumo["status_cor"], string> = {
   vermelho: "Crítico",
 };
 
-// Raio aproximado de cobertura da NAP, em metros (ajuste fácil)
-const NAP_RADIUS_METERS = 200;
+// Comprimento aproximado do trecho de rua pintado por NAP, em metros
+const NAP_SEGMENT_METERS = 80;
+
+// Aproximação simples: converte deslocamento em metros para graus de lat/lng
+function offsetLatLng(lat: number, lng: number, dxMeters: number, dyMeters: number) {
+  const dLat = dyMeters / 111320;
+  const dLng = dxMeters / (111320 * Math.cos((lat * Math.PI) / 180));
+  return { lat: lat + dLat, lng: lng + dLng };
+}
 
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   const map = useMap();
@@ -329,19 +336,24 @@ export default function DevMapaLeve() {
             const cor = corHex[n.status_cor];
             return (
               <Fragment key={n.prefixo_nap}>
-                {/* Raio de cobertura — fica por baixo do marcador */}
-                <Circle
-                  center={[n.lat, n.lng]}
-                  radius={NAP_RADIUS_METERS}
-                  pathOptions={{
-                    color: cor,
-                    fillColor: cor,
-                    fillOpacity: 0.18,
-                    weight: 2,
-                    opacity: 0.7,
-                    interactive: false,
-                  }}
-                />
+                {/* Trecho de rua pintado na cor da NAP — fica por baixo do marcador */}
+                {(() => {
+                  const half = NAP_SEGMENT_METERS / 2;
+                  const p1 = offsetLatLng(n.lat, n.lng, -half, 0);
+                  const p2 = offsetLatLng(n.lat, n.lng, +half, 0);
+                  return (
+                    <Polyline
+                      positions={[[p1.lat, p1.lng], [n.lat, n.lng], [p2.lat, p2.lng]]}
+                      pathOptions={{
+                        color: cor,
+                        weight: 6,
+                        opacity: 0.9,
+                        lineCap: "round",
+                        interactive: false,
+                      }}
+                    />
+                  );
+                })()}
                 {/* Marcador da NAP — maior e mais destacado */}
                 <CircleMarker
                   center={[n.lat, n.lng]}
