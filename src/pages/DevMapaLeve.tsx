@@ -99,6 +99,7 @@ export default function DevMapaLeve() {
   const [resumos, setResumos] = useState<NapResumo[]>([]);
   const [ruas, setRuas] = useState<NapRua[]>([]);
   const [coords, setCoords] = useState<NapCoord[]>([]);
+  const [faixas, setFaixas] = useState<NapFaixa[]>([]);
   const [loading, setLoading] = useState(true);
   const [bairroFiltro, setBairroFiltro] = useState<string>("__all__");
   const [busca, setBusca] = useState("");
@@ -111,7 +112,7 @@ export default function DevMapaLeve() {
 
   async function loadAll() {
     setLoading(true);
-    const [r1, r2, r3, r4, r5] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6] = await Promise.all([
       supabase.from("nap_resumo" as any).select("*"),
       supabase.from("nap_ruas" as any).select("*"),
       supabase.from("nap_coords" as any).select("*"),
@@ -120,13 +121,16 @@ export default function DevMapaLeve() {
         .select("prefixo_nap", { count: "exact", head: true })
         .not("latitude", "is", null),
       supabase.from("nap_resumo" as any).select("prefixo_nap", { count: "exact", head: true }),
+      supabase.from("nap_faixa_numeracao" as any).select("prefixo_nap,rua,bairro,numero_ini,numero_fim"),
     ]);
     if (r1.error) console.error(r1.error);
     if (r2.error) console.error(r2.error);
     if (r3.error) console.error(r3.error);
+    if (r6.error) console.error(r6.error);
     setResumos((r1.data as any) || []);
     setRuas((r2.data as any) || []);
     setCoords((r3.data as any) || []);
+    setFaixas((r6.data as any) || []);
     setGeocodStats({ feitos: r4.count || 0, total: r5.count || 0 });
     setLoading(false);
   }
