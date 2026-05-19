@@ -265,6 +265,7 @@ export default function DevMapaLeve() {
             principal?.bairro || (n.bairros && n.bairros[0]) || "—",
           numero_ini: faixa?.numero_ini ?? null,
           numero_fim: faixa?.numero_fim ?? null,
+          osm_id: faixa?.osm_id ?? null,
         } as NapPlot;
       })
       .filter((x): x is NapPlot => x !== null);
