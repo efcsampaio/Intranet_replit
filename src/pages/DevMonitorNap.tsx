@@ -51,6 +51,8 @@ type NapMeta = {
   num_min: number | null;
   num_max: number | null;
   total_clientes: number | null;
+  qtd_logradouros: number | null;
+  logradouros: string[] | null;
 };
 
 function statusFromPct(pct: number | null): { label: string; variant: "default" | "secondary" | "destructive"; className: string } {
