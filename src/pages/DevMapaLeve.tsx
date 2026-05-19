@@ -10,7 +10,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MapPin, Loader2, Filter, X } from "lucide-react";
+import { MapPin, Loader2, Filter, X, Zap } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
 import {
   MapContainer,
   TileLayer,
@@ -81,24 +82,59 @@ export default function DevMapaLeve() {
   const [bairroFiltro, setBairroFiltro] = useState<string>("__all__");
   const [busca, setBusca] = useState("");
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [geocodLoading, setGeocodLoading] = useState(false);
+  const [geocodStats, setGeocodStats] = useState<{
+    feitos: number;
+    total: number;
+  }>({ feitos: 0, total: 0 });
+
+  async function loadAll() {
+    setLoading(true);
+    const [r1, r2, r3, r4, r5] = await Promise.all([
+      supabase.from("nap_resumo" as any).select("*"),
+      supabase.from("nap_ruas" as any).select("*"),
+      supabase.from("nap_coords" as any).select("*"),
+      supabase
+        .from("nap_geocode" as any)
+        .select("prefixo_nap", { count: "exact", head: true })
+        .not("latitude", "is", null),
+      supabase.from("nap_resumo" as any).select("prefixo_nap", { count: "exact", head: true }),
+    ]);
+    if (r1.error) console.error(r1.error);
+    if (r2.error) console.error(r2.error);
+    if (r3.error) console.error(r3.error);
+    setResumos((r1.data as any) || []);
+    setRuas((r2.data as any) || []);
+    setCoords((r3.data as any) || []);
+    setGeocodStats({ feitos: r4.count || 0, total: r5.count || 0 });
+    setLoading(false);
+  }
 
   useEffect(() => {
-    (async () => {
-      setLoading(true);
-      const [r1, r2, r3] = await Promise.all([
-        supabase.from("nap_resumo" as any).select("*"),
-        supabase.from("nap_ruas" as any).select("*"),
-        supabase.from("nap_coords" as any).select("*"),
-      ]);
-      if (r1.error) console.error(r1.error);
-      if (r2.error) console.error(r2.error);
-      if (r3.error) console.error(r3.error);
-      setResumos((r1.data as any) || []);
-      setRuas((r2.data as any) || []);
-      setCoords((r3.data as any) || []);
-      setLoading(false);
-    })();
+    loadAll();
   }, []);
+
+  async function rodarGeocode() {
+    setGeocodLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("geocodificar-naps");
+      if (error) throw error;
+      toast({
+        title: "Lote geocodificado",
+        description: `Processados: ${data.processados} • OK: ${data.geocodificados} • Sem resultado: ${data.sem_resultado} • Restante: ${data.total_restante}`,
+      });
+      await loadAll();
+    } catch (e: any) {
+      toast({
+        title: "Erro ao geocodificar",
+        description: e.message || String(e),
+        variant: "destructive",
+      });
+    } finally {
+      setGeocodLoading(false);
+    }
+  }
+
 
   const ruasPorNap = useMemo(() => {
     const map = new Map<string, NapRua[]>();
@@ -229,13 +265,30 @@ export default function DevMapaLeve() {
               Visualização de ocupação das caixas no mapa
             </p>
           </div>
-          <div className="ml-auto flex items-center gap-2 w-full max-w-md">
+          <div className="ml-auto flex items-center gap-2 w-full max-w-xl">
             <Input
               placeholder="Pesquisar NAP ou Rua"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               className="h-9"
             />
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 gap-1.5"
+              onClick={rodarGeocode}
+              disabled={geocodLoading}
+              title="Geocodificar próximo lote de 50 NAPs via Nominatim"
+            >
+              {geocodLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Zap className="h-4 w-4" />
+              )}
+              <span className="hidden md:inline">
+                Geocodificar ({geocodStats.feitos}/{geocodStats.total})
+              </span>
+            </Button>
             <Button
               variant="outline"
               size="icon"
@@ -245,6 +298,7 @@ export default function DevMapaLeve() {
               <Filter className="h-4 w-4" />
             </Button>
           </div>
+
         </div>
       </div>
 
