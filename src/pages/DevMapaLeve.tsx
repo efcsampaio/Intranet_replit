@@ -119,6 +119,29 @@ export default function DevMapaLeve() {
     return m;
   }, [coords]);
 
+  /**
+   * Prioridade de coordenada para uma NAP:
+   * 1) naps.latitude/longitude (coordenada real da caixa) — quando essas
+   *    colunas forem preenchidas no futuro, basta expor no resumo e o mapa
+   *    já passa a usá-las.
+   * 2) nap_coords (cliente representativo — DISTINCT ON menor id_cliente).
+   * 3) Sem coordenada → NAP é ocultada do mapa e contabilizada no card lateral.
+   */
+  function resolveCoord(n: NapResumo): { lat: number; lng: number } | null {
+    const napAny = n as any;
+    if (
+      typeof napAny.latitude === "number" &&
+      typeof napAny.longitude === "number"
+    ) {
+      return { lat: napAny.latitude, lng: napAny.longitude };
+    }
+    const c = coordsMap.get(n.prefixo_nap);
+    if (c && c.lat != null && c.lng != null) {
+      return { lat: c.lat, lng: c.lng };
+    }
+    return null;
+  }
+
   const bairrosDistintos = useMemo(() => {
     const s = new Set<string>();
     ruas.forEach((r) => r.bairro && s.add(r.bairro));
@@ -129,7 +152,7 @@ export default function DevMapaLeve() {
   const napsPlot: NapPlot[] = useMemo(() => {
     return resumos
       .map((n) => {
-        const c = coordsMap.get(n.prefixo_nap);
+        const c = resolveCoord(n);
         if (!c) return null;
         const ruasN = ruasPorNap.get(n.prefixo_nap) || [];
         const principal = ruasN[0];
@@ -143,7 +166,9 @@ export default function DevMapaLeve() {
         } as NapPlot;
       })
       .filter((x): x is NapPlot => x !== null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumos, coordsMap, ruasPorNap]);
+
 
   const napsFiltrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
