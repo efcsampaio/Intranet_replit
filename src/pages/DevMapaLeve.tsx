@@ -328,7 +328,7 @@ export default function DevMapaLeve() {
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
             return (
-              <div key={n.prefixo_nap} style={{ display: "contents" }}>
+              <Fragment key={n.prefixo_nap}>
                 {/* Raio de cobertura — fica por baixo do marcador */}
                 <Circle
                   center={[n.lat, n.lng]}
