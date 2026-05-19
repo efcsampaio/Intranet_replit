@@ -409,7 +409,7 @@ export default function DevMapaLeve() {
                     </div>
                   </Popup>
                 </CircleMarker>
-              </div>
+              </Fragment>
             );
           })}
 
