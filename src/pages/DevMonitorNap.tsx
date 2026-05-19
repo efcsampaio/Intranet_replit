@@ -169,8 +169,8 @@ const DevMonitorNap = () => {
       return;
     }
     setSavingCap(true);
-    const { error } = await supabase
-      .from("caixas_nap" as never)
+    const { error } = await (supabase as any)
+      .from("caixas_nap")
       .upsert(
         {
           prefixo_login: napStr,
