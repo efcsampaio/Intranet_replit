@@ -330,6 +330,26 @@ export default function DevMapaLeve() {
     return m;
   }, [napsFiltrados]);
 
+  // Indexa rua_osm por osm_id
+  const ruaOsmById = useMemo(() => {
+    const m = new Map<number, RuaOsm>();
+    ruasOsm.forEach((r) => m.set(Number(r.osm_id), r));
+    return m;
+  }, [ruasOsm]);
+
+  // Agrupa NAPs (filtradas) por osm_id — para fatiar a polyline da rua entre as NAPs
+  const napsPorOsm = useMemo(() => {
+    const m = new Map<number, NapPlot[]>();
+    napsFiltrados.forEach((n) => {
+      if (n.osm_id == null) return;
+      const arr = m.get(n.osm_id) ?? [];
+      arr.push(n);
+      m.set(n.osm_id, arr);
+    });
+    return m;
+  }, [napsFiltrados]);
+
+
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Header */}
