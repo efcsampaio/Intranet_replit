@@ -1345,6 +1345,39 @@ export type Database = {
         }
         Relationships: []
       }
+      naps: {
+        Row: {
+          atualizado_em: string
+          bairro_base: string | null
+          descricao: string | null
+          logradouro_base: string | null
+          num_max: number | null
+          num_min: number | null
+          prefixo_nap: string
+          total_clientes: number | null
+        }
+        Insert: {
+          atualizado_em?: string
+          bairro_base?: string | null
+          descricao?: string | null
+          logradouro_base?: string | null
+          num_max?: number | null
+          num_min?: number | null
+          prefixo_nap: string
+          total_clientes?: number | null
+        }
+        Update: {
+          atualizado_em?: string
+          bairro_base?: string | null
+          descricao?: string | null
+          logradouro_base?: string | null
+          num_max?: number | null
+          num_min?: number | null
+          prefixo_nap?: string
+          total_clientes?: number | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -2013,6 +2046,13 @@ export type Database = {
       }
     }
     Functions: {
+      atualizar_descricoes_naps: {
+        Args: never
+        Returns: {
+          descricao: string
+          prefixo_nap: string
+        }[]
+      }
       caixas_proximas: {
         Args: {
           p_excluir?: number
