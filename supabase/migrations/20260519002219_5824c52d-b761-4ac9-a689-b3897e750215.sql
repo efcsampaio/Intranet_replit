@@ -1,0 +1,28 @@
+DROP VIEW IF EXISTS public.nap_ocupacao;
+CREATE VIEW public.nap_ocupacao AS
+WITH prefixos AS (
+  SELECT prefixo_login AS prefixo, numero_caixa, capacidade_portas, id::text AS id
+  FROM public.caixas_nap
+  UNION
+  SELECT DISTINCT prefixo_nap, NULL::int, NULL::int, 'auto-' || prefixo_nap
+  FROM public.clientes_ixc
+  WHERE prefixo_nap IS NOT NULL
+    AND prefixo_nap NOT IN (SELECT prefixo_login FROM public.caixas_nap)
+)
+SELECT
+  p.id,
+  p.numero_caixa,
+  p.prefixo AS numero_nap,
+  COALESCE(p.capacidade_portas, 16) AS capacidade,
+  count(c.id_cliente) FILTER (WHERE c.status_internet = 'A') AS total_ativos,
+  count(c.id_cliente) FILTER (
+    WHERE c.status_internet = 'D'
+      AND c.data_cancelamento >= (now() - interval '1 year')::date
+  ) AS cancelados_ultimo_ano,
+  round(
+    count(c.id_cliente) FILTER (WHERE c.status_internet = 'A')::numeric
+    / NULLIF(COALESCE(p.capacidade_portas, 16), 0)::numeric * 100, 1
+  ) AS ocupacao_pct
+FROM prefixos p
+LEFT JOIN public.clientes_ixc c ON c.prefixo_nap = p.prefixo
+GROUP BY p.id, p.numero_caixa, p.prefixo, p.capacidade_portas;
