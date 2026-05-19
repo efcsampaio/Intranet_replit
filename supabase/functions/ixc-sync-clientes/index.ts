@@ -329,12 +329,12 @@ Deno.serve(async (req) => {
       // Time budget: se faltam menos de 25s, paramos e marcamos incompleto
       const elapsed = Date.now() - t0;
       if (elapsed > TIME_BUDGET_MS - 25_000) {
-        if (modo === "auto_full_sync") incompleto = true;
+        if (modo === "auto_full_sync" || modo === "incremental") incompleto = true;
         console.log(`[ixc-sync-clientes] time-budget: parando antes da página ${page} (elapsed=${elapsed}ms)`);
         break;
       }
 
-      const res = await processarPagina({ apiToken: API_TOKEN, admin, page, rp, concurrency: CONCURRENCY });
+      const res = await processarPagina({ apiToken: API_TOKEN, admin, page, rp, concurrency: CONCURRENCY, since });
       totalRad += res.rad_count;
       totalClientes += res.clientes_distintos;
       upserts += res.upserts;
@@ -347,12 +347,22 @@ Deno.serve(async (req) => {
       // Fim natural: API devolveu menos que rp → última página
       if (res.rad_count < rp) break;
 
-      // No modo auto, também respeita totalPaginas se conhecido
-      if (modo === "auto_full_sync" && totalPaginas !== null && page >= totalPaginas) break;
+      // Respeita totalPaginas se conhecido (vale para auto_full_sync e incremental)
+      if (modo !== "intervalo" && totalPaginas !== null && page >= totalPaginas) break;
 
       page++;
-      // pequeno respiro pra não saturar IXC
       await new Promise((r) => setTimeout(r, 200));
+    }
+
+    // Atualiza sync_control quando completou (apenas para full/incremental e não incompleto)
+    if (!incompleto && (modo === "auto_full_sync" || modo === "incremental")) {
+      const patch: Record<string, unknown> = {
+        ultimo_sync_incremental: runStartedAt,
+        total_registros_ultimo_sync: upserts,
+        atualizado_em: new Date().toISOString(),
+      };
+      if (modo === "auto_full_sync") patch.ultimo_sync_full = runStartedAt;
+      await admin.from("sync_control").update(patch).eq("id", "ixc-clientes");
     }
 
     const duracao_ms = Date.now() - t0;
