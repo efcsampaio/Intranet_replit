@@ -82,6 +82,8 @@ const DevMonitorNap = () => {
   const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
   const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
   const [detLoading, setDetLoading] = useState(false);
+  const [editCap, setEditCap] = useState<string>("");
+  const [savingCap, setSavingCap] = useState(false);
 
   useEffect(() => {
     let cancelado = false;
