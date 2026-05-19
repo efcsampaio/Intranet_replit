@@ -150,35 +150,6 @@ const DevMonitorNap = () => {
     setDetLoading(false);
   }
 
-    const napStr = String(row.numero_nap ?? "");
-    const umAnoAtras = new Date();
-    umAnoAtras.setFullYear(umAnoAtras.getFullYear() - 1);
-    const isoLimite = umAnoAtras.toISOString().slice(0, 10);
-
-    const [a, c] = await Promise.all([
-      supabase
-        .from("clientes_ixc")
-        .select("id_cliente,nome,login_pppoe,endereco")
-        .eq("prefixo_nap", napStr)
-        .eq("status_internet", "A")
-        .order("endereco", { ascending: true })
-        .limit(500),
-      supabase
-        .from("clientes_ixc")
-        .select("id_cliente,nome,login_pppoe,data_cancelamento")
-        .eq("prefixo_nap", napStr)
-        .eq("status_internet", "C")
-        .gte("data_cancelamento", isoLimite)
-        .order("data_cancelamento", { ascending: false })
-        .limit(500),
-    ]);
-    if (a.error) console.error(a.error);
-    if (c.error) console.error(c.error);
-    setAtivos((a.data as ClienteAtivo[]) || []);
-    setCancelados((c.data as ClienteCancelado[]) || []);
-    setDetLoading(false);
-  }
-
   if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
 
   return (
