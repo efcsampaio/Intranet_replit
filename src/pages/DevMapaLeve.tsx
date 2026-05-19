@@ -46,11 +46,21 @@ type NapCoord = {
   lng: number;
 };
 
+type NapFaixa = {
+  prefixo_nap: string;
+  rua: string;
+  bairro: string | null;
+  numero_ini: number | null;
+  numero_fim: number | null;
+};
+
 type NapPlot = NapResumo & {
   lat: number;
   lng: number;
   ruaPrincipal: string;
   bairroPrincipal: string;
+  numero_ini: number | null;
+  numero_fim: number | null;
 };
 
 const corHex: Record<NapResumo["status_cor"], string> = {
