@@ -110,6 +110,8 @@ export const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: st
   recuperado:    { label: "Recuperado",     cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
   pendencia_financeira: { label: "Pendência financeira", cls: "bg-amber-500/15 border-amber-500/40 text-amber-200" },
   resolvido_financeiro: { label: "Pendência resolvida", cls: "bg-slate-500/15 border-slate-400/40 text-slate-300" },
+  atendimento:   { label: "Atendimento",    cls: "bg-sky-500/15 border-sky-500/40 text-sky-300" },
+  nao_fechou:    { label: "Não fechou",     cls: "bg-orange-500/15 border-orange-500/40 text-orange-300" },
 };
 
 // Considera um cliente "pronto para reacionar" se foi acionado há >3 dias e não houve resposta.
