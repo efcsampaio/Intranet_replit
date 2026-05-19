@@ -2,35 +2,29 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
-const USER_AGENT = "k2-intranet-nap-geocoder/1.0 (contato@k2telecom.com.br)";
+const USER_AGENT = "k2-intranet-nap-geocoder/2.0 (contato@k2telecom.com.br)";
 const BATCH_SIZE = 50;
-const DELAY_MS = 1100;
+const DELAY_MS = 1200;
+// Bounding box de SBC e região (lon_min, lat_min, lon_max, lat_max no formato Nominatim: left,top,right,bottom)
+const VIEWBOX = "-46.70,-23.60,-46.40,-23.85";
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// Extrai logradouro do campo endereco do IXC.
-// Ex: "Rua Beija-Flor, 08 — Alvarenga, São Bernardo do Campo" -> "Rua Beija-Flor"
-// Remove também sufixos entre parênteses (ex: "(Vl S Pedro)") que confundem o Nominatim.
-function extrairLogradouro(endereco: string | null): string | null {
-  if (!endereco) return null;
-  const limpo = endereco.replace(/—/g, "-").trim();
-  let primeiro = limpo.split(/[,-]/)[0]?.trim();
-  if (!primeiro) return null;
-  primeiro = primeiro.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-  if (primeiro.length < 3) return null;
-  return primeiro;
+// Limpa nome de rua: remove sufixos entre parênteses (ex: "(Vl S Pedro)") e espaços extras.
+function limparRua(rua: string): string {
+  return rua.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
 }
 
-async function geocodificar(logradouro: string): Promise<{ lat: number; lng: number } | null> {
+async function geocodificarEndereco(q: string): Promise<{ lat: number; lng: number } | null> {
   const url = new URL(NOMINATIM_URL);
+  url.searchParams.set("q", q);
   url.searchParams.set("format", "json");
-  url.searchParams.set("street", logradouro);
-  url.searchParams.set("city", "São Bernardo do Campo");
-  url.searchParams.set("state", "SP");
-  url.searchParams.set("country", "Brasil");
   url.searchParams.set("limit", "1");
+  url.searchParams.set("countrycodes", "br");
+  url.searchParams.set("viewbox", VIEWBOX);
+  url.searchParams.set("bounded", "1");
 
   const res = await fetch(url.toString(), {
     headers: { "User-Agent": USER_AGENT, "Accept-Language": "pt-BR" },
@@ -38,9 +32,8 @@ async function geocodificar(logradouro: string): Promise<{ lat: number; lng: num
   if (!res.ok) return null;
   const data = await res.json();
   if (!Array.isArray(data) || data.length === 0) return null;
-  const first = data[0];
-  const lat = parseFloat(first.lat);
-  const lng = parseFloat(first.lon);
+  const lat = parseFloat(data[0].lat);
+  const lng = parseFloat(data[0].lon);
   if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
   return { lat, lng };
 }
@@ -52,8 +45,7 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -69,96 +61,79 @@ Deno.serve(async (req) => {
     );
     if (claimsErr || !claims?.claims) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
     const userId = claims.claims.sub as string;
 
     const admin = createClient(supabaseUrl, service);
 
-    const { data: isAdmin } = await admin.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
+    const { data: isAdmin } = await admin.rpc("has_role", { _user_id: userId, _role: "admin" });
     if (!isAdmin) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Buscar lote de NAPs ainda não geocodificadas
-    const { data: jaFeitos } = await admin
+    // Lote de NAPs para geocodificar (com rua principal + número mediano)
+    const { data: lote, error: loteErr } = await admin
+      .rpc("get_naps_para_geocodificar", { p_limit: BATCH_SIZE });
+    if (loteErr) throw loteErr;
+
+    // Contagem de quanto sobra após este lote
+    const { count: totalNaps } = await admin
+      .from("nap_ruas")
+      .select("prefixo_nap", { count: "exact", head: true });
+    const { count: totalFeitas } = await admin
       .from("nap_geocode")
-      .select("prefixo_nap");
-    const feitosSet = new Set((jaFeitos || []).map((r: any) => r.prefixo_nap));
+      .select("prefixo_nap", { count: "exact", head: true });
+    const totalRestante = Math.max(0, (totalNaps ?? 0) - (totalFeitas ?? 0) - (lote?.length ?? 0));
 
-    const { data: clientes, error: cliErr } = await admin
-      .from("clientes_ixc")
-      .select("prefixo_nap, endereco, id_cliente")
-      .eq("status_internet", "A")
-      .not("prefixo_nap", "is", null)
-      .neq("prefixo_nap", "")
-      .order("prefixo_nap", { ascending: true })
-      .order("id_cliente", { ascending: true })
-      .limit(20000);
-    if (cliErr) throw cliErr;
-
-    // DISTINCT ON prefixo_nap (primeiro da ordenação)
-    const lote: { prefixo_nap: string; endereco: string }[] = [];
-    const vistos = new Set<string>();
-    for (const c of clientes || []) {
-      const p = c.prefixo_nap;
-      if (!p || vistos.has(p) || feitosSet.has(p)) continue;
-      vistos.add(p);
-      lote.push({ prefixo_nap: p, endereco: c.endereco || "" });
-      if (lote.length >= BATCH_SIZE) break;
-    }
-
-    // Total restante = NAPs distintas ativas - já feitas
-    const todosPrefixos = new Set<string>();
-    for (const c of clientes || []) if (c.prefixo_nap) todosPrefixos.add(c.prefixo_nap);
-    const totalRestanteAntes = [...todosPrefixos].filter((p) => !feitosSet.has(p)).length;
-
-    let geocodificados = 0;
+    let comNumero = 0;
+    let comFallback = 0;
     let semResultado = 0;
 
-    for (const item of lote) {
-      const logradouro = extrairLogradouro(item.endereco);
-      let coord: { lat: number; lng: number } | null = null;
-      let enderecoUsado = "";
+    for (const row of (lote ?? []) as Array<{ prefixo_nap: string; rua: string; bairro: string | null; numero_mediano: number | null }>) {
+      const rua = limparRua(row.rua || "");
+      const bairro = (row.bairro || "").trim();
+      const numero = row.numero_mediano ?? 1;
 
-      if (logradouro) {
-        enderecoUsado = `${logradouro}, São Bernardo do Campo, SP, Brasil`;
-        try {
-          coord = await geocodificar(logradouro);
-        } catch (_e) {
-          coord = null;
-        }
+      const enderecoCompleto = `${rua}, ${numero}${bairro ? `, ${bairro}` : ""}, São Bernardo do Campo, SP, Brasil`;
+      const enderecoFallback = `${rua}, São Bernardo do Campo, SP, Brasil`;
+
+      let coord: { lat: number; lng: number } | null = null;
+      let usado = enderecoCompleto;
+
+      try { coord = await geocodificarEndereco(enderecoCompleto); } catch { coord = null; }
+
+      if (!coord) {
+        await sleep(DELAY_MS);
+        try { coord = await geocodificarEndereco(enderecoFallback); } catch { coord = null; }
+        if (coord) { usado = enderecoFallback; comFallback++; }
+        else { semResultado++; }
+      } else {
+        comNumero++;
       }
 
       await admin.from("nap_geocode").upsert({
-        prefixo_nap: item.prefixo_nap,
+        prefixo_nap: row.prefixo_nap,
         latitude: coord?.lat ?? null,
         longitude: coord?.lng ?? null,
-        endereco_usado: enderecoUsado || item.endereco,
+        endereco_usado: usado,
         fonte: "nominatim",
         geocodificado_em: new Date().toISOString(),
       });
-
-      if (coord) geocodificados++;
-      else semResultado++;
 
       await sleep(DELAY_MS);
     }
 
     return new Response(
       JSON.stringify({
-        processados: lote.length,
-        geocodificados,
+        processados: lote?.length ?? 0,
+        geocodificados_com_numero: comNumero,
+        geocodificados_fallback: comFallback,
         sem_resultado: semResultado,
-        total_restante: Math.max(0, totalRestanteAntes - lote.length),
+        total_restante: totalRestante,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
     );
