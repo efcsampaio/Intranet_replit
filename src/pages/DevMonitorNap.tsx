@@ -169,10 +169,10 @@ const DevMonitorNap = () => {
             placeholder="Buscar por NAP (ex: 203)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="sm:max-w-xs"
+            className="sm:max-w-xs bg-slate-900/70 text-slate-100 border-white/10 placeholder:text-slate-400"
           />
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
-            <SelectTrigger className="sm:max-w-xs">
+            <SelectTrigger className="sm:max-w-xs bg-slate-900/70 text-slate-100 border-white/10">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
