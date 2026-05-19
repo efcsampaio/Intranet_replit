@@ -12,11 +12,14 @@ function sleep(ms: number) {
 
 // Extrai logradouro do campo endereco do IXC.
 // Ex: "Rua Beija-Flor, 08 — Alvarenga, São Bernardo do Campo" -> "Rua Beija-Flor"
+// Remove também sufixos entre parênteses (ex: "(Vl S Pedro)") que confundem o Nominatim.
 function extrairLogradouro(endereco: string | null): string | null {
   if (!endereco) return null;
   const limpo = endereco.replace(/—/g, "-").trim();
-  const primeiro = limpo.split(/[,-]/)[0]?.trim();
-  if (!primeiro || primeiro.length < 3) return null;
+  let primeiro = limpo.split(/[,-]/)[0]?.trim();
+  if (!primeiro) return null;
+  primeiro = primeiro.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+  if (primeiro.length < 3) return null;
   return primeiro;
 }
 
