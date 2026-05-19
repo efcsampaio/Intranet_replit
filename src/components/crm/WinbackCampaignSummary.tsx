@@ -38,7 +38,8 @@ export type WinbackPerfFilter =
   | "agendados"
   | "recuperados"
   | "handoff"
-  | "financeiro";
+  | "financeiro"
+  | "nao_fechou";
 
 interface Props {
   campaigns: CampaignLite[];
