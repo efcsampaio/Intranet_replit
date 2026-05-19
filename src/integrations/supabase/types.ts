@@ -1351,9 +1351,11 @@ export type Database = {
           bairro_base: string | null
           descricao: string | null
           logradouro_base: string | null
+          logradouros: string[] | null
           num_max: number | null
           num_min: number | null
           prefixo_nap: string
+          qtd_logradouros: number | null
           total_clientes: number | null
         }
         Insert: {
@@ -1361,9 +1363,11 @@ export type Database = {
           bairro_base?: string | null
           descricao?: string | null
           logradouro_base?: string | null
+          logradouros?: string[] | null
           num_max?: number | null
           num_min?: number | null
           prefixo_nap: string
+          qtd_logradouros?: number | null
           total_clientes?: number | null
         }
         Update: {
@@ -1371,9 +1375,11 @@ export type Database = {
           bairro_base?: string | null
           descricao?: string | null
           logradouro_base?: string | null
+          logradouros?: string[] | null
           num_max?: number | null
           num_min?: number | null
           prefixo_nap?: string
+          qtd_logradouros?: number | null
           total_clientes?: number | null
         }
         Relationships: []
