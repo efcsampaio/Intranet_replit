@@ -386,9 +386,28 @@ export default function DevMapaLeve() {
             const cor = corHex[n.status_cor];
             return (
               <Fragment key={n.prefixo_nap}>
-                {/* Trecho de rua pintado na cor da NAP — fica por baixo do marcador */}
+                {/* Trecho de rua pintado na cor da NAP, dimensionado pela faixa numérica */}
                 {(() => {
-                  const half = NAP_SEGMENT_METERS / 2;
+                  const key = `${(n.ruaPrincipal ?? "").toLowerCase()}|${(n.bairroPrincipal ?? "").toLowerCase()}`;
+                  const grupoRua = napsPorRua.get(key) ?? [n];
+
+                  const numeros = grupoRua
+                    .flatMap((g) => [g.numero_ini, g.numero_fim])
+                    .filter((v): v is number => typeof v === "number");
+
+                  const minNumero = numeros.length ? Math.min(...numeros) : 0;
+                  const maxNumero = numeros.length ? Math.max(...numeros) : 0;
+                  const total = Math.max(1, maxNumero - minNumero);
+
+                  const ini = typeof n.numero_ini === "number" ? n.numero_ini : minNumero;
+                  const fim = typeof n.numero_fim === "number" ? n.numero_fim : ini;
+                  const faixa = Math.max(1, fim - ini);
+                  const proporcao = numeros.length ? Math.min(1, faixa / total) : 1;
+
+                  const BASE_METERS = 220;
+                  const segmentMeters = Math.max(40, BASE_METERS * proporcao);
+                  const half = segmentMeters / 2;
+
                   const p1 = offsetLatLng(n.lat, n.lng, -half, 0);
                   const p2 = offsetLatLng(n.lat, n.lng, +half, 0);
                   return (
@@ -396,7 +415,7 @@ export default function DevMapaLeve() {
                       positions={[[p1.lat, p1.lng], [n.lat, n.lng], [p2.lat, p2.lng]]}
                       pathOptions={{
                         color: cor,
-                        weight: 4,
+                        weight: 6,
                         opacity: 0.9,
                         lineCap: "round",
                         interactive: false,
