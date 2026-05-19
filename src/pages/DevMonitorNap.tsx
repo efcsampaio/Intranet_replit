@@ -321,7 +321,26 @@ const DevMonitorNap = () => {
                   </div>
                   <div className="rounded-md border p-3">
                     <div className="text-xs text-muted-foreground">Capacidade</div>
-                    <div className="text-lg font-semibold">{selected.capacidade ?? "-"}</div>
+                    {canEditCapacity ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <Input
+                          type="number"
+                          min={1}
+                          value={editCap}
+                          onChange={(e) => setEditCap(e.target.value)}
+                          className="h-8 w-20 text-sm"
+                        />
+                        <Button
+                          size="sm"
+                          onClick={saveCapacity}
+                          disabled={savingCap || editCap === String(selected.capacidade ?? "")}
+                        >
+                          {savingCap ? "Salvando..." : "Salvar"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="text-lg font-semibold">{selected.capacidade ?? "-"}</div>
+                    )}
                   </div>
                   <div className="rounded-md border p-3">
                     <div className="text-xs text-muted-foreground">Ocupação</div>
