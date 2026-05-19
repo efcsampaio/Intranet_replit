@@ -274,11 +274,32 @@ Deno.serve(async (req) => {
     const rp = Math.max(50, Math.min(Number(body.rp ?? 100), 1000));
     const CONCURRENCY = 8;
 
-    // Determina modo: "intervalo" se vier pagina_inicial+pagina_final OU pagina_inicial+max_paginas; senão "auto_full_sync".
+    // Modo: 'full' (todas as páginas), 'incremental' (filtra por data_alteracao > ultimo_sync_incremental),
+    // ou 'intervalo' (legado: pagina_inicial+pagina_final/max_paginas).
     const hasInicial = body.pagina_inicial !== undefined && body.pagina_inicial !== null;
     const hasFinal = body.pagina_final !== undefined && body.pagina_final !== null;
     const hasMax = body.max_paginas !== undefined && body.max_paginas !== null;
-    const modo: "intervalo" | "auto_full_sync" = (hasInicial && (hasFinal || hasMax)) ? "intervalo" : "auto_full_sync";
+    const modoIn: string = String(body.modo ?? "").toLowerCase();
+    let modo: "intervalo" | "auto_full_sync" | "incremental";
+    if (modoIn === "incremental") modo = "incremental";
+    else if (modoIn === "full") modo = "auto_full_sync";
+    else if (hasInicial && (hasFinal || hasMax)) modo = "intervalo";
+    else modo = "auto_full_sync";
+
+    // Carrega timestamp para modo incremental
+    let since: string | null = null;
+    if (modo === "incremental") {
+      const { data: ctrl } = await admin
+        .from("sync_control")
+        .select("ultimo_sync_incremental")
+        .eq("id", "ixc-clientes")
+        .maybeSingle();
+      since = (ctrl as any)?.ultimo_sync_incremental ?? null;
+      if (!since) {
+        // Sem marco anterior: usar janela de 24h como fallback
+        since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      }
+    }
 
     let paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? 1), 10000));
     let paginaFinal: number | null = null;
@@ -287,7 +308,10 @@ Deno.serve(async (req) => {
       else paginaFinal = paginaInicial + Math.max(1, Math.min(Number(body.max_paginas), 200)) - 1;
     }
 
-    console.log(`[ixc-sync-clientes] INICIO modo=${modo} rp=${rp} pagina_inicial=${paginaInicial} pagina_final=${paginaFinal ?? "auto"}`);
+    // Marca início do sync (para gravar como novo "since" no final, evita perder alterações ocorridas durante o sync)
+    const runStartedAt = new Date().toISOString();
+
+    console.log(`[ixc-sync-clientes] INICIO modo=${modo} rp=${rp} pagina_inicial=${paginaInicial} pagina_final=${paginaFinal ?? "auto"} since=${since ?? "-"}`);
 
     let totalRad = 0;
     let totalClientes = 0;
