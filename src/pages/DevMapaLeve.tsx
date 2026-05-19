@@ -234,18 +234,25 @@ export default function DevMapaLeve() {
         if (!c) return null;
         const ruasN = ruasPorNap.get(n.prefixo_nap) || [];
         const principal = ruasN[0];
+        const ruaP = principal?.rua || "";
+        const faixa =
+          faixaPorNapRua.get(`${n.prefixo_nap}::${ruaP.toLowerCase()}`) ||
+          faixaPorNap.get(n.prefixo_nap) ||
+          null;
         return {
           ...n,
           lat: c.lat,
           lng: c.lng,
-          ruaPrincipal: principal?.rua || "—",
+          ruaPrincipal: ruaP || "—",
           bairroPrincipal:
             principal?.bairro || (n.bairros && n.bairros[0]) || "—",
+          numero_ini: faixa?.numero_ini ?? null,
+          numero_fim: faixa?.numero_fim ?? null,
         } as NapPlot;
       })
       .filter((x): x is NapPlot => x !== null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resumos, coordsMap, ruasPorNap]);
+  }, [resumos, coordsMap, ruasPorNap, faixaPorNapRua, faixaPorNap]);
 
 
   const napsFiltrados = useMemo(() => {
