@@ -82,24 +82,59 @@ export default function DevMapaLeve() {
   const [bairroFiltro, setBairroFiltro] = useState<string>("__all__");
   const [busca, setBusca] = useState("");
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [geocodLoading, setGeocodLoading] = useState(false);
+  const [geocodStats, setGeocodStats] = useState<{
+    feitos: number;
+    total: number;
+  }>({ feitos: 0, total: 0 });
+
+  async function loadAll() {
+    setLoading(true);
+    const [r1, r2, r3, r4, r5] = await Promise.all([
+      supabase.from("nap_resumo" as any).select("*"),
+      supabase.from("nap_ruas" as any).select("*"),
+      supabase.from("nap_coords" as any).select("*"),
+      supabase
+        .from("nap_geocode" as any)
+        .select("prefixo_nap", { count: "exact", head: true })
+        .not("latitude", "is", null),
+      supabase.from("nap_resumo" as any).select("prefixo_nap", { count: "exact", head: true }),
+    ]);
+    if (r1.error) console.error(r1.error);
+    if (r2.error) console.error(r2.error);
+    if (r3.error) console.error(r3.error);
+    setResumos((r1.data as any) || []);
+    setRuas((r2.data as any) || []);
+    setCoords((r3.data as any) || []);
+    setGeocodStats({ feitos: r4.count || 0, total: r5.count || 0 });
+    setLoading(false);
+  }
 
   useEffect(() => {
-    (async () => {
-      setLoading(true);
-      const [r1, r2, r3] = await Promise.all([
-        supabase.from("nap_resumo" as any).select("*"),
-        supabase.from("nap_ruas" as any).select("*"),
-        supabase.from("nap_coords" as any).select("*"),
-      ]);
-      if (r1.error) console.error(r1.error);
-      if (r2.error) console.error(r2.error);
-      if (r3.error) console.error(r3.error);
-      setResumos((r1.data as any) || []);
-      setRuas((r2.data as any) || []);
-      setCoords((r3.data as any) || []);
-      setLoading(false);
-    })();
+    loadAll();
   }, []);
+
+  async function rodarGeocode() {
+    setGeocodLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("geocodificar-naps");
+      if (error) throw error;
+      toast({
+        title: "Lote geocodificado",
+        description: `Processados: ${data.processados} • OK: ${data.geocodificados} • Sem resultado: ${data.sem_resultado} • Restante: ${data.total_restante}`,
+      });
+      await loadAll();
+    } catch (e: any) {
+      toast({
+        title: "Erro ao geocodificar",
+        description: e.message || String(e),
+        variant: "destructive",
+      });
+    } finally {
+      setGeocodLoading(false);
+    }
+  }
+
 
   const ruasPorNap = useMemo(() => {
     const map = new Map<string, NapRua[]>();
