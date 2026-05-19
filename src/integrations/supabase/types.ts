@@ -2065,6 +2065,15 @@ export type Database = {
       }
     }
     Views: {
+      nap_coords: {
+        Row: {
+          clientes_geo: number | null
+          lat: number | null
+          lng: number | null
+          prefixo_nap: string | null
+        }
+        Relationships: []
+      }
       nap_ocupacao: {
         Row: {
           cancelados_ultimo_ano: number | null
