@@ -454,6 +454,14 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             accent: "text-amber-200 border-amber-500/40 bg-amber-500/[0.06] hover:bg-amber-500/10",
             pred: (c) => c.status_winback === "pendencia_financeira",
           },
+          {
+            key: "nao_fechou",
+            label: "Não fechou",
+            legend: "Negociou mas não retornou",
+            icon: XCircle,
+            accent: "text-orange-300 border-orange-400/40 bg-orange-400/[0.06] hover:bg-orange-400/10",
+            pred: (c) => c.status_winback === "nao_fechou",
+          },
         ];
         return (
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
