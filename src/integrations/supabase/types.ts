@@ -1352,6 +1352,7 @@ export type Database = {
           numero_fim: number
           numero_ini: number
           origem: string | null
+          osm_id: number | null
           prefixo_nap: string
           rua: string
         }
@@ -1361,6 +1362,7 @@ export type Database = {
           numero_fim: number
           numero_ini: number
           origem?: string | null
+          osm_id?: number | null
           prefixo_nap: string
           rua: string
         }
@@ -1370,6 +1372,7 @@ export type Database = {
           numero_fim?: number
           numero_ini?: number
           origem?: string | null
+          osm_id?: number | null
           prefixo_nap?: string
           rua?: string
         }
@@ -1554,6 +1557,33 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"]
           sidebar_items?: string[]
           updated_at?: string
+        }
+        Relationships: []
+      }
+      rua_osm: {
+        Row: {
+          bairro: string | null
+          coords: Json
+          criado_em: string
+          nome: string
+          nome_norm: string
+          osm_id: number
+        }
+        Insert: {
+          bairro?: string | null
+          coords: Json
+          criado_em?: string
+          nome: string
+          nome_norm: string
+          osm_id: number
+        }
+        Update: {
+          bairro?: string | null
+          coords?: Json
+          criado_em?: string
+          nome?: string
+          nome_norm?: string
+          osm_id?: number
         }
         Relationships: []
       }
