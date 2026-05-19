@@ -62,9 +62,9 @@ const toDate = (v: unknown): string | null => {
 };
 const extractNap = (login: string | null): string | null => {
   if (!login) return null;
-  // Captura TODOS os dígitos entre "ca_" e o próximo caractere não-dígito (ex: "@")
-  const m = login.match(/^ca_(\d+)/i);
-  return m ? m[1] : null;
+  // Captura tudo entre "ca_" e "@" (dígitos e letras, ex: "117", "117b", "1171")
+  const m = login.match(/^ca_([a-zA-Z0-9]+)@/i);
+  return m ? m[1].toLowerCase() : null;
 };
 
 type Rad = { login: string | null; id_cliente: string | null; id_contrato: string | null };
