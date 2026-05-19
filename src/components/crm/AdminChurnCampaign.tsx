@@ -1116,6 +1116,24 @@ export function AdminChurnCampaign() {
                   >
                     <CheckCircle2 className="w-3 h-3 mr-1" /> Marcar como convertido
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleNaoFechou(c)}
+                    title="Negociou mas não fechou"
+                    className="border-orange-500/40 text-orange-300 hover:bg-orange-500/10 hover:text-orange-200"
+                  >
+                    <XCircle className="w-3 h-3 mr-1" /> Negociou e não fechou
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleSendToSupport(c)}
+                    title="Encaminhar para o time de atendimento (não é venda)"
+                    className="border-sky-500/40 text-sky-300 hover:bg-sky-500/10 hover:text-sky-200"
+                  >
+                    <LifeBuoy className="w-3 h-3 mr-1" /> Encaminhar p/ atendimento
+                  </Button>
                 </div>
               </div>
             ))}
