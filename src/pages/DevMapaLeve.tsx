@@ -65,6 +65,9 @@ const corLabel: Record<NapResumo["status_cor"], string> = {
   vermelho: "Crítico",
 };
 
+// Raio aproximado de cobertura da NAP, em metros (ajuste fácil)
+const NAP_RADIUS_METERS = 200;
+
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   const map = useMap();
   useEffect(() => {
