@@ -12,6 +12,11 @@ function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+// Limpa nome de rua: remove sufixos entre parênteses (ex: "(Vl S Pedro)") e espaços extras.
+function limparRua(rua: string): string {
+  return rua.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+}
+
 async function geocodificarEndereco(q: string): Promise<{ lat: number; lng: number } | null> {
   const url = new URL(NOMINATIM_URL);
   url.searchParams.set("q", q);
