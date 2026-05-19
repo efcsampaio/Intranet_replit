@@ -112,6 +112,43 @@ const DevMonitorNap = () => {
     setDetLoading(true);
     setAtivos([]);
     setCancelados([]);
+    setNapMeta(null);
+
+    const napStr = String(row.numero_nap ?? "");
+    const umAnoAtras = new Date();
+    umAnoAtras.setFullYear(umAnoAtras.getFullYear() - 1);
+    const isoLimite = umAnoAtras.toISOString().slice(0, 10);
+
+    const [a, c, meta] = await Promise.all([
+      supabase
+        .from("clientes_ixc")
+        .select("id_cliente,nome,login_pppoe,endereco")
+        .eq("prefixo_nap", napStr)
+        .eq("status_internet", "A")
+        .order("endereco", { ascending: true })
+        .limit(500),
+      supabase
+        .from("clientes_ixc")
+        .select("id_cliente,nome,login_pppoe,data_cancelamento")
+        .eq("prefixo_nap", napStr)
+        .eq("status_internet", "C")
+        .gte("data_cancelamento", isoLimite)
+        .order("data_cancelamento", { ascending: false })
+        .limit(500),
+      supabase
+        .from("naps" as never)
+        .select("prefixo_nap,descricao,logradouro_base,bairro_base,num_min,num_max,total_clientes")
+        .eq("prefixo_nap", napStr)
+        .maybeSingle(),
+    ]);
+    if (a.error) console.error(a.error);
+    if (c.error) console.error(c.error);
+    if (meta.error) console.warn("naps meta error:", meta.error);
+    setAtivos((a.data as ClienteAtivo[]) || []);
+    setCancelados((c.data as ClienteCancelado[]) || []);
+    setNapMeta((meta.data as NapMeta | null) ?? null);
+    setDetLoading(false);
+  }
 
     const napStr = String(row.numero_nap ?? "");
     const umAnoAtras = new Date();
