@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
     let semResultado = 0;
 
     for (const row of (lote ?? []) as Array<{ prefixo_nap: string; rua: string; bairro: string | null; numero_mediano: number | null }>) {
-      const rua = (row.rua || "").trim();
+      const rua = limparRua(row.rua || "");
       const bairro = (row.bairro || "").trim();
       const numero = row.numero_mediano ?? 1;
 
