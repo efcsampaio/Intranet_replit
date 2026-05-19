@@ -71,6 +71,7 @@ const DevMonitorNap = () => {
   const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas">("todas");
 
   const [selected, setSelected] = useState<NapRow | null>(null);
+  const [napMeta, setNapMeta] = useState<NapMeta | null>(null);
   const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
   const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
   const [detLoading, setDetLoading] = useState(false);
