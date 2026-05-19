@@ -160,6 +160,40 @@ const DevMonitorNap = () => {
     setDetLoading(false);
   }
 
+  async function saveCapacity() {
+    if (!selected) return;
+    const napStr = String(selected.numero_nap ?? "").trim();
+    const parsed = parseInt(editCap, 10);
+    if (!napStr || !Number.isFinite(parsed) || parsed <= 0) {
+      toast({ title: "Capacidade inválida", description: "Informe um número inteiro positivo.", variant: "destructive" });
+      return;
+    }
+    setSavingCap(true);
+    const { error } = await supabase
+      .from("caixas_nap" as never)
+      .upsert(
+        {
+          prefixo_login: napStr,
+          numero_caixa: Number.isFinite(Number(napStr)) ? Number(napStr) : 0,
+          capacidade_portas: parsed,
+          atualizado_em: new Date().toISOString(),
+          atualizado_por: user?.email ?? null,
+        },
+        { onConflict: "prefixo_login" }
+      );
+    setSavingCap(false);
+    if (error) {
+      console.error(error);
+      toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
+      return;
+    }
+    const ativos = selected.total_ativos ?? 0;
+    const newPct = parsed > 0 ? (ativos / parsed) * 100 : null;
+    setSelected({ ...selected, capacidade: parsed, ocupacao_pct: newPct });
+    setRows((prev) => prev.map((r) => (r.id === selected.id ? { ...r, capacidade: parsed, ocupacao_pct: newPct } : r)));
+    toast({ title: "Capacidade atualizada", description: `NAP ${napStr} agora tem capacidade ${parsed}.` });
+  }
+
   if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
 
   return (
