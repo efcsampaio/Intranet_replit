@@ -185,8 +185,9 @@ const DevMonitorNap = () => {
   async function saveCapacity() {
     if (!selected) return;
     const napStr = String(selected.numero_nap ?? "").trim();
+    const numeroCaixa = Number(napStr);
     const parsed = parseInt(editCap, 10);
-    if (!napStr || !Number.isFinite(parsed) || parsed <= 0) {
+    if (!napStr || !Number.isFinite(numeroCaixa) || numeroCaixa <= 0 || !Number.isFinite(parsed) || parsed <= 0) {
       toast({ title: "Capacidade inválida", description: "Informe um número inteiro positivo.", variant: "destructive" });
       return;
     }
@@ -196,12 +197,12 @@ const DevMonitorNap = () => {
       .upsert(
         {
           prefixo_login: napStr,
-          numero_caixa: Number.isFinite(Number(napStr)) ? Number(napStr) : 0,
+          numero_caixa: numeroCaixa,
           capacidade_portas: parsed,
           atualizado_em: new Date().toISOString(),
           atualizado_por: user?.email ?? null,
         },
-        { onConflict: "prefixo_login" }
+        { onConflict: "numero_caixa" }
       );
     setSavingCap(false);
     if (error) {
