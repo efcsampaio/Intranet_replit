@@ -3,11 +3,12 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
-import { DEV_USER_EMAIL } from "@/config/devFlags";
+import { NAP_MONITOR_EMAILS } from "@/config/devFlags";
 import { pageBgClass } from "@/lib/theme";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Select,
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 type NapRow = {
@@ -64,8 +66,10 @@ function statusFromPct(pct: number | null): { label: string; variant: "default" 
 
 const DevMonitorNap = () => {
   const { user } = useAuth();
+  const userEmail = user?.email?.toLowerCase() ?? "";
   const isAdmin = user?.role === "admin";
-  const isDev = user?.email?.toLowerCase() === DEV_USER_EMAIL;
+  const isDev = NAP_MONITOR_EMAILS.includes(userEmail);
+  const canEditCapacity = isDev; // editores autorizados por e-mail
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [rows, setRows] = useState<NapRow[]>([]);
@@ -78,6 +82,8 @@ const DevMonitorNap = () => {
   const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
   const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
   const [detLoading, setDetLoading] = useState(false);
+  const [editCap, setEditCap] = useState<string>("");
+  const [savingCap, setSavingCap] = useState(false);
 
   useEffect(() => {
     let cancelado = false;
@@ -116,6 +122,7 @@ const DevMonitorNap = () => {
     setAtivos([]);
     setCancelados([]);
     setNapMeta(null);
+    setEditCap(row.capacidade != null ? String(row.capacidade) : "");
 
     const napStr = String(row.numero_nap ?? "");
     const umAnoAtras = new Date();
@@ -151,6 +158,40 @@ const DevMonitorNap = () => {
     setCancelados((c.data as ClienteCancelado[]) || []);
     setNapMeta((meta.data as NapMeta | null) ?? null);
     setDetLoading(false);
+  }
+
+  async function saveCapacity() {
+    if (!selected) return;
+    const napStr = String(selected.numero_nap ?? "").trim();
+    const parsed = parseInt(editCap, 10);
+    if (!napStr || !Number.isFinite(parsed) || parsed <= 0) {
+      toast({ title: "Capacidade inválida", description: "Informe um número inteiro positivo.", variant: "destructive" });
+      return;
+    }
+    setSavingCap(true);
+    const { error } = await (supabase as any)
+      .from("caixas_nap")
+      .upsert(
+        {
+          prefixo_login: napStr,
+          numero_caixa: Number.isFinite(Number(napStr)) ? Number(napStr) : 0,
+          capacidade_portas: parsed,
+          atualizado_em: new Date().toISOString(),
+          atualizado_por: user?.email ?? null,
+        },
+        { onConflict: "prefixo_login" }
+      );
+    setSavingCap(false);
+    if (error) {
+      console.error(error);
+      toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
+      return;
+    }
+    const ativos = selected.total_ativos ?? 0;
+    const newPct = parsed > 0 ? (ativos / parsed) * 100 : null;
+    setSelected({ ...selected, capacidade: parsed, ocupacao_pct: newPct });
+    setRows((prev) => prev.map((r) => (r.id === selected.id ? { ...r, capacidade: parsed, ocupacao_pct: newPct } : r)));
+    toast({ title: "Capacidade atualizada", description: `NAP ${napStr} agora tem capacidade ${parsed}.` });
   }
 
   if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
@@ -280,7 +321,26 @@ const DevMonitorNap = () => {
                   </div>
                   <div className="rounded-md border p-3">
                     <div className="text-xs text-muted-foreground">Capacidade</div>
-                    <div className="text-lg font-semibold">{selected.capacidade ?? "-"}</div>
+                    {canEditCapacity ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <Input
+                          type="number"
+                          min={1}
+                          value={editCap}
+                          onChange={(e) => setEditCap(e.target.value)}
+                          className="h-8 w-20 text-sm"
+                        />
+                        <Button
+                          size="sm"
+                          onClick={saveCapacity}
+                          disabled={savingCap || editCap === String(selected.capacidade ?? "")}
+                        >
+                          {savingCap ? "Salvando..." : "Salvar"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="text-lg font-semibold">{selected.capacidade ?? "-"}</div>
+                    )}
                   </div>
                   <div className="rounded-md border p-3">
                     <div className="text-xs text-muted-foreground">Ocupação</div>
