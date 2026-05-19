@@ -84,6 +84,28 @@ const DevMonitorNap = () => {
   const [detLoading, setDetLoading] = useState(false);
   const [editCap, setEditCap] = useState<string>("");
   const [savingCap, setSavingCap] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichResult, setEnrichResult] = useState<string | null>(null);
+
+  async function enriquecerNulls() {
+    setEnriching(true);
+    setEnrichResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("enriquecer-clientes-null", {
+        body: { limite: 200 },
+      });
+      if (error) throw error;
+      setEnrichResult(JSON.stringify(data, null, 2));
+      toast({
+        title: "Lote processado",
+        description: `${data?.atualizados ?? 0} atualizados • ${data?.total_null_restante ?? "?"} ainda NULL`,
+      });
+    } catch (e: any) {
+      toast({ title: "Erro ao enriquecer", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setEnriching(false);
+    }
+  }
 
   useEffect(() => {
     let cancelado = false;
@@ -228,7 +250,24 @@ const DevMonitorNap = () => {
           <div className="text-sm text-muted-foreground self-center">
             {loading ? "Carregando..." : `${filtered.length} NAPs`}
           </div>
+          {(isAdmin || isDev) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={enriquecerNulls}
+              disabled={enriching}
+              className="sm:ml-auto"
+            >
+              {enriching ? "Enriquecendo..." : "Enriquecer NULLs (lote 200)"}
+            </Button>
+          )}
         </div>
+
+        {enrichResult && (
+          <pre className="mb-4 rounded-md border border-white/10 bg-slate-900/70 text-slate-100 p-3 text-xs overflow-auto">
+{enrichResult}
+          </pre>
+        )}
 
         <div className="rounded-md border border-white/10 bg-slate-900/70 text-slate-100 shadow-sm">
           <Table>

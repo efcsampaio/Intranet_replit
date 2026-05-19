@@ -1,0 +1,1 @@
+ALTER VIEW public.nap_ruas SET (security_invoker = true);
