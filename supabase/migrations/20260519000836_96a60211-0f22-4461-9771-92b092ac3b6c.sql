@@ -1,0 +1,1 @@
+SELECT public.atualizar_descricoes_naps();
