@@ -2036,7 +2036,7 @@ export type Database = {
         Row: {
           cancelados_ultimo_ano: number | null
           capacidade: number | null
-          id: number | null
+          id: string | null
           numero_caixa: number | null
           numero_nap: string | null
           ocupacao_pct: number | null
