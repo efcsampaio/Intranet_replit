@@ -2099,6 +2099,18 @@ export type Database = {
           lng: number | null
           prefixo_nap: string | null
         }
+        Insert: {
+          clientes_geo?: never
+          lat?: number | null
+          lng?: number | null
+          prefixo_nap?: string | null
+        }
+        Update: {
+          clientes_geo?: never
+          lat?: number | null
+          lng?: number | null
+          prefixo_nap?: string | null
+        }
         Relationships: []
       }
       nap_ocupacao: {
@@ -2173,6 +2185,15 @@ export type Database = {
           team_name: string
           total_points: number
           user_id: string
+        }[]
+      }
+      get_naps_para_geocodificar: {
+        Args: { p_limit?: number }
+        Returns: {
+          bairro: string
+          numero_mediano: number
+          prefixo_nap: string
+          rua: string
         }[]
       }
       get_user_month_points: {
