@@ -2075,6 +2075,7 @@ export type Database = {
           numero_caixa: number
         }[]
       }
+      can_edit_nap_capacity: { Args: { _user_id: string }; Returns: boolean }
       get_monthly_ranking: {
         Args: { _limit?: number; _month: number; _year: number }
         Returns: {
