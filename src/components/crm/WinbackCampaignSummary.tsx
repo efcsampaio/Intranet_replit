@@ -38,7 +38,8 @@ export type WinbackPerfFilter =
   | "agendados"
   | "recuperados"
   | "handoff"
-  | "financeiro";
+  | "financeiro"
+  | "nao_fechou";
 
 interface Props {
   campaigns: CampaignLite[];
@@ -452,6 +453,14 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             icon: Headphones,
             accent: "text-amber-200 border-amber-500/40 bg-amber-500/[0.06] hover:bg-amber-500/10",
             pred: (c) => c.status_winback === "pendencia_financeira",
+          },
+          {
+            key: "nao_fechou",
+            label: "Não fechou",
+            legend: "Negociou mas não retornou",
+            icon: XCircle,
+            accent: "text-orange-300 border-orange-400/40 bg-orange-400/[0.06] hover:bg-orange-400/10",
+            pred: (c) => c.status_winback === "nao_fechou",
           },
         ];
         return (
