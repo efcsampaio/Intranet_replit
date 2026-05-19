@@ -19,7 +19,7 @@ import {
   Popup,
   useMap,
 } from "react-leaflet";
-import L, { LatLngBoundsExpression } from "leaflet";
+import type { LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 type NapResumo = {
