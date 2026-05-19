@@ -66,8 +66,10 @@ function statusFromPct(pct: number | null): { label: string; variant: "default" 
 
 const DevMonitorNap = () => {
   const { user } = useAuth();
+  const userEmail = user?.email?.toLowerCase() ?? "";
   const isAdmin = user?.role === "admin";
-  const isDev = user?.email?.toLowerCase() === DEV_USER_EMAIL;
+  const isDev = NAP_MONITOR_EMAILS.includes(userEmail);
+  const canEditCapacity = isDev; // editores autorizados por e-mail
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [rows, setRows] = useState<NapRow[]>([]);
