@@ -23,6 +23,7 @@ import {
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { sliceLineByFraction, type Coord } from "@/lib/geo";
 
 type NapResumo = {
   prefixo_nap: string;
