@@ -70,6 +70,7 @@ type NapPlot = NapResumo & {
   bairroPrincipal: string;
   numero_ini: number | null;
   numero_fim: number | null;
+  osm_id: number | null;
 };
 
 const corHex: Record<NapResumo["status_cor"], string> = {
