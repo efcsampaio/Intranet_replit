@@ -250,7 +250,24 @@ const DevMonitorNap = () => {
           <div className="text-sm text-muted-foreground self-center">
             {loading ? "Carregando..." : `${filtered.length} NAPs`}
           </div>
+          {(isAdmin || isDev) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={enriquecerNulls}
+              disabled={enriching}
+              className="sm:ml-auto"
+            >
+              {enriching ? "Enriquecendo..." : "Enriquecer NULLs (lote 200)"}
+            </Button>
+          )}
         </div>
+
+        {enrichResult && (
+          <pre className="mb-4 rounded-md border border-white/10 bg-slate-900/70 text-slate-100 p-3 text-xs overflow-auto">
+{enrichResult}
+          </pre>
+        )}
 
         <div className="rounded-md border border-white/10 bg-slate-900/70 text-slate-100 shadow-sm">
           <Table>
