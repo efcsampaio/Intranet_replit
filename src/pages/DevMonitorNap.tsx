@@ -284,6 +284,16 @@ const DevMonitorNap = () => {
               {enriching ? "Enriquecendo..." : "Enriquecer NULLs (lote 200)"}
             </Button>
           )}
+          {(isAdmin || isDev) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={syncFaixaNumeracao}
+              disabled={syncingFaixa}
+            >
+              {syncingFaixa ? "Sincronizando..." : "Sincronizar faixas NAP"}
+            </Button>
+          )}
         </div>
 
         {enrichResult && (
