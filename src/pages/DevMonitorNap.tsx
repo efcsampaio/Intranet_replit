@@ -236,7 +236,15 @@ const DevMonitorNap = () => {
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
           <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
             <SheetHeader>
-              <SheetTitle>NAP {selected?.numero_nap}</SheetTitle>
+              <SheetTitle className="text-base sm:text-lg leading-snug">
+                {napMeta?.descricao
+                  ? napMeta.descricao
+                  : `NAP ${selected?.numero_nap}${
+                      napMeta?.total_clientes != null
+                        ? ` (${napMeta.total_clientes} clientes ativos)`
+                        : ""
+                    }`}
+              </SheetTitle>
             </SheetHeader>
 
             {selected && (
