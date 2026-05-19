@@ -103,7 +103,7 @@ async function processarPagina(opts: {
 
   // 2) Dedup por id_cliente dentro da página
   const byCliente = new Map<string, Rad>();
-  const isCa = (l: string | null) => !!l && /^ca_\d{3}@/i.test(l);
+  const isCa = (l: string | null) => !!l && /^ca_[a-z0-9]+@/i.test(l);
   for (const rad of rads) {
     if (!rad.id_cliente) continue;
     const prev = byCliente.get(rad.id_cliente);
