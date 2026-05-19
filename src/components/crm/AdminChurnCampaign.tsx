@@ -2520,6 +2520,52 @@ export function AdminChurnCampaign() {
         onClose={() => setInteractionClient(null)}
         client={interactionClient}
       />
+
+      {/* Dialog: capturar motivo do "Negociou e não fechou" */}
+      <Dialog
+        open={!!naoFechouDialog.campaign}
+        onOpenChange={(o) => { if (!o && !naoFechouDialog.saving) setNaoFechouDialog({ campaign: null, motivo: "", saving: false }); }}
+      >
+        <DialogContent className="bg-slate-900 border-white/10 text-slate-100 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-orange-300 flex items-center gap-2">
+              <XCircle className="w-4 h-4" /> Negociou e não fechou
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              {naoFechouDialog.campaign?.client_name} — registre o motivo da não conversão. Vai aparecer como card "Não fechou" na campanha.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label className="text-xs text-slate-300">Motivo</Label>
+            <Textarea
+              value={naoFechouDialog.motivo}
+              onChange={(e) => setNaoFechouDialog((s) => ({ ...s, motivo: e.target.value }))}
+              placeholder="Ex.: cliente achou caro, já contratou outra operadora, prefere internet móvel…"
+              rows={4}
+              disabled={naoFechouDialog.saving}
+              className="bg-slate-950/60 border-white/10 text-slate-100"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setNaoFechouDialog({ campaign: null, motivo: "", saving: false })}
+              disabled={naoFechouDialog.saving}
+              className="border-white/15 bg-slate-900/60 text-slate-200 hover:bg-white/5"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={confirmNaoFechou}
+              disabled={naoFechouDialog.saving || !naoFechouDialog.motivo.trim()}
+              className="bg-orange-500 hover:bg-orange-400 text-slate-900 font-medium"
+            >
+              {naoFechouDialog.saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <XCircle className="w-4 h-4 mr-2" />}
+              Confirmar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
