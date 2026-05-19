@@ -79,19 +79,31 @@ async function processarPagina(opts: {
   page: number;
   rp: number;
   concurrency: number;
+  since?: string | null; // ISO datetime para filtro incremental por data_alteracao
 }): Promise<{ rad_count: number; clientes_distintos: number; upserts: number; total_api: number }> {
-  const { apiToken, admin, page, rp, concurrency } = opts;
+  const { apiToken, admin, page, rp, concurrency, since } = opts;
 
-  // 1) radusuarios desta página
-  const r = await ixcRequest(apiToken, "radusuarios", {
-    qtype: "radusuarios.id",
-    query: "",
-    oper: ">",
-    page: String(page),
-    rp: String(rp),
-    sortname: "radusuarios.id",
-    sortorder: "asc",
-  });
+  // 1) radusuarios desta página (full ou incremental por data_alteracao)
+  const radPayload: Record<string, unknown> = since
+    ? {
+        qtype: "radusuarios.data_alteracao",
+        query: since.replace("T", " ").slice(0, 19), // "YYYY-MM-DD HH:MM:SS"
+        oper: ">",
+        page: String(page),
+        rp: String(rp),
+        sortname: "radusuarios.data_alteracao",
+        sortorder: "asc",
+      }
+    : {
+        qtype: "radusuarios.id",
+        query: "",
+        oper: ">",
+        page: String(page),
+        rp: String(rp),
+        sortname: "radusuarios.id",
+        sortorder: "asc",
+      };
+  const r = await ixcRequest(apiToken, "radusuarios", radPayload);
   const regs: any[] = Array.isArray(r?.registros) ? r.registros : [];
   const totalApi = Number(r?.total ?? 0);
 
