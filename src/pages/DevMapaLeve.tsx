@@ -65,8 +65,15 @@ const corLabel: Record<NapResumo["status_cor"], string> = {
   vermelho: "Crítico",
 };
 
-// Raio aproximado de cobertura da NAP, em metros (ajuste fácil)
-const NAP_RADIUS_METERS = 200;
+// Comprimento aproximado do trecho de rua pintado por NAP, em metros
+const NAP_SEGMENT_METERS = 80;
+
+// Aproximação simples: converte deslocamento em metros para graus de lat/lng
+function offsetLatLng(lat: number, lng: number, dxMeters: number, dyMeters: number) {
+  const dLat = dyMeters / 111320;
+  const dLng = dxMeters / (111320 * Math.cos((lat * Math.PI) / 180));
+  return { lat: lat + dLat, lng: lng + dLng };
+}
 
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   const map = useMap();
