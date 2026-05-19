@@ -276,7 +276,7 @@ export default function DevMapaLeve() {
                               Clientes
                             </div>
                             <div className="font-medium">
-                              {nap.total_clientes_nap} / 24
+                              {nap.total_clientes_nap} / 16
                             </div>
                           </div>
                           <div>
