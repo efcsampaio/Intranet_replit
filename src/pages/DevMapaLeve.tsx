@@ -10,7 +10,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MapPin, Loader2, Filter, X } from "lucide-react";
+import { MapPin, Loader2, Filter, X, Zap } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
 import {
   MapContainer,
   TileLayer,
