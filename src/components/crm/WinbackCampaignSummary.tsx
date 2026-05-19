@@ -84,6 +84,8 @@ const STATUS_COLORS: Record<StatusWinback, string> = {
   recuperado: "bg-emerald-400/90",
   pendencia_financeira: "bg-amber-500/80",
   resolvido_financeiro: "bg-slate-400/70",
+  atendimento: "bg-sky-400/80",
+  nao_fechou: "bg-orange-400/80",
 };
 
 const STATUS_LABELS: Record<StatusWinback, string> = {
@@ -98,10 +100,12 @@ const STATUS_LABELS: Record<StatusWinback, string> = {
   recuperado: "Recuperado",
   pendencia_financeira: "Pendência financeira",
   resolvido_financeiro: "Pendência resolvida",
+  atendimento: "Atendimento",
+  nao_fechou: "Não fechou",
 };
 
 const ALL_STATUSES: StatusWinback[] = [
-  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "agendado", "sem_interesse", "sem_resposta", "recuperado", "pendencia_financeira", "resolvido_financeiro",
+  "nao_acionado", "acionado", "respondeu", "interesse", "em_negociacao", "agendado", "atendimento", "nao_fechou", "sem_interesse", "sem_resposta", "recuperado", "pendencia_financeira", "resolvido_financeiro",
 ];
 
 const LIFECYCLE_META: Record<CampaignLifecycle, { label: string; cls: string; dot: string }> = {
@@ -137,7 +141,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           lifecycle: (c.campaign_lifecycle as CampaignLifecycle) ?? "ativa",
           ids: [],
           total: 0,
-          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, agendado: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0, pendencia_financeira: 0, resolvido_financeiro: 0 },
+          counts: { nao_acionado: 0, acionado: 0, respondeu: 0, interesse: 0, em_negociacao: 0, agendado: 0, sem_interesse: 0, sem_resposta: 0, recuperado: 0, pendencia_financeira: 0, resolvido_financeiro: 0, atendimento: 0, nao_fechou: 0 },
           pending: [],
           secondShot: { sent: 0, waiting: 0, responded: 0, noInterest: 0, eligible: 0 },
         };

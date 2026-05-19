@@ -15,7 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock, XCircle } from "lucide-react";
+import { Loader2, RefreshCw, Send, UserMinus, AlertCircle, MessageCircle, CalendarIcon, ChevronDown, ChevronRight, Ticket, ArrowUpDown, ArrowUp, ArrowDown, Briefcase, CheckCircle2, Copy, Megaphone, MessageSquare, Trophy, Filter, X, Search, HelpCircle, CalendarClock, XCircle, LifeBuoy } from "lucide-react";
 import { WinbackTimelineModal } from "@/components/crm/WinbackTimelineModal";
 import { WinbackClientInteractionModal } from "@/components/crm/WinbackClientInteractionModal";
 import { WinbackCampaignSummary } from "@/components/crm/WinbackCampaignSummary";
@@ -58,7 +58,9 @@ export type StatusWinback =
   | "sem_resposta"
   | "recuperado"
   | "pendencia_financeira"
-  | "resolvido_financeiro";
+  | "resolvido_financeiro"
+  | "atendimento"
+  | "nao_fechou";
 
 interface CampaignRow {
   id: string;
@@ -108,6 +110,8 @@ export const WINBACK_STATUS_META: Record<StatusWinback, { label: string; cls: st
   recuperado:    { label: "Recuperado",     cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
   pendencia_financeira: { label: "Pendência financeira", cls: "bg-amber-500/15 border-amber-500/40 text-amber-200" },
   resolvido_financeiro: { label: "Pendência resolvida", cls: "bg-slate-500/15 border-slate-400/40 text-slate-300" },
+  atendimento:   { label: "Atendimento",    cls: "bg-sky-500/15 border-sky-500/40 text-sky-300" },
+  nao_fechou:    { label: "Não fechou",     cls: "bg-orange-500/15 border-orange-500/40 text-orange-300" },
 };
 
 // Considera um cliente "pronto para reacionar" se foi acionado há >3 dias e não houve resposta.
@@ -749,6 +753,9 @@ export function AdminChurnCampaign() {
         c.status === "ready_for_sales"
         && c.status_winback !== "pendencia_financeira"
         && c.status_winback !== "resolvido_financeiro"
+        && c.status_winback !== "atendimento"
+        && c.status_winback !== "nao_fechou"
+        && c.status_winback !== "recuperado"
         && (c.campaign_lifecycle ?? "ativa") !== "encerrada",
     ),
     [campaigns],
@@ -847,6 +854,49 @@ export function AdminChurnCampaign() {
     toast({ title: "Cliente atendido pelo financeiro — fluxo encerrado ✅" });
     loadCampaigns();
   };
+
+  // Demanda operacional (ex.: retirada de equipamento). Sai do funil comercial.
+  const handleSendToSupport = async (c: CampaignRow) => {
+    const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
+    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Atendimento] Encaminhado ao time de atendimento em ${stamp}`;
+    const { error } = await supabase
+      .from("churn_campaigns")
+      .update({
+        status_winback: "atendimento",
+        status: "support_handoff",
+        campaign_lifecycle: "encerrada",
+        winback_note: note,
+      })
+      .eq("id", c.id);
+    if (error) {
+      toast({ title: "Erro ao encaminhar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Encaminhado para o atendimento ✅", description: "Saiu da fila comercial." });
+    loadCampaigns();
+  };
+
+  // Cliente negociou com o comercial, mas não fechou.
+  const handleNaoFechou = async (c: CampaignRow) => {
+    const stamp = format(new Date(), "dd/MM HH:mm", { locale: ptBR });
+    const note = `${c.winback_note ? `${c.winback_note}\n` : ""}[Comercial] Negociou e não fechou em ${stamp}`;
+    const { error } = await supabase
+      .from("churn_campaigns")
+      .update({
+        status_winback: "nao_fechou",
+        status: "not_closed",
+        campaign_lifecycle: "encerrada",
+        winback_note: note,
+      })
+      .eq("id", c.id);
+    if (error) {
+      toast({ title: "Erro ao marcar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Marcado como 'Não fechou' 📌" });
+    loadCampaigns();
+  };
+
 
   return (
     <div className="space-y-6">
@@ -1065,6 +1115,24 @@ export function AdminChurnCampaign() {
                     className="bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium shadow-[0_0_18px_rgba(0,217,163,0.25)]"
                   >
                     <CheckCircle2 className="w-3 h-3 mr-1" /> Marcar como convertido
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleNaoFechou(c)}
+                    title="Negociou mas não fechou"
+                    className="border-orange-500/40 text-orange-300 hover:bg-orange-500/10 hover:text-orange-200"
+                  >
+                    <XCircle className="w-3 h-3 mr-1" /> Negociou e não fechou
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleSendToSupport(c)}
+                    title="Encaminhar para o time de atendimento (não é venda)"
+                    className="border-sky-500/40 text-sky-300 hover:bg-sky-500/10 hover:text-sky-200"
+                  >
+                    <LifeBuoy className="w-3 h-3 mr-1" /> Encaminhar p/ atendimento
                   </Button>
                 </div>
               </div>
