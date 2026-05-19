@@ -420,19 +420,71 @@ export default function DevMapaLeve() {
 
           <FitBounds bounds={bounds} />
 
+          {/* Camada base: ruas OSM com NAPs (cinza, discreta) */}
+          {Array.from(napsPorOsm.keys()).map((osmId) => {
+            const rua = ruaOsmById.get(osmId);
+            if (!rua || rua.coords.length < 2) return null;
+            return (
+              <Polyline
+                key={`base-${osmId}`}
+                positions={rua.coords as any}
+                pathOptions={{
+                  color: "#cbd5e1",
+                  weight: 3,
+                  opacity: 0.55,
+                  interactive: false,
+                }}
+              />
+            );
+          })}
+
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
             return (
               <Fragment key={n.prefixo_nap}>
-                {/* Trecho de rua pintado na cor da NAP, dimensionado pela faixa numérica */}
+                {/* Trecho de rua pintado na cor da NAP */}
                 {(() => {
+                  const rua = n.osm_id != null ? ruaOsmById.get(n.osm_id) : null;
+
+                  // Caminho 1: temos geometria OSM → fatiar a polyline real
+                  if (rua && rua.coords.length >= 2) {
+                    const grupo = napsPorOsm.get(n.osm_id!) ?? [n];
+                    const numeros = grupo
+                      .flatMap((g) => [g.numero_ini, g.numero_fim])
+                      .filter((v): v is number => typeof v === "number");
+                    const minN = numeros.length ? Math.min(...numeros) : 0;
+                    const maxN = numeros.length ? Math.max(...numeros) : 0;
+                    const total = Math.max(1, maxN - minN);
+
+                    const ini = typeof n.numero_ini === "number" ? n.numero_ini : minN;
+                    const fim = typeof n.numero_fim === "number" ? n.numero_fim : ini;
+
+                    const iniFrac = numeros.length ? (ini - minN) / total : 0;
+                    const fimFrac = numeros.length ? (fim - minN) / total : 1;
+
+                    const sub = sliceLineByFraction(rua.coords, iniFrac, fimFrac);
+                    if (sub.length >= 2) {
+                      return (
+                        <Polyline
+                          positions={sub as any}
+                          pathOptions={{
+                            color: cor,
+                            weight: 6,
+                            opacity: 0.92,
+                            lineCap: "round",
+                            interactive: false,
+                          }}
+                        />
+                      );
+                    }
+                  }
+
+                  // Caminho 2 (fallback): segmento sintético em cima do ponto da NAP
                   const key = `${(n.ruaPrincipal ?? "").toLowerCase()}|${(n.bairroPrincipal ?? "").toLowerCase()}`;
                   const grupoRua = napsPorRua.get(key) ?? [n];
-
                   const numeros = grupoRua
                     .flatMap((g) => [g.numero_ini, g.numero_fim])
                     .filter((v): v is number => typeof v === "number");
-
                   const minNumero = numeros.length ? Math.min(...numeros) : 0;
                   const maxNumero = numeros.length ? Math.max(...numeros) : 0;
                   const total = Math.max(1, maxNumero - minNumero);
