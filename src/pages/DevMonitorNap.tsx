@@ -215,6 +215,28 @@ const DevMonitorNap = () => {
     setSelected({ ...selected, capacidade: parsed, ocupacao_pct: newPct });
     setRows((prev) => prev.map((r) => (r.id === selected.id ? { ...r, capacidade: parsed, ocupacao_pct: newPct } : r)));
     toast({ title: "Capacidade atualizada", description: `NAP ${napStr} agora tem capacidade ${parsed}.` });
+
+    // Sincroniza faixa de numeração (rua/bairro/num_ini/num_fim) desta NAP
+    supabase.functions
+      .invoke("sync-nap-faixa-numeracao", { body: { prefixo_nap: napStr } })
+      .catch((e) => console.warn("sync-nap-faixa-numeracao falhou:", e));
+  }
+
+  const [syncingFaixa, setSyncingFaixa] = useState(false);
+  async function syncFaixaNumeracao() {
+    setSyncingFaixa(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("sync-nap-faixa-numeracao", { body: {} });
+      if (error) throw error;
+      toast({
+        title: "Faixas sincronizadas",
+        description: `${data?.upserted ?? 0} NAPs atualizadas (${data?.skipped ?? 0} sem dados suficientes).`,
+      });
+    } catch (e: any) {
+      toast({ title: "Erro ao sincronizar faixas", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setSyncingFaixa(false);
+    }
   }
 
   if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
