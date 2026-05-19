@@ -300,6 +300,18 @@ export default function DevMapaLeve() {
     );
   }, [napsFiltrados]);
 
+  // Agrupar NAPs por rua+bairro para dividir o perímetro entre elas
+  const napsPorRua = useMemo(() => {
+    const m = new Map<string, NapPlot[]>();
+    napsFiltrados.forEach((n) => {
+      const key = `${(n.ruaPrincipal ?? "").toLowerCase()}|${(n.bairroPrincipal ?? "").toLowerCase()}`;
+      const arr = m.get(key) ?? [];
+      arr.push(n);
+      m.set(key, arr);
+    });
+    return m;
+  }, [napsFiltrados]);
+
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Header */}
