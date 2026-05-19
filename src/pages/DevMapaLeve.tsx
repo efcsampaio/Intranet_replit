@@ -484,9 +484,9 @@ export default function DevMapaLeve() {
 
         {/* Legenda (overlay direita) */}
         <div className="absolute top-3 right-3 z-[500]">
-          <Card className="shadow-lg">
-            <CardContent className="p-3 space-y-1.5 text-xs">
-              <div className="font-semibold text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+          <Card className="shadow-lg bg-card/85 backdrop-blur border-border/60">
+            <CardContent className="p-2.5 space-y-1.5 text-[11px]">
+              <div className="font-semibold text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
                 Legenda
               </div>
               <div className="flex items-center gap-2">
