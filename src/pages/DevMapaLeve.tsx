@@ -180,6 +180,23 @@ export default function DevMapaLeve() {
     return m;
   }, [coords]);
 
+  // Faixa de numeração por (prefixo_nap, rua) — e fallback só por prefixo_nap
+  const faixaPorNapRua = useMemo(() => {
+    const m = new Map<string, NapFaixa>();
+    faixas.forEach((f) => {
+      m.set(`${f.prefixo_nap}::${(f.rua || "").toLowerCase()}`, f);
+    });
+    return m;
+  }, [faixas]);
+
+  const faixaPorNap = useMemo(() => {
+    const m = new Map<string, NapFaixa>();
+    faixas.forEach((f) => {
+      if (!m.has(f.prefixo_nap)) m.set(f.prefixo_nap, f);
+    });
+    return m;
+  }, [faixas]);
+
   /**
    * Prioridade de coordenada para uma NAP:
    * 1) naps.latitude/longitude (coordenada real da caixa) — quando essas
