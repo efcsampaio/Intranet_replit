@@ -84,6 +84,28 @@ const DevMonitorNap = () => {
   const [detLoading, setDetLoading] = useState(false);
   const [editCap, setEditCap] = useState<string>("");
   const [savingCap, setSavingCap] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichResult, setEnrichResult] = useState<string | null>(null);
+
+  async function enriquecerNulls() {
+    setEnriching(true);
+    setEnrichResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("enriquecer-clientes-null", {
+        body: { limite: 200 },
+      });
+      if (error) throw error;
+      setEnrichResult(JSON.stringify(data, null, 2));
+      toast({
+        title: "Lote processado",
+        description: `${data?.atualizados ?? 0} atualizados • ${data?.total_null_restante ?? "?"} ainda NULL`,
+      });
+    } catch (e: any) {
+      toast({ title: "Erro ao enriquecer", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setEnriching(false);
+    }
+  }
 
   useEffect(() => {
     let cancelado = false;
