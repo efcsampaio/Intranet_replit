@@ -254,28 +254,25 @@ export default function DevMapaLeve() {
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Header */}
-      <div className="border-b bg-card z-[1000]">
-        <div className="px-4 py-3 flex items-center gap-3">
+      <div className="border-b bg-card/95 backdrop-blur z-[1000]">
+        <div className="px-4 py-2.5 flex items-center gap-3">
           <MapPin className="h-5 w-5 text-primary shrink-0" />
-          <div className="min-w-0">
-            <h1 className="text-base md:text-lg font-semibold truncate">
-              Mapa de Infraestrutura de Rede das NAPs
-            </h1>
-            <p className="text-xs text-muted-foreground hidden md:block">
-              Visualização de ocupação das caixas no mapa
-            </p>
-          </div>
-          <div className="ml-auto flex items-center gap-2 w-full max-w-xl">
+          <h1 className="text-base md:text-lg font-semibold whitespace-nowrap">
+            Mapa de Infraestrutura das NAPs
+          </h1>
+          <div className="flex-1 max-w-2xl">
             <Input
               placeholder="Pesquisar NAP ou Rua"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               className="h-9"
             />
+          </div>
+          <div className="flex items-center gap-1.5 ml-auto">
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="shrink-0 gap-1.5"
+              className="shrink-0 gap-1.5 h-9"
               onClick={rodarGeocode}
               disabled={geocodLoading}
               title="Geocodificar próximo lote de 50 NAPs via Nominatim"
@@ -285,22 +282,22 @@ export default function DevMapaLeve() {
               ) : (
                 <Zap className="h-4 w-4" />
               )}
-              <span className="hidden md:inline">
-                Geocodificar ({geocodStats.feitos}/{geocodStats.total})
+              <span className="hidden md:inline text-xs">
+                {geocodStats.feitos}/{geocodStats.total}
               </span>
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
-              className="shrink-0 lg:hidden"
+              className="shrink-0 h-9 w-9 lg:hidden"
               onClick={() => setFiltrosAbertos((v) => !v)}
             >
               <Filter className="h-4 w-4" />
             </Button>
           </div>
-
         </div>
       </div>
+
 
       {/* Map area */}
       <div className="flex-1 relative">
@@ -328,51 +325,66 @@ export default function DevMapaLeve() {
             <CircleMarker
               key={n.prefixo_nap}
               center={[n.lat, n.lng]}
-              radius={11}
+              radius={7}
               pathOptions={{
-                color: "#0b1220",
+                color: "#ffffff",
                 weight: 2,
                 fillColor: corHex[n.status_cor],
-                fillOpacity: 0.95,
+                fillOpacity: 1,
               }}
             >
               <Tooltip
-                direction="top"
-                offset={[0, -10]}
+                direction="right"
+                offset={[10, 0]}
                 opacity={1}
-                permanent={napsRender.length <= 60}
-                className="!bg-card !text-foreground !border !border-border !shadow-md !px-1.5 !py-0.5 !rounded !text-[10px] !font-medium"
+                permanent={napsRender.length <= 80}
+                className="!bg-card/95 !text-foreground !border-0 !shadow-md !px-1.5 !py-0.5 !rounded-md !text-[10px] !font-semibold !backdrop-blur"
               >
                 NAP-{n.prefixo_nap}
               </Tooltip>
-              <Popup>
-                <div className="text-xs leading-relaxed min-w-[200px]">
-                  <div>
-                    <strong>NAP:</strong> {n.prefixo_nap}
-                  </div>
-                  <div>
-                    <strong>Local:</strong> {n.ruaPrincipal} – {n.bairroPrincipal}
-                  </div>
-                  <div>
-                    <strong>Clientes Ativos:</strong> {n.total_clientes_nap}
-                  </div>
-                  <div>
-                    <strong>Capacidade:</strong> 16
-                  </div>
-                  <div className="mt-1">
-                    <strong>Ocupação:</strong>{" "}
-                    {Number(n.ocupacao_pct).toFixed(1)}%
-                  </div>
-                  <div>
-                    <strong>Status:</strong>{" "}
-                    <span style={{ color: corHex[n.status_cor], fontWeight: 600 }}>
-                      {corLabel[n.status_cor]}
-                    </span>
+              <Popup className="nap-popup" maxWidth={260}>
+                <div
+                  className="text-xs leading-relaxed min-w-[220px] -m-3 overflow-hidden rounded"
+                  style={{ borderTop: `4px solid ${corHex[n.status_cor]}` }}
+                >
+                  <div className="px-3 pt-2 pb-1">
+                    <div className="text-sm font-bold mb-1">
+                      NAP-{n.prefixo_nap}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mb-2">
+                      {n.ruaPrincipal} – {n.bairroPrincipal}
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      <div>
+                        <div className="text-[10px] text-muted-foreground">Clientes</div>
+                        <div className="font-semibold">{n.total_clientes_nap}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-muted-foreground">Capacidade</div>
+                        <div className="font-semibold">16</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-muted-foreground">Ocupação</div>
+                        <div className="font-semibold">
+                          {Number(n.ocupacao_pct).toFixed(1)}%
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-muted-foreground">Status</div>
+                        <div
+                          className="font-semibold"
+                          style={{ color: corHex[n.status_cor] }}
+                        >
+                          {corLabel[n.status_cor]}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </Popup>
             </CircleMarker>
           ))}
+
         </MapContainer>
 
         {/* Sidebar / filtros (overlay esquerda) */}
@@ -381,9 +393,11 @@ export default function DevMapaLeve() {
             filtrosAbertos ? "translate-x-0" : "-translate-x-[110%] lg:translate-x-0"
           }`}
         >
-          <Card className="shadow-lg">
+          <Card className="shadow-lg bg-card/85 backdrop-blur border-border/60">
             <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-sm">Filtros</CardTitle>
+              <CardTitle className="text-xs uppercase tracking-wide text-muted-foreground">
+                Filtros
+              </CardTitle>
               <Button
                 variant="ghost"
                 size="icon"
@@ -470,9 +484,9 @@ export default function DevMapaLeve() {
 
         {/* Legenda (overlay direita) */}
         <div className="absolute top-3 right-3 z-[500]">
-          <Card className="shadow-lg">
-            <CardContent className="p-3 space-y-1.5 text-xs">
-              <div className="font-semibold text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+          <Card className="shadow-lg bg-card/85 backdrop-blur border-border/60">
+            <CardContent className="p-2.5 space-y-1.5 text-[11px]">
+              <div className="font-semibold text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
                 Legenda
               </div>
               <div className="flex items-center gap-2">

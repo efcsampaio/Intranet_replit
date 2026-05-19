@@ -2099,18 +2099,6 @@ export type Database = {
           lng: number | null
           prefixo_nap: string | null
         }
-        Insert: {
-          clientes_geo?: never
-          lat?: number | null
-          lng?: number | null
-          prefixo_nap?: string | null
-        }
-        Update: {
-          clientes_geo?: never
-          lat?: number | null
-          lng?: number | null
-          prefixo_nap?: string | null
-        }
         Relationships: []
       }
       nap_ocupacao: {
