@@ -32,6 +32,7 @@ const AdminGeocodificacao = lazy(() => import("./pages/AdminGeocodificacao"));
 const AdminCaixasNap = lazy(() => import("./pages/AdminCaixasNap"));
 const DevTesteSugestaoCaixa = lazy(() => import("./pages/DevTesteSugestaoCaixa"));
 const DevMonitorNap = lazy(() => import("./pages/DevMonitorNap"));
+const DevMapaLeve = lazy(() => import("./pages/DevMapaLeve"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
