@@ -325,69 +325,93 @@ export default function DevMapaLeve() {
 
           <FitBounds bounds={bounds} />
 
-          {napsRender.map((n) => (
-            <CircleMarker
-              key={n.prefixo_nap}
-              center={[n.lat, n.lng]}
-              radius={7}
-              pathOptions={{
-                color: "#ffffff",
-                weight: 2,
-                fillColor: corHex[n.status_cor],
-                fillOpacity: 1,
-              }}
-            >
-              <Tooltip
-                direction="right"
-                offset={[10, 0]}
-                opacity={1}
-                permanent={napsRender.length <= 80}
-                className="!bg-card/95 !text-foreground !border-0 !shadow-md !px-1.5 !py-0.5 !rounded-md !text-[10px] !font-semibold !backdrop-blur"
-              >
-                NAP-{n.prefixo_nap}
-              </Tooltip>
-              <Popup className="nap-popup" maxWidth={260}>
-                <div
-                  className="text-xs leading-relaxed min-w-[220px] -m-3 overflow-hidden rounded"
-                  style={{ borderTop: `4px solid ${corHex[n.status_cor]}` }}
+          {napsRender.map((n) => {
+            const cor = corHex[n.status_cor];
+            return (
+              <div key={n.prefixo_nap} style={{ display: "contents" }}>
+                {/* Raio de cobertura — fica por baixo do marcador */}
+                <Circle
+                  center={[n.lat, n.lng]}
+                  radius={NAP_RADIUS_METERS}
+                  pathOptions={{
+                    color: cor,
+                    fillColor: cor,
+                    fillOpacity: 0.18,
+                    weight: 2,
+                    opacity: 0.7,
+                    interactive: false,
+                  }}
+                />
+                {/* Marcador da NAP — maior e mais destacado */}
+                <CircleMarker
+                  center={[n.lat, n.lng]}
+                  radius={10}
+                  pathOptions={{
+                    color: "#ffffff",
+                    weight: 3,
+                    fillColor: cor,
+                    fillOpacity: 0.95,
+                  }}
+                  eventHandlers={{
+                    add: (e) => {
+                      // Garante que o marcador fique sempre acima do círculo
+                      (e.target as L.Path).bringToFront?.();
+                    },
+                  }}
                 >
-                  <div className="px-3 pt-2 pb-1">
-                    <div className="text-sm font-bold mb-1">
-                      NAP-{n.prefixo_nap}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground mb-2">
-                      {n.ruaPrincipal} – {n.bairroPrincipal}
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                      <div>
-                        <div className="text-[10px] text-muted-foreground">Clientes</div>
-                        <div className="font-semibold">{n.total_clientes_nap}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-muted-foreground">Capacidade</div>
-                        <div className="font-semibold">16</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-muted-foreground">Ocupação</div>
-                        <div className="font-semibold">
-                          {Number(n.ocupacao_pct).toFixed(1)}%
+                  <Tooltip
+                    direction="right"
+                    offset={[12, 0]}
+                    opacity={1}
+                    permanent={napsRender.length <= 80}
+                    className="!bg-card/95 !text-foreground !border-0 !shadow-md !px-1.5 !py-0.5 !rounded-md !text-[10px] !font-semibold !backdrop-blur"
+                  >
+                    NAP-{n.prefixo_nap}
+                  </Tooltip>
+                  <Popup className="nap-popup" maxWidth={260}>
+                    <div
+                      className="text-xs leading-relaxed min-w-[220px] -m-3 overflow-hidden rounded"
+                      style={{ borderTop: `4px solid ${cor}` }}
+                    >
+                      <div className="px-3 pt-2 pb-1">
+                        <div className="text-sm font-bold mb-1">
+                          NAP-{n.prefixo_nap}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground mb-2">
+                          {n.ruaPrincipal} – {n.bairroPrincipal}
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                          <div>
+                            <div className="text-[10px] text-muted-foreground">Clientes</div>
+                            <div className="font-semibold">{n.total_clientes_nap}</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-muted-foreground">Capacidade</div>
+                            <div className="font-semibold">16</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-muted-foreground">Ocupação</div>
+                            <div className="font-semibold">
+                              {Number(n.ocupacao_pct).toFixed(1)}%
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-muted-foreground">Status</div>
+                            <div
+                              className="font-semibold"
+                              style={{ color: cor }}
+                            >
+                              {corLabel[n.status_cor]}
+                            </div>
+                          </div>
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-muted-foreground">Status</div>
-                        <div
-                          className="font-semibold"
-                          style={{ color: corHex[n.status_cor] }}
-                        >
-                          {corLabel[n.status_cor]}
-                        </div>
-                      </div>
                     </div>
-                  </div>
-                </div>
-              </Popup>
-            </CircleMarker>
-          ))}
+                  </Popup>
+                </CircleMarker>
+              </div>
+            );
+          })}
 
         </MapContainer>
 
