@@ -884,7 +884,6 @@ export function AdminChurnCampaign() {
       conversation_id: c.conversation_id ?? null,
       payload: {
         campaign_id: c.id,
-        ixc_client_id: c.ixc_client_id,
         ixc_contract_id: c.ixc_contract_id,
         city: c.city,
         origem: "winback_admin",
