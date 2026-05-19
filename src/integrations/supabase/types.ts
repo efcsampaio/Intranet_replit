@@ -1345,6 +1345,33 @@ export type Database = {
         }
         Relationships: []
       }
+      nap_geocode: {
+        Row: {
+          endereco_usado: string | null
+          fonte: string | null
+          geocodificado_em: string
+          latitude: number | null
+          longitude: number | null
+          prefixo_nap: string
+        }
+        Insert: {
+          endereco_usado?: string | null
+          fonte?: string | null
+          geocodificado_em?: string
+          latitude?: number | null
+          longitude?: number | null
+          prefixo_nap: string
+        }
+        Update: {
+          endereco_usado?: string | null
+          fonte?: string | null
+          geocodificado_em?: string
+          latitude?: number | null
+          longitude?: number | null
+          prefixo_nap?: string
+        }
+        Relationships: []
+      }
       naps: {
         Row: {
           atualizado_em: string
@@ -2071,6 +2098,18 @@ export type Database = {
           lat: number | null
           lng: number | null
           prefixo_nap: string | null
+        }
+        Insert: {
+          clientes_geo?: never
+          lat?: number | null
+          lng?: number | null
+          prefixo_nap?: string | null
+        }
+        Update: {
+          clientes_geo?: never
+          lat?: number | null
+          lng?: number | null
+          prefixo_nap?: string | null
         }
         Relationships: []
       }
