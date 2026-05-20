@@ -453,6 +453,7 @@ Deno.serve(async (req) => {
     return jsonResp({
       ok: true,
       processed: alvos.length,
+      aborted_by_budget: abortedByBudget,
       relinked,
       relink_ambiguous: relinkAmbiguous,
       relink_miss: relinkMiss,
