@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
       .select("prefixo_nap,lat,lng")
       .not("lat", "is", null)
       .not("lng", "is", null)
-      .limit(20000);
+      .range(0, 19999);
     const napCoords = new Map<string, { lat: number; lng: number }>();
     for (const n of (napsData as any[]) || []) {
       if (n.prefixo_nap && n.lat != null && n.lng != null) {
