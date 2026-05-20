@@ -619,7 +619,30 @@ export default function AgendaInstalacoes() {
               )}
               <p className={cardDescClass + " hidden sm:block"}>clientes sem resposta ou que pediram reagendamento</p>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setStatusFilter("rescheduled_done")}
+              className={glassCardClass + " animate-fade-in text-left hover:bg-white/[0.06] transition"}
+            >
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Reagendado</span>
+                  <span className="hidden sm:inline">Solicitou reagendamento</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 shrink-0">
+                  <CalendarRange className="h-4 w-4 text-violet-300" />
+                </div>
+              </div>
+              {isLoading ? (
+                <div className="skeleton-shimmer h-8 w-16 rounded-md" />
+              ) : (
+                <div className="text-2xl sm:text-3xl font-semibold text-violet-300 leading-tight">{solicitouReagendamento}</div>
+              )}
+              <p className={cardDescClass + " hidden sm:block"}>backoffice efetuou reagendamento para nova data</p>
+            </button>
           </div>
+
 
           {/* BLOCO 2.5 — Gráfico carga por período */}
           <PeriodoChart rows={filtered} />
