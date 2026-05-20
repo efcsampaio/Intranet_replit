@@ -7,11 +7,11 @@ import { XMLParser } from "npm:fast-xml-parser@4.3.4";
 function parseNomeKmz(nomeRaw: string) {
   const nome = String(nomeRaw || "").trim().toUpperCase();
   let m = nome.match(/^CA[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: nomeRaw, tipo: "CA", prefixo: m[1], nomeExibido: `NAP ${m[1]}` };
+  if (m) return { nomeKmz: `CA_${m[1]}`, tipo: "CA", prefixo: m[1], nomeExibido: `NAP ${m[1]}` };
   m = nome.match(/^ARG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: nomeRaw, tipo: "ARG", prefixo: m[1], nomeExibido: `NAP ARG_${m[1]}` };
+  if (m) return { nomeKmz: `ARG_${m[1]}`, tipo: "ARG", prefixo: m[1], nomeExibido: `NAP ARG_${m[1]}` };
   m = nome.match(/^DG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: nomeRaw, tipo: "DG", prefixo: m[1], nomeExibido: `NAP DG_${m[1]}` };
+  if (m) return { nomeKmz: `DG_${m[1]}`, tipo: "DG", prefixo: m[1], nomeExibido: `NAP DG_${m[1]}` };
   return null;
 }
 
@@ -78,9 +78,10 @@ Deno.serve(async (req) => {
     const placemarks: any[] = [];
     collectPlacemarks(xml, placemarks);
 
-    const upserts: any[] = [];
+    const upsertsByNome = new Map<string, any>();
     let ignorados = 0;
     let semPonto = 0;
+    let duplicados = 0;
 
     for (const pm of placemarks) {
       const name = pm?.name;
@@ -101,7 +102,7 @@ Deno.serve(async (req) => {
       }
       const lng = parts[0];
       const lat = parts[1];
-      upserts.push({
+      const row = {
         nome_kmz: parsed.nomeKmz,
         tipo: parsed.tipo,
         prefixo: parsed.prefixo,
@@ -109,8 +110,12 @@ Deno.serve(async (req) => {
         lat,
         lng,
         raw_coords: coordsString,
-      });
+      };
+      if (upsertsByNome.has(row.nome_kmz)) duplicados++;
+      upsertsByNome.set(row.nome_kmz, row);
     }
+
+    const upserts = Array.from(upsertsByNome.values());
 
     // Upsert em lotes
     let upserted = 0;
@@ -122,41 +127,19 @@ Deno.serve(async (req) => {
       upserted += slice.length;
     }
 
-    // Atualizar naps.tipo_nap para ARG/DG (CA fica com default)
-    const tipos: Array<"ARG" | "DG"> = ["ARG", "DG"];
-    let napsTipoUpdated = 0;
-    for (const t of tipos) {
-      const { data: kmzRows } = await supabase.from("nap_kmz").select("prefixo").eq("tipo", t);
-      const prefs = (kmzRows || []).map((r: any) => r.prefixo);
-      if (prefs.length) {
-        const { error, count } = await supabase
-          .from("naps")
-          .update({ tipo_nap: t }, { count: "exact" })
-          .in("prefixo_nap", prefs);
-        if (!error) napsTipoUpdated += count || 0;
-      }
-    }
-
-    // Atualizar naps.lat/lng casando prefixo + tipo
-    const { data: allKmz } = await supabase.from("nap_kmz").select("prefixo,tipo,lat,lng");
-    let napsCoordsUpdated = 0;
-    for (const k of (allKmz || []) as any[]) {
-      let q = supabase.from("naps").update({ lat: k.lat, lng: k.lng }, { count: "exact" }).eq("prefixo_nap", k.prefixo);
-      if (k.tipo === "CA") {
-        // Para CA, casa onde tipo_nap = 'CA' (default) ou nulo
-        q = q.or("tipo_nap.eq.CA,tipo_nap.is.null");
-      } else {
-        q = q.eq("tipo_nap", k.tipo);
-      }
-      const { count } = await q;
-      napsCoordsUpdated += count || 0;
-    }
+    // Atualizar naps em uma única operação no banco, evitando timeout na função.
+    const { data: applyResult, error: applyError } = await supabase.rpc("apply_nap_kmz_to_naps");
+    if (applyError) throw new Error(`Erro atualizando NAPs: ${applyError.message}`);
+    const resultRow = Array.isArray(applyResult) ? applyResult[0] : applyResult;
+    const napsTipoUpdated = resultRow?.naps_tipo_atualizado ?? 0;
+    const napsCoordsUpdated = resultRow?.naps_coords_atualizado ?? 0;
 
     return new Response(
       JSON.stringify({
         ok: true,
         placemarks_total: placemarks.length,
         importados: upserts.length,
+        duplicados,
         ignorados,
         sem_ponto: semPonto,
         upserted_nap_kmz: upserted,
