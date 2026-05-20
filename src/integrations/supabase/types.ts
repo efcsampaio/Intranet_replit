@@ -526,7 +526,7 @@ export type Database = {
           data_cancelamento: string | null
           endereco: string | null
           id_cliente: number
-          id_contrato: number | null
+          id_contrato: number
           login_pppoe: string | null
           logradouro: string | null
           nome: string | null
@@ -543,7 +543,7 @@ export type Database = {
           data_cancelamento?: string | null
           endereco?: string | null
           id_cliente: number
-          id_contrato?: number | null
+          id_contrato: number
           login_pppoe?: string | null
           logradouro?: string | null
           nome?: string | null
@@ -560,7 +560,7 @@ export type Database = {
           data_cancelamento?: string | null
           endereco?: string | null
           id_cliente?: number
-          id_contrato?: number | null
+          id_contrato?: number
           login_pppoe?: string | null
           logradouro?: string | null
           nome?: string | null
