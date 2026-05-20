@@ -33,13 +33,14 @@ type OverpassWay = {
   geometry?: { lat: number; lon: number }[];
 };
 
-async function overpassQuery(rua: string): Promise<OverpassWay[]> {
+async function overpassQuery(rua: string, bairro: string | null): Promise<OverpassWay[]> {
   const safe = rua.replace(/["\\]/g, " ").trim();
   const q = `[out:json][timeout:25];
 area["name"="São Bernardo do Campo"]["boundary"="administrative"]->.searchArea;
 way["highway"]["name"~"${safe}",i](area.searchArea);
 out geom;`;
 
+  console.log("[sync-ruas-osm] chamando Overpass para:", rua, "/ bairro:", bairro);
   let lastErr = "";
   for (const url of OVERPASS_ENDPOINTS) {
     try {
@@ -52,15 +53,20 @@ out geom;`;
         },
         body: "data=" + encodeURIComponent(q),
       });
+      console.log(`[sync-ruas-osm] status Overpass (${url}):`, res.status);
       if (res.ok) {
         const json = await res.json();
-        return (json.elements || []).filter(
+        const ways = (json.elements || []).filter(
           (e: any) => e.type === "way" && Array.isArray(e.geometry) && e.geometry.length > 0,
         );
+        console.log(`[sync-ruas-osm] Overpass retornou ${ways.length} ways para "${rua}"`);
+        return ways;
       }
+      const errBody = await res.text();
+      console.error(`[sync-ruas-osm] body Overpass erro (${res.status}):`, errBody.slice(0, 300));
       lastErr = `HTTP ${res.status}`;
-      await res.body?.cancel();
     } catch (e: any) {
+      console.error(`[sync-ruas-osm] fetch falhou em ${url}:`, e?.message ?? e);
       lastErr = e?.message ?? String(e);
     }
   }
@@ -82,11 +88,14 @@ Deno.serve(async (req) => {
     });
 
   try {
+    console.log("[sync-ruas-osm] iniciando lote...");
     let body: { limit?: number } = {};
     try { body = await req.json(); } catch { /* ok */ }
     const limit = Math.min(Math.max(body.limit ?? 30, 1), 100);
+    console.log("[sync-ruas-osm] limit:", limit);
 
     // Passo 1: faixas sem osm_id → dedup (rua, bairro)
+    console.log("[sync-ruas-osm] buscando faixas sem osm_id...");
     const { data: faixas, error: faixasErr } = await supabase
       .from("nap_faixa_numeracao")
       .select("rua,bairro")
@@ -94,6 +103,7 @@ Deno.serve(async (req) => {
       .not("rua", "is", null)
       .limit(2000);
     if (faixasErr) throw new Error(`select faixas: ${faixasErr.message}`);
+    console.log("[sync-ruas-osm] faixas encontradas:", faixas?.length);
 
     const seen = new Set<string>();
     const alvos: { rua: string; bairro: string | null }[] = [];
@@ -105,6 +115,7 @@ Deno.serve(async (req) => {
       alvos.push({ rua: r.rua, bairro: r.bairro ?? null });
       if (alvos.length >= limit) break;
     }
+    console.log("[sync-ruas-osm] ruas distintas a processar:", alvos.length, alvos.map((a) => a.rua));
 
     const results: any[] = [];
     let upsertedRuas = 0;
@@ -112,7 +123,7 @@ Deno.serve(async (req) => {
 
     for (const alvo of alvos) {
       try {
-        const ways = await overpassQuery(alvo.rua);
+        const ways = await overpassQuery(alvo.rua, alvo.bairro);
         if (!ways.length) {
           results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: "sem match no OSM" });
         } else {
@@ -132,10 +143,14 @@ Deno.serve(async (req) => {
               coords: w.geometry!.map((g) => [g.lat, g.lon]),
             };
           });
+          console.log(`[sync-ruas-osm] inserindo rua_osm: ${rows.length} ways para "${alvo.rua}" (pontos do 1º: ${rows[0]?.coords?.length})`);
           const { error: upErr } = await supabase
             .from("rua_osm")
             .upsert(rows, { onConflict: "osm_id" });
-          if (upErr) throw new Error(`upsert rua_osm: ${upErr.message}`);
+          if (upErr) {
+            console.error("[sync-ruas-osm] upsert rua_osm falhou:", upErr.message);
+            throw new Error(`upsert rua_osm: ${upErr.message}`);
+          }
           upsertedRuas += rows.length;
 
           // Passo 4: vincular osm_id na faixa pelo nome_norm
