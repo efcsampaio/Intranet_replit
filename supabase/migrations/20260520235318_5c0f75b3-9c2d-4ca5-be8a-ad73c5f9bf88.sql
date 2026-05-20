@@ -1,0 +1,1 @@
+ALTER TABLE public.sync_control ADD COLUMN IF NOT EXISTS proxima_pagina_full integer NOT NULL DEFAULT 1;
