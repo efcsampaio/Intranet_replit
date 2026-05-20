@@ -675,10 +675,9 @@ export default function DevMapaLeve() {
                   <span className="font-medium">{totais.vermelho}</span>
                 </div>
                 <div className="text-[10px] text-muted-foreground pt-2 border-t mt-2">
-                  {resumos.length - napsPlot.length > 0 && (
+                  {napsSemGeo > 0 && (
                     <>
-                      {resumos.length - napsPlot.length} NAP(s) sem
-                      geolocalização não exibidas.
+                      {napsSemGeo} NAP(s) sem geolocalização não exibidas.
                     </>
                   )}
                 </div>
