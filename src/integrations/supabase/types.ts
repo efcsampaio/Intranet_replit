@@ -1405,41 +1405,86 @@ export type Database = {
         }
         Relationships: []
       }
+      nap_kmz: {
+        Row: {
+          criado_em: string
+          id: number
+          lat: number
+          lng: number
+          nome_exibido: string
+          nome_kmz: string
+          prefixo: string
+          raw_coords: string | null
+          tipo: string
+        }
+        Insert: {
+          criado_em?: string
+          id?: number
+          lat: number
+          lng: number
+          nome_exibido: string
+          nome_kmz: string
+          prefixo: string
+          raw_coords?: string | null
+          tipo: string
+        }
+        Update: {
+          criado_em?: string
+          id?: number
+          lat?: number
+          lng?: number
+          nome_exibido?: string
+          nome_kmz?: string
+          prefixo?: string
+          raw_coords?: string | null
+          tipo?: string
+        }
+        Relationships: []
+      }
       naps: {
         Row: {
           atualizado_em: string
           bairro_base: string | null
           descricao: string | null
+          lat: number | null
+          lng: number | null
           logradouro_base: string | null
           logradouros: string[] | null
           num_max: number | null
           num_min: number | null
           prefixo_nap: string
           qtd_logradouros: number | null
+          tipo_nap: string | null
           total_clientes: number | null
         }
         Insert: {
           atualizado_em?: string
           bairro_base?: string | null
           descricao?: string | null
+          lat?: number | null
+          lng?: number | null
           logradouro_base?: string | null
           logradouros?: string[] | null
           num_max?: number | null
           num_min?: number | null
           prefixo_nap: string
           qtd_logradouros?: number | null
+          tipo_nap?: string | null
           total_clientes?: number | null
         }
         Update: {
           atualizado_em?: string
           bairro_base?: string | null
           descricao?: string | null
+          lat?: number | null
+          lng?: number | null
           logradouro_base?: string | null
           logradouros?: string[] | null
           num_max?: number | null
           num_min?: number | null
           prefixo_nap?: string
           qtd_logradouros?: number | null
+          tipo_nap?: string | null
           total_clientes?: number | null
         }
         Relationships: []

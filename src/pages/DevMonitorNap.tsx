@@ -256,6 +256,30 @@ const DevMonitorNap = () => {
     }
   }
 
+  const [importingKmz, setImportingKmz] = useState(false);
+  async function handleKmzUpload(file: File) {
+    setImportingKmz(true);
+    try {
+      const path = "naps.kmz";
+      const { error: upErr } = await supabase.storage
+        .from("kmz-imports")
+        .upload(path, file, { upsert: true, contentType: "application/vnd.google-earth.kmz" });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from("kmz-imports").getPublicUrl(path);
+      const publicUrl = `${pub.publicUrl}?t=${Date.now()}`;
+      const { data, error } = await supabase.functions.invoke("import-kmz-naps", { body: { url: publicUrl } });
+      if (error) throw error;
+      toast({
+        title: "KMZ importado",
+        description: `${data?.importados ?? 0} placemarks • ${data?.naps_coords_atualizado ?? 0} NAPs com coords • ${data?.naps_tipo_atualizado ?? 0} tipo_nap • ignorados ${data?.ignorados ?? 0}`,
+      });
+    } catch (e: any) {
+      toast({ title: "Erro ao importar KMZ", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setImportingKmz(false);
+    }
+  }
+
   if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
 
   return (
@@ -320,6 +344,24 @@ const DevMonitorNap = () => {
             >
               {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
             </Button>
+          )}
+          {(isAdmin || isDev) && (
+            <label className="inline-flex">
+              <input
+                type="file"
+                accept=".kmz,application/vnd.google-earth.kmz"
+                className="hidden"
+                disabled={importingKmz}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleKmzUpload(f);
+                  e.target.value = "";
+                }}
+              />
+              <Button asChild size="sm" variant="outline" disabled={importingKmz}>
+                <span>{importingKmz ? "Importando KMZ..." : "Importar KMZ NAPs"}</span>
+              </Button>
+            </label>
           )}
         </div>
 
