@@ -474,24 +474,6 @@ export default function DevMapaLeve() {
 
           <FitBounds bounds={bounds} />
 
-          {/* Camada base: ruas OSM com NAPs (cinza, discreta) */}
-          {Array.from(napsPorOsm.keys()).map((osmId) => {
-            const rua = ruaOsmById.get(osmId);
-            if (!rua || rua.coords.length < 2) return null;
-            return (
-              <Polyline
-                key={`base-${osmId}`}
-                positions={rua.coords as any}
-                pathOptions={{
-                  color: "#cbd5e1",
-                  weight: 3,
-                  opacity: 0.55,
-                  interactive: false,
-                }}
-              />
-            );
-          })}
-
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
             return (
@@ -520,23 +502,7 @@ export default function DevMapaLeve() {
                   }
 
                   // Caminho 2 (fallback): segmento sintético em cima do ponto da NAP
-                  const key = `${(n.ruaPrincipal ?? "").toLowerCase()}|${(n.bairroPrincipal ?? "").toLowerCase()}`;
-                  const grupoRua = napsPorRua.get(key) ?? [n];
-                  const numeros = grupoRua
-                    .flatMap((g) => [g.numero_ini, g.numero_fim])
-                    .filter((v): v is number => typeof v === "number");
-                  const minNumero = numeros.length ? Math.min(...numeros) : 0;
-                  const maxNumero = numeros.length ? Math.max(...numeros) : 0;
-                  const total = Math.max(1, maxNumero - minNumero);
-
-                  const ini = typeof n.numero_ini === "number" ? n.numero_ini : minNumero;
-                  const fim = typeof n.numero_fim === "number" ? n.numero_fim : ini;
-                  const faixa = Math.max(1, fim - ini);
-                  const proporcao = numeros.length ? Math.min(1, faixa / total) : 1;
-
-                  const BASE_METERS = 220;
-                  const segmentMeters = Math.max(40, BASE_METERS * proporcao);
-                  const half = segmentMeters / 2;
+                  const half = NAP_SEGMENT_METERS / 2;
 
                   const p1 = offsetLatLng(n.lat, n.lng, -half, 0);
                   const p2 = offsetLatLng(n.lat, n.lng, +half, 0);
