@@ -143,10 +143,14 @@ Deno.serve(async (req) => {
               coords: w.geometry!.map((g) => [g.lat, g.lon]),
             };
           });
+          console.log(`[sync-ruas-osm] inserindo rua_osm: ${rows.length} ways para "${alvo.rua}" (pontos do 1º: ${rows[0]?.coords?.length})`);
           const { error: upErr } = await supabase
             .from("rua_osm")
             .upsert(rows, { onConflict: "osm_id" });
-          if (upErr) throw new Error(`upsert rua_osm: ${upErr.message}`);
+          if (upErr) {
+            console.error("[sync-ruas-osm] upsert rua_osm falhou:", upErr.message);
+            throw new Error(`upsert rua_osm: ${upErr.message}`);
+          }
           upsertedRuas += rows.length;
 
           // Passo 4: vincular osm_id na faixa pelo nome_norm
