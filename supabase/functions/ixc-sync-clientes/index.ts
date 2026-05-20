@@ -285,6 +285,7 @@ Deno.serve(async (req) => {
 
     // Carrega timestamp para modo incremental
     let since: string | null = null;
+    let resumePage: number | null = null;
     if (modo === "incremental") {
       const { data: ctrl } = await admin
         .from("sync_control")
@@ -296,9 +297,18 @@ Deno.serve(async (req) => {
         // Sem marco anterior: usar janela de 24h como fallback
         since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
       }
+    } else if (modo === "auto_full_sync" && !hasInicial) {
+      // Retoma da próxima página salva entre execuções (cron)
+      const { data: ctrl } = await admin
+        .from("sync_control")
+        .select("proxima_pagina_full")
+        .eq("id", "ixc-clientes")
+        .maybeSingle();
+      const pp = Number((ctrl as any)?.proxima_pagina_full ?? 1);
+      resumePage = Number.isFinite(pp) && pp >= 1 ? pp : 1;
     }
 
-    let paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? 1), 10000));
+    let paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? resumePage ?? 1), 10000));
     let paginaFinal: number | null = null;
     if (modo === "intervalo") {
       if (hasFinal) paginaFinal = Math.max(paginaInicial, Math.min(Number(body.pagina_final), 10000));
@@ -352,13 +362,20 @@ Deno.serve(async (req) => {
     }
 
     // Atualiza sync_control quando completou (apenas para full/incremental e não incompleto)
-    if (!incompleto && (modo === "auto_full_sync" || modo === "incremental")) {
+    if (modo === "auto_full_sync" || modo === "incremental") {
       const patch: Record<string, unknown> = {
-        ultimo_sync_incremental: runStartedAt,
-        total_registros_ultimo_sync: upserts,
         atualizado_em: new Date().toISOString(),
       };
-      if (modo === "auto_full_sync") patch.ultimo_sync_full = runStartedAt;
+      if (!incompleto) {
+        patch.ultimo_sync_incremental = runStartedAt;
+        patch.total_registros_ultimo_sync = upserts;
+        if (modo === "auto_full_sync") {
+          patch.ultimo_sync_full = runStartedAt;
+          patch.proxima_pagina_full = 1; // ciclo concluído → reinicia
+        }
+      } else if (modo === "auto_full_sync") {
+        patch.proxima_pagina_full = ultimaPagina + 1; // retomada na próxima execução
+      }
       await admin.from("sync_control").update(patch).eq("id", "ixc-clientes");
     }
 

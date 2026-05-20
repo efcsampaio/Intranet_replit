@@ -1727,6 +1727,7 @@ export type Database = {
           atualizado_em: string
           criado_em: string
           id: string
+          proxima_pagina_full: number
           total_registros_ultimo_sync: number | null
           ultimo_sync_full: string | null
           ultimo_sync_incremental: string | null
@@ -1735,6 +1736,7 @@ export type Database = {
           atualizado_em?: string
           criado_em?: string
           id: string
+          proxima_pagina_full?: number
           total_registros_ultimo_sync?: number | null
           ultimo_sync_full?: string | null
           ultimo_sync_incremental?: string | null
@@ -1743,6 +1745,7 @@ export type Database = {
           atualizado_em?: string
           criado_em?: string
           id?: string
+          proxima_pagina_full?: number
           total_registros_ultimo_sync?: number | null
           ultimo_sync_full?: string | null
           ultimo_sync_incremental?: string | null
