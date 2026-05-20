@@ -7,11 +7,11 @@ import { XMLParser } from "npm:fast-xml-parser@4.3.4";
 function parseNomeKmz(nomeRaw: string) {
   const nome = String(nomeRaw || "").trim().toUpperCase();
   let m = nome.match(/^CA[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: nomeRaw, tipo: "CA", prefixo: m[1], nomeExibido: `NAP ${m[1]}` };
+  if (m) return { nomeKmz: `CA_${m[1]}`, tipo: "CA", prefixo: m[1], nomeExibido: `NAP ${m[1]}` };
   m = nome.match(/^ARG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: nomeRaw, tipo: "ARG", prefixo: m[1], nomeExibido: `NAP ARG_${m[1]}` };
+  if (m) return { nomeKmz: `ARG_${m[1]}`, tipo: "ARG", prefixo: m[1], nomeExibido: `NAP ARG_${m[1]}` };
   m = nome.match(/^DG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: nomeRaw, tipo: "DG", prefixo: m[1], nomeExibido: `NAP DG_${m[1]}` };
+  if (m) return { nomeKmz: `DG_${m[1]}`, tipo: "DG", prefixo: m[1], nomeExibido: `NAP DG_${m[1]}` };
   return null;
 }
 
@@ -78,9 +78,10 @@ Deno.serve(async (req) => {
     const placemarks: any[] = [];
     collectPlacemarks(xml, placemarks);
 
-    const upserts: any[] = [];
+    const upsertsByNome = new Map<string, any>();
     let ignorados = 0;
     let semPonto = 0;
+    let duplicados = 0;
 
     for (const pm of placemarks) {
       const name = pm?.name;
@@ -101,7 +102,7 @@ Deno.serve(async (req) => {
       }
       const lng = parts[0];
       const lat = parts[1];
-      upserts.push({
+      const row = {
         nome_kmz: parsed.nomeKmz,
         tipo: parsed.tipo,
         prefixo: parsed.prefixo,
@@ -109,8 +110,12 @@ Deno.serve(async (req) => {
         lat,
         lng,
         raw_coords: coordsString,
-      });
+      };
+      if (upsertsByNome.has(row.nome_kmz)) duplicados++;
+      upsertsByNome.set(row.nome_kmz, row);
     }
+
+    const upserts = Array.from(upsertsByNome.values());
 
     // Upsert em lotes
     let upserted = 0;
@@ -157,6 +162,7 @@ Deno.serve(async (req) => {
         ok: true,
         placemarks_total: placemarks.length,
         importados: upserts.length,
+        duplicados,
         ignorados,
         sem_ponto: semPonto,
         upserted_nap_kmz: upserted,
