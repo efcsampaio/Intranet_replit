@@ -362,13 +362,20 @@ Deno.serve(async (req) => {
     }
 
     // Atualiza sync_control quando completou (apenas para full/incremental e não incompleto)
-    if (!incompleto && (modo === "auto_full_sync" || modo === "incremental")) {
+    if (modo === "auto_full_sync" || modo === "incremental") {
       const patch: Record<string, unknown> = {
-        ultimo_sync_incremental: runStartedAt,
-        total_registros_ultimo_sync: upserts,
         atualizado_em: new Date().toISOString(),
       };
-      if (modo === "auto_full_sync") patch.ultimo_sync_full = runStartedAt;
+      if (!incompleto) {
+        patch.ultimo_sync_incremental = runStartedAt;
+        patch.total_registros_ultimo_sync = upserts;
+        if (modo === "auto_full_sync") {
+          patch.ultimo_sync_full = runStartedAt;
+          patch.proxima_pagina_full = 1; // ciclo concluído → reinicia
+        }
+      } else if (modo === "auto_full_sync") {
+        patch.proxima_pagina_full = ultimaPagina + 1; // retomada na próxima execução
+      }
       await admin.from("sync_control").update(patch).eq("id", "ixc-clientes");
     }
 
