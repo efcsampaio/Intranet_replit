@@ -76,6 +76,8 @@ const DevMonitorNap = () => {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas">("todas");
+  const [pageSize, setPageSize] = useState<number>(20);
+  const [page, setPage] = useState<number>(1);
 
   const [selected, setSelected] = useState<NapRow | null>(null);
   const [napMeta, setNapMeta] = useState<NapMeta | null>(null);
