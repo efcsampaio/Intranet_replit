@@ -145,6 +145,12 @@ function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
 }
 
 export default function DevMapaLeve() {
+  const { user } = useAuth();
+  const userEmail = user?.email?.toLowerCase() ?? "";
+  const isAdmin = (user as any)?.role === "admin";
+  const isDev = NAP_MONITOR_EMAILS.includes(userEmail);
+  const canEditCapacity = isAdmin || isDev;
+
   const [resumos, setResumos] = useState<NapResumo[]>([]);
   const [ruas, setRuas] = useState<NapRua[]>([]);
   const [coords, setCoords] = useState<NapCoord[]>([]);
@@ -160,6 +166,7 @@ export default function DevMapaLeve() {
     total: number;
   }>({ feitos: 0, total: 0 });
   const [napsSemGeo, setNapsSemGeo] = useState<number>(0);
+  const [selectedNap, setSelectedNap] = useState<string | null>(null);
 
   async function loadAll() {
     setLoading(true);
