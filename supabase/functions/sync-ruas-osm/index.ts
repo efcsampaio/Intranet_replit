@@ -188,11 +188,21 @@ Deno.serve(async (req) => {
     await new Promise((r) => setTimeout(r, 1100));
   }
 
+  // Resumo de progresso (cumulativo)
+  const [ruasTotal, faixasComRua, faixasTotal] = await Promise.all([
+    supabase.from("rua_osm").select("*", { count: "exact", head: true }),
+    supabase.from("nap_faixa_numeracao").select("*", { count: "exact", head: true }).not("osm_id", "is", null),
+    supabase.from("nap_faixa_numeracao").select("*", { count: "exact", head: true }),
+  ]);
+
   return new Response(JSON.stringify({
     ok: true,
     processados: alvos.length,
     upserted_ruas: upsertedRuas,
     linked_faixas: linkedFaixas,
+    ruas_osm_total: ruasTotal.count ?? null,
+    faixas_com_rua: faixasComRua.count ?? null,
+    faixas_total: faixasTotal.count ?? null,
     results,
   }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
