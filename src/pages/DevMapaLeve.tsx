@@ -580,6 +580,39 @@ export default function DevMapaLeve() {
                   >
                     NAP-{n.prefixo_nap}
                   </Tooltip>
+                  {selectedNap === n.prefixo_nap && (
+                    <Popup
+                      maxWidth={520}
+                      minWidth={360}
+                      autoPan
+                      keepInView
+                      closeOnClick={false}
+                      eventHandlers={{ remove: () => setSelectedNap(null) }}
+                    >
+                      <div className="text-foreground p-1 min-w-[340px] max-w-[480px]">
+                        <NapDetailContent
+                          napNumero={n.prefixo_nap}
+                          canEditCapacity={canEditCapacity}
+                          userEmail={user?.email ?? null}
+                          compact
+                          onCapacityUpdated={(napStr, capacidade, pct) => {
+                            setResumos((prev) =>
+                              prev.map((r) =>
+                                r.prefixo_nap === napStr
+                                  ? {
+                                      ...r,
+                                      capacidade,
+                                      ocupacao_pct: pct,
+                                      status_cor: statusFromOccupation(r.total_ativos ?? 0, capacidade, pct),
+                                    }
+                                  : r,
+                              ),
+                            );
+                          }}
+                        />
+                      </div>
+                    </Popup>
+                  )}
                 </CircleMarker>
               </Fragment>
             );
