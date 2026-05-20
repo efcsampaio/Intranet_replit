@@ -33,13 +33,14 @@ type OverpassWay = {
   geometry?: { lat: number; lon: number }[];
 };
 
-async function overpassQuery(rua: string): Promise<OverpassWay[]> {
+async function overpassQuery(rua: string, bairro: string | null): Promise<OverpassWay[]> {
   const safe = rua.replace(/["\\]/g, " ").trim();
   const q = `[out:json][timeout:25];
 area["name"="São Bernardo do Campo"]["boundary"="administrative"]->.searchArea;
 way["highway"]["name"~"${safe}",i](area.searchArea);
 out geom;`;
 
+  console.log("[sync-ruas-osm] chamando Overpass para:", rua, "/ bairro:", bairro);
   let lastErr = "";
   for (const url of OVERPASS_ENDPOINTS) {
     try {
@@ -52,15 +53,20 @@ out geom;`;
         },
         body: "data=" + encodeURIComponent(q),
       });
+      console.log(`[sync-ruas-osm] status Overpass (${url}):`, res.status);
       if (res.ok) {
         const json = await res.json();
-        return (json.elements || []).filter(
+        const ways = (json.elements || []).filter(
           (e: any) => e.type === "way" && Array.isArray(e.geometry) && e.geometry.length > 0,
         );
+        console.log(`[sync-ruas-osm] Overpass retornou ${ways.length} ways para "${rua}"`);
+        return ways;
       }
+      const errBody = await res.text();
+      console.error(`[sync-ruas-osm] body Overpass erro (${res.status}):`, errBody.slice(0, 300));
       lastErr = `HTTP ${res.status}`;
-      await res.body?.cancel();
     } catch (e: any) {
+      console.error(`[sync-ruas-osm] fetch falhou em ${url}:`, e?.message ?? e);
       lastErr = e?.message ?? String(e);
     }
   }
