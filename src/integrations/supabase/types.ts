@@ -2356,6 +2356,7 @@ export type Database = {
           title: string
         }[]
       }
+      normalize_nap_prefix: { Args: { p: string }; Returns: string }
     }
     Enums: {
       app_role:
