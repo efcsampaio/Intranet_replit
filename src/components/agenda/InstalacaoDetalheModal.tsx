@@ -286,7 +286,12 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
         const novo = new Date(novaData);
         novo.setHours(orig.getHours(), orig.getMinutes(), 0, 0);
         patch.scheduled_at = novo.toISOString();
+        patch.rescheduled_at = new Date().toISOString();
+        if (!(row as any).original_scheduled_at) {
+          patch.original_scheduled_at = row.scheduled_at;
+        }
       }
+
 
       const { error } = await (supabase as any)
         .from("installation_contacts")
