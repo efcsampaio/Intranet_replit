@@ -145,18 +145,26 @@ Deno.serve(async (req) => {
 
     const { data: faixasSemOsm, error: fsoErr } = await supabase
       .from("nap_faixa_numeracao")
-      .select("id,rua,bairro")
+      .select("rua,bairro")
       .is("osm_id", null)
       .not("rua", "is", null)
       .limit(5000);
     if (fsoErr) throw new Error(`select faixas (relink): ${fsoErr.message}`);
     console.log("[sync-ruas-osm] [relink] faixas sem osm_id:", faixasSemOsm?.length ?? 0);
 
+    // dedup (rua, bairro) — vamos atualizar em batch por par
+    const pares = new Map<string, { rua: string; bairro: string | null }>();
+    for (const f of (faixasSemOsm as any[]) || []) {
+      const key = `${f.rua}::${f.bairro ?? ""}`;
+      if (!pares.has(key)) pares.set(key, { rua: f.rua, bairro: f.bairro ?? null });
+    }
+    console.log("[sync-ruas-osm] [relink] pares (rua,bairro) únicos:", pares.size);
+
     let relinked = 0;
     let relinkAmbiguous = 0;
     let relinkMiss = 0;
-    for (const f of (faixasSemOsm as any[]) || []) {
-      const faixaCore = normalizeStreetCore(f.rua);
+    for (const par of pares.values()) {
+      const faixaCore = normalizeStreetCore(par.rua);
       if (!faixaCore) { relinkMiss++; continue; }
       const candidatos = indexByNorm.get(faixaCore);
       if (!candidatos || candidatos.length === 0) { relinkMiss++; continue; }
@@ -165,8 +173,7 @@ Deno.serve(async (req) => {
       if (candidatos.length === 1) {
         escolhido = candidatos[0].osm_id;
       } else {
-        // desempate por bairro normalizado
-        const bairroNorm = normalizeBairro(f.bairro);
+        const bairroNorm = normalizeBairro(par.bairro);
         if (bairroNorm) {
           const porBairro = candidatos.filter((c) => c.bairroNorm === bairroNorm);
           if (porBairro.length === 1) escolhido = porBairro[0].osm_id;
@@ -174,8 +181,8 @@ Deno.serve(async (req) => {
         if (!escolhido) {
           console.warn(
             "[sync-ruas-osm] múltiplas ruas OSM para",
-            f.rua,
-            f.bairro,
+            par.rua,
+            par.bairro,
             candidatos.map((c) => c.osm_id),
           );
           relinkAmbiguous++;
@@ -183,15 +190,21 @@ Deno.serve(async (req) => {
         }
       }
 
-      const { error: updErr } = await supabase
+      let upd = supabase
         .from("nap_faixa_numeracao")
         .update({ osm_id: escolhido })
-        .eq("id", f.id);
+        .is("osm_id", null)
+        .eq("rua", par.rua);
+      if (par.bairro) upd = upd.eq("bairro", par.bairro);
+      const { error: updErr, count } = await upd.select("*", {
+        count: "exact",
+        head: true,
+      });
       if (updErr) {
         console.error("[sync-ruas-osm] [relink] update falhou:", updErr.message);
         continue;
       }
-      relinked++;
+      relinked += count ?? 0;
     }
     console.log(
       `[sync-ruas-osm] [relink] vinculados=${relinked} ambíguos=${relinkAmbiguous} sem_match=${relinkMiss}`,
