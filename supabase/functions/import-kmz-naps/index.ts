@@ -105,7 +105,8 @@ Deno.serve(async (req) => {
       const row = {
         nome_kmz: parsed.nomeKmz,
         tipo: parsed.tipo,
-        prefixo: parsed.prefixo,
+        prefixo: parsed.prefixoNap,
+        prefixo_nap: parsed.prefixoNap,
         nome_exibido: parsed.nomeExibido,
         lat,
         lng,
