@@ -711,6 +711,8 @@ export default function AgendaInstalacoes() {
                   }`}
                 >
                   Reagendado <span className="ml-1 opacity-90">{solicitouReagendamento}</span>
+                </button>
+
 
                 <button
                   type="button"
