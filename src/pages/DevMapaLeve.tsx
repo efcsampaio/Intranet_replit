@@ -106,6 +106,24 @@ function statusFromOccupation(totalAtivos: number, capacidade: number, ocupacaoP
   return "verde";
 }
 
+async function fetchAllRows(table: string, columns = "*", orderColumn?: string) {
+  const all: any[] = [];
+  const pageLimit = 1000;
+
+  for (let from = 0; ; from += pageLimit) {
+    let query = supabase.from(table as any).select(columns) as any;
+    if (orderColumn) query = query.order(orderColumn, { ascending: true });
+    const { data, error } = await query.range(from, from + pageLimit - 1);
+    if (error) return { data: all, error };
+
+    const batch = (data as any[]) || [];
+    all.push(...batch);
+    if (batch.length < pageLimit) break;
+  }
+
+  return { data: all, error: null };
+}
+
 // Aproximação simples: converte deslocamento em metros para graus de lat/lng
 function offsetLatLng(lat: number, lng: number, dxMeters: number, dyMeters: number) {
   const dLat = dyMeters / 111320;
