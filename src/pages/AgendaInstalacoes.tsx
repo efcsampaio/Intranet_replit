@@ -565,7 +565,7 @@ export default function AgendaInstalacoes() {
           </div>
 
           {/* BLOCO 2 — KPIs */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 [&>div]:!px-3 [&>div]:!py-3 sm:[&>div]:!px-6 sm:[&>div]:!py-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 [&>div]:!px-3 [&>div]:!py-3 sm:[&>div]:!px-6 sm:[&>div]:!py-5">
             <div className={glassCardClass + " animate-fade-in"}>
               <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
                 <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
