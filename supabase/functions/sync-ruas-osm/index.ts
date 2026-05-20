@@ -57,7 +57,7 @@ const BBOX = "-24.05,-46.75,-23.55,-46.35";
 async function overpassQuery(rua: string, bairro: string | null): Promise<OverpassWay[]> {
   const semPrefixo = normalizeStreetCore(rua) || rua;
   const safe = semPrefixo.replace(/["\\]/g, " ").trim();
-  const q = `[out:json][timeout:25];
+  const q = `[out:json][timeout:10];
 way["highway"]["name"~"${safe}",i](${BBOX});
 out geom;`;
 
