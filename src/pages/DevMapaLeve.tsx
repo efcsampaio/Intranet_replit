@@ -516,11 +516,11 @@ export default function DevMapaLeve() {
               <Fragment key={n.prefixo_nap}>
                 {/* Trecho de rua pintado na cor da NAP */}
                 {(() => {
-                  const rua = n.osm_id != null ? ruaOsmById.get(n.osm_id) : null;
+                  const rua = pickBestOsmLine(n);
 
-                  // Caminho 1: temos geometria OSM → pintar um trecho próximo ao ponto real da caixa
+                  // Caminho 1: temos geometria OSM próxima → pintar trecho sobre a rua real
                   if (rua && rua.coords.length >= 2) {
-                    const sub = sliceLineAroundPoint(rua.coords, [n.lat, n.lng], NAP_SEGMENT_METERS);
+                    const sub = sliceLineAroundPoint(rua.coords, [n.lat, n.lng], NAP_SEGMENT_METERS, 80);
                     if (sub.length >= 2) {
                       return (
                         <Polyline
@@ -539,7 +539,6 @@ export default function DevMapaLeve() {
 
                   // Caminho 2 (fallback): segmento sintético em cima do ponto da NAP
                   const half = NAP_SEGMENT_METERS / 2;
-
                   const p1 = offsetLatLng(n.lat, n.lng, -half, 0);
                   const p2 = offsetLatLng(n.lat, n.lng, +half, 0);
                   return (
@@ -567,9 +566,9 @@ export default function DevMapaLeve() {
                   }}
                   eventHandlers={{
                     add: (e) => {
-                      // Garante que o marcador fique sempre acima do círculo
                       (e.target as L.Path).bringToFront?.();
                     },
+                    click: () => setSelectedNap(n.prefixo_nap),
                   }}
                 >
                   <Tooltip
