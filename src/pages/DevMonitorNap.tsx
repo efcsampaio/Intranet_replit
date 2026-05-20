@@ -446,6 +446,21 @@ const DevMonitorNap = () => {
           )}
         </div>
 
+        {(osmStatus.faixas_total !== null || isSyncingOsmTudo) && (
+          <div className="mb-4 flex items-center gap-2 text-xs text-slate-300">
+            {isSyncingOsmTudo && (
+              <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+            )}
+            <span>
+              Status sync OSM: {osmStatus.faixas_com_rua ?? "?"}/{osmStatus.faixas_total ?? "?"} com rua
+              {" • "}Ruas OSM: {osmStatus.ruas_osm_total ?? "?"}
+              {" • "}{osmStatus.totalProcessed} processadas nesta sessão
+            </span>
+          </div>
+        )}
+
+
+
         {enrichResult && (
           <pre className="mb-4 rounded-md border border-white/10 bg-slate-900/70 text-slate-100 p-3 text-xs overflow-auto">
 {enrichResult}
