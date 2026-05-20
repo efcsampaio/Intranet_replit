@@ -58,6 +58,34 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   const [enviandoWa, setEnviandoWa] = useState(false);
   const [marcandoCaminho, setMarcandoCaminho] = useState(false);
 
+  // Notas internas (cliente sem resposta etc.)
+  const [novaNota, setNovaNota] = useState("");
+  const [salvandoNota, setSalvandoNota] = useState(false);
+  const [notasAtuais, setNotasAtuais] = useState<string>("");
+
+  async function adicionarNota() {
+    if (!row || !novaNota.trim()) return;
+    try {
+      setSalvandoNota(true);
+      const stamp = `[${new Date().toLocaleString("pt-BR")}] ${novaNota.trim()}`;
+      const atualizado = notasAtuais ? `${notasAtuais}\n---\n${stamp}` : stamp;
+      const { error } = await (supabase as any)
+        .from("installation_contacts")
+        .update({ internal_notes: atualizado })
+        .eq("id", row.id);
+      if (error) throw error;
+      setNotasAtuais(atualizado);
+      setNovaNota("");
+      toast.success("Nota registrada");
+      await qc.invalidateQueries({ queryKey: ["installation_contacts"] });
+    } catch (e: any) {
+      toast.error(`Falha ao salvar nota: ${e?.message ?? e}`);
+    } finally {
+      setSalvandoNota(false);
+    }
+  }
+
+
   async function marcarTecnicoACaminho() {
     if (!row) return;
     try {
