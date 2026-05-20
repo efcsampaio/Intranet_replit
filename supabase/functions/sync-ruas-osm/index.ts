@@ -113,11 +113,13 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
 
+  const startedAt = Date.now();
+  const BUDGET_MS = 110_000; // corta antes do idle timeout de 150s
   try {
     console.log("[sync-ruas-osm] iniciando lote...");
     let body: { limit?: number; relinkOnly?: boolean } = {};
     try { body = await req.json(); } catch { /* ok */ }
-    const limit = Math.min(Math.max(body.limit ?? 8, 1), 100);
+    const limit = Math.min(Math.max(body.limit ?? 3, 1), 100);
     console.log("[sync-ruas-osm] limit:", limit);
 
     // ============================================================
