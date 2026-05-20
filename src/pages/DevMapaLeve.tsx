@@ -18,12 +18,14 @@ import {
   CircleMarker,
   Polyline,
   Tooltip,
-  Popup,
   useMap,
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { sliceLineAroundPoint, type Coord } from "@/lib/geo";
+import { sliceLineAroundPoint, closestFractionOnLine, type Coord } from "@/lib/geo";
+import { NapDetailSheet } from "@/components/dev/NapDetailSheet";
+import { useAuth } from "@/contexts/AuthContext";
+import { NAP_MONITOR_EMAILS } from "@/config/devFlags";
 
 type NapResumo = {
   prefixo_nap: string;
@@ -142,6 +144,12 @@ function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
 }
 
 export default function DevMapaLeve() {
+  const { user } = useAuth();
+  const userEmail = user?.email?.toLowerCase() ?? "";
+  const isAdmin = (user as any)?.role === "admin";
+  const isDev = NAP_MONITOR_EMAILS.includes(userEmail);
+  const canEditCapacity = isAdmin || isDev;
+
   const [resumos, setResumos] = useState<NapResumo[]>([]);
   const [ruas, setRuas] = useState<NapRua[]>([]);
   const [coords, setCoords] = useState<NapCoord[]>([]);
@@ -157,6 +165,7 @@ export default function DevMapaLeve() {
     total: number;
   }>({ feitos: 0, total: 0 });
   const [napsSemGeo, setNapsSemGeo] = useState<number>(0);
+  const [selectedNap, setSelectedNap] = useState<string | null>(null);
 
   async function loadAll() {
     setLoading(true);
@@ -379,6 +388,56 @@ export default function DevMapaLeve() {
     return m;
   }, [ruasOsm]);
 
+  // Indexa rua_osm por nome normalizado (várias ruas podem ter o mesmo nome — partes)
+  const ruaOsmByNome = useMemo(() => {
+    const m = new Map<string, RuaOsm[]>();
+    ruasOsm.forEach((r) => {
+      const k = normalizeText(r.nome);
+      if (!k) return;
+      const arr = m.get(k) || [];
+      arr.push(r);
+      m.set(k, arr);
+    });
+    return m;
+  }, [ruasOsm]);
+
+  // Escolhe a melhor polyline OSM para uma NAP: prefere o osm_id da faixa,
+  // mas se houver outras polylines com o mesmo nome de rua mais próximas
+  // do ponto da NAP, usa a mais próxima — corrige o desalinhamento quando
+  // o OSM fatia a rua em vários ways.
+  function pickBestOsmLine(n: NapPlot): RuaOsm | null {
+    const candidatas: RuaOsm[] = [];
+    const seen = new Set<number>();
+
+    const add = (r: RuaOsm | undefined | null) => {
+      if (!r) return;
+      const id = Number(r.osm_id);
+      if (seen.has(id)) return;
+      seen.add(id);
+      candidatas.push(r);
+    };
+
+    if (n.osm_id != null) add(ruaOsmById.get(n.osm_id));
+
+    const nomes = new Set<string>();
+    if (n.ruaPrincipal) nomes.add(normalizeText(n.ruaPrincipal));
+    (ruasPorNap.get(n.prefixo_nap) || []).forEach((r) => nomes.add(normalizeText(r.rua)));
+    nomes.forEach((nome) => (ruaOsmByNome.get(nome) || []).forEach(add));
+
+    let melhor: { rua: RuaOsm; dist: number } | null = null;
+    for (const rua of candidatas) {
+      if (rua.coords.length < 2) continue;
+      const cf = closestFractionOnLine(rua.coords, [n.lat, n.lng]);
+      if (!cf) continue;
+      if (cf.distanceMeters > 80) continue; // só serve se a rua passa perto da NAP
+      if (!melhor || cf.distanceMeters < melhor.dist) {
+        melhor = { rua, dist: cf.distanceMeters };
+      }
+    }
+    return melhor?.rua ?? null;
+  }
+
+
 
   return (
     <div className="h-screen flex flex-col bg-background">
@@ -456,11 +515,11 @@ export default function DevMapaLeve() {
               <Fragment key={n.prefixo_nap}>
                 {/* Trecho de rua pintado na cor da NAP */}
                 {(() => {
-                  const rua = n.osm_id != null ? ruaOsmById.get(n.osm_id) : null;
+                  const rua = pickBestOsmLine(n);
 
-                  // Caminho 1: temos geometria OSM → pintar um trecho próximo ao ponto real da caixa
+                  // Caminho 1: temos geometria OSM próxima → pintar trecho sobre a rua real
                   if (rua && rua.coords.length >= 2) {
-                    const sub = sliceLineAroundPoint(rua.coords, [n.lat, n.lng], NAP_SEGMENT_METERS);
+                    const sub = sliceLineAroundPoint(rua.coords, [n.lat, n.lng], NAP_SEGMENT_METERS, 80);
                     if (sub.length >= 2) {
                       return (
                         <Polyline
@@ -479,7 +538,6 @@ export default function DevMapaLeve() {
 
                   // Caminho 2 (fallback): segmento sintético em cima do ponto da NAP
                   const half = NAP_SEGMENT_METERS / 2;
-
                   const p1 = offsetLatLng(n.lat, n.lng, -half, 0);
                   const p2 = offsetLatLng(n.lat, n.lng, +half, 0);
                   return (
@@ -507,9 +565,9 @@ export default function DevMapaLeve() {
                   }}
                   eventHandlers={{
                     add: (e) => {
-                      // Garante que o marcador fique sempre acima do círculo
                       (e.target as L.Path).bringToFront?.();
                     },
+                    click: () => setSelectedNap(n.prefixo_nap),
                   }}
                 >
                   <Tooltip
@@ -521,46 +579,6 @@ export default function DevMapaLeve() {
                   >
                     NAP-{n.prefixo_nap}
                   </Tooltip>
-                  <Popup className="nap-popup" maxWidth={260}>
-                    <div
-                      className="text-xs leading-relaxed min-w-[220px] -m-3 overflow-hidden rounded"
-                      style={{ borderTop: `4px solid ${cor}` }}
-                    >
-                      <div className="px-3 pt-2 pb-1">
-                        <div className="text-sm font-bold mb-1">
-                          NAP-{n.prefixo_nap}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground mb-2">
-                          {n.ruaPrincipal} – {n.bairroPrincipal}
-                        </div>
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                          <div>
-                            <div className="text-[10px] text-muted-foreground">Clientes</div>
-                            <div className="font-semibold">{n.total_clientes_nap}</div>
-                          </div>
-                          <div>
-                            <div className="text-[10px] text-muted-foreground">Capacidade</div>
-                            <div className="font-semibold">16</div>
-                          </div>
-                          <div>
-                            <div className="text-[10px] text-muted-foreground">Ocupação</div>
-                            <div className="font-semibold">
-                              {Number(n.ocupacao_pct).toFixed(1)}%
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[10px] text-muted-foreground">Status</div>
-                            <div
-                              className="font-semibold"
-                              style={{ color: cor }}
-                            >
-                              {corLabel[n.status_cor]}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </Popup>
                 </CircleMarker>
               </Fragment>
             );
@@ -685,6 +703,28 @@ export default function DevMapaLeve() {
           </Card>
         </div>
       </div>
+
+      <NapDetailSheet
+        napNumero={selectedNap}
+        open={!!selectedNap}
+        onOpenChange={(o) => !o && setSelectedNap(null)}
+        canEditCapacity={canEditCapacity}
+        userEmail={user?.email ?? null}
+        onCapacityUpdated={(napStr, capacidade, pct) => {
+          setResumos((prev) =>
+            prev.map((r) =>
+              r.prefixo_nap === napStr
+                ? {
+                    ...r,
+                    capacidade,
+                    ocupacao_pct: pct,
+                    status_cor: statusFromOccupation(r.total_ativos ?? 0, capacidade, pct),
+                  }
+                : r,
+            ),
+          );
+        }}
+      />
     </div>
   );
 }
