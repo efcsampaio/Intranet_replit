@@ -236,6 +236,10 @@ export default function AgendaInstalacoes() {
   ).length;
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
+  const solicitouReagendamento = filtered.filter(
+    (i) => !!(i as any).rescheduled_at,
+  ).length;
+
 
   // Quando o filtro de período cobre o dia atual, exibimos o número canônico
   // do dashboard comercial. Caso contrário, mantemos a contagem local da agenda.
