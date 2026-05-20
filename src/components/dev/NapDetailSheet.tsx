@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
 type ClienteAtivo = {
   id_cliente: number;
@@ -43,16 +44,15 @@ export type NapDetailRow = {
   ocupacao_pct: number | null;
 };
 
-interface Props {
+interface ContentProps {
   napNumero: string | number | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   canEditCapacity?: boolean;
   userEmail?: string | null;
   onCapacityUpdated?: (numero_nap: string, capacidade: number, ocupacao_pct: number | null) => void;
+  compact?: boolean;
 }
 
-export function NapDetailSheet({ napNumero, open, onOpenChange, canEditCapacity, userEmail, onCapacityUpdated }: Props) {
+export function NapDetailContent({ napNumero, canEditCapacity, userEmail, onCapacityUpdated, compact }: ContentProps) {
   const [row, setRow] = useState<NapDetailRow | null>(null);
   const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
   const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
@@ -62,7 +62,7 @@ export function NapDetailSheet({ napNumero, open, onOpenChange, canEditCapacity,
   const [savingCap, setSavingCap] = useState(false);
 
   useEffect(() => {
-    if (!open || napNumero == null) return;
+    if (napNumero == null) return;
     const napStr = String(napNumero);
     setLoading(true);
     setAtivos([]);
@@ -76,11 +76,7 @@ export function NapDetailSheet({ napNumero, open, onOpenChange, canEditCapacity,
 
     (async () => {
       const [napRow, a, c, meta] = await Promise.all([
-        supabase
-          .from("nap_ocupacao" as never)
-          .select("*")
-          .eq("numero_nap", napStr)
-          .maybeSingle(),
+        supabase.from("nap_ocupacao" as never).select("*").eq("numero_nap", napStr).maybeSingle(),
         supabase
           .from("clientes_ixc")
           .select("id_cliente,nome,login_pppoe,endereco")
@@ -110,7 +106,7 @@ export function NapDetailSheet({ napNumero, open, onOpenChange, canEditCapacity,
       setNapMeta((meta.data as NapMeta | null) ?? null);
       setLoading(false);
     })();
-  }, [open, napNumero]);
+  }, [napNumero]);
 
   async function saveCapacity() {
     if (!row) return;
@@ -147,146 +143,169 @@ export function NapDetailSheet({ napNumero, open, onOpenChange, canEditCapacity,
       .catch((e) => console.warn("sync-nap-faixa-numeracao falhou:", e));
   }
 
+  const listMaxH = compact ? "max-h-40" : "max-h-80";
+
+  return (
+    <div className={cn(compact ? "space-y-3" : "space-y-6")}>
+      <div>
+        <div className={cn("font-semibold leading-snug", compact ? "text-sm" : "text-base sm:text-lg")}>
+          {napMeta?.descricao
+            ? napMeta.descricao
+            : `NAP ${napNumero}${napMeta?.total_clientes != null ? ` (${napMeta.total_clientes} clientes ativos)` : ""}`}
+        </div>
+        {napMeta?.qtd_logradouros != null && napMeta.qtd_logradouros > 1 && (
+          <div className="mt-1.5">
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="secondary" className="cursor-help text-[10px]">
+                    {napMeta.qtd_logradouros} ruas diferentes
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                  <div className="text-xs font-semibold mb-1">Logradouros atendidos:</div>
+                  <ul className="text-xs space-y-0.5 list-disc list-inside">
+                    {(napMeta.logradouros ?? []).map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+        )}
+      </div>
+
+      {row && (
+        <>
+          <div className={cn("grid gap-2", compact ? "grid-cols-4" : "grid-cols-2 sm:grid-cols-4 gap-3")}>
+            <div className="rounded-md border p-2">
+              <div className="text-[10px] text-muted-foreground">Ativos</div>
+              <div className={cn("font-semibold", compact ? "text-sm" : "text-lg")}>{row.total_ativos ?? 0}</div>
+            </div>
+            <div className="rounded-md border p-2">
+              <div className="text-[10px] text-muted-foreground">Capacidade</div>
+              {canEditCapacity ? (
+                <div className="flex items-center gap-1 mt-0.5">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={editCap}
+                    onChange={(e) => setEditCap(e.target.value)}
+                    className="h-7 w-14 text-xs"
+                  />
+                  <Button size="sm" className="h-7 px-2 text-xs" onClick={saveCapacity} disabled={savingCap || editCap === String(row.capacidade ?? "")}>
+                    {savingCap ? "..." : "OK"}
+                  </Button>
+                </div>
+              ) : (
+                <div className={cn("font-semibold", compact ? "text-sm" : "text-lg")}>{row.capacidade ?? "-"}</div>
+              )}
+            </div>
+            <div className="rounded-md border p-2">
+              <div className="text-[10px] text-muted-foreground">Ocupação</div>
+              <div className={cn("font-semibold", compact ? "text-sm" : "text-lg")}>
+                {row.ocupacao_pct != null ? `${Number(row.ocupacao_pct).toFixed(1)}%` : "-"}
+              </div>
+            </div>
+            <div className="rounded-md border p-2">
+              <div className="text-[10px] text-muted-foreground">Cancelados (1a)</div>
+              <div className={cn("font-semibold", compact ? "text-sm" : "text-lg")}>{row.cancelados_ultimo_ano ?? 0}</div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={cn("font-semibold mb-1.5", compact ? "text-xs" : "text-sm")}>Clientes ativos ({ativos.length})</h3>
+            <div className={cn("rounded-md border overflow-auto", listMaxH)}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="h-8 text-xs">ID</TableHead>
+                    <TableHead className="h-8 text-xs">Nome</TableHead>
+                    <TableHead className="h-8 text-xs">Login</TableHead>
+                    <TableHead className="h-8 text-xs">Endereço</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading && (
+                    <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground text-xs">Carregando...</TableCell></TableRow>
+                  )}
+                  {!loading && ativos.map((c) => (
+                    <TableRow key={`a-${c.id_cliente}`}>
+                      <TableCell className="text-xs py-1">{c.id_cliente}</TableCell>
+                      <TableCell className="text-xs py-1">{c.nome}</TableCell>
+                      <TableCell className="font-mono text-[10px] py-1">{c.login_pppoe}</TableCell>
+                      <TableCell className="text-[10px] py-1">{c.endereco}</TableCell>
+                    </TableRow>
+                  ))}
+                  {!loading && ativos.length === 0 && (
+                    <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground text-xs">Nenhum ativo</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={cn("font-semibold mb-1.5", compact ? "text-xs" : "text-sm")}>Cancelados último ano ({cancelados.length})</h3>
+            <div className={cn("rounded-md border overflow-auto", listMaxH)}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="h-8 text-xs">ID</TableHead>
+                    <TableHead className="h-8 text-xs">Nome</TableHead>
+                    <TableHead className="h-8 text-xs">Login</TableHead>
+                    <TableHead className="h-8 text-xs">Cancelamento</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {!loading && cancelados.map((c) => (
+                    <TableRow key={`c-${c.id_cliente}`}>
+                      <TableCell className="text-xs py-1">{c.id_cliente}</TableCell>
+                      <TableCell className="text-xs py-1">{c.nome}</TableCell>
+                      <TableCell className="font-mono text-[10px] py-1">{c.login_pppoe}</TableCell>
+                      <TableCell className="text-xs py-1">{c.data_cancelamento}</TableCell>
+                    </TableRow>
+                  ))}
+                  {!loading && cancelados.length === 0 && (
+                    <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground text-xs">Nenhum cancelamento</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+interface SheetProps {
+  napNumero: string | number | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  canEditCapacity?: boolean;
+  userEmail?: string | null;
+  onCapacityUpdated?: (numero_nap: string, capacidade: number, ocupacao_pct: number | null) => void;
+}
+
+export function NapDetailSheet({ napNumero, open, onOpenChange, canEditCapacity, userEmail, onCapacityUpdated }: SheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-2xl overflow-y-auto z-[2000]">
         <SheetHeader>
-          <SheetTitle className="text-base sm:text-lg leading-snug">
-            {napMeta?.descricao
-              ? napMeta.descricao
-              : `NAP ${napNumero}${
-                  napMeta?.total_clientes != null ? ` (${napMeta.total_clientes} clientes ativos)` : ""
-                }`}
-          </SheetTitle>
-          {napMeta?.qtd_logradouros != null && napMeta.qtd_logradouros > 1 && (
-            <div className="mt-2">
-              <TooltipProvider delayDuration={150}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Badge variant="secondary" className="cursor-help">
-                      {napMeta.qtd_logradouros} ruas diferentes
-                    </Badge>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-xs">
-                    <div className="text-xs font-semibold mb-1">Logradouros atendidos:</div>
-                    <ul className="text-xs space-y-0.5 list-disc list-inside">
-                      {(napMeta.logradouros ?? []).map((l) => (
-                        <li key={l}>{l}</li>
-                      ))}
-                    </ul>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-          )}
+          <SheetTitle className="text-base sm:text-lg leading-snug">Detalhes da NAP</SheetTitle>
         </SheetHeader>
-
-        {row && (
-          <div className="mt-4 space-y-6">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-md border p-3">
-                <div className="text-xs text-muted-foreground">Ativos</div>
-                <div className="text-lg font-semibold">{row.total_ativos ?? 0}</div>
-              </div>
-              <div className="rounded-md border p-3">
-                <div className="text-xs text-muted-foreground">Capacidade</div>
-                {canEditCapacity ? (
-                  <div className="flex items-center gap-2 mt-1">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={editCap}
-                      onChange={(e) => setEditCap(e.target.value)}
-                      className="h-8 w-20 text-sm"
-                    />
-                    <Button size="sm" onClick={saveCapacity} disabled={savingCap || editCap === String(row.capacidade ?? "")}>
-                      {savingCap ? "Salvando..." : "Salvar"}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="text-lg font-semibold">{row.capacidade ?? "-"}</div>
-                )}
-              </div>
-              <div className="rounded-md border p-3">
-                <div className="text-xs text-muted-foreground">Ocupação</div>
-                <div className="text-lg font-semibold">
-                  {row.ocupacao_pct != null ? `${Number(row.ocupacao_pct).toFixed(1)}%` : "-"}
-                </div>
-              </div>
-              <div className="rounded-md border p-3">
-                <div className="text-xs text-muted-foreground">Cancelados (1a)</div>
-                <div className="text-lg font-semibold">{row.cancelados_ultimo_ano ?? 0}</div>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="font-semibold mb-2">Clientes ativos ({ativos.length})</h3>
-              <div className="rounded-md border max-h-80 overflow-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>ID</TableHead>
-                      <TableHead>Nome</TableHead>
-                      <TableHead>Login</TableHead>
-                      <TableHead>Endereço</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loading && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground">Carregando...</TableCell>
-                      </TableRow>
-                    )}
-                    {!loading && ativos.map((c) => (
-                      <TableRow key={`a-${c.id_cliente}`}>
-                        <TableCell>{c.id_cliente}</TableCell>
-                        <TableCell>{c.nome}</TableCell>
-                        <TableCell className="font-mono text-xs">{c.login_pppoe}</TableCell>
-                        <TableCell className="text-xs">{c.endereco}</TableCell>
-                      </TableRow>
-                    ))}
-                    {!loading && ativos.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground">Nenhum ativo</TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="font-semibold mb-2">Cancelados no último ano ({cancelados.length})</h3>
-              <div className="rounded-md border max-h-80 overflow-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>ID</TableHead>
-                      <TableHead>Nome</TableHead>
-                      <TableHead>Login</TableHead>
-                      <TableHead>Cancelamento</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {!loading && cancelados.map((c) => (
-                      <TableRow key={`c-${c.id_cliente}`}>
-                        <TableCell>{c.id_cliente}</TableCell>
-                        <TableCell>{c.nome}</TableCell>
-                        <TableCell className="font-mono text-xs">{c.login_pppoe}</TableCell>
-                        <TableCell>{c.data_cancelamento}</TableCell>
-                      </TableRow>
-                    ))}
-                    {!loading && cancelados.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground">Nenhum cancelamento no último ano</TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-          </div>
-        )}
+        <div className="mt-4">
+          {open && (
+            <NapDetailContent
+              napNumero={napNumero}
+              canEditCapacity={canEditCapacity}
+              userEmail={userEmail}
+              onCapacityUpdated={onCapacityUpdated}
+            />
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );
