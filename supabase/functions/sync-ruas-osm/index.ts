@@ -43,20 +43,34 @@ type OverpassWay = {
 };
 
 async function overpassQuery(nome: string): Promise<OverpassWay[]> {
-  // Escapa aspas no nome
   const safe = nome.replace(/"/g, '\\"');
   const q = `[out:json][timeout:25];
 way["highway"]["name"~"^${safe}$",i](${BBOX[0]},${BBOX[1]},${BBOX[2]},${BBOX[3]});
 out geom;`;
-  const url = "https://overpass-api.de/api/interpreter";
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: "data=" + encodeURIComponent(q),
-  });
-  if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
-  const json = await res.json();
-  return (json.elements || []).filter((e: any) => e.type === "way" && e.geometry?.length);
+  const endpoints = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+  ];
+  let lastErr: string = "";
+  for (const url of endpoints) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+        "User-Agent": "k2network-intranet/1.0 (sync-ruas-osm)",
+      },
+      body: "data=" + encodeURIComponent(q),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      return (json.elements || []).filter((e: any) => e.type === "way" && e.geometry?.length);
+    }
+    lastErr = `HTTP ${res.status}`;
+    await res.body?.cancel();
+  }
+  throw new Error(`Overpass ${lastErr}`);
 }
 
 function pickBestWay(
