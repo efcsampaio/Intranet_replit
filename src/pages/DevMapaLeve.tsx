@@ -23,7 +23,10 @@ import {
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { sliceLineAroundPoint, type Coord } from "@/lib/geo";
+import { sliceLineAroundPoint, closestFractionOnLine, type Coord } from "@/lib/geo";
+import { NapDetailSheet } from "@/components/dev/NapDetailSheet";
+import { useAuth } from "@/contexts/AuthContext";
+import { NAP_MONITOR_EMAILS } from "@/config/devFlags";
 
 type NapResumo = {
   prefixo_nap: string;
