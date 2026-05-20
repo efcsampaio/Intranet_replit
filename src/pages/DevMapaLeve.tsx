@@ -120,6 +120,7 @@ export default function DevMapaLeve() {
     feitos: number;
     total: number;
   }>({ feitos: 0, total: 0 });
+  const [napsSemGeo, setNapsSemGeo] = useState<number>(0);
 
   async function loadAll() {
     setLoading(true);
@@ -149,6 +150,11 @@ export default function DevMapaLeve() {
       coords: Array.isArray(r.coords) ? r.coords : [],
     })));
     setGeocodStats({ feitos: r4.count || 0, total: r5.count || 0 });
+    const { count: semGeoCount } = await supabase
+      .from("naps")
+      .select("*", { count: "exact", head: true })
+      .is("lat", null);
+    setNapsSemGeo(semGeoCount || 0);
     setLoading(false);
   }
 
@@ -669,10 +675,9 @@ export default function DevMapaLeve() {
                   <span className="font-medium">{totais.vermelho}</span>
                 </div>
                 <div className="text-[10px] text-muted-foreground pt-2 border-t mt-2">
-                  {resumos.length - napsPlot.length > 0 && (
+                  {napsSemGeo > 0 && (
                     <>
-                      {resumos.length - napsPlot.length} NAP(s) sem
-                      geolocalização não exibidas.
+                      {napsSemGeo} NAP(s) sem geolocalização não exibidas.
                     </>
                   )}
                 </div>
