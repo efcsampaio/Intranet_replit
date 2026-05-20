@@ -285,6 +285,7 @@ Deno.serve(async (req) => {
 
     // Carrega timestamp para modo incremental
     let since: string | null = null;
+    let resumePage: number | null = null;
     if (modo === "incremental") {
       const { data: ctrl } = await admin
         .from("sync_control")
@@ -296,9 +297,18 @@ Deno.serve(async (req) => {
         // Sem marco anterior: usar janela de 24h como fallback
         since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
       }
+    } else if (modo === "auto_full_sync" && !hasInicial) {
+      // Retoma da próxima página salva entre execuções (cron)
+      const { data: ctrl } = await admin
+        .from("sync_control")
+        .select("proxima_pagina_full")
+        .eq("id", "ixc-clientes")
+        .maybeSingle();
+      const pp = Number((ctrl as any)?.proxima_pagina_full ?? 1);
+      resumePage = Number.isFinite(pp) && pp >= 1 ? pp : 1;
     }
 
-    let paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? 1), 10000));
+    let paginaInicial = Math.max(1, Math.min(Number(body.pagina_inicial ?? resumePage ?? 1), 10000));
     let paginaFinal: number | null = null;
     if (modo === "intervalo") {
       if (hasFinal) paginaFinal = Math.max(paginaInicial, Math.min(Number(body.pagina_final), 10000));
