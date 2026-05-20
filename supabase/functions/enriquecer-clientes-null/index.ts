@@ -70,51 +70,51 @@ Deno.serve(async (req) => {
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const limite = Math.max(1, Math.min(Number(body.limite ?? 200), 500));
 
-    // 1) Buscar lote
+    // 1) Buscar lote (granularidade por contrato agora)
     const { data: lote, error: e1 } = await admin
       .from("clientes_ixc")
-      .select("id_cliente,login_pppoe,prefixo_nap")
+      .select("id_cliente,id_contrato,login_pppoe,prefixo_nap")
       .is("status_internet", null)
-      .not("id_cliente", "is", null)
-      .order("id_cliente", { ascending: true })
+      .not("id_contrato", "is", null)
+      .order("id_contrato", { ascending: true })
       .limit(limite);
     if (e1) throw new Error(`select: ${e1.message}`);
 
-    const ids: number[] = (lote ?? []).map((r: any) => Number(r.id_cliente));
-    const processados = ids.length;
+    const linhas = (lote ?? []).map((r: any) => ({
+      id_cliente: Number(r.id_cliente),
+      id_contrato: Number(r.id_contrato),
+    }));
+    const processados = linhas.length;
 
     let atualizados = 0;
     let ainda_null = 0;
 
-    // 2) Para cada id_cliente, busca cliente_contrato e faz update
-    for (let i = 0; i < ids.length; i += CONCURRENCY) {
-      const batch = ids.slice(i, i + CONCURRENCY);
-      await Promise.all(batch.map(async (cid) => {
+    // 2) Para cada contrato, busca cliente_contrato pelo id do contrato e atualiza
+    for (let i = 0; i < linhas.length; i += CONCURRENCY) {
+      const batch = linhas.slice(i, i + CONCURRENCY);
+      await Promise.all(batch.map(async ({ id_cliente, id_contrato }) => {
         try {
           const r = await ixcRequest(API_TOKEN, "cliente_contrato", {
-            qtype: "cliente_contrato.id_cliente", query: String(cid), oper: "=",
-            page: "1", rp: "50",
-            sortname: "cliente_contrato.id", sortorder: "desc",
+            qtype: "cliente_contrato.id", query: String(id_contrato), oper: "=",
+            page: "1", rp: "1",
           });
-          const reg = pickBest(r?.registros ?? []);
+          const reg = (r?.registros ?? [])[0] ?? null;
           const status_internet = reg ? clean(reg.status_internet) : null;
           const data_ativacao = reg ? toDate(reg.data_ativacao ?? reg.data_inicio ?? reg.data_inclusao) : null;
           const data_cancelamento = reg ? toDate(reg.data_cancelamento ?? reg.data_desativacao ?? reg.data_baixa) : null;
-          const id_contrato = reg?.id ? Number(reg.id) : null;
 
           if (status_internet) {
             const patch: Record<string, unknown> = { status_internet, sync_em: new Date().toISOString() };
-            if (id_contrato) patch.id_contrato = id_contrato;
             if (data_ativacao) patch.data_ativacao = data_ativacao;
             if (data_cancelamento) patch.data_cancelamento = data_cancelamento;
-            const { error } = await admin.from("clientes_ixc").update(patch).eq("id_cliente", cid);
+            const { error } = await admin.from("clientes_ixc").update(patch).eq("id_contrato", id_contrato);
             if (!error) atualizados++;
             else ainda_null++;
           } else {
             ainda_null++;
           }
         } catch (e) {
-          console.warn("enrich fail", cid, String(e).slice(0, 120));
+          console.warn("enrich fail", id_cliente, id_contrato, String(e).slice(0, 120));
           ainda_null++;
         }
       }));
