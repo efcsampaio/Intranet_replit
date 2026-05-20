@@ -23,15 +23,18 @@ import {
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { sliceLineByFraction, type Coord } from "@/lib/geo";
+import { sliceLineAroundPoint, type Coord } from "@/lib/geo";
 
 type NapResumo = {
   prefixo_nap: string;
-  total_clientes_nap: number;
-  ocupacao_pct: number;
+  total_clientes_nap?: number | null;
+  total_ativos?: number | null;
+  capacidade?: number | null;
+  ocupacao_pct: number | null;
   status_cor: "verde" | "amarelo" | "vermelho";
-  bairros: string[];
-  qtd_ruas: number;
+  bairros?: string[] | null;
+  qtd_ruas?: number | null;
+  numero_nap?: string | number | null;
 };
 
 type NapRua = {
@@ -86,7 +89,22 @@ const corLabel: Record<NapResumo["status_cor"], string> = {
 };
 
 // Comprimento aproximado do trecho de rua pintado por NAP, em metros
-const NAP_SEGMENT_METERS = 40;
+const NAP_SEGMENT_METERS = 70;
+
+function normalizeText(value: string | null | undefined) {
+  return (value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function statusFromOccupation(totalAtivos: number, capacidade: number, ocupacaoPct: number | null): NapResumo["status_cor"] {
+  const pct = ocupacaoPct ?? (capacidade > 0 ? (totalAtivos / capacidade) * 100 : 0);
+  if (pct >= 85) return "vermelho";
+  if (pct >= 60) return "amarelo";
+  return "verde";
+}
 
 // Aproximação simples: converte deslocamento em metros para graus de lat/lng
 function offsetLatLng(lat: number, lng: number, dxMeters: number, dyMeters: number) {
