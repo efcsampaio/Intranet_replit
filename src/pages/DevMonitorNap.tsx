@@ -345,6 +345,24 @@ const DevMonitorNap = () => {
               {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
             </Button>
           )}
+          {(isAdmin || isDev) && (
+            <label className="inline-flex">
+              <input
+                type="file"
+                accept=".kmz,application/vnd.google-earth.kmz"
+                className="hidden"
+                disabled={importingKmz}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleKmzUpload(f);
+                  e.target.value = "";
+                }}
+              />
+              <Button asChild size="sm" variant="outline" disabled={importingKmz}>
+                <span>{importingKmz ? "Importando KMZ..." : "Importar KMZ NAPs"}</span>
+              </Button>
+            </label>
+          )}
         </div>
 
         {enrichResult && (
