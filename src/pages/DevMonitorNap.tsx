@@ -116,7 +116,8 @@ const DevMonitorNap = () => {
       const { data, error } = await supabase
         .from("nap_ocupacao" as never)
         .select("*")
-        .order("ocupacao_pct", { ascending: false, nullsFirst: false });
+        .order("ocupacao_pct", { ascending: false, nullsFirst: false })
+        .range(0, 9999);
       if (!cancelado) {
         if (error) console.error("nap_ocupacao error:", error);
         setRows(((data as NapRow[]) || []));
