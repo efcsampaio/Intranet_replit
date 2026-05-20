@@ -262,15 +262,16 @@ const DevMonitorNap = () => {
       body: JSON.stringify({ limit: 30 }),
     });
     const text = await response.text();
+    console.log("[sync-ruas-osm] status:", response.status);
+    console.log("[sync-ruas-osm] body raw:", text);
     let result: any = {};
     try {
-      // pega o último bloco JSON válido do body (ignora heartbeats/espaços)
-      const jsonMatch = text.match(/\{[\s\S]*\}(?=[^}]*$)/);
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
       result = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
     } catch (e) {
       console.error("[sync-ruas-osm] parse error:", e, "raw text:", text);
     }
-    console.log("[sync-ruas-osm] response:", result);
+    console.log("[sync-ruas-osm] parsed result:", result);
     if (!response.ok) throw new Error(result?.error ?? `HTTP ${response.status}`);
     return result as {
       processed?: number;
