@@ -38,7 +38,11 @@ export interface InstallationContact {
   anticipation_target_date?: string | null;
   anticipation_invited_at?: string | null;
   confirmed_keep_original?: boolean | null;
+  rescheduled_at?: string | null;
+  original_scheduled_at?: string | null;
+  internal_notes?: string | null;
 }
+
 
 export function useAgendaInstalacoes(daysAhead: number = 7) {
   const qc = useQueryClient();

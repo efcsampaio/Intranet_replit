@@ -66,7 +66,7 @@ function mapStatusToStage(row: InstallationContact): StageKey {
   return "none";
 }
 
-type StatusFilter = "all" | "confirmed" | "pending" | "reschedule" | "execucao" | "finished";
+type StatusFilter = "all" | "confirmed" | "pending" | "reschedule" | "rescheduled_done" | "execucao" | "finished";
 
 export default function AgendaInstalacoes() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -236,6 +236,10 @@ export default function AgendaInstalacoes() {
   ).length;
   const execucao = filtered.filter((i) => !isFinished(i) && isExecucao(i)).length;
   const finalizadasLocal = filtered.filter(isFinished).length;
+  const solicitouReagendamento = filtered.filter(
+    (i) => !!(i as any).rescheduled_at,
+  ).length;
+
 
   // Quando o filtro de período cobre o dia atual, exibimos o número canônico
   // do dashboard comercial. Caso contrário, mantemos a contagem local da agenda.
@@ -270,6 +274,9 @@ export default function AgendaInstalacoes() {
       return filtered.filter(isPending);
     if (statusFilter === "reschedule")
       return filtered.filter((i) => !isFinished(i) && i.status_contato === "reagendar");
+    if (statusFilter === "rescheduled_done")
+      return filtered.filter((i) => !!(i as any).rescheduled_at);
+
     if (statusFilter === "execucao")
       return filtered.filter((i) => !isFinished(i) && isExecucao(i));
     if (statusFilter === "finished")
@@ -558,7 +565,7 @@ export default function AgendaInstalacoes() {
           </div>
 
           {/* BLOCO 2 — KPIs */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 [&>div]:!px-3 [&>div]:!py-3 sm:[&>div]:!px-6 sm:[&>div]:!py-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 [&>div]:!px-3 [&>div]:!py-3 sm:[&>div]:!px-6 sm:[&>div]:!py-5">
             <div className={glassCardClass + " animate-fade-in"}>
               <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
                 <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
@@ -612,7 +619,30 @@ export default function AgendaInstalacoes() {
               )}
               <p className={cardDescClass + " hidden sm:block"}>clientes sem resposta ou que pediram reagendamento</p>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setStatusFilter("rescheduled_done")}
+              className={glassCardClass + " animate-fade-in text-left hover:bg-white/[0.06] transition"}
+            >
+              <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+                <span className={cardLabelClass + " text-[10px] sm:text-xs leading-tight"}>
+                  <span className="sm:hidden">Reagendado</span>
+                  <span className="hidden sm:inline">Solicitou reagendamento</span>
+                </span>
+                <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 shrink-0">
+                  <CalendarRange className="h-4 w-4 text-violet-300" />
+                </div>
+              </div>
+              {isLoading ? (
+                <div className="skeleton-shimmer h-8 w-16 rounded-md" />
+              ) : (
+                <div className="text-2xl sm:text-3xl font-semibold text-violet-300 leading-tight">{solicitouReagendamento}</div>
+              )}
+              <p className={cardDescClass + " hidden sm:block"}>backoffice efetuou reagendamento para nova data</p>
+            </button>
           </div>
+
 
           {/* BLOCO 2.5 — Gráfico carga por período */}
           <PeriodoChart rows={filtered} />
@@ -671,6 +701,19 @@ export default function AgendaInstalacoes() {
                 >
                   Reagendamento <span className="ml-1 opacity-90">{reagendamentos}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("rescheduled_done")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "rescheduled_done"
+                      ? "bg-violet-500/20 border-violet-400/60 text-violet-300 shadow-[0_0_0_1px_rgba(167,139,250,0.25)]"
+                      : "bg-white/5 border-white/10 text-violet-300/80 hover:bg-violet-500/10"
+                  }`}
+                >
+                  Reagendado <span className="ml-1 opacity-90">{solicitouReagendamento}</span>
+                </button>
+
+
                 <button
                   type="button"
                   onClick={() => setStatusFilter("execucao")}

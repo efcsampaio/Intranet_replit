@@ -1105,10 +1105,12 @@ export type Database = {
           id: string
           internal_notes: string | null
           last_handoff_notified_at: string | null
+          original_scheduled_at: string | null
           os_id: string
           periodo: string | null
           phone: string
           reschedule_reason: string | null
+          rescheduled_at: string | null
           scheduled_at: string
           status_contato: string
           status_ixc: string | null
@@ -1135,10 +1137,12 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           last_handoff_notified_at?: string | null
+          original_scheduled_at?: string | null
           os_id: string
           periodo?: string | null
           phone: string
           reschedule_reason?: string | null
+          rescheduled_at?: string | null
           scheduled_at: string
           status_contato?: string
           status_ixc?: string | null
@@ -1165,10 +1169,12 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           last_handoff_notified_at?: string | null
+          original_scheduled_at?: string | null
           os_id?: string
           periodo?: string | null
           phone?: string
           reschedule_reason?: string | null
+          rescheduled_at?: string | null
           scheduled_at?: string
           status_contato?: string
           status_ixc?: string | null
