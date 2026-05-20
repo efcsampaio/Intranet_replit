@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
     console.log("[sync-ruas-osm] iniciando lote...");
     let body: { limit?: number; relinkOnly?: boolean } = {};
     try { body = await req.json(); } catch { /* ok */ }
-    const limit = Math.min(Math.max(body.limit ?? 30, 1), 100);
+    const limit = Math.min(Math.max(body.limit ?? 8, 1), 100);
     console.log("[sync-ruas-osm] limit:", limit);
 
     // ============================================================
