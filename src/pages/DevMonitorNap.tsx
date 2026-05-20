@@ -113,14 +113,30 @@ const DevMonitorNap = () => {
     let cancelado = false;
     (async () => {
       setLoading(true);
-      const { data, error } = await supabase
-        .from("nap_ocupacao" as never)
-        .select("*")
-        .order("ocupacao_pct", { ascending: false, nullsFirst: false })
-        .range(0, 9999);
+      const todas: NapRow[] = [];
+      const pageLimit = 1000;
+      let error: unknown = null;
+
+      for (let from = 0; ; from += pageLimit) {
+        const { data, error: pageError } = await supabase
+          .from("nap_ocupacao" as never)
+          .select("*")
+          .order("ocupacao_pct", { ascending: false, nullsFirst: false })
+          .range(from, from + pageLimit - 1);
+
+        if (pageError) {
+          error = pageError;
+          break;
+        }
+
+        const lote = ((data as NapRow[]) || []);
+        todas.push(...lote);
+        if (cancelado || lote.length < pageLimit) break;
+      }
+
       if (!cancelado) {
         if (error) console.error("nap_ocupacao error:", error);
-        setRows(((data as NapRow[]) || []));
+        setRows(todas);
         setLoading(false);
       }
     })();
