@@ -161,23 +161,33 @@ export default function DevMapaLeve() {
   async function loadAll() {
     setLoading(true);
     const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
-      supabase.from("nap_resumo" as any).select("*"),
-      supabase.from("nap_ruas" as any).select("*"),
-      supabase.from("nap_coords" as any).select("*"),
+      fetchAllRows("nap_ocupacao", "*", "numero_nap"),
+      fetchAllRows("nap_ruas", "*"),
+      fetchAllRows("nap_coords", "*", "prefixo_nap"),
       supabase
         .from("nap_geocode" as any)
         .select("prefixo_nap", { count: "exact", head: true })
         .not("latitude", "is", null),
-      supabase.from("nap_resumo" as any).select("prefixo_nap", { count: "exact", head: true }),
-      supabase.from("nap_faixa_numeracao" as any).select("prefixo_nap,rua,bairro,numero_ini,numero_fim,osm_id"),
-      supabase.from("rua_osm" as any).select("osm_id,nome,bairro,coords"),
+      supabase.from("nap_ocupacao" as any).select("numero_nap", { count: "exact", head: true }),
+      fetchAllRows("nap_faixa_numeracao", "prefixo_nap,rua,bairro,numero_ini,numero_fim,osm_id"),
+      fetchAllRows("rua_osm", "osm_id,nome,bairro,coords"),
     ]);
     if (r1.error) console.error(r1.error);
     if (r2.error) console.error(r2.error);
     if (r3.error) console.error(r3.error);
     if (r6.error) console.error(r6.error);
     if (r7.error) console.error(r7.error);
-    setResumos((r1.data as any) || []);
+    setResumos(((r1.data as any[]) || []).map((r: any) => ({
+      prefixo_nap: String(r.numero_nap ?? ""),
+      numero_nap: r.numero_nap,
+      total_clientes_nap: r.total_ativos ?? 0,
+      total_ativos: r.total_ativos ?? 0,
+      capacidade: r.capacidade ?? 16,
+      ocupacao_pct: r.ocupacao_pct ?? 0,
+      status_cor: statusFromOccupation(r.total_ativos ?? 0, r.capacidade ?? 16, r.ocupacao_pct ?? null),
+      bairros: null,
+      qtd_ruas: null,
+    })).filter((r) => r.prefixo_nap));
     setRuas((r2.data as any) || []);
     setCoords((r3.data as any) || []);
     setFaixas((r6.data as any) || []);
