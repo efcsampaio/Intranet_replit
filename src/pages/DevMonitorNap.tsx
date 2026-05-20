@@ -249,10 +249,30 @@ const DevMonitorNap = () => {
   }>({ totalProcessed: 0, faixas_com_rua: null, faixas_total: null, ruas_osm_total: null });
 
   async function callSyncOsmOnce() {
-    const { data, error } = await supabase.functions.invoke("sync-ruas-osm", { body: { limit: 30 } });
-    if (error) throw error;
-    console.log("[sync-ruas-osm] response:", data);
-    return data as {
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess?.session?.access_token;
+    const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sync-ruas-osm`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ limit: 30 }),
+    });
+    const text = await response.text();
+    let result: any = {};
+    try {
+      // pega o último bloco JSON válido do body (ignora heartbeats/espaços)
+      const jsonMatch = text.match(/\{[\s\S]*\}(?=[^}]*$)/);
+      result = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
+    } catch (e) {
+      console.error("[sync-ruas-osm] parse error:", e, "raw text:", text);
+    }
+    console.log("[sync-ruas-osm] response:", result);
+    if (!response.ok) throw new Error(result?.error ?? `HTTP ${response.status}`);
+    return result as {
       processed?: number;
       upserted_ruas?: number;
       ruas_osm?: number;
