@@ -519,7 +519,7 @@ const DevMonitorNap = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((r) => {
+              {paginated.map((r) => {
                 const st = statusFromPct(r.ocupacao_pct);
                 return (
                   <TableRow
