@@ -7,11 +7,11 @@ import { XMLParser } from "npm:fast-xml-parser@4.3.4";
 function parseNomeKmz(nomeRaw: string) {
   const nome = String(nomeRaw || "").trim().toUpperCase();
   let m = nome.match(/^CA[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: `CA_${m[1]}`, tipo: "CA", prefixo: m[1], nomeExibido: `NAP ${m[1]}` };
+  if (m) return { nomeKmz: `CA_${m[1]}`, tipo: "CA", prefixoNap: m[1], nomeExibido: `NAP ${m[1]}` };
   m = nome.match(/^ARG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: `ARG_${m[1]}`, tipo: "ARG", prefixo: m[1], nomeExibido: `NAP ARG_${m[1]}` };
+  if (m) return { nomeKmz: `ARG_${m[1]}`, tipo: "ARG", prefixoNap: `ARG_${m[1]}`, nomeExibido: `NAP ARG_${m[1]}` };
   m = nome.match(/^DG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: `DG_${m[1]}`, tipo: "DG", prefixo: m[1], nomeExibido: `NAP DG_${m[1]}` };
+  if (m) return { nomeKmz: `DG_${m[1]}`, tipo: "DG", prefixoNap: `DG_${m[1]}`, nomeExibido: `NAP DG_${m[1]}` };
   return null;
 }
 
@@ -105,7 +105,8 @@ Deno.serve(async (req) => {
       const row = {
         nome_kmz: parsed.nomeKmz,
         tipo: parsed.tipo,
-        prefixo: parsed.prefixo,
+        prefixo: parsed.prefixoNap,
+        prefixo_nap: parsed.prefixoNap,
         nome_exibido: parsed.nomeExibido,
         lat,
         lng,
@@ -131,8 +132,8 @@ Deno.serve(async (req) => {
     const { data: applyResult, error: applyError } = await supabase.rpc("apply_nap_kmz_to_naps");
     if (applyError) throw new Error(`Erro atualizando NAPs: ${applyError.message}`);
     const resultRow = Array.isArray(applyResult) ? applyResult[0] : applyResult;
-    const napsTipoUpdated = resultRow?.naps_tipo_atualizado ?? 0;
-    const napsCoordsUpdated = resultRow?.naps_coords_atualizado ?? 0;
+    const napsInseridas = resultRow?.naps_inseridas ?? 0;
+    const napsAtualizadas = resultRow?.naps_atualizadas ?? 0;
 
     return new Response(
       JSON.stringify({
@@ -143,8 +144,8 @@ Deno.serve(async (req) => {
         ignorados,
         sem_ponto: semPonto,
         upserted_nap_kmz: upserted,
-        naps_tipo_atualizado: napsTipoUpdated,
-        naps_coords_atualizado: napsCoordsUpdated,
+        naps_inseridas: napsInseridas,
+        naps_atualizadas: napsAtualizadas,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

@@ -1414,6 +1414,7 @@ export type Database = {
           nome_exibido: string
           nome_kmz: string
           prefixo: string
+          prefixo_nap: string | null
           raw_coords: string | null
           tipo: string
         }
@@ -1425,6 +1426,7 @@ export type Database = {
           nome_exibido: string
           nome_kmz: string
           prefixo: string
+          prefixo_nap?: string | null
           raw_coords?: string | null
           tipo: string
         }
@@ -1436,6 +1438,7 @@ export type Database = {
           nome_exibido?: string
           nome_kmz?: string
           prefixo?: string
+          prefixo_nap?: string | null
           raw_coords?: string | null
           tipo?: string
         }
@@ -1450,6 +1453,7 @@ export type Database = {
           lng: number | null
           logradouro_base: string | null
           logradouros: string[] | null
+          nome_exibido: string | null
           num_max: number | null
           num_min: number | null
           prefixo_nap: string
@@ -1465,6 +1469,7 @@ export type Database = {
           lng?: number | null
           logradouro_base?: string | null
           logradouros?: string[] | null
+          nome_exibido?: string | null
           num_max?: number | null
           num_min?: number | null
           prefixo_nap: string
@@ -1480,6 +1485,7 @@ export type Database = {
           lng?: number | null
           logradouro_base?: string | null
           logradouros?: string[] | null
+          nome_exibido?: string | null
           num_max?: number | null
           num_min?: number | null
           prefixo_nap?: string
@@ -2259,8 +2265,8 @@ export type Database = {
       apply_nap_kmz_to_naps: {
         Args: never
         Returns: {
-          naps_coords_atualizado: number
-          naps_tipo_atualizado: number
+          naps_atualizadas: number
+          naps_inseridas: number
         }[]
       }
       atualizar_descricoes_naps: {
