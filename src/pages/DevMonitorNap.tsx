@@ -251,10 +251,11 @@ const DevMonitorNap = () => {
   async function callSyncOsmOnce() {
     const { data, error } = await supabase.functions.invoke("sync-ruas-osm", { body: { limit: 30 } });
     if (error) throw error;
+    console.log("[sync-ruas-osm] response:", data);
     return data as {
-      processados?: number;
+      processed?: number;
       upserted_ruas?: number;
-      ruas_osm_total?: number;
+      ruas_osm?: number;
       faixas_com_rua?: number;
       faixas_total?: number;
     };
