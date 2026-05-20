@@ -362,7 +362,13 @@ Deno.serve(async (req) => {
     let upsertedRuas = 0;
     let linkedFaixas = 0;
 
+    let abortedByBudget = false;
     for (const alvo of alvos) {
+      if (Date.now() - startedAt > BUDGET_MS) {
+        console.warn("[sync-ruas-osm] orçamento de tempo esgotado, interrompendo loop Overpass");
+        abortedByBudget = true;
+        break;
+      }
       try {
         const ways = await overpassQuery(alvo.rua, alvo.bairro);
         if (!ways.length) {
