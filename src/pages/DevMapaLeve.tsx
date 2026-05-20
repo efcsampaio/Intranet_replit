@@ -389,6 +389,56 @@ export default function DevMapaLeve() {
     return m;
   }, [ruasOsm]);
 
+  // Indexa rua_osm por nome normalizado (várias ruas podem ter o mesmo nome — partes)
+  const ruaOsmByNome = useMemo(() => {
+    const m = new Map<string, RuaOsm[]>();
+    ruasOsm.forEach((r) => {
+      const k = normalizeText(r.nome);
+      if (!k) return;
+      const arr = m.get(k) || [];
+      arr.push(r);
+      m.set(k, arr);
+    });
+    return m;
+  }, [ruasOsm]);
+
+  // Escolhe a melhor polyline OSM para uma NAP: prefere o osm_id da faixa,
+  // mas se houver outras polylines com o mesmo nome de rua mais próximas
+  // do ponto da NAP, usa a mais próxima — corrige o desalinhamento quando
+  // o OSM fatia a rua em vários ways.
+  function pickBestOsmLine(n: NapPlot): RuaOsm | null {
+    const candidatas: RuaOsm[] = [];
+    const seen = new Set<number>();
+
+    const add = (r: RuaOsm | undefined | null) => {
+      if (!r) return;
+      const id = Number(r.osm_id);
+      if (seen.has(id)) return;
+      seen.add(id);
+      candidatas.push(r);
+    };
+
+    if (n.osm_id != null) add(ruaOsmById.get(n.osm_id));
+
+    const nomes = new Set<string>();
+    if (n.ruaPrincipal) nomes.add(normalizeText(n.ruaPrincipal));
+    (ruasPorNap.get(n.prefixo_nap) || []).forEach((r) => nomes.add(normalizeText(r.rua)));
+    nomes.forEach((nome) => (ruaOsmByNome.get(nome) || []).forEach(add));
+
+    let melhor: { rua: RuaOsm; dist: number } | null = null;
+    for (const rua of candidatas) {
+      if (rua.coords.length < 2) continue;
+      const cf = closestFractionOnLine(rua.coords, [n.lat, n.lng]);
+      if (!cf) continue;
+      if (cf.distanceMeters > 80) continue; // só serve se a rua passa perto da NAP
+      if (!melhor || cf.distanceMeters < melhor.dist) {
+        melhor = { rua, dist: cf.distanceMeters };
+      }
+    }
+    return melhor?.rua ?? null;
+  }
+
+
 
   return (
     <div className="h-screen flex flex-col bg-background">
