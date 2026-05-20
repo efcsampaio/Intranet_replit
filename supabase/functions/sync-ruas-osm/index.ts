@@ -13,15 +13,33 @@ const OVERPASS_ENDPOINTS = [
   "https://overpass.private.coffee/api/interpreter",
 ];
 
-function normalizeNome(s: string): string {
-  return (s || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+// ====== Normalização ======
+// Remove acentos, pontuação, prefixos comuns ("rua", "av", etc.) e
+// reduz a múltiplos espaços. Usado tanto para gravar rua_osm.nome_norm
+// quanto para casar nap_faixa_numeracao.rua → rua_osm.nome_norm.
+function normalizeStreetCore(nome: string | null | undefined): string {
+  if (!nome) return "";
+  return nome
     .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // tira acentos
+    .replace(/^[\s.,]+|[\s.,]+$/g, "") // tira pontas
     .replace(
-      /^(rua|r\.|avenida|av\.|av|travessa|tv\.|rodovia|rod\.|alameda|al\.|praca|praça|estrada|est\.)\s+/i,
+      /^(rua|r|r\.|avenida|av|av\.|rodovia|rod|rod\.|estrada|est|est\.|alameda|al|al\.|travessa|tv|tv\.|praca|praça|pca|pca\.)\s+/i,
       "",
     )
+    .replace(/[^a-z0-9\s]/g, "") // tira símbolos
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeBairro(nome: string | null | undefined): string {
+  if (!nome) return "";
+  return nome
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -37,11 +55,7 @@ type OverpassWay = {
 const BBOX = "-24.05,-46.75,-23.55,-46.35";
 
 async function overpassQuery(rua: string, bairro: string | null): Promise<OverpassWay[]> {
-  // Remove prefixo "Rua/Av/Travessa/..." porque no OSM o tag name geralmente NÃO inclui
-  const semPrefixo = rua.replace(
-    /^(rua|r\.|avenida|av\.|av|travessa|tv\.|rodovia|rod\.|alameda|al\.|praca|praça|estrada|est\.)\s+/i,
-    "",
-  );
+  const semPrefixo = normalizeStreetCore(rua) || rua;
   const safe = semPrefixo.replace(/["\\]/g, " ").trim();
   const q = `[out:json][timeout:25];
 way["highway"]["name"~"${safe}",i](${BBOX});
@@ -101,13 +115,127 @@ Deno.serve(async (req) => {
 
   try {
     console.log("[sync-ruas-osm] iniciando lote...");
-    let body: { limit?: number } = {};
+    let body: { limit?: number; relinkOnly?: boolean } = {};
     try { body = await req.json(); } catch { /* ok */ }
     const limit = Math.min(Math.max(body.limit ?? 30, 1), 100);
     console.log("[sync-ruas-osm] limit:", limit);
 
-    // Passo 1: faixas sem osm_id → dedup (rua, bairro)
-    console.log("[sync-ruas-osm] buscando faixas sem osm_id...");
+    // ============================================================
+    // PASSO 0: RE-VÍNCULO TOLERANTE (sem Overpass)
+    // Para cada faixa sem osm_id, tenta casar pelo nome_norm
+    // contra as ruas já presentes em rua_osm.
+    // ============================================================
+    console.log("[sync-ruas-osm] [relink] carregando rua_osm para indexar por nome_norm...");
+    const { data: ruasOsm, error: ruasErr } = await supabase
+      .from("rua_osm")
+      .select("osm_id,nome,nome_norm,bairro")
+      .limit(20000);
+    if (ruasErr) throw new Error(`select rua_osm: ${ruasErr.message}`);
+
+    // Índice nome_norm → [{osm_id, bairroNorm}]
+    const indexByNorm = new Map<string, { osm_id: number; bairroNorm: string }[]>();
+    for (const r of (ruasOsm as any[]) || []) {
+      const k = r.nome_norm || normalizeStreetCore(r.nome);
+      if (!k) continue;
+      const list = indexByNorm.get(k) ?? [];
+      list.push({ osm_id: r.osm_id, bairroNorm: normalizeBairro(r.bairro) });
+      indexByNorm.set(k, list);
+    }
+    console.log("[sync-ruas-osm] [relink] chaves únicas nome_norm:", indexByNorm.size);
+
+    const { data: faixasSemOsm, error: fsoErr } = await supabase
+      .from("nap_faixa_numeracao")
+      .select("rua,bairro")
+      .is("osm_id", null)
+      .not("rua", "is", null)
+      .limit(5000);
+    if (fsoErr) throw new Error(`select faixas (relink): ${fsoErr.message}`);
+    console.log("[sync-ruas-osm] [relink] faixas sem osm_id:", faixasSemOsm?.length ?? 0);
+
+    // dedup (rua, bairro) com contagem de faixas por par
+    const pares = new Map<string, { rua: string; bairro: string | null; count: number }>();
+    for (const f of (faixasSemOsm as any[]) || []) {
+      const key = `${f.rua}::${f.bairro ?? ""}`;
+      const cur = pares.get(key);
+      if (cur) cur.count++;
+      else pares.set(key, { rua: f.rua, bairro: f.bairro ?? null, count: 1 });
+    }
+    console.log("[sync-ruas-osm] [relink] pares (rua,bairro) únicos:", pares.size);
+
+    let relinked = 0;
+    let relinkAmbiguous = 0;
+    let relinkMiss = 0;
+    for (const par of pares.values()) {
+      const faixaCore = normalizeStreetCore(par.rua);
+      if (!faixaCore) { relinkMiss++; continue; }
+      const candidatos = indexByNorm.get(faixaCore);
+      if (!candidatos || candidatos.length === 0) { relinkMiss++; continue; }
+
+      let escolhido: number | null = null;
+      if (candidatos.length === 1) {
+        escolhido = candidatos[0].osm_id;
+      } else {
+        const bairroNorm = normalizeBairro(par.bairro);
+        if (bairroNorm) {
+          const porBairro = candidatos.filter((c) => c.bairroNorm === bairroNorm);
+          if (porBairro.length === 1) escolhido = porBairro[0].osm_id;
+        }
+        if (!escolhido) {
+          console.warn(
+            "[sync-ruas-osm] múltiplas ruas OSM para",
+            par.rua,
+            par.bairro,
+            candidatos.map((c) => c.osm_id),
+          );
+          relinkAmbiguous++;
+          continue;
+        }
+      }
+
+      let upd = supabase
+        .from("nap_faixa_numeracao")
+        .update({ osm_id: escolhido })
+        .is("osm_id", null)
+        .eq("rua", par.rua);
+      if (par.bairro) upd = upd.eq("bairro", par.bairro);
+      const { error: updErr } = await upd;
+      if (updErr) {
+        console.error("[sync-ruas-osm] [relink] update falhou:", updErr.message);
+        continue;
+      }
+      relinked += par.count;
+    }
+    console.log(
+      `[sync-ruas-osm] [relink] vinculados=${relinked} ambíguos=${relinkAmbiguous} sem_match=${relinkMiss}`,
+    );
+
+    // Se o caller só quer re-vínculo (não buscar novas ruas no OSM), pula Overpass.
+    if (body.relinkOnly) {
+      const [ruasTotal, faixasComRua, faixasTotal] = await Promise.all([
+        supabase.from("rua_osm").select("*", { count: "exact", head: true }),
+        supabase
+          .from("nap_faixa_numeracao")
+          .select("*", { count: "exact", head: true })
+          .not("osm_id", "is", null),
+        supabase.from("nap_faixa_numeracao").select("*", { count: "exact", head: true }),
+      ]);
+      return jsonResp({
+        ok: true,
+        processed: relinked,
+        relinked,
+        relink_ambiguous: relinkAmbiguous,
+        relink_miss: relinkMiss,
+        ruas_osm: ruasTotal.count ?? 0,
+        faixas_com_rua: faixasComRua.count ?? 0,
+        faixas_total: faixasTotal.count ?? 0,
+      });
+    }
+
+    // ============================================================
+    // PASSO 1: faixas ainda sem osm_id → dedup por (rua, bairro)
+    // (para buscar no Overpass)
+    // ============================================================
+    console.log("[sync-ruas-osm] buscando faixas sem osm_id (pós relink)...");
     const { data: faixas, error: faixasErr } = await supabase
       .from("nap_faixa_numeracao")
       .select("rua,bairro")
@@ -139,7 +267,6 @@ Deno.serve(async (req) => {
         if (!ways.length) {
           results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: "sem match no OSM" });
         } else {
-          // upsert de TODOS os ways retornados (rua pode ter vários segmentos)
           const rows = ways.map((w) => {
             const nome = w.tags?.name ?? alvo.rua;
             const bairroOsm =
@@ -150,7 +277,7 @@ Deno.serve(async (req) => {
             return {
               osm_id: w.id,
               nome,
-              nome_norm: normalizeNome(nome),
+              nome_norm: normalizeStreetCore(nome),
               bairro: bairroOsm,
               coords: w.geometry!.map((g) => [g.lat, g.lon]),
             };
@@ -165,10 +292,18 @@ Deno.serve(async (req) => {
           }
           upsertedRuas += rows.length;
 
-          // Passo 4: vincular osm_id na faixa pelo nome_norm
-          // Pega o primeiro way (mais comum) para usar como osm_id alvo
-          const ruaNorm = normalizeNome(alvo.rua);
-          const matchRow = rows.find((r) => r.nome_norm === ruaNorm) ?? rows[0];
+          // Vínculo: tenta casar pelo nome_norm (preferindo match exato)
+          const ruaNorm = normalizeStreetCore(alvo.rua);
+          const bairroNorm = normalizeBairro(alvo.bairro);
+          const matchesNorm = rows.filter((r) => r.nome_norm === ruaNorm);
+          let matchRow = matchesNorm[0];
+          if (matchesNorm.length > 1 && bairroNorm) {
+            const byBairro = matchesNorm.find(
+              (r) => normalizeBairro(r.bairro) === bairroNorm,
+            );
+            if (byBairro) matchRow = byBairro;
+          }
+          if (!matchRow) matchRow = rows[0];
 
           let upd = supabase
             .from("nap_faixa_numeracao")
@@ -195,11 +330,10 @@ Deno.serve(async (req) => {
         console.error(`[sync-ruas-osm] erro em "${alvo.rua}":`, e?.message ?? e);
         results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: e?.message ?? String(e) });
       }
-      // throttle entre chamadas Overpass
       await new Promise((r) => setTimeout(r, 500));
     }
 
-    // Passo 5: métricas cumulativas
+    // Métricas finais
     const [ruasTotal, faixasComRua, faixasTotal] = await Promise.all([
       supabase.from("rua_osm").select("*", { count: "exact", head: true }),
       supabase
@@ -212,6 +346,9 @@ Deno.serve(async (req) => {
     return jsonResp({
       ok: true,
       processed: alvos.length,
+      relinked,
+      relink_ambiguous: relinkAmbiguous,
+      relink_miss: relinkMiss,
       upserted_ruas: upsertedRuas,
       linked_faixas: linkedFaixas,
       ruas_osm: ruasTotal.count ?? 0,
