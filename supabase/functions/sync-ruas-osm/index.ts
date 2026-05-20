@@ -173,17 +173,24 @@ Deno.serve(async (req) => {
     console.log("[sync-ruas-osm] [relink] chaves únicas nome_norm:", indexByNorm.size);
 
     // Coords das NAPs (para desempate geográfico)
-    const { data: napsData } = await supabase
-      .from("naps")
-      .select("prefixo_nap,lat,lng")
-      .not("lat", "is", null)
-      .not("lng", "is", null)
-      .range(0, 19999);
+    // Paginação manual para furar o max-rows do PostgREST
     const napCoords = new Map<string, { lat: number; lng: number }>();
-    for (const n of (napsData as any[]) || []) {
-      if (n.prefixo_nap && n.lat != null && n.lng != null) {
-        napCoords.set(n.prefixo_nap, { lat: Number(n.lat), lng: Number(n.lng) });
+    const PAGE = 1000;
+    for (let off = 0; off < 20000; off += PAGE) {
+      const { data: page, error: napErr } = await supabase
+        .from("naps")
+        .select("prefixo_nap,lat,lng")
+        .not("lat", "is", null)
+        .not("lng", "is", null)
+        .range(off, off + PAGE - 1);
+      if (napErr) { console.error("[sync-ruas-osm] naps page erro:", napErr.message); break; }
+      const rows = (page as any[]) || [];
+      for (const n of rows) {
+        if (n.prefixo_nap && n.lat != null && n.lng != null) {
+          napCoords.set(n.prefixo_nap, { lat: Number(n.lat), lng: Number(n.lng) });
+        }
       }
+      if (rows.length < PAGE) break;
     }
     console.log("[sync-ruas-osm] [relink] naps com coordenada:", napCoords.size);
 
