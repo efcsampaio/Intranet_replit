@@ -88,11 +88,14 @@ Deno.serve(async (req) => {
     });
 
   try {
+    console.log("[sync-ruas-osm] iniciando lote...");
     let body: { limit?: number } = {};
     try { body = await req.json(); } catch { /* ok */ }
     const limit = Math.min(Math.max(body.limit ?? 30, 1), 100);
+    console.log("[sync-ruas-osm] limit:", limit);
 
     // Passo 1: faixas sem osm_id → dedup (rua, bairro)
+    console.log("[sync-ruas-osm] buscando faixas sem osm_id...");
     const { data: faixas, error: faixasErr } = await supabase
       .from("nap_faixa_numeracao")
       .select("rua,bairro")
@@ -100,6 +103,7 @@ Deno.serve(async (req) => {
       .not("rua", "is", null)
       .limit(2000);
     if (faixasErr) throw new Error(`select faixas: ${faixasErr.message}`);
+    console.log("[sync-ruas-osm] faixas encontradas:", faixas?.length);
 
     const seen = new Set<string>();
     const alvos: { rua: string; bairro: string | null }[] = [];
@@ -111,6 +115,7 @@ Deno.serve(async (req) => {
       alvos.push({ rua: r.rua, bairro: r.bairro ?? null });
       if (alvos.length >= limit) break;
     }
+    console.log("[sync-ruas-osm] ruas distintas a processar:", alvos.length, alvos.map((a) => a.rua));
 
     const results: any[] = [];
     let upsertedRuas = 0;
@@ -118,7 +123,7 @@ Deno.serve(async (req) => {
 
     for (const alvo of alvos) {
       try {
-        const ways = await overpassQuery(alvo.rua);
+        const ways = await overpassQuery(alvo.rua, alvo.bairro);
         if (!ways.length) {
           results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: "sem match no OSM" });
         } else {
