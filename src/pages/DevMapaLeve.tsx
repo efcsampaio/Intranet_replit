@@ -738,27 +738,6 @@ export default function DevMapaLeve() {
         </div>
       </div>
 
-      <NapDetailSheet
-        napNumero={selectedNap}
-        open={!!selectedNap}
-        onOpenChange={(o) => !o && setSelectedNap(null)}
-        canEditCapacity={canEditCapacity}
-        userEmail={user?.email ?? null}
-        onCapacityUpdated={(napStr, capacidade, pct) => {
-          setResumos((prev) =>
-            prev.map((r) =>
-              r.prefixo_nap === napStr
-                ? {
-                    ...r,
-                    capacidade,
-                    ocupacao_pct: pct,
-                    status_cor: statusFromOccupation(r.total_ativos ?? 0, capacidade, pct),
-                  }
-                : r,
-            ),
-          );
-        }}
-      />
     </div>
   );
 }
