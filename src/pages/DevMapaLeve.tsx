@@ -150,6 +150,11 @@ export default function DevMapaLeve() {
       coords: Array.isArray(r.coords) ? r.coords : [],
     })));
     setGeocodStats({ feitos: r4.count || 0, total: r5.count || 0 });
+    const { count: semGeoCount } = await supabase
+      .from("naps")
+      .select("*", { count: "exact", head: true })
+      .is("lat", null);
+    setNapsSemGeo(semGeoCount || 0);
     setLoading(false);
   }
 
