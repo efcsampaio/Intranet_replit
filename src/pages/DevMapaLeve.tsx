@@ -467,6 +467,32 @@ export default function DevMapaLeve() {
             />
           </div>
           <div className="flex items-center gap-1.5 ml-auto">
+            {ixcStats && (
+              <div
+                className="hidden md:flex items-center gap-1.5 px-2.5 h-9 rounded-md border bg-card text-[11px] leading-none"
+                title="Logins ativos no IXC vinculados a alguma NAP cadastrada"
+              >
+                <span className="text-muted-foreground uppercase tracking-wide">IXC</span>
+                <span className="font-semibold tabular-nums">
+                  {ixcStats.comNap.toLocaleString("pt-BR")}
+                </span>
+                <span className="text-muted-foreground">/</span>
+                <span className="font-semibold tabular-nums">
+                  {ixcStats.ativos.toLocaleString("pt-BR")}
+                </span>
+                <span
+                  className={
+                    ixcStats.ativos > 0 && ixcStats.comNap / ixcStats.ativos >= 0.9
+                      ? "text-emerald-500"
+                      : ixcStats.comNap / Math.max(ixcStats.ativos, 1) >= 0.7
+                      ? "text-amber-500"
+                      : "text-destructive"
+                  }
+                >
+                  ({ixcStats.ativos > 0 ? Math.round((ixcStats.comNap / ixcStats.ativos) * 100) : 0}%)
+                </span>
+              </div>
+            )}
             <Button
               variant="ghost"
               size="sm"
