@@ -37,7 +37,12 @@ type OverpassWay = {
 const BBOX = "-24.05,-46.75,-23.55,-46.35";
 
 async function overpassQuery(rua: string, bairro: string | null): Promise<OverpassWay[]> {
-  const safe = rua.replace(/["\\]/g, " ").trim();
+  // Remove prefixo "Rua/Av/Travessa/..." porque no OSM o tag name geralmente NÃO inclui
+  const semPrefixo = rua.replace(
+    /^(rua|r\.|avenida|av\.|av|travessa|tv\.|rodovia|rod\.|alameda|al\.|praca|praça|estrada|est\.)\s+/i,
+    "",
+  );
+  const safe = semPrefixo.replace(/["\\]/g, " ").trim();
   const q = `[out:json][timeout:25];
 way["highway"]["name"~"${safe}",i](${BBOX});
 out geom;`;
