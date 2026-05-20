@@ -65,7 +65,7 @@ out geom;`;
   let lastErr = "";
   for (const url of OVERPASS_ENDPOINTS) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     try {
       const res = await fetch(url, {
         method: "POST",
