@@ -212,6 +212,14 @@ export default function DevMapaLeve() {
       .select("*", { count: "exact", head: true })
       .is("lat", null);
     setNapsSemGeo(semGeoCount || 0);
+
+    // Contador IXC: logins ativos x ativos vinculados a alguma NAP
+    const [{ count: ativos }, { count: comNap }] = await Promise.all([
+      supabase.from("clientes_ixc").select("*", { count: "exact", head: true }).eq("status_internet", "A"),
+      supabase.from("clientes_ixc").select("*", { count: "exact", head: true }).eq("status_internet", "A").not("prefixo_nap", "is", null),
+    ]);
+    setIxcStats({ ativos: ativos || 0, comNap: comNap || 0 });
+
     setLoading(false);
   }
 
