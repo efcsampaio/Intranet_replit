@@ -57,7 +57,7 @@ const BBOX = "-24.05,-46.75,-23.55,-46.35";
 async function overpassQuery(rua: string, bairro: string | null): Promise<OverpassWay[]> {
   const semPrefixo = normalizeStreetCore(rua) || rua;
   const safe = semPrefixo.replace(/["\\]/g, " ").trim();
-  const q = `[out:json][timeout:25];
+  const q = `[out:json][timeout:10];
 way["highway"]["name"~"${safe}",i](${BBOX});
 out geom;`;
 
@@ -65,7 +65,7 @@ out geom;`;
   let lastErr = "";
   for (const url of OVERPASS_ENDPOINTS) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
     console.log("[sync-ruas-osm] iniciando lote...");
     let body: { limit?: number; relinkOnly?: boolean } = {};
     try { body = await req.json(); } catch { /* ok */ }
-    const limit = Math.min(Math.max(body.limit ?? 30, 1), 100);
+    const limit = Math.min(Math.max(body.limit ?? 8, 1), 100);
     console.log("[sync-ruas-osm] limit:", limit);
 
     // ============================================================
