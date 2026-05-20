@@ -121,74 +121,64 @@ async function processarPagina(opts: {
     id_contrato: cleanText(reg.id_contrato),
   }));
 
-  // 2) Dedup por id_cliente dentro da página
-  const byCliente = new Map<string, Rad>();
-  const isCa = (l: string | null) => !!l && /^ca_[a-z0-9]+@/i.test(l);
+  // 2) Granularidade = 1 linha por CONTRATO. Sem dedupar por id_cliente:
+  //    clientes com múltiplos contratos/logins agora são todos refletidos.
+  //    Rads sem id_contrato (raros) buscam contratos do cliente como fallback.
+  type EnrichedRad = { login: string | null; id_cliente: string; id_contrato: string };
+  const enriched: EnrichedRad[] = [];
+  const radsSemContrato: Rad[] = [];
   for (const rad of rads) {
     if (!rad.id_cliente) continue;
-    const prev = byCliente.get(rad.id_cliente);
-    if (!prev) { byCliente.set(rad.id_cliente, rad); continue; }
-    if (isCa(rad.login) && !isCa(prev.login)) { byCliente.set(rad.id_cliente, rad); continue; }
-    if (isCa(rad.login) === isCa(prev.login)) {
-      const a = Number(rad.id_contrato ?? 0); const b = Number(prev.id_contrato ?? 0);
-      if (a > b) byCliente.set(rad.id_cliente, rad);
-    }
+    if (rad.id_contrato) enriched.push({ login: rad.login, id_cliente: rad.id_cliente, id_contrato: rad.id_contrato });
+    else radsSemContrato.push(rad);
   }
-  const clienteIds = [...byCliente.keys()];
-  if (clienteIds.length === 0) {
+
+  for (let i = 0; i < radsSemContrato.length; i += concurrency) {
+    const batch = radsSemContrato.slice(i, i + concurrency);
+    await Promise.all(batch.map(async (rad) => {
+      try {
+        const r3 = await ixcRequest(apiToken, "cliente_contrato", {
+          qtype: "cliente_contrato.id_cliente", query: rad.id_cliente!, oper: "=",
+          page: "1", rp: "50",
+          sortname: "cliente_contrato.id", sortorder: "desc",
+        });
+        const list: any[] = r3?.registros ?? [];
+        for (const reg of list) {
+          const idc = cleanText(reg.id);
+          if (!idc) continue;
+          enriched.push({ login: rad.login, id_cliente: rad.id_cliente!, id_contrato: idc });
+        }
+      } catch (e) { console.warn("contratos do cliente fail", rad.id_cliente, String(e).slice(0, 120)); }
+    }));
+  }
+
+  if (enriched.length === 0) {
     return { rad_count: rads.length, clientes_distintos: 0, upserts: 0, total_api: totalApi };
   }
 
-  // 3) cliente_contrato
-  // Fallback: se rad.id_contrato vier vazio, busca por cliente_contrato.id_cliente
-  // e escolhe o "melhor" contrato (preferindo ativo 'A', depois maior id).
+  const clienteIds = [...new Set(enriched.map((r) => r.id_cliente))];
+  const contratoIds = [...new Set(enriched.map((r) => r.id_contrato))];
+
+  // 3) cliente_contrato: 1 lookup por contrato
   const contratoInfo = new Map<string, { status_internet: string | null; data_ativacao: string | null; data_cancelamento: string | null }>();
-  const pickFromList = (regs: any[]) => {
-    if (!regs?.length) return null;
-    const score = (r: any) => {
-      const st = cleanText(r.status_internet);
-      if (st === "A") return 4;
-      if (st === "FA" || st === "CM") return 3;
-      if (st === "CA" || st === "D") return 2;
-      if (st) return 1;
-      return 0;
-    };
-    return [...regs].sort((a, b) => {
-      const ds = score(b) - score(a);
-      if (ds !== 0) return ds;
-      return Number(b.id ?? 0) - Number(a.id ?? 0);
-    })[0];
-  };
-  for (let i = 0; i < clienteIds.length; i += concurrency) {
-    const batch = clienteIds.slice(i, i + concurrency);
-    await Promise.all(batch.map(async (cid) => {
-      const rad = byCliente.get(cid)!;
+  for (let i = 0; i < contratoIds.length; i += concurrency) {
+    const batch = contratoIds.slice(i, i + concurrency);
+    await Promise.all(batch.map(async (idc) => {
       try {
-        let reg: any = null;
-        if (rad.id_contrato) {
-          const r2 = await ixcRequest(apiToken, "cliente_contrato", {
-            qtype: "cliente_contrato.id", query: rad.id_contrato, oper: "=", page: "1", rp: "1",
-          });
-          reg = (r2?.registros ?? [])[0] ?? null;
-        }
-        if (!reg) {
-          // Fallback via id_cliente
-          const r3 = await ixcRequest(apiToken, "cliente_contrato", {
-            qtype: "cliente_contrato.id_cliente", query: cid, oper: "=", page: "1", rp: "50",
-            sortname: "cliente_contrato.id", sortorder: "desc",
-          });
-          reg = pickFromList(r3?.registros ?? []);
-        }
-        if (reg) contratoInfo.set(cid, {
+        const r2 = await ixcRequest(apiToken, "cliente_contrato", {
+          qtype: "cliente_contrato.id", query: idc, oper: "=", page: "1", rp: "1",
+        });
+        const reg = (r2?.registros ?? [])[0];
+        if (reg) contratoInfo.set(idc, {
           status_internet: cleanText(reg.status_internet),
           data_ativacao: toDate(reg.data_ativacao ?? reg.data_inicio ?? reg.data_inclusao),
           data_cancelamento: toDate(reg.data_cancelamento ?? reg.data_desativacao ?? reg.data_baixa),
         });
-      } catch (e) { console.warn("contrato fail", cid, String(e).slice(0, 120)); }
+      } catch (e) { console.warn("contrato fail", idc, String(e).slice(0, 120)); }
     }));
   }
 
-  // 4) cliente
+  // 4) cliente (1 lookup por cliente distinto)
   const clienteInfo = new Map<string, { nome: string | null; endereco: string | null; logradouro: string | null; numero: string | null; bairro: string | null; cidade_id: string | null; status_cliente: string | null }>();
   for (let i = 0; i < clienteIds.length; i += concurrency) {
     const batch = clienteIds.slice(i, i + concurrency);
@@ -223,11 +213,10 @@ async function processarPagina(opts: {
     }));
   }
 
-  // 6) upsert
-  const rows = clienteIds.map((cid) => {
-    const rad = byCliente.get(cid)!;
-    const c = clienteInfo.get(cid);
-    const ct = contratoInfo.get(cid);
+  // 6) upsert: 1 linha por contrato (PK = id_contrato)
+  const rows = enriched.map((rad) => {
+    const c = clienteInfo.get(rad.id_cliente);
+    const ct = contratoInfo.get(rad.id_contrato);
     const cidade = c?.cidade_id ? cidadeMap.get(c.cidade_id) ?? null : null;
     const enderecoFull = [
       c?.logradouro,
@@ -236,14 +225,14 @@ async function processarPagina(opts: {
       cidade ? `, ${cidade}` : "",
     ].filter(Boolean).join("");
     return {
-      id_cliente: Number(cid),
+      id_cliente: Number(rad.id_cliente),
       nome: c?.nome ?? null,
       endereco: enderecoFull || null,
       logradouro: c?.logradouro ?? null,
       numero: c?.numero ?? null,
       bairro: c?.bairro ?? null,
       cidade: cidade,
-      id_contrato: rad.id_contrato ? Number(rad.id_contrato) : null,
+      id_contrato: Number(rad.id_contrato),
       login_pppoe: rad.login,
       prefixo_nap: extractNap(rad.login),
       status_internet: ct?.status_internet ?? null,
@@ -258,7 +247,7 @@ async function processarPagina(opts: {
   const CHUNK = 500;
   for (let i = 0; i < rows.length; i += CHUNK) {
     const slice = rows.slice(i, i + CHUNK);
-    const { error } = await admin.from("clientes_ixc").upsert(slice, { onConflict: "id_cliente" });
+    const { error } = await admin.from("clientes_ixc").upsert(slice, { onConflict: "id_contrato" });
     if (error) throw new Error(`upsert chunk ${i}: ${error.message}`);
     upserts += slice.length;
   }
