@@ -18,7 +18,6 @@ import {
   CircleMarker,
   Polyline,
   Tooltip,
-  Popup,
   useMap,
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
