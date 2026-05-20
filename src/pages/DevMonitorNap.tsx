@@ -403,10 +403,21 @@ const DevMonitorNap = () => {
               size="sm"
               variant="outline"
               onClick={syncRuasOsm}
-              disabled={syncingOsm}
+              disabled={syncingOsm || isSyncingOsmTudo}
               className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
             >
               {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
+            </Button>
+          )}
+          {(isAdmin || isDev) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleSyncOsmTudo}
+              disabled={syncingOsm || isSyncingOsmTudo}
+              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+            >
+              {isSyncingOsmTudo ? "Sincronizando TUDO..." : "Sincronizar ruas OSM (TUDO)"}
             </Button>
           )}
           {(isAdmin || isDev) && (
