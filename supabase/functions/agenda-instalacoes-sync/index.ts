@@ -127,8 +127,24 @@ Deno.serve(async (req) => {
       ) {
         payload.status_contato = "tecnico_a_caminho";
       } else if (!preserveStatus) {
-        payload.status_contato = existing?.status_contato ?? "nao_contatado";
+        // Regra: se o agendamento é para hoje (fuso BR), entra já como
+        // "confirmado" automaticamente — evita dupla validação com o cliente
+        // quando o comercial agendou e sobe para o mesmo dia.
+        const hojeBR = new Date(Date.now() - 3 * 3600 * 1000) // UTC-3
+          .toISOString()
+          .slice(0, 10);
+        const ehHoje = scheduled_at.slice(0, 10) === hojeBR;
+        const jaConfirmado = existing?.status_contato === "confirmado";
+
+        if (ehHoje && !jaConfirmado && existing?.status_contato !== "finalizada" && existing?.status_contato !== "concluida") {
+          payload.status_contato = "confirmado";
+          payload.confirmed_at = new Date().toISOString();
+          payload.reschedule_reason = "Auto-confirmado: agendamento para o mesmo dia";
+        } else {
+          payload.status_contato = existing?.status_contato ?? "nao_contatado";
+        }
       }
+
 
       // Detecta antecipação efetivada: cliente quis antecipar e o IXC moveu
       // a OS para a data oferecida → marca como "anticipated" para parar o "piscando".
