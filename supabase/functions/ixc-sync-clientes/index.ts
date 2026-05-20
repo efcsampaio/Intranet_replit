@@ -62,10 +62,18 @@ const toDate = (v: unknown): string | null => {
 };
 const extractNap = (login: string | null): string | null => {
   if (!login) return null;
-  // Captura tudo entre "ca_" e "@" (dígitos e letras, ex: "117", "117b", "1171")
-  const m = login.match(/^ca_([a-zA-Z0-9]+)@/i);
-  return m ? m[1].toLowerCase() : null;
+  // CA: dígitos puros minúsculos -> mantém só dígitos (ex.: "ca_117@x" -> "117")
+  // ARG/DG (ou outros prefixos alfa): preserva prefixo em MAIÚSCULAS e sufixo
+  // (ex.: "arg_071@x" -> "ARG_071", "dg_350@x" -> "DG_350"), espelhando o
+  // formato do KMZ. Captura tudo entre o início do login e o "@".
+  const m = login.match(/^([a-zA-Z]+)_([a-zA-Z0-9]+)@/i);
+  if (!m) return null;
+  const tipo = m[1].toUpperCase();
+  const sufixo = m[2];
+  if (tipo === "CA") return sufixo.toLowerCase();
+  return `${tipo}_${sufixo}`;
 };
+
 
 type Rad = { login: string | null; id_cliente: string | null; id_contrato: string | null };
 
