@@ -140,6 +140,17 @@ const DevMonitorNap = () => {
     });
   }, [rows, query, statusFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filtered, currentPage, pageSize]
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, statusFilter, pageSize]);
+
   async function openDetail(row: NapRow) {
     setSelected(row);
     setDetLoading(true);
