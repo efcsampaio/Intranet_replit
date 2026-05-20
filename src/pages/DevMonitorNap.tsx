@@ -247,7 +247,7 @@ const DevMonitorNap = () => {
       if (error) throw error;
       toast({
         title: "Ruas OSM sincronizadas",
-        description: `Processadas ${data?.processados ?? 0} • Ruas: ${data?.upserted_ruas ?? 0} • Faixas ligadas: ${data?.linked_faixas ?? 0}`,
+        description: `Processadas ${data?.processados ?? 0} • +${data?.upserted_ruas ?? 0} ruas • Total ruas: ${data?.ruas_osm_total ?? "?"} • Faixas com rua: ${data?.faixas_com_rua ?? "?"}/${data?.faixas_total ?? "?"}`,
       });
     } catch (e: any) {
       toast({ title: "Erro ao sincronizar ruas OSM", description: e?.message ?? String(e), variant: "destructive" });
