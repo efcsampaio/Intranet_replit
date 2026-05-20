@@ -33,16 +33,25 @@ type OverpassWay = {
   geometry?: { lat: number; lon: number }[];
 };
 
+// Bbox ABC paulista (south, west, north, east)
+const BBOX = "-24.05,-46.75,-23.55,-46.35";
+
 async function overpassQuery(rua: string, bairro: string | null): Promise<OverpassWay[]> {
-  const safe = rua.replace(/["\\]/g, " ").trim();
+  // Remove prefixo "Rua/Av/Travessa/..." porque no OSM o tag name geralmente NÃO inclui
+  const semPrefixo = rua.replace(
+    /^(rua|r\.|avenida|av\.|av|travessa|tv\.|rodovia|rod\.|alameda|al\.|praca|praça|estrada|est\.)\s+/i,
+    "",
+  );
+  const safe = semPrefixo.replace(/["\\]/g, " ").trim();
   const q = `[out:json][timeout:25];
-area["name"="São Bernardo do Campo"]["boundary"="administrative"]->.searchArea;
-way["highway"]["name"~"${safe}",i](area.searchArea);
+way["highway"]["name"~"${safe}",i](${BBOX});
 out geom;`;
 
   console.log("[sync-ruas-osm] chamando Overpass para:", rua, "/ bairro:", bairro);
   let lastErr = "";
   for (const url of OVERPASS_ENDPOINTS) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -52,7 +61,9 @@ out geom;`;
           "User-Agent": "K2Telecom-MapaLeve/1.0 (interno)",
         },
         body: "data=" + encodeURIComponent(q),
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
       console.log(`[sync-ruas-osm] status Overpass (${url}):`, res.status);
       if (res.ok) {
         const json = await res.json();
@@ -66,6 +77,7 @@ out geom;`;
       console.error(`[sync-ruas-osm] body Overpass erro (${res.status}):`, errBody.slice(0, 300));
       lastErr = `HTTP ${res.status}`;
     } catch (e: any) {
+      clearTimeout(timeoutId);
       console.error(`[sync-ruas-osm] fetch falhou em ${url}:`, e?.message ?? e);
       lastErr = e?.message ?? String(e);
     }
