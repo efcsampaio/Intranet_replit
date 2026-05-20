@@ -132,8 +132,8 @@ Deno.serve(async (req) => {
     const { data: applyResult, error: applyError } = await supabase.rpc("apply_nap_kmz_to_naps");
     if (applyError) throw new Error(`Erro atualizando NAPs: ${applyError.message}`);
     const resultRow = Array.isArray(applyResult) ? applyResult[0] : applyResult;
-    const napsTipoUpdated = resultRow?.naps_tipo_atualizado ?? 0;
-    const napsCoordsUpdated = resultRow?.naps_coords_atualizado ?? 0;
+    const napsInseridas = resultRow?.naps_inseridas ?? 0;
+    const napsAtualizadas = resultRow?.naps_atualizadas ?? 0;
 
     return new Response(
       JSON.stringify({
