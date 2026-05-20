@@ -166,6 +166,7 @@ export default function DevMapaLeve() {
     total: number;
   }>({ feitos: 0, total: 0 });
   const [napsSemGeo, setNapsSemGeo] = useState<number>(0);
+  const [ixcStats, setIxcStats] = useState<{ ativos: number; comNap: number } | null>(null);
   const [selectedNap, setSelectedNap] = useState<string | null>(null);
 
   async function loadAll() {
@@ -211,6 +212,14 @@ export default function DevMapaLeve() {
       .select("*", { count: "exact", head: true })
       .is("lat", null);
     setNapsSemGeo(semGeoCount || 0);
+
+    // Contador IXC: logins ativos x ativos vinculados a alguma NAP
+    const [{ count: ativos }, { count: comNap }] = await Promise.all([
+      supabase.from("clientes_ixc").select("*", { count: "exact", head: true }).eq("status_internet", "A"),
+      supabase.from("clientes_ixc").select("*", { count: "exact", head: true }).eq("status_internet", "A").not("prefixo_nap", "is", null),
+    ]);
+    setIxcStats({ ativos: ativos || 0, comNap: comNap || 0 });
+
     setLoading(false);
   }
 
@@ -458,6 +467,32 @@ export default function DevMapaLeve() {
             />
           </div>
           <div className="flex items-center gap-1.5 ml-auto">
+            {ixcStats && (
+              <div
+                className="hidden md:flex items-center gap-1.5 px-2.5 h-9 rounded-md border bg-card text-[11px] leading-none"
+                title="Logins ativos no IXC vinculados a alguma NAP cadastrada"
+              >
+                <span className="text-muted-foreground uppercase tracking-wide">IXC</span>
+                <span className="font-semibold tabular-nums">
+                  {ixcStats.comNap.toLocaleString("pt-BR")}
+                </span>
+                <span className="text-muted-foreground">/</span>
+                <span className="font-semibold tabular-nums">
+                  {ixcStats.ativos.toLocaleString("pt-BR")}
+                </span>
+                <span
+                  className={
+                    ixcStats.ativos > 0 && ixcStats.comNap / ixcStats.ativos >= 0.9
+                      ? "text-emerald-500"
+                      : ixcStats.comNap / Math.max(ixcStats.ativos, 1) >= 0.7
+                      ? "text-amber-500"
+                      : "text-destructive"
+                  }
+                >
+                  ({ixcStats.ativos > 0 ? Math.round((ixcStats.comNap / ixcStats.ativos) * 100) : 0}%)
+                </span>
+              </div>
+            )}
             <Button
               variant="ghost"
               size="sm"
