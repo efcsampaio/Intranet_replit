@@ -2256,6 +2256,13 @@ export type Database = {
       }
     }
     Functions: {
+      apply_nap_kmz_to_naps: {
+        Args: never
+        Returns: {
+          naps_coords_atualizado: number
+          naps_tipo_atualizado: number
+        }[]
+      }
       atualizar_descricoes_naps: {
         Args: never
         Returns: {
