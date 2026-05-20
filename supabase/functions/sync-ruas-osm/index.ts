@@ -122,63 +122,153 @@ Deno.serve(async (req) => {
 
     // ============================================================
     // PASSO 0: RE-VÍNCULO TOLERANTE (sem Overpass)
-    // Para cada faixa sem osm_id, tenta casar pelo nome_norm
-    // contra as ruas já presentes em rua_osm.
     // ============================================================
-    console.log("[sync-ruas-osm] [relink] carregando rua_osm para indexar por nome_norm...");
+    const PREFIXOS_NAO_LOGRADOURO = [
+      "condominio", "cond", "residencial", "conjunto", "loteamento",
+      "sitio", "chacara", "fazenda", "vila fechada", "edificio",
+    ];
+    const isNaoLogradouro = (rua: string): boolean => {
+      const core = normalizeStreetCore(rua);
+      if (!core) return false;
+      return PREFIXOS_NAO_LOGRADOURO.some((p) => core === p || core.startsWith(p + " "));
+    };
+
+    const distanciaMinima = (
+      napLat: number,
+      napLng: number,
+      coords: [number, number][] | null | undefined,
+    ): number => {
+      if (!coords || coords.length === 0) return Infinity;
+      let best = Infinity;
+      for (const pt of coords) {
+        const lat = pt[0], lng = pt[1];
+        const dlat = lat - napLat;
+        const dlng = lng - napLng;
+        const d = dlat * dlat + dlng * dlng;
+        if (d < best) best = d;
+      }
+      return Math.sqrt(best);
+    };
+    const DIST_MAX_GRAUS = 0.02; // ~2km
+
+    console.log("[sync-ruas-osm] [relink] carregando rua_osm (com coords)...");
     const { data: ruasOsm, error: ruasErr } = await supabase
       .from("rua_osm")
-      .select("osm_id,nome,nome_norm,bairro")
+      .select("osm_id,nome,nome_norm,bairro,coords")
       .limit(20000);
     if (ruasErr) throw new Error(`select rua_osm: ${ruasErr.message}`);
 
-    // Índice nome_norm → [{osm_id, bairroNorm}]
-    const indexByNorm = new Map<string, { osm_id: number; bairroNorm: string }[]>();
+    const indexByNorm = new Map<string, { osm_id: number; bairroNorm: string; coords: [number, number][] | null }[]>();
     for (const r of (ruasOsm as any[]) || []) {
       const k = r.nome_norm || normalizeStreetCore(r.nome);
       if (!k) continue;
       const list = indexByNorm.get(k) ?? [];
-      list.push({ osm_id: r.osm_id, bairroNorm: normalizeBairro(r.bairro) });
+      list.push({
+        osm_id: r.osm_id,
+        bairroNorm: normalizeBairro(r.bairro),
+        coords: Array.isArray(r.coords) ? (r.coords as [number, number][]) : null,
+      });
       indexByNorm.set(k, list);
     }
     console.log("[sync-ruas-osm] [relink] chaves únicas nome_norm:", indexByNorm.size);
 
+    // Coords das NAPs (para desempate geográfico)
+    const { data: napsData } = await supabase
+      .from("naps")
+      .select("prefixo_nap,lat,lng")
+      .not("lat", "is", null)
+      .not("lng", "is", null)
+      .limit(20000);
+    const napCoords = new Map<string, { lat: number; lng: number }>();
+    for (const n of (napsData as any[]) || []) {
+      if (n.prefixo_nap && n.lat != null && n.lng != null) {
+        napCoords.set(n.prefixo_nap, { lat: Number(n.lat), lng: Number(n.lng) });
+      }
+    }
+    console.log("[sync-ruas-osm] [relink] naps com coordenada:", napCoords.size);
+
     const { data: faixasSemOsm, error: fsoErr } = await supabase
       .from("nap_faixa_numeracao")
-      .select("rua,bairro")
+      .select("rua,bairro,prefixo_nap")
       .is("osm_id", null)
       .not("rua", "is", null)
       .limit(5000);
     if (fsoErr) throw new Error(`select faixas (relink): ${fsoErr.message}`);
     console.log("[sync-ruas-osm] [relink] faixas sem osm_id:", faixasSemOsm?.length ?? 0);
 
-    // dedup (rua, bairro) com contagem de faixas por par
-    const pares = new Map<string, { rua: string; bairro: string | null; count: number }>();
+    // dedup (rua, bairro) com contagem e set de prefixos NAP
+    const pares = new Map<string, { rua: string; bairro: string | null; count: number; prefixos: Set<string> }>();
     for (const f of (faixasSemOsm as any[]) || []) {
       const key = `${f.rua}::${f.bairro ?? ""}`;
       const cur = pares.get(key);
-      if (cur) cur.count++;
-      else pares.set(key, { rua: f.rua, bairro: f.bairro ?? null, count: 1 });
+      if (cur) {
+        cur.count++;
+        if (f.prefixo_nap) cur.prefixos.add(f.prefixo_nap);
+      } else {
+        const set = new Set<string>();
+        if (f.prefixo_nap) set.add(f.prefixo_nap);
+        pares.set(key, { rua: f.rua, bairro: f.bairro ?? null, count: 1, prefixos: set });
+      }
     }
     console.log("[sync-ruas-osm] [relink] pares (rua,bairro) únicos:", pares.size);
 
     let relinked = 0;
     let relinkAmbiguous = 0;
     let relinkMiss = 0;
+    let relinkSkippedNaoLogradouro = 0;
+    let relinkByGeo = 0;
     for (const par of pares.values()) {
+      if (isNaoLogradouro(par.rua)) {
+        relinkSkippedNaoLogradouro++;
+        console.log("[sync-ruas-osm] [relink] skip (não-logradouro):", par.rua);
+        continue;
+      }
       const faixaCore = normalizeStreetCore(par.rua);
       if (!faixaCore) { relinkMiss++; continue; }
       const candidatos = indexByNorm.get(faixaCore);
       if (!candidatos || candidatos.length === 0) { relinkMiss++; continue; }
 
       let escolhido: number | null = null;
+      let viaGeo = false;
       if (candidatos.length === 1) {
         escolhido = candidatos[0].osm_id;
       } else {
         const bairroNorm = normalizeBairro(par.bairro);
+        let restantes = candidatos;
         if (bairroNorm) {
           const porBairro = candidatos.filter((c) => c.bairroNorm === bairroNorm);
-          if (porBairro.length === 1) escolhido = porBairro[0].osm_id;
+          if (porBairro.length === 1) {
+            escolhido = porBairro[0].osm_id;
+          } else if (porBairro.length > 1) {
+            restantes = porBairro;
+          }
+        }
+        // Desempate geográfico
+        if (!escolhido) {
+          let napRef: { lat: number; lng: number } | null = null;
+          for (const pfx of par.prefixos) {
+            const c = napCoords.get(pfx);
+            if (c) { napRef = c; break; }
+          }
+          if (napRef) {
+            let bestId: number | null = null;
+            let bestDist = Infinity;
+            for (const c of restantes) {
+              const d = distanciaMinima(napRef.lat, napRef.lng, c.coords);
+              if (d < bestDist) { bestDist = d; bestId = c.osm_id; }
+            }
+            if (bestId != null && bestDist <= DIST_MAX_GRAUS) {
+              escolhido = bestId;
+              viaGeo = true;
+              console.log(
+                `[sync-ruas-osm] [relink] geo-match "${par.rua}" / ${par.bairro} → osm_id=${bestId} dist=${bestDist.toFixed(5)}`,
+              );
+            } else {
+              console.warn(
+                `[sync-ruas-osm] [relink] geo sem match útil "${par.rua}" / ${par.bairro} (melhor dist=${bestDist.toFixed(5)})`,
+              );
+            }
+          }
         }
         if (!escolhido) {
           console.warn(
@@ -204,9 +294,10 @@ Deno.serve(async (req) => {
         continue;
       }
       relinked += par.count;
+      if (viaGeo) relinkByGeo += par.count;
     }
     console.log(
-      `[sync-ruas-osm] [relink] vinculados=${relinked} ambíguos=${relinkAmbiguous} sem_match=${relinkMiss}`,
+      `[sync-ruas-osm] [relink] vinculados=${relinked} via_geo=${relinkByGeo} ambíguos=${relinkAmbiguous} sem_match=${relinkMiss} skip_nao_logradouro=${relinkSkippedNaoLogradouro}`,
     );
 
     // Se o caller só quer re-vínculo (não buscar novas ruas no OSM), pula Overpass.
