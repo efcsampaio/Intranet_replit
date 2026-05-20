@@ -144,8 +144,8 @@ Deno.serve(async (req) => {
         ignorados,
         sem_ponto: semPonto,
         upserted_nap_kmz: upserted,
-        naps_tipo_atualizado: napsTipoUpdated,
-        naps_coords_atualizado: napsCoordsUpdated,
+        naps_inseridas: napsInseridas,
+        naps_atualizadas: napsAtualizadas,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
