@@ -52,8 +52,20 @@ interface Props {
   onCapacityUpdated?: (numero_nap: string, capacidade: number, ocupacao_pct: number | null) => void;
 }
 
-export function NapDetailSheet({ napNumero, open, onOpenChange, canEditCapacity, userEmail, onCapacityUpdated }: Props) {
+interface ContentProps {
+  napNumero: string | number | null;
+  canEditCapacity?: boolean;
+  userEmail?: string | null;
+  onCapacityUpdated?: (numero_nap: string, capacidade: number, ocupacao_pct: number | null) => void;
+  compact?: boolean;
+}
+
+export function NapDetailContent({ napNumero, canEditCapacity, userEmail, onCapacityUpdated, compact }: ContentProps) {
   const [row, setRow] = useState<NapDetailRow | null>(null);
+  const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
+  const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
+  const [napMeta, setNapMeta] = useState<NapMeta | null>(null);
+  const [loading, setLoading] = useState(false);
   const [ativos, setAtivos] = useState<ClienteAtivo[]>([]);
   const [cancelados, setCancelados] = useState<ClienteCancelado[]>([]);
   const [napMeta, setNapMeta] = useState<NapMeta | null>(null);
