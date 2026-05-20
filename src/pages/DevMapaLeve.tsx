@@ -166,6 +166,7 @@ export default function DevMapaLeve() {
     total: number;
   }>({ feitos: 0, total: 0 });
   const [napsSemGeo, setNapsSemGeo] = useState<number>(0);
+  const [ixcStats, setIxcStats] = useState<{ ativos: number; comNap: number } | null>(null);
   const [selectedNap, setSelectedNap] = useState<string | null>(null);
 
   async function loadAll() {
