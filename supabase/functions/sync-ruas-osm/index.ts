@@ -152,11 +152,13 @@ Deno.serve(async (req) => {
     if (fsoErr) throw new Error(`select faixas (relink): ${fsoErr.message}`);
     console.log("[sync-ruas-osm] [relink] faixas sem osm_id:", faixasSemOsm?.length ?? 0);
 
-    // dedup (rua, bairro) — vamos atualizar em batch por par
-    const pares = new Map<string, { rua: string; bairro: string | null }>();
+    // dedup (rua, bairro) com contagem de faixas por par
+    const pares = new Map<string, { rua: string; bairro: string | null; count: number }>();
     for (const f of (faixasSemOsm as any[]) || []) {
       const key = `${f.rua}::${f.bairro ?? ""}`;
-      if (!pares.has(key)) pares.set(key, { rua: f.rua, bairro: f.bairro ?? null });
+      const cur = pares.get(key);
+      if (cur) cur.count++;
+      else pares.set(key, { rua: f.rua, bairro: f.bairro ?? null, count: 1 });
     }
     console.log("[sync-ruas-osm] [relink] pares (rua,bairro) únicos:", pares.size);
 
@@ -196,15 +198,12 @@ Deno.serve(async (req) => {
         .is("osm_id", null)
         .eq("rua", par.rua);
       if (par.bairro) upd = upd.eq("bairro", par.bairro);
-      const { error: updErr, count } = await upd.select("*", {
-        count: "exact",
-        head: true,
-      });
+      const { error: updErr } = await upd;
       if (updErr) {
         console.error("[sync-ruas-osm] [relink] update falhou:", updErr.message);
         continue;
       }
-      relinked += count ?? 0;
+      relinked += par.count;
     }
     console.log(
       `[sync-ruas-osm] [relink] vinculados=${relinked} ambíguos=${relinkAmbiguous} sem_match=${relinkMiss}`,
