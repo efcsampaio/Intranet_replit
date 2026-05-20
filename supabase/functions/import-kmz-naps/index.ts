@@ -113,10 +113,7 @@ Deno.serve(async (req) => {
       upserted += slice.length;
     }
 
-    // Atualizar naps.tipo_nap para ARG/DG
-    await supabase.rpc("exec_sql" as any, {}).catch(() => {});
-    // Sem exec_sql custom: faz update em duas etapas usando from select
-    // Buscar todos prefixos por tipo e atualizar
+    // Atualizar naps.tipo_nap para ARG/DG (CA fica com default)
     const tipos: Array<"ARG" | "DG"> = ["ARG", "DG"];
     let napsTipoUpdated = 0;
     for (const t of tipos) {
