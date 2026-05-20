@@ -622,147 +622,22 @@ const DevMonitorNap = () => {
           </div>
         </div>
 
-        <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-          <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle className="text-base sm:text-lg leading-snug">
-                {napMeta?.descricao
-                  ? napMeta.descricao
-                  : `NAP ${selected?.numero_nap}${
-                      napMeta?.total_clientes != null
-                        ? ` (${napMeta.total_clientes} clientes ativos)`
-                        : ""
-                    }`}
-              </SheetTitle>
-              {napMeta?.qtd_logradouros != null && napMeta.qtd_logradouros > 1 && (
-                <div className="mt-2">
-                  <TooltipProvider delayDuration={150}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Badge variant="secondary" className="cursor-help">
-                          {napMeta.qtd_logradouros} ruas diferentes
-                        </Badge>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs">
-                        <div className="text-xs font-semibold mb-1">Logradouros atendidos:</div>
-                        <ul className="text-xs space-y-0.5 list-disc list-inside">
-                          {(napMeta.logradouros ?? []).map((l) => (
-                            <li key={l}>{l}</li>
-                          ))}
-                        </ul>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </div>
-              )}
-            </SheetHeader>
-
-            {selected && (
-              <div className="mt-4 space-y-6">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-md border p-3">
-                    <div className="text-xs text-muted-foreground">Ativos</div>
-                    <div className="text-lg font-semibold">{selected.total_ativos ?? 0}</div>
-                  </div>
-                  <div className="rounded-md border p-3">
-                    <div className="text-xs text-muted-foreground">Capacidade</div>
-                    {canEditCapacity ? (
-                      <div className="flex items-center gap-2 mt-1">
-                        <Input
-                          type="number"
-                          min={1}
-                          value={editCap}
-                          onChange={(e) => setEditCap(e.target.value)}
-                          className="h-8 w-20 text-sm"
-                        />
-                        <Button
-                          size="sm"
-                          onClick={saveCapacity}
-                          disabled={savingCap || editCap === String(selected.capacidade ?? "")}
-                        >
-                          {savingCap ? "Salvando..." : "Salvar"}
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="text-lg font-semibold">{selected.capacidade ?? "-"}</div>
-                    )}
-                  </div>
-                  <div className="rounded-md border p-3">
-                    <div className="text-xs text-muted-foreground">Ocupação</div>
-                    <div className="text-lg font-semibold">
-                      {selected.ocupacao_pct != null ? `${Number(selected.ocupacao_pct).toFixed(1)}%` : "-"}
-                    </div>
-                  </div>
-                  <div className="rounded-md border p-3">
-                    <div className="text-xs text-muted-foreground">Cancelados (1a)</div>
-                    <div className="text-lg font-semibold">{selected.cancelados_ultimo_ano ?? 0}</div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="font-semibold mb-2">Clientes ativos ({ativos.length})</h3>
-                  <div className="rounded-md border max-h-80 overflow-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>ID</TableHead>
-                          <TableHead>Nome</TableHead>
-                          <TableHead>Login</TableHead>
-                          <TableHead>Endereço</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {detLoading && (
-                          <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Carregando...</TableCell></TableRow>
-                        )}
-                        {!detLoading && ativos.map((c) => (
-                          <TableRow key={`a-${c.id_cliente}`}>
-                            <TableCell>{c.id_cliente}</TableCell>
-                            <TableCell>{c.nome}</TableCell>
-                            <TableCell className="font-mono text-xs">{c.login_pppoe}</TableCell>
-                            <TableCell className="text-xs">{c.endereco}</TableCell>
-                          </TableRow>
-                        ))}
-                        {!detLoading && ativos.length === 0 && (
-                          <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Nenhum ativo</TableCell></TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="font-semibold mb-2">Cancelados no último ano ({cancelados.length})</h3>
-                  <div className="rounded-md border max-h-80 overflow-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>ID</TableHead>
-                          <TableHead>Nome</TableHead>
-                          <TableHead>Login</TableHead>
-                          <TableHead>Cancelamento</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {!detLoading && cancelados.map((c) => (
-                          <TableRow key={`c-${c.id_cliente}`}>
-                            <TableCell>{c.id_cliente}</TableCell>
-                            <TableCell>{c.nome}</TableCell>
-                            <TableCell className="font-mono text-xs">{c.login_pppoe}</TableCell>
-                            <TableCell>{c.data_cancelamento}</TableCell>
-                          </TableRow>
-                        ))}
-                        {!detLoading && cancelados.length === 0 && (
-                          <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Nenhum cancelamento no último ano</TableCell></TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-              </div>
-            )}
-          </SheetContent>
-        </Sheet>
+        <NapDetailSheet
+          napNumero={selected?.numero_nap ?? null}
+          open={!!selected}
+          onOpenChange={(o) => !o && setSelected(null)}
+          canEditCapacity={canEditCapacity}
+          userEmail={user?.email ?? null}
+          onCapacityUpdated={(napStr, capacidade, pct) => {
+            setRows((prev) =>
+              prev.map((r) =>
+                String(r.numero_nap ?? "") === napStr
+                  ? { ...r, capacidade, ocupacao_pct: pct }
+                  : r,
+              ),
+            );
+          }}
+        />
       </main>
     </div>
   );
