@@ -271,9 +271,13 @@ const DevMonitorNap = () => {
     } catch (e) {
       console.error("[sync-ruas-osm] parse error:", e, "raw text:", text);
     }
-    console.log("[sync-ruas-osm] parsed result:", result);
-    if (!response.ok) throw new Error(result?.error ?? `HTTP ${response.status}`);
-    return result as {
+    // Desembrulha estrutura antiga do supabase.functions.invoke (data: {...}) se aparecer
+    const unwrapped = result?.data && typeof result.data === "object" && "ruas_osm" in result.data
+      ? result.data
+      : result;
+    console.log("[sync-ruas-osm] parsed result:", unwrapped);
+    if (!response.ok) throw new Error(unwrapped?.error ?? result?.error ?? `HTTP ${response.status}`);
+    return unwrapped as {
       processed?: number;
       upserted_ruas?: number;
       ruas_osm?: number;
