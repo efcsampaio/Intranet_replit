@@ -76,6 +76,8 @@ const DevMonitorNap = () => {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas">("todas");
+  const [pageSize, setPageSize] = useState<number>(20);
+  const [page, setPage] = useState<number>(1);
 
   const [selected, setSelected] = useState<NapRow | null>(null);
   const [napMeta, setNapMeta] = useState<NapMeta | null>(null);
@@ -137,6 +139,17 @@ const DevMonitorNap = () => {
       return true;
     });
   }, [rows, query, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filtered, currentPage, pageSize]
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, statusFilter, pageSize]);
 
   async function openDetail(row: NapRow) {
     setSelected(row);
@@ -506,7 +519,7 @@ const DevMonitorNap = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((r) => {
+              {paginated.map((r) => {
                 const st = statusFromPct(r.ocupacao_pct);
                 return (
                   <TableRow
@@ -538,6 +551,58 @@ const DevMonitorNap = () => {
               )}
             </TableBody>
           </Table>
+        </div>
+
+        <div className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-300">
+          <div className="flex items-center gap-2">
+            <span>Linhas por página:</span>
+            <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+              <SelectTrigger className="h-8 w-20 bg-slate-900/70 text-slate-100 border-white/10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[10, 20, 50, 100].map((n) => (
+                  <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="text-muted-foreground">
+              {filtered.length === 0
+                ? "0 de 0"
+                : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, filtered.length)} de ${filtered.length}`}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage(1)}
+              disabled={currentPage <= 1}
+              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+            >«</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1}
+              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+            >Anterior</Button>
+            <span>Página {currentPage} de {totalPages}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages}
+              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+            >Próxima</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage(totalPages)}
+              disabled={currentPage >= totalPages}
+              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+            >»</Button>
+          </div>
         </div>
 
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
