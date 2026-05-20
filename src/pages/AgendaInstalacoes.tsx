@@ -274,6 +274,9 @@ export default function AgendaInstalacoes() {
       return filtered.filter(isPending);
     if (statusFilter === "reschedule")
       return filtered.filter((i) => !isFinished(i) && i.status_contato === "reagendar");
+    if (statusFilter === "rescheduled_done")
+      return filtered.filter((i) => !!(i as any).rescheduled_at);
+
     if (statusFilter === "execucao")
       return filtered.filter((i) => !isFinished(i) && isExecucao(i));
     if (statusFilter === "finished")
