@@ -240,11 +240,36 @@ const DevMonitorNap = () => {
   }
 
   const [syncingOsm, setSyncingOsm] = useState(false);
+  const [isSyncingOsmTudo, setIsSyncingOsmTudo] = useState(false);
+  const [osmStatus, setOsmStatus] = useState<{
+    totalProcessed: number;
+    faixas_com_rua: number | null;
+    faixas_total: number | null;
+    ruas_osm_total: number | null;
+  }>({ totalProcessed: 0, faixas_com_rua: null, faixas_total: null, ruas_osm_total: null });
+
+  async function callSyncOsmOnce() {
+    const { data, error } = await supabase.functions.invoke("sync-ruas-osm", { body: { limit: 30 } });
+    if (error) throw error;
+    return data as {
+      processados?: number;
+      upserted_ruas?: number;
+      ruas_osm_total?: number;
+      faixas_com_rua?: number;
+      faixas_total?: number;
+    };
+  }
+
   async function syncRuasOsm() {
     setSyncingOsm(true);
     try {
-      const { data, error } = await supabase.functions.invoke("sync-ruas-osm", { body: { limit: 30 } });
-      if (error) throw error;
+      const data = await callSyncOsmOnce();
+      setOsmStatus((s) => ({
+        totalProcessed: s.totalProcessed + (data?.processados ?? 0),
+        faixas_com_rua: data?.faixas_com_rua ?? s.faixas_com_rua,
+        faixas_total: data?.faixas_total ?? s.faixas_total,
+        ruas_osm_total: data?.ruas_osm_total ?? s.ruas_osm_total,
+      }));
       toast({
         title: "Ruas OSM sincronizadas",
         description: `Processadas ${data?.processados ?? 0} • +${data?.upserted_ruas ?? 0} ruas • Total ruas: ${data?.ruas_osm_total ?? "?"} • Faixas com rua: ${data?.faixas_com_rua ?? "?"}/${data?.faixas_total ?? "?"}`,
@@ -253,6 +278,43 @@ const DevMonitorNap = () => {
       toast({ title: "Erro ao sincronizar ruas OSM", description: e?.message ?? String(e), variant: "destructive" });
     } finally {
       setSyncingOsm(false);
+    }
+  }
+
+  async function handleSyncOsmTudo() {
+    setIsSyncingOsmTudo(true);
+    let totalProcessed = 0;
+    let lastData: Awaited<ReturnType<typeof callSyncOsmOnce>> | null = null;
+    const MAX_ITER = 200;
+    try {
+      for (let i = 0; i < MAX_ITER; i++) {
+        const data = await callSyncOsmOnce();
+        lastData = data;
+        const processed = data?.processados ?? 0;
+        totalProcessed += processed;
+        setOsmStatus({
+          totalProcessed,
+          faixas_com_rua: data?.faixas_com_rua ?? null,
+          faixas_total: data?.faixas_total ?? null,
+          ruas_osm_total: data?.ruas_osm_total ?? null,
+        });
+        if (processed === 0) break;
+        if (
+          typeof data?.faixas_com_rua === "number" &&
+          typeof data?.faixas_total === "number" &&
+          data.faixas_com_rua >= data.faixas_total
+        )
+          break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      toast({
+        title: "Sync OSM finalizado",
+        description: `${totalProcessed} faixas processadas • ${lastData?.faixas_com_rua ?? "?"}/${lastData?.faixas_total ?? "?"} com rua vinculada • Ruas OSM: ${lastData?.ruas_osm_total ?? "?"}`,
+      });
+    } catch (e: any) {
+      toast({ title: "Erro no sync OSM (TUDO)", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setIsSyncingOsmTudo(false);
     }
   }
 
