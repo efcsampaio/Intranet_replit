@@ -180,7 +180,20 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
     setNovoPeriodo((row as any)?.periodo ?? "");
     setNovaData(undefined);
     setWaText("");
+    setNovaNota("");
+    setNotasAtuais("");
+    if (row) {
+      (async () => {
+        const { data } = await (supabase as any)
+          .from("installation_contacts")
+          .select("internal_notes")
+          .eq("id", row.id)
+          .maybeSingle();
+        setNotasAtuais((data as any)?.internal_notes ?? "");
+      })();
+    }
   }, [open, row]);
+
 
   useEffect(() => {
     if (!open || !row) return;
