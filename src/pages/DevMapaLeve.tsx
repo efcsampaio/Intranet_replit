@@ -592,7 +592,7 @@ export default function DevMapaLeve() {
                       <div className="text-foreground p-1 min-w-[340px] max-w-[480px]">
                         <NapDetailContent
                           napNumero={n.prefixo_nap}
-                          canEditCapacity={canEditCapacity}
+                          canEditCapacity={false}
                           userEmail={user?.email ?? null}
                           compact
                           onCapacityUpdated={(napStr, capacidade, pct) => {
