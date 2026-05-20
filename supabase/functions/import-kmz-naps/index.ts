@@ -127,35 +127,12 @@ Deno.serve(async (req) => {
       upserted += slice.length;
     }
 
-    // Atualizar naps.tipo_nap para ARG/DG (CA fica com default)
-    const tipos: Array<"ARG" | "DG"> = ["ARG", "DG"];
-    let napsTipoUpdated = 0;
-    for (const t of tipos) {
-      const { data: kmzRows } = await supabase.from("nap_kmz").select("prefixo").eq("tipo", t);
-      const prefs = (kmzRows || []).map((r: any) => r.prefixo);
-      if (prefs.length) {
-        const { error, count } = await supabase
-          .from("naps")
-          .update({ tipo_nap: t }, { count: "exact" })
-          .in("prefixo_nap", prefs);
-        if (!error) napsTipoUpdated += count || 0;
-      }
-    }
-
-    // Atualizar naps.lat/lng casando prefixo + tipo
-    const { data: allKmz } = await supabase.from("nap_kmz").select("prefixo,tipo,lat,lng");
-    let napsCoordsUpdated = 0;
-    for (const k of (allKmz || []) as any[]) {
-      let q = supabase.from("naps").update({ lat: k.lat, lng: k.lng }, { count: "exact" }).eq("prefixo_nap", k.prefixo);
-      if (k.tipo === "CA") {
-        // Para CA, casa onde tipo_nap = 'CA' (default) ou nulo
-        q = q.or("tipo_nap.eq.CA,tipo_nap.is.null");
-      } else {
-        q = q.eq("tipo_nap", k.tipo);
-      }
-      const { count } = await q;
-      napsCoordsUpdated += count || 0;
-    }
+    // Atualizar naps em uma única operação no banco, evitando timeout na função.
+    const { data: applyResult, error: applyError } = await supabase.rpc("apply_nap_kmz_to_naps");
+    if (applyError) throw new Error(`Erro atualizando NAPs: ${applyError.message}`);
+    const resultRow = Array.isArray(applyResult) ? applyResult[0] : applyResult;
+    const napsTipoUpdated = resultRow?.naps_tipo_atualizado ?? 0;
+    const napsCoordsUpdated = resultRow?.naps_coords_atualizado ?? 0;
 
     return new Response(
       JSON.stringify({
