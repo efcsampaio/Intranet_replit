@@ -703,6 +703,17 @@ export default function AgendaInstalacoes() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setStatusFilter("rescheduled_done")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    statusFilter === "rescheduled_done"
+                      ? "bg-violet-500/20 border-violet-400/60 text-violet-300 shadow-[0_0_0_1px_rgba(167,139,250,0.25)]"
+                      : "bg-white/5 border-white/10 text-violet-300/80 hover:bg-violet-500/10"
+                  }`}
+                >
+                  Reagendado <span className="ml-1 opacity-90">{solicitouReagendamento}</span>
+
+                <button
+                  type="button"
                   onClick={() => setStatusFilter("execucao")}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
                     statusFilter === "execucao"
