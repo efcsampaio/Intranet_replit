@@ -120,6 +120,7 @@ export default function DevMapaLeve() {
     feitos: number;
     total: number;
   }>({ feitos: 0, total: 0 });
+  const [napsSemGeo, setNapsSemGeo] = useState<number>(0);
 
   async function loadAll() {
     setLoading(true);
