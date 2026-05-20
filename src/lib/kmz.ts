@@ -1,7 +1,7 @@
 export type NapKmzParsed = {
   nomeKmz: string;
   tipo: 'CA' | 'ARG' | 'DG';
-  prefixo: string;
+  prefixoNap: string; // chave usada em public.naps.prefixo_nap
   nomeExibido: string;
 };
 
@@ -10,17 +10,32 @@ export function parseNomeKmz(nomeRaw: string): NapKmzParsed | null {
 
   const matchCA = nome.match(/^CA[_\s-]?(\d+)$/);
   if (matchCA) {
-    return { nomeKmz: nomeRaw, tipo: 'CA', prefixo: matchCA[1], nomeExibido: `NAP ${matchCA[1]}` };
+    return {
+      nomeKmz: `CA_${matchCA[1]}`,
+      tipo: 'CA',
+      prefixoNap: matchCA[1],
+      nomeExibido: `NAP ${matchCA[1]}`,
+    };
   }
 
   const matchARG = nome.match(/^ARG[_\s-]?(\d+)$/);
   if (matchARG) {
-    return { nomeKmz: nomeRaw, tipo: 'ARG', prefixo: matchARG[1], nomeExibido: `NAP ARG_${matchARG[1]}` };
+    return {
+      nomeKmz: `ARG_${matchARG[1]}`,
+      tipo: 'ARG',
+      prefixoNap: `ARG_${matchARG[1]}`,
+      nomeExibido: `NAP ARG_${matchARG[1]}`,
+    };
   }
 
   const matchDG = nome.match(/^DG[_\s-]?(\d+)$/);
   if (matchDG) {
-    return { nomeKmz: nomeRaw, tipo: 'DG', prefixo: matchDG[1], nomeExibido: `NAP DG_${matchDG[1]}` };
+    return {
+      nomeKmz: `DG_${matchDG[1]}`,
+      tipo: 'DG',
+      prefixoNap: `DG_${matchDG[1]}`,
+      nomeExibido: `NAP DG_${matchDG[1]}`,
+    };
   }
 
   return null;
