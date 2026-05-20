@@ -372,36 +372,12 @@ export default function DevMapaLeve() {
     );
   }, [napsFiltrados]);
 
-  // Agrupar NAPs por rua+bairro para dividir o perímetro entre elas
-  const napsPorRua = useMemo(() => {
-    const m = new Map<string, NapPlot[]>();
-    napsFiltrados.forEach((n) => {
-      const key = `${(n.ruaPrincipal ?? "").toLowerCase()}|${(n.bairroPrincipal ?? "").toLowerCase()}`;
-      const arr = m.get(key) ?? [];
-      arr.push(n);
-      m.set(key, arr);
-    });
-    return m;
-  }, [napsFiltrados]);
-
   // Indexa rua_osm por osm_id
   const ruaOsmById = useMemo(() => {
     const m = new Map<number, RuaOsm>();
     ruasOsm.forEach((r) => m.set(Number(r.osm_id), r));
     return m;
   }, [ruasOsm]);
-
-  // Agrupa NAPs (filtradas) por osm_id — para fatiar a polyline da rua entre as NAPs
-  const napsPorOsm = useMemo(() => {
-    const m = new Map<number, NapPlot[]>();
-    napsFiltrados.forEach((n) => {
-      if (n.osm_id == null) return;
-      const arr = m.get(n.osm_id) ?? [];
-      arr.push(n);
-      m.set(n.osm_id, arr);
-    });
-    return m;
-  }, [napsFiltrados]);
 
 
   return (
