@@ -58,6 +58,34 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   const [enviandoWa, setEnviandoWa] = useState(false);
   const [marcandoCaminho, setMarcandoCaminho] = useState(false);
 
+  // Notas internas (cliente sem resposta etc.)
+  const [novaNota, setNovaNota] = useState("");
+  const [salvandoNota, setSalvandoNota] = useState(false);
+  const [notasAtuais, setNotasAtuais] = useState<string>("");
+
+  async function adicionarNota() {
+    if (!row || !novaNota.trim()) return;
+    try {
+      setSalvandoNota(true);
+      const stamp = `[${new Date().toLocaleString("pt-BR")}] ${novaNota.trim()}`;
+      const atualizado = notasAtuais ? `${notasAtuais}\n---\n${stamp}` : stamp;
+      const { error } = await (supabase as any)
+        .from("installation_contacts")
+        .update({ internal_notes: atualizado })
+        .eq("id", row.id);
+      if (error) throw error;
+      setNotasAtuais(atualizado);
+      setNovaNota("");
+      toast.success("Nota registrada");
+      await qc.invalidateQueries({ queryKey: ["installation_contacts"] });
+    } catch (e: any) {
+      toast.error(`Falha ao salvar nota: ${e?.message ?? e}`);
+    } finally {
+      setSalvandoNota(false);
+    }
+  }
+
+
   async function marcarTecnicoACaminho() {
     if (!row) return;
     try {
@@ -152,7 +180,20 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
     setNovoPeriodo((row as any)?.periodo ?? "");
     setNovaData(undefined);
     setWaText("");
+    setNovaNota("");
+    setNotasAtuais("");
+    if (row) {
+      (async () => {
+        const { data } = await (supabase as any)
+          .from("installation_contacts")
+          .select("internal_notes")
+          .eq("id", row.id)
+          .maybeSingle();
+        setNotasAtuais((data as any)?.internal_notes ?? "");
+      })();
+    }
   }, [open, row]);
+
 
   useEffect(() => {
     if (!open || !row) return;
@@ -432,7 +473,45 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
             </section>
           )}
 
+          <section className="rounded-lg border border-white/10 bg-white/[0.03] p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Notas internas
+              </h3>
+              <span className="text-[10px] text-slate-500">
+                Cliente sem resposta no bot/telefone, tentativas, observações
+              </span>
+            </div>
+
+            {notasAtuais ? (
+              <div className="rounded-md border border-white/10 bg-slate-900/60 p-2 max-h-[160px] overflow-y-auto whitespace-pre-wrap text-xs text-slate-200 leading-relaxed">
+                {notasAtuais}
+              </div>
+            ) : (
+              <div className="text-[11px] text-slate-500 italic">Sem notas registradas.</div>
+            )}
+
+            <Textarea
+              value={novaNota}
+              onChange={(e) => setNovaNota(e.target.value)}
+              placeholder="Ex.: Tentativa 2 — ligação não atendida às 14h. WhatsApp sem resposta desde ontem."
+              className="bg-slate-900/60 border-white/10 text-slate-100 min-h-[60px]"
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={!novaNota.trim() || salvandoNota}
+                onClick={adicionarNota}
+                className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/20 border border-cyan-400/50 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {salvandoNota && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Adicionar nota
+              </button>
+            </div>
+          </section>
+
           <section>
+
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
               Conversa no WhatsApp
             </h3>
