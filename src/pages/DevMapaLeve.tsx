@@ -500,23 +500,9 @@ export default function DevMapaLeve() {
                 {(() => {
                   const rua = n.osm_id != null ? ruaOsmById.get(n.osm_id) : null;
 
-                  // Caminho 1: temos geometria OSM → fatiar a polyline real
+                  // Caminho 1: temos geometria OSM → pintar um trecho próximo ao ponto real da caixa
                   if (rua && rua.coords.length >= 2) {
-                    const grupo = napsPorOsm.get(n.osm_id!) ?? [n];
-                    const numeros = grupo
-                      .flatMap((g) => [g.numero_ini, g.numero_fim])
-                      .filter((v): v is number => typeof v === "number");
-                    const minN = numeros.length ? Math.min(...numeros) : 0;
-                    const maxN = numeros.length ? Math.max(...numeros) : 0;
-                    const total = Math.max(1, maxN - minN);
-
-                    const ini = typeof n.numero_ini === "number" ? n.numero_ini : minN;
-                    const fim = typeof n.numero_fim === "number" ? n.numero_fim : ini;
-
-                    const iniFrac = numeros.length ? (ini - minN) / total : 0;
-                    const fimFrac = numeros.length ? (fim - minN) / total : 1;
-
-                    const sub = sliceLineByFraction(rua.coords, iniFrac, fimFrac);
+                    const sub = sliceLineAroundPoint(rua.coords, [n.lat, n.lng], NAP_SEGMENT_METERS);
                     if (sub.length >= 2) {
                       return (
                         <Polyline
