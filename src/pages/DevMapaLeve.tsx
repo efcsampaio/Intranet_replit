@@ -327,10 +327,12 @@ export default function DevMapaLeve() {
 
   const napsFiltrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
+    const bairroNormalizado = normalizeText(bairroFiltro);
     return napsPlot.filter((n) => {
       if (bairroFiltro !== "__all__") {
         const ruasN = ruasPorNap.get(n.prefixo_nap) || [];
-        if (!ruasN.some((r) => r.bairro === bairroFiltro)) return false;
+        const bairrosNap = [...ruasN.map((r) => r.bairro), n.bairroPrincipal, ...(n.bairros ?? [])];
+        if (!bairrosNap.some((b) => normalizeText(b) === bairroNormalizado)) return false;
       }
       if (q) {
         const matchNap = n.prefixo_nap.toLowerCase().includes(q);
@@ -354,12 +356,12 @@ export default function DevMapaLeve() {
 
   const totais = useMemo(
     () => ({
-      total: napsPlot.length,
-      verde: napsPlot.filter((r) => r.status_cor === "verde").length,
-      amarelo: napsPlot.filter((r) => r.status_cor === "amarelo").length,
-      vermelho: napsPlot.filter((r) => r.status_cor === "vermelho").length,
+      total: napsFiltrados.length,
+      verde: napsFiltrados.filter((r) => r.status_cor === "verde").length,
+      amarelo: napsFiltrados.filter((r) => r.status_cor === "amarelo").length,
+      vermelho: napsFiltrados.filter((r) => r.status_cor === "vermelho").length,
     }),
-    [napsPlot]
+    [napsFiltrados]
   );
 
   // ordenar para render: críticos por cima
