@@ -1,38 +1,29 @@
-// Busca geometria das ruas no OpenStreetMap (Overpass API) e popula public.rua_osm.
-// Depois liga cada faixa de NAP (nap_faixa_numeracao) à rua correspondente via osm_id.
+// Sincroniza ruas do OpenStreetMap (Overpass API) para public.rua_osm
+// e vincula osm_id em public.nap_faixa_numeracao.
 //
-// Body opcional:
-//   { rua?: string, bairro?: string | null, limit?: number, force?: boolean }
-// - Sem rua: percorre faixas com osm_id null (até `limit`, default 30).
-// - force=true: refaz mesmo se já tiver osm_id.
+// Lote: até 30 ruas distintas (rua, bairro) por chamada.
+// Sem PostGIS — geometria em rua_osm.coords (jsonb [[lat,lng], ...]).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
-// Bbox padrão: ABC paulista (south, west, north, east)
-const BBOX = [-24.05, -46.75, -23.55, -46.35] as const;
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+];
 
 function normalizeNome(s: string): string {
-  return s
+  return (s || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/^(rua|r\.|avenida|av\.|av|travessa|tv\.|rodovia|rod\.|alameda|al\.|praca|praça|estrada|est\.)\s+/i, "")
+    .replace(
+      /^(rua|r\.|avenida|av\.|av|travessa|tv\.|rodovia|rod\.|alameda|al\.|praca|praça|estrada|est\.)\s+/i,
+      "",
+    )
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function haversine(a: [number, number], b: [number, number]): number {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b[0] - a[0]);
-  const dLng = toRad(b[1] - a[1]);
-  const lat1 = toRad(a[0]);
-  const lat2 = toRad(b[0]);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
 }
 
 type OverpassWay = {
@@ -42,60 +33,38 @@ type OverpassWay = {
   geometry?: { lat: number; lon: number }[];
 };
 
-async function overpassQuery(nome: string): Promise<OverpassWay[]> {
-  const safe = nome.replace(/"/g, '\\"');
+async function overpassQuery(rua: string): Promise<OverpassWay[]> {
+  const safe = rua.replace(/["\\]/g, " ").trim();
   const q = `[out:json][timeout:25];
-way["highway"]["name"~"^${safe}$",i](${BBOX[0]},${BBOX[1]},${BBOX[2]},${BBOX[3]});
+area["name"="São Bernardo do Campo"]["boundary"="administrative"]->.searchArea;
+way["highway"]["name"~"${safe}",i](area.searchArea);
 out geom;`;
-  const endpoints = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-  ];
-  let lastErr: string = "";
-  for (const url of endpoints) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Accept": "application/json",
-        "User-Agent": "k2network-intranet/1.0 (sync-ruas-osm)",
-      },
-      body: "data=" + encodeURIComponent(q),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      return (json.elements || []).filter((e: any) => e.type === "way" && e.geometry?.length);
-    }
-    lastErr = `HTTP ${res.status}`;
-    await res.body?.cancel();
-  }
-  throw new Error(`Overpass ${lastErr}`);
-}
 
-function pickBestWay(
-  ways: OverpassWay[],
-  hintLat?: number | null,
-  hintLng?: number | null,
-): OverpassWay | null {
-  if (!ways.length) return null;
-  if (hintLat == null || hintLng == null) {
-    // pega o mais longo
-    return ways
-      .map((w) => ({ w, len: (w.geometry?.length ?? 0) }))
-      .sort((a, b) => b.len - a.len)[0].w;
-  }
-  // mais próximo do hint
-  let best: { w: OverpassWay; d: number } | null = null;
-  for (const w of ways) {
-    let minD = Infinity;
-    for (const g of w.geometry!) {
-      const d = haversine([hintLat, hintLng], [g.lat, g.lon]);
-      if (d < minD) minD = d;
+  let lastErr = "";
+  for (const url of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Accept": "application/json",
+          "User-Agent": "K2Telecom-MapaLeve/1.0 (interno)",
+        },
+        body: "data=" + encodeURIComponent(q),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return (json.elements || []).filter(
+          (e: any) => e.type === "way" && Array.isArray(e.geometry) && e.geometry.length > 0,
+        );
+      }
+      lastErr = `HTTP ${res.status}`;
+      await res.body?.cancel();
+    } catch (e: any) {
+      lastErr = e?.message ?? String(e);
     }
-    if (!best || minD < best.d) best = { w, d: minD };
   }
-  return best?.w ?? null;
+  throw new Error(`Overpass falhou: ${lastErr}`);
 }
 
 Deno.serve(async (req) => {
@@ -106,117 +75,125 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  let body: { rua?: string; bairro?: string | null; limit?: number; force?: boolean } = {};
-  try { body = await req.json(); } catch { /* ok */ }
+  const jsonResp = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
 
-  // Lista de (rua, bairro) a processar
-  type Alvo = { rua: string; bairro: string | null; lat?: number | null; lng?: number | null };
-  let alvos: Alvo[] = [];
+  try {
+    let body: { limit?: number } = {};
+    try { body = await req.json(); } catch { /* ok */ }
+    const limit = Math.min(Math.max(body.limit ?? 30, 1), 100);
 
-  if (body.rua) {
-    alvos = [{ rua: body.rua, bairro: body.bairro ?? null }];
-  } else {
-    let q = supabase
+    // Passo 1: faixas sem osm_id → dedup (rua, bairro)
+    const { data: faixas, error: faixasErr } = await supabase
       .from("nap_faixa_numeracao")
-      .select("rua,bairro,prefixo_nap");
-    if (!body.force) q = q.is("osm_id", null);
-    const { data, error } = await q.limit(2000);
-    if (error) {
-      return new Response(JSON.stringify({ ok: false, error: error.message }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    // dedup por (rua, bairro)
+      .select("rua,bairro")
+      .is("osm_id", null)
+      .not("rua", "is", null)
+      .limit(2000);
+    if (faixasErr) throw new Error(`select faixas: ${faixasErr.message}`);
+
     const seen = new Set<string>();
-    for (const row of (data || []) as any[]) {
-      if (!row.rua) continue;
-      const key = `${row.rua}::${row.bairro ?? ""}`;
+    const alvos: { rua: string; bairro: string | null }[] = [];
+    for (const r of (faixas as any[]) || []) {
+      if (!r.rua) continue;
+      const key = `${r.rua}::${r.bairro ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      alvos.push({ rua: row.rua, bairro: row.bairro });
+      alvos.push({ rua: r.rua, bairro: r.bairro ?? null });
+      if (alvos.length >= limit) break;
     }
-    const lim = Math.min(body.limit ?? 30, alvos.length);
-    alvos = alvos.slice(0, lim);
-  }
 
-  // Buscar lat/lng hints (coordenada da NAP) para cada alvo
-  const napCoordsRes = await supabase.from("nap_coords" as any).select("prefixo_nap,lat,lng");
-  const coordByNap = new Map<string, { lat: number; lng: number }>();
-  ((napCoordsRes.data as any[]) || []).forEach((c) => {
-    if (c.lat != null && c.lng != null) coordByNap.set(c.prefixo_nap, { lat: c.lat, lng: c.lng });
-  });
+    const results: any[] = [];
+    let upsertedRuas = 0;
+    let linkedFaixas = 0;
 
-  const results: Array<{ rua: string; bairro: string | null; ok: boolean; osm_id?: number; error?: string }> = [];
-  let upsertedRuas = 0;
-  let linkedFaixas = 0;
+    for (const alvo of alvos) {
+      try {
+        const ways = await overpassQuery(alvo.rua);
+        if (!ways.length) {
+          results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: "sem match no OSM" });
+        } else {
+          // upsert de TODOS os ways retornados (rua pode ter vários segmentos)
+          const rows = ways.map((w) => {
+            const nome = w.tags?.name ?? alvo.rua;
+            const bairroOsm =
+              w.tags?.["addr:suburb"] ??
+              w.tags?.["is_in:suburb"] ??
+              alvo.bairro ??
+              null;
+            return {
+              osm_id: w.id,
+              nome,
+              nome_norm: normalizeNome(nome),
+              bairro: bairroOsm,
+              coords: w.geometry!.map((g) => [g.lat, g.lon]),
+            };
+          });
+          const { error: upErr } = await supabase
+            .from("rua_osm")
+            .upsert(rows, { onConflict: "osm_id" });
+          if (upErr) throw new Error(`upsert rua_osm: ${upErr.message}`);
+          upsertedRuas += rows.length;
 
-  for (const alvo of alvos) {
-    try {
-      // hint: pega coordenada de alguma NAP que use essa rua
-      const napRows = await supabase
-        .from("nap_faixa_numeracao")
-        .select("prefixo_nap")
-        .ilike("rua", alvo.rua)
-        .limit(5);
-      let hintLat: number | null = null, hintLng: number | null = null;
-      for (const r of ((napRows.data as any[]) || [])) {
-        const c = coordByNap.get(r.prefixo_nap);
-        if (c) { hintLat = c.lat; hintLng = c.lng; break; }
-      }
+          // Passo 4: vincular osm_id na faixa pelo nome_norm
+          // Pega o primeiro way (mais comum) para usar como osm_id alvo
+          const ruaNorm = normalizeNome(alvo.rua);
+          const matchRow = rows.find((r) => r.nome_norm === ruaNorm) ?? rows[0];
 
-      const ways = await overpassQuery(alvo.rua);
-      const best = pickBestWay(ways, hintLat, hintLng);
-      if (!best) {
-        results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: "sem match no OSM" });
-      } else {
-        const coords = best.geometry!.map((g) => [g.lat, g.lon]);
-        const nomeReal = best.tags?.name ?? alvo.rua;
-        const { error: upErr } = await supabase
-          .from("rua_osm")
-          .upsert({
-            osm_id: best.id,
-            nome: nomeReal,
-            nome_norm: normalizeNome(nomeReal),
+          let upd = supabase
+            .from("nap_faixa_numeracao")
+            .update({ osm_id: matchRow.osm_id })
+            .is("osm_id", null)
+            .ilike("rua", alvo.rua);
+          if (alvo.bairro) upd = upd.eq("bairro", alvo.bairro);
+          const { error: linkErr, count } = await upd.select("*", {
+            count: "exact",
+            head: true,
+          });
+          if (linkErr) throw new Error(`link faixas: ${linkErr.message}`);
+          linkedFaixas += count ?? 0;
+
+          results.push({
+            rua: alvo.rua,
             bairro: alvo.bairro,
-            coords,
-          }, { onConflict: "osm_id" });
-        if (upErr) throw new Error(upErr.message);
-        upsertedRuas++;
-
-        // Liga faixas: mesmo nome (case-insensitive) e (bairro nulo OU bate)
-        let upd = supabase
-          .from("nap_faixa_numeracao")
-          .update({ osm_id: best.id })
-          .ilike("rua", alvo.rua);
-        if (alvo.bairro) upd = upd.eq("bairro", alvo.bairro);
-        const { error: linkErr, count } = await upd.select("*", { count: "exact", head: true });
-        if (linkErr) throw new Error(linkErr.message);
-        linkedFaixas += count ?? 0;
-
-        results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: true, osm_id: best.id });
+            ok: true,
+            ways: rows.length,
+            osm_id: matchRow.osm_id,
+          });
+        }
+      } catch (e: any) {
+        console.error(`[sync-ruas-osm] erro em "${alvo.rua}":`, e?.message ?? e);
+        results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: e?.message ?? String(e) });
       }
-    } catch (e: any) {
-      results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: e?.message ?? String(e) });
+      // throttle entre chamadas Overpass
+      await new Promise((r) => setTimeout(r, 500));
     }
-    // throttle (Overpass: ~1 req/s)
-    await new Promise((r) => setTimeout(r, 1100));
+
+    // Passo 5: métricas cumulativas
+    const [ruasTotal, faixasComRua, faixasTotal] = await Promise.all([
+      supabase.from("rua_osm").select("*", { count: "exact", head: true }),
+      supabase
+        .from("nap_faixa_numeracao")
+        .select("*", { count: "exact", head: true })
+        .not("osm_id", "is", null),
+      supabase.from("nap_faixa_numeracao").select("*", { count: "exact", head: true }),
+    ]);
+
+    return jsonResp({
+      ok: true,
+      processed: alvos.length,
+      upserted_ruas: upsertedRuas,
+      linked_faixas: linkedFaixas,
+      ruas_osm: ruasTotal.count ?? 0,
+      faixas_com_rua: faixasComRua.count ?? 0,
+      faixas_total: faixasTotal.count ?? 0,
+      results,
+    });
+  } catch (e: any) {
+    console.error("[sync-ruas-osm] fatal:", e?.message ?? e);
+    return jsonResp({ ok: false, error: e?.message ?? String(e) }, 500);
   }
-
-  // Resumo de progresso (cumulativo)
-  const [ruasTotal, faixasComRua, faixasTotal] = await Promise.all([
-    supabase.from("rua_osm").select("*", { count: "exact", head: true }),
-    supabase.from("nap_faixa_numeracao").select("*", { count: "exact", head: true }).not("osm_id", "is", null),
-    supabase.from("nap_faixa_numeracao").select("*", { count: "exact", head: true }),
-  ]);
-
-  return new Response(JSON.stringify({
-    ok: true,
-    processados: alvos.length,
-    upserted_ruas: upsertedRuas,
-    linked_faixas: linkedFaixas,
-    ruas_osm_total: ruasTotal.count ?? null,
-    faixas_com_rua: faixasComRua.count ?? null,
-    faixas_total: faixasTotal.count ?? null,
-    results,
-  }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
