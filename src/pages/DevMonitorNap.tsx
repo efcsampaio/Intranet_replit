@@ -320,7 +320,7 @@ const DevMonitorNap = () => {
               variant="outline"
               onClick={enriquecerNulls}
               disabled={enriching}
-              className="sm:ml-auto"
+              className="sm:ml-auto bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
             >
               {enriching ? "Enriquecendo..." : "Enriquecer NULLs (lote 200)"}
             </Button>
@@ -331,6 +331,7 @@ const DevMonitorNap = () => {
               variant="outline"
               onClick={syncFaixaNumeracao}
               disabled={syncingFaixa}
+              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
             >
               {syncingFaixa ? "Sincronizando..." : "Sincronizar faixas NAP"}
             </Button>
@@ -341,6 +342,7 @@ const DevMonitorNap = () => {
               variant="outline"
               onClick={syncRuasOsm}
               disabled={syncingOsm}
+              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
             >
               {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
             </Button>
@@ -358,7 +360,13 @@ const DevMonitorNap = () => {
                   e.target.value = "";
                 }}
               />
-              <Button asChild size="sm" variant="outline" disabled={importingKmz}>
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                disabled={importingKmz}
+                className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+              >
                 <span>{importingKmz ? "Importando KMZ..." : "Importar KMZ NAPs"}</span>
               </Button>
             </label>
