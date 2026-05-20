@@ -53,15 +53,24 @@ Deno.serve(async (req) => {
     if (!resp.ok) throw new Error(`Download falhou: ${resp.status}`);
     const buf = new Uint8Array(await resp.arrayBuffer());
 
-    const zip = await JSZip.loadAsync(buf);
+    // Detecta se é ZIP (KMZ) ou XML cru (KML). ZIP começa com "PK" (0x50 0x4B).
     let kmlText = "";
-    for (const fname of Object.keys(zip.files)) {
-      if (fname.toLowerCase().endsWith(".kml")) {
-        kmlText = await zip.files[fname].async("string");
-        break;
+    const isZip = buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b;
+    if (isZip) {
+      const zip = await JSZip.loadAsync(buf);
+      for (const fname of Object.keys(zip.files)) {
+        if (fname.toLowerCase().endsWith(".kml")) {
+          kmlText = await zip.files[fname].async("string");
+          break;
+        }
+      }
+      if (!kmlText) throw new Error("Nenhum .kml encontrado dentro do KMZ");
+    } else {
+      kmlText = new TextDecoder("utf-8").decode(buf);
+      if (!kmlText.includes("<kml") && !kmlText.includes("<Placemark")) {
+        throw new Error("Arquivo não é KMZ nem KML válido");
       }
     }
-    if (!kmlText) throw new Error("Nenhum .kml encontrado dentro do KMZ");
 
     const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, trimValues: true });
     const xml = parser.parse(kmlText);
