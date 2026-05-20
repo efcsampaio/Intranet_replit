@@ -340,6 +340,7 @@ Deno.serve(async (req) => {
     const alvos: { rua: string; bairro: string | null }[] = [];
     for (const r of (faixas as any[]) || []) {
       if (!r.rua) continue;
+      if (isNaoLogradouro(r.rua)) continue;
       const key = `${r.rua}::${r.bairro ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
