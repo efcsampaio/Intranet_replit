@@ -336,14 +336,18 @@ Deno.serve(async (req) => {
     // (para buscar no Overpass)
     // ============================================================
     console.log("[sync-ruas-osm] buscando faixas sem osm_id (pós relink)...");
+    const cooldownIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { data: faixas, error: faixasErr } = await supabase
       .from("nap_faixa_numeracao")
-      .select("rua,bairro")
+      .select("rua,bairro,osm_tentado_em")
       .is("osm_id", null)
       .not("rua", "is", null)
+      .or(`osm_tentado_em.is.null,osm_tentado_em.lt.${cooldownIso}`)
+      .order("osm_tentado_em", { ascending: true, nullsFirst: true })
       .limit(2000);
     if (faixasErr) throw new Error(`select faixas: ${faixasErr.message}`);
     console.log("[sync-ruas-osm] faixas encontradas:", faixas?.length);
+
 
     const seen = new Set<string>();
     const alvos: { rua: string; bairro: string | null }[] = [];
