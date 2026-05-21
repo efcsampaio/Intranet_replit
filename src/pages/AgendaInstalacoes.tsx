@@ -793,6 +793,7 @@ export default function AgendaInstalacoes() {
                       <th className="px-4 py-3 font-medium text-center">Data / Período</th>
                       <th className="px-4 py-3 font-medium text-center">Cliente</th>
                       <th className="px-4 py-3 font-medium text-center">Telefone</th>
+                      <th className="px-4 py-3 font-medium text-center">NAP</th>
                       <th className="px-4 py-3 font-medium text-center">Status IXC</th>
                       <th className="px-4 py-3 font-medium text-center">Técnico</th>
                       <th className="px-4 py-3 font-medium min-w-[280px] text-center">Status</th>
