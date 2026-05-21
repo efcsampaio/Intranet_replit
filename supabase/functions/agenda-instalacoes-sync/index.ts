@@ -176,15 +176,36 @@ Deno.serve(async (req) => {
         payload.anticipation_status = "anticipated";
       }
 
-      const { error } = await admin
+      const { data: upserted, error } = await admin
         .from("installation_contacts")
-        .upsert(payload, { onConflict: "os_id" });
+        .upsert(payload, { onConflict: "os_id" })
+        .select("id")
+        .maybeSingle();
 
       if (error) {
         console.error("upsert error", error);
         skipped++;
       } else {
         synced++;
+
+        // Dispara alerta de NAP crítica (fire-and-forget) quando houver NAP
+        // sugerida e ainda não tiver sido notificado para esse prefixo.
+        const contactId = upserted?.id ?? existing?.id;
+        const shouldAlert =
+          contactId &&
+          prefixo_nap_sugerida &&
+          (existing?.nap_alert_prefixo !== prefixo_nap_sugerida ||
+            !existing?.nap_alert_sent_at);
+        if (shouldAlert) {
+          fetch(`${SUPABASE_URL}/functions/v1/agenda-nap-alerta-infra`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${SERVICE_KEY}`,
+            },
+            body: JSON.stringify({ installation_contact_id: contactId }),
+          }).catch((e) => console.warn("nap-alerta dispatch falhou:", e));
+        }
       }
     }
 
