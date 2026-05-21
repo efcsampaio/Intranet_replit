@@ -640,7 +640,7 @@ export default function DevMapaLeve() {
                           pathOptions={{
                             color: cor,
                             weight: 6,
-                            opacity: 0.92,
+                            opacity: 0.55,
                             lineCap: "round",
                             interactive: false,
                           }}
