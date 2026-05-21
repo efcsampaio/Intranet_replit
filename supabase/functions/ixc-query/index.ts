@@ -534,6 +534,9 @@ Deno.serve(async (req) => {
               tecnico_name: tecId ? (tecnicoMap[String(tecId)] ?? null) : null,
               tecnico_id: tecId ? String(tecId) : null,
               status_ixc: String(t.status ?? "").toUpperCase() || null,
+              endereco: String(t.endereco ?? cli.endereco ?? "").trim() || null,
+              numero: String(t.numero ?? cli.numero ?? "").trim() || null,
+              bairro: String(t.bairro ?? cli.bairro ?? "").trim() || null,
             };
           })
           .filter((o) => o.os_id && o.client_id && o.scheduled_at);

@@ -33,6 +33,7 @@ import { ProgressCircleBar, type StageKey } from "@/components/ProgressCircleBar
 import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 import PeriodoChart from "@/components/agenda/PeriodoChart";
 import InstaladoresRanking from "@/components/agenda/InstaladoresRanking";
+import { NapDetailSheet } from "@/components/dev/NapDetailSheet";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,8 @@ export default function AgendaInstalacoes() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<InstallationContact | null>(null);
+  const [napOpen, setNapOpen] = useState(false);
+  const [napSelected, setNapSelected] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date } | undefined>(undefined);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -295,6 +298,49 @@ export default function AgendaInstalacoes() {
     () => displayed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
     [displayed, currentPage],
   );
+
+  // NAP status para os prefixos visíveis (ocupação) — atualiza colorimetria das NAPs
+  const napPrefixos = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of paginated) {
+      const p = (r as any).prefixo_nap_sugerida;
+      if (p) set.add(String(p));
+    }
+    return Array.from(set);
+  }, [paginated]);
+
+  const napOcupacaoQuery = useQuery<Record<string, { ocupacao_pct: number | null; total_ativos: number | null; capacidade: number | null }>>({
+    queryKey: ["nap_ocupacao_agenda", napPrefixos.sort().join(",")],
+    enabled: napPrefixos.length > 0,
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("nap_ocupacao" as never)
+        .select("numero_nap,total_ativos,capacidade,ocupacao_pct")
+        .in("numero_nap", napPrefixos);
+      if (error) throw error;
+      const map: Record<string, any> = {};
+      for (const r of (data ?? []) as any[]) {
+        map[String(r.numero_nap)] = {
+          ocupacao_pct: r.ocupacao_pct,
+          total_ativos: r.total_ativos,
+          capacidade: r.capacidade,
+        };
+      }
+      return map;
+    },
+  });
+
+  function napStatus(prefixo: string | null | undefined) {
+    if (!prefixo) return null;
+    const info = napOcupacaoQuery.data?.[String(prefixo)];
+    if (!info) return { cor: "cinza" as const, pct: null as number | null };
+    const pct = info.ocupacao_pct ?? (info.capacidade && info.capacidade > 0 && info.total_ativos != null ? (info.total_ativos / info.capacidade) * 100 : null);
+    if (pct == null) return { cor: "cinza" as const, pct: null };
+    if (pct >= 85) return { cor: "vermelho" as const, pct };
+    if (pct >= 60) return { cor: "amarelo" as const, pct };
+    return { cor: "verde" as const, pct };
+  }
 
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
@@ -747,6 +793,7 @@ export default function AgendaInstalacoes() {
                       <th className="px-4 py-3 font-medium text-center">Data / Período</th>
                       <th className="px-4 py-3 font-medium text-center">Cliente</th>
                       <th className="px-4 py-3 font-medium text-center">Telefone</th>
+                      <th className="px-4 py-3 font-medium text-center">NAP</th>
                       <th className="px-4 py-3 font-medium text-center">Status IXC</th>
                       <th className="px-4 py-3 font-medium text-center">Técnico</th>
                       <th className="px-4 py-3 font-medium min-w-[280px] text-center">Status</th>
@@ -756,7 +803,7 @@ export default function AgendaInstalacoes() {
                     {isLoading && (
                       Array.from({ length: 4 }).map((_, idx) => (
                         <tr key={idx} className="border-b border-white/5 last:border-b-0">
-                          <td colSpan={6} className="px-4 py-3">
+                          <td colSpan={7} className="px-4 py-3">
                             <div className="skeleton-shimmer h-6 w-full rounded-md" />
                           </td>
                         </tr>
@@ -764,7 +811,7 @@ export default function AgendaInstalacoes() {
                     )}
                     {!isLoading && displayed.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-10 text-center text-slate-500 text-sm">
+                        <td colSpan={7} className="px-4 py-10 text-center text-slate-500 text-sm">
                           Nenhuma instalação encontrada para o filtro selecionado.
                         </td>
                       </tr>
@@ -829,6 +876,54 @@ export default function AgendaInstalacoes() {
                             )}
                           </td>
                           <td className="px-4 py-3 text-slate-300 whitespace-nowrap text-center">{i.phone}</td>
+                          <td className="px-4 py-3 text-center">
+                            {(() => {
+                              const prefixo = (i as any).prefixo_nap_sugerida as string | null;
+                              if (!prefixo) {
+                                return <span className="text-slate-500 italic text-xs">—</span>;
+                              }
+                              const st = napStatus(prefixo);
+                              const color = st?.cor ?? "cinza";
+                              const colorCls: Record<string, string> = {
+                                verde: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+                                amarelo: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+                                vermelho: "bg-red-500/15 text-red-300 border-red-500/50",
+                                cinza: "bg-white/5 text-slate-300 border-white/10",
+                              };
+                              const pulse = color === "vermelho" || color === "amarelo" ? "animate-pulse" : "";
+                              const pct = st?.pct;
+                              const title = pct != null
+                                ? `NAP ${prefixo} — ${pct.toFixed(1)}% de ocupação`
+                                : `NAP ${prefixo}`;
+                              return (
+                                <button
+                                  type="button"
+                                  title={title}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setNapSelected(String(prefixo));
+                                    setNapOpen(true);
+                                  }}
+                                  className={cn(
+                                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition hover:brightness-110",
+                                    colorCls[color],
+                                    pulse,
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "h-1.5 w-1.5 rounded-full",
+                                      color === "verde" && "bg-emerald-400",
+                                      color === "amarelo" && "bg-amber-400",
+                                      color === "vermelho" && "bg-red-500",
+                                      color === "cinza" && "bg-slate-400",
+                                    )}
+                                  />
+                                  {prefixo}
+                                </button>
+                              );
+                            })()}
+                          </td>
                           <td className="px-4 py-3 text-center">
                             {(() => {
                               let code = (i.status_ixc ?? "").toUpperCase();
@@ -944,6 +1039,49 @@ export default function AgendaInstalacoes() {
                         </div>
                       )}
                     </div>
+                    {(i as any).prefixo_nap_sugerida && (() => {
+                      const prefixo = String((i as any).prefixo_nap_sugerida);
+                      const st = napStatus(prefixo);
+                      const color = st?.cor ?? "cinza";
+                      const colorCls: Record<string, string> = {
+                        verde: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+                        amarelo: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+                        vermelho: "bg-red-500/15 text-red-300 border-red-500/50",
+                        cinza: "bg-white/5 text-slate-300 border-white/10",
+                      };
+                      const pulse = color === "vermelho" || color === "amarelo" ? "animate-pulse" : "";
+                      return (
+                        <div className="mt-2 flex items-center gap-2 text-xs">
+                          <span className="text-slate-500">NAP:</span>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setNapSelected(prefixo);
+                              setNapOpen(true);
+                            }}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                              colorCls[color],
+                              pulse,
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                color === "verde" && "bg-emerald-400",
+                                color === "amarelo" && "bg-amber-400",
+                                color === "vermelho" && "bg-red-500",
+                                color === "cinza" && "bg-slate-400",
+                              )}
+                            />
+                            {prefixo}
+                            {st?.pct != null && <span className="opacity-80">· {st.pct.toFixed(0)}%</span>}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <div className="mt-3 pt-3 border-t border-white/5 overflow-x-auto">
                       <ProgressCircleBar currentStage={mapStatusToStage(i)} anticipationStatus={(i as any).anticipation_status} />
                     </div>
@@ -1005,6 +1143,15 @@ export default function AgendaInstalacoes() {
         open={detailOpen}
         onOpenChange={setDetailOpen}
         row={detailRow}
+      />
+
+      <NapDetailSheet
+        napNumero={napSelected}
+        open={napOpen}
+        onOpenChange={(o) => {
+          setNapOpen(o);
+          if (!o) setNapSelected(null);
+        }}
       />
     </div>
   );

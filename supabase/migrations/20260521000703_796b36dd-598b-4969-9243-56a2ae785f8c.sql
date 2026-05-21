@@ -1,0 +1,1 @@
+ALTER FUNCTION public.normalize_street(text) SET search_path = public;

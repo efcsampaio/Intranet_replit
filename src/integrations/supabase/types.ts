@@ -1094,21 +1094,25 @@ export type Database = {
           anticipation_responded_at: string | null
           anticipation_status: string | null
           anticipation_target_date: string | null
+          bairro: string | null
           city: string | null
           client_id: string
           client_name: string
           confirmed_at: string | null
           confirmed_keep_original: boolean
           created_at: string
+          endereco: string | null
           hora_fim: string | null
           hora_inicio: string | null
           id: string
           internal_notes: string | null
           last_handoff_notified_at: string | null
+          numero: string | null
           original_scheduled_at: string | null
           os_id: string
           periodo: string | null
           phone: string
+          prefixo_nap_sugerida: string | null
           reschedule_reason: string | null
           rescheduled_at: string | null
           scheduled_at: string
@@ -1126,21 +1130,25 @@ export type Database = {
           anticipation_responded_at?: string | null
           anticipation_status?: string | null
           anticipation_target_date?: string | null
+          bairro?: string | null
           city?: string | null
           client_id: string
           client_name: string
           confirmed_at?: string | null
           confirmed_keep_original?: boolean
           created_at?: string
+          endereco?: string | null
           hora_fim?: string | null
           hora_inicio?: string | null
           id?: string
           internal_notes?: string | null
           last_handoff_notified_at?: string | null
+          numero?: string | null
           original_scheduled_at?: string | null
           os_id: string
           periodo?: string | null
           phone: string
+          prefixo_nap_sugerida?: string | null
           reschedule_reason?: string | null
           rescheduled_at?: string | null
           scheduled_at: string
@@ -1158,21 +1166,25 @@ export type Database = {
           anticipation_responded_at?: string | null
           anticipation_status?: string | null
           anticipation_target_date?: string | null
+          bairro?: string | null
           city?: string | null
           client_id?: string
           client_name?: string
           confirmed_at?: string | null
           confirmed_keep_original?: boolean
           created_at?: string
+          endereco?: string | null
           hora_fim?: string | null
           hora_inicio?: string | null
           id?: string
           internal_notes?: string | null
           last_handoff_notified_at?: string | null
+          numero?: string | null
           original_scheduled_at?: string | null
           os_id?: string
           periodo?: string | null
           phone?: string
+          prefixo_nap_sugerida?: string | null
           reschedule_reason?: string | null
           rescheduled_at?: string | null
           scheduled_at?: string
@@ -2360,6 +2372,11 @@ export type Database = {
         }[]
       }
       normalize_nap_prefix: { Args: { p: string }; Returns: string }
+      normalize_street: { Args: { p: string }; Returns: string }
+      resolve_nap_prefixo: {
+        Args: { p_numero: string; p_rua: string }
+        Returns: string
+      }
     }
     Enums: {
       app_role:
