@@ -33,6 +33,7 @@ import { ProgressCircleBar, type StageKey } from "@/components/ProgressCircleBar
 import InstalacaoDetalheModal from "@/components/agenda/InstalacaoDetalheModal";
 import PeriodoChart from "@/components/agenda/PeriodoChart";
 import InstaladoresRanking from "@/components/agenda/InstaladoresRanking";
+import { NapDetailSheet } from "@/components/dev/NapDetailSheet";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
