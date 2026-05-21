@@ -620,22 +620,9 @@ export default function DevMapaLeve() {
                     }
                   }
 
-                  // Caminho 2 (fallback): segmento sintético em cima do ponto da NAP
-                  const half = NAP_SEGMENT_METERS / 2;
-                  const p1 = offsetLatLng(n.lat, n.lng, -half, 0);
-                  const p2 = offsetLatLng(n.lat, n.lng, +half, 0);
-                  return (
-                    <Polyline
-                      positions={[[p1.lat, p1.lng], [n.lat, n.lng], [p2.lat, p2.lng]]}
-                      pathOptions={{
-                        color: cor,
-                        weight: 6,
-                        opacity: 0.9,
-                        lineCap: "round",
-                        interactive: false,
-                      }}
-                    />
-                  );
+                  // Sem geometria OSM confiável: não desenha linha sintética
+                  // para evitar trechos horizontais fora da rua.
+                  return null;
                 })()}
                 {/* Marcador da NAP — maior e mais destacado */}
                 <CircleMarker
