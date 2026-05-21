@@ -671,13 +671,6 @@ export default function DevMapaLeve() {
                     click: () => setSelectedNap(n.prefixo_nap),
                   }}
                 >
-                  eventHandlers={{
-                    add: (e) => {
-                      (e.target as L.Path).bringToFront?.();
-                    },
-                    click: () => setSelectedNap(n.prefixo_nap),
-                  }}
-                >
                   <Tooltip
                     direction="right"
                     offset={[12, 0]}
