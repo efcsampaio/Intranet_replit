@@ -1,0 +1,181 @@
+// Dispara alerta WhatsApp para a equipe de infraestrutura quando uma instalação
+// agendada cai em uma NAP com ocupação amarela (>=60%) ou vermelha (>=85%).
+// Inclui histórico de cancelamentos da NAP nos últimos 12 meses.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const EVO_URL = Deno.env.get("EVOLUTION_API_URL") || "";
+const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY") || "";
+const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE") || "";
+
+// Destinatários do alerta de infraestrutura (E.164 sem '+')
+const INFRA_NUMBERS = ["5511981969605"];
+
+const YELLOW_THRESHOLD = 60; // %
+const RED_THRESHOLD = 85;    // %
+
+function fmtData(iso: string | null): string {
+  if (!iso) return "data indefinida";
+  const d = new Date(iso);
+  // BRT: UTC-3
+  const brt = new Date(d.getTime() - 3 * 3600 * 1000);
+  const dd = String(brt.getUTCDate()).padStart(2, "0");
+  const mm = String(brt.getUTCMonth() + 1).padStart(2, "0");
+  const yyyy = brt.getUTCFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function severityEmoji(pct: number): { emoji: string; label: string } {
+  if (pct >= RED_THRESHOLD) return { emoji: "🔴", label: "CRÍTICA" };
+  if (pct >= YELLOW_THRESHOLD) return { emoji: "🟡", label: "ALERTA" };
+  return { emoji: "🟢", label: "OK" };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const installationId: string | undefined = body.installation_contact_id;
+    const force = !!body.force;
+    if (!installationId) {
+      return new Response(JSON.stringify({ error: "installation_contact_id obrigatório" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+    const { data: contact, error: cErr } = await admin
+      .from("installation_contacts")
+      .select(
+        "id, client_name, scheduled_at, periodo, endereco, numero, bairro, city, prefixo_nap_sugerida, nap_alert_sent_at, nap_alert_prefixo, os_id",
+      )
+      .eq("id", installationId)
+      .maybeSingle();
+
+    if (cErr || !contact) {
+      return new Response(JSON.stringify({ error: "contact não encontrado", details: cErr }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const prefixo = contact.prefixo_nap_sugerida;
+    if (!prefixo) {
+      return new Response(JSON.stringify({ skipped: "sem prefixo_nap_sugerida" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Dedupe: se já notificou pra mesma NAP, não envia de novo (a menos que force)
+    if (!force && contact.nap_alert_sent_at && contact.nap_alert_prefixo === prefixo) {
+      return new Response(
+        JSON.stringify({ skipped: "ja_notificado", sent_at: contact.nap_alert_sent_at }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Busca ocupação da NAP
+    const { data: ocup } = await admin
+      .from("nap_ocupacao")
+      .select("numero_nap, capacidade, total_ativos, cancelados_ultimo_ano, ocupacao_pct")
+      .eq("numero_nap", prefixo)
+      .maybeSingle();
+
+    if (!ocup) {
+      return new Response(JSON.stringify({ skipped: "nap_nao_encontrada", prefixo }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const pct = Number(ocup.ocupacao_pct ?? 0);
+    if (!force && pct < YELLOW_THRESHOLD) {
+      return new Response(JSON.stringify({ skipped: "nap_saudavel", pct }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { emoji, label } = severityEmoji(pct);
+    const cancelados = Number(ocup.cancelados_ultimo_ano ?? 0);
+    const histLine = cancelados > 0
+      ? `📉 Últimos 12 meses: *${cancelados}* ${cancelados === 1 ? "cliente cancelado" : "clientes cancelados"} nesta NAP — possível porta a reaproveitar.`
+      : "📉 Últimos 12 meses: *sem cancelamentos* registrados nesta NAP.";
+
+    const enderecoFull = [contact.endereco, contact.numero, contact.bairro]
+      .filter(Boolean)
+      .join(", ");
+
+    const dataStr = fmtData(contact.scheduled_at);
+    const periodoStr = contact.periodo ? ` (${contact.periodo})` : "";
+
+    const texto = [
+      `${emoji} *Alerta de Capacidade — NAP em ${label}*`,
+      "",
+      `📅 Instalação agendada para *${dataStr}*${periodoStr}`,
+      `👤 Cliente: *${contact.client_name || "Sem nome"}* — OS #${contact.os_id ?? "—"}`,
+      `📍 Endereço: ${enderecoFull || contact.city || "—"}`,
+      "",
+      `🔌 NAP sugerida: *${prefixo}*`,
+      `📊 Ocupação atual: *${ocup.total_ativos}/${ocup.capacidade}* (${pct.toFixed(0)}%)`,
+      histLine,
+      "",
+      `➡️ *Ação sugerida:* validar disponibilidade de porta, considerar reaproveitamento de cancelados ou expansão antes da visita técnica.`,
+    ].join("\n");
+
+    if (!EVO_URL || !EVO_KEY) {
+      return new Response(JSON.stringify({ error: "Evolution não configurado" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { instance } = await resolveEvolutionInstance({
+      url: EVO_URL,
+      apiKey: EVO_KEY,
+      hint: EVO_INSTANCE,
+    });
+
+    const results: Array<Record<string, unknown>> = [];
+    for (const dest of INFRA_NUMBERS) {
+      const r = await sendEvolutionText({
+        url: EVO_URL,
+        apiKey: EVO_KEY,
+        instance,
+        phone: dest,
+        text: texto,
+      });
+      results.push({ to: dest, ok: r.ok, status: r.status });
+      console.log("[nap-alerta] sent to", dest, "ok=", r.ok, "status=", r.status);
+    }
+
+    const anyOk = results.some((r) => r.ok);
+    if (anyOk) {
+      await admin
+        .from("installation_contacts")
+        .update({
+          nap_alert_sent_at: new Date().toISOString(),
+          nap_alert_prefixo: prefixo,
+        })
+        .eq("id", installationId);
+    }
+
+    return new Response(
+      JSON.stringify({ ok: true, prefixo, pct, cancelados, results, texto }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (e) {
+    console.error("agenda-nap-alerta-infra error:", e);
+    return new Response(JSON.stringify({ error: String(e?.message ?? e) }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
