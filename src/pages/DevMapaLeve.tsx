@@ -604,6 +604,8 @@ export default function DevMapaLeve() {
         <MapContainer
           center={[-23.71, -46.55]}
           zoom={13}
+          minZoom={10}
+          maxZoom={20}
           scrollWheelZoom
           className="h-full w-full"
           style={{ background: "#0b1220" }}
@@ -611,9 +613,14 @@ export default function DevMapaLeve() {
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxZoom={20}
+            maxNativeZoom={19}
           />
 
-          <FitBounds bounds={bounds} />
+          <FitBounds
+            bounds={bounds}
+            isFiltered={busca.trim().length > 0 || bairroFiltro !== "__all__"}
+          />
 
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
