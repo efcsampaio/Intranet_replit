@@ -127,13 +127,6 @@ async function fetchAllRows(table: string, columns = "*", orderColumn?: string) 
   return { data: all, error: null };
 }
 
-// Aproximação simples: converte deslocamento em metros para graus de lat/lng
-function offsetLatLng(lat: number, lng: number, dxMeters: number, dyMeters: number) {
-  const dLat = dyMeters / 111320;
-  const dLng = dxMeters / (111320 * Math.cos((lat * Math.PI) / 180));
-  return { lat: lat + dLat, lng: lng + dLng };
-}
-
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   const map = useMap();
   useEffect(() => {
