@@ -1,15 +1,13 @@
 // Dispara alerta WhatsApp para a equipe de infraestrutura quando uma instalação
 // agendada cai em uma NAP com ocupação amarela (>=60%) ou vermelha (>=85%).
 // Inclui histórico de cancelamentos da NAP nos últimos 12 meses.
+// Envia via WhatsApp Cloud API (Meta) — texto livre (precisa janela 24h aberta).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
+import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const EVO_URL = Deno.env.get("EVOLUTION_API_URL") || "";
-const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY") || "";
-const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE") || "";
 
 // Destinatários do alerta de infraestrutura (E.164 sem '+')
 const INFRA_NUMBERS = ["5511981969605"];
