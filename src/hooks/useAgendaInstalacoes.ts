@@ -41,6 +41,10 @@ export interface InstallationContact {
   rescheduled_at?: string | null;
   original_scheduled_at?: string | null;
   internal_notes?: string | null;
+  endereco?: string | null;
+  numero?: string | null;
+  bairro?: string | null;
+  prefixo_nap_sugerida?: string | null;
 }
 
 
