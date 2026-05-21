@@ -76,6 +76,8 @@ export default function AgendaInstalacoes() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<InstallationContact | null>(null);
+  const [napOpen, setNapOpen] = useState(false);
+  const [napSelected, setNapSelected] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date } | undefined>(undefined);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
