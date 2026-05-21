@@ -803,7 +803,7 @@ export default function AgendaInstalacoes() {
                     {isLoading && (
                       Array.from({ length: 4 }).map((_, idx) => (
                         <tr key={idx} className="border-b border-white/5 last:border-b-0">
-                          <td colSpan={6} className="px-4 py-3">
+                          <td colSpan={7} className="px-4 py-3">
                             <div className="skeleton-shimmer h-6 w-full rounded-md" />
                           </td>
                         </tr>
@@ -811,7 +811,7 @@ export default function AgendaInstalacoes() {
                     )}
                     {!isLoading && displayed.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-10 text-center text-slate-500 text-sm">
+                        <td colSpan={7} className="px-4 py-10 text-center text-slate-500 text-sm">
                           Nenhuma instalação encontrada para o filtro selecionado.
                         </td>
                       </tr>
