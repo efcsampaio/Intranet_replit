@@ -376,8 +376,18 @@ Deno.serve(async (req) => {
       try {
         const ways = await overpassQuery(alvo.rua, alvo.bairro);
         if (!ways.length) {
+          // marca como tentada para entrar em cooldown e liberar a fila
+          let mark = supabase
+            .from("nap_faixa_numeracao")
+            .update({ osm_tentado_em: new Date().toISOString() })
+            .is("osm_id", null)
+            .ilike("rua", alvo.rua);
+          if (alvo.bairro) mark = mark.eq("bairro", alvo.bairro);
+          const { error: markErr } = await mark;
+          if (markErr) console.warn("[sync-ruas-osm] falha ao marcar tentativa:", markErr.message);
           results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: "sem match no OSM" });
         } else {
+
           const rows = ways.map((w) => {
             const nome = w.tags?.name ?? alvo.rua;
             const bairroOsm =
