@@ -117,10 +117,10 @@ Deno.serve(async (req) => {
   const BUDGET_MS = 110_000; // corta antes do idle timeout de 150s
   try {
     console.log("[sync-ruas-osm] iniciando lote...");
-    let body: { limit?: number; relinkOnly?: boolean } = {};
+    let body: { limit?: number; relinkOnly?: boolean; skipRelink?: boolean } = {};
     try { body = await req.json(); } catch { /* ok */ }
     const limit = Math.min(Math.max(body.limit ?? 3, 1), 100);
-    console.log("[sync-ruas-osm] limit:", limit);
+    console.log("[sync-ruas-osm] limit:", limit, "skipRelink:", !!body.skipRelink);
 
     // ============================================================
     // PASSO 0: RE-VÍNCULO TOLERANTE (sem Overpass)
