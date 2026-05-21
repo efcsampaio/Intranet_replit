@@ -34,7 +34,7 @@ type NapResumo = {
   total_ativos?: number | null;
   capacidade?: number | null;
   ocupacao_pct: number | null;
-  status_cor: "verde" | "amarelo" | "vermelho";
+  status_cor: "verde" | "amarelo" | "vermelho" | "roxo";
   bairros?: string[] | null;
   qtd_ruas?: number | null;
   numero_nap?: string | number | null;
@@ -83,12 +83,14 @@ const corHex: Record<NapResumo["status_cor"], string> = {
   verde: "#10b981",
   amarelo: "#f59e0b",
   vermelho: "#ef4444",
+  roxo: "#a855f7",
 };
 
 const corLabel: Record<NapResumo["status_cor"], string> = {
   verde: "Saudável",
   amarelo: "Atenção",
   vermelho: "Crítico",
+  roxo: "Sem logins",
 };
 
 // Comprimento aproximado do trecho de rua pintado por NAP, em metros
@@ -103,6 +105,7 @@ function normalizeText(value: string | null | undefined) {
 }
 
 function statusFromOccupation(totalAtivos: number, capacidade: number, ocupacaoPct: number | null): NapResumo["status_cor"] {
+  if ((totalAtivos ?? 0) <= 0) return "roxo";
   const pct = ocupacaoPct ?? (capacidade > 0 ? (totalAtivos / capacidade) * 100 : 0);
   if (pct >= 85) return "vermelho";
   if (pct >= 60) return "amarelo";
@@ -372,13 +375,14 @@ export default function DevMapaLeve() {
       verde: napsFiltrados.filter((r) => r.status_cor === "verde").length,
       amarelo: napsFiltrados.filter((r) => r.status_cor === "amarelo").length,
       vermelho: napsFiltrados.filter((r) => r.status_cor === "vermelho").length,
+      roxo: napsFiltrados.filter((r) => r.status_cor === "roxo").length,
     }),
     [napsFiltrados]
   );
 
   // ordenar para render: críticos por cima
   const napsRender = useMemo(() => {
-    const order = { verde: 0, amarelo: 1, vermelho: 2 } as const;
+    const order = { roxo: 0, verde: 1, amarelo: 2, vermelho: 3 } as const;
     return [...napsFiltrados].sort(
       (a, b) => order[a.status_cor] - order[b.status_cor]
     );
@@ -776,6 +780,13 @@ export default function DevMapaLeve() {
                   </span>
                   <span className="font-medium">{totais.vermelho}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "#a855f7" }} />
+                    Sem logins
+                  </span>
+                  <span className="font-medium">{totais.roxo}</span>
+                </div>
                 <div className="text-[10px] text-muted-foreground pt-2 border-t mt-2">
                   {napsSemGeo > 0 && (
                     <>
@@ -806,6 +817,10 @@ export default function DevMapaLeve() {
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
                 <span>Crítico (≥15 clientes)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full ring-2 ring-background" style={{ backgroundColor: "#a855f7" }} />
+                <span>Sem logins associados</span>
               </div>
             </CardContent>
           </Card>
