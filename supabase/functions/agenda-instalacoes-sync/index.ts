@@ -216,6 +216,34 @@ Deno.serve(async (req) => {
             body: JSON.stringify({ installation_contact_id: contactId }),
           }).catch((e) => console.warn("nap-alerta dispatch falhou:", e));
         }
+
+        // Geocodifica cliente automaticamente se ainda não tem lat/lng.
+        // Fire-and-forget para não atrasar a sync.
+        if (client_id) {
+          const idNum = Number(client_id);
+          if (Number.isFinite(idNum)) {
+            (async () => {
+              try {
+                const { data: geo } = await admin
+                  .from("clientes_geolocalizacao")
+                  .select("latitude")
+                  .eq("id_cliente", idNum)
+                  .maybeSingle();
+                if (geo?.latitude != null) return;
+                fetch(`${SUPABASE_URL}/functions/v1/geocodificar-clientes-pendentes`, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${SERVICE_KEY}`,
+                  },
+                  body: JSON.stringify({ ids: [idNum] }),
+                }).catch((e) => console.warn("geo dispatch falhou:", e));
+              } catch (e) {
+                console.warn("geo check falhou:", e);
+              }
+            })();
+          }
+        }
       }
     }
 
