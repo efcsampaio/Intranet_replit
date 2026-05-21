@@ -1,0 +1,1 @@
+UPDATE installation_contacts SET prefixo_nap_sugerida='462', updated_at=now() WHERE os_id='886255';
