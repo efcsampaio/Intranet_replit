@@ -153,6 +153,13 @@ Deno.serve(async (req) => {
     };
     const DIST_MAX_GRAUS = 0.02; // ~2km
 
+    let relinked = 0;
+    let relinkAmbiguous = 0;
+    let relinkMiss = 0;
+    let relinkSkippedNaoLogradouro = 0;
+    let relinkByGeo = 0;
+
+    if (!body.skipRelink) {
     console.log("[sync-ruas-osm] [relink] carregando rua_osm (com coords)...");
     const { data: ruasOsm, error: ruasErr } = await supabase
       .from("rua_osm")
