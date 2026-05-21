@@ -299,6 +299,49 @@ export default function AgendaInstalacoes() {
     [displayed, currentPage],
   );
 
+  // NAP status para os prefixos visíveis (ocupação) — atualiza colorimetria das NAPs
+  const napPrefixos = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of paginated) {
+      const p = (r as any).prefixo_nap_sugerida;
+      if (p) set.add(String(p));
+    }
+    return Array.from(set);
+  }, [paginated]);
+
+  const napOcupacaoQuery = useQuery<Record<string, { ocupacao_pct: number | null; total_ativos: number | null; capacidade: number | null }>>({
+    queryKey: ["nap_ocupacao_agenda", napPrefixos.sort().join(",")],
+    enabled: napPrefixos.length > 0,
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("nap_ocupacao" as never)
+        .select("numero_nap,total_ativos,capacidade,ocupacao_pct")
+        .in("numero_nap", napPrefixos);
+      if (error) throw error;
+      const map: Record<string, any> = {};
+      for (const r of (data ?? []) as any[]) {
+        map[String(r.numero_nap)] = {
+          ocupacao_pct: r.ocupacao_pct,
+          total_ativos: r.total_ativos,
+          capacidade: r.capacidade,
+        };
+      }
+      return map;
+    },
+  });
+
+  function napStatus(prefixo: string | null | undefined) {
+    if (!prefixo) return null;
+    const info = napOcupacaoQuery.data?.[String(prefixo)];
+    if (!info) return { cor: "cinza" as const, pct: null as number | null };
+    const pct = info.ocupacao_pct ?? (info.capacidade && info.capacidade > 0 && info.total_ativos != null ? (info.total_ativos / info.capacidade) * 100 : null);
+    if (pct == null) return { cor: "cinza" as const, pct: null };
+    if (pct >= 85) return { cor: "vermelho" as const, pct };
+    if (pct >= 60) return { cor: "amarelo" as const, pct };
+    return { cor: "verde" as const, pct };
+  }
+
   const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "";
 
   return (
