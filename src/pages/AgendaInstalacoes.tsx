@@ -1039,6 +1039,49 @@ export default function AgendaInstalacoes() {
                         </div>
                       )}
                     </div>
+                    {(i as any).prefixo_nap_sugerida && (() => {
+                      const prefixo = String((i as any).prefixo_nap_sugerida);
+                      const st = napStatus(prefixo);
+                      const color = st?.cor ?? "cinza";
+                      const colorCls: Record<string, string> = {
+                        verde: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+                        amarelo: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+                        vermelho: "bg-red-500/15 text-red-300 border-red-500/50",
+                        cinza: "bg-white/5 text-slate-300 border-white/10",
+                      };
+                      const pulse = color === "vermelho" || color === "amarelo" ? "animate-pulse" : "";
+                      return (
+                        <div className="mt-2 flex items-center gap-2 text-xs">
+                          <span className="text-slate-500">NAP:</span>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setNapSelected(prefixo);
+                              setNapOpen(true);
+                            }}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                              colorCls[color],
+                              pulse,
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                color === "verde" && "bg-emerald-400",
+                                color === "amarelo" && "bg-amber-400",
+                                color === "vermelho" && "bg-red-500",
+                                color === "cinza" && "bg-slate-400",
+                              )}
+                            />
+                            {prefixo}
+                            {st?.pct != null && <span className="opacity-80">· {st.pct.toFixed(0)}%</span>}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <div className="mt-3 pt-3 border-t border-white/5 overflow-x-auto">
                       <ProgressCircleBar currentStage={mapStatusToStage(i)} anticipationStatus={(i as any).anticipation_status} />
                     </div>
