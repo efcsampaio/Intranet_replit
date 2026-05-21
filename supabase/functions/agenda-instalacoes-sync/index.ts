@@ -100,6 +100,22 @@ Deno.serve(async (req) => {
       // (já mapeado em ixc-query). Nunca sobrescrever um valor válido com null.
       const periodoFinal = os.periodo ?? existing?.periodo ?? null;
 
+      // Resolve NAP sugerida via função SQL (nap_faixa_numeracao)
+      let prefixo_nap_sugerida: string | null = null;
+      const ruaOs = (os as any).endereco ?? null;
+      const numeroOs = (os as any).numero ?? null;
+      if (ruaOs) {
+        try {
+          const { data: napRes } = await admin.rpc("resolve_nap_prefixo", {
+            p_rua: String(ruaOs),
+            p_numero: numeroOs != null ? String(numeroOs) : null,
+          });
+          if (napRes) prefixo_nap_sugerida = String(napRes);
+        } catch (e) {
+          console.warn("resolve_nap_prefixo falhou:", e);
+        }
+      }
+
       const payload: Record<string, unknown> = {
         os_id,
         client_id,
@@ -113,6 +129,10 @@ Deno.serve(async (req) => {
         hora_inicio: (os as any).hora_inicio ?? null,
         hora_fim: (os as any).hora_fim ?? null,
         status_ixc: newStatusIxc,
+        endereco: ruaOs,
+        numero: numeroOs,
+        bairro: (os as any).bairro ?? null,
+        prefixo_nap_sugerida,
       };
       // Auto-promove para "finalizada" quando IXC marca F (finalizada).
       // Auto-promove para "tecnico_a_caminho" quando IXC entra em EX
