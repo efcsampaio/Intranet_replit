@@ -68,12 +68,17 @@ Deno.serve(async (req) => {
     });
 
     if (!geo || !geo.latitude || !geo.longitude) {
+      const fallback = await sugerirPorEndereco(admin, idCliente);
       return new Response(JSON.stringify({
-        erro: "CLIENTE_SEM_GEO",
-        detalhe: "Cliente não possui geolocalização registrada em clientes_geolocalizacao.",
+        sugestoes: fallback.sugestoes,
+        total_proximas: fallback.sugestoes.length,
+        motivo: fallback.sugestoes.length ? "FALLBACK_ENDERECO" : (fallback.motivo || "CLIENTE_SEM_GEO"),
+        detalhe: fallback.detalhe,
         id_cliente: idCliente,
+        endereco_cliente: fallback.endereco_cliente,
+        via: "endereco",
       }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -207,3 +212,128 @@ Deno.serve(async (req) => {
     });
   }
 });
+
+// ============ Fallback por endereço ============
+function normalize(s: string | null | undefined): string {
+  if (!s) return "";
+  return s
+    .toString()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\b(rua|r|avenida|av|alameda|al|travessa|tv|estrada|est|rodovia|rod|praca|pca|largo|viela|servidao)\b\.?/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function sugerirPorEndereco(admin: any, idCliente: number): Promise<{
+  sugestoes: any[];
+  motivo?: string;
+  detalhe?: string;
+  endereco_cliente?: any;
+}> {
+  const { data: cli, error: cliErr } = await admin
+    .from("clientes_ixc")
+    .select("endereco, numero, bairro, cidade, logradouro")
+    .eq("id_cliente", idCliente)
+    .maybeSingle();
+
+  if (cliErr || !cli) {
+    return { sugestoes: [], motivo: "CLIENTE_SEM_GEO", detalhe: "Cliente não encontrado em clientes_ixc." };
+  }
+
+  const ruaRaw = cli.logradouro || cli.endereco || "";
+  const ruaNorm = normalize(ruaRaw);
+  const bairroNorm = normalize(cli.bairro);
+  const numCli = Number(String(cli.numero || "").replace(/\D/g, "")) || null;
+
+  console.log("[caixa-sugestao] fallback endereço", { idCliente, ruaNorm, bairroNorm, numCli });
+
+  if (!ruaNorm) {
+    return {
+      sugestoes: [],
+      motivo: "CLIENTE_SEM_GEO",
+      detalhe: "Cliente sem endereço/logradouro para fallback.",
+      endereco_cliente: { rua: ruaRaw, numero: cli.numero, bairro: cli.bairro, cidade: cli.cidade },
+    };
+  }
+
+  // Busca todas as naps (4k linhas) – ok para fallback ocasional
+  const { data: naps, error: napsErr } = await admin
+    .from("naps")
+    .select("prefixo_nap, logradouro_base, bairro_base, num_min, num_max, logradouros, lat, lng, nome_exibido");
+
+  if (napsErr || !naps) {
+    return { sugestoes: [], motivo: "ERRO_NAPS", detalhe: napsErr?.message };
+  }
+
+  type Cand = { nap: any; score: number; distNum: number };
+  const cands: Cand[] = [];
+  for (const n of naps as any[]) {
+    const ruasNap = [n.logradouro_base, ...(Array.isArray(n.logradouros) ? n.logradouros : [])]
+      .filter(Boolean)
+      .map((x) => normalize(x));
+    const matchRua = ruasNap.some((r) => r === ruaNorm || r.includes(ruaNorm) || ruaNorm.includes(r));
+    if (!matchRua) continue;
+
+    const bNap = normalize(n.bairro_base);
+    const matchBairro = bairroNorm && bNap && (bNap === bairroNorm || bNap.includes(bairroNorm) || bairroNorm.includes(bNap));
+
+    let score = 100;
+    if (matchBairro) score += 50;
+
+    let distNum = 999999;
+    if (numCli != null && n.num_min != null && n.num_max != null) {
+      if (numCli >= n.num_min && numCli <= n.num_max) {
+        score += 40;
+        distNum = 0;
+      } else {
+        distNum = Math.min(Math.abs(numCli - n.num_min), Math.abs(numCli - n.num_max));
+        score += Math.max(0, 30 - Math.min(30, distNum / 5));
+      }
+    }
+    cands.push({ nap: n, score, distNum });
+  }
+
+  cands.sort((a, b) => b.score - a.score || a.distNum - b.distNum);
+  const top = cands.slice(0, MAX_SUGESTOES);
+
+  if (top.length === 0) {
+    return {
+      sugestoes: [],
+      motivo: "FALLBACK_SEM_MATCH",
+      detalhe: "Nenhuma NAP encontrada para o endereço informado.",
+      endereco_cliente: { rua: ruaRaw, numero: cli.numero, bairro: cli.bairro, cidade: cli.cidade },
+    };
+  }
+
+  // Tenta enriquecer com caixas_nap (numero_caixa/capacidade/localizacao)
+  const prefixos = top.map((t) => String(t.nap.prefixo_nap));
+  const { data: caixas } = await admin
+    .from("caixas_nap")
+    .select("numero_caixa, prefixo_login, capacidade_portas, localizacao")
+    .in("prefixo_login", prefixos);
+  const byPrefix: Record<string, any> = {};
+  for (const c of (caixas || [])) byPrefix[String(c.prefixo_login)] = c;
+
+  const sugestoes = top.map((t) => {
+    const c = byPrefix[String(t.nap.prefixo_nap)];
+    const numeroCaixa = c?.numero_caixa ?? (Number(t.nap.prefixo_nap) || t.nap.prefixo_nap);
+    return {
+      numero_caixa: numeroCaixa,
+      prefixo_nap: t.nap.prefixo_nap,
+      localizacao: c?.localizacao || `${t.nap.logradouro_base ?? ""} (${t.nap.bairro_base ?? ""})`,
+      capacidade_portas: c?.capacidade_portas ?? null,
+      distancia_km: null,
+      via: "endereco",
+      faixa: t.nap.num_min != null ? `${t.nap.num_min}-${t.nap.num_max}` : null,
+      score: t.score,
+    };
+  });
+
+  return {
+    sugestoes,
+    endereco_cliente: { rua: ruaRaw, numero: cli.numero, bairro: cli.bairro, cidade: cli.cidade },
+  };
+}
