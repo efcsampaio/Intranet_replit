@@ -475,8 +475,8 @@ export default function DevMapaLeve() {
     // Se a rua nomeada já está coladinha no ponto, ótimo
     if (melhor && melhor.dist <= 25) return melhor.rua;
 
-    // Fallback espacial: varre as células vizinhas (~330m) e pega a polyline
-    // OSM mais próxima dentro de 40m
+    // Fallback espacial: varre as células vizinhas e pega a polyline OSM mais
+    // próxima dentro de 90m (cobre geocodificações com erro de meia quadra)
     const { grid, CELL } = ruaOsmGrid;
     const ci = Math.floor(n.lat / CELL);
     const cj = Math.floor(n.lng / CELL);
@@ -489,7 +489,7 @@ export default function DevMapaLeve() {
           if (rua.coords.length < 2) continue;
           const cf = closestFractionOnLine(rua.coords, [n.lat, n.lng]);
           if (!cf) continue;
-          if (cf.distanceMeters > 40) continue;
+          if (cf.distanceMeters > 90) continue;
           if (!melhorEspacial || cf.distanceMeters < melhorEspacial.dist) {
             melhorEspacial = { rua, dist: cf.distanceMeters };
           }
