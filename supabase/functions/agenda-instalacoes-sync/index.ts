@@ -102,12 +102,21 @@ Deno.serve(async (req) => {
 
       // Resolve NAP sugerida via função SQL (nap_faixa_numeracao)
       let prefixo_nap_sugerida: string | null = null;
-      const ruaOs = (os as any).endereco ?? null;
+      const enderecoOs = (os as any).endereco ?? null;
       const numeroOs = (os as any).numero ?? null;
+      // Extrai só o nome da rua do endereço formatado
+      // ex.: "SP São Bernardo do Campo 09854-130 Alvarenga - Rua Elizabeth Lobo Garcia, 423"
+      //   → "Rua Elizabeth Lobo Garcia"
+      let ruaOs: string | null = null;
+      if (enderecoOs) {
+        const afterDash = String(enderecoOs).split(" - ").pop() ?? "";
+        const beforeComma = afterDash.split(",")[0]?.trim() ?? "";
+        ruaOs = beforeComma || String(enderecoOs);
+      }
       if (ruaOs) {
         try {
           const { data: napRes } = await admin.rpc("resolve_nap_prefixo", {
-            p_rua: String(ruaOs),
+            p_rua: ruaOs,
             p_numero: numeroOs != null ? String(numeroOs) : null,
           });
           if (napRes) prefixo_nap_sugerida = String(napRes);
@@ -115,6 +124,7 @@ Deno.serve(async (req) => {
           console.warn("resolve_nap_prefixo falhou:", e);
         }
       }
+
 
       const payload: Record<string, unknown> = {
         os_id,
