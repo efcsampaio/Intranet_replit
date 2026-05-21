@@ -878,6 +878,54 @@ export default function AgendaInstalacoes() {
                           <td className="px-4 py-3 text-slate-300 whitespace-nowrap text-center">{i.phone}</td>
                           <td className="px-4 py-3 text-center">
                             {(() => {
+                              const prefixo = (i as any).prefixo_nap_sugerida as string | null;
+                              if (!prefixo) {
+                                return <span className="text-slate-500 italic text-xs">—</span>;
+                              }
+                              const st = napStatus(prefixo);
+                              const color = st?.cor ?? "cinza";
+                              const colorCls: Record<string, string> = {
+                                verde: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+                                amarelo: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+                                vermelho: "bg-red-500/15 text-red-300 border-red-500/50",
+                                cinza: "bg-white/5 text-slate-300 border-white/10",
+                              };
+                              const pulse = color === "vermelho" || color === "amarelo" ? "animate-pulse" : "";
+                              const pct = st?.pct;
+                              const title = pct != null
+                                ? `NAP ${prefixo} — ${pct.toFixed(1)}% de ocupação`
+                                : `NAP ${prefixo}`;
+                              return (
+                                <button
+                                  type="button"
+                                  title={title}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setNapSelected(String(prefixo));
+                                    setNapOpen(true);
+                                  }}
+                                  className={cn(
+                                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition hover:brightness-110",
+                                    colorCls[color],
+                                    pulse,
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "h-1.5 w-1.5 rounded-full",
+                                      color === "verde" && "bg-emerald-400",
+                                      color === "amarelo" && "bg-amber-400",
+                                      color === "vermelho" && "bg-red-500",
+                                      color === "cinza" && "bg-slate-400",
+                                    )}
+                                  />
+                                  {prefixo}
+                                </button>
+                              );
+                            })()}
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            {(() => {
                               let code = (i.status_ixc ?? "").toUpperCase();
                               const periodoVal = (i as any).periodo as string | null;
                               const hasSchedule = !!i.scheduled_at && !!periodoVal && periodoVal !== "A confirmar";
