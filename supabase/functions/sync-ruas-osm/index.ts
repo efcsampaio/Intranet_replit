@@ -336,14 +336,18 @@ Deno.serve(async (req) => {
     // (para buscar no Overpass)
     // ============================================================
     console.log("[sync-ruas-osm] buscando faixas sem osm_id (pós relink)...");
+    const cooldownIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { data: faixas, error: faixasErr } = await supabase
       .from("nap_faixa_numeracao")
-      .select("rua,bairro")
+      .select("rua,bairro,osm_tentado_em")
       .is("osm_id", null)
       .not("rua", "is", null)
+      .or(`osm_tentado_em.is.null,osm_tentado_em.lt.${cooldownIso}`)
+      .order("osm_tentado_em", { ascending: true, nullsFirst: true })
       .limit(2000);
     if (faixasErr) throw new Error(`select faixas: ${faixasErr.message}`);
     console.log("[sync-ruas-osm] faixas encontradas:", faixas?.length);
+
 
     const seen = new Set<string>();
     const alvos: { rua: string; bairro: string | null }[] = [];
@@ -372,8 +376,18 @@ Deno.serve(async (req) => {
       try {
         const ways = await overpassQuery(alvo.rua, alvo.bairro);
         if (!ways.length) {
+          // marca como tentada para entrar em cooldown e liberar a fila
+          let mark = supabase
+            .from("nap_faixa_numeracao")
+            .update({ osm_tentado_em: new Date().toISOString() })
+            .is("osm_id", null)
+            .ilike("rua", alvo.rua);
+          if (alvo.bairro) mark = mark.eq("bairro", alvo.bairro);
+          const { error: markErr } = await mark;
+          if (markErr) console.warn("[sync-ruas-osm] falha ao marcar tentativa:", markErr.message);
           results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: "sem match no OSM" });
         } else {
+
           const rows = ways.map((w) => {
             const nome = w.tags?.name ?? alvo.rua;
             const bairroOsm =
@@ -435,8 +449,17 @@ Deno.serve(async (req) => {
         }
       } catch (e: any) {
         console.error(`[sync-ruas-osm] erro em "${alvo.rua}":`, e?.message ?? e);
+        // marca como tentada também em erro, para não travar a fila
+        let mark = supabase
+          .from("nap_faixa_numeracao")
+          .update({ osm_tentado_em: new Date().toISOString() })
+          .is("osm_id", null)
+          .ilike("rua", alvo.rua);
+        if (alvo.bairro) mark = mark.eq("bairro", alvo.bairro);
+        await mark;
         results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: e?.message ?? String(e) });
       }
+
       await new Promise((r) => setTimeout(r, 500));
     }
 
