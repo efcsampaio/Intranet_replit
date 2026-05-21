@@ -1380,6 +1380,7 @@ export type Database = {
           numero_ini: number
           origem: string | null
           osm_id: number | null
+          osm_tentado_em: string | null
           prefixo_nap: string
           rua: string
         }
@@ -1390,6 +1391,7 @@ export type Database = {
           numero_ini: number
           origem?: string | null
           osm_id?: number | null
+          osm_tentado_em?: string | null
           prefixo_nap: string
           rua: string
         }
@@ -1400,6 +1402,7 @@ export type Database = {
           numero_ini?: number
           origem?: string | null
           osm_id?: number | null
+          osm_tentado_em?: string | null
           prefixo_nap?: string
           rua?: string
         }
