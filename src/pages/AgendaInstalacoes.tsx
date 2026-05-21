@@ -1101,6 +1101,15 @@ export default function AgendaInstalacoes() {
         onOpenChange={setDetailOpen}
         row={detailRow}
       />
+
+      <NapDetailSheet
+        napNumero={napSelected}
+        open={napOpen}
+        onOpenChange={(o) => {
+          setNapOpen(o);
+          if (!o) setNapSelected(null);
+        }}
+      />
     </div>
   );
 }
