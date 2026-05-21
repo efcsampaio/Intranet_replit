@@ -5,4 +5,5 @@ export const DEV_USER_EMAIL = "edson@k2network.com.br";
 export const NAP_MONITOR_EMAILS = [
   "edson@k2network.com.br",
   "bruno@k2network.com.br",
+  "klebson@k2network.com.br",
 ];
