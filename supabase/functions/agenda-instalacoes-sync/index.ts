@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
         hora_inicio: (os as any).hora_inicio ?? null,
         hora_fim: (os as any).hora_fim ?? null,
         status_ixc: newStatusIxc,
-        endereco: ruaOs,
+        endereco: enderecoOs,
         numero: numeroOs,
         bairro: (os as any).bairro ?? null,
         prefixo_nap_sugerida,
