@@ -49,7 +49,28 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
-    // ---- Coordenadas do cliente ----
+    // ---- 1) PRIORIDADE: match por endereço (rua + faixa de numeração) ----
+    // A correspondência de rua/faixa em `naps` é mais confiável do que a
+    // distância geográfica pura, pois uma caixa pode estar a 200m do cliente
+    // mas atender outra rua. Só caímos no raio quando o endereço não casa.
+    const enderecoMatch = await sugerirPorEndereco(admin, idCliente, { exigirFaixa: true });
+    if (enderecoMatch.sugestoes.length > 0) {
+      console.log("[caixa-sugestao] match por endereço", {
+        id_cliente: idCliente,
+        total: enderecoMatch.sugestoes.length,
+        top_prefixo: enderecoMatch.sugestoes[0]?.prefixo_nap,
+      });
+      return new Response(JSON.stringify({
+        sugestoes: enderecoMatch.sugestoes,
+        total_proximas: enderecoMatch.sugestoes.length,
+        motivo: "MATCH_ENDERECO",
+        via: "endereco",
+        endereco_cliente: enderecoMatch.endereco_cliente,
+        id_cliente: idCliente,
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // ---- 2) Coordenadas do cliente (fallback por distância) ----
     const { data: geo, error: geoErr } = await admin
       .from("clientes_geolocalizacao")
       .select("latitude, longitude, endereco_completo, geocodificacao_status")
@@ -68,7 +89,8 @@ Deno.serve(async (req) => {
     });
 
     if (!geo || !geo.latitude || !geo.longitude) {
-      const fallback = await sugerirPorEndereco(admin, idCliente);
+      // Sem geo e sem match de endereço estrito → tenta endereço sem exigir faixa
+      const fallback = await sugerirPorEndereco(admin, idCliente, { exigirFaixa: false });
       return new Response(JSON.stringify({
         sugestoes: fallback.sugestoes,
         total_proximas: fallback.sugestoes.length,
@@ -81,6 +103,7 @@ Deno.serve(async (req) => {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     // ---- Caixas próximas ----
     console.log("[caixa-sugestao] busca caixas proximas", {
