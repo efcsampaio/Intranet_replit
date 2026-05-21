@@ -127,13 +127,6 @@ async function fetchAllRows(table: string, columns = "*", orderColumn?: string) 
   return { data: all, error: null };
 }
 
-// Aproximação simples: converte deslocamento em metros para graus de lat/lng
-function offsetLatLng(lat: number, lng: number, dxMeters: number, dyMeters: number) {
-  const dLat = dyMeters / 111320;
-  const dLng = dxMeters / (111320 * Math.cos((lat * Math.PI) / 180));
-  return { lat: lat + dLat, lng: lng + dLng };
-}
-
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   const map = useMap();
   useEffect(() => {
@@ -627,22 +620,9 @@ export default function DevMapaLeve() {
                     }
                   }
 
-                  // Caminho 2 (fallback): segmento sintético em cima do ponto da NAP
-                  const half = NAP_SEGMENT_METERS / 2;
-                  const p1 = offsetLatLng(n.lat, n.lng, -half, 0);
-                  const p2 = offsetLatLng(n.lat, n.lng, +half, 0);
-                  return (
-                    <Polyline
-                      positions={[[p1.lat, p1.lng], [n.lat, n.lng], [p2.lat, p2.lng]]}
-                      pathOptions={{
-                        color: cor,
-                        weight: 6,
-                        opacity: 0.9,
-                        lineCap: "round",
-                        interactive: false,
-                      }}
-                    />
-                  );
+                  // Sem geometria OSM confiável: não desenha linha sintética
+                  // para evitar trechos horizontais fora da rua.
+                  return null;
                 })()}
                 {/* Marcador da NAP — maior e mais destacado */}
                 <CircleMarker
