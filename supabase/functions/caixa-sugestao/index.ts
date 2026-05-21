@@ -49,7 +49,28 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
-    // ---- Coordenadas do cliente ----
+    // ---- 1) PRIORIDADE: match por endereço (rua + faixa de numeração) ----
+    // A correspondência de rua/faixa em `naps` é mais confiável do que a
+    // distância geográfica pura, pois uma caixa pode estar a 200m do cliente
+    // mas atender outra rua. Só caímos no raio quando o endereço não casa.
+    const enderecoMatch = await sugerirPorEndereco(admin, idCliente, { exigirFaixa: true });
+    if (enderecoMatch.sugestoes.length > 0) {
+      console.log("[caixa-sugestao] match por endereço", {
+        id_cliente: idCliente,
+        total: enderecoMatch.sugestoes.length,
+        top_prefixo: enderecoMatch.sugestoes[0]?.prefixo_nap,
+      });
+      return new Response(JSON.stringify({
+        sugestoes: enderecoMatch.sugestoes,
+        total_proximas: enderecoMatch.sugestoes.length,
+        motivo: "MATCH_ENDERECO",
+        via: "endereco",
+        endereco_cliente: enderecoMatch.endereco_cliente,
+        id_cliente: idCliente,
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // ---- 2) Coordenadas do cliente (fallback por distância) ----
     const { data: geo, error: geoErr } = await admin
       .from("clientes_geolocalizacao")
       .select("latitude, longitude, endereco_completo, geocodificacao_status")
@@ -68,7 +89,8 @@ Deno.serve(async (req) => {
     });
 
     if (!geo || !geo.latitude || !geo.longitude) {
-      const fallback = await sugerirPorEndereco(admin, idCliente);
+      // Sem geo e sem match de endereço estrito → tenta endereço sem exigir faixa
+      const fallback = await sugerirPorEndereco(admin, idCliente, { exigirFaixa: false });
       return new Response(JSON.stringify({
         sugestoes: fallback.sugestoes,
         total_proximas: fallback.sugestoes.length,
@@ -81,6 +103,7 @@ Deno.serve(async (req) => {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     // ---- Caixas próximas ----
     console.log("[caixa-sugestao] busca caixas proximas", {
@@ -227,12 +250,13 @@ function normalize(s: string | null | undefined): string {
     .trim();
 }
 
-async function sugerirPorEndereco(admin: any, idCliente: number): Promise<{
+async function sugerirPorEndereco(admin: any, idCliente: number, opts: { exigirFaixa?: boolean } = {}): Promise<{
   sugestoes: any[];
   motivo?: string;
   detalhe?: string;
   endereco_cliente?: any;
 }> {
+  const exigirFaixa = !!opts.exigirFaixa;
   const { data: cli, error: cliErr } = await admin
     .from("clientes_ixc")
     .select("endereco, numero, bairro, cidade, logradouro")
@@ -248,7 +272,7 @@ async function sugerirPorEndereco(admin: any, idCliente: number): Promise<{
   const bairroNorm = normalize(cli.bairro);
   const numCli = Number(String(cli.numero || "").replace(/\D/g, "")) || null;
 
-  console.log("[caixa-sugestao] fallback endereço", { idCliente, ruaNorm, bairroNorm, numCli });
+  console.log("[caixa-sugestao] fallback endereço", { idCliente, ruaNorm, bairroNorm, numCli, exigirFaixa });
 
   if (!ruaNorm) {
     return {
@@ -268,13 +292,15 @@ async function sugerirPorEndereco(admin: any, idCliente: number): Promise<{
     return { sugestoes: [], motivo: "ERRO_NAPS", detalhe: napsErr?.message };
   }
 
-  type Cand = { nap: any; score: number; distNum: number };
+  type Cand = { nap: any; score: number; distNum: number; dentroFaixa: boolean };
   const cands: Cand[] = [];
   for (const n of naps as any[]) {
     const ruasNap = [n.logradouro_base, ...(Array.isArray(n.logradouros) ? n.logradouros : [])]
       .filter(Boolean)
       .map((x) => normalize(x));
-    const matchRua = ruasNap.some((r) => r === ruaNorm || r.includes(ruaNorm) || ruaNorm.includes(r));
+    // Match de rua mais rígido: exige igualdade exata após normalização
+    // (evita "Ituá" casar com "Itumbiara" via includes).
+    const matchRua = ruasNap.some((r) => r === ruaNorm);
     if (!matchRua) continue;
 
     const bNap = normalize(n.bairro_base);
@@ -284,20 +310,28 @@ async function sugerirPorEndereco(admin: any, idCliente: number): Promise<{
     if (matchBairro) score += 50;
 
     let distNum = 999999;
+    let dentroFaixa = false;
     if (numCli != null && n.num_min != null && n.num_max != null) {
       if (numCli >= n.num_min && numCli <= n.num_max) {
-        score += 40;
+        score += 200; // peso alto para faixa exata
         distNum = 0;
+        dentroFaixa = true;
       } else {
         distNum = Math.min(Math.abs(numCli - n.num_min), Math.abs(numCli - n.num_max));
-        score += Math.max(0, 30 - Math.min(30, distNum / 5));
+        score += Math.max(0, 60 - Math.min(60, distNum / 5));
       }
     }
-    cands.push({ nap: n, score, distNum });
+    cands.push({ nap: n, score, distNum, dentroFaixa });
   }
 
   cands.sort((a, b) => b.score - a.score || a.distNum - b.distNum);
-  const top = cands.slice(0, MAX_SUGESTOES);
+
+  // Se exigirFaixa: só aceita se o melhor candidato tem rua + (faixa exata
+  // OU está a no máximo 50 números de distância) — evita ruído.
+  let top = cands.slice(0, MAX_SUGESTOES);
+  if (exigirFaixa) {
+    top = top.filter((c) => c.dentroFaixa || c.distNum <= 50);
+  }
 
   if (top.length === 0) {
     return {
@@ -316,6 +350,7 @@ async function sugerirPorEndereco(admin: any, idCliente: number): Promise<{
     .in("prefixo_login", prefixos);
   const byPrefix: Record<string, any> = {};
   for (const c of (caixas || [])) byPrefix[String(c.prefixo_login)] = c;
+
 
   const sugestoes = top.map((t) => {
     const c = byPrefix[String(t.nap.prefixo_nap)];
