@@ -662,7 +662,15 @@ export default function DevMapaLeve() {
                     weight: 3,
                     fillColor: cor,
                     fillOpacity: 0.95,
+                    className: n.status_cor === "vermelho" ? "nap-critical-pulse" : undefined,
                   }}
+                  eventHandlers={{
+                    add: (e) => {
+                      (e.target as L.Path).bringToFront?.();
+                    },
+                    click: () => setSelectedNap(n.prefixo_nap),
+                  }}
+                >
                   eventHandlers={{
                     add: (e) => {
                       (e.target as L.Path).bringToFront?.();
