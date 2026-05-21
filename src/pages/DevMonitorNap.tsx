@@ -432,74 +432,69 @@ const DevMonitorNap = () => {
           <div className="text-sm text-muted-foreground self-center">
             {loading ? "Carregando..." : `${filtered.length} NAPs`}
           </div>
-          {(isAdmin || isDev) && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={enriquecerNulls}
-              disabled={enriching}
-              className="sm:ml-auto bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
-            >
-              {enriching ? "Enriquecendo..." : "Enriquecer NULLs (lote 200)"}
-            </Button>
-          )}
-          {(isAdmin || isDev) && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={syncFaixaNumeracao}
-              disabled={syncingFaixa}
-              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
-            >
-              {syncingFaixa ? "Sincronizando..." : "Sincronizar faixas NAP"}
-            </Button>
-          )}
-          {(isAdmin || isDev) && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={syncRuasOsm}
-              disabled={syncingOsm || isSyncingOsmTudo}
-              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
-            >
-              {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
-            </Button>
-          )}
-          {(isAdmin || isDev) && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleSyncOsmTudo}
-              disabled={syncingOsm || isSyncingOsmTudo}
-              className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
-            >
-              {isSyncingOsmTudo ? "Sincronizando TUDO..." : "Sincronizar ruas OSM (TUDO)"}
-            </Button>
-          )}
-          {(isAdmin || isDev) && (
-            <label className="inline-flex">
-              <input
-                type="file"
-                accept=".kmz,application/vnd.google-earth.kmz"
-                className="hidden"
-                disabled={importingKmz}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleKmzUpload(f);
-                  e.target.value = "";
-                }}
-              />
+          {false && (isAdmin || isDev) && (
+            <>
               <Button
-                asChild
                 size="sm"
                 variant="outline"
-                disabled={importingKmz}
+                onClick={enriquecerNulls}
+                disabled={enriching}
+                className="sm:ml-auto bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+              >
+                {enriching ? "Enriquecendo..." : "Enriquecer NULLs (lote 200)"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={syncFaixaNumeracao}
+                disabled={syncingFaixa}
                 className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
               >
-                <span>{importingKmz ? "Importando KMZ..." : "Importar KMZ NAPs"}</span>
+                {syncingFaixa ? "Sincronizando..." : "Sincronizar faixas NAP"}
               </Button>
-            </label>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={syncRuasOsm}
+                disabled={syncingOsm || isSyncingOsmTudo}
+                className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+              >
+                {syncingOsm ? "Sincronizando OSM..." : "Sincronizar ruas OSM (30)"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleSyncOsmTudo}
+                disabled={syncingOsm || isSyncingOsmTudo}
+                className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+              >
+                {isSyncingOsmTudo ? "Sincronizando TUDO..." : "Sincronizar ruas OSM (TUDO)"}
+              </Button>
+              <label className="inline-flex">
+                <input
+                  type="file"
+                  accept=".kmz,application/vnd.google-earth.kmz"
+                  className="hidden"
+                  disabled={importingKmz}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleKmzUpload(f);
+                    e.target.value = "";
+                  }}
+                />
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  disabled={importingKmz}
+                  className="bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700"
+                >
+                  <span>{importingKmz ? "Importando KMZ..." : "Importar KMZ NAPs"}</span>
+                </Button>
+              </label>
+            </>
           )}
+
         </div>
 
         {(osmStatus.faixas_total !== null || isSyncingOsmTudo) && (
