@@ -130,13 +130,31 @@ async function fetchAllRows(table: string, columns = "*", orderColumn?: string) 
   return { data: all, error: null };
 }
 
-function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
+function FitBounds({
+  bounds,
+  isFiltered,
+}: {
+  bounds: LatLngBoundsExpression | null;
+  isFiltered: boolean;
+}) {
   const map = useMap();
   useEffect(() => {
-    if (bounds) {
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+    if (!bounds) return;
+    const b = bounds as [[number, number], [number, number]];
+    const isSinglePoint =
+      Array.isArray(b) &&
+      b[0][0] === b[1][0] &&
+      b[0][1] === b[1][1];
+    if (isSinglePoint) {
+      map.setView(b[0] as [number, number], 18, { animate: true });
+    } else {
+      map.flyToBounds(bounds, {
+        padding: [40, 40],
+        maxZoom: isFiltered ? 18 : 16,
+        duration: 0.6,
+      });
     }
-  }, [bounds, map]);
+  }, [bounds, isFiltered, map]);
   return null;
 }
 
@@ -586,6 +604,8 @@ export default function DevMapaLeve() {
         <MapContainer
           center={[-23.71, -46.55]}
           zoom={13}
+          minZoom={10}
+          maxZoom={20}
           scrollWheelZoom
           className="h-full w-full"
           style={{ background: "#0b1220" }}
@@ -593,9 +613,14 @@ export default function DevMapaLeve() {
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxZoom={20}
+            maxNativeZoom={19}
           />
 
-          <FitBounds bounds={bounds} />
+          <FitBounds
+            bounds={bounds}
+            isFiltered={busca.trim().length > 0 || bairroFiltro !== "__all__"}
+          />
 
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
@@ -615,7 +640,7 @@ export default function DevMapaLeve() {
                           pathOptions={{
                             color: cor,
                             weight: 6,
-                            opacity: 0.92,
+                            opacity: 0.55,
                             lineCap: "round",
                             interactive: false,
                           }}
@@ -637,6 +662,7 @@ export default function DevMapaLeve() {
                     weight: 3,
                     fillColor: cor,
                     fillOpacity: 0.95,
+                    className: n.status_cor === "vermelho" ? "nap-critical-pulse" : undefined,
                   }}
                   eventHandlers={{
                     add: (e) => {

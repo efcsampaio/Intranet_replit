@@ -360,3 +360,13 @@
 .crm-scope .text-primary { color: rgb(0 217 163) !important; }
 .crm-scope .bg-primary\/10 { background-color: rgba(0, 217, 163, 0.1) !important; }
 .crm-scope .border-primary\/30 { border-color: rgba(0, 217, 163, 0.3) !important; }
+
+/* NAP crítica — pulsar para chamar atenção no mapa */
+@keyframes napCriticalPulse {
+  0%, 100% { stroke-opacity: 1; stroke-width: 3; r: 10; }
+  50%      { stroke-opacity: 0.35; stroke-width: 7; r: 13; }
+}
+.nap-critical-pulse {
+  animation: napCriticalPulse 1.4s ease-in-out infinite;
+  transform-box: fill-box;
+}
