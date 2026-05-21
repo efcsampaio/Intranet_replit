@@ -10,11 +10,12 @@ export function parseNomeKmz(nomeRaw: string): NapKmzParsed | null {
 
   const matchCA = nome.match(/^CA[_\s-]?(\d+)$/);
   if (matchCA) {
+    const num = String(parseInt(matchCA[1], 10));
     return {
-      nomeKmz: `CA_${matchCA[1]}`,
+      nomeKmz: `CA_${num}`,
       tipo: 'CA',
-      prefixoNap: matchCA[1],
-      nomeExibido: `NAP ${matchCA[1]}`,
+      prefixoNap: num,
+      nomeExibido: `NAP ${num}`,
     };
   }
 
