@@ -449,8 +449,17 @@ Deno.serve(async (req) => {
         }
       } catch (e: any) {
         console.error(`[sync-ruas-osm] erro em "${alvo.rua}":`, e?.message ?? e);
+        // marca como tentada também em erro, para não travar a fila
+        let mark = supabase
+          .from("nap_faixa_numeracao")
+          .update({ osm_tentado_em: new Date().toISOString() })
+          .is("osm_id", null)
+          .ilike("rua", alvo.rua);
+        if (alvo.bairro) mark = mark.eq("bairro", alvo.bairro);
+        await mark;
         results.push({ rua: alvo.rua, bairro: alvo.bairro, ok: false, error: e?.message ?? String(e) });
       }
+
       await new Promise((r) => setTimeout(r, 500));
     }
 
