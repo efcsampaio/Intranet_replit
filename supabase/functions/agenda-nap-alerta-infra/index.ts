@@ -1,15 +1,13 @@
 // Dispara alerta WhatsApp para a equipe de infraestrutura quando uma instalação
 // agendada cai em uma NAP com ocupação amarela (>=60%) ou vermelha (>=85%).
 // Inclui histórico de cancelamentos da NAP nos últimos 12 meses.
+// Envia via WhatsApp Cloud API (Meta) — texto livre (precisa janela 24h aberta).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
+import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const EVO_URL = Deno.env.get("EVOLUTION_API_URL") || "";
-const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY") || "";
-const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE") || "";
 
 // Destinatários do alerta de infraestrutura (E.164 sem '+')
 const INFRA_NUMBERS = ["5511981969605"];
@@ -130,29 +128,24 @@ Deno.serve(async (req) => {
       `➡️ *Ação sugerida:* validar disponibilidade de porta, considerar reaproveitamento de cancelados ou expansão antes da visita técnica.`,
     ].join("\n");
 
-    if (!EVO_URL || !EVO_KEY) {
-      return new Response(JSON.stringify({ error: "Evolution não configurado" }), {
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(JSON.stringify({ error: "WhatsApp Cloud não configurado" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const { instance } = await resolveEvolutionInstance({
-      url: EVO_URL,
-      apiKey: EVO_KEY,
-      hint: EVO_INSTANCE,
-    });
-
     const results: Array<Record<string, unknown>> = [];
     for (const dest of INFRA_NUMBERS) {
-      const r = await sendEvolutionText({
-        url: EVO_URL,
-        apiKey: EVO_KEY,
-        instance,
-        phone: dest,
-        text: texto,
+      const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
+      results.push({
+        to: dest,
+        ok: r.ok,
+        status: r.status,
+        message_id: r.messageId,
+        error: r.error,
       });
-      results.push({ to: dest, ok: r.ok, status: r.status });
       console.log("[nap-alerta] sent to", dest, "ok=", r.ok, "status=", r.status);
     }
 
