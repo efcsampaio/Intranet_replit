@@ -652,14 +652,17 @@ export default function DevMapaLeve() {
                   </Tooltip>
                   {selectedNap === n.prefixo_nap && (
                     <Popup
-                      maxWidth={520}
-                      minWidth={360}
+                      maxWidth={620}
+                      minWidth={420}
+                      maxHeight={560}
                       autoPan
                       keepInView
+                      autoPanPaddingTopLeft={[40, 80]}
+                      autoPanPaddingBottomRight={[40, 40]}
                       closeOnClick={false}
                       eventHandlers={{ remove: () => setSelectedNap(null) }}
                     >
-                      <div className="text-foreground p-1 min-w-[340px] max-w-[480px]">
+                      <div className="text-foreground p-2 min-w-[400px] max-w-[580px] max-h-[520px] overflow-y-auto">
                         <NapDetailContent
                           napNumero={n.prefixo_nap}
                           canEditCapacity={false}
@@ -682,6 +685,7 @@ export default function DevMapaLeve() {
                         />
                       </div>
                     </Popup>
+
                   )}
                 </CircleMarker>
               </Fragment>
