@@ -411,10 +411,38 @@ export default function DevMapaLeve() {
     return m;
   }, [ruasOsm]);
 
+  // Indexa rua_osm em grid espacial para fallback por proximidade
+  const ruaOsmGrid = useMemo(() => {
+    const CELL = 0.003; // ~330m
+    const grid = new Map<string, RuaOsm[]>();
+    for (const r of ruasOsm) {
+      if (!r.coords || r.coords.length < 2) continue;
+      let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+      for (const [la, lo] of r.coords) {
+        if (la < minLat) minLat = la;
+        if (la > maxLat) maxLat = la;
+        if (lo < minLng) minLng = lo;
+        if (lo > maxLng) maxLng = lo;
+      }
+      const i0 = Math.floor(minLat / CELL), i1 = Math.floor(maxLat / CELL);
+      const j0 = Math.floor(minLng / CELL), j1 = Math.floor(maxLng / CELL);
+      for (let i = i0; i <= i1; i++) {
+        for (let j = j0; j <= j1; j++) {
+          const k = `${i}:${j}`;
+          const arr = grid.get(k) || [];
+          arr.push(r);
+          grid.set(k, arr);
+        }
+      }
+    }
+    return { grid, CELL };
+  }, [ruasOsm]);
+
   // Escolhe a melhor polyline OSM para uma NAP: prefere o osm_id da faixa,
-  // mas se houver outras polylines com o mesmo nome de rua mais próximas
-  // do ponto da NAP, usa a mais próxima — corrige o desalinhamento quando
-  // o OSM fatia a rua em vários ways.
+  // depois ruas com o mesmo nome próximas; por fim cai num fallback espacial
+  // que pega a polyline OSM mais próxima do ponto (independente do nome) —
+  // evita o segmento horizontal sintético quando o nome da rua no IXC não
+  // bate exatamente com o nome do OSM.
   function pickBestOsmLine(n: NapPlot): RuaOsm | null {
     const candidatas: RuaOsm[] = [];
     const seen = new Set<number>();
@@ -439,10 +467,37 @@ export default function DevMapaLeve() {
       if (rua.coords.length < 2) continue;
       const cf = closestFractionOnLine(rua.coords, [n.lat, n.lng]);
       if (!cf) continue;
-      if (cf.distanceMeters > 80) continue; // só serve se a rua passa perto da NAP
+      if (cf.distanceMeters > 120) continue;
       if (!melhor || cf.distanceMeters < melhor.dist) {
         melhor = { rua, dist: cf.distanceMeters };
       }
+    }
+    // Se a rua nomeada já está coladinha no ponto, ótimo
+    if (melhor && melhor.dist <= 25) return melhor.rua;
+
+    // Fallback espacial: varre as células vizinhas (~330m) e pega a polyline
+    // OSM mais próxima dentro de 40m
+    const { grid, CELL } = ruaOsmGrid;
+    const ci = Math.floor(n.lat / CELL);
+    const cj = Math.floor(n.lng / CELL);
+    let melhorEspacial: { rua: RuaOsm; dist: number } | null = null;
+    for (let di = -1; di <= 1; di++) {
+      for (let dj = -1; dj <= 1; dj++) {
+        const arr = grid.get(`${ci + di}:${cj + dj}`);
+        if (!arr) continue;
+        for (const rua of arr) {
+          if (rua.coords.length < 2) continue;
+          const cf = closestFractionOnLine(rua.coords, [n.lat, n.lng]);
+          if (!cf) continue;
+          if (cf.distanceMeters > 40) continue;
+          if (!melhorEspacial || cf.distanceMeters < melhorEspacial.dist) {
+            melhorEspacial = { rua, dist: cf.distanceMeters };
+          }
+        }
+      }
+    }
+    if (melhorEspacial && (!melhor || melhorEspacial.dist < melhor.dist)) {
+      return melhorEspacial.rua;
     }
     return melhor?.rua ?? null;
   }
