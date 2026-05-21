@@ -130,13 +130,31 @@ async function fetchAllRows(table: string, columns = "*", orderColumn?: string) 
   return { data: all, error: null };
 }
 
-function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
+function FitBounds({
+  bounds,
+  isFiltered,
+}: {
+  bounds: LatLngBoundsExpression | null;
+  isFiltered: boolean;
+}) {
   const map = useMap();
   useEffect(() => {
-    if (bounds) {
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+    if (!bounds) return;
+    const b = bounds as [[number, number], [number, number]];
+    const isSinglePoint =
+      Array.isArray(b) &&
+      b[0][0] === b[1][0] &&
+      b[0][1] === b[1][1];
+    if (isSinglePoint) {
+      map.setView(b[0] as [number, number], 18, { animate: true });
+    } else {
+      map.flyToBounds(bounds, {
+        padding: [40, 40],
+        maxZoom: isFiltered ? 18 : 16,
+        duration: 0.6,
+      });
     }
-  }, [bounds, map]);
+  }, [bounds, isFiltered, map]);
   return null;
 }
 
