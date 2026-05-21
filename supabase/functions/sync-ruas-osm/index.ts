@@ -311,6 +311,9 @@ Deno.serve(async (req) => {
     console.log(
       `[sync-ruas-osm] [relink] vinculados=${relinked} via_geo=${relinkByGeo} ambíguos=${relinkAmbiguous} sem_match=${relinkMiss} skip_nao_logradouro=${relinkSkippedNaoLogradouro}`,
     );
+    } else {
+      console.log("[sync-ruas-osm] [relink] PULADO (skipRelink=true)");
+    }
 
     // Se o caller só quer re-vínculo (não buscar novas ruas no OSM), pula Overpass.
     if (body.relinkOnly) {
