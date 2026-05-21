@@ -128,29 +128,24 @@ Deno.serve(async (req) => {
       `➡️ *Ação sugerida:* validar disponibilidade de porta, considerar reaproveitamento de cancelados ou expansão antes da visita técnica.`,
     ].join("\n");
 
-    if (!EVO_URL || !EVO_KEY) {
-      return new Response(JSON.stringify({ error: "Evolution não configurado" }), {
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(JSON.stringify({ error: "WhatsApp Cloud não configurado" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const { instance } = await resolveEvolutionInstance({
-      url: EVO_URL,
-      apiKey: EVO_KEY,
-      hint: EVO_INSTANCE,
-    });
-
     const results: Array<Record<string, unknown>> = [];
     for (const dest of INFRA_NUMBERS) {
-      const r = await sendEvolutionText({
-        url: EVO_URL,
-        apiKey: EVO_KEY,
-        instance,
-        phone: dest,
-        text: texto,
+      const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
+      results.push({
+        to: dest,
+        ok: r.ok,
+        status: r.status,
+        message_id: r.messageId,
+        error: r.error,
       });
-      results.push({ to: dest, ok: r.ok, status: r.status });
       console.log("[nap-alerta] sent to", dest, "ok=", r.ok, "status=", r.status);
     }
 
