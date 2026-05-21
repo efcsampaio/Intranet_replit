@@ -243,10 +243,15 @@ async function processarPagina(opts: {
     };
   });
 
+  // Dedup por id_contrato (mantém último) — evita "ON CONFLICT cannot affect row a second time"
+  const dedup = new Map<number, typeof rows[number]>();
+  for (const r of rows) dedup.set(r.id_contrato, r);
+  const uniqueRows = [...dedup.values()];
+
   let upserts = 0;
   const CHUNK = 500;
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const slice = rows.slice(i, i + CHUNK);
+  for (let i = 0; i < uniqueRows.length; i += CHUNK) {
+    const slice = uniqueRows.slice(i, i + CHUNK);
     const { error } = await admin.from("clientes_ixc").upsert(slice, { onConflict: "id_contrato" });
     if (error) throw new Error(`upsert chunk ${i}: ${error.message}`);
     upserts += slice.length;
