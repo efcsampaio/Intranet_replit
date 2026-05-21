@@ -1107,6 +1107,8 @@ export type Database = {
           id: string
           internal_notes: string | null
           last_handoff_notified_at: string | null
+          nap_alert_prefixo: string | null
+          nap_alert_sent_at: string | null
           numero: string | null
           original_scheduled_at: string | null
           os_id: string
@@ -1143,6 +1145,8 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           last_handoff_notified_at?: string | null
+          nap_alert_prefixo?: string | null
+          nap_alert_sent_at?: string | null
           numero?: string | null
           original_scheduled_at?: string | null
           os_id: string
@@ -1179,6 +1183,8 @@ export type Database = {
           id?: string
           internal_notes?: string | null
           last_handoff_notified_at?: string | null
+          nap_alert_prefixo?: string | null
+          nap_alert_sent_at?: string | null
           numero?: string | null
           original_scheduled_at?: string | null
           os_id?: string
