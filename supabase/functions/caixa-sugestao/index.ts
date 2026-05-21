@@ -68,12 +68,17 @@ Deno.serve(async (req) => {
     });
 
     if (!geo || !geo.latitude || !geo.longitude) {
+      const fallback = await sugerirPorEndereco(admin, idCliente);
       return new Response(JSON.stringify({
-        erro: "CLIENTE_SEM_GEO",
-        detalhe: "Cliente não possui geolocalização registrada em clientes_geolocalizacao.",
+        sugestoes: fallback.sugestoes,
+        total_proximas: fallback.sugestoes.length,
+        motivo: fallback.sugestoes.length ? "FALLBACK_ENDERECO" : (fallback.motivo || "CLIENTE_SEM_GEO"),
+        detalhe: fallback.detalhe,
         id_cliente: idCliente,
+        endereco_cliente: fallback.endereco_cliente,
+        via: "endereco",
       }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
