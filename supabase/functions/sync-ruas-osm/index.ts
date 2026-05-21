@@ -228,11 +228,7 @@ Deno.serve(async (req) => {
     }
     console.log("[sync-ruas-osm] [relink] pares (rua,bairro) únicos:", pares.size);
 
-    let relinked = 0;
-    let relinkAmbiguous = 0;
-    let relinkMiss = 0;
-    let relinkSkippedNaoLogradouro = 0;
-    let relinkByGeo = 0;
+    // (relinked/relinkAmbiguous/relinkMiss/relinkSkippedNaoLogradouro/relinkByGeo declarados acima)
     for (const par of pares.values()) {
       if (isNaoLogradouro(par.rua)) {
         relinkSkippedNaoLogradouro++;
