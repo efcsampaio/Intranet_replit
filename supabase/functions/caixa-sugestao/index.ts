@@ -152,7 +152,6 @@ Deno.serve(async (req) => {
     }
 
     const filtradas = sugestoesRaw
-      .filter((s) => s.ocupacao?.status?.codigo && s.ocupacao.status.codigo !== "critico")
       .sort((a, b) => (a.caixa.distancia_km ?? 0) - (b.caixa.distancia_km ?? 0))
       .slice(0, MAX_SUGESTOES)
       .map((s) => ({
@@ -160,10 +159,11 @@ Deno.serve(async (req) => {
         localizacao: s.caixa.localizacao,
         capacidade_portas: s.caixa.capacidade_portas,
         distancia_km: Math.round((s.caixa.distancia_km ?? 0) * 1000) / 1000,
-        clientes_ativos: s.ocupacao.clientes_ativos,
-        percentual: s.ocupacao.percentual,
-        status: s.ocupacao.status,
+        clientes_ativos: s.ocupacao?.clientes_ativos,
+        percentual: s.ocupacao?.percentual,
+        status: s.ocupacao?.status,
       }));
+
 
     console.log("[caixa-sugestao] filtros aplicados", {
       id_cliente: idCliente,
