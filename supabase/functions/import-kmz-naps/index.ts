@@ -7,7 +7,10 @@ import { XMLParser } from "npm:fast-xml-parser@4.3.4";
 function parseNomeKmz(nomeRaw: string) {
   const nome = String(nomeRaw || "").trim().toUpperCase();
   let m = nome.match(/^CA[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: `CA_${m[1]}`, tipo: "CA", prefixoNap: m[1], nomeExibido: `NAP ${m[1]}` };
+  if (m) {
+    const num = String(parseInt(m[1], 10));
+    return { nomeKmz: `CA_${num}`, tipo: "CA", prefixoNap: num, nomeExibido: `NAP ${num}` };
+  }
   m = nome.match(/^ARG[_\s-]?(\d+)$/);
   if (m) return { nomeKmz: `ARG_${m[1]}`, tipo: "ARG", prefixoNap: `ARG_${m[1]}`, nomeExibido: `NAP ARG_${m[1]}` };
   m = nome.match(/^DG[_\s-]?(\d+)$/);
