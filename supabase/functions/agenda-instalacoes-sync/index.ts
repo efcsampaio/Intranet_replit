@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       // Buscar existente para preservar status finais e período já salvo
       const { data: existing } = await admin
         .from("installation_contacts")
-        .select("id, status_contato, status_ixc, periodo, anticipation_status, anticipation_target_date")
+        .select("id, status_contato, status_ixc, periodo, anticipation_status, anticipation_target_date, nap_alert_sent_at, nap_alert_prefixo")
         .eq("os_id", os_id)
         .maybeSingle();
 
