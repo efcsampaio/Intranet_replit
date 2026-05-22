@@ -94,7 +94,11 @@ Deno.serve(async (req) => {
     let comFallback = 0;
     let semResultado = 0;
 
+    const t0 = Date.now();
+    let processados = 0;
     for (const row of (lote ?? []) as Array<{ prefixo_nap: string; rua: string; bairro: string | null; numero_mediano: number | null }>) {
+      if (Date.now() - t0 > TIME_BUDGET_MS) break;
+      processados++;
       const rua = limparRua(row.rua || "");
       const bairro = (row.bairro || "").trim();
       const numero = row.numero_mediano ?? 1;
