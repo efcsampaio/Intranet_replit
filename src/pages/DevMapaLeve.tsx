@@ -925,15 +925,15 @@ export default function DevMapaLeve() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-background" />
-                <span>Saudável (≤10 clientes)</span>
+                <span>Saudável (até ~65% de ocupação)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-amber-500 ring-2 ring-background" />
-                <span>Atenção (11–14 clientes)</span>
+                <span>Atenção (~65% a ~86%)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
-                <span>Crítico (≥15 clientes)</span>
+                <span>Crítico (acima de ~86%)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full ring-2 ring-background" style={{ backgroundColor: "#a855f7" }} />
