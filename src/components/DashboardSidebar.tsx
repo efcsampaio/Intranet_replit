@@ -117,19 +117,22 @@ const SidebarNav = ({
 const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: DashboardSidebarProps) => {
   const { user } = useAuth();
 
+  const isAdmin = user?.role === "admin";
   const isNoc = user?.role === "noc";
   const isSupervisor = user?.role === "supervisor";
   const strictSidebar = isNoc || isSupervisor;
 
   const allowedMenuItems = menuItems.filter((item) => {
+    // Admin: enxerga tudo
+    if (isAdmin) return true;
     // NOC e Supervisor: veem apenas o que está explicitamente liberado em sidebarItems
     if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;
-    if (item.adminOnly) return user?.role === "admin";
+    if (item.adminOnly) return false;
     if (!item.configurable) return true;
     return user?.sidebarItems?.includes(item.id) ?? false;
   });
 
-  const canSeeSettings = !!user?.sidebarItems?.includes("usuarios");
+  const canSeeSettings = isAdmin || !!user?.sidebarItems?.includes("usuarios");
 
   return (
     <>
