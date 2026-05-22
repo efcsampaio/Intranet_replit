@@ -10,7 +10,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 // Destinatários do alerta de infraestrutura (E.164 sem '+')
-const INFRA_NUMBERS = ["5511981969605"];
+const INFRA_NUMBERS = ["5511981969605", "5511978787813"];
 
 const YELLOW_THRESHOLD = 60; // %
 const RED_THRESHOLD = 85;    // %
