@@ -111,9 +111,7 @@ Deno.serve(async (req) => {
         // Critério: previamente tinha >=5 ativos com pelo menos algum online, agora 0 online
         const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS && prev.last_online > 0;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
-        const novo_alarme = !!simulatePrefix
-          ? cur.ativos >= 1
-          : (era_estavel && caiu_tudo && !prev?.in_alarm);
+        const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
         const resolveu = prev?.in_alarm && cur.online > 0;
 
         return { prefixo, cur, prev, novo_alarme, resolveu };
