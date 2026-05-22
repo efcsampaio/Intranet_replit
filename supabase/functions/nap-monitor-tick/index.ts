@@ -30,9 +30,12 @@ async function ixcRequest(endpoint: string, payload: Record<string, unknown>) {
 }
 
 async function checarPrefixo(prefixo: string): Promise<{ ativos: number; online: number; offline: number }> {
+  // Converte prefixo do BD ("809", "DG_1101", "ARG_42a") para o prefixo de login IXC.
+  // Logins puramente numéricos (CA) são armazenados como "CA_<num>@..." no IXC.
+  const queryPrefix = /^[0-9]+[a-z]?$/i.test(prefixo) ? `CA_${prefixo}` : prefixo;
   const resp = await ixcRequest("radusuarios", {
     qtype: "radusuarios.login",
-    query: prefixo,
+    query: queryPrefix,
     oper: "L",
     page: "1",
     rp: "500",
@@ -60,25 +63,37 @@ Deno.serve(async (req) => {
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
   try {
-    // 1) Candidatos: prefixos com >=5 clientes ativos conhecidos no IXC (cache local)
-    const { data: candidatosRaw } = await admin
-      .from("clientes_ixc")
-      .select("prefixo_nap")
-      .eq("status_internet", "A")
-      .not("prefixo_nap", "is", null)
-      .limit(50000);
+    const reqBody = await req.json().catch(() => ({} as any));
+    const simulatePrefix: string | undefined = reqBody?.simulate_prefixo;
 
-    const contagem = new Map<string, number>();
-    (candidatosRaw ?? []).forEach((r: any) => {
-      const k = String(r.prefixo_nap || "").trim();
-      if (!k) return;
-      contagem.set(k, (contagem.get(k) ?? 0) + 1);
-    });
-
-    const candidatos = Array.from(contagem.entries())
-      .filter(([, n]) => n >= MIN_ATIVOS)
-      .map(([prefixo]) => prefixo)
-      .slice(0, MAX_NAPS_POR_CICLO);
+    // 1) Candidatos
+    let candidatos: string[] = [];
+    if (simulatePrefix) {
+      candidatos = [String(simulatePrefix).trim()];
+    } else {
+      // Paginar clientes_ixc (PostgREST cap ~1000)
+      const contagem = new Map<string, number>();
+      const PAGE = 1000;
+      for (let from = 0; from < 200000; from += PAGE) {
+        const { data, error } = await admin
+          .from("clientes_ixc")
+          .select("prefixo_nap")
+          .eq("status_internet", "A")
+          .not("prefixo_nap", "is", null)
+          .range(from, from + PAGE - 1);
+        if (error) { console.error("[nap-monitor] page err", error); break; }
+        if (!data || data.length === 0) break;
+        data.forEach((r: any) => {
+          const k = String(r.prefixo_nap || "").trim();
+          if (k) contagem.set(k, (contagem.get(k) ?? 0) + 1);
+        });
+        if (data.length < PAGE) break;
+      }
+      candidatos = Array.from(contagem.entries())
+        .filter(([, n]) => n >= MIN_ATIVOS)
+        .map(([prefixo]) => prefixo)
+        .slice(0, MAX_NAPS_POR_CICLO);
+    }
 
     // 2) Estados anteriores
     const { data: estadosAtuais } = await admin
@@ -100,7 +115,9 @@ Deno.serve(async (req) => {
         // Critério: previamente tinha >=5 ativos com pelo menos algum online, agora 0 online
         const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS && prev.last_online > 0;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
-        const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
+        const novo_alarme = !!simulatePrefix
+          ? cur.ativos >= 1
+          : (era_estavel && caiu_tudo && !prev?.in_alarm);
         const resolveu = prev?.in_alarm && cur.online > 0;
 
         return { prefixo, cur, prev, novo_alarme, resolveu };
