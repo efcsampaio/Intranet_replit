@@ -153,34 +153,42 @@ Deno.serve(async (req) => {
       await admin.from("nap_monitor_state").upsert(limpos, { onConflict: "prefixo_nap" });
     }
 
-    // 5) Dispara alarmes (insert + WhatsApp)
-    const creds = getCloudCredentials();
-    for (const a of novosAlarmes) {
-      const texto = [
-        `🚨 *ALARME — NAP totalmente offline*`,
-        ``,
-        `🔌 NAP: *${a.prefixo}*`,
-        `👥 Clientes ativos: *${a.ativos}* (todos caíram)`,
-        `📡 Antes deste ciclo: ${a.previo_online} online`,
-        ``,
-        `Verificar OLT/backbone imediatamente.`,
-      ].join("\n");
+    // 5) Circuit-breaker: muitos alarmes simultâneos = provável falha de fibra primária
+    //    (alarme já vem direto da OLT — não consome processamento aqui).
+    const supressao = novosAlarmes.length > MAX_ALARMES_SIMULTANEOS;
 
-      let enviado = false;
-      if (creds) {
-        for (const dest of INFRA_NUMBERS) {
-          try {
-            const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
-            if (r.ok) enviado = true;
-          } catch (e) { console.error("[nap-monitor] whatsapp fail", e); }
+    // 6) Dispara alarmes (insert + WhatsApp) — só se não estiver suprimido
+    const creds = getCloudCredentials();
+    if (!supressao) {
+      for (const a of novosAlarmes) {
+        const texto = [
+          `🚨 *ALARME — NAP totalmente offline*`,
+          ``,
+          `🔌 NAP: *${a.prefixo}*`,
+          `👥 Clientes ativos: *${a.ativos}* (todos caíram)`,
+          `📡 Antes deste ciclo: ${a.previo_online} online`,
+          ``,
+          `Verificar OLT/backbone imediatamente.`,
+        ].join("\n");
+
+        let enviado = false;
+        if (creds) {
+          for (const dest of INFRA_NUMBERS) {
+            try {
+              const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
+              if (r.ok) enviado = true;
+            } catch (e) { console.error("[nap-monitor] whatsapp fail", e); }
+          }
         }
+        await admin.from("nap_monitor_alarms").insert({
+          prefixo_nap: a.prefixo,
+          ativos_total: a.ativos,
+          whatsapp_enviado: enviado,
+          detalhes: { previo_online: a.previo_online, texto },
+        });
       }
-      await admin.from("nap_monitor_alarms").insert({
-        prefixo_nap: a.prefixo,
-        ativos_total: a.ativos,
-        whatsapp_enviado: enviado,
-        detalhes: { previo_online: a.previo_online, texto },
-      });
+    } else {
+      console.warn(`[nap-monitor] supressão: ${novosAlarmes.length} NAPs caíram simultaneamente (>${MAX_ALARMES_SIMULTANEOS}) — provável fibra primária, alarme delegado à OLT`);
     }
 
     return new Response(JSON.stringify({
@@ -188,6 +196,8 @@ Deno.serve(async (req) => {
       candidatos: candidatos.length,
       checados: upserts.length,
       novos_alarmes: novosAlarmes.length,
+      suprimido: supressao,
+      limite_simultaneos: MAX_ALARMES_SIMULTANEOS,
       alarmes: novosAlarmes,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
