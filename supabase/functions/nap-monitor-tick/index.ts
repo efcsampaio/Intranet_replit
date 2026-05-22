@@ -13,6 +13,7 @@ const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 const INFRA_NUMBERS = ["5511981969605"];
 const MIN_ATIVOS = 5;
 const MAX_NAPS_POR_CICLO = 250;
+const MAX_ALARMES_SIMULTANEOS = 7; // acima disso provavelmente é fibra primária (alarme vem direto da OLT)
 const CONCURRENCY = 4;
 
 async function ixcRequest(endpoint: string, payload: Record<string, unknown>) {
