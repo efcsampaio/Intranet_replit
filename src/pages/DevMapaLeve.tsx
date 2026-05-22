@@ -659,6 +659,7 @@ export default function DevMapaLeve() {
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
             const isLotada = (n.ocupacao_pct ?? 0) >= 100;
+            const emAlarme = napAlarmes.has(n.prefixo_nap);
             return (
               <Fragment key={n.prefixo_nap}>
                 {/* Halo pulsante para NAPs 100% lotadas — divIcon HTML/CSS, visível em qualquer zoom */}
