@@ -47,16 +47,22 @@ Deno.serve(async (req) => {
       targetDate = brt.toISOString().slice(0, 10);
     }
 
-    // contato master
-    const { data: master } = await admin
-      .from("crm_master_contact")
-      .select("phone, name")
-      .eq("active", true)
-      .limit(1)
-      .maybeSingle();
+    // destinatário: override por body.phone, senão contato master ativo
+    let destPhone: string | undefined = body.phone;
+    let destName = "destino custom";
+    if (!destPhone) {
+      const { data: master } = await admin
+        .from("crm_master_contact")
+        .select("phone, name")
+        .eq("active", true)
+        .limit(1)
+        .maybeSingle();
+      destPhone = master?.phone;
+      destName = master?.name ?? "master";
+    }
 
-    if (!master?.phone) {
-      return new Response(JSON.stringify({ error: "contato master não encontrado" }), {
+    if (!destPhone) {
+      return new Response(JSON.stringify({ error: "destinatário não encontrado" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -127,14 +133,14 @@ Deno.serve(async (req) => {
       ].join("\n");
     }
 
-    const r = await sendHandoffText({ phone: master.phone, text: texto });
+    const r = await sendHandoffText({ phone: destPhone, text: texto });
 
     return new Response(
       JSON.stringify({
         ok: r.ok,
         target_date: targetDate,
         criticas_count: criticas.length,
-        sent_to: master.phone,
+        sent_to: destPhone,
         send_result: r,
         texto,
       }),
