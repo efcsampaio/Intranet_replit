@@ -27,7 +27,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
-  { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", adminOnly: true, route: "/ia-analytics" },
+  { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },
   { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
   { id: "ti", icon: Wrench, label: "TI", configurable: true, route: "/ti" },
   { id: "gamificacao", icon: Trophy, label: "Gamificação", configurable: true, route: "/gamificacao" },
