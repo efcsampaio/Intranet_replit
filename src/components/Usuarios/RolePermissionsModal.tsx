@@ -18,6 +18,8 @@ const ROLES: { value: UserRole; label: string }[] = [
   { value: "suporte", label: "Suporte" },
   { value: "financeiro", label: "Financeiro" },
   { value: "rh", label: "RH" },
+  { value: "noc", label: "NOC" },
+  { value: "supervisor", label: "Supervisor" },
 ];
 
 interface Props {
@@ -112,7 +114,7 @@ const RolePermissionsModal = ({ open, onClose }: Props) => {
             <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
               <h3 className="text-sm font-semibold text-slate-100 mb-1">Menu lateral</h3>
               <p className="text-[11px] text-slate-500 mb-3">
-                Principal, IXC, Gamificação e Fiberschool são globais.
+                Admin enxerga tudo. IXC e Fiberschool são globais (links externos).
               </p>
               <div className="space-y-2">
                 {CONFIGURABLE_SIDEBAR_ITEMS.map((item) => (

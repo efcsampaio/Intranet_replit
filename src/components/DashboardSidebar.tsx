@@ -27,7 +27,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
-  { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", adminOnly: true, route: "/ia-analytics" },
+  { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },
   { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
   { id: "ti", icon: Wrench, label: "TI", configurable: true, route: "/ti" },
   { id: "gamificacao", icon: Trophy, label: "Gamificação", configurable: true, route: "/gamificacao" },
@@ -117,19 +117,22 @@ const SidebarNav = ({
 const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: DashboardSidebarProps) => {
   const { user } = useAuth();
 
+  const isAdmin = user?.role === "admin";
   const isNoc = user?.role === "noc";
   const isSupervisor = user?.role === "supervisor";
   const strictSidebar = isNoc || isSupervisor;
 
   const allowedMenuItems = menuItems.filter((item) => {
+    // Admin: enxerga tudo
+    if (isAdmin) return true;
     // NOC e Supervisor: veem apenas o que está explicitamente liberado em sidebarItems
     if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;
-    if (item.adminOnly) return user?.role === "admin";
+    if (item.adminOnly) return false;
     if (!item.configurable) return true;
     return user?.sidebarItems?.includes(item.id) ?? false;
   });
 
-  const canSeeSettings = !!user?.sidebarItems?.includes("usuarios");
+  const canSeeSettings = isAdmin || !!user?.sidebarItems?.includes("usuarios");
 
   return (
     <>
