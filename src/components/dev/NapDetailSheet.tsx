@@ -111,7 +111,8 @@ export function NapDetailContent({ napNumero, canEditCapacity, userEmail, onCapa
   async function saveCapacity() {
     if (!row) return;
     const napStr = String(row.numero_nap ?? "").trim();
-    const numeroCaixa = Number(napStr);
+    const numDigits = napStr.replace(/\D/g, "");
+    const numeroCaixa = parseInt(numDigits, 10);
     const parsed = parseInt(editCap, 10);
     if (!napStr || !Number.isFinite(numeroCaixa) || numeroCaixa <= 0 || !Number.isFinite(parsed) || parsed <= 0) {
       toast({ title: "Capacidade inválida", description: "Informe um número inteiro positivo.", variant: "destructive" });
@@ -126,7 +127,7 @@ export function NapDetailContent({ napNumero, canEditCapacity, userEmail, onCapa
         atualizado_em: new Date().toISOString(),
         atualizado_por: userEmail ?? null,
       },
-      { onConflict: "numero_caixa" },
+      { onConflict: "prefixo_login" },
     );
     setSavingCap(false);
     if (error) {
