@@ -119,29 +119,24 @@ Deno.serve(async (req) => {
       recentMessages: recent,
     });
 
-    const creds = getCloudCredentials();
-    if (!creds) {
-      return new Response(JSON.stringify({ error: "WhatsApp Cloud não configurado" }), {
+    if (!evolutionConfigured()) {
+      return new Response(JSON.stringify({ error: "Evolution API não configurada" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    const text =
+      `🔔 *Handoff humano — instalação*\n\n` +
+      `👤 Cliente: ${contact.customer_name || "Cliente"}\n` +
+      `📱 Telefone: ${contact.phone || "—"}\n` +
+      `📅 Instalação: ${scheduledStr}\n\n` +
+      `📝 Resumo: ${summary}\n\n` +
+      `💬 Última msg: ${lastUserMsg}`;
+
     const results: Array<Record<string, unknown>> = [];
     for (const dest of HANDOFF_NUMBERS) {
-      const res = await sendTemplate({
-        creds,
-        phone: sanitizePhone(dest),
-        templateName: TEMPLATE_NAME,
-        language: TEMPLATE_LANG,
-        variables: [
-          contact.customer_name || "Cliente",
-          contact.phone || "",
-          scheduledStr,
-          summary,
-          lastUserMsg,
-        ],
-      });
+      const res = await sendHandoffText({ phone: dest, text });
       results.push({ to: dest, ok: res.ok, status: res.status, error: res.error });
       console.log("[handoff] sent to", dest, "ok=", res.ok, "status=", res.status);
     }
