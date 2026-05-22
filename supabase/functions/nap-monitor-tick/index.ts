@@ -64,14 +64,9 @@ Deno.serve(async (req) => {
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
   try {
-    const reqBody = await req.json().catch(() => ({} as any));
-    const simulatePrefix: string | undefined = reqBody?.simulate_prefixo;
-
-    // 1) Candidatos
+    // 1) Candidatos: NAPs com >=5 clientes ativos conhecidos
     let candidatos: string[] = [];
-    if (simulatePrefix) {
-      candidatos = [String(simulatePrefix).trim()];
-    } else {
+    {
       // Paginar clientes_ixc (PostgREST cap ~1000)
       const contagem = new Map<string, number>();
       const PAGE = 1000;
