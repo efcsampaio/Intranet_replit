@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     const number = sanitizePhone(COMMERCIAL);
     const text = `🧪 *TESTE — reenvio do último handoff*\n\n${campaign.handoff_briefing}`;
 
-    const sent = await sendText({ creds, phone: number, text });
+    const sent = await sendHandoffText({ phone: number, text });
 
     return new Response(JSON.stringify({
       ok: sent.ok,
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       client_name: campaign.client_name,
       response: sent.response,
       error: sent.error,
-      note: sent.ok ? null : "Texto livre só funciona se houver janela de 24h aberta com o número.",
+      note: sent.ok ? null : "Falha no envio via Evolution API.",
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
