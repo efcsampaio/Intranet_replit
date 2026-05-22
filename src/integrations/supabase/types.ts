@@ -180,7 +180,7 @@ export type Database = {
           latitude: number | null
           localizacao: string | null
           longitude: number | null
-          numero_caixa: number
+          numero_caixa: number | null
           observacoes: string | null
           prefixo_login: string
           raio_metros: number | null
@@ -194,7 +194,7 @@ export type Database = {
           latitude?: number | null
           localizacao?: string | null
           longitude?: number | null
-          numero_caixa: number
+          numero_caixa?: number | null
           observacoes?: string | null
           prefixo_login: string
           raio_metros?: number | null
@@ -208,7 +208,7 @@ export type Database = {
           latitude?: number | null
           localizacao?: string | null
           longitude?: number | null
-          numero_caixa?: number
+          numero_caixa?: number | null
           observacoes?: string | null
           prefixo_login?: string
           raio_metros?: number | null
