@@ -75,7 +75,9 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const [rows, setRows] = useState<NapRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas">("todas");
+  const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas" | "sem_coord" | "sem_registro">("todas");
+  const [napsComCoord, setNapsComCoord] = useState<Set<string>>(new Set());
+  const [napsCadastradas, setNapsCadastradas] = useState<Set<string>>(new Set());
   const [pageSize, setPageSize] = useState<number>(20);
   const [page, setPage] = useState<number>(1);
 
@@ -139,6 +141,29 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
         setRows(todas);
         setLoading(false);
       }
+
+      // Carrega prefixos cadastrados em `naps` e quais têm coordenadas
+      const cadastradas = new Set<string>();
+      const comCoord = new Set<string>();
+      for (let from = 0; ; from += pageLimit) {
+        const { data, error: napErr } = await supabase
+          .from("naps")
+          .select("prefixo_nap,lat")
+          .range(from, from + pageLimit - 1);
+        if (napErr) { console.error("naps error:", napErr); break; }
+        const lote = (data as { prefixo_nap: string | null; lat: number | null }[]) || [];
+        for (const n of lote) {
+          const p = String(n.prefixo_nap ?? "").trim();
+          if (!p) continue;
+          cadastradas.add(p);
+          if (n.lat != null) comCoord.add(p);
+        }
+        if (cancelado || lote.length < pageLimit) break;
+      }
+      if (!cancelado) {
+        setNapsCadastradas(cadastradas);
+        setNapsComCoord(comCoord);
+      }
     })();
     return () => {
       cancelado = true;
@@ -153,9 +178,18 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
       const p = r.ocupacao_pct ?? 0;
       if (statusFilter === "alerta" && p < 75) return false;
       if (statusFilter === "criticas" && p < 85) return false;
+      const prefixo = String(r.numero_nap ?? "").trim();
+      if (statusFilter === "sem_coord") {
+        // Sem coordenada: cadastrada em `naps` mas sem lat (não considera as não cadastradas)
+        if (!napsCadastradas.has(prefixo) || napsComCoord.has(prefixo)) return false;
+      }
+      if (statusFilter === "sem_registro") {
+        // Aparece no monitor mas não tem linha em `naps`
+        if (napsCadastradas.has(prefixo)) return false;
+      }
       return true;
     });
-  }, [rows, query, statusFilter]);
+  }, [rows, query, statusFilter, napsComCoord, napsCadastradas]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -426,6 +460,8 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
               <SelectItem value="todas">Todas</SelectItem>
               <SelectItem value="alerta">Em alerta (≥75%)</SelectItem>
               <SelectItem value="criticas">Críticas (≥85%)</SelectItem>
+              <SelectItem value="sem_coord">Sem coordenadas</SelectItem>
+              <SelectItem value="sem_registro">Sem registro em naps</SelectItem>
             </SelectContent>
           </Select>
           <div className="text-sm text-muted-foreground self-center">
