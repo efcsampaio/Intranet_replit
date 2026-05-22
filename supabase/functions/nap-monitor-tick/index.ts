@@ -13,6 +13,7 @@ const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 const INFRA_NUMBERS = ["5511981969605"];
 const MIN_ATIVOS = 5;
 const MAX_NAPS_POR_CICLO = 250;
+const MAX_ALARMES_SIMULTANEOS = 7; // acima disso provavelmente é fibra primária (alarme vem direto da OLT)
 const CONCURRENCY = 4;
 
 async function ixcRequest(endpoint: string, payload: Record<string, unknown>) {
@@ -63,14 +64,9 @@ Deno.serve(async (req) => {
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
   try {
-    const reqBody = await req.json().catch(() => ({} as any));
-    const simulatePrefix: string | undefined = reqBody?.simulate_prefixo;
-
-    // 1) Candidatos
+    // 1) Candidatos: NAPs com >=5 clientes ativos conhecidos
     let candidatos: string[] = [];
-    if (simulatePrefix) {
-      candidatos = [String(simulatePrefix).trim()];
-    } else {
+    {
       // Paginar clientes_ixc (PostgREST cap ~1000)
       const contagem = new Map<string, number>();
       const PAGE = 1000;
@@ -115,9 +111,7 @@ Deno.serve(async (req) => {
         // Critério: previamente tinha >=5 ativos com pelo menos algum online, agora 0 online
         const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS && prev.last_online > 0;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
-        const novo_alarme = !!simulatePrefix
-          ? cur.ativos >= 1
-          : (era_estavel && caiu_tudo && !prev?.in_alarm);
+        const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
         const resolveu = prev?.in_alarm && cur.online > 0;
 
         return { prefixo, cur, prev, novo_alarme, resolveu };
@@ -159,34 +153,42 @@ Deno.serve(async (req) => {
       await admin.from("nap_monitor_state").upsert(limpos, { onConflict: "prefixo_nap" });
     }
 
-    // 5) Dispara alarmes (insert + WhatsApp)
-    const creds = getCloudCredentials();
-    for (const a of novosAlarmes) {
-      const texto = [
-        `🚨 *ALARME — NAP totalmente offline*`,
-        ``,
-        `🔌 NAP: *${a.prefixo}*`,
-        `👥 Clientes ativos: *${a.ativos}* (todos caíram)`,
-        `📡 Antes deste ciclo: ${a.previo_online} online`,
-        ``,
-        `Verificar OLT/backbone imediatamente.`,
-      ].join("\n");
+    // 5) Circuit-breaker: muitos alarmes simultâneos = provável falha de fibra primária
+    //    (alarme já vem direto da OLT — não consome processamento aqui).
+    const supressao = novosAlarmes.length > MAX_ALARMES_SIMULTANEOS;
 
-      let enviado = false;
-      if (creds) {
-        for (const dest of INFRA_NUMBERS) {
-          try {
-            const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
-            if (r.ok) enviado = true;
-          } catch (e) { console.error("[nap-monitor] whatsapp fail", e); }
+    // 6) Dispara alarmes (insert + WhatsApp) — só se não estiver suprimido
+    const creds = getCloudCredentials();
+    if (!supressao) {
+      for (const a of novosAlarmes) {
+        const texto = [
+          `🚨 *ALARME — NAP totalmente offline*`,
+          ``,
+          `🔌 NAP: *${a.prefixo}*`,
+          `👥 Clientes ativos: *${a.ativos}* (todos caíram)`,
+          `📡 Antes deste ciclo: ${a.previo_online} online`,
+          ``,
+          `Verificar OLT/backbone imediatamente.`,
+        ].join("\n");
+
+        let enviado = false;
+        if (creds) {
+          for (const dest of INFRA_NUMBERS) {
+            try {
+              const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
+              if (r.ok) enviado = true;
+            } catch (e) { console.error("[nap-monitor] whatsapp fail", e); }
+          }
         }
+        await admin.from("nap_monitor_alarms").insert({
+          prefixo_nap: a.prefixo,
+          ativos_total: a.ativos,
+          whatsapp_enviado: enviado,
+          detalhes: { previo_online: a.previo_online, texto },
+        });
       }
-      await admin.from("nap_monitor_alarms").insert({
-        prefixo_nap: a.prefixo,
-        ativos_total: a.ativos,
-        whatsapp_enviado: enviado,
-        detalhes: { previo_online: a.previo_online, texto },
-      });
+    } else {
+      console.warn(`[nap-monitor] supressão: ${novosAlarmes.length} NAPs caíram simultaneamente (>${MAX_ALARMES_SIMULTANEOS}) — provável fibra primária, alarme delegado à OLT`);
     }
 
     return new Response(JSON.stringify({
@@ -194,6 +196,8 @@ Deno.serve(async (req) => {
       candidatos: candidatos.length,
       checados: upserts.length,
       novos_alarmes: novosAlarmes.length,
+      suprimido: supressao,
+      limite_simultaneos: MAX_ALARMES_SIMULTANEOS,
       alarmes: novosAlarmes,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
