@@ -373,21 +373,17 @@
 
 /* NAP 100% lotada — halo expansivo (alarme visível em qualquer zoom) */
 @keyframes napLotadaHalo {
-  0%   { r: 14; stroke-opacity: 0.9; fill-opacity: 0.25; }
-  100% { r: 42; stroke-opacity: 0;   fill-opacity: 0;    }
+  0%   { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0;   }
 }
-@keyframes napLotadaHaloInner {
-  0%   { r: 10; stroke-opacity: 0.9; fill-opacity: 0.35; }
-  100% { r: 28; stroke-opacity: 0;   fill-opacity: 0;    }
-}
-.nap-lotada-halo {
-  animation: napLotadaHalo 1.6s ease-out infinite;
+.nap-lotada-halo,
+.nap-lotada-halo-inner {
+  transform-origin: center;
   transform-box: fill-box;
   pointer-events: none;
+  animation: napLotadaHalo 1.6s ease-out infinite;
+  will-change: transform, opacity;
 }
 .nap-lotada-halo-inner {
-  animation: napLotadaHaloInner 1.6s ease-out infinite;
-  animation-delay: 0.5s;
-  transform-box: fill-box;
-  pointer-events: none;
+  animation-delay: 0.6s;
 }
