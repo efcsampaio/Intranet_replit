@@ -3,7 +3,7 @@
 // `sendText` primeiro (rápido) e, se falhar com fora-de-janela, registramos
 // como skipped — futuro: usar template `notificacao_handoff_master` quando aprovado na Meta.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { sendHandoffText, evolutionConfigured } from "../_shared/handoff-sender.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
