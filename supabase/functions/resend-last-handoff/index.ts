@@ -1,7 +1,8 @@
 // resend-last-handoff: reenvia último briefing comercial via texto livre.
 // IMPORTANTE: só funciona se houver janela de 24h aberta com o destinatário.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { sendHandoffText, evolutionConfigured } from "../_shared/handoff-sender.ts";
+import { sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,9 +23,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const creds = getCloudCredentials();
-    if (!creds) {
-      return new Response(JSON.stringify({ error: "WhatsApp Cloud not configured" }), {
+    if (!evolutionConfigured()) {
+      return new Response(JSON.stringify({ error: "Evolution API não configurada" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     const number = sanitizePhone(COMMERCIAL);
     const text = `🧪 *TESTE — reenvio do último handoff*\n\n${campaign.handoff_briefing}`;
 
-    const sent = await sendText({ creds, phone: number, text });
+    const sent = await sendHandoffText({ phone: number, text });
 
     return new Response(JSON.stringify({
       ok: sent.ok,
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       client_name: campaign.client_name,
       response: sent.response,
       error: sent.error,
-      note: sent.ok ? null : "Texto livre só funciona se houver janela de 24h aberta com o número.",
+      note: sent.ok ? null : "Falha no envio via Evolution API.",
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

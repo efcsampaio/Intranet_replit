@@ -3,7 +3,7 @@
 // `sendText` primeiro (rápido) e, se falhar com fora-de-janela, registramos
 // como skipped — futuro: usar template `notificacao_handoff_master` quando aprovado na Meta.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { sendHandoffText, evolutionConfigured } from "../_shared/handoff-sender.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -35,9 +35,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const creds = getCloudCredentials();
-    if (!creds) {
-      return new Response(JSON.stringify({ ok: false, error: "WhatsApp Cloud not configured" }), {
+    if (!evolutionConfigured()) {
+      return new Response(JSON.stringify({ ok: false, error: "Evolution API not configured" }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -64,7 +63,7 @@ Deno.serve(async (req) => {
     let sent = 0;
     for (const c of contacts) {
       if (!c[flagByKind[body.kind]]) continue;
-      const result = await sendText({ creds, phone: c.phone, text: body.message });
+      const result = await sendHandoffText({ phone: c.phone, text: body.message });
       await supabase.from("crm_master_notifications").insert({
         kind: body.kind,
         conversation_id: body.conversation_id ?? null,

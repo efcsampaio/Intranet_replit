@@ -3,11 +3,7 @@
 // Envia template `handoff_humano_atendimento` para os números dos responsáveis.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import {
-  getCloudCredentials,
-  sendTemplate,
-  sanitizePhone,
-} from "../_shared/whatsapp-cloud.ts";
+import { sendHandoffText, evolutionConfigured } from "../_shared/handoff-sender.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -15,8 +11,6 @@ const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") || "";
 
 // Números fixos dos responsáveis pelo handoff humano de instalações
 const HANDOFF_NUMBERS = ["5511961786502", "5511961813037", "5511978625686"];
-const TEMPLATE_NAME = "handoff_humano_atendimento";
-const TEMPLATE_LANG = "pt_BR";
 
 async function summarizeWithAI(opts: {
   customerName: string;
@@ -125,29 +119,24 @@ Deno.serve(async (req) => {
       recentMessages: recent,
     });
 
-    const creds = getCloudCredentials();
-    if (!creds) {
-      return new Response(JSON.stringify({ error: "WhatsApp Cloud não configurado" }), {
+    if (!evolutionConfigured()) {
+      return new Response(JSON.stringify({ error: "Evolution API não configurada" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    const text =
+      `🔔 *Handoff humano — instalação*\n\n` +
+      `👤 Cliente: ${contact.customer_name || "Cliente"}\n` +
+      `📱 Telefone: ${contact.phone || "—"}\n` +
+      `📅 Instalação: ${scheduledStr}\n\n` +
+      `📝 Resumo: ${summary}\n\n` +
+      `💬 Última msg: ${lastUserMsg}`;
+
     const results: Array<Record<string, unknown>> = [];
     for (const dest of HANDOFF_NUMBERS) {
-      const res = await sendTemplate({
-        creds,
-        phone: sanitizePhone(dest),
-        templateName: TEMPLATE_NAME,
-        language: TEMPLATE_LANG,
-        variables: [
-          contact.customer_name || "Cliente",
-          contact.phone || "",
-          scheduledStr,
-          summary,
-          lastUserMsg,
-        ],
-      });
+      const res = await sendHandoffText({ phone: dest, text });
       results.push({ to: dest, ok: res.ok, status: res.status, error: res.error });
       console.log("[handoff] sent to", dest, "ok=", res.ok, "status=", res.status);
     }

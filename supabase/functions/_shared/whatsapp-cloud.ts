@@ -305,95 +305,77 @@ export async function isInside24hWindow(
 }
 
 /**
- * Envia mensagem de handoff respeitando a janela de 24h da Meta.
- * - Dentro de 24h → texto livre (briefing completo se fornecido).
- * - Fora de 24h → template padrão `handoff_k2` (configurável via env
- *   HANDOFF_TEMPLATE_NAME) com variáveis [nome, canal, "K2 Network"].
+ * Envia mensagem de handoff humano.
+ *
+ * Migrado para Evolution API: ignora janela de 24h da Meta e templates.
+ * Mantém a assinatura antiga para compatibilidade com call sites.
  */
 export async function sendHandoffMessage(opts: {
   admin: any;
-  creds: CloudCredentials;
+  creds: CloudCredentials; // ignorado — mantido para compat
   phone: string;
   channel: HandoffChannel;
   customerName?: string;
-  briefing?: string; // texto rico p/ modo livre (interno)
-  /** Contexto curto inserido em {{2}} do template handoff_k2. Default: derivado do channel. */
+  briefing?: string;
   contexto?: string;
 }): Promise<SendResult & { mode: "freeform" | "template" }> {
-  const { admin, creds, phone, channel, customerName, briefing, contexto } = opts;
-  const inside = await isInside24hWindow(admin, phone);
+  const { phone, channel, customerName, briefing, contexto } = opts;
+  const ctx = contexto || channelToContext(channel);
+  const nome = firstName(customerName) || customerName || "";
 
-  if (inside) {
-    const ctx = contexto || channelToContext(channel);
-    const textComercial = `Olá ${customerName ?? ""}, aqui é o time comercial da K2 Network.\nVi que você demonstrou interesse em ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
-    const textFinanceiro = `Olá ${customerName ?? ""}, aqui é o time financeiro da K2 Network.\nVi que você pediu ajuda com ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
-    const text =
-      briefing && briefing.trim().length > 0
-        ? briefing
-        : channel === "comercial"
-          ? textComercial
-          : textFinanceiro;
-    const r = await sendText({ creds, phone, text });
-    console.log("[handoff] freeform", { phone, channel, ok: r.ok, status: r.status });
-    return { ...r, mode: "freeform" };
-  }
+  const textComercial = `Olá ${nome}, aqui é o time comercial da K2 Network.\nVi que você demonstrou interesse em ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
+  const textFinanceiro = `Olá ${nome}, aqui é o time financeiro da K2 Network.\nVi que você pediu ajuda com ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
 
-  const r = await sendHandoffTemplate({
-    creds,
-    phone,
-    customerName: customerName ?? "",
-    contexto: contexto || channelToContext(channel),
-  });
-  console.log("[handoff] template", {
+  const text =
+    briefing && briefing.trim().length > 0
+      ? briefing
+      : channel === "comercial"
+        ? textComercial
+        : textFinanceiro;
+
+  const { sendHandoffText } = await import("./handoff-sender.ts");
+  const r = await sendHandoffText({ phone, text });
+  console.log("[handoff/evolution] sendHandoffMessage", {
     phone, channel, ok: r.ok, status: r.status, error: r.error,
   });
-  return { ...r, mode: "template" };
+  return { ...r, mode: "freeform" };
 }
 
 /**
- * Envia o template `handoff_k2` (pt_BR) com 2 variáveis:
- *   {{1}} = nome do cliente (primeiro nome quando possível)
- *   {{2}} = contexto curto do handoff (ex.: "a antecipação da sua instalação")
- *
- * Configurável via env:
- *   HANDOFF_TEMPLATE_NAME (default "handoff_k2")
- *   HANDOFF_TEMPLATE_LANG (default "pt_BR")
+ * Antes enviava template `handoff_k2` via Meta. Agora envia o mesmo
+ * conteúdo do template como texto livre via Evolution API.
+ *   {{1}} = nome / {{2}} = contexto / {{3}} = marca
  */
 export async function sendHandoffTemplate(opts: {
-  creds: CloudCredentials;
+  creds: CloudCredentials; // ignorado
   phone: string;
   customerName: string;
   contexto: string;
 }): Promise<SendResult> {
-  const templateName = Deno.env.get("HANDOFF_TEMPLATE_NAME") || "handoff_k2";
-  const language = Deno.env.get("HANDOFF_TEMPLATE_LANG") || "pt_BR";
   const brand = Deno.env.get("HANDOFF_TEMPLATE_BRAND") || "K2 Network";
-  const nome = firstName(opts.customerName) || opts.customerName || "";
-  // Template handoff_k2 aprovado na Meta com 3 variáveis:
-  //   {{1}} = nome do cliente
-  //   {{2}} = contexto curto do handoff
-  //   {{3}} = marca / time (ex.: "K2 Network")
-  return await sendTemplate({
-    creds: opts.creds,
-    phone: opts.phone,
-    templateName,
-    language,
-    variables: [nome, opts.contexto || "", brand],
-  });
+  const nome = firstName(opts.customerName) || opts.customerName || "Cliente";
+  const ctx = opts.contexto || "o atendimento";
+
+  const text =
+    `Olá ${nome}, aqui é a equipe da ${brand}.\n` +
+    `Estou assumindo seu atendimento para te ajudar com ${ctx}.\n` +
+    `Pode me explicar em poucas palavras o que você precisa neste momento?`;
+
+  const { sendHandoffText } = await import("./handoff-sender.ts");
+  return await sendHandoffText({ phone: opts.phone, text });
 }
 
 /**
- * Helper de alto nível: busca um installation_contact, dispara o template
- * `handoff_k2` para o telefone do cliente e registra a mensagem em
- * whatsapp_messages (quando há conversation associada).
+ * Busca um installation_contact, dispara handoff via Evolution para o
+ * telefone do cliente e registra no whatsapp_messages.
  */
 export async function sendHandoffByContact(opts: {
   admin: any;
-  creds: CloudCredentials;
+  creds: CloudCredentials; // ignorado
   installationContactId: string;
   contexto: string;
 }): Promise<SendResult & { mode: "template"; contact_id: string }> {
-  const { admin, creds, installationContactId, contexto } = opts;
+  const { admin, installationContactId, contexto } = opts;
   const { data: contact, error } = await admin
     .from("installation_contacts")
     .select("id, client_name, phone")
@@ -408,13 +390,12 @@ export async function sendHandoffByContact(opts: {
   }
 
   const r = await sendHandoffTemplate({
-    creds,
+    creds: opts.creds,
     phone: contact.phone,
     customerName: contact.client_name || "",
     contexto,
   });
 
-  // Log no whatsapp_messages — anexa à conversa existente do telefone, se houver
   try {
     const sanitized = sanitizePhone(contact.phone);
     const { data: conv } = await admin
@@ -435,9 +416,9 @@ export async function sendHandoffByContact(opts: {
         content: previewText,
         wa_message_id: r.messageId ?? null,
         metadata: {
-          kind: "handoff_k2",
+          kind: "handoff_evolution",
           contexto,
-          template_ok: r.ok,
+          send_ok: r.ok,
           installation_contact_id: contact.id,
         },
       });
@@ -446,7 +427,7 @@ export async function sendHandoffByContact(opts: {
     console.warn("[sendHandoffByContact] log whatsapp_messages falhou:", e);
   }
 
-  console.log("[handoff_k2] sent", {
+  console.log("[handoff/evolution] sent", {
     contact_id: contact.id,
     phone: contact.phone,
     contexto,
@@ -457,3 +438,4 @@ export async function sendHandoffByContact(opts: {
 
   return { ...r, mode: "template", contact_id: contact.id };
 }
+
