@@ -628,35 +628,21 @@ export default function DevMapaLeve() {
             const isLotada = (n.ocupacao_pct ?? 0) >= 100;
             return (
               <Fragment key={n.prefixo_nap}>
-                {/* Halo pulsante para NAPs 100% lotadas — visível em qualquer zoom */}
+                {/* Halo pulsante para NAPs 100% lotadas — divIcon HTML/CSS, visível em qualquer zoom */}
                 {isLotada && (
-                  <>
-                    <CircleMarker
-                      center={[n.lat, n.lng]}
-                      radius={28}
-                      pathOptions={{
-                        color: "#dc2626",
-                        weight: 2,
-                        fillColor: "#dc2626",
-                        fillOpacity: 0.15,
-                        interactive: false,
-                        className: "nap-lotada-halo",
-                      }}
-                    />
-                    <CircleMarker
-                      center={[n.lat, n.lng]}
-                      radius={18}
-                      pathOptions={{
-                        color: "#dc2626",
-                        weight: 2,
-                        fillColor: "#dc2626",
-                        fillOpacity: 0.25,
-                        interactive: false,
-                        className: "nap-lotada-halo-inner",
-                      }}
-                    />
-                  </>
+                  <Marker
+                    position={[n.lat, n.lng]}
+                    interactive={false}
+                    keyboard={false}
+                    icon={L.divIcon({
+                      className: "nap-lotada-pulse-icon",
+                      html: '<span class="nap-lotada-ring"></span><span class="nap-lotada-ring nap-lotada-ring-delay"></span>',
+                      iconSize: [0, 0],
+                      iconAnchor: [0, 0],
+                    })}
+                  />
                 )}
+
 
                 {/* Trecho de rua pintado na cor da NAP */}
                 {(() => {
