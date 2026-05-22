@@ -35,9 +35,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const creds = getCloudCredentials();
-    if (!creds) {
-      return new Response(JSON.stringify({ ok: false, error: "WhatsApp Cloud not configured" }), {
+    if (!evolutionConfigured()) {
+      return new Response(JSON.stringify({ ok: false, error: "Evolution API not configured" }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
