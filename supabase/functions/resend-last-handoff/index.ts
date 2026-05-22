@@ -1,7 +1,8 @@
 // resend-last-handoff: reenvia último briefing comercial via texto livre.
 // IMPORTANTE: só funciona se houver janela de 24h aberta com o destinatário.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { sendHandoffText, evolutionConfigured } from "../_shared/handoff-sender.ts";
+import { sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
