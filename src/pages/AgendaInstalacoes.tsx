@@ -502,6 +502,15 @@ export default function AgendaInstalacoes() {
                       </section>
 
                       <section>
+                        <h3 className="font-semibold text-white mb-2">🆕 Últimas atualizações</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li>No modal do cliente, o campo <b>Cidade</b> foi substituído por <b>Endereço completo</b> (rua, número, bairro e cidade).</li>
+                          <li>O card <b>[DEV] Monitor de Caixa</b> foi removido do modal do cliente.</li>
+                          <li><b>Conversa no WhatsApp</b>: perfis <b>NOC</b> e <b>Supervisor</b> agora visualizam o histórico completo da conversa (mensagens do bot e do cliente), antes restrito a admin.</li>
+                        </ul>
+                      </section>
+
+                      <section>
                         <h3 className="font-semibold text-white mb-2">🎯 Filtros e busca</h3>
                         <ul className="list-disc pl-5 space-y-1">
                           <li>Presets: Hoje, Amanhã, 7/15/30 dias.</li>
