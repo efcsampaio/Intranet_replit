@@ -624,8 +624,39 @@ export default function DevMapaLeve() {
 
           {napsRender.map((n) => {
             const cor = corHex[n.status_cor];
+            const isLotada = (n.ocupacao_pct ?? 0) >= 100;
             return (
               <Fragment key={n.prefixo_nap}>
+                {/* Halo pulsante para NAPs 100% lotadas — visível em qualquer zoom */}
+                {isLotada && (
+                  <>
+                    <CircleMarker
+                      center={[n.lat, n.lng]}
+                      radius={28}
+                      pathOptions={{
+                        color: "#dc2626",
+                        weight: 2,
+                        fillColor: "#dc2626",
+                        fillOpacity: 0.15,
+                        interactive: false,
+                        className: "nap-lotada-halo",
+                      }}
+                    />
+                    <CircleMarker
+                      center={[n.lat, n.lng]}
+                      radius={18}
+                      pathOptions={{
+                        color: "#dc2626",
+                        weight: 2,
+                        fillColor: "#dc2626",
+                        fillOpacity: 0.25,
+                        interactive: false,
+                        className: "nap-lotada-halo-inner",
+                      }}
+                    />
+                  </>
+                )}
+
                 {/* Trecho de rua pintado na cor da NAP */}
                 {(() => {
                   const rua = pickBestOsmLine(n);
