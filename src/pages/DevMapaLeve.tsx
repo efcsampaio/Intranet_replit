@@ -105,11 +105,28 @@ function normalizeText(value: string | null | undefined) {
     .toLowerCase();
 }
 
+// Limites absolutos por capacidade (saudavel = até X, atenção = até Y, crítico = acima de Y)
+// 8p:  saudável ≤4, atenção 5-6, crítico >6
+// 16p: saudável ≤10, atenção 11-14, crítico >14
+// 24p: saudável ≤20, atenção 21-23, crítico >23
+const LIMITES_CAPACIDADE: Record<number, { saudavel: number; atencao: number }> = {
+  8: { saudavel: 4, atencao: 6 },
+  16: { saudavel: 10, atencao: 14 },
+  24: { saudavel: 20, atencao: 23 },
+};
+
 function statusFromOccupation(totalAtivos: number, capacidade: number, ocupacaoPct: number | null): NapResumo["status_cor"] {
   if ((totalAtivos ?? 0) <= 0) return "roxo";
+  const lim = LIMITES_CAPACIDADE[capacidade];
+  if (lim) {
+    if (totalAtivos > lim.atencao) return "vermelho";
+    if (totalAtivos > lim.saudavel) return "amarelo";
+    return "verde";
+  }
+  // Fallback por percentual (médio das 3 capacidades: ~65% saudável, ~86% atenção)
   const pct = ocupacaoPct ?? (capacidade > 0 ? (totalAtivos / capacidade) * 100 : 0);
-  if (pct >= 85) return "vermelho";
-  if (pct >= 60) return "amarelo";
+  if (pct > 86) return "vermelho";
+  if (pct > 65) return "amarelo";
   return "verde";
 }
 
@@ -908,15 +925,15 @@ export default function DevMapaLeve() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-background" />
-                <span>Saudável (≤10 clientes)</span>
+                <span>Saudável (até ~65% de ocupação)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-amber-500 ring-2 ring-background" />
-                <span>Atenção (11–14 clientes)</span>
+                <span>Atenção (~65% a ~86%)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
-                <span>Crítico (≥15 clientes)</span>
+                <span>Crítico (acima de ~86%)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full ring-2 ring-background" style={{ backgroundColor: "#a855f7" }} />
