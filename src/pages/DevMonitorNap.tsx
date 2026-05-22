@@ -178,6 +178,7 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
       const p = r.ocupacao_pct ?? 0;
       if (statusFilter === "alerta" && p < 75) return false;
       if (statusFilter === "criticas" && p < 85) return false;
+      if (statusFilter === "lotadas" && p < 100) return false;
       const prefixo = String(r.numero_nap ?? "").trim();
       if (statusFilter === "sem_coord") {
         // Sem coordenada: cadastrada em `naps` mas sem lat (não considera as não cadastradas)
