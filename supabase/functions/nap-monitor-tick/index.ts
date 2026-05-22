@@ -60,25 +60,37 @@ Deno.serve(async (req) => {
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
   try {
-    // 1) Candidatos: prefixos com >=5 clientes ativos conhecidos no IXC (cache local)
-    const { data: candidatosRaw } = await admin
-      .from("clientes_ixc")
-      .select("prefixo_nap")
-      .eq("status_internet", "A")
-      .not("prefixo_nap", "is", null)
-      .limit(50000);
+    const reqBody = await req.json().catch(() => ({} as any));
+    const simulatePrefix: string | undefined = reqBody?.simulate_prefixo;
 
-    const contagem = new Map<string, number>();
-    (candidatosRaw ?? []).forEach((r: any) => {
-      const k = String(r.prefixo_nap || "").trim();
-      if (!k) return;
-      contagem.set(k, (contagem.get(k) ?? 0) + 1);
-    });
-
-    const candidatos = Array.from(contagem.entries())
-      .filter(([, n]) => n >= MIN_ATIVOS)
-      .map(([prefixo]) => prefixo)
-      .slice(0, MAX_NAPS_POR_CICLO);
+    // 1) Candidatos
+    let candidatos: string[] = [];
+    if (simulatePrefix) {
+      candidatos = [String(simulatePrefix).trim()];
+    } else {
+      // Paginar clientes_ixc (PostgREST cap ~1000)
+      const contagem = new Map<string, number>();
+      const PAGE = 1000;
+      for (let from = 0; from < 200000; from += PAGE) {
+        const { data, error } = await admin
+          .from("clientes_ixc")
+          .select("prefixo_nap")
+          .eq("status_internet", "A")
+          .not("prefixo_nap", "is", null)
+          .range(from, from + PAGE - 1);
+        if (error) { console.error("[nap-monitor] page err", error); break; }
+        if (!data || data.length === 0) break;
+        data.forEach((r: any) => {
+          const k = String(r.prefixo_nap || "").trim();
+          if (k) contagem.set(k, (contagem.get(k) ?? 0) + 1);
+        });
+        if (data.length < PAGE) break;
+      }
+      candidatos = Array.from(contagem.entries())
+        .filter(([, n]) => n >= MIN_ATIVOS)
+        .map(([prefixo]) => prefixo)
+        .slice(0, MAX_NAPS_POR_CICLO);
+    }
 
     // 2) Estados anteriores
     const { data: estadosAtuais } = await admin
