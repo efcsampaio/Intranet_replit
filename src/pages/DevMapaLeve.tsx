@@ -16,12 +16,13 @@ import {
   MapContainer,
   TileLayer,
   CircleMarker,
+  Marker,
   Polyline,
   Tooltip,
   Popup,
   useMap,
 } from "react-leaflet";
-import type { LatLngBoundsExpression } from "leaflet";
+import L, { type LatLngBoundsExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { sliceLineAroundPoint, closestFractionOnLine, type Coord } from "@/lib/geo";
 import { NapDetailContent } from "@/components/dev/NapDetailSheet";
