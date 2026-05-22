@@ -685,7 +685,14 @@ export default function DevMapaLeve() {
                     keyboard={false}
                     icon={L.divIcon({
                       className: "nap-alarme-pulse-icon",
-                      html: '<span class="nap-alarme-ring"></span><span class="nap-alarme-ring nap-alarme-ring-delay"></span><span class="nap-alarme-core">⚠</span>',
+                      html: [
+                        '<span class="nap-alarme-sweep"></span>',
+                        '<span class="nap-alarme-ring"></span>',
+                        '<span class="nap-alarme-ring nap-alarme-ring-delay"></span>',
+                        '<span class="nap-alarme-ring nap-alarme-ring-delay2"></span>',
+                        '<span class="nap-alarme-core">⚠</span>',
+                        '<span class="nap-alarme-banner">FORA DO AR</span>',
+                      ].join(""),
                       iconSize: [0, 0],
                       iconAnchor: [0, 0],
                     })}
