@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        processados: lote?.length ?? 0,
+        processados,
         geocodificados_com_numero: comNumero,
         geocodificados_fallback: comFallback,
         sem_resultado: semResultado,
