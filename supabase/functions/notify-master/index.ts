@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
     let sent = 0;
     for (const c of contacts) {
       if (!c[flagByKind[body.kind]]) continue;
-      const result = await sendText({ creds, phone: c.phone, text: body.message });
+      const result = await sendHandoffText({ phone: c.phone, text: body.message });
       await supabase.from("crm_master_notifications").insert({
         kind: body.kind,
         conversation_id: body.conversation_id ?? null,
