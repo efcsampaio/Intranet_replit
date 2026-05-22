@@ -9,7 +9,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { InstallationContact } from "@/hooks/useAgendaInstalacoes";
 import { renderTemplatePreview } from "@/lib/whatsappTemplatePreview";
-import MonitorCaixaDev from "@/components/Agenda/MonitorCaixaDev";
+
 
 interface Props {
   open: boolean;
