@@ -3,8 +3,9 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 const USER_AGENT = "k2-intranet-nap-geocoder/2.0 (contato@k2telecom.com.br)";
-const BATCH_SIZE = 50;
-const DELAY_MS = 1200;
+const BATCH_SIZE = 25;
+const DELAY_MS = 1100;
+const TIME_BUDGET_MS = 120_000; // sai antes do timeout de 150s
 // Bounding box de SBC e região (lon_min, lat_min, lon_max, lat_max no formato Nominatim: left,top,right,bottom)
 const VIEWBOX = "-46.70,-23.60,-46.40,-23.85";
 
@@ -93,7 +94,11 @@ Deno.serve(async (req) => {
     let comFallback = 0;
     let semResultado = 0;
 
+    const t0 = Date.now();
+    let processados = 0;
     for (const row of (lote ?? []) as Array<{ prefixo_nap: string; rua: string; bairro: string | null; numero_mediano: number | null }>) {
+      if (Date.now() - t0 > TIME_BUDGET_MS) break;
+      processados++;
       const rua = limparRua(row.rua || "");
       const bairro = (row.bairro || "").trim();
       const numero = row.numero_mediano ?? 1;
@@ -129,7 +134,7 @@ Deno.serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        processados: lote?.length ?? 0,
+        processados,
         geocodificados_com_numero: comNumero,
         geocodificados_fallback: comFallback,
         sem_resultado: semResultado,
