@@ -33,6 +33,7 @@ const AdminCaixasNap = lazy(() => import("./pages/AdminCaixasNap"));
 const DevTesteSugestaoCaixa = lazy(() => import("./pages/DevTesteSugestaoCaixa"));
 const DevMonitorNap = lazy(() => import("./pages/DevMonitorNap"));
 const DevMapaLeve = lazy(() => import("./pages/DevMapaLeve"));
+const TI = lazy(() => import("./pages/TI"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
@@ -56,6 +57,7 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/gamificacao": "gamificacao",
   "/gamificacao/admin": "gamificacao",
   "/admin/announcements": "announcements",
+  "/ti": "ti",
 };
 
 const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; routePath?: string }) => {
@@ -176,6 +178,10 @@ const router = createBrowserRouter([
   {
     path: "/agenda-instalacoes",
     element: <SuspenseWrap><ProtectedRoute routePath="/agenda-instalacoes"><AgendaInstalacoes /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/ti",
+    element: <SuspenseWrap><ProtectedRoute routePath="/ti"><TI /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/privacy",
