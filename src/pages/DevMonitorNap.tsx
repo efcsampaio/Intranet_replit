@@ -75,7 +75,7 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const [rows, setRows] = useState<NapRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas" | "sem_coord" | "sem_registro">("todas");
+  const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas" | "lotadas" | "sem_coord" | "sem_registro">("todas");
   const [napsComCoord, setNapsComCoord] = useState<Set<string>>(new Set());
   const [napsCadastradas, setNapsCadastradas] = useState<Set<string>>(new Set());
   const [pageSize, setPageSize] = useState<number>(20);
