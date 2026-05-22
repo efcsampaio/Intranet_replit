@@ -249,7 +249,8 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
   async function saveCapacity() {
     if (!selected) return;
     const napStr = String(selected.numero_nap ?? "").trim();
-    const numeroCaixa = Number(napStr);
+    const numDigits = napStr.replace(/\D/g, "");
+    const numeroCaixa = parseInt(numDigits, 10);
     const parsed = parseInt(editCap, 10);
     if (!napStr || !Number.isFinite(numeroCaixa) || numeroCaixa <= 0 || !Number.isFinite(parsed) || parsed <= 0) {
       toast({ title: "Capacidade inválida", description: "Informe um número inteiro positivo.", variant: "destructive" });
@@ -266,9 +267,10 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
           atualizado_em: new Date().toISOString(),
           atualizado_por: user?.email ?? null,
         },
-        { onConflict: "numero_caixa" }
+        { onConflict: "prefixo_login" }
       );
     setSavingCap(false);
+
     if (error) {
       console.error(error);
       toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
