@@ -398,35 +398,110 @@
   100% { transform: scale(3.2); opacity: 0;   }
 }
 
-/* Alarme de NAP totalmente offline (queda em massa) */
-.nap-alarme-pulse-icon { pointer-events: none; overflow: visible !important; z-index: 1000; }
+/* ====== Alarme de NAP totalmente offline (queda em massa) ======
+   Visual extravagante e distinto do alarme de NAP lotada (vermelho).
+   Usa amarelo/âmbar neon + sweep rotativo + raios + banner flutuante. */
+.nap-alarme-pulse-icon { pointer-events: none; overflow: visible !important; z-index: 1200; }
+
+/* Ondas concêntricas grandes em amarelo neon */
 .nap-alarme-ring {
   position: absolute; left: 0; top: 0;
-  width: 32px; height: 32px;
-  margin-left: -16px; margin-top: -16px;
+  width: 44px; height: 44px;
+  margin-left: -22px; margin-top: -22px;
   border-radius: 9999px;
-  background: rgba(239, 68, 68, 0.35);
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.95), 0 0 24px rgba(239, 68, 68, 0.7);
-  animation: napAlarmeRing 1.6s ease-out infinite;
+  background: transparent;
+  border: 3px solid #fde047; /* amarelo neon */
+  box-shadow:
+    0 0 0 2px rgba(250, 204, 21, 0.9),
+    0 0 28px rgba(250, 204, 21, 0.95),
+    inset 0 0 14px rgba(250, 204, 21, 0.6);
+  animation: napAlarmeRing 1.4s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
   will-change: transform, opacity;
 }
-.nap-alarme-ring-delay { animation-delay: 0.8s; }
+.nap-alarme-ring-delay  { animation-delay: 0.45s; }
+.nap-alarme-ring-delay2 { animation-delay: 0.9s; }
+
+/* Sweep cônico (radar) girando */
+.nap-alarme-sweep {
+  position: absolute; left: 0; top: 0;
+  width: 80px; height: 80px;
+  margin-left: -40px; margin-top: -40px;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg,
+    rgba(250, 204, 21, 0.0) 0deg,
+    rgba(250, 204, 21, 0.0) 280deg,
+    rgba(250, 204, 21, 0.55) 340deg,
+    rgba(253, 224, 71, 0.95) 360deg);
+  filter: blur(0.5px);
+  animation: napAlarmeSweep 1.6s linear infinite;
+  mix-blend-mode: screen;
+}
+
+/* Núcleo: triângulo de alerta piscando preto/amarelo */
 .nap-alarme-core {
   position: absolute; left: 0; top: 0;
-  width: 22px; height: 22px;
-  margin-left: -11px; margin-top: -11px;
-  border-radius: 9999px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 14px; font-weight: 900; line-height: 22px; text-align: center;
-  box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(239,68,68,0.9);
-  animation: napAlarmeCore 1s ease-in-out infinite alternate;
+  width: 30px; height: 30px;
+  margin-left: -15px; margin-top: -15px;
+  border-radius: 6px;
+  background: #facc15;
+  color: #1a1a1a;
+  font-size: 20px; font-weight: 900; line-height: 30px; text-align: center;
+  box-shadow:
+    0 0 0 3px #1a1a1a,
+    0 0 0 5px #facc15,
+    0 0 22px rgba(250, 204, 21, 1),
+    0 0 40px rgba(250, 204, 21, 0.8);
+  transform: rotate(0deg);
+  animation: napAlarmeCore 0.55s steps(2, end) infinite, napAlarmeShake 0.35s ease-in-out infinite;
+  text-shadow: 0 0 4px rgba(0,0,0,0.6);
 }
+
+/* Banner flutuante "FORA DO AR" acima do ícone */
+.nap-alarme-banner {
+  position: absolute; left: 0; top: 0;
+  transform: translate(-50%, -56px);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #facc15;
+  color: #111;
+  font-weight: 900;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 2px #111,
+    0 6px 18px rgba(0,0,0,0.45),
+    0 0 24px rgba(250, 204, 21, 0.9);
+  animation: napAlarmeBanner 0.9s ease-in-out infinite alternate;
+}
+.nap-alarme-banner::after {
+  content: "";
+  position: absolute;
+  left: 50%; bottom: -6px;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #111;
+}
+
 @keyframes napAlarmeRing {
-  0%   { transform: scale(0.4); opacity: 1; }
-  100% { transform: scale(3.6); opacity: 0; }
+  0%   { transform: scale(0.35); opacity: 1; }
+  80%  { opacity: 0.15; }
+  100% { transform: scale(4.2); opacity: 0; }
+}
+@keyframes napAlarmeSweep {
+  from { transform: rotate(0deg);   }
+  to   { transform: rotate(360deg); }
 }
 @keyframes napAlarmeCore {
-  from { transform: scale(1);   }
-  to   { transform: scale(1.15); }
+  0%   { background: #facc15; color: #1a1a1a; box-shadow: 0 0 0 3px #1a1a1a, 0 0 0 5px #facc15, 0 0 22px rgba(250, 204, 21, 1), 0 0 40px rgba(250, 204, 21, 0.8); }
+  100% { background: #1a1a1a; color: #facc15; box-shadow: 0 0 0 3px #facc15, 0 0 0 5px #1a1a1a, 0 0 22px rgba(250, 204, 21, 0.6), 0 0 40px rgba(250, 204, 21, 0.4); }
+}
+@keyframes napAlarmeShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25%      { transform: translate(-1px, 1px) rotate(-4deg); }
+  75%      { transform: translate(1px, -1px) rotate(4deg); }
+}
+@keyframes napAlarmeBanner {
+  from { transform: translate(-50%, -56px) scale(1);    filter: brightness(1); }
+  to   { transform: translate(-50%, -60px) scale(1.06); filter: brightness(1.25); }
 }
