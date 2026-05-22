@@ -677,6 +677,21 @@ export default function DevMapaLeve() {
                   />
                 )}
 
+                {/* Alarme: todos os clientes da NAP caíram simultaneamente */}
+                {emAlarme && (
+                  <Marker
+                    position={[n.lat, n.lng]}
+                    interactive={false}
+                    keyboard={false}
+                    icon={L.divIcon({
+                      className: "nap-alarme-pulse-icon",
+                      html: '<span class="nap-alarme-ring"></span><span class="nap-alarme-ring nap-alarme-ring-delay"></span><span class="nap-alarme-core">⚠</span>',
+                      iconSize: [0, 0],
+                      iconAnchor: [0, 0],
+                    })}
+                  />
+                )}
+
 
                 {/* Trecho de rua pintado na cor da NAP */}
                 {(() => {
