@@ -1,0 +1,1 @@
+UPDATE public.nap_monitor_alarms SET resolvido_em = now() WHERE prefixo_nap = '809' AND resolvido_em IS NULL;
