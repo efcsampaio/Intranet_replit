@@ -402,7 +402,12 @@ export default function AgendaInstalacoes() {
                         <ul className="list-disc pl-5 space-y-1">
                           <li>Disparo principal de boas-vindas: <b>todos os dias às 18h</b> para clientes do dia seguinte (template <code className="text-k2-cyan">k2_cecilia_confirmacao_direta</code>).</li>
                           <li>A cada <b>5 minutos</b>, das 18h às 03h, o sistema verifica novas OS e dispara só para clientes novos.</li>
-                          <li><b>Reforço de confirmação às 08h</b> do dia da instalação (template <code className="text-k2-cyan">k2_cecilia_confirmacao_reforco</code>): vai para quem recebeu o primeiro envio e ainda não respondeu, pedindo desculpas pela insistência e reforçando a importância da confirmação.</li>
+                          <li>
+                            <b>2ª chamada — Reforço de confirmação às 08h</b> do dia da instalação (template <code className="text-k2-cyan">k2_cecilia_confirmacao_reforco</code>):
+                            disparada automaticamente pelo job <code className="text-k2-cyan">agenda-instalacoes-auto-dispatch</code> em modo <code className="text-k2-cyan">reforco</code>, agendado via <b>pg_cron às 08h (horário de Brasília)</b>.
+                            Critérios de envio: instalação marcada para <b>hoje</b>, status ainda <i>aguardando</i> (laranja), que já recebeu o 1º disparo das 18h e <b>não respondeu</b>, e que ainda não recebeu o template de reforço.
+                            A mensagem pede desculpas pela insistência e reforça a importância da confirmação para o técnico se preparar corretamente.
+                          </li>
                           <li><b>Hoje</b> só dispara boas-vindas para clientes em laranja (pendente) ou novos que entrarem no dia — para amanhã em diante segue o fluxo completo.</li>
                           <li>Sincronização com IXC roda em background a cada 5 min (botão "Sync" para forçar).</li>
                           <li><b>Refresh de órfãos</b>: OS que somem da janela do IXC (ex: viraram <i>Reagendamento</i>) têm o status atualizado automaticamente via lookup por <code className="text-k2-cyan">os_id</code>.</li>
@@ -493,6 +498,15 @@ export default function AgendaInstalacoes() {
                         <ul className="list-disc pl-5 space-y-1">
                           <li>Desktop/tablet: tabela completa.</li>
                           <li>Mobile: cards otimizados, nome pulsante para reagendamentos e calendário em 1 mês.</li>
+                        </ul>
+                      </section>
+
+                      <section>
+                        <h3 className="font-semibold text-white mb-2">🆕 Últimas atualizações</h3>
+                        <ul className="list-disc pl-5 space-y-1">
+                          <li>No modal do cliente, o campo <b>Cidade</b> foi substituído por <b>Endereço completo</b> (rua, número, bairro e cidade).</li>
+                          <li>O card <b>[DEV] Monitor de Caixa</b> foi removido do modal do cliente.</li>
+                          <li><b>Conversa no WhatsApp</b>: perfis <b>NOC</b> e <b>Supervisor</b> agora visualizam o histórico completo da conversa (mensagens do bot e do cliente), antes restrito a admin.</li>
                         </ul>
                       </section>
 
