@@ -460,6 +460,8 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
               <SelectItem value="todas">Todas</SelectItem>
               <SelectItem value="alerta">Em alerta (≥75%)</SelectItem>
               <SelectItem value="criticas">Críticas (≥85%)</SelectItem>
+              <SelectItem value="sem_coord">Sem coordenadas</SelectItem>
+              <SelectItem value="sem_registro">Sem registro em naps</SelectItem>
             </SelectContent>
           </Select>
           <div className="text-sm text-muted-foreground self-center">
