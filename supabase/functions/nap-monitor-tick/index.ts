@@ -1,0 +1,188 @@
+// Monitora NAPs com >=5 clientes ativos. Se em um ciclo todos ficarem offline,
+// dispara alarme (registro em nap_monitor_alarms + WhatsApp para infra).
+// Executado via pg_cron a cada 5 minutos.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN");
+const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
+
+const INFRA_NUMBERS = ["5511981969605"];
+const MIN_ATIVOS = 5;
+const MAX_NAPS_POR_CICLO = 250;
+const CONCURRENCY = 4;
+
+async function ixcRequest(endpoint: string, payload: Record<string, unknown>) {
+  const res = await fetch(`${IXC_BASE}/${endpoint}`, {
+    method: "POST",
+    headers: {
+      "ixcsoft": "listar",
+      "Authorization": `Basic ${btoa(IXC_TOKEN!)}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`IXC ${endpoint} ${res.status}`);
+  return await res.json();
+}
+
+async function checarPrefixo(prefixo: string): Promise<{ ativos: number; online: number; offline: number }> {
+  const resp = await ixcRequest("radusuarios", {
+    qtype: "radusuarios.login",
+    query: prefixo,
+    oper: "L",
+    page: "1",
+    rp: "500",
+    sortname: "radusuarios.login",
+    sortorder: "asc",
+  });
+  const todos: any[] = Array.isArray(resp?.registros) ? resp.registros : [];
+  const ativos = todos.filter((r) => String(r?.ativo ?? "").toUpperCase() === "S");
+  let online = 0;
+  for (const r of ativos) {
+    const v = String(r?.online ?? "").toUpperCase();
+    if (v === "S" || v === "1" || v === "TRUE") online++;
+  }
+  return { ativos: ativos.length, online, offline: ativos.length - online };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (!IXC_TOKEN) {
+    return new Response(JSON.stringify({ error: "DEVLEM1_API_TOKEN missing" }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+
+  try {
+    // 1) Candidatos: prefixos com >=5 clientes ativos conhecidos no IXC (cache local)
+    const { data: candidatosRaw } = await admin
+      .from("clientes_ixc")
+      .select("prefixo_nap")
+      .eq("status_internet", "A")
+      .not("prefixo_nap", "is", null)
+      .limit(50000);
+
+    const contagem = new Map<string, number>();
+    (candidatosRaw ?? []).forEach((r: any) => {
+      const k = String(r.prefixo_nap || "").trim();
+      if (!k) return;
+      contagem.set(k, (contagem.get(k) ?? 0) + 1);
+    });
+
+    const candidatos = Array.from(contagem.entries())
+      .filter(([, n]) => n >= MIN_ATIVOS)
+      .map(([prefixo]) => prefixo)
+      .slice(0, MAX_NAPS_POR_CICLO);
+
+    // 2) Estados anteriores
+    const { data: estadosAtuais } = await admin
+      .from("nap_monitor_state")
+      .select("prefixo_nap, last_ativos, last_online, in_alarm");
+    const estadoMap = new Map<string, { last_ativos: number; last_online: number; in_alarm: boolean }>();
+    (estadosAtuais ?? []).forEach((s: any) => estadoMap.set(s.prefixo_nap, s));
+
+    // 3) Para cada candidato consulta IXC (com concorrência limitada)
+    const novosAlarmes: Array<{ prefixo: string; ativos: number; previo_online: number }> = [];
+    const upserts: any[] = [];
+
+    for (let i = 0; i < candidatos.length; i += CONCURRENCY) {
+      const batch = candidatos.slice(i, i + CONCURRENCY);
+      const results = await Promise.allSettled(batch.map(async (prefixo) => {
+        const cur = await checarPrefixo(prefixo);
+        const prev = estadoMap.get(prefixo);
+
+        // Critério: previamente tinha >=5 ativos com pelo menos algum online, agora 0 online
+        const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS && prev.last_online > 0;
+        const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
+        const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
+        const resolveu = prev?.in_alarm && cur.online > 0;
+
+        return { prefixo, cur, prev, novo_alarme, resolveu };
+      }));
+
+      for (const r of results) {
+        if (r.status !== "fulfilled") continue;
+        const { prefixo, cur, novo_alarme, resolveu } = r.value;
+        upserts.push({
+          prefixo_nap: prefixo,
+          last_ativos: cur.ativos,
+          last_online: cur.online,
+          last_offline: cur.offline,
+          last_check_at: new Date().toISOString(),
+          in_alarm: novo_alarme ? true : (resolveu ? false : (estadoMap.get(prefixo)?.in_alarm ?? false)),
+          alarm_started_at: novo_alarme ? new Date().toISOString() : undefined,
+        });
+        if (novo_alarme) {
+          novosAlarmes.push({ prefixo, ativos: cur.ativos, previo_online: r.value.prev?.last_online ?? 0 });
+        }
+        if (resolveu) {
+          await admin
+            .from("nap_monitor_alarms")
+            .update({ resolvido_em: new Date().toISOString() })
+            .eq("prefixo_nap", prefixo)
+            .is("resolvido_em", null);
+        }
+      }
+    }
+
+    // 4) Upsert estados
+    if (upserts.length) {
+      // remove undefineds para upsert preservar valores
+      const limpos = upserts.map((u) => {
+        const o: any = {};
+        for (const [k, v] of Object.entries(u)) if (v !== undefined) o[k] = v;
+        return o;
+      });
+      await admin.from("nap_monitor_state").upsert(limpos, { onConflict: "prefixo_nap" });
+    }
+
+    // 5) Dispara alarmes (insert + WhatsApp)
+    const creds = getCloudCredentials();
+    for (const a of novosAlarmes) {
+      const texto = [
+        `🚨 *ALARME — NAP totalmente offline*`,
+        ``,
+        `🔌 NAP: *${a.prefixo}*`,
+        `👥 Clientes ativos: *${a.ativos}* (todos caíram)`,
+        `📡 Antes deste ciclo: ${a.previo_online} online`,
+        ``,
+        `Verificar OLT/backbone imediatamente.`,
+      ].join("\n");
+
+      let enviado = false;
+      if (creds) {
+        for (const dest of INFRA_NUMBERS) {
+          try {
+            const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
+            if (r.ok) enviado = true;
+          } catch (e) { console.error("[nap-monitor] whatsapp fail", e); }
+        }
+      }
+      await admin.from("nap_monitor_alarms").insert({
+        prefixo_nap: a.prefixo,
+        ativos_total: a.ativos,
+        whatsapp_enviado: enviado,
+        detalhes: { previo_online: a.previo_online, texto },
+      });
+    }
+
+    return new Response(JSON.stringify({
+      ok: true,
+      candidatos: candidatos.length,
+      checados: upserts.length,
+      novos_alarmes: novosAlarmes.length,
+      alarmes: novosAlarmes,
+    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e) {
+    console.error("[nap-monitor-tick] erro", e);
+    return new Response(JSON.stringify({ error: String((e as any)?.message ?? e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

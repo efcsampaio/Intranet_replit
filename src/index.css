@@ -397,3 +397,36 @@
   0%   { transform: scale(0.3); opacity: 0.9; }
   100% { transform: scale(3.2); opacity: 0;   }
 }
+
+/* Alarme de NAP totalmente offline (queda em massa) */
+.nap-alarme-pulse-icon { pointer-events: none; overflow: visible !important; z-index: 1000; }
+.nap-alarme-ring {
+  position: absolute; left: 0; top: 0;
+  width: 32px; height: 32px;
+  margin-left: -16px; margin-top: -16px;
+  border-radius: 9999px;
+  background: rgba(239, 68, 68, 0.35);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.95), 0 0 24px rgba(239, 68, 68, 0.7);
+  animation: napAlarmeRing 1.6s ease-out infinite;
+  will-change: transform, opacity;
+}
+.nap-alarme-ring-delay { animation-delay: 0.8s; }
+.nap-alarme-core {
+  position: absolute; left: 0; top: 0;
+  width: 22px; height: 22px;
+  margin-left: -11px; margin-top: -11px;
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 14px; font-weight: 900; line-height: 22px; text-align: center;
+  box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(239,68,68,0.9);
+  animation: napAlarmeCore 1s ease-in-out infinite alternate;
+}
+@keyframes napAlarmeRing {
+  0%   { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(3.6); opacity: 0; }
+}
+@keyframes napAlarmeCore {
+  from { transform: scale(1);   }
+  to   { transform: scale(1.15); }
+}
