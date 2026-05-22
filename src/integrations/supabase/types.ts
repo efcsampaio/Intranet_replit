@@ -1474,6 +1474,66 @@ export type Database = {
         }
         Relationships: []
       }
+      nap_monitor_alarms: {
+        Row: {
+          ativos_total: number
+          detalhes: Json | null
+          id: string
+          ocorreu_em: string
+          prefixo_nap: string
+          resolvido_em: string | null
+          whatsapp_enviado: boolean
+        }
+        Insert: {
+          ativos_total: number
+          detalhes?: Json | null
+          id?: string
+          ocorreu_em?: string
+          prefixo_nap: string
+          resolvido_em?: string | null
+          whatsapp_enviado?: boolean
+        }
+        Update: {
+          ativos_total?: number
+          detalhes?: Json | null
+          id?: string
+          ocorreu_em?: string
+          prefixo_nap?: string
+          resolvido_em?: string | null
+          whatsapp_enviado?: boolean
+        }
+        Relationships: []
+      }
+      nap_monitor_state: {
+        Row: {
+          alarm_started_at: string | null
+          in_alarm: boolean
+          last_ativos: number
+          last_check_at: string
+          last_offline: number
+          last_online: number
+          prefixo_nap: string
+        }
+        Insert: {
+          alarm_started_at?: string | null
+          in_alarm?: boolean
+          last_ativos?: number
+          last_check_at?: string
+          last_offline?: number
+          last_online?: number
+          prefixo_nap: string
+        }
+        Update: {
+          alarm_started_at?: string | null
+          in_alarm?: boolean
+          last_ativos?: number
+          last_check_at?: string
+          last_offline?: number
+          last_online?: number
+          prefixo_nap?: string
+        }
+        Relationships: []
+      }
       naps: {
         Row: {
           atualizado_em: string
