@@ -64,7 +64,7 @@ function statusFromPct(pct: number | null): { label: string; variant: "default" 
   return { label: "OK", variant: "default", className: "bg-green-500/15 text-green-700 border-green-500/30" };
 }
 
-const DevMonitorNap = () => {
+const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const { user } = useAuth();
   const userEmail = user?.email?.toLowerCase() ?? "";
   const isAdmin = user?.role === "admin";
