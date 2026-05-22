@@ -75,7 +75,7 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const [rows, setRows] = useState<NapRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas" | "sem_coord" | "sem_registro">("todas");
+  const [statusFilter, setStatusFilter] = useState<"todas" | "alerta" | "criticas" | "lotadas" | "sem_coord" | "sem_registro">("todas");
   const [napsComCoord, setNapsComCoord] = useState<Set<string>>(new Set());
   const [napsCadastradas, setNapsCadastradas] = useState<Set<string>>(new Set());
   const [pageSize, setPageSize] = useState<number>(20);
@@ -178,6 +178,7 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
       const p = r.ocupacao_pct ?? 0;
       if (statusFilter === "alerta" && p < 75) return false;
       if (statusFilter === "criticas" && p < 85) return false;
+      if (statusFilter === "lotadas" && p < 100) return false;
       const prefixo = String(r.numero_nap ?? "").trim();
       if (statusFilter === "sem_coord") {
         // Sem coordenada: cadastrada em `naps` mas sem lat (não considera as não cadastradas)
@@ -462,6 +463,7 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
               <SelectItem value="todas">Todas</SelectItem>
               <SelectItem value="alerta">Em alerta (≥75%)</SelectItem>
               <SelectItem value="criticas">Críticas (≥85%)</SelectItem>
+              <SelectItem value="lotadas">100% lotadas</SelectItem>
               <SelectItem value="sem_coord">Sem coordenadas</SelectItem>
               <SelectItem value="sem_registro">Sem registro em naps</SelectItem>
             </SelectContent>
