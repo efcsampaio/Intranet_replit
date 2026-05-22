@@ -183,6 +183,39 @@ export default function DevMapaLeve() {
   const [napsSemGeo, setNapsSemGeo] = useState<number>(0);
   const [ixcStats, setIxcStats] = useState<{ ativos: number; comNap: number } | null>(null);
   const [selectedNap, setSelectedNap] = useState<string | null>(null);
+  const [napAlarmes, setNapAlarmes] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let canceled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("nap_monitor_alarms" as any)
+        .select("prefixo_nap")
+        .is("resolvido_em", null);
+      if (canceled) return;
+      setNapAlarmes(new Set(((data as any[]) || []).map((r) => r.prefixo_nap)));
+    })();
+    const ch = supabase
+      .channel("nap-monitor-alarms")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "nap_monitor_alarms" }, (payload: any) => {
+        const pref = payload?.new?.prefixo_nap;
+        if (!pref) return;
+        setNapAlarmes((s) => new Set(s).add(pref));
+        toast({
+          title: "🚨 NAP totalmente offline",
+          description: `NAP ${pref} — ${payload.new.ativos_total} clientes ativos caíram simultaneamente.`,
+          variant: "destructive",
+        });
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "nap_monitor_alarms" }, (payload: any) => {
+        if (payload?.new?.resolvido_em) {
+          const pref = payload.new.prefixo_nap;
+          setNapAlarmes((s) => { const n = new Set(s); n.delete(pref); return n; });
+        }
+      })
+      .subscribe();
+    return () => { canceled = true; supabase.removeChannel(ch); };
+  }, []);
 
   async function loadAll() {
     setLoading(true);
