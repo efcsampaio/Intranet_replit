@@ -30,9 +30,12 @@ async function ixcRequest(endpoint: string, payload: Record<string, unknown>) {
 }
 
 async function checarPrefixo(prefixo: string): Promise<{ ativos: number; online: number; offline: number }> {
+  // Converte prefixo do BD ("809", "DG_1101", "ARG_42a") para o prefixo de login IXC.
+  // Logins puramente numéricos (CA) são armazenados como "CA_<num>@..." no IXC.
+  const queryPrefix = /^[0-9]+[a-z]?$/i.test(prefixo) ? `CA_${prefixo}` : prefixo;
   const resp = await ixcRequest("radusuarios", {
     qtype: "radusuarios.login",
-    query: prefixo,
+    query: queryPrefix,
     oper: "L",
     page: "1",
     rp: "500",
