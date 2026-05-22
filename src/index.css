@@ -371,19 +371,29 @@
   transform-box: fill-box;
 }
 
-/* NAP 100% lotada — halo expansivo (alarme visível em qualquer zoom) */
-@keyframes napLotadaHalo {
-  0%   { transform: scale(0.4); opacity: 0.9; }
-  100% { transform: scale(2.4); opacity: 0;   }
-}
-.nap-lotada-halo,
-.nap-lotada-halo-inner {
-  transform-origin: center;
-  transform-box: fill-box;
+/* NAP 100% lotada — halo HTML/CSS via divIcon (alarme visível em qualquer zoom) */
+.nap-lotada-pulse-icon {
   pointer-events: none;
-  animation: napLotadaHalo 1.6s ease-out infinite;
+  overflow: visible !important;
+}
+.nap-lotada-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 9999px;
+  background: rgba(220, 38, 38, 0.55);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.8);
+  animation: napLotadaRing 1.6s ease-out infinite;
   will-change: transform, opacity;
 }
-.nap-lotada-halo-inner {
-  animation-delay: 0.6s;
+.nap-lotada-ring-delay {
+  animation-delay: 0.8s;
+}
+@keyframes napLotadaRing {
+  0%   { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(3.2); opacity: 0;   }
 }
