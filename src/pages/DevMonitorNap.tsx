@@ -632,6 +632,17 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
             );
           }}
         />
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className={pageBgClass}>
+      <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+      <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
+      <main className="container mx-auto px-4 py-6 max-w-6xl">
+        {content}
       </main>
     </div>
   );
