@@ -387,11 +387,11 @@
   border-radius: 9999px;
   background: rgba(220, 38, 38, 0.55);
   box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.8);
-  animation: napLotadaRing 1.6s ease-out infinite;
+  animation: napLotadaRing 2.8s ease-out infinite;
   will-change: transform, opacity;
 }
 .nap-lotada-ring-delay {
-  animation-delay: 0.8s;
+  animation-delay: 1.4s;
 }
 @keyframes napLotadaRing {
   0%   { transform: scale(0.3); opacity: 0.9; }
