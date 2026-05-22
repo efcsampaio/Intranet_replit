@@ -3,8 +3,9 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 const USER_AGENT = "k2-intranet-nap-geocoder/2.0 (contato@k2telecom.com.br)";
-const BATCH_SIZE = 50;
-const DELAY_MS = 1200;
+const BATCH_SIZE = 25;
+const DELAY_MS = 1100;
+const TIME_BUDGET_MS = 120_000; // sai antes do timeout de 150s
 // Bounding box de SBC e região (lon_min, lat_min, lon_max, lat_max no formato Nominatim: left,top,right,bottom)
 const VIEWBOX = "-46.70,-23.60,-46.40,-23.85";
 
