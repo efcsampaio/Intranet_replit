@@ -398,7 +398,7 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
     }
   }
 
-  if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
+  // Acesso de leitura liberado para qualquer usuário autenticado; edição de capacidade segue restrita a NAP_MONITOR_EMAILS
 
   const content = (
     <>
