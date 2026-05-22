@@ -64,7 +64,7 @@ function statusFromPct(pct: number | null): { label: string; variant: "default" 
   return { label: "OK", variant: "default", className: "bg-green-500/15 text-green-700 border-green-500/30" };
 }
 
-const DevMonitorNap = () => {
+const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const { user } = useAuth();
   const userEmail = user?.email?.toLowerCase() ?? "";
   const isAdmin = user?.role === "admin";
@@ -400,17 +400,16 @@ const DevMonitorNap = () => {
 
   if (!isAdmin && !isDev) return <Navigate to="/dashboard" replace />;
 
-  return (
-    <div className={pageBgClass}>
-      <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
-      <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
-      <main className="container mx-auto px-4 py-6 max-w-6xl">
+  const content = (
+    <>
+      {!embedded && (
         <div className="mb-4">
           <h1 className="text-xl font-semibold">Monitor de NAPs</h1>
           <p className="text-sm text-muted-foreground">
             Visão de ocupação por caixa NAP. Clique numa linha para ver clientes ativos e cancelamentos do último ano.
           </p>
         </div>
+      )}
 
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
           <Input
@@ -633,6 +632,17 @@ const DevMonitorNap = () => {
             );
           }}
         />
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className={pageBgClass}>
+      <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+      <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
+      <main className="container mx-auto px-4 py-6 max-w-6xl">
+        {content}
       </main>
     </div>
   );
