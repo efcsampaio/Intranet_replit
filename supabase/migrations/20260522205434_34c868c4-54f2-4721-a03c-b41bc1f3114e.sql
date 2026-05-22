@@ -1,0 +1,1 @@
+ALTER TABLE public.caixas_nap ALTER COLUMN numero_caixa DROP NOT NULL;
