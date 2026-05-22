@@ -133,14 +133,14 @@ Deno.serve(async (req) => {
       ].join("\n");
     }
 
-    const r = await sendHandoffText({ phone: master.phone, text: texto });
+    const r = await sendHandoffText({ phone: destPhone, text: texto });
 
     return new Response(
       JSON.stringify({
         ok: r.ok,
         target_date: targetDate,
         criticas_count: criticas.length,
-        sent_to: master.phone,
+        sent_to: destPhone,
         send_result: r,
         texto,
       }),
