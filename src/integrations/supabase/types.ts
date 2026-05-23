@@ -2386,6 +2386,7 @@ export type Database = {
         }[]
       }
       can_edit_nap_capacity: { Args: { _user_id: string }; Returns: boolean }
+      expand_bairro_abbrev: { Args: { p: string }; Returns: string }
       extract_nap_prefix: { Args: { login: string }; Returns: string }
       get_monthly_ranking: {
         Args: { _limit?: number; _month: number; _year: number }
