@@ -186,7 +186,7 @@ const Dashboard = () => {
         onMobileClose={() => setSidebarOpen(false)}
         onNavigate={(url) => window.open(url, "_blank", "noopener,noreferrer")}
       />
-      <AnnouncementTicker announcement={activeAnnouncement ?? null} />
+      
 
       <main className={`md:ml-16 ${activeAnnouncement?.active ? "pt-[calc(3.5rem+2.5rem)]" : "pt-14"} min-h-screen`}>
         <div className="p-4 md:p-6">
