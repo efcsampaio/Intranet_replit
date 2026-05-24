@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import PushPermissionBanner from "@/components/PushPermissionBanner";
+import GlobalAnnouncementTicker from "@/components/GlobalAnnouncementTicker";
 import { useSessionMonitor } from "@/hooks/useSessionMonitor";
 
 const SessionMonitorMount = () => {
