@@ -90,6 +90,7 @@ const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; ro
     <>
       <SessionMonitorMount />
       <PushPermissionBanner />
+      <GlobalAnnouncementTicker />
       {children}
     </>
   );
