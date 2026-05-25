@@ -1,0 +1,1 @@
+DELETE FROM public.nap_geocode WHERE latitude IS NULL OR longitude IS NULL;
