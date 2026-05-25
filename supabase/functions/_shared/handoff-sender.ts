@@ -5,6 +5,7 @@
 
 import { sanitizePhone } from "./whatsapp-cloud.ts";
 import { resolveEvolutionInstance, sendEvolutionText } from "./evolution.ts";
+import { notifyAdminsPush } from "./notify-admins-push.ts";
 
 export interface HandoffSendResult {
   ok: boolean;
@@ -36,12 +37,13 @@ export async function sendHandoffText(opts: {
 
   const { url, apiKey, hint } = getEvoEnv();
   if (!url || !apiKey) {
-    return {
-      ok: false,
-      status: 0,
-      response: {},
-      error: "EVOLUTION_API_URL/EVOLUTION_API_KEY ausentes",
-    };
+    const error = "EVOLUTION_API_URL/EVOLUTION_API_KEY ausentes";
+    notifyAdminsPush({
+      title: "⚠ Evolution API",
+      body: "Secrets EVOLUTION_API_URL/API_KEY ausentes — envios suspensos.",
+      dedupeKey: "evo-missing-secrets",
+    });
+    return { ok: false, status: 0, response: {}, error };
   }
 
   try {
@@ -49,9 +51,11 @@ export async function sendHandoffText(opts: {
     const r = await sendEvolutionText({ url, apiKey, instance, phone, text: opts.text });
     const messageId = r.response?.key?.id ?? r.response?.messageId ?? undefined;
     if (!r.ok) {
-      console.error("[handoff-evolution] failed", {
-        status: r.status,
-        response: r.response,
+      console.error("[handoff-evolution] failed", { status: r.status, response: r.response });
+      notifyAdminsPush({
+        title: "⚠ Evolution API com falha",
+        body: `HTTP ${r.status} ao enviar para ${phone}. Verifique a instância.`,
+        dedupeKey: `evo-http-${r.status}`,
       });
     }
     return {
@@ -64,6 +68,11 @@ export async function sendHandoffText(opts: {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[handoff-evolution] exception", msg);
+    notifyAdminsPush({
+      title: "⚠ Evolution API indisponível",
+      body: `Exceção ao enviar mensagem: ${msg.slice(0, 120)}`,
+      dedupeKey: "evo-exception",
+    });
     return { ok: false, status: 0, response: {}, error: msg };
   }
 }
