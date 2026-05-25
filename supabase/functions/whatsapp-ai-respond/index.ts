@@ -1241,9 +1241,32 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // Horário comercial — instrução fixa para AMBAS as personas (Elis e Cecília).
     const businessHoursNote = `\n\n[HORÁRIO DE ATENDIMENTO]\nVocê atende de segunda a sábado, das 9h às 20h (horário de Brasília). Mensagens recebidas fora desse horário recebem uma resposta automática educada e são respondidas no próximo dia útil às 9h. Se o cliente perguntar o horário, informe assim, com gentileza. Se você estiver retornando um contato no dia seguinte (porque o cliente escreveu de madrugada/domingo), comece reconhecendo a espera de forma humana ("Oi, bom dia! Desculpa retornar só agora — vi que você me chamou fora do nosso horário..."). NUNCA prometa atendimento 24/7.`;
 
+    // 📅 CALENDÁRIO DETERMINÍSTICO — evita o LLM "chutar" dias da semana e datas
+    // ao discutir agendamentos/reagendamentos (causa de erros graves no passado:
+    // bot dizia "segunda é dia 20" quando era 25, "segunda é 27" quando era quarta).
+    const dateContext = (() => {
+      const TZ = "America/Sao_Paulo";
+      const WD = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+      const fmtDate = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+      const fmtWd = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short" });
+      const wdMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const now = new Date();
+      const lines: string[] = [];
+      for (let i = 0; i < 14; i++) {
+        const d = new Date(now.getTime() + i * 86400000);
+        const iso = fmtDate.format(d); // YYYY-MM-DD em SP
+        const [y, m, day] = iso.split("-");
+        const wd = WD[wdMap[fmtWd.format(d)] ?? 0];
+        const label = i === 0 ? " (HOJE)" : i === 1 ? " (amanhã)" : "";
+        lines.push(`  - ${day}/${m}/${y} = ${wd}${label}`);
+      }
+      return `\n\n[CALENDÁRIO — FONTE ÚNICA DA VERDADE PARA DATAS]\nUse APENAS esta tabela para mapear datas ↔ dias da semana. NUNCA invente, calcule de cabeça ou cite uma data fora desta lista. Se o cliente pedir um dia que não está aqui, ofereça apenas opções da lista.\n${lines.join("\n")}\n\nRegras:\n- Quando o cliente disser "segunda", "terça", etc., procure a PRÓXIMA ocorrência desse dia na tabela e cite a data exata.\n- Quando você citar uma data, SEMPRE diga o dia da semana junto, conforme a tabela.\n- Se o cliente apontar que você errou uma data, releia esta tabela antes de responder.`;
+    })();
+
     const systemPrompt = (isChurnConversation
       ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
-      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote;
+      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote + dateContext;
+
 
     // ============ LOOP DE TOOL CALLING ============
     const chatMessages: any[] = [
