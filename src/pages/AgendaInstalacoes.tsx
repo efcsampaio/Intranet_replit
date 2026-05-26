@@ -232,7 +232,13 @@ export default function AgendaInstalacoes() {
       !i.status_contato);
 
   const total = filtered.length;
-  const confirmadas = filtered.filter((i) => i.status_contato === "confirmado").length;
+  // "tecnico_a_caminho" é um sub-estado de confirmada (cliente já confirmou e
+  // o técnico foi despachado). Sem isso, essas OS sumiam de todos os contadores
+  // quando o IXC ainda não tinha movido para EX.
+  const confirmadas = filtered.filter(
+    (i) => !isFinished(i) && !isExecucao(i) &&
+      (i.status_contato === "confirmado" || i.status_contato === "tecnico_a_caminho"),
+  ).length;
   const pendentes = filtered.filter(isPending).length;
   const reagendamentos = filtered.filter(
     (i) => !isFinished(i) && i.status_contato === "reagendar",
