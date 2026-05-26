@@ -224,12 +224,21 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           mensagem: String(item.mensagem ?? item.menssagem ?? ""),
         });
 
+        // Filtro server-side por data — IXC aceita grid_param em /su_ticket.
+        // Reduz drasticamente as páginas que precisam ser puxadas (antes vinha
+        // a base inteira de tickets e filtrava no cliente — gerando chamadas
+        // de 6–9s ao devlem1-proxy nos cards de vendas).
+        const gridParamPeriodo = JSON.stringify([
+          { TB: "su_ticket.data_cadastro", OP: ">=", P: `${menorDataNecessaria} 00:00:00` },
+        ]);
+
         while (todosList.length < totalApi) {
           const data = await devlem1.atendimentos({
             rp,
             pagina,
             sortname: "id",
             sortorder: "desc",
+            grid_param: gridParamPeriodo,
           });
 
           const registrosBrutos = Array.isArray(data?.registros)
