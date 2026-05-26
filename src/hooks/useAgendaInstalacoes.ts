@@ -57,10 +57,13 @@ export function useAgendaInstalacoes(daysAhead: number = 7) {
     refetchInterval: 30 * 1000,
     refetchOnWindowFocus: true,
     queryFn: async () => {
-      // Inicia no começo do dia atual (00:00 local) para incluir agendamentos
-      // de hoje cuja hora já passou — eles ainda devem aparecer na agenda.
-      const startOfToday = new Date();
-      startOfToday.setHours(0, 0, 0, 0);
+      // Início do dia em America/Sao_Paulo (UTC-3, sem DST).
+      // Usar o fuso do navegador quebra para usuários fora do BR e perde OS
+      // do IXC com scheduled_at entre 00:00–03:00 UTC (madrugada SP) que
+      // pertencem ao mesmo dia comercial — divergência observada vs. o card
+      // do dashboard comercial.
+      const todayStrSp = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+      const startOfToday = new Date(`${todayStrSp}T00:00:00-03:00`);
       const end = new Date(startOfToday.getTime() + daysAhead * 24 * 60 * 60 * 1000);
       const [windowRes, finishedTodayRes] = await Promise.all([
         supabase
