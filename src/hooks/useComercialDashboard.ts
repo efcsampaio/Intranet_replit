@@ -124,16 +124,57 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
   const ultimoDiaMesStr = `${anoHoje}-${mesHoje}-${String(new Date(Number(anoHoje), Number(mesHoje), 0).getDate()).padStart(2, "0")}`;
   const endDate = endDateProp < hojeStr ? endDateProp : hojeStr;
   const contratosQuery = useQuery({
-    queryKey: ["ixc_contratos_comercial", startDate, endDate],
+    queryKey: ["ixc_contratos_comercial", startDate, endDate, rankingStartDate],
     queryFn: async () => {
-      // IXC não aceita grid_param em /cliente_contrato — filtramos no cliente
-      const resultado = await devlem1.contratos({
-        rp: 5000,
-        sortname: "data_ativacao",
-        sortorder: "desc",
-      });
+      // Janela mínima necessária: menor entre startDate, rankingStartDate
+      // e 1º dia do mês atual (% de meta sempre considera o mês corrente).
+      const primeiroDiaMesStr = `${hojeStr.substring(0, 7)}-01`;
+      const menorData = [startDate, rankingStartDate, primeiroDiaMesStr]
+        .filter(Boolean)
+        .sort()[0];
 
-      return resultado.registros;
+      // Filtro server-side por data_ativacao reduz drasticamente o payload
+      // (antes vinham 5000 contratos sem filtro → ~6–9s por chamada,
+      // segurava o número de "Vendas" nos cards).
+      const gridParam = JSON.stringify([
+        { TB: "cliente_contrato.data_ativacao", OP: ">=", P: menorData },
+      ]);
+
+      const rp = 1000;
+      let pagina = 1;
+      const todos: Array<Record<string, unknown>> = [];
+      let totalApi = Number.POSITIVE_INFINITY;
+
+      while (todos.length < totalApi) {
+        const data = await devlem1.contratos({
+          rp,
+          pagina,
+          sortname: "data_ativacao",
+          sortorder: "desc",
+          grid_param: gridParam,
+        });
+        const registros = Array.isArray(data?.registros) ? data.registros : [];
+        if (pagina === 1) {
+          totalApi = parseInt(String(data?.total ?? registros.length), 10);
+          if (!Number.isFinite(totalApi) || totalApi <= 0) totalApi = registros.length;
+        }
+        if (registros.length === 0) break;
+        todos.push(...(registros as Array<Record<string, unknown>>));
+
+        // Como vem ordenado por data_ativacao desc, podemos parar quando
+        // a menor data da página já é anterior ao período necessário
+        // (defesa caso o IXC ignore o grid_param).
+        const menorDataPagina = registros
+          .map((r) => String((r as Record<string, unknown>).data_ativacao ?? "").substring(0, 10))
+          .filter((d) => d && d !== "0000-00-00")
+          .sort()[0];
+        if (menorDataPagina && menorDataPagina < menorData) break;
+
+        if (registros.length < rp) break;
+        pagina += 1;
+      }
+
+      return todos;
     },
   });
 
