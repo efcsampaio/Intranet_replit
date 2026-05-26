@@ -278,7 +278,10 @@ export default function AgendaInstalacoes() {
 
   const displayed = useMemo(() => {
     if (statusFilter === "confirmed")
-      return filtered.filter((i) => i.status_contato === "confirmado");
+      return filtered.filter(
+        (i) => !isFinished(i) && !isExecucao(i) &&
+          (i.status_contato === "confirmado" || i.status_contato === "tecnico_a_caminho"),
+      );
     if (statusFilter === "pending")
       return filtered.filter(isPending);
     if (statusFilter === "reschedule")
