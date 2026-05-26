@@ -238,11 +238,8 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
             pagina,
             sortname: "id",
             sortorder: "desc",
-            qtype: "su_ticket.data_cadastro",
-            query: menorDataNecessaria,
-            oper: ">",
             grid_param: gridParamPeriodo,
-          } as Record<string, unknown>);
+          });
 
           const registrosBrutos = Array.isArray(data?.registros)
             ? data.registros
