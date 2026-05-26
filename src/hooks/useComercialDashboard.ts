@@ -132,51 +132,57 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
       const menorData = [startDate, rankingStartDate, primeiroDiaMesStr]
         .filter(Boolean)
         .sort()[0];
+      const ate = endDate;
 
-      // Filtro server-side por data_ativacao reduz drasticamente o payload
-      // (antes vinham 5000 contratos sem filtro → ~6–9s por chamada,
-      // segurava o número de "Vendas" nos cards).
-      const gridParam = JSON.stringify([
-        { TB: "cliente_contrato.data_ativacao", OP: ">=", P: menorData },
+      // Buscamos contratos por DOIS campos no servidor IXC (data_ativacao e
+      // data_cadastro_sistema), pois alguns cálculos usam data_base. Padrão
+      // idêntico ao edge function comercial-dashboard que sabemos funcionar.
+      // Antes vinham 5000 contratos sem filtro → 6–9s segurando "Vendas".
+      const fetchPorCampo = async (campo: "data_ativacao" | "data_cadastro_sistema") => {
+        const rp = 1000;
+        let pagina = 1;
+        const acc: Array<Record<string, unknown>> = [];
+        let totalApi = Number.POSITIVE_INFINITY;
+        while (acc.length < totalApi && pagina <= 10) {
+          const data = await devlem1.contratos({
+            rp,
+            pagina,
+            qtype: campo,
+            query: "",
+            sortname: campo,
+            sortorder: "desc",
+            grid_param: JSON.stringify([
+              { TB: `cliente_contrato.${campo}`, OP: ">=", P: menorData },
+              { TB: `cliente_contrato.${campo}`, OP: "<=", P: ate },
+            ]),
+          });
+          const registros = Array.isArray(data?.registros) ? data.registros : [];
+          if (pagina === 1) {
+            const t = parseInt(String(data?.total ?? registros.length), 10);
+            totalApi = Number.isFinite(t) && t > 0 ? t : registros.length;
+          }
+          if (registros.length === 0) break;
+          acc.push(...(registros as Array<Record<string, unknown>>));
+          if (registros.length < rp) break;
+          pagina += 1;
+        }
+        return acc;
+      };
+
+      const [porAtivacao, porCadastro] = await Promise.all([
+        fetchPorCampo("data_ativacao"),
+        fetchPorCampo("data_cadastro_sistema"),
       ]);
 
-      const rp = 1000;
-      let pagina = 1;
-      const todos: Array<Record<string, unknown>> = [];
-      let totalApi = Number.POSITIVE_INFINITY;
-
-      while (todos.length < totalApi) {
-        const data = await devlem1.contratos({
-          rp,
-          pagina,
-          sortname: "data_ativacao",
-          sortorder: "desc",
-          grid_param: gridParam,
-        });
-        const registros = Array.isArray(data?.registros) ? data.registros : [];
-        if (pagina === 1) {
-          totalApi = parseInt(String(data?.total ?? registros.length), 10);
-          if (!Number.isFinite(totalApi) || totalApi <= 0) totalApi = registros.length;
-        }
-        if (registros.length === 0) break;
-        todos.push(...(registros as Array<Record<string, unknown>>));
-
-        // Como vem ordenado por data_ativacao desc, podemos parar quando
-        // a menor data da página já é anterior ao período necessário
-        // (defesa caso o IXC ignore o grid_param).
-        const menorDataPagina = registros
-          .map((r) => String((r as Record<string, unknown>).data_ativacao ?? "").substring(0, 10))
-          .filter((d) => d && d !== "0000-00-00")
-          .sort()[0];
-        if (menorDataPagina && menorDataPagina < menorData) break;
-
-        if (registros.length < rp) break;
-        pagina += 1;
+      const mapa = new Map<string, Record<string, unknown>>();
+      for (const c of [...porAtivacao, ...porCadastro]) {
+        const id = String(c.id ?? "");
+        if (id) mapa.set(id, c);
       }
-
-      return todos;
+      return Array.from(mapa.values());
     },
   });
+
 
   const preContratosQuery = useQuery({
     queryKey: ["ixc_precontratos_dia"],
@@ -265,21 +271,16 @@ export function useComercialDashboard({ startDate, endDate: endDateProp, ranking
           mensagem: String(item.mensagem ?? item.menssagem ?? ""),
         });
 
-        // Filtro server-side por data — IXC aceita grid_param em /su_ticket.
-        // Reduz drasticamente as páginas que precisam ser puxadas (antes vinha
-        // a base inteira de tickets e filtrava no cliente — gerando chamadas
-        // de 6–9s ao devlem1-proxy nos cards de vendas).
-        const gridParamPeriodo = JSON.stringify([
-          { TB: "su_ticket.data_cadastro", OP: ">=", P: `${menorDataNecessaria} 00:00:00` },
-        ]);
-
+        // IXC /su_ticket NÃO aceita grid_param de data — paginamos por id desc
+        // (≈ data desc) e cortamos client-side assim que a página passa do período.
+        // (Tentativa anterior de enviar grid_param fazia a IXC devolver lista vazia,
+        // zerando o card de Vendas.)
         while (todosList.length < totalApi) {
           const data = await devlem1.atendimentos({
             rp,
             pagina,
             sortname: "id",
             sortorder: "desc",
-            grid_param: gridParamPeriodo,
           });
 
           const registrosBrutos = Array.isArray(data?.registros)
