@@ -103,8 +103,18 @@ Deno.serve(async (req) => {
       const bairro = (row.bairro || "").trim();
       const numero = row.numero_mediano ?? 1;
 
-      const enderecoCompleto = `${rua}, ${numero}${bairro ? `, ${bairro}` : ""}, São Bernardo do Campo, SP, Brasil`;
-      const enderecoFallback = `${rua}, São Bernardo do Campo, SP, Brasil`;
+      // Descobre a cidade real consultando um cliente da NAP (CTO_0 = Santo André, demais variam)
+      const { data: cliRow } = await admin
+        .from("clientes_ixc")
+        .select("cidade")
+        .eq("prefixo_nap", row.prefixo_nap)
+        .not("cidade", "is", null)
+        .limit(1)
+        .maybeSingle();
+      const cidade = (cliRow?.cidade || "São Bernardo do Campo").trim();
+
+      const enderecoCompleto = `${rua}, ${numero}${bairro ? `, ${bairro}` : ""}, ${cidade}, SP, Brasil`;
+      const enderecoFallback = `${rua}, ${cidade}, SP, Brasil`;
 
       let coord: { lat: number; lng: number } | null = null;
       let usado = enderecoCompleto;
