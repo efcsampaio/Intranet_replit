@@ -6,8 +6,8 @@ const USER_AGENT = "k2-intranet-nap-geocoder/2.0 (contato@k2telecom.com.br)";
 const BATCH_SIZE = 25;
 const DELAY_MS = 1100;
 const TIME_BUDGET_MS = 120_000; // sai antes do timeout de 150s
-// Bounding box de SBC e região (lon_min, lat_min, lon_max, lat_max no formato Nominatim: left,top,right,bottom)
-const VIEWBOX = "-46.70,-23.60,-46.40,-23.85";
+// Bounding box do ABC paulista (SBC + Santo André + S.Caetano + Diadema + Mauá)
+const VIEWBOX = "-46.75,-23.55,-46.30,-23.90";
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
