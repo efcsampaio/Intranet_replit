@@ -62,19 +62,35 @@ function playAlertSound(level: Announcement["level"]) {
 function showBrowserNotification(announcement: Announcement) {
   if (!("Notification" in window)) return;
 
-  const show = () => {
-    new Notification(`K2 Intranet – ${NOTIFICATION_LABELS[announcement.level]}`, {
-      body: announcement.message,
-      icon: "/favicon.ico",
-      tag: "k2-announcement",
-    });
+  const title = `K2 Intranet – ${NOTIFICATION_LABELS[announcement.level]}`;
+  const options: NotificationOptions = {
+    body: announcement.message,
+    icon: "/favicon.ico",
+    tag: "k2-announcement",
+  };
+
+  const show = async () => {
+    // PWA/Android exigem ServiceWorkerRegistration.showNotification().
+    // `new Notification()` lança "Illegal constructor" em contexto standalone.
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.showNotification(title, options);
+          return;
+        }
+      }
+      new Notification(title, options);
+    } catch (err) {
+      console.warn("[announcement] notification failed", err);
+    }
   };
 
   if (Notification.permission === "granted") {
-    show();
+    void show();
   } else if (Notification.permission !== "denied") {
     Notification.requestPermission().then((perm) => {
-      if (perm === "granted") show();
+      if (perm === "granted") void show();
     });
   }
 }
