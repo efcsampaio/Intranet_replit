@@ -13,13 +13,17 @@ function parseNomeKmz(nomeRaw: string) {
   }
   m = nome.match(/^ARG[_\s-]?(\d+)$/);
   if (m) return { nomeKmz: `ARG_${m[1]}`, tipo: "ARG", prefixoNap: `ARG_${m[1]}`, nomeExibido: `NAP ARG_${m[1]}` };
+  // DGV vem antes de DG (mais específico)
+  m = nome.match(/^DGV[_\s-]?(\d+)$/);
+  if (m) return { nomeKmz: `DGV_${m[1]}`, tipo: "DGV", prefixoNap: `DGV_${m[1]}`, nomeExibido: `NAP DGV_${m[1]}` };
   m = nome.match(/^DG[_\s-]?(\d+)$/);
   if (m) return { nomeKmz: `DG_${m[1]}`, tipo: "DG", prefixoNap: `DG_${m[1]}`, nomeExibido: `NAP DG_${m[1]}` };
-  m = nome.match(/^CTO[_\s-]?(\d+)$/);
+  // CTO_NNNN com sufixo alfabético opcional (CTO_0201A -> CTO_0201a)
+  m = nome.match(/^CTO[_\s-]?(\d+)([A-Z]*)$/);
   if (m) {
-    // Mantém zero-padding para 4 dígitos (CTO_0337) para casar com naps.prefixo_nap
     const digits = m[1].padStart(4, "0");
-    const key = `CTO_${digits}`;
+    const suf = (m[2] || "").toLowerCase();
+    const key = `CTO_${digits}${suf}`;
     return { nomeKmz: key, tipo: "CTO", prefixoNap: key, nomeExibido: `NAP ${key}` };
   }
   return null;
