@@ -4,9 +4,6 @@ export type NapKmzParsed = {
   prefixoNap: string; // chave usada em public.naps.prefixo_nap
   nomeExibido: string;
 };
-  prefixoNap: string; // chave usada em public.naps.prefixo_nap
-  nomeExibido: string;
-};
 
 export function parseNomeKmz(nomeRaw: string): NapKmzParsed | null {
   const nome = nomeRaw.trim().toUpperCase();
