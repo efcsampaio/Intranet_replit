@@ -1,6 +1,9 @@
 export type NapKmzParsed = {
   nomeKmz: string;
-  tipo: 'CA' | 'ARG' | 'DG';
+  tipo: 'CA' | 'ARG' | 'DG' | 'CTO';
+  prefixoNap: string; // chave usada em public.naps.prefixo_nap
+  nomeExibido: string;
+};
   prefixoNap: string; // chave usada em public.naps.prefixo_nap
   nomeExibido: string;
 };
