@@ -124,6 +124,7 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
           .from("nap_ocupacao" as never)
           .select("*")
           .order("ocupacao_pct", { ascending: false, nullsFirst: false })
+          .order("numero_nap", { ascending: true })
           .range(from, from + pageLimit - 1);
 
         if (pageError) {
@@ -138,7 +139,15 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
 
       if (!cancelado) {
         if (error) console.error("nap_ocupacao error:", error);
-        setRows(todas);
+        // Dedup defensivo: empates de ocupacao_pct podem reordenar entre páginas
+        const seen = new Set<string>();
+        const unicas = todas.filter((r) => {
+          const k = String((r as any).id ?? r.numero_nap);
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        setRows(unicas);
         setLoading(false);
       }
 
