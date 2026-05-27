@@ -1,6 +1,6 @@
 export type NapKmzParsed = {
   nomeKmz: string;
-  tipo: 'CA' | 'ARG' | 'DG';
+  tipo: 'CA' | 'ARG' | 'DG' | 'CTO';
   prefixoNap: string; // chave usada em public.naps.prefixo_nap
   nomeExibido: string;
 };
@@ -36,6 +36,18 @@ export function parseNomeKmz(nomeRaw: string): NapKmzParsed | null {
       tipo: 'DG',
       prefixoNap: `DG_${matchDG[1]}`,
       nomeExibido: `NAP DG_${matchDG[1]}`,
+    };
+  }
+
+  const matchCTO = nome.match(/^CTO[_\s-]?(\d+)$/);
+  if (matchCTO) {
+    const digits = matchCTO[1].padStart(4, '0');
+    const key = `CTO_${digits}`;
+    return {
+      nomeKmz: key,
+      tipo: 'CTO',
+      prefixoNap: key,
+      nomeExibido: `NAP ${key}`,
     };
   }
 
