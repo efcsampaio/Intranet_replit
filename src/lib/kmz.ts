@@ -39,5 +39,17 @@ export function parseNomeKmz(nomeRaw: string): NapKmzParsed | null {
     };
   }
 
+  const matchCTO = nome.match(/^CTO[_\s-]?(\d+)$/);
+  if (matchCTO) {
+    const digits = matchCTO[1].padStart(4, '0');
+    const key = `CTO_${digits}`;
+    return {
+      nomeKmz: key,
+      tipo: 'CTO',
+      prefixoNap: key,
+      nomeExibido: `NAP ${key}`,
+    };
+  }
+
   return null;
 }
