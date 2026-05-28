@@ -361,6 +361,36 @@ export function AdminRemarketing() {
             </div>
           )}
 
+          {detail && (
+            <div className="rounded border border-rose-500/20 bg-rose-500/5 p-3 space-y-2">
+              <div className="text-xs text-rose-200/90 font-medium flex items-center gap-1.5">
+                <ShieldOff className="h-4 w-4" /> Remover de todas as campanhas (blacklist)
+              </div>
+              <div className="flex items-center gap-2">
+                <Select value={blCategory} onValueChange={setBlCategory}>
+                  <SelectTrigger className="h-9 bg-slate-800 border-white/10 text-xs flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+                    {REASON_CATEGORIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={blacklisting}
+                  onClick={() => detail && addToBlacklist(detail, blCategory)}
+                  className="gap-2 border-rose-500/30 text-rose-300 hover:text-rose-200 hover:bg-rose-500/10"
+                >
+                  {blacklisting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldOff className="h-4 w-4" />}
+                  Adicionar à blacklist
+                </Button>
+              </div>
+            </div>
+          )}
+
           <DialogFooter>
             {detail?.next_contact_status === "pending_review" ? (
               <>
