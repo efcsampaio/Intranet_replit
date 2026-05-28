@@ -1713,6 +1713,7 @@ Deno.serve(async (req) => {
         .filter((x: any) => {
           if (excludeInad && x._is_inadimplencia) return false;
           if (returnedClients.has(x.client_id)) return false; // já voltou para a base
+          if (blacklist.has({ phone: x.phone, clientId: x.client_id, contractId: x.contract_id })) return false; // blacklist
           // NÃO descartamos mais quem está sem telefone — mostramos como "sem contato"
           // para o admin saber que o cancelado existe mas precisa de outro canal.
           return true;
