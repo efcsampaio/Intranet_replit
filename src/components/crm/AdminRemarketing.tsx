@@ -10,12 +10,16 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
   RefreshCw, Loader2, CheckCircle2, XCircle, Clock, MessageSquare,
-  TrendingUp, AlertTriangle, Sparkles, Phone, Calendar, Eye,
+  TrendingUp, AlertTriangle, Sparkles, Phone, Calendar, Eye, ShieldOff,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/components/ui/use-toast";
+import { REASON_CATEGORIES } from "./AdminBlacklist";
 
 type Row = {
   id: string;
@@ -95,6 +99,8 @@ export function AdminRemarketing() {
   const [detail, setDetail] = useState<Row | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [blacklisting, setBlacklisting] = useState(false);
+  const [blCategory, setBlCategory] = useState("falecimento");
 
   async function load() {
     setLoading(true);
@@ -138,6 +144,35 @@ export function AdminRemarketing() {
     setDetail(null);
     setReviewNotes("");
     load();
+  }
+
+  async function addToBlacklist(row: Row, category: string) {
+    const reason = window.prompt(
+      `Motivo para adicionar ${row.client_name || "este contato"} à blacklist (não receberá mais nenhuma campanha):`,
+      category === "falecimento" ? "Falecimento na família — não contatar" : "",
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast({ title: "Motivo obrigatório", variant: "destructive" });
+      return;
+    }
+    setBlacklisting(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from("crm_blacklist").insert({
+      phone: row.phone || null,
+      ixc_client_id: row.ixc_client_id || null,
+      client_name: row.client_name || null,
+      reason: reason.trim(),
+      reason_category: category,
+      created_by: user?.id ?? null,
+    });
+    setBlacklisting(false);
+    if (error) {
+      toast({ title: "Erro ao adicionar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Adicionado à blacklist", description: "Este contato não entrará em nenhuma campanha." });
+    setDetail(null);
   }
 
   return (
@@ -323,6 +358,36 @@ export function AdminRemarketing() {
                   />
                 </div>
               )}
+            </div>
+          )}
+
+          {detail && (
+            <div className="rounded border border-rose-500/20 bg-rose-500/5 p-3 space-y-2">
+              <div className="text-xs text-rose-200/90 font-medium flex items-center gap-1.5">
+                <ShieldOff className="h-4 w-4" /> Remover de todas as campanhas (blacklist)
+              </div>
+              <div className="flex items-center gap-2">
+                <Select value={blCategory} onValueChange={setBlCategory}>
+                  <SelectTrigger className="h-9 bg-slate-800 border-white/10 text-xs flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+                    {REASON_CATEGORIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={blacklisting}
+                  onClick={() => detail && addToBlacklist(detail, blCategory)}
+                  className="gap-2 border-rose-500/30 text-rose-300 hover:text-rose-200 hover:bg-rose-500/10"
+                >
+                  {blacklisting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldOff className="h-4 w-4" />}
+                  Adicionar à blacklist
+                </Button>
+              </div>
             </div>
           )}
 
