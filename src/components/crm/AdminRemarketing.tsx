@@ -146,6 +146,35 @@ export function AdminRemarketing() {
     load();
   }
 
+  async function addToBlacklist(row: Row, category: string) {
+    const reason = window.prompt(
+      `Motivo para adicionar ${row.client_name || "este contato"} à blacklist (não receberá mais nenhuma campanha):`,
+      category === "falecimento" ? "Falecimento na família — não contatar" : "",
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast({ title: "Motivo obrigatório", variant: "destructive" });
+      return;
+    }
+    setBlacklisting(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from("crm_blacklist").insert({
+      phone: row.phone || null,
+      ixc_client_id: row.ixc_client_id || null,
+      client_name: row.client_name || null,
+      reason: reason.trim(),
+      reason_category: category,
+      created_by: user?.id ?? null,
+    });
+    setBlacklisting(false);
+    if (error) {
+      toast({ title: "Erro ao adicionar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Adicionado à blacklist", description: "Este contato não entrará em nenhuma campanha." });
+    setDetail(null);
+  }
+
   return (
     <div className="space-y-4">
       <Card className="bg-slate-900/60 border-white/10 p-4">
