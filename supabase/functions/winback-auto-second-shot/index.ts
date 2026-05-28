@@ -3,6 +3,7 @@
 // respondeu ao 2º disparo após >=24h. Roda só em horário comercial (a menos de force).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isWithinBusinessHours } from "../_shared/business-hours.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 import {
   getCloudCredentials,
   sendTemplate,
@@ -48,6 +49,8 @@ Deno.serve(async (req) => {
 
     const cutoffIso = new Date(Date.now() - HOURS_24).toISOString();
 
+    const blacklist = await loadBlacklist(admin);
+
     // === A) DISPARA 2º SHOT (total_tentativas=1, sem resposta, >=24h, lifecycle ativa) ===
     const { data: dueSecond, error: dueErr } = await admin
       .from("churn_campaigns")
@@ -71,6 +74,10 @@ Deno.serve(async (req) => {
     for (const c of (dueSecond ?? [])) {
       const phone = sanitizePhone(c.phone || "");
       if (!phone) { secondFailed++; continue; }
+      if (blacklist.has({ phone })) {
+        await admin.from("churn_campaigns").update({ status_winback: "blacklist" }).eq("id", c.id);
+        continue;
+      }
       const nomeStr = (c.client_name || "").trim().split(/\s+/)[0] || "tudo bem";
 
       const sent = await sendTemplate({
