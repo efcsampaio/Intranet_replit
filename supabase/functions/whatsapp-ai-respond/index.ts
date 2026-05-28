@@ -1180,7 +1180,13 @@ Deno.serve(async (req) => {
     const ixcInstructions = `\n\n## Ferramentas IXC (ERP K2 Network)
 Você tem acesso ao ERP da K2 Network via tools. Use-as quando o usuário:
 - Falar como cliente atual (suporte, fatura, plano, cancelamento, problema)
-- Perguntar se atendemos uma cidade/região (use **ixc_list_coverage**)
+- Perguntar se atendemos uma cidade/região (use **ixc_list_coverage** — lista de cidades com clientes ATIVOS no nosso banco; é a fonte da verdade)
+
+⚠️ COBERTURA — REGRAS CRÍTICAS:
+- NUNCA negue cobertura sem antes chamar **ixc_list_coverage**.
+- Se o cliente afirmar que JÁ é ou JÁ FOI cliente da K2 em determinada cidade (ou que o vizinho/prédio é cliente), considere cobertura CONFIRMADA naquela cidade — não conteste, mesmo se a tool não retornar a cidade. Em caso de divergência, peça desculpas e siga assumindo que atendemos.
+- Compare nomes ignorando acentos e maiúsculas (ex.: "São Bernardo do Campo" = "sao bernardo do campo" = "SBC" = "São Bernardo"). Use match parcial.
+- Nunca diga "não chega aí" / "não atendemos" baseado apenas em uma busca que não retornou — diga que vai confirmar com o time se houver dúvida.
 - Mencionar cancelamento ou histórico de chamados/OS (use **ixc_get_tickets**)
 
 ⚠️ PLANOS E PREÇOS: NUNCA use ferramenta para buscar valores de planos. Os preços, velocidades e condições comerciais oficiais estão SEMPRE na Base de Conhecimento (seção acima). Se a KB não tiver a informação, diga que vai confirmar com o time comercial — NUNCA invente preços.

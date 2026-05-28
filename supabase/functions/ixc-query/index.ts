@@ -967,23 +967,47 @@ Deno.serve(async (req) => {
 
     // ---------------- LIST COVERAGE (cidades/áreas atendidas) ----------------
     if (action === "list_coverage") {
-      // Busca cidades cadastradas no IXC (áreas onde a operadora atua)
-      const r = await ixcRequest(API_TOKEN, "cidade", {
-        page: "1",
-        rp: "200",
-        sortname: "cidade.nome",
-        sortorder: "asc",
-      });
-      const records = Array.isArray(r?.registros) ? r.registros : [];
-      const cities = records.map((c: any) => ({
-        id: c.id,
-        nome: c.nome,
-        uf: c.uf,
-        ibge: c.ibge,
-      }));
+      // Fonte da verdade: cidades onde temos clientes ATIVOS no nosso banco.
+      // (O endpoint IXC `cidade` lista milhares de municípios cadastrados —
+      // não reflete cobertura real e levava o bot a negar cidades atendidas.)
+      const { data, error } = await admin
+        .from("clientes_ixc")
+        .select("cidade, status_internet")
+        .not("cidade", "is", null);
+
+      if (error) {
+        await logCall(admin, "list_coverage", false, { error: error.message });
+        return new Response(
+          JSON.stringify({ ok: false, error: error.message }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const counts = new Map<string, { ativos: number; total: number }>();
+      for (const row of data ?? []) {
+        const nome = (row.cidade ?? "").trim();
+        if (!nome) continue;
+        const key = nome.toLowerCase();
+        const cur = counts.get(key) ?? { ativos: 0, total: 0 };
+        cur.total += 1;
+        if (row.status_internet === "A") cur.ativos += 1;
+        counts.set(key, cur);
+      }
+
+      // Considera cobertura quando há pelo menos 5 clientes ativos.
+      // (Filtra cidades com 1-2 clientes "fantasma" cadastrados fora da área.)
+      const cities = Array.from(counts.entries())
+        .filter(([, v]) => v.ativos >= 5)
+        .map(([key, v]) => ({
+          nome: key.replace(/\b\w/g, (c) => c.toUpperCase()),
+          ativos: v.ativos,
+          total: v.total,
+        }))
+        .sort((a, b) => b.ativos - a.ativos);
+
       await logCall(admin, "list_coverage", true, { count: cities.length });
       return new Response(
-        JSON.stringify({ ok: true, cities, total: r?.total }),
+        JSON.stringify({ ok: true, cities, total: cities.length, source: "clientes_ixc_ativos" }),
         {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
