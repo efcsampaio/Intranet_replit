@@ -71,11 +71,39 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [blacklisting, setBlacklisting] = useState(false);
 
   const phoneSan = useMemo(
     () => (client?.phone ? sanitizePhone(client.phone) : ""),
     [client?.phone],
   );
+
+  const handleBlacklist = useCallback(async () => {
+    if (!client) return;
+    const reason = window.prompt(
+      `Motivo para adicionar ${client.client_name || "este contato"} à blacklist (não receberá mais abordagens):`,
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast({ title: "Motivo obrigatório", variant: "destructive" });
+      return;
+    }
+    setBlacklisting(true);
+    const { data: userData } = await supabase.auth.getUser();
+    const { error } = await supabase.from("crm_blacklist").insert({
+      phone: phoneSan || null,
+      client_name: client.client_name || null,
+      reason: reason.trim(),
+      reason_category: "outro",
+      created_by: userData.user?.id ?? null,
+    });
+    setBlacklisting(false);
+    if (error) {
+      toast({ title: "Erro ao adicionar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Adicionado à blacklist", description: "Este contato não receberá novas abordagens." });
+  }, [client, phoneSan]);
 
   const loadHistory = useCallback(async () => {
     if (!phoneSan) return;
