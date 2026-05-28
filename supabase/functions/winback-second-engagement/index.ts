@@ -275,6 +275,12 @@ Deno.serve(async (req) => {
 
     for (const c of dueHandoff ?? []) {
       const phone = sanitizePhone(c.phone || "");
+      if (blacklist.has({ phone })) {
+        await admin.from("churn_campaigns")
+          .update({ status_winback: "blacklist", handoff_humano_due_at: null })
+          .eq("id", c.id);
+        continue;
+      }
       // Checa se cliente respondeu depois da 2ª chamada — se sim, pula e limpa schedule.
       let respondedAfter = false;
       if (c.conversation_id) {
