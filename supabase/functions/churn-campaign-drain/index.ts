@@ -1,6 +1,7 @@
 // Drena a fila de disparos da campanha winback via WhatsApp Cloud API.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isWithinBusinessHours } from "../_shared/business-hours.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 import {
   getCloudCredentials,
   sendTemplate,
