@@ -605,6 +605,48 @@ export type Database = {
         }
         Relationships: []
       }
+      crm_blacklist: {
+        Row: {
+          active: boolean
+          client_name: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string | null
+          phone: string | null
+          reason: string
+          reason_category: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          client_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          phone?: string | null
+          reason: string
+          reason_category?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          client_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          phone?: string | null
+          reason?: string
+          reason_category?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       crm_master_contact: {
         Row: {
           active: boolean
