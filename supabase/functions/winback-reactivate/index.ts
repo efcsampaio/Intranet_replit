@@ -64,11 +64,21 @@ Deno.serve(async (req) => {
     const results: any[] = [];
     let success = 0, failed = 0;
 
+    const blacklist = await loadBlacklist(admin);
+
     for (const c of campaigns) {
       const phone = sanitizePhone(c.phone || "");
       if (!phone) {
         results.push({ id: c.id, ok: false, error: "phone vazio" });
         failed++;
+        continue;
+      }
+
+      if (blacklist.has({ phone, clientId: (c as any).ixc_client_id, contractId: (c as any).ixc_contract_id })) {
+        await admin.from("churn_campaigns")
+          .update({ status_winback: "blacklist" })
+          .eq("id", c.id);
+        results.push({ id: c.id, ok: false, skipped: "blacklist" });
         continue;
       }
 
