@@ -2,6 +2,7 @@
 // para evitar bloqueio do número. O envio efetivo é feito por `churn-campaign-drain` (cron).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isWithinBusinessHours, nextBusinessOpening } from "../_shared/business-hours.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 
 const MAX_PER_DAY = 10000;
 
@@ -229,10 +230,20 @@ Deno.serve(async (req) => {
     const campaignIds: string[] = [];
     let inBatchCount = 0;
 
+    // Blacklist: clientes que não devem mais ser abordados (óbito, pedido jurídico, etc.)
+    const blacklist = await loadBlacklist(adminClient);
+    let blacklistedSkipped = 0;
+
     for (const item of body.items) {
       const phone = sanitizePhone(item.phone);
       if (!phone) {
         results.push({ contract_id: item.contract_id, ok: false, error: "phone vazio" });
+        continue;
+      }
+
+      if (blacklist.has({ phone, clientId: item.client_id, contractId: item.contract_id })) {
+        blacklistedSkipped++;
+        results.push({ contract_id: item.contract_id, ok: false, skipped: "blacklist" });
         continue;
       }
 
@@ -307,6 +318,7 @@ Deno.serve(async (req) => {
         success: okCount, // mantém compat: nº de agendados com sucesso
         scheduled: okCount,
         failed: results.length - okCount,
+        blacklisted_skipped: blacklistedSkipped,
         interval_seconds: intervalSec,
         campaign_ids: campaignIds,
         results,

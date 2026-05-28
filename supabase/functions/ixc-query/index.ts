@@ -4,6 +4,7 @@
 //   - Body: application/x-www-form-urlencoded
 //   - Header extra: ixcsoft: listar
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1615,6 +1616,9 @@ Deno.serve(async (req) => {
       }
 
       // Mapeia + filtra inadimplência (lado servidor, pois finalidade vem da tabela motivo_cancelamento)
+      // Blacklist: clientes que pediram para não serem mais abordados (óbito, jurídico, etc.)
+      const blacklist = await loadBlacklist(admin);
+
       const churn = records
         .map((c: any) => {
           const client = clientsMap.get(String(c.id_cliente)) ?? {};
@@ -1709,6 +1713,7 @@ Deno.serve(async (req) => {
         .filter((x: any) => {
           if (excludeInad && x._is_inadimplencia) return false;
           if (returnedClients.has(x.client_id)) return false; // já voltou para a base
+          if (blacklist.has({ phone: x.phone, clientId: x.client_id, contractId: x.contract_id })) return false; // blacklist
           // NÃO descartamos mais quem está sem telefone — mostramos como "sem contato"
           // para o admin saber que o cancelado existe mas precisa de outro canal.
           return true;

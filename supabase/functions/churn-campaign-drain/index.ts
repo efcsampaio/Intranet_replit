@@ -1,6 +1,7 @@
 // Drena a fila de disparos da campanha winback via WhatsApp Cloud API.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isWithinBusinessHours } from "../_shared/business-hours.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 import {
   getCloudCredentials,
   sendTemplate,
@@ -80,11 +81,22 @@ Deno.serve(async (req) => {
 
     const results: any[] = [];
 
+    // Blacklist defensiva: pula clientes que não devem mais ser abordados.
+    const blacklist = await loadBlacklist(admin);
+
     for (const row of (due ?? [])) {
       const phone = sanitizePhone(row.phone || "");
       if (!phone) {
         await admin.from("churn_campaigns").update({ status: "failed" }).eq("id", row.id);
         results.push({ id: row.id, ok: false, error: "phone vazio" });
+        continue;
+      }
+
+      if (blacklist.has({ phone, clientId: row.ixc_client_id, contractId: row.ixc_contract_id })) {
+        await admin.from("churn_campaigns")
+          .update({ status: "cancelled", status_winback: "blacklist" })
+          .eq("id", row.id);
+        results.push({ id: row.id, ok: false, skipped: "blacklist" });
         continue;
       }
 

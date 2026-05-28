@@ -1,7 +1,7 @@
 // src/pages/CRM.tsx — Hub CRM (WhatsApp + IA + Win-back + IXC)
 import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles } from "lucide-react";
+import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 
@@ -10,6 +10,7 @@ import { AdminBotIA } from "@/components/crm/AdminBotIA";
 import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
 import { AdminRemarketing } from "@/components/crm/AdminRemarketing";
+import { AdminBlacklist } from "@/components/crm/AdminBlacklist";
 
 const TABS = [
   { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, Component: AdminWhatsApp },
@@ -17,6 +18,7 @@ const TABS = [
   { value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
   { value: "winback", label: "Win-back", icon: UserMinus, Component: AdminChurnCampaign },
   { value: "remarketing", label: "Remarketing", icon: Sparkles, Component: AdminRemarketing },
+  { value: "blacklist", label: "Blacklist", icon: ShieldOff, Component: AdminBlacklist },
 ] as const;
 
 export default function CRM() {
@@ -52,7 +54,7 @@ export default function CRM() {
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
           <TabsList
-            className="grid grid-cols-5 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
+            className="grid grid-cols-6 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
             style={{ animationDelay: "0.05s" }}
           >
             {TABS.map(({ value, label, icon: Icon }) => (

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, Send, Bot, User, Headset, AlertCircle } from "lucide-react";
+import { Loader2, Send, Bot, User, Headset, AlertCircle, ShieldOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -71,11 +71,39 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [blacklisting, setBlacklisting] = useState(false);
 
   const phoneSan = useMemo(
     () => (client?.phone ? sanitizePhone(client.phone) : ""),
     [client?.phone],
   );
+
+  const handleBlacklist = useCallback(async () => {
+    if (!client) return;
+    const reason = window.prompt(
+      `Motivo para adicionar ${client.client_name || "este contato"} à blacklist (não receberá mais abordagens):`,
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast({ title: "Motivo obrigatório", variant: "destructive" });
+      return;
+    }
+    setBlacklisting(true);
+    const { data: userData } = await supabase.auth.getUser();
+    const { error } = await supabase.from("crm_blacklist").insert({
+      phone: phoneSan || null,
+      client_name: client.client_name || null,
+      reason: reason.trim(),
+      reason_category: "outro",
+      created_by: userData.user?.id ?? null,
+    });
+    setBlacklisting(false);
+    if (error) {
+      toast({ title: "Erro ao adicionar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Adicionado à blacklist", description: "Este contato não receberá novas abordagens." });
+  }, [client, phoneSan]);
 
   const loadHistory = useCallback(async () => {
     if (!phoneSan) return;
@@ -219,6 +247,18 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
             Histórico completo da conversa entre a IA, o cliente e operadores humanos.
             Mensagens enviadas aqui vão direto pela Meta API.
           </SheetDescription>
+          <div className="pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleBlacklist}
+              disabled={blacklisting}
+              className="gap-2 border-rose-500/30 text-rose-300 hover:text-rose-200 hover:bg-rose-500/10"
+            >
+              {blacklisting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldOff className="h-4 w-4" />}
+              Adicionar à blacklist
+            </Button>
+          </div>
         </SheetHeader>
 
         {/* Conversa */}
