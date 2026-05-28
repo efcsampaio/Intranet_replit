@@ -1616,6 +1616,9 @@ Deno.serve(async (req) => {
       }
 
       // Mapeia + filtra inadimplência (lado servidor, pois finalidade vem da tabela motivo_cancelamento)
+      // Blacklist: clientes que pediram para não serem mais abordados (óbito, jurídico, etc.)
+      const blacklist = await loadBlacklist(admin);
+
       const churn = records
         .map((c: any) => {
           const client = clientsMap.get(String(c.id_cliente)) ?? {};
