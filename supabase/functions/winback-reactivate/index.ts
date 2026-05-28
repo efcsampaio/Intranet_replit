@@ -9,6 +9,7 @@ import {
   formatDateBR,
   renderTemplatePreview,
 } from "../_shared/whatsapp-cloud.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
