@@ -4,6 +4,7 @@
 // (sem acionar o LLM, evitando respostas tipo "não consegui gerar uma resposta").
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText, sendTemplate } from "../_shared/whatsapp-cloud.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 
 const CALLBACK_TEMPLATE = "callback_elis";
 const CALLBACK_TEMPLATE_LANG = "pt_BR";
@@ -98,8 +99,17 @@ Deno.serve(async (req) => {
     let ok = 0;
     let failed = 0;
 
+    const blacklist = await loadBlacklist(admin);
+
     for (const p of pending) {
       try {
+        if (blacklist.has({ phone: (p as any).phone })) {
+          await admin
+            .from("whatsapp_pending_followups")
+            .update({ status: "cancelled", processed_at: new Date().toISOString() })
+            .eq("id", p.id);
+          continue;
+        }
         // Marca como processando antes do envio para evitar duplicação
         await admin
           .from("whatsapp_pending_followups")
