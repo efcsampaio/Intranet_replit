@@ -247,6 +247,18 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
             Histórico completo da conversa entre a IA, o cliente e operadores humanos.
             Mensagens enviadas aqui vão direto pela Meta API.
           </SheetDescription>
+          <div className="pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleBlacklist}
+              disabled={blacklisting}
+              className="gap-2 border-rose-500/30 text-rose-300 hover:text-rose-200 hover:bg-rose-500/10"
+            >
+              {blacklisting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldOff className="h-4 w-4" />}
+              Adicionar à blacklist
+            </Button>
+          </div>
         </SheetHeader>
 
         {/* Conversa */}
