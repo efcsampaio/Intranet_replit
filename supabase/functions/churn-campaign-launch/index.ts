@@ -230,10 +230,20 @@ Deno.serve(async (req) => {
     const campaignIds: string[] = [];
     let inBatchCount = 0;
 
+    // Blacklist: clientes que não devem mais ser abordados (óbito, pedido jurídico, etc.)
+    const blacklist = await loadBlacklist(adminClient);
+    let blacklistedSkipped = 0;
+
     for (const item of body.items) {
       const phone = sanitizePhone(item.phone);
       if (!phone) {
         results.push({ contract_id: item.contract_id, ok: false, error: "phone vazio" });
+        continue;
+      }
+
+      if (blacklist.has({ phone, clientId: item.client_id, contractId: item.contract_id })) {
+        blacklistedSkipped++;
+        results.push({ contract_id: item.contract_id, ok: false, skipped: "blacklist" });
         continue;
       }
 
