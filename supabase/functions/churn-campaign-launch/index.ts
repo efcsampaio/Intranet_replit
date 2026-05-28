@@ -2,6 +2,7 @@
 // para evitar bloqueio do número. O envio efetivo é feito por `churn-campaign-drain` (cron).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isWithinBusinessHours, nextBusinessOpening } from "../_shared/business-hours.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 
 const MAX_PER_DAY = 10000;
 
