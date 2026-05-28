@@ -99,6 +99,8 @@ export function AdminRemarketing() {
   const [detail, setDetail] = useState<Row | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [blacklisting, setBlacklisting] = useState(false);
+  const [blCategory, setBlCategory] = useState("falecimento");
 
   async function load() {
     setLoading(true);
