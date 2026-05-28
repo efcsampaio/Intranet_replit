@@ -318,6 +318,7 @@ Deno.serve(async (req) => {
         success: okCount, // mantém compat: nº de agendados com sucesso
         scheduled: okCount,
         failed: results.length - okCount,
+        blacklisted_skipped: blacklistedSkipped,
         interval_seconds: intervalSec,
         campaign_ids: campaignIds,
         results,
