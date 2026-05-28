@@ -4,6 +4,7 @@
 //   - Body: application/x-www-form-urlencoded
 //   - Header extra: ixcsoft: listar
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
