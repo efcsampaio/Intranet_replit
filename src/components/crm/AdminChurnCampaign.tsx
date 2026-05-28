@@ -302,7 +302,7 @@ export function AdminChurnCampaign() {
       t = setTimeout(() => loadCampaigns(), 600);
     };
     const channel = supabase
-      .channel("churn_campaigns_admin_rt")
+      .channel("churn_campaigns_admin_rt", { config: { private: true } })
       .on(
         "postgres_changes" as any,
         { event: "*", schema: "public", table: "churn_campaigns" },
