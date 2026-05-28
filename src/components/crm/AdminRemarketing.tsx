@@ -10,12 +10,16 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
   RefreshCw, Loader2, CheckCircle2, XCircle, Clock, MessageSquare,
-  TrendingUp, AlertTriangle, Sparkles, Phone, Calendar, Eye,
+  TrendingUp, AlertTriangle, Sparkles, Phone, Calendar, Eye, ShieldOff,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "@/components/ui/use-toast";
+import { REASON_CATEGORIES } from "./AdminBlacklist";
 
 type Row = {
   id: string;
