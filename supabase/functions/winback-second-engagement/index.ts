@@ -13,6 +13,7 @@ import {
   sendHandoffMessage,
   sendText,
 } from "../_shared/whatsapp-cloud.ts";
+import { loadBlacklist } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -91,6 +92,8 @@ Deno.serve(async (req) => {
 
     const cutoffIso = new Date(now.getTime() - TWO_HOURS_MS).toISOString();
 
+    const blacklist = await loadBlacklist(admin);
+
     // === JOB A — disparar 2ª chamada ===========================================
     // Candidatos: cliente já interagiu (responded_at), conversa marcada como
     // "interesse" pelo handoff comercial OU "acionado" com resposta, sem
@@ -120,6 +123,10 @@ Deno.serve(async (req) => {
       const phone = sanitizePhone(c.phone || "");
       if (!phone) {
         secondFailed++;
+        continue;
+      }
+      if (blacklist.has({ phone })) {
+        await admin.from("churn_campaigns").update({ status_winback: "blacklist" }).eq("id", c.id);
         continue;
       }
 
