@@ -28,7 +28,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
-import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
+import { useK2CobConversations, useK2CobOnlineAgents, type K2CobConversation } from "@/hooks/useK2Cob";
+import K2CobChatPanel from "@/components/k2cob/K2CobChatPanel";
 
 const convStatusLabel: Record<string, { label: string; cls: string }> = {
   aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
