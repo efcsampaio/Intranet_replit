@@ -1,9 +1,11 @@
 // Monitora NAPs com >=5 clientes ativos. Se em um ciclo todos ficarem offline,
-// dispara alarme (registro em nap_monitor_alarms + WhatsApp para infra).
+// dispara alarme (registro em nap_monitor_alarms + WhatsApp para infra via Evolution).
 // Executado via pg_cron a cada 5 minutos.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { sendHandoffText } from "../_shared/handoff-sender.ts";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
