@@ -1,6 +1,11 @@
-// k2cob-send-message: envia mensagem do agente para o cliente via Evolution e registra em k2cob_messages
+// k2cob-send-message: envia mensagem do agente para o cliente via Meta WhatsApp Cloud API
+// e registra em k2cob_messages. Usa o MESMO número/credenciais do CRM (WHATSAPP_ACCESS_TOKEN
+// + WHATSAPP_PHONE_NUMBER_ID). Persona da plataforma de cobrança: Isabela.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
+import {
+  getCloudCredentials,
+  sendText,
+} from "../_shared/whatsapp-cloud.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const corsHeaders = {
@@ -56,7 +61,6 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
-    // role check (admin/cobranca)
     const { data: roles } = await admin
       .from("user_roles")
       .select("role")
@@ -89,48 +93,46 @@ Deno.serve(async (req) => {
       });
     }
 
-    const EVO_URL = Deno.env.get("EVOLUTION_API_URL")!;
-    const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY")!;
-    const EVO_HINT = Deno.env.get("EVOLUTION_INSTANCE");
-
-    let evoResp: any = null;
-    let evoOk = false;
-    try {
-      const { instance } = await resolveEvolutionInstance({
-        url: EVO_URL,
-        apiKey: EVO_KEY,
-        hint: EVO_HINT,
-      });
-      const r = await sendEvolutionText({
-        url: EVO_URL,
-        apiKey: EVO_KEY,
-        instance,
-        phone: conv.phone,
-        text,
-      });
-      evoOk = r.ok;
-      evoResp = r.response;
-    } catch (e) {
-      evoResp = { error: String(e) };
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(
+        JSON.stringify({ error: "whatsapp_cloud_not_configured" }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
     }
 
-    if (!evoOk) {
+    // Envio de texto livre (dentro da janela de 24h). Fora da janela, será
+    // necessário disparar via template aprovado da persona "Isabela" — em desenvolvimento.
+    const r = await sendText({ creds, phone: conv.phone, text });
+
+    if (!r.ok) {
+      const outsideWindow =
+        r.response?.error?.code === 131047 ||
+        r.response?.error?.code === 131051;
+
       await notifyAdminsPush({
         title: "K2Cob: falha ao enviar WhatsApp",
-        body: `Conversa ${conv.id.slice(0, 8)} — ${conv.phone}`,
+        body: outsideWindow
+          ? `Fora da janela 24h — ${conv.phone}`
+          : `Conversa ${conv.id.slice(0, 8)} — ${conv.phone}`,
         dedupeKey: `k2cob-send-fail:${conv.id}`,
         url: "/k2cob",
       }).catch(() => {});
+
       return new Response(
-        JSON.stringify({ error: "evolution_failed", details: evoResp }),
+        JSON.stringify({
+          error: outsideWindow ? "outside_24h_window" : "whatsapp_send_failed",
+          details: r.response,
+        }),
         {
           status: 502,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         },
       );
     }
-
-    const waMessageId = evoResp?.key?.id ?? evoResp?.messageId ?? null;
 
     const { data: inserted, error: insErr } = await admin
       .from("k2cob_messages")
@@ -139,7 +141,7 @@ Deno.serve(async (req) => {
         direction: "outbound",
         body: text,
         sent_by: user.id,
-        wa_message_id: waMessageId,
+        wa_message_id: r.messageId ?? null,
         wa_status: "sent",
       })
       .select("*")
