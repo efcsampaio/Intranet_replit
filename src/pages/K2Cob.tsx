@@ -38,7 +38,7 @@ const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: s
 };
 
 const K2Cob = () => {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive);
@@ -141,7 +141,7 @@ const K2Cob = () => {
                 </div>
                 <h2 className="text-xl font-semibold mb-1">Iniciar sessão de atendimento</h2>
                 <p className="text-sm text-muted-foreground mb-6">
-                  {profile?.name ? `Olá, ${profile.name}. ` : ""}
+                  {user?.name ? `Olá, ${user.name}. ` : ""}
                   Você precisa entrar como agente para receber clientes em atendimento.
                 </p>
                 <Button
