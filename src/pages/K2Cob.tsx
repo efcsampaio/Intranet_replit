@@ -9,7 +9,7 @@ const K2Cob = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <DashboardHeader onMenuClick={() => setMobileOpen(true)} />
+      <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
       <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
       <main className="md:pl-16 pt-14">
