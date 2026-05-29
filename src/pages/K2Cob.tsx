@@ -297,6 +297,7 @@ function ConvColumn({
   loading,
   accent,
   dim,
+  onSelect,
 }: {
   title: string;
   empty: string;
@@ -304,6 +305,7 @@ function ConvColumn({
   loading: boolean;
   accent: "amber" | "cyan" | "slate";
   dim?: boolean;
+  onSelect?: (c: any) => void;
 }) {
   const dot =
     accent === "amber" ? "bg-amber-400" : accent === "cyan" ? "bg-cyan-400" : "bg-slate-500";
