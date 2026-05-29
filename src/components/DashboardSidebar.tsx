@@ -89,16 +89,7 @@ const SidebarNav = ({
                 }`}
                 aria-label={item.label}
               >
-                {item.iconSrc ? (
-                  <img
-                    src={item.iconSrc}
-                    alt=""
-                    loading="lazy"
-                    className="h-5 w-5 mb-1 object-contain dark:invert-0 invert-0"
-                  />
-                ) : (
-                  <Icon className="h-5 w-5 mb-1" />
-                )}
+                <Icon className="h-5 w-5 mb-1" />
                 <span className="text-[10px] leading-tight text-center px-1">{item.label}</span>
               </button>
             </div>

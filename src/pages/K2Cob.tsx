@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Headset,
   LogIn,
   LogOut,
   Users,
@@ -16,7 +17,6 @@ import {
   ShieldCheck,
   Loader2,
 } from "lucide-react";
-import k2cobLogo from "@/assets/k2cob-logo.png";
 import {
   Select,
   SelectContent,
