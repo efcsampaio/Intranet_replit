@@ -1,9 +1,11 @@
 // Monitora NAPs com >=5 clientes ativos. Se em um ciclo todos ficarem offline,
-// dispara alarme (registro em nap_monitor_alarms + WhatsApp para infra).
+// dispara alarme (registro em nap_monitor_alarms + WhatsApp para infra via Evolution).
 // Executado via pg_cron a cada 5 minutos.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { sendHandoffText } from "../_shared/handoff-sender.ts";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -65,10 +67,8 @@ Deno.serve(async (req) => {
 
   try {
     // 1) Candidatos: NAPs com >=5 clientes ativos conhecidos
-    let candidatos: string[] = [];
+    const contagem = new Map<string, number>();
     {
-      // Paginar clientes_ixc (PostgREST cap ~1000)
-      const contagem = new Map<string, number>();
       const PAGE = 1000;
       for (let from = 0; from < 200000; from += PAGE) {
         const { data, error } = await admin
@@ -85,18 +85,28 @@ Deno.serve(async (req) => {
         });
         if (data.length < PAGE) break;
       }
-      candidatos = Array.from(contagem.entries())
-        .filter(([, n]) => n >= MIN_ATIVOS)
-        .map(([prefixo]) => prefixo)
-        .slice(0, MAX_NAPS_POR_CICLO);
     }
+    const todosCandidatos = Array.from(contagem.entries())
+      .filter(([, n]) => n >= MIN_ATIVOS)
+      .map(([prefixo]) => prefixo);
 
-    // 2) Estados anteriores
+    // 2) Estados anteriores (de TODOS, para rotacionar)
     const { data: estadosAtuais } = await admin
       .from("nap_monitor_state")
-      .select("prefixo_nap, last_ativos, last_online, in_alarm");
-    const estadoMap = new Map<string, { last_ativos: number; last_online: number; in_alarm: boolean }>();
+      .select("prefixo_nap, last_ativos, last_online, in_alarm, last_check_at");
+    const estadoMap = new Map<string, { last_ativos: number; last_online: number; in_alarm: boolean; last_check_at: string | null }>();
     (estadosAtuais ?? []).forEach((s: any) => estadoMap.set(s.prefixo_nap, s));
+
+    // Rotação: NAPs nunca checadas primeiro, depois as mais antigas.
+    // Garante varredura completa em ~ceil(1699/250)≈7 ciclos (35 min).
+    const candidatos = todosCandidatos
+      .sort((a, b) => {
+        const ta = estadoMap.get(a)?.last_check_at ?? "";
+        const tb = estadoMap.get(b)?.last_check_at ?? "";
+        return ta.localeCompare(tb); // "" (nunca checada) vem antes
+      })
+      .slice(0, MAX_NAPS_POR_CICLO);
+
 
     // 3) Para cada candidato consulta IXC (com concorrência limitada)
     const novosAlarmes: Array<{ prefixo: string; ativos: number; previo_online: number }> = [];
@@ -157,8 +167,7 @@ Deno.serve(async (req) => {
     //    (alarme já vem direto da OLT — não consome processamento aqui).
     const supressao = novosAlarmes.length > MAX_ALARMES_SIMULTANEOS;
 
-    // 6) Dispara alarmes (insert + WhatsApp) — só se não estiver suprimido
-    const creds = getCloudCredentials();
+    // 6) Dispara alarmes (insert + WhatsApp via Evolution + push admins) — só se não estiver suprimido
     if (!supressao) {
       for (const a of novosAlarmes) {
         const texto = [
@@ -172,24 +181,38 @@ Deno.serve(async (req) => {
         ].join("\n");
 
         let enviado = false;
-        if (creds) {
-          for (const dest of INFRA_NUMBERS) {
-            try {
-              const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
-              if (r.ok) enviado = true;
-            } catch (e) { console.error("[nap-monitor] whatsapp fail", e); }
+        const respostas: any[] = [];
+        for (const dest of INFRA_NUMBERS) {
+          try {
+            const r = await sendHandoffText({ phone: sanitizePhone(dest), text: texto });
+            respostas.push({ dest, ok: r.ok, status: r.status, error: r.error });
+            if (r.ok) enviado = true;
+          } catch (e) {
+            console.error("[nap-monitor] evolution fail", e);
+            respostas.push({ dest, error: String(e) });
           }
         }
+
+        // Fallback: push para admins se WhatsApp falhar
+        if (!enviado) {
+          await notifyAdminsPush({
+            title: `🚨 NAP ${a.prefixo} offline`,
+            body: `${a.ativos} clientes caíram (antes ${a.previo_online} online). WhatsApp infra falhou.`,
+            dedupeKey: `nap-alarm-${a.prefixo}`,
+          });
+        }
+
         await admin.from("nap_monitor_alarms").insert({
           prefixo_nap: a.prefixo,
           ativos_total: a.ativos,
           whatsapp_enviado: enviado,
-          detalhes: { previo_online: a.previo_online, texto },
+          detalhes: { previo_online: a.previo_online, texto, respostas },
         });
       }
     } else {
       console.warn(`[nap-monitor] supressão: ${novosAlarmes.length} NAPs caíram simultaneamente (>${MAX_ALARMES_SIMULTANEOS}) — provável fibra primária, alarme delegado à OLT`);
     }
+
 
     return new Response(JSON.stringify({
       ok: true,
