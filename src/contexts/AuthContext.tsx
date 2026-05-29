@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { supabase } from "@/integrations/supabase/client";
 import type { User as SupabaseUser, Session } from "@supabase/supabase-js";
 
-export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh" | "noc" | "supervisor";
+export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh" | "noc" | "supervisor" | "cobranca";
 
 interface User {
   id: string;
@@ -38,6 +38,7 @@ const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   rh: ["home", "ponto", "elearning", "historico"],
   noc: ["vendas", "agenda-instalacoes"],
   supervisor: ["home", "vendas", "crm", "agenda-instalacoes", "historico"],
+  cobranca: ["k2cob", "ixc"],
 };
 
 function buildUser(
