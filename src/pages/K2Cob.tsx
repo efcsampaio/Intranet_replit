@@ -3,6 +3,8 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
   DollarSign,
@@ -13,6 +15,7 @@ import {
   Circle,
   Coffee,
   ShieldCheck,
+  Loader2,
 } from "lucide-react";
 import {
   Select,
@@ -21,6 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
 import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
@@ -53,9 +58,37 @@ const K2Cob = () => {
     (c) => c.status === "em_atendimento" && c.assigned_to !== user?.id,
   );
 
-  const startSession = async () => {
+  const [loginEmail, setLoginEmail] = useState(user?.email ?? "");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const startSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const email = loginEmail.trim().toLowerCase();
+    if (email !== user.email.toLowerCase()) {
+      toast.error("Use o e-mail da sua conta da intranet.");
+      return;
+    }
+    if (!loginPassword) {
+      toast.error("Informe a senha.");
+      return;
+    }
+    setAuthLoading(true);
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password: loginPassword,
+    });
+    setAuthLoading(false);
+    if (error) {
+      toast.error("Credenciais inválidas.");
+      return;
+    }
+    setLoginPassword("");
     setSessionActive(true);
-    await setStatus("online");
+    // entra em pausa: operador precisa mudar para Online manualmente
+    await setStatus("pausa");
+    toast.success("Sessão iniciada. Mude para Online para receber atendimentos.");
   };
 
   const handleStatusChange = async (next: AgentStatus) => {
@@ -135,26 +168,58 @@ const K2Cob = () => {
           {!sessionActive ? (
             // Gate de login do agente
             <div className="flex items-center justify-center min-h-[60vh]">
-              <Card className="p-8 w-full max-w-md text-center">
-                <div className="mx-auto h-14 w-14 rounded-full bg-cyan-500/10 flex items-center justify-center mb-4">
-                  <ShieldCheck className="h-7 w-7 text-cyan-400" />
+              <Card className="p-8 w-full max-w-md">
+                <div className="text-center">
+                  <div className="mx-auto h-14 w-14 rounded-full bg-cyan-500/10 flex items-center justify-center mb-4">
+                    <ShieldCheck className="h-7 w-7 text-cyan-400" />
+                  </div>
+                  <h2 className="text-xl font-semibold mb-1">Iniciar sessão de atendimento</h2>
+                  <p className="text-sm text-muted-foreground mb-6">
+                    Confirme suas credenciais para entrar como agente.
+                  </p>
                 </div>
-                <h2 className="text-xl font-semibold mb-1">Iniciar sessão de atendimento</h2>
-                <p className="text-sm text-muted-foreground mb-6">
-                  {user?.name ? `Olá, ${user.name}. ` : ""}
-                  Você precisa entrar como agente para receber clientes em atendimento.
-                </p>
-                <Button
-                  size="lg"
-                  className="w-full bg-cyan-500 hover:bg-cyan-600 text-white"
-                  onClick={startSession}
-                  disabled={loading}
-                >
-                  <LogIn className="h-4 w-4 mr-2" />
-                  Entrar como agente
-                </Button>
-                <p className="text-[11px] text-muted-foreground mt-4">
-                  Você poderá alternar entre Online, Em pausa ou Deslogar a qualquer momento.
+                <form onSubmit={startSession} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="k2cob-email">Usuário (e-mail)</Label>
+                    <Input
+                      id="k2cob-email"
+                      type="email"
+                      autoComplete="username"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      required
+                      maxLength={255}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="k2cob-password">Senha</Label>
+                    <Input
+                      id="k2cob-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      required
+                      maxLength={128}
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="w-full bg-cyan-500 hover:bg-cyan-600 text-white"
+                    disabled={authLoading || loading}
+                  >
+                    {authLoading ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <LogIn className="h-4 w-4 mr-2" />
+                    )}
+                    Entrar como agente
+                  </Button>
+                </form>
+                <p className="text-[11px] text-muted-foreground mt-4 text-center">
+                  Ao entrar, seu status inicia em <span className="text-amber-400">Em pausa</span>.
+                  Mude para Online quando estiver pronto para receber clientes.
                 </p>
               </Card>
             </div>
