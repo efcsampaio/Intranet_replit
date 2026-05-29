@@ -168,8 +168,19 @@ Deno.serve(async (req) => {
     //    (alarme já vem direto da OLT — não consome processamento aqui).
     const supressao = novosAlarmes.length > MAX_ALARMES_SIMULTANEOS;
 
-    // 6) Dispara alarmes (insert + WhatsApp via Evolution + push admins) — só se não estiver suprimido
-    if (!supressao) {
+    // 6) Dispara alarmes (insert + WhatsApp via Evolution para o grupo + push admins) — só se não estiver suprimido
+    if (!supressao && novosAlarmes.length > 0) {
+      const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
+      const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
+      const evoHint = Deno.env.get("EVOLUTION_INSTANCE") || "";
+      let instance = "";
+      try {
+        const r = await resolveEvolutionInstance({ url: evoUrl, apiKey: evoKey, hint: evoHint });
+        instance = r.instance;
+      } catch (e) {
+        console.error("[nap-monitor] resolveEvolutionInstance fail", e);
+      }
+
       for (const a of novosAlarmes) {
         const texto = [
           `🚨 *ALARME — NAP totalmente offline*`,
@@ -183,16 +194,22 @@ Deno.serve(async (req) => {
 
         let enviado = false;
         const respostas: any[] = [];
-        for (const dest of INFRA_NUMBERS) {
+        if (instance && evoUrl && evoKey) {
           try {
-            const r = await sendHandoffText({ phone: sanitizePhone(dest), text: texto });
-            respostas.push({ dest, ok: r.ok, status: r.status, error: r.error });
+            const r = await sendEvolutionText({
+              url: evoUrl, apiKey: evoKey, instance,
+              phone: INFRA_GROUP_JID, text: texto,
+            });
+            respostas.push({ dest: INFRA_GROUP_JID, ok: r.ok, status: r.status, response: r.response });
             if (r.ok) enviado = true;
           } catch (e) {
             console.error("[nap-monitor] evolution fail", e);
-            respostas.push({ dest, error: String(e) });
+            respostas.push({ dest: INFRA_GROUP_JID, error: String(e) });
           }
+        } else {
+          respostas.push({ dest: INFRA_GROUP_JID, error: "Evolution não configurada" });
         }
+
 
         // Fallback: push para admins se WhatsApp falhar
         if (!enviado) {
