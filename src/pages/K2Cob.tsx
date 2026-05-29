@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Headset,
   LogIn,
   LogOut,
   Users,
@@ -16,7 +17,6 @@ import {
   ShieldCheck,
   Loader2,
 } from "lucide-react";
-import k2cobLogo from "@/assets/k2cob-logo.png";
 import {
   Select,
   SelectContent,
@@ -111,13 +111,7 @@ const K2Cob = () => {
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
             <div>
               <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-3">
-                <img
-                  src={k2cobLogo}
-                  alt="K2Cob"
-                  width={40}
-                  height={40}
-                  className="h-10 w-10 object-contain"
-                />
+                <Headset className="h-7 w-7 text-cyan-400" />
                 K2Cob
               </h1>
               <p className="text-muted-foreground text-sm mt-1">

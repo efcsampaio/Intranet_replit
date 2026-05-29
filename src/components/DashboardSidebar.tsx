@@ -14,15 +14,15 @@ import {
   BrainCircuit,
   CalendarRange,
   Wrench,
+  Headset,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import k2cobLogo from "@/assets/k2cob-logo.png";
 
 type MenuId = "home" | "ixc" | "vendas" | "financeiro" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao" | "crm" | "ia-analytics" | "agenda-instalacoes" | "ti" | "k2cob";
 
-const menuItems: { id: MenuId; icon: LucideIcon; iconSrc?: string; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
+const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "ixc", icon: Server, label: "IXC", external: "https://sistemak2.com.br/adm.php" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
@@ -31,7 +31,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; iconSrc?: string; label: string
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },
   { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
   { id: "ti", icon: Wrench, label: "TI", configurable: true, route: "/ti" },
-  { id: "k2cob", icon: MessageSquare, iconSrc: k2cobLogo, label: "K2Cob", configurable: true, route: "/k2cob" },
+  { id: "k2cob", icon: Headset, label: "K2Cob", configurable: true, route: "/k2cob" },
   { id: "gamificacao", icon: Trophy, label: "Gamificação", configurable: true, route: "/gamificacao" },
   { id: "elearning", icon: GraduationCap, label: "Fiberschool", external: "https://k2network.cademi.com.br/auth/login" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
@@ -89,16 +89,7 @@ const SidebarNav = ({
                 }`}
                 aria-label={item.label}
               >
-                {item.iconSrc ? (
-                  <img
-                    src={item.iconSrc}
-                    alt=""
-                    loading="lazy"
-                    className="h-5 w-5 mb-1 object-contain dark:invert-0 invert-0"
-                  />
-                ) : (
-                  <Icon className="h-5 w-5 mb-1" />
-                )}
+                <Icon className="h-5 w-5 mb-1" />
                 <span className="text-[10px] leading-tight text-center px-1">{item.label}</span>
               </button>
             </div>
