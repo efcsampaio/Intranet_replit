@@ -1342,6 +1342,72 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_contratos_alvo: {
+        Row: {
+          city: string | null
+          client_name: string | null
+          created_at: string
+          data_ativacao: string | null
+          dias_atraso: number | null
+          id: string
+          ixc_client_id: string
+          ixc_contract_id: string
+          phone: string | null
+          plano: string | null
+          plano_valor: number | null
+          raw: Json | null
+          snapshot_em: string
+          status_internet: string
+          status_label: string
+          titulos_em_aberto: number | null
+          updated_at: string
+          valor_em_aberto: number | null
+          vencimento_mais_antigo: string | null
+        }
+        Insert: {
+          city?: string | null
+          client_name?: string | null
+          created_at?: string
+          data_ativacao?: string | null
+          dias_atraso?: number | null
+          id?: string
+          ixc_client_id: string
+          ixc_contract_id: string
+          phone?: string | null
+          plano?: string | null
+          plano_valor?: number | null
+          raw?: Json | null
+          snapshot_em?: string
+          status_internet: string
+          status_label: string
+          titulos_em_aberto?: number | null
+          updated_at?: string
+          valor_em_aberto?: number | null
+          vencimento_mais_antigo?: string | null
+        }
+        Update: {
+          city?: string | null
+          client_name?: string | null
+          created_at?: string
+          data_ativacao?: string | null
+          dias_atraso?: number | null
+          id?: string
+          ixc_client_id?: string
+          ixc_contract_id?: string
+          phone?: string | null
+          plano?: string | null
+          plano_valor?: number | null
+          raw?: Json | null
+          snapshot_em?: string
+          status_internet?: string
+          status_label?: string
+          titulos_em_aberto?: number | null
+          updated_at?: string
+          valor_em_aberto?: number | null
+          vencimento_mais_antigo?: string | null
+        }
+        Relationships: []
+      }
       k2cob_conversations: {
         Row: {
           assigned_at: string | null
@@ -1442,6 +1508,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      k2cob_sync_runs: {
+        Row: {
+          atualizados: number | null
+          detalhes: Json | null
+          erro: string | null
+          finalizado_em: string | null
+          id: string
+          iniciado_em: string
+          inseridos: number | null
+          ok: boolean | null
+          removidos: number | null
+          total_alvos: number | null
+        }
+        Insert: {
+          atualizados?: number | null
+          detalhes?: Json | null
+          erro?: string | null
+          finalizado_em?: string | null
+          id?: string
+          iniciado_em?: string
+          inseridos?: number | null
+          ok?: boolean | null
+          removidos?: number | null
+          total_alvos?: number | null
+        }
+        Update: {
+          atualizados?: number | null
+          detalhes?: Json | null
+          erro?: string | null
+          finalizado_em?: string | null
+          id?: string
+          iniciado_em?: string
+          inseridos?: number | null
+          ok?: boolean | null
+          removidos?: number | null
+          total_alvos?: number | null
+        }
+        Relationships: []
       }
       leads: {
         Row: {

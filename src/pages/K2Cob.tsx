@@ -30,6 +30,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
 import { useK2CobConversations, useK2CobOnlineAgents, type K2CobConversation } from "@/hooks/useK2Cob";
 import K2CobChatPanel from "@/components/k2cob/K2CobChatPanel";
+import K2CobAlvoKpis from "@/components/k2cob/K2CobAlvoKpis";
 
 const convStatusLabel: Record<string, { label: string; cls: string }> = {
   aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
@@ -228,6 +229,9 @@ const K2Cob = () => {
             </div>
           ) : (
             <>
+              {/* KPIs da carteira de cobrança */}
+              <K2CobAlvoKpis />
+
               {/* Status banner */}
               {status === "pausa" && (
                 <Card className="p-4 mb-6 border-amber-500/30 bg-amber-500/5">
