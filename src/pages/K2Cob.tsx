@@ -47,9 +47,11 @@ const K2Cob = () => {
   const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
+  const [openConvId, setOpenConvId] = useState<string | null>(null);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive);
   const { conversations, loading: loadingConv } = useK2CobConversations();
   const agents = useK2CobOnlineAgents();
+  const openConv = conversations.find((c) => c.id === openConvId) ?? null;
 
   const aguardando = conversations.filter((c) => c.status === "aguardando");
   const minhas = conversations.filter(
