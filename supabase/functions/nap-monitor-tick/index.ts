@@ -58,6 +58,35 @@ async function checarPrefixo(prefixo: string): Promise<{ ativos: number; online:
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const url = new URL(req.url);
+  // Modo teste: dispara mensagem fake no grupo para validar entrega
+  if (url.searchParams.get("test") === "1") {
+    const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
+    const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
+    const evoHint = Deno.env.get("EVOLUTION_INSTANCE") || "";
+    try {
+      const { instance } = await resolveEvolutionInstance({ url: evoUrl, apiKey: evoKey, hint: evoHint });
+      const texto = [
+        `🧪 *TESTE — Monitor de NAP*`,
+        ``,
+        `🔌 NAP: *477* (simulação)`,
+        `👥 Clientes ativos: *8* (todos caíram)`,
+        `📡 Antes deste ciclo: 7 online`,
+        ``,
+        `Mensagem de teste — ignorar.`,
+      ].join("\n");
+      const r = await sendEvolutionText({ url: evoUrl, apiKey: evoKey, instance, phone: INFRA_GROUP_JID, text: texto });
+      return new Response(JSON.stringify({ ok: r.ok, status: r.status, response: r.response, group: INFRA_GROUP_JID }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e) {
+      return new Response(JSON.stringify({ error: String((e as any)?.message ?? e) }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }
+
   if (!IXC_TOKEN) {
     return new Response(JSON.stringify({ error: "DEVLEM1_API_TOKEN missing" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -65,6 +94,8 @@ Deno.serve(async (req) => {
   }
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+
+
 
   try {
     // 1) Candidatos: NAPs com >=5 clientes ativos conhecidos
@@ -131,13 +162,21 @@ Deno.serve(async (req) => {
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
         const { prefixo, cur, novo_alarme, resolveu } = r.value;
+        const prevInAlarm = estadoMap.get(prefixo)?.in_alarm ?? false;
+        // Regra explícita: alarme SÓ é limpo quando cur.online >= 1.
+        // Se já estava em alarme e ainda há 0 online, MANTÉM in_alarm=true (não importa ativos).
+        const nextInAlarm = novo_alarme
+          ? true
+          : (prevInAlarm && cur.online === 0)
+            ? true
+            : (resolveu ? false : prevInAlarm);
         upserts.push({
           prefixo_nap: prefixo,
           last_ativos: cur.ativos,
           last_online: cur.online,
           last_offline: cur.offline,
           last_check_at: new Date().toISOString(),
-          in_alarm: novo_alarme ? true : (resolveu ? false : (estadoMap.get(prefixo)?.in_alarm ?? false)),
+          in_alarm: nextInAlarm,
           alarm_started_at: novo_alarme ? new Date().toISOString() : undefined,
         });
         if (novo_alarme) {
@@ -152,6 +191,7 @@ Deno.serve(async (req) => {
         }
       }
     }
+
 
     // 4) Upsert estados
     if (upserts.length) {
