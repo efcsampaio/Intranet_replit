@@ -4,21 +4,44 @@ import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { DollarSign, Power, PowerOff, Users, MessageSquareDashed } from "lucide-react";
+import {
+  DollarSign,
+  LogIn,
+  LogOut,
+  Users,
+  MessageSquareDashed,
+  Circle,
+  Coffee,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
-import { useK2CobPresence } from "@/hooks/useK2CobPresence";
+import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
 import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
 
-const statusLabel: Record<string, { label: string; cls: string }> = {
+const convStatusLabel: Record<string, { label: string; cls: string }> = {
   aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
   em_atendimento: { label: "Em atendimento", cls: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30" },
   encerrada: { label: "Encerrada", cls: "bg-muted text-muted-foreground" },
 };
 
+const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: string }> = {
+  online: { label: "Online", dot: "bg-emerald-500", text: "text-emerald-400" },
+  pausa: { label: "Em pausa", dot: "bg-amber-500", text: "text-amber-400" },
+  offline: { label: "Offline", dot: "bg-slate-500", text: "text-slate-400" },
+};
+
 const K2Cob = () => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { isOnline, loading, enter, leave } = useK2CobPresence(true);
+  const [sessionActive, setSessionActive] = useState(false);
+  const { status, loading, setStatus } = useK2CobPresence(sessionActive);
   const { conversations, loading: loadingConv } = useK2CobConversations();
   const agents = useK2CobOnlineAgents();
 
@@ -29,6 +52,20 @@ const K2Cob = () => {
   const outras = conversations.filter(
     (c) => c.status === "em_atendimento" && c.assigned_to !== user?.id,
   );
+
+  const startSession = async () => {
+    setSessionActive(true);
+    await setStatus("online");
+  };
+
+  const handleStatusChange = async (next: AgentStatus) => {
+    if (next === "offline") {
+      await setStatus("offline");
+      setSessionActive(false);
+    } else {
+      await setStatus(next);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -49,80 +86,127 @@ const K2Cob = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
-                <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-muted-foreground">Online:</span>
-                <span className="font-semibold">{agents.length}</span>
+            {sessionActive && (
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
+                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="text-muted-foreground">Online:</span>
+                  <span className="font-semibold">{agents.length}</span>
+                </div>
+
+                <Select
+                  value={status}
+                  onValueChange={(v) => handleStatusChange(v as AgentStatus)}
+                  disabled={loading}
+                >
+                  <SelectTrigger className="w-[180px]">
+                    <span className="flex items-center gap-2">
+                      <Circle
+                        className={`h-2.5 w-2.5 fill-current ${agentStatusMeta[status].text}`}
+                      />
+                      <SelectValue />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="online">
+                      <span className="flex items-center gap-2">
+                        <Circle className="h-2.5 w-2.5 fill-current text-emerald-400" />
+                        Online
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="pausa">
+                      <span className="flex items-center gap-2">
+                        <Coffee className="h-3.5 w-3.5 text-amber-400" />
+                        Em pausa
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="offline">
+                      <span className="flex items-center gap-2">
+                        <LogOut className="h-3.5 w-3.5 text-red-400" />
+                        Deslogar
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+
+          {!sessionActive ? (
+            // Gate de login do agente
+            <div className="flex items-center justify-center min-h-[60vh]">
+              <Card className="p-8 w-full max-w-md text-center">
+                <div className="mx-auto h-14 w-14 rounded-full bg-cyan-500/10 flex items-center justify-center mb-4">
+                  <ShieldCheck className="h-7 w-7 text-cyan-400" />
+                </div>
+                <h2 className="text-xl font-semibold mb-1">Iniciar sessão de atendimento</h2>
+                <p className="text-sm text-muted-foreground mb-6">
+                  {profile?.name ? `Olá, ${profile.name}. ` : ""}
+                  Você precisa entrar como agente para receber clientes em atendimento.
+                </p>
+                <Button
+                  size="lg"
+                  className="w-full bg-cyan-500 hover:bg-cyan-600 text-white"
+                  onClick={startSession}
+                  disabled={loading}
+                >
+                  <LogIn className="h-4 w-4 mr-2" />
+                  Entrar como agente
+                </Button>
+                <p className="text-[11px] text-muted-foreground mt-4">
+                  Você poderá alternar entre Online, Em pausa ou Deslogar a qualquer momento.
+                </p>
+              </Card>
+            </div>
+          ) : (
+            <>
+              {/* Status banner */}
+              {status === "pausa" && (
+                <Card className="p-4 mb-6 border-amber-500/30 bg-amber-500/5">
+                  <p className="text-sm text-amber-200">
+                    Você está em pausa. Novos clientes não serão atribuídos a você até voltar para
+                    Online.
+                  </p>
+                </Card>
+              )}
+
+              {/* 3 colunas */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <ConvColumn
+                  title="Aguardando"
+                  empty="Nenhum cliente aguardando"
+                  items={aguardando}
+                  loading={loadingConv}
+                  accent="amber"
+                />
+                <ConvColumn
+                  title="Meus atendimentos"
+                  empty="Você não tem conversas ativas"
+                  items={minhas}
+                  loading={loadingConv}
+                  accent="cyan"
+                />
+                <ConvColumn
+                  title="Em atendimento (outros)"
+                  empty="Sem outros atendimentos no momento"
+                  items={outras}
+                  loading={loadingConv}
+                  accent="slate"
+                  dim
+                />
               </div>
 
-              {isOnline ? (
-                <Button
-                  variant="outline"
-                  className="border-red-500/30 text-red-400 hover:bg-red-500/10"
-                  onClick={leave}
-                  disabled={loading}
-                >
-                  <PowerOff className="h-4 w-4 mr-2" />
-                  Sair da fila
-                </Button>
-              ) : (
-                <Button
-                  className="bg-cyan-500 hover:bg-cyan-600 text-white"
-                  onClick={enter}
-                  disabled={loading}
-                >
-                  <Power className="h-4 w-4 mr-2" />
-                  Entrar na fila
-                </Button>
+              {conversations.length === 0 && !loadingConv && (
+                <Card className="p-8 mt-6 border-dashed bg-card/30 text-center">
+                  <MessageSquareDashed className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <h3 className="font-semibold mb-1">Sem conversas ainda</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Os clientes aparecerão aqui após o disparo do mailing IXC e quando responderem
+                    no WhatsApp.
+                  </p>
+                </Card>
               )}
-            </div>
-          </div>
-
-          {/* Status banner */}
-          {!isOnline && (
-            <Card className="p-4 mb-6 border-amber-500/30 bg-amber-500/5">
-              <p className="text-sm text-amber-200">
-                Você não está na fila. Entre para receber clientes em atendimento.
-              </p>
-            </Card>
-          )}
-
-          {/* 3 colunas */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <ConvColumn
-              title="Aguardando"
-              empty="Nenhum cliente aguardando"
-              items={aguardando}
-              loading={loadingConv}
-              accent="amber"
-            />
-            <ConvColumn
-              title="Meus atendimentos"
-              empty="Você não tem conversas ativas"
-              items={minhas}
-              loading={loadingConv}
-              accent="cyan"
-            />
-            <ConvColumn
-              title="Em atendimento (outros)"
-              empty="Sem outros atendimentos no momento"
-              items={outras}
-              loading={loadingConv}
-              accent="slate"
-              dim
-            />
-          </div>
-
-          {conversations.length === 0 && !loadingConv && (
-            <Card className="p-8 mt-6 border-dashed bg-card/30 text-center">
-              <MessageSquareDashed className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-              <h3 className="font-semibold mb-1">Sem conversas ainda</h3>
-              <p className="text-sm text-muted-foreground">
-                Os clientes aparecerão aqui após o disparo do mailing IXC e quando responderem
-                no WhatsApp.
-              </p>
-            </Card>
+            </>
           )}
         </div>
       </main>
@@ -199,9 +283,9 @@ function ConvColumn({
                     : "—"}
                 </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded border ${statusLabel[c.status]?.cls ?? ""}`}
+                  className={`px-1.5 py-0.5 rounded border ${convStatusLabel[c.status]?.cls ?? ""}`}
                 >
-                  {statusLabel[c.status]?.label ?? c.status}
+                  {convStatusLabel[c.status]?.label ?? c.status}
                 </span>
               </div>
             </li>
