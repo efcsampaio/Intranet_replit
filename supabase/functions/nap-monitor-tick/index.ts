@@ -150,13 +150,15 @@ Deno.serve(async (req) => {
         const cur = await checarPrefixo(prefixo);
         const prev = estadoMap.get(prefixo);
 
-        // Critério: previamente tinha >=5 ativos com pelo menos algum online, agora 0 online
-        const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS && prev.last_online > 0;
+        // Critério: previamente conhecida com >=5 ativos, agora 0 online
+        // (não exigimos prev.online>0 — assim NAPs que ficaram presas sem online voltam a alarmar)
+        const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
         const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
         const resolveu = prev?.in_alarm && cur.online > 0;
 
         return { prefixo, cur, prev, novo_alarme, resolveu };
+
       }));
 
       for (const r of results) {
