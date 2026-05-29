@@ -4,37 +4,17 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const HEARTBEAT_MS = 30_000;
 
-export function useK2CobPresence(enabled: boolean) {
+export type AgentStatus = "online" | "pausa" | "offline";
+
+export function useK2CobPresence(active: boolean) {
   const { user } = useAuth();
-  const [isOnline, setIsOnline] = useState(false);
+  const [status, setStatusState] = useState<AgentStatus>("offline");
   const [loading, setLoading] = useState(false);
   const beatRef = useRef<number | null>(null);
 
-  // verifica estado atual ao montar
+  // heartbeat enquanto sessão ativa (online ou pausa)
   useEffect(() => {
-    if (!user || !enabled) return;
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("k2cob_agent_presence" as any)
-        .select("status,last_heartbeat")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (cancelled) return;
-      const fresh =
-        data &&
-        (data as any).status === "online" &&
-        new Date((data as any).last_heartbeat).getTime() > Date.now() - 90_000;
-      setIsOnline(!!fresh);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user, enabled]);
-
-  // heartbeat
-  useEffect(() => {
-    if (!isOnline || !user) return;
+    if (!active || !user || status === "offline") return;
     const beat = async () => {
       await supabase
         .from("k2cob_agent_presence" as any)
@@ -45,52 +25,43 @@ export function useK2CobPresence(enabled: boolean) {
     return () => {
       if (beatRef.current) window.clearInterval(beatRef.current);
     };
-  }, [isOnline, user]);
+  }, [active, user, status]);
 
   // sai automático ao fechar a aba
   useEffect(() => {
-    if (!isOnline || !user) return;
+    if (!active || !user || status === "offline") return;
     const handler = () => {
       navigator.sendBeacon?.(
         `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/k2cob_agent_presence?user_id=eq.${user.id}`,
-        new Blob(
-          [JSON.stringify({ status: "offline" })],
-          { type: "application/json" },
-        ),
+        new Blob([JSON.stringify({ status: "offline" })], { type: "application/json" }),
       );
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [isOnline, user]);
+  }, [active, user, status]);
 
-  const enter = async () => {
+  const setStatus = async (next: AgentStatus) => {
     if (!user) return;
     setLoading(true);
-    await supabase
-      .from("k2cob_agent_presence" as any)
-      .upsert(
+    if (next === "offline") {
+      await supabase
+        .from("k2cob_agent_presence" as any)
+        .update({ status: "offline" } as any)
+        .eq("user_id", user.id);
+    } else {
+      await supabase.from("k2cob_agent_presence" as any).upsert(
         {
           user_id: user.id,
-          status: "online",
+          status: next,
           entered_at: new Date().toISOString(),
           last_heartbeat: new Date().toISOString(),
         } as any,
         { onConflict: "user_id" },
       );
-    setIsOnline(true);
+    }
+    setStatusState(next);
     setLoading(false);
   };
 
-  const leave = async () => {
-    if (!user) return;
-    setLoading(true);
-    await supabase
-      .from("k2cob_agent_presence" as any)
-      .update({ status: "offline" } as any)
-      .eq("user_id", user.id);
-    setIsOnline(false);
-    setLoading(false);
-  };
-
-  return { isOnline, loading, enter, leave };
+  return { status, loading, setStatus };
 }
