@@ -1303,6 +1303,146 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_agent_presence: {
+        Row: {
+          entered_at: string
+          last_heartbeat: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          entered_at?: string
+          last_heartbeat?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          entered_at?: string
+          last_heartbeat?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      k2cob_assignment_state: {
+        Row: {
+          id: boolean
+          last_assigned_user_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          last_assigned_user_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          last_assigned_user_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      k2cob_conversations: {
+        Row: {
+          assigned_at: string | null
+          assigned_to: string | null
+          client_name: string | null
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string | null
+          last_inbound_at: string | null
+          last_message_at: string | null
+          phone: string
+          status: string
+          unread_count: number
+          updated_at: string
+        }
+        Insert: {
+          assigned_at?: string | null
+          assigned_to?: string | null
+          client_name?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          last_inbound_at?: string | null
+          last_message_at?: string | null
+          phone: string
+          status?: string
+          unread_count?: number
+          updated_at?: string
+        }
+        Update: {
+          assigned_at?: string | null
+          assigned_to?: string | null
+          client_name?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          last_inbound_at?: string | null
+          last_message_at?: string | null
+          phone?: string
+          status?: string
+          unread_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      k2cob_messages: {
+        Row: {
+          body: string | null
+          conversation_id: string
+          created_at: string
+          direction: string
+          id: string
+          media_type: string | null
+          media_url: string | null
+          sent_by: string | null
+          wa_message_id: string | null
+          wa_status: string | null
+        }
+        Insert: {
+          body?: string | null
+          conversation_id: string
+          created_at?: string
+          direction: string
+          id?: string
+          media_type?: string | null
+          media_url?: string | null
+          sent_by?: string | null
+          wa_message_id?: string | null
+          wa_status?: string | null
+        }
+        Update: {
+          body?: string | null
+          conversation_id?: string
+          created_at?: string
+          direction?: string
+          id?: string
+          media_type?: string | null
+          media_url?: string | null
+          sent_by?: string | null
+          wa_message_id?: string | null
+          wa_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "k2cob_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "k2cob_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           cdn_disney: boolean | null
@@ -2468,6 +2608,7 @@ export type Database = {
         Args: { _leader_id: string; _target_user_id: string }
         Returns: boolean
       }
+      k2cob_assign_next: { Args: { _conversation_id: string }; Returns: string }
       match_knowledge: {
         Args: {
           match_count?: number
