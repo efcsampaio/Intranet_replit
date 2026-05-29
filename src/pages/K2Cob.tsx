@@ -28,7 +28,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
-import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
+import { useK2CobConversations, useK2CobOnlineAgents, type K2CobConversation } from "@/hooks/useK2Cob";
+import K2CobChatPanel from "@/components/k2cob/K2CobChatPanel";
 
 const convStatusLabel: Record<string, { label: string; cls: string }> = {
   aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
@@ -46,9 +47,11 @@ const K2Cob = () => {
   const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
+  const [openConvId, setOpenConvId] = useState<string | null>(null);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive);
   const { conversations, loading: loadingConv } = useK2CobConversations();
   const agents = useK2CobOnlineAgents();
+  const openConv = conversations.find((c) => c.id === openConvId) ?? null;
 
   const aguardando = conversations.filter((c) => c.status === "aguardando");
   const minhas = conversations.filter(
@@ -243,6 +246,7 @@ const K2Cob = () => {
                   items={aguardando}
                   loading={loadingConv}
                   accent="amber"
+                  onSelect={(c) => setOpenConvId(c.id)}
                 />
                 <ConvColumn
                   title="Meus atendimentos"
@@ -250,6 +254,7 @@ const K2Cob = () => {
                   items={minhas}
                   loading={loadingConv}
                   accent="cyan"
+                  onSelect={(c) => setOpenConvId(c.id)}
                 />
                 <ConvColumn
                   title="Em atendimento (outros)"
@@ -258,6 +263,7 @@ const K2Cob = () => {
                   loading={loadingConv}
                   accent="slate"
                   dim
+                  onSelect={(c) => setOpenConvId(c.id)}
                 />
               </div>
 
@@ -275,6 +281,11 @@ const K2Cob = () => {
           )}
         </div>
       </main>
+
+      <K2CobChatPanel
+        conversation={openConv}
+        onClose={() => setOpenConvId(null)}
+      />
     </div>
   );
 };
@@ -286,6 +297,7 @@ function ConvColumn({
   loading,
   accent,
   dim,
+  onSelect,
 }: {
   title: string;
   empty: string;
@@ -293,6 +305,7 @@ function ConvColumn({
   loading: boolean;
   accent: "amber" | "cyan" | "slate";
   dim?: boolean;
+  onSelect?: (c: any) => void;
 }) {
   const dot =
     accent === "amber" ? "bg-amber-400" : accent === "cyan" ? "bg-cyan-400" : "bg-slate-500";
@@ -321,6 +334,7 @@ function ConvColumn({
           {items.map((c) => (
             <li
               key={c.id}
+              onClick={() => onSelect?.(c)}
               className="rounded-md border border-border/50 bg-background/40 p-3 hover:border-cyan-500/40 cursor-pointer transition-colors"
             >
               <div className="flex items-center justify-between gap-2">

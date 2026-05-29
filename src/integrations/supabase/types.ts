@@ -2609,6 +2609,7 @@ export type Database = {
         Returns: boolean
       }
       k2cob_assign_next: { Args: { _conversation_id: string }; Returns: string }
+      k2cob_claim: { Args: { _conversation_id: string }; Returns: boolean }
       match_knowledge: {
         Args: {
           match_count?: number

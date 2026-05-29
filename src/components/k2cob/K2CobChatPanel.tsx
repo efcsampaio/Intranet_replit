@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { X, Send, UserPlus, Loader2, MessageSquareDashed, CheckCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useK2CobMessages } from "@/hooks/useK2CobMessages";
+import type { K2CobConversation } from "@/hooks/useK2Cob";
+import { useAuth } from "@/contexts/AuthContext";
+
+interface Props {
+  conversation: K2CobConversation | null;
+  onClose: () => void;
+}
+
+export default function K2CobChatPanel({ conversation, onClose }: Props) {
+  const { user } = useAuth();
+  const { messages, loading } = useK2CobMessages(conversation?.id ?? null);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setDraft("");
+  }, [conversation?.id]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length, conversation?.id]);
+
+  if (!conversation) return null;
+
+  const isMine = conversation.assigned_to === user?.id;
+  const isWaiting = conversation.status === "aguardando" || !conversation.assigned_to;
+  const canSend = isMine && !sending;
+
+  const handleClaim = async () => {
+    setClaiming(true);
+    const { data, error } = await supabase.rpc("k2cob_claim" as any, {
+      _conversation_id: conversation.id,
+    });
+    setClaiming(false);
+    if (error) {
+      toast.error("Falha ao pegar conversa.");
+      return;
+    }
+    if (!data) {
+      toast.error("Conversa já foi atribuída a outro agente.");
+      return;
+    }
+    toast.success("Conversa atribuída a você.");
+  };
+
+  const handleSend = async () => {
+    const body = draft.trim();
+    if (!body) return;
+    setSending(true);
+    const { data, error } = await supabase.functions.invoke("k2cob-send-message", {
+      body: { conversation_id: conversation.id, body },
+    });
+    setSending(false);
+    if (error || (data as any)?.error) {
+      toast.error(
+        (data as any)?.error === "evolution_failed"
+          ? "WhatsApp recusou o envio."
+          : "Falha ao enviar mensagem.",
+      );
+      return;
+    }
+    setDraft("");
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/40 backdrop-blur-sm">
+      <Card className="w-full max-w-xl h-full rounded-none border-l border-border/50 flex flex-col bg-[#0a0f1c]">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 p-4 border-b border-border/40">
+          <div className="min-w-0">
+            <div className="font-semibold truncate">
+              {conversation.client_name || conversation.phone}
+            </div>
+            <div className="text-xs text-muted-foreground truncate flex items-center gap-2">
+              <span>{conversation.phone}</span>
+              <Badge variant="secondary" className="text-[10px]">
+                {conversation.status}
+              </Badge>
+            </div>
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {/* Claim banner */}
+        {isWaiting && (
+          <div className="p-3 border-b border-amber-500/30 bg-amber-500/5 flex items-center justify-between gap-3">
+            <span className="text-xs text-amber-200">
+              Esta conversa está aguardando atendimento.
+            </span>
+            <Button size="sm" onClick={handleClaim} disabled={claiming}>
+              {claiming ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <UserPlus className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Pegar conversa
+            </Button>
+          </div>
+        )}
+        {!isWaiting && !isMine && (
+          <div className="p-3 border-b border-slate-500/30 bg-slate-500/5">
+            <span className="text-xs text-slate-300">
+              Conversa de outro agente — modo somente leitura.
+            </span>
+          </div>
+        )}
+
+        {/* Messages */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-2">
+          {loading ? (
+            <div className="space-y-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />
+              ))}
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground">
+              <MessageSquareDashed className="h-10 w-10 mb-2" />
+              <p className="text-sm">Sem mensagens ainda.</p>
+            </div>
+          ) : (
+            messages.map((m) => {
+              const out = m.direction === "outbound";
+              return (
+                <div
+                  key={m.id}
+                  className={`flex ${out ? "justify-end" : "justify-start"}`}
+                >
+                  <div
+                    className={`max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                      out
+                        ? "bg-cyan-600/90 text-white"
+                        : "bg-slate-800/80 text-slate-100 border border-slate-700/60"
+                    }`}
+                  >
+                    {m.body || <em className="opacity-70">[mídia]</em>}
+                    <div
+                      className={`mt-1 flex items-center gap-1 text-[10px] ${
+                        out ? "text-cyan-100/80" : "text-slate-400"
+                      }`}
+                    >
+                      <span>
+                        {new Date(m.created_at).toLocaleTimeString("pt-BR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                      {out && m.wa_status && (
+                        <CheckCheck className="h-3 w-3" />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Composer */}
+        <div className="border-t border-border/40 p-3">
+          <div className="flex items-end gap-2">
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={
+                isMine
+                  ? "Escreva uma mensagem…"
+                  : isWaiting
+                    ? "Pegue a conversa para responder"
+                    : "Somente leitura"
+              }
+              disabled={!isMine}
+              maxLength={4000}
+              rows={2}
+              className="resize-none bg-background/40"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  if (canSend && draft.trim()) handleSend();
+                }
+              }}
+            />
+            <Button
+              onClick={handleSend}
+              disabled={!canSend || !draft.trim()}
+              className="bg-cyan-500 hover:bg-cyan-600 text-white"
+            >
+              {sending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+          <p className="text-[10px] text-muted-foreground mt-1.5">
+            Enter envia, Shift+Enter quebra linha.
+          </p>
+        </div>
+      </Card>
+    </div>
+  );
+}
