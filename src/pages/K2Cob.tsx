@@ -246,6 +246,7 @@ const K2Cob = () => {
                   items={aguardando}
                   loading={loadingConv}
                   accent="amber"
+                  onSelect={(c) => setOpenConvId(c.id)}
                 />
                 <ConvColumn
                   title="Meus atendimentos"
@@ -253,6 +254,7 @@ const K2Cob = () => {
                   items={minhas}
                   loading={loadingConv}
                   accent="cyan"
+                  onSelect={(c) => setOpenConvId(c.id)}
                 />
                 <ConvColumn
                   title="Em atendimento (outros)"
@@ -261,6 +263,7 @@ const K2Cob = () => {
                   loading={loadingConv}
                   accent="slate"
                   dim
+                  onSelect={(c) => setOpenConvId(c.id)}
                 />
               </div>
 
@@ -278,6 +281,11 @@ const K2Cob = () => {
           )}
         </div>
       </main>
+
+      <K2CobChatPanel
+        conversation={openConv}
+        onClose={() => setOpenConvId(null)}
+      />
     </div>
   );
 };
