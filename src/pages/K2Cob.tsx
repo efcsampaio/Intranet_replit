@@ -334,6 +334,7 @@ function ConvColumn({
           {items.map((c) => (
             <li
               key={c.id}
+              onClick={() => onSelect?.(c)}
               className="rounded-md border border-border/50 bg-background/40 p-3 hover:border-cyan-500/40 cursor-pointer transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
