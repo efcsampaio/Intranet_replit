@@ -17,6 +17,7 @@ export const CONFIGURABLE_SIDEBAR_ITEMS = [
   { id: "agenda-instalacoes", label: "Agenda" },
   { id: "ti", label: "TI" },
   { id: "gamificacao", label: "Gamificação" },
+  { id: "k2cob", label: "K2Cob" },
   { id: "usuarios", label: "Usuários" },
 ] as const;
 
