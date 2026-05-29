@@ -3,8 +3,7 @@
 // Executado via pg_cron a cada 5 minutos.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { sanitizePhone } from "../_shared/whatsapp-cloud.ts";
-import { sendHandoffText } from "../_shared/handoff-sender.ts";
+import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -12,7 +11,9 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN");
 const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 
-const INFRA_NUMBERS = ["5511981969605"];
+// Grupo "Suporte Avançado K2" — bot só dispara mensagens informativas (não interage).
+// whatsapp-webhook já filtra grupos (@g.us) antes de invocar a IA.
+const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 const MIN_ATIVOS = 5;
 const MAX_NAPS_POR_CICLO = 250;
 const MAX_ALARMES_SIMULTANEOS = 7; // acima disso provavelmente é fibra primária (alarme vem direto da OLT)
