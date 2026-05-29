@@ -162,13 +162,21 @@ Deno.serve(async (req) => {
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
         const { prefixo, cur, novo_alarme, resolveu } = r.value;
+        const prevInAlarm = estadoMap.get(prefixo)?.in_alarm ?? false;
+        // Regra explícita: alarme SÓ é limpo quando cur.online >= 1.
+        // Se já estava em alarme e ainda há 0 online, MANTÉM in_alarm=true (não importa ativos).
+        const nextInAlarm = novo_alarme
+          ? true
+          : (prevInAlarm && cur.online === 0)
+            ? true
+            : (resolveu ? false : prevInAlarm);
         upserts.push({
           prefixo_nap: prefixo,
           last_ativos: cur.ativos,
           last_online: cur.online,
           last_offline: cur.offline,
           last_check_at: new Date().toISOString(),
-          in_alarm: novo_alarme ? true : (resolveu ? false : (estadoMap.get(prefixo)?.in_alarm ?? false)),
+          in_alarm: nextInAlarm,
           alarm_started_at: novo_alarme ? new Date().toISOString() : undefined,
         });
         if (novo_alarme) {
@@ -183,6 +191,7 @@ Deno.serve(async (req) => {
         }
       }
     }
+
 
     // 4) Upsert estados
     if (upserts.length) {
