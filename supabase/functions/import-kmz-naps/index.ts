@@ -6,18 +6,41 @@ import { XMLParser } from "npm:fast-xml-parser@4.3.4";
 
 function parseNomeKmz(nomeRaw: string) {
   const nome = String(nomeRaw || "").trim().toUpperCase();
-  let m = nome.match(/^CA[_\s-]?(\d+)$/);
+  // CA com sufixo alfabético opcional (CA_037B, CA_378-B)
+  let m = nome.match(/^CA[_\s-]?(\d+)[-_\s]?([A-Z]*)$/);
   if (m) {
     const num = String(parseInt(m[1], 10));
-    return { nomeKmz: `CA_${num}`, tipo: "CA", prefixoNap: num, nomeExibido: `NAP ${num}` };
+    const suf = (m[2] || "").toLowerCase();
+    const key = suf ? `CA_${num}${suf}` : `CA_${num}`;
+    const display = suf ? `NAP ${num}${suf}` : `NAP ${num}`;
+    const prefixo = suf ? `${num}${suf}` : num;
+    return { nomeKmz: key, tipo: "CA", prefixoNap: prefixo, nomeExibido: display };
   }
-  m = nome.match(/^ARG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: `ARG_${m[1]}`, tipo: "ARG", prefixoNap: `ARG_${m[1]}`, nomeExibido: `NAP ARG_${m[1]}` };
-  // DGV vem antes de DG (mais específico)
-  m = nome.match(/^DGV[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: `DGV_${m[1]}`, tipo: "DGV", prefixoNap: `DGV_${m[1]}`, nomeExibido: `NAP DGV_${m[1]}` };
-  m = nome.match(/^DG[_\s-]?(\d+)$/);
-  if (m) return { nomeKmz: `DG_${m[1]}`, tipo: "DG", prefixoNap: `DG_${m[1]}`, nomeExibido: `NAP DG_${m[1]}` };
+  m = nome.match(/^ARG[_\s-]?(\d+)([A-Z]*)$/);
+  if (m) {
+    const suf = (m[2] || "").toLowerCase();
+    const key = `ARG_${m[1]}${suf}`;
+    return { nomeKmz: key, tipo: "ARG", prefixoNap: key, nomeExibido: `NAP ${key}` };
+  }
+  // DGV/DGA vêm antes de DG (mais específico)
+  m = nome.match(/^DGV[_\s-]?(\d+)([A-Z]*)$/);
+  if (m) {
+    const suf = (m[2] || "").toLowerCase();
+    const key = `DGV_${m[1]}${suf}`;
+    return { nomeKmz: key, tipo: "DGV", prefixoNap: key, nomeExibido: `NAP ${key}` };
+  }
+  m = nome.match(/^DGA[_\s-]?(\d+)([A-Z]*)$/);
+  if (m) {
+    const suf = (m[2] || "").toLowerCase();
+    const key = `DGA_${m[1]}${suf}`;
+    return { nomeKmz: key, tipo: "DGA", prefixoNap: key, nomeExibido: `NAP ${key}` };
+  }
+  m = nome.match(/^DG[_\s-]?(\d+)([A-Z]*)$/);
+  if (m) {
+    const suf = (m[2] || "").toLowerCase();
+    const key = `DG_${m[1]}${suf}`;
+    return { nomeKmz: key, tipo: "DG", prefixoNap: key, nomeExibido: `NAP ${key}` };
+  }
   // CTO_NNNN com sufixo alfabético opcional (CTO_0201A -> CTO_0201a)
   m = nome.match(/^CTO[_\s-]?(\d+)([A-Z]*)$/);
   if (m) {
