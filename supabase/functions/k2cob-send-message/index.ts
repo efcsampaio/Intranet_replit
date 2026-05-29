@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
     }
 
     if (!evoOk) {
-      await notifyAdminsPush(admin, {
+      await notifyAdminsPush({
         title: "K2Cob: falha ao enviar WhatsApp",
         body: `Conversa ${conv.id.slice(0, 8)} — ${conv.phone}`,
         dedupeKey: `k2cob-send-fail:${conv.id}`,
