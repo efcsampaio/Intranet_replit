@@ -101,7 +101,7 @@ const K2Cob = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
       <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
       <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
