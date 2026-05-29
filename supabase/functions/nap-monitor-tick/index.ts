@@ -65,10 +65,8 @@ Deno.serve(async (req) => {
 
   try {
     // 1) Candidatos: NAPs com >=5 clientes ativos conhecidos
-    let candidatos: string[] = [];
+    const contagem = new Map<string, number>();
     {
-      // Paginar clientes_ixc (PostgREST cap ~1000)
-      const contagem = new Map<string, number>();
       const PAGE = 1000;
       for (let from = 0; from < 200000; from += PAGE) {
         const { data, error } = await admin
@@ -85,18 +83,28 @@ Deno.serve(async (req) => {
         });
         if (data.length < PAGE) break;
       }
-      candidatos = Array.from(contagem.entries())
-        .filter(([, n]) => n >= MIN_ATIVOS)
-        .map(([prefixo]) => prefixo)
-        .slice(0, MAX_NAPS_POR_CICLO);
     }
+    const todosCandidatos = Array.from(contagem.entries())
+      .filter(([, n]) => n >= MIN_ATIVOS)
+      .map(([prefixo]) => prefixo);
 
-    // 2) Estados anteriores
+    // 2) Estados anteriores (de TODOS, para rotacionar)
     const { data: estadosAtuais } = await admin
       .from("nap_monitor_state")
-      .select("prefixo_nap, last_ativos, last_online, in_alarm");
-    const estadoMap = new Map<string, { last_ativos: number; last_online: number; in_alarm: boolean }>();
+      .select("prefixo_nap, last_ativos, last_online, in_alarm, last_check_at");
+    const estadoMap = new Map<string, { last_ativos: number; last_online: number; in_alarm: boolean; last_check_at: string | null }>();
     (estadosAtuais ?? []).forEach((s: any) => estadoMap.set(s.prefixo_nap, s));
+
+    // Rotação: NAPs nunca checadas primeiro, depois as mais antigas.
+    // Garante varredura completa em ~ceil(1699/250)≈7 ciclos (35 min).
+    const candidatos = todosCandidatos
+      .sort((a, b) => {
+        const ta = estadoMap.get(a)?.last_check_at ?? "";
+        const tb = estadoMap.get(b)?.last_check_at ?? "";
+        return ta.localeCompare(tb); // "" (nunca checada) vem antes
+      })
+      .slice(0, MAX_NAPS_POR_CICLO);
+
 
     // 3) Para cada candidato consulta IXC (com concorrência limitada)
     const novosAlarmes: Array<{ prefixo: string; ativos: number; previo_online: number }> = [];
