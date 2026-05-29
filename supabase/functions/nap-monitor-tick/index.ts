@@ -167,8 +167,7 @@ Deno.serve(async (req) => {
     //    (alarme já vem direto da OLT — não consome processamento aqui).
     const supressao = novosAlarmes.length > MAX_ALARMES_SIMULTANEOS;
 
-    // 6) Dispara alarmes (insert + WhatsApp) — só se não estiver suprimido
-    const creds = getCloudCredentials();
+    // 6) Dispara alarmes (insert + WhatsApp via Evolution + push admins) — só se não estiver suprimido
     if (!supressao) {
       for (const a of novosAlarmes) {
         const texto = [
@@ -182,24 +181,38 @@ Deno.serve(async (req) => {
         ].join("\n");
 
         let enviado = false;
-        if (creds) {
-          for (const dest of INFRA_NUMBERS) {
-            try {
-              const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
-              if (r.ok) enviado = true;
-            } catch (e) { console.error("[nap-monitor] whatsapp fail", e); }
+        const respostas: any[] = [];
+        for (const dest of INFRA_NUMBERS) {
+          try {
+            const r = await sendHandoffText({ phone: sanitizePhone(dest), text: texto });
+            respostas.push({ dest, ok: r.ok, status: r.status, error: r.error });
+            if (r.ok) enviado = true;
+          } catch (e) {
+            console.error("[nap-monitor] evolution fail", e);
+            respostas.push({ dest, error: String(e) });
           }
         }
+
+        // Fallback: push para admins se WhatsApp falhar
+        if (!enviado) {
+          await notifyAdminsPush({
+            title: `🚨 NAP ${a.prefixo} offline`,
+            body: `${a.ativos} clientes caíram (antes ${a.previo_online} online). WhatsApp infra falhou.`,
+            dedupeKey: `nap-alarm-${a.prefixo}`,
+          });
+        }
+
         await admin.from("nap_monitor_alarms").insert({
           prefixo_nap: a.prefixo,
           ativos_total: a.ativos,
           whatsapp_enviado: enviado,
-          detalhes: { previo_online: a.previo_online, texto },
+          detalhes: { previo_online: a.previo_online, texto, respostas },
         });
       }
     } else {
       console.warn(`[nap-monitor] supressão: ${novosAlarmes.length} NAPs caíram simultaneamente (>${MAX_ALARMES_SIMULTANEOS}) — provável fibra primária, alarme delegado à OLT`);
     }
+
 
     return new Response(JSON.stringify({
       ok: true,
