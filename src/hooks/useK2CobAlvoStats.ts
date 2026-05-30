@@ -25,7 +25,6 @@ export interface K2CobAlvoStats {
   // Buckets em atraso
   atr_ate_7: BucketStats;
   atr_7_10: BucketStats;
-  atr_mais_10: BucketStats;
 }
 
 const empty = (): BucketStats => ({ count: 0, valor: 0 });
@@ -62,7 +61,6 @@ export function useK2CobAlvoStats() {
       const bloq_mais_60 = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
-      const atr_mais_10 = empty();
 
       const PAGE = 1000;
       const total = totalRes.count ?? 0;
@@ -95,12 +93,14 @@ export function useK2CobAlvoStats() {
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
             valor_atraso += v;
-            let b: BucketStats;
-            if (d > 10) b = atr_mais_10;
-            else if (d >= 8) b = atr_7_10;
-            else b = atr_ate_7;
-            b.count += 1;
-            b.valor += v;
+            let b: BucketStats | null;
+            if (d >= 8) b = atr_7_10;
+            else if (d >= 0) b = atr_ate_7;
+            else b = null;
+            if (b) {
+              b.count += 1;
+              b.valor += v;
+            }
           }
         }
       }
@@ -122,7 +122,6 @@ export function useK2CobAlvoStats() {
         bloq_mais_60,
         atr_ate_7,
         atr_7_10,
-        atr_mais_10,
       });
       setLoading(false);
   }, []);

@@ -4,6 +4,7 @@ import { Ban, AlertTriangle, RefreshCw, Loader2 } from "lucide-react";
 import { useK2CobAlvoStats, type BucketStats } from "@/hooks/useK2CobAlvoStats";
 import { useState } from "react";
 import { toast } from "sonner";
+import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 
 const fmtMoney = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -12,6 +13,8 @@ const fmtNum = (n: number) => n.toLocaleString("pt-BR");
 export default function K2CobAlvoKpis() {
   const { stats, loading, triggerSync } = useK2CobAlvoStats();
   const [syncing, setSyncing] = useState(false);
+  const [filter, setFilter] = useState<AlvoListFilter | null>(null);
+  const openFilter = (f: AlvoListFilter) => setFilter(f);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -65,12 +68,66 @@ export default function K2CobAlvoKpis() {
         loading={loading}
         color="text-red-400"
         ring="border-red-500/20 bg-red-500/5"
+        onOpenTotal={() =>
+          openFilter({
+            statusLabel: "bloqueio_auto",
+            title: "Bloqueio automático — todos os contratos",
+          })
+        }
         buckets={[
-          { label: "Até 10 dias", data: stats?.bloq_ate_10 },
-          { label: "11 a 20 dias", data: stats?.bloq_11_20 },
-          { label: "21 a 30 dias", data: stats?.bloq_21_30 },
-          { label: "31 a 60 dias", data: stats?.bloq_31_60 },
-          { label: "+60 dias", data: stats?.bloq_mais_60 },
+          {
+            label: "Até 10 dias",
+            data: stats?.bloq_ate_10,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                maxDias: 10,
+                title: "Bloqueio automático · até 10 dias",
+              }),
+          },
+          {
+            label: "11 a 20 dias",
+            data: stats?.bloq_11_20,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 11,
+                maxDias: 20,
+                title: "Bloqueio automático · 11 a 20 dias",
+              }),
+          },
+          {
+            label: "21 a 30 dias",
+            data: stats?.bloq_21_30,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 21,
+                maxDias: 30,
+                title: "Bloqueio automático · 21 a 30 dias",
+              }),
+          },
+          {
+            label: "31 a 60 dias",
+            data: stats?.bloq_31_60,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 31,
+                maxDias: 60,
+                title: "Bloqueio automático · 31 a 60 dias",
+              }),
+          },
+          {
+            label: "+60 dias",
+            data: stats?.bloq_mais_60,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 61,
+                title: "Bloqueio automático · mais de 60 dias",
+              }),
+          },
         ]}
       />
 
@@ -83,11 +140,45 @@ export default function K2CobAlvoKpis() {
         loading={loading}
         color="text-amber-400"
         ring="border-amber-500/20 bg-amber-500/5"
+        onOpenTotal={() =>
+          openFilter({
+            statusLabel: "em_atraso",
+            title: "Em atraso — todos os contratos",
+          })
+        }
         buckets={[
-          { label: "Até 7 dias", data: stats?.atr_ate_7, hint: "Antes do bloqueio" },
-          { label: "7 a 10 dias", data: stats?.atr_7_10, hint: "Desbloqueio de confiança" },
-          { label: "+10 dias", data: stats?.atr_mais_10 },
+          {
+            label: "Até 7 dias",
+            data: stats?.atr_ate_7,
+            hint: "Antes do bloqueio",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                maxDias: 7,
+                title: "Em atraso · até 7 dias",
+                hint: "Antes do bloqueio",
+              }),
+          },
+          {
+            label: "7 a 10 dias",
+            data: stats?.atr_7_10,
+            hint: "Desbloqueio de confiança",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                minDias: 8,
+                maxDias: 10,
+                title: "Em atraso · 7 a 10 dias",
+                hint: "Desbloqueio de confiança",
+              }),
+          },
         ]}
+      />
+
+      <K2CobAlvoListDialog
+        open={!!filter}
+        onOpenChange={(v) => !v && setFilter(null)}
+        filter={filter}
       />
     </div>
   );
@@ -102,6 +193,7 @@ function CategoryRow({
   color,
   ring,
   buckets,
+  onOpenTotal,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -110,7 +202,8 @@ function CategoryRow({
   loading: boolean;
   color: string;
   ring: string;
-  buckets: { label: string; data?: BucketStats; hint?: string }[];
+  buckets: { label: string; data?: BucketStats; hint?: string; onClick?: () => void }[];
+  onOpenTotal?: () => void;
 }) {
   return (
     <Card className={`p-4 border ${ring}`}>
@@ -119,7 +212,11 @@ function CategoryRow({
           {icon}
           <span className="font-semibold">{label}</span>
         </div>
-        <div className="flex items-center gap-6">
+        <button
+          type="button"
+          onClick={onOpenTotal}
+          className="flex items-center gap-6 text-left rounded-md px-2 py-1 -mx-2 hover:bg-white/5 transition-colors"
+        >
           <div>
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Contratos
@@ -136,7 +233,7 @@ function CategoryRow({
               {loading ? "…" : fmtMoney(valor)}
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       <div
@@ -150,6 +247,7 @@ function CategoryRow({
             hint={b.hint}
             data={b.data}
             loading={loading}
+            onClick={b.onClick}
           />
         ))}
       </div>
@@ -162,14 +260,20 @@ function SubCard({
   hint,
   data,
   loading,
+  onClick,
 }: {
   label: string;
   hint?: string;
   data?: BucketStats;
   loading: boolean;
+  onClick?: () => void;
 }) {
   return (
-    <div className="rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/70 transition-colors">
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-left rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/80 hover:border-white/20 transition-colors cursor-pointer"
+    >
       <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
         {label}
       </div>
@@ -180,6 +284,6 @@ function SubCard({
       <div className="text-[11px] text-emerald-400 font-medium">
         {loading ? "" : fmtMoney(data?.valor ?? 0)}
       </div>
-    </div>
+    </button>
   );
 }
