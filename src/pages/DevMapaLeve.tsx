@@ -270,9 +270,10 @@ export default function DevMapaLeve() {
       numero_nap: r.numero_nap,
       total_clientes_nap: r.total_ativos ?? 0,
       total_ativos: r.total_ativos ?? 0,
+      cancelados_ultimo_ano: r.cancelados_ultimo_ano ?? 0,
       capacidade: r.capacidade ?? 16,
       ocupacao_pct: r.ocupacao_pct ?? 0,
-      status_cor: statusFromOccupation(r.total_ativos ?? 0, r.capacidade ?? 16, r.ocupacao_pct ?? null),
+      status_cor: statusFromOccupation(r.total_ativos ?? 0, r.capacidade ?? 16, r.ocupacao_pct ?? null, r.cancelados_ultimo_ano ?? 0),
       bairros: null,
       qtd_ruas: null,
     })).filter((r) => r.prefixo_nap));
