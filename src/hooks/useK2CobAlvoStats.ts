@@ -61,7 +61,6 @@ export function useK2CobAlvoStats() {
       const bloq_mais_60 = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
-      const atr_mais_10 = empty();
 
       const PAGE = 1000;
       const total = totalRes.count ?? 0;
