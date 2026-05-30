@@ -118,8 +118,17 @@ const LIMITES_CAPACIDADE: Record<number, { saudavel: number; atencao: number }> 
   24: { saudavel: 20, atencao: 23 },
 };
 
-function statusFromOccupation(totalAtivos: number, capacidade: number, ocupacaoPct: number | null): NapResumo["status_cor"] {
-  if ((totalAtivos ?? 0) <= 0) return "roxo";
+function statusFromOccupation(
+  totalAtivos: number,
+  capacidade: number,
+  ocupacaoPct: number | null,
+  canceladosUltimoAno: number = 0,
+): NapResumo["status_cor"] {
+  if ((totalAtivos ?? 0) <= 0) {
+    // Caixa ativa (já teve clientes que cancelaram) mas hoje sem nenhum ativo
+    if ((canceladosUltimoAno ?? 0) > 0) return "azul";
+    return "roxo";
+  }
   const lim = LIMITES_CAPACIDADE[capacidade];
   if (lim) {
     if (totalAtivos > lim.atencao) return "vermelho";
