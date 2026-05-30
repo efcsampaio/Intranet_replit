@@ -168,15 +168,15 @@ function SubCard({
   loading: boolean;
 }) {
   return (
-    <div className="rounded-md border border-border/50 bg-background/40 p-3">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+    <div className="rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/70 transition-colors">
+      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
         {label}
       </div>
-      {hint && <div className="text-[10px] text-muted-foreground/70 italic">{hint}</div>}
-      <div className="mt-1.5 text-lg font-bold text-foreground leading-tight">
+      {hint && <div className="text-[10px] text-slate-500 italic">{hint}</div>}
+      <div className="mt-1.5 text-lg font-bold text-slate-100 leading-tight">
         {loading ? "…" : fmtNum(data?.count ?? 0)}
       </div>
-      <div className="text-[11px] text-emerald-400/90">
+      <div className="text-[11px] text-emerald-400 font-medium">
         {loading ? "" : fmtMoney(data?.valor ?? 0)}
       </div>
     </div>
