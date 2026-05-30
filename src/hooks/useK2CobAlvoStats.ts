@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface BucketStats {
@@ -20,6 +20,7 @@ export interface K2CobAlvoStats {
   bloq_ate_10: BucketStats;
   bloq_11_20: BucketStats;
   bloq_21_30: BucketStats;
+  bloq_31_60: BucketStats;
   bloq_mais_60: BucketStats;
   // Buckets em atraso
   atr_ate_7: BucketStats;
@@ -33,9 +34,7 @@ export function useK2CobAlvoStats() {
   const [stats, setStats] = useState<K2CobAlvoStats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
+  const load = useCallback(async () => {
       const [totalRes, latestRes] = await Promise.all([
         supabase
           .from("k2cob_contratos_alvo" as any)
@@ -59,6 +58,7 @@ export function useK2CobAlvoStats() {
       const bloq_ate_10 = empty();
       const bloq_11_20 = empty();
       const bloq_21_30 = empty();
+      const bloq_31_60 = empty();
       const bloq_mais_60 = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
@@ -86,6 +86,7 @@ export function useK2CobAlvoStats() {
             valor_bloqueio += v;
             let b: BucketStats;
             if (d > 60) b = bloq_mais_60;
+            else if (d >= 31) b = bloq_31_60;
             else if (d >= 21) b = bloq_21_30;
             else if (d >= 11) b = bloq_11_20;
             else b = bloq_ate_10;
@@ -104,7 +105,6 @@ export function useK2CobAlvoStats() {
         }
       }
 
-      if (!mounted) return;
       setStats({
         total,
         bloqueio_auto,
@@ -118,23 +118,32 @@ export function useK2CobAlvoStats() {
         bloq_ate_10,
         bloq_11_20,
         bloq_21_30,
+        bloq_31_60,
         bloq_mais_60,
         atr_ate_7,
         atr_7_10,
         atr_mais_10,
       });
       setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const safeLoad = async () => {
+      if (!mounted) return;
+      await load();
     };
-    load();
-    const t = setInterval(load, 5 * 60_000);
+    safeLoad();
+    const t = setInterval(safeLoad, 5 * 60_000);
     return () => {
       mounted = false;
       clearInterval(t);
     };
-  }, []);
+  }, [load]);
 
   const triggerSync = async () => {
     const { error } = await supabase.functions.invoke("k2cob-sync-contratos-alvo");
+    if (!error) await load();
     return !error;
   };
 
