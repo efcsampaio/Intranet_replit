@@ -146,7 +146,7 @@ export function useK2CobAlvoStats() {
     const sync = supabase.functions.invoke("k2cob-sync-contratos-alvo");
     void sync.then(({ error }) => {
       if (!error) void load();
-    });
+    }).catch(() => void load());
     setTimeout(() => void load(), 8_000);
     setTimeout(() => void load(), 35_000);
     return true;
