@@ -68,12 +68,66 @@ export default function K2CobAlvoKpis() {
         loading={loading}
         color="text-red-400"
         ring="border-red-500/20 bg-red-500/5"
+        onOpenTotal={() =>
+          openFilter({
+            statusLabel: "bloqueio_auto",
+            title: "Bloqueio automático — todos os contratos",
+          })
+        }
         buckets={[
-          { label: "Até 10 dias", data: stats?.bloq_ate_10 },
-          { label: "11 a 20 dias", data: stats?.bloq_11_20 },
-          { label: "21 a 30 dias", data: stats?.bloq_21_30 },
-          { label: "31 a 60 dias", data: stats?.bloq_31_60 },
-          { label: "+60 dias", data: stats?.bloq_mais_60 },
+          {
+            label: "Até 10 dias",
+            data: stats?.bloq_ate_10,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                maxDias: 10,
+                title: "Bloqueio automático · até 10 dias",
+              }),
+          },
+          {
+            label: "11 a 20 dias",
+            data: stats?.bloq_11_20,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 11,
+                maxDias: 20,
+                title: "Bloqueio automático · 11 a 20 dias",
+              }),
+          },
+          {
+            label: "21 a 30 dias",
+            data: stats?.bloq_21_30,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 21,
+                maxDias: 30,
+                title: "Bloqueio automático · 21 a 30 dias",
+              }),
+          },
+          {
+            label: "31 a 60 dias",
+            data: stats?.bloq_31_60,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 31,
+                maxDias: 60,
+                title: "Bloqueio automático · 31 a 60 dias",
+              }),
+          },
+          {
+            label: "+60 dias",
+            data: stats?.bloq_mais_60,
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 61,
+                title: "Bloqueio automático · mais de 60 dias",
+              }),
+          },
         ]}
       />
 
@@ -86,11 +140,45 @@ export default function K2CobAlvoKpis() {
         loading={loading}
         color="text-amber-400"
         ring="border-amber-500/20 bg-amber-500/5"
+        onOpenTotal={() =>
+          openFilter({
+            statusLabel: "em_atraso",
+            title: "Em atraso — todos os contratos",
+          })
+        }
         buckets={[
-          { label: "Até 7 dias", data: stats?.atr_ate_7, hint: "Antes do bloqueio" },
-          { label: "7 a 10 dias", data: stats?.atr_7_10, hint: "Desbloqueio de confiança" },
-          { label: "+10 dias", data: stats?.atr_mais_10 },
+          {
+            label: "Até 7 dias",
+            data: stats?.atr_ate_7,
+            hint: "Antes do bloqueio",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                maxDias: 7,
+                title: "Em atraso · até 7 dias",
+                hint: "Antes do bloqueio",
+              }),
+          },
+          {
+            label: "7 a 10 dias",
+            data: stats?.atr_7_10,
+            hint: "Desbloqueio de confiança",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                minDias: 8,
+                maxDias: 10,
+                title: "Em atraso · 7 a 10 dias",
+                hint: "Desbloqueio de confiança",
+              }),
+          },
         ]}
+      />
+
+      <K2CobAlvoListDialog
+        open={!!filter}
+        onOpenChange={(v) => !v && setFilter(null)}
+        filter={filter}
       />
     </div>
   );
