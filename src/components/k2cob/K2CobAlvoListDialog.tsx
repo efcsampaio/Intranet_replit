@@ -17,8 +17,6 @@ export interface AlvoListFilter {
 interface Row {
   ixc_contract_id: string;
   client_name: string | null;
-  plano: string | null;
-  plano_valor: number | null;
   valor_em_aberto: number | null;
   dias_atraso: number | null;
 }
