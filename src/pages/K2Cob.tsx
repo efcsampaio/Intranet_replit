@@ -232,8 +232,7 @@ const K2Cob = () => {
             </div>
           ) : (
             <>
-              {/* KPIs da carteira de cobrança */}
-              <K2CobAlvoKpis />
+
 
               {/* Status banner */}
               {status === "pausa" && (
