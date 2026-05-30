@@ -811,7 +811,7 @@ export default function DevMapaLeve() {
                                       ...r,
                                       capacidade,
                                       ocupacao_pct: pct,
-                                      status_cor: statusFromOccupation(r.total_ativos ?? 0, capacidade, pct),
+                                      status_cor: statusFromOccupation(r.total_ativos ?? 0, capacidade, pct, r.cancelados_ultimo_ano ?? 0),
                                     }
                                   : r,
                               ),
