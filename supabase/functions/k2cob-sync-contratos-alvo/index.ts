@@ -119,56 +119,68 @@ async function fetchClientesByIds(apiToken: string, ids: string[]): Promise<Reco
   return map;
 }
 
-// Soma fn_areceber em aberto (status='A') POR CONTRATO (filtro "in" no grid não funciona consistentemente no IXC)
-// Concorrência paralela para varrer milhares de contratos rápido.
-const CONCURRENCY_OPEN = 24;
+// Soma fn_areceber vencido/em aberto (status='A') varrendo o financeiro uma vez.
+// O IXC tem falhado tanto com filtro IN quanto com milhares de chamadas por contrato;
+// buscar por status/data e filtrar os contratos alvo localmente é mais estável.
+const OPEN_RP = 5000;
+const saoPauloToday = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
 async function fetchAbertoByContratos(
   apiToken: string,
   contractIds: string[],
 ): Promise<Record<string, { valor: number; titulos: number; vencMin: string | null }>> {
   const map: Record<string, { valor: number; titulos: number; vencMin: string | null }> = {};
-  let okCount = 0;
-  let errCount = 0;
-  for (let i = 0; i < contractIds.length; i += CONCURRENCY_OPEN) {
-    const batch = contractIds.slice(i, i + CONCURRENCY_OPEN);
-    await Promise.all(
-      batch.map(async (cid) => {
-        try {
-          const grid = JSON.stringify([
-            { TB: "fn_areceber.status", OP: "=", P: "A" },
-          ]);
-          const data = await ixcRequest(apiToken, "fn_areceber", {
-            qtype: "fn_areceber.id_contrato",
-            query: cid,
-            oper: "=",
-            page: "1",
-            rp: "100",
-            sortname: "fn_areceber.data_vencimento",
-            sortorder: "asc",
-            grid_param: grid,
-          });
-          const reg = Array.isArray(data?.registros) ? data.registros : [];
-          if (i === 0 && cid === batch[0]) {
-            console.log("[sync-alvo] sample fn_areceber keys:", reg[0] ? Object.keys(reg[0]).join(",") : "EMPTY");
-          }
-          if (!reg.length) { okCount++; return; }
-          let valor = 0;
-          let vencMin: string | null = null;
-          for (const r of reg) {
-            valor += toNum(r.valor) || toNum(r.valor_total);
-            const venc = toDate(r.data_vencimento);
-            if (venc && (!vencMin || venc < vencMin)) vencMin = venc;
-          }
-          map[cid] = { valor, titulos: reg.length, vencMin };
-          okCount++;
-        } catch (e) {
-          errCount++;
-          if (errCount < 5) console.warn("[sync-alvo] fn_areceber contrato err", cid, (e as Error).message);
-        }
-      }),
-    );
+  const alvo = new Set(contractIds.map((id) => String(id).trim()).filter(Boolean));
+  const today = saoPauloToday();
+  const grid = JSON.stringify([
+    { TB: "fn_areceber.status", OP: "=", P: "A" },
+    { TB: "fn_areceber.data_vencimento", OP: "<=", P: today },
+  ]);
+
+  let page = 1;
+  let total = Number.POSITIVE_INFINITY;
+  let scanned = 0;
+  while (scanned < total && page <= 100) {
+    const data = await ixcRequest(apiToken, "fn_areceber", {
+      qtype: "fn_areceber.id",
+      query: "",
+      oper: "=",
+      page: String(page),
+      rp: String(OPEN_RP),
+      sortname: "fn_areceber.data_vencimento",
+      sortorder: "asc",
+      grid_param: grid,
+    });
+    const reg = Array.isArray(data?.registros) ? data.registros : [];
+    if (page === 1) {
+      const parsedTotal = parseInt(String(data?.total ?? reg.length), 10);
+      total = Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : reg.length;
+      console.log("[sync-alvo] sample fn_areceber keys:", reg[0] ? Object.keys(reg[0]).join(",") : "EMPTY");
+    }
+    if (!reg.length) break;
+
+    for (const r of reg) {
+      const cid = String(r.id_contrato ?? r.id_cliente_contrato ?? "").trim();
+      if (!cid || !alvo.has(cid)) continue;
+      const current = map[cid] ?? { valor: 0, titulos: 0, vencMin: null };
+      current.valor += toNum(r.valor_aberto) || toNum(r.valor) || toNum(r.valor_total) || toNum(r.saldo);
+      current.titulos += 1;
+      const venc = toDate(r.data_vencimento);
+      if (venc && (!current.vencMin || venc < current.vencMin)) current.vencMin = venc;
+      map[cid] = current;
+    }
+
+    scanned += reg.length;
+    if (reg.length < OPEN_RP) break;
+    page += 1;
   }
-  console.log(`[sync-alvo] aberto: ok=${okCount} err=${errCount} comDivida=${Object.keys(map).length}`);
+  console.log(`[sync-alvo] aberto: scanned=${scanned} alvoComDivida=${Object.keys(map).length}`);
   return map;
 }
 
