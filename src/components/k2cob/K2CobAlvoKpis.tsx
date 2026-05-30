@@ -69,6 +69,7 @@ export default function K2CobAlvoKpis() {
           { label: "Até 10 dias", data: stats?.bloq_ate_10 },
           { label: "11 a 20 dias", data: stats?.bloq_11_20 },
           { label: "21 a 30 dias", data: stats?.bloq_21_30 },
+          { label: "31 a 60 dias", data: stats?.bloq_31_60 },
           { label: "+60 dias", data: stats?.bloq_mais_60 },
         ]}
       />
