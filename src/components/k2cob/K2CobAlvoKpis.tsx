@@ -193,6 +193,7 @@ function CategoryRow({
   color,
   ring,
   buckets,
+  onOpenTotal,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -201,7 +202,8 @@ function CategoryRow({
   loading: boolean;
   color: string;
   ring: string;
-  buckets: { label: string; data?: BucketStats; hint?: string }[];
+  buckets: { label: string; data?: BucketStats; hint?: string; onClick?: () => void }[];
+  onOpenTotal?: () => void;
 }) {
   return (
     <Card className={`p-4 border ${ring}`}>
@@ -210,7 +212,11 @@ function CategoryRow({
           {icon}
           <span className="font-semibold">{label}</span>
         </div>
-        <div className="flex items-center gap-6">
+        <button
+          type="button"
+          onClick={onOpenTotal}
+          className="flex items-center gap-6 text-left rounded-md px-2 py-1 -mx-2 hover:bg-white/5 transition-colors"
+        >
           <div>
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Contratos
@@ -227,7 +233,7 @@ function CategoryRow({
               {loading ? "…" : fmtMoney(valor)}
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       <div
@@ -241,6 +247,7 @@ function CategoryRow({
             hint={b.hint}
             data={b.data}
             loading={loading}
+            onClick={b.onClick}
           />
         ))}
       </div>
@@ -253,14 +260,20 @@ function SubCard({
   hint,
   data,
   loading,
+  onClick,
 }: {
   label: string;
   hint?: string;
   data?: BucketStats;
   loading: boolean;
+  onClick?: () => void;
 }) {
   return (
-    <div className="rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/70 transition-colors">
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-left rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/80 hover:border-white/20 transition-colors cursor-pointer"
+    >
       <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
         {label}
       </div>
@@ -271,6 +284,6 @@ function SubCard({
       <div className="text-[11px] text-emerald-400 font-medium">
         {loading ? "" : fmtMoney(data?.valor ?? 0)}
       </div>
-    </div>
+    </button>
   );
 }
