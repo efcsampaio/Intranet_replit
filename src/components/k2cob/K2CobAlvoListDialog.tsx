@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2 } from "lucide-react";
+import { Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 
 const fmtMoney = (n: number) =>
   Number(n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
@@ -21,6 +22,8 @@ interface Row {
   dias_atraso: number | null;
 }
 
+const PAGE_SIZE = 10;
+
 export default function K2CobAlvoListDialog({
   open,
   onOpenChange,
@@ -32,6 +35,8 @@ export default function K2CobAlvoListDialog({
 }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (!open || !filter) return;
@@ -39,6 +44,8 @@ export default function K2CobAlvoListDialog({
     (async () => {
       setLoading(true);
       setRows([]);
+      setPage(1);
+      setSearch("");
       let q = supabase
         .from("k2cob_contratos_alvo" as any)
         .select("ixc_contract_id,client_name,valor_em_aberto,dias_atraso")
@@ -57,6 +64,16 @@ export default function K2CobAlvoListDialog({
     };
   }, [open, filter]);
 
+  const filtered = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    if (!s) return rows;
+    return rows.filter((r) => (r.client_name ?? "").toLowerCase().includes(s));
+  }, [rows, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl bg-slate-950 border-white/10 text-slate-100">
@@ -67,8 +84,19 @@ export default function K2CobAlvoListDialog({
           )}
         </DialogHeader>
 
-        <div className="text-xs text-slate-400 mb-2">
-          {loading ? "Carregando..." : `${rows.length} contrato(s)`}
+        <div className="flex items-center gap-3 mb-2">
+          <Input
+            placeholder="Buscar cliente por nome..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
+          />
+          <div className="text-xs text-slate-400 whitespace-nowrap">
+            {loading ? "Carregando..." : `${filtered.length} contrato(s)`}
+          </div>
         </div>
 
         <div className="max-h-[60vh] overflow-auto rounded-md border border-white/10">
@@ -89,7 +117,7 @@ export default function K2CobAlvoListDialog({
                   </td>
                 </tr>
               )}
-              {!loading && rows.length === 0 && (
+              {!loading && paginated.length === 0 && (
                 <tr>
                   <td colSpan={3} className="px-3 py-8 text-center text-slate-500">
                     Nenhum contrato encontrado neste filtro.
@@ -97,7 +125,7 @@ export default function K2CobAlvoListDialog({
                 </tr>
               )}
               {!loading &&
-                rows.map((r) => (
+                paginated.map((r) => (
                   <tr
                     key={r.ixc_contract_id}
                     className="border-t border-white/5 hover:bg-slate-900/50"
@@ -114,6 +142,32 @@ export default function K2CobAlvoListDialog({
             </tbody>
           </table>
         </div>
+
+        {!loading && filtered.length > 0 && (
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-xs text-slate-400">
+              Página {currentPage} de {totalPages}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                className="inline-flex items-center justify-center h-8 px-3 rounded-md border border-white/10 bg-slate-900 text-slate-200 text-sm hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="h-4 w-4 mr-1" />
+                Anterior
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                className="inline-flex items-center justify-center h-8 px-3 rounded-md border border-white/10 bg-slate-900 text-slate-200 text-sm hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Próxima
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </button>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
