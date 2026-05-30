@@ -41,7 +41,7 @@ export default function K2CobAlvoListDialog({
       setRows([]);
       let q = supabase
         .from("k2cob_contratos_alvo" as any)
-        .select("ixc_contract_id,client_name,plano,plano_valor,valor_em_aberto,dias_atraso")
+        .select("ixc_contract_id,client_name,valor_em_aberto,dias_atraso")
         .eq("status_label", filter.statusLabel)
         .order("dias_atraso", { ascending: false })
         .limit(2000);
