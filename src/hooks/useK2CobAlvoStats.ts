@@ -25,7 +25,6 @@ export interface K2CobAlvoStats {
   // Buckets em atraso
   atr_ate_7: BucketStats;
   atr_7_10: BucketStats;
-  atr_mais_10: BucketStats;
 }
 
 const empty = (): BucketStats => ({ count: 0, valor: 0 });
