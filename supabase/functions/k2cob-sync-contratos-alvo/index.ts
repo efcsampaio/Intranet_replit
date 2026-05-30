@@ -211,10 +211,12 @@ Deno.serve(async (req) => {
       new Set(contratos.map((c) => String(c.id_cliente ?? "").trim()).filter(Boolean)),
     );
 
+    const contratoIds = contratos.map((c) => String(c.id ?? "").trim()).filter(Boolean);
+
     // 2) enriquecimento em paralelo
     const [clientesMap, abertoMap] = await Promise.all([
       fetchClientesByIds(apiToken, clienteIds),
-      fetchAbertoByClientes(apiToken, clienteIds),
+      fetchAbertoByContratos(apiToken, contratoIds),
     ]);
 
     const hoje = new Date();
@@ -222,7 +224,7 @@ Deno.serve(async (req) => {
       const idContrato = String(c.id);
       const idCliente = String(c.id_cliente ?? "");
       const cli = clientesMap[idCliente] ?? {};
-      const aberto = abertoMap[idCliente] ?? { valor: 0, titulos: 0, vencMin: null };
+      const aberto = abertoMap[idContrato] ?? { valor: 0, titulos: 0, vencMin: null };
       const statusInternet = String(c.status_internet ?? "").toUpperCase();
       const statusLabel = statusInternet === "CA" ? "bloqueio_auto" : "em_atraso";
       const phone = onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone);
