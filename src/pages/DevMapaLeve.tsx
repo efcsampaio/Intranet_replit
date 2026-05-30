@@ -33,9 +33,10 @@ type NapResumo = {
   prefixo_nap: string;
   total_clientes_nap?: number | null;
   total_ativos?: number | null;
+  cancelados_ultimo_ano?: number | null;
   capacidade?: number | null;
   ocupacao_pct: number | null;
-  status_cor: "verde" | "amarelo" | "vermelho" | "roxo";
+  status_cor: "verde" | "amarelo" | "vermelho" | "roxo" | "azul";
   bairros?: string[] | null;
   qtd_ruas?: number | null;
   numero_nap?: string | number | null;
@@ -85,6 +86,7 @@ const corHex: Record<NapResumo["status_cor"], string> = {
   amarelo: "#f59e0b",
   vermelho: "#ef4444",
   roxo: "#a855f7",
+  azul: "#3b82f6",
 };
 
 const corLabel: Record<NapResumo["status_cor"], string> = {
@@ -92,6 +94,7 @@ const corLabel: Record<NapResumo["status_cor"], string> = {
   amarelo: "Atenção",
   vermelho: "Crítico",
   roxo: "Sem logins",
+  azul: "Ativa sem clientes",
 };
 
 // Comprimento aproximado do trecho de rua pintado por NAP, em metros
