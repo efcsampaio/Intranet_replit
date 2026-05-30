@@ -148,14 +148,14 @@ export default function K2CobAlvoKpis() {
         }
         buckets={[
           {
-            label: "Até 7 dias",
+            label: "Até 6 dias",
             data: stats?.atr_ate_7,
             hint: "Antes do bloqueio",
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
-                maxDias: 7,
-                title: "Em atraso · até 7 dias",
+                maxDias: 6,
+                title: "Em atraso · até 6 dias",
                 hint: "Antes do bloqueio",
               }),
           },
@@ -166,7 +166,7 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
-                minDias: 8,
+                minDias: 7,
                 maxDias: 10,
                 title: "Em atraso · 7 a 10 dias",
                 hint: "Desbloqueio de confiança",
