@@ -169,12 +169,9 @@ const K2Cob = () => {
             )}
           </div>
 
-          {/* KPIs da carteira de cobrança — sempre visíveis */}
-          <K2CobAlvoKpis />
-
           {!sessionActive ? (
             // Gate de login do agente
-            <div className="flex items-center justify-center min-h-[40vh]">
+            <div className="flex items-center justify-center min-h-[60vh]">
               <Card className="p-8 w-full max-w-md">
                 <div className="text-center">
                   <div className="mx-auto h-14 w-14 rounded-full bg-cyan-500/10 flex items-center justify-center mb-4">
@@ -232,7 +229,8 @@ const K2Cob = () => {
             </div>
           ) : (
             <>
-
+              {/* KPIs da carteira de cobrança */}
+              <K2CobAlvoKpis />
 
               {/* Status banner */}
               {status === "pausa" && (
