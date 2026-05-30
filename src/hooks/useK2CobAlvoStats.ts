@@ -1,15 +1,33 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+export interface BucketStats {
+  count: number;
+  valor: number;
+}
+
 export interface K2CobAlvoStats {
   total: number;
   bloqueio_auto: number;
   em_atraso: number;
   valor_total: number;
+  valor_bloqueio: number;
+  valor_atraso: number;
   ticket_medio: number;
   dias_atraso_medio: number;
   snapshot_em: string | null;
+  // Buckets bloqueio automático
+  bloq_ate_10: BucketStats;
+  bloq_11_20: BucketStats;
+  bloq_21_30: BucketStats;
+  bloq_mais_60: BucketStats;
+  // Buckets em atraso
+  atr_ate_7: BucketStats;
+  atr_7_10: BucketStats;
+  atr_mais_10: BucketStats;
 }
+
+const empty = (): BucketStats => ({ count: 0, valor: 0 });
 
 export function useK2CobAlvoStats() {
   const [stats, setStats] = useState<K2CobAlvoStats | null>(null);
@@ -18,16 +36,7 @@ export function useK2CobAlvoStats() {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
-      // Counts por status_label — head:true evita trazer linhas
-      const [bloqRes, atrRes, totalRes, latestRes] = await Promise.all([
-        supabase
-          .from("k2cob_contratos_alvo" as any)
-          .select("ixc_contract_id", { count: "exact", head: true })
-          .eq("status_label", "bloqueio_auto"),
-        supabase
-          .from("k2cob_contratos_alvo" as any)
-          .select("ixc_contract_id", { count: "exact", head: true })
-          .eq("status_label", "em_atraso"),
+      const [totalRes, latestRes] = await Promise.all([
         supabase
           .from("k2cob_contratos_alvo" as any)
           .select("ixc_contract_id", { count: "exact", head: true }),
@@ -39,40 +48,80 @@ export function useK2CobAlvoStats() {
           .maybeSingle(),
       ]);
 
-      // Agregado (soma + média) precisa varrer linhas — pagina em blocos de 1000
+      let bloqueio_auto = 0;
+      let em_atraso = 0;
       let valor_total = 0;
+      let valor_bloqueio = 0;
+      let valor_atraso = 0;
       let dias_sum = 0;
       let dias_n = 0;
+
+      const bloq_ate_10 = empty();
+      const bloq_11_20 = empty();
+      const bloq_21_30 = empty();
+      const bloq_mais_60 = empty();
+      const atr_ate_7 = empty();
+      const atr_7_10 = empty();
+      const atr_mais_10 = empty();
+
       const PAGE = 1000;
       const total = totalRes.count ?? 0;
       for (let from = 0; from < total; from += PAGE) {
         const to = Math.min(from + PAGE - 1, total - 1);
         const { data, error } = await supabase
           .from("k2cob_contratos_alvo" as any)
-          .select("valor_em_aberto,dias_atraso")
+          .select("status_label,valor_em_aberto,dias_atraso")
           .range(from, to);
         if (error || !data) break;
         for (const r of data as any[]) {
-          valor_total += Number(r.valor_em_aberto ?? 0);
+          const v = Number(r.valor_em_aberto ?? 0);
           const d = Number(r.dias_atraso ?? 0);
+          valor_total += v;
           if (Number.isFinite(d) && d > 0) {
             dias_sum += d;
             dias_n += 1;
+          }
+          if (r.status_label === "bloqueio_auto") {
+            bloqueio_auto += 1;
+            valor_bloqueio += v;
+            let b: BucketStats;
+            if (d > 60) b = bloq_mais_60;
+            else if (d >= 21) b = bloq_21_30;
+            else if (d >= 11) b = bloq_11_20;
+            else b = bloq_ate_10;
+            b.count += 1;
+            b.valor += v;
+          } else if (r.status_label === "em_atraso") {
+            em_atraso += 1;
+            valor_atraso += v;
+            let b: BucketStats;
+            if (d > 10) b = atr_mais_10;
+            else if (d >= 8) b = atr_7_10;
+            else b = atr_ate_7;
+            b.count += 1;
+            b.valor += v;
           }
         }
       }
 
       if (!mounted) return;
-      const bloq = bloqRes.count ?? 0;
-      const atr = atrRes.count ?? 0;
       setStats({
         total,
-        bloqueio_auto: bloq,
-        em_atraso: atr,
+        bloqueio_auto,
+        em_atraso,
         valor_total,
+        valor_bloqueio,
+        valor_atraso,
         ticket_medio: total ? valor_total / total : 0,
         dias_atraso_medio: dias_n ? dias_sum / dias_n : 0,
         snapshot_em: (latestRes.data as any)?.snapshot_em ?? null,
+        bloq_ate_10,
+        bloq_11_20,
+        bloq_21_30,
+        bloq_mais_60,
+        atr_ate_7,
+        atr_7_10,
+        atr_mais_10,
       });
       setLoading(false);
     };
