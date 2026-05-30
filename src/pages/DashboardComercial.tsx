@@ -19,6 +19,7 @@ import VendedorPapModal from "@/components/ComercialDashboard/VendedorPapModal";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
+import CelebrationMarquee from "@/components/ComercialDashboard/CelebrationMarquee";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
 import { cardClass, inputDateClass, progressTrackClass, progressFillClass, modalPanelClass, primaryButtonClass, secondaryButtonClass, emptyStateClass, tooltipStyle } from "@/lib/theme";
@@ -189,7 +190,13 @@ const DashboardComercial = () => {
       />
 
       <main className="md:ml-16 pt-14 min-h-screen">
+        <CelebrationMarquee
+          instalacoes={instalacoesPeriodoUi}
+          threshold={700}
+          periodo={`${startDate.split("-").reverse().join("/")} a ${endDate.split("-").reverse().join("/")}`}
+        />
         <div className="max-w-6xl mx-auto px-4 pb-12 pt-6 space-y-6">
+
 
           {/* Header */}
           <header className="mb-2 animate-fade-in">
