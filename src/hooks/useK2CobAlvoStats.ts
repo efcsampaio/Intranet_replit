@@ -93,12 +93,14 @@ export function useK2CobAlvoStats() {
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
             valor_atraso += v;
-            let b: BucketStats;
-            if (d > 10) b = atr_mais_10;
-            else if (d >= 8) b = atr_7_10;
-            else b = atr_ate_7;
-            b.count += 1;
-            b.valor += v;
+            let b: BucketStats | null;
+            if (d >= 8) b = atr_7_10;
+            else if (d >= 0) b = atr_ate_7;
+            else b = null;
+            if (b) {
+              b.count += 1;
+              b.valor += v;
+            }
           }
         }
       }
