@@ -155,7 +155,9 @@ Deno.serve(async (req) => {
         const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
         const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
-        const resolveu = prev?.in_alarm && cur.online > 0;
+        // Resolve sempre que houver pelo menos 1 online — cobre alarmes
+        // manuais (reabertura via UI) onde prev.in_alarm pode estar falso.
+        const resolveu = cur.online > 0;
 
         return { prefixo, cur, prev, novo_alarme, resolveu };
 
