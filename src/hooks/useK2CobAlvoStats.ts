@@ -94,7 +94,7 @@ export function useK2CobAlvoStats() {
             em_atraso += 1;
             valor_atraso += v;
             let b: BucketStats | null;
-            if (d >= 8) b = atr_7_10;
+            if (d >= 7) b = atr_7_10;
             else if (d >= 0) b = atr_ate_7;
             else b = null;
             if (b) {
