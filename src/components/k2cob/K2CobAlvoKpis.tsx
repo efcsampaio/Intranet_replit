@@ -4,6 +4,7 @@ import { Ban, AlertTriangle, RefreshCw, Loader2 } from "lucide-react";
 import { useK2CobAlvoStats, type BucketStats } from "@/hooks/useK2CobAlvoStats";
 import { useState } from "react";
 import { toast } from "sonner";
+import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 
 const fmtMoney = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -12,6 +13,8 @@ const fmtNum = (n: number) => n.toLocaleString("pt-BR");
 export default function K2CobAlvoKpis() {
   const { stats, loading, triggerSync } = useK2CobAlvoStats();
   const [syncing, setSyncing] = useState(false);
+  const [filter, setFilter] = useState<AlvoListFilter | null>(null);
+  const openFilter = (f: AlvoListFilter) => setFilter(f);
 
   const handleSync = async () => {
     setSyncing(true);
