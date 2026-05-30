@@ -142,9 +142,14 @@ export function useK2CobAlvoStats() {
   }, [load]);
 
   const triggerSync = async () => {
-    const { error } = await supabase.functions.invoke("k2cob-sync-contratos-alvo");
-    if (!error) await load();
-    return !error;
+    setLoading(true);
+    const sync = supabase.functions.invoke("k2cob-sync-contratos-alvo");
+    void sync.then(({ error }) => {
+      if (!error) void load();
+    });
+    setTimeout(() => void load(), 8_000);
+    setTimeout(() => void load(), 35_000);
+    return true;
   };
 
   return { stats, loading, triggerSync };
