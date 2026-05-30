@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
       return {
         ixc_contract_id: idContrato,
         ixc_client_id: idCliente,
-        client_name: cleanText(cli.razao) ?? cleanText(cli.nome) ?? cleanText(cli.fantasia) ?? `Cliente #${idCliente}`,
+        client_name: cleanText(cli.razao) ?? cleanText(cli.nome) ?? cleanText(cli.fantasia) ?? cleanText(clientesLocais[idCliente]) ?? `Cliente #${idCliente}`,
         phone,
         city: cleanText(cli.cidade) ?? null,
         plano: cleanText(c.contrato) ?? cleanText(c.descricao) ?? null,
