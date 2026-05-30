@@ -122,7 +122,6 @@ export function useK2CobAlvoStats() {
         bloq_mais_60,
         atr_ate_7,
         atr_7_10,
-        atr_mais_10,
       });
       setLoading(false);
   }, []);
