@@ -33,9 +33,10 @@ type NapResumo = {
   prefixo_nap: string;
   total_clientes_nap?: number | null;
   total_ativos?: number | null;
+  cancelados_ultimo_ano?: number | null;
   capacidade?: number | null;
   ocupacao_pct: number | null;
-  status_cor: "verde" | "amarelo" | "vermelho" | "roxo";
+  status_cor: "verde" | "amarelo" | "vermelho" | "roxo" | "azul";
   bairros?: string[] | null;
   qtd_ruas?: number | null;
   numero_nap?: string | number | null;
@@ -85,6 +86,7 @@ const corHex: Record<NapResumo["status_cor"], string> = {
   amarelo: "#f59e0b",
   vermelho: "#ef4444",
   roxo: "#a855f7",
+  azul: "#3b82f6",
 };
 
 const corLabel: Record<NapResumo["status_cor"], string> = {
@@ -92,6 +94,7 @@ const corLabel: Record<NapResumo["status_cor"], string> = {
   amarelo: "Atenção",
   vermelho: "Crítico",
   roxo: "Sem logins",
+  azul: "Ativa sem clientes",
 };
 
 // Comprimento aproximado do trecho de rua pintado por NAP, em metros
@@ -115,8 +118,17 @@ const LIMITES_CAPACIDADE: Record<number, { saudavel: number; atencao: number }> 
   24: { saudavel: 20, atencao: 23 },
 };
 
-function statusFromOccupation(totalAtivos: number, capacidade: number, ocupacaoPct: number | null): NapResumo["status_cor"] {
-  if ((totalAtivos ?? 0) <= 0) return "roxo";
+function statusFromOccupation(
+  totalAtivos: number,
+  capacidade: number,
+  ocupacaoPct: number | null,
+  canceladosUltimoAno: number = 0,
+): NapResumo["status_cor"] {
+  if ((totalAtivos ?? 0) <= 0) {
+    // Caixa ativa (já teve clientes que cancelaram) mas hoje sem nenhum ativo
+    if ((canceladosUltimoAno ?? 0) > 0) return "azul";
+    return "roxo";
+  }
   const lim = LIMITES_CAPACIDADE[capacidade];
   if (lim) {
     if (totalAtivos > lim.atencao) return "vermelho";
@@ -258,9 +270,10 @@ export default function DevMapaLeve() {
       numero_nap: r.numero_nap,
       total_clientes_nap: r.total_ativos ?? 0,
       total_ativos: r.total_ativos ?? 0,
+      cancelados_ultimo_ano: r.cancelados_ultimo_ano ?? 0,
       capacidade: r.capacidade ?? 16,
       ocupacao_pct: r.ocupacao_pct ?? 0,
-      status_cor: statusFromOccupation(r.total_ativos ?? 0, r.capacidade ?? 16, r.ocupacao_pct ?? null),
+      status_cor: statusFromOccupation(r.total_ativos ?? 0, r.capacidade ?? 16, r.ocupacao_pct ?? null, r.cancelados_ultimo_ano ?? 0),
       bairros: null,
       qtd_ruas: null,
     })).filter((r) => r.prefixo_nap));
@@ -445,13 +458,14 @@ export default function DevMapaLeve() {
       amarelo: napsFiltrados.filter((r) => r.status_cor === "amarelo").length,
       vermelho: napsFiltrados.filter((r) => r.status_cor === "vermelho").length,
       roxo: napsFiltrados.filter((r) => r.status_cor === "roxo").length,
+      azul: napsFiltrados.filter((r) => r.status_cor === "azul").length,
     }),
     [napsFiltrados]
   );
 
   // ordenar para render: críticos por cima
   const napsRender = useMemo(() => {
-    const order = { roxo: 0, verde: 1, amarelo: 2, vermelho: 3 } as const;
+    const order = { roxo: 0, azul: 1, verde: 2, amarelo: 3, vermelho: 4 } as const;
     return [...napsFiltrados].sort(
       (a, b) => order[a.status_cor] - order[b.status_cor]
     );
@@ -797,7 +811,7 @@ export default function DevMapaLeve() {
                                       ...r,
                                       capacidade,
                                       ocupacao_pct: pct,
-                                      status_cor: statusFromOccupation(r.total_ativos ?? 0, capacidade, pct),
+                                      status_cor: statusFromOccupation(r.total_ativos ?? 0, capacidade, pct, r.cancelados_ultimo_ano ?? 0),
                                     }
                                   : r,
                               ),
@@ -904,6 +918,13 @@ export default function DevMapaLeve() {
                   </span>
                   <span className="font-medium">{totais.roxo}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "#3b82f6" }} />
+                    Ativa sem clientes
+                  </span>
+                  <span className="font-medium">{totais.azul}</span>
+                </div>
                 <div className="text-[10px] text-muted-foreground pt-2 border-t mt-2">
                   {napsSemGeo > 0 && (
                     <>
@@ -938,6 +959,10 @@ export default function DevMapaLeve() {
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full ring-2 ring-background" style={{ backgroundColor: "#a855f7" }} />
                 <span>Sem logins associados</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full ring-2 ring-background" style={{ backgroundColor: "#3b82f6" }} />
+                <span>Ativa sem clientes (com cancelados)</span>
               </div>
             </CardContent>
           </Card>
