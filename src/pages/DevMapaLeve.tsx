@@ -918,6 +918,13 @@ export default function DevMapaLeve() {
                   </span>
                   <span className="font-medium">{totais.roxo}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "#3b82f6" }} />
+                    Ativa sem clientes
+                  </span>
+                  <span className="font-medium">{totais.azul}</span>
+                </div>
                 <div className="text-[10px] text-muted-foreground pt-2 border-t mt-2">
                   {napsSemGeo > 0 && (
                     <>
