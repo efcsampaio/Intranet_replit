@@ -18,47 +18,61 @@ export function useK2CobAlvoStats() {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
-      // pega tudo agregando em memória — universo pequeno (~2.8k contratos)
-      const { data, error } = await supabase
-        .from("k2cob_contratos_alvo" as any)
-        .select("status_label,valor_em_aberto,dias_atraso,snapshot_em")
-        .limit(10000);
-      if (!mounted) return;
-      if (error || !data) {
-        setStats({
-          total: 0,
-          bloqueio_auto: 0,
-          em_atraso: 0,
-          valor_total: 0,
-          ticket_medio: 0,
-          dias_atraso_medio: 0,
-          snapshot_em: null,
-        });
-        setLoading(false);
-        return;
+      // Counts por status_label — head:true evita trazer linhas
+      const [bloqRes, atrRes, totalRes, latestRes] = await Promise.all([
+        supabase
+          .from("k2cob_contratos_alvo" as any)
+          .select("ixc_contract_id", { count: "exact", head: true })
+          .eq("status_label", "bloqueio_auto"),
+        supabase
+          .from("k2cob_contratos_alvo" as any)
+          .select("ixc_contract_id", { count: "exact", head: true })
+          .eq("status_label", "em_atraso"),
+        supabase
+          .from("k2cob_contratos_alvo" as any)
+          .select("ixc_contract_id", { count: "exact", head: true }),
+        supabase
+          .from("k2cob_contratos_alvo" as any)
+          .select("snapshot_em")
+          .order("snapshot_em", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      // Agregado (soma + média) precisa varrer linhas — pagina em blocos de 1000
+      let valor_total = 0;
+      let dias_sum = 0;
+      let dias_n = 0;
+      const PAGE = 1000;
+      const total = totalRes.count ?? 0;
+      for (let from = 0; from < total; from += PAGE) {
+        const to = Math.min(from + PAGE - 1, total - 1);
+        const { data, error } = await supabase
+          .from("k2cob_contratos_alvo" as any)
+          .select("valor_em_aberto,dias_atraso")
+          .range(from, to);
+        if (error || !data) break;
+        for (const r of data as any[]) {
+          valor_total += Number(r.valor_em_aberto ?? 0);
+          const d = Number(r.dias_atraso ?? 0);
+          if (Number.isFinite(d) && d > 0) {
+            dias_sum += d;
+            dias_n += 1;
+          }
+        }
       }
-      const rows = data as any[];
-      const total = rows.length;
-      const bloq = rows.filter((r) => r.status_label === "bloqueio_auto").length;
-      const atr = rows.filter((r) => r.status_label === "em_atraso").length;
-      const valor = rows.reduce((s, r) => s + Number(r.valor_em_aberto ?? 0), 0);
-      const dias = rows
-        .map((r) => Number(r.dias_atraso ?? 0))
-        .filter((n) => Number.isFinite(n) && n > 0);
-      const diasMedio = dias.length ? dias.reduce((a, b) => a + b, 0) / dias.length : 0;
-      const snapshot = rows
-        .map((r) => r.snapshot_em as string | null)
-        .filter(Boolean)
-        .sort()
-        .pop() ?? null;
+
+      if (!mounted) return;
+      const bloq = bloqRes.count ?? 0;
+      const atr = atrRes.count ?? 0;
       setStats({
         total,
         bloqueio_auto: bloq,
         em_atraso: atr,
-        valor_total: valor,
-        ticket_medio: total ? valor / total : 0,
-        dias_atraso_medio: diasMedio,
-        snapshot_em: snapshot,
+        valor_total,
+        ticket_medio: total ? valor_total / total : 0,
+        dias_atraso_medio: dias_n ? dias_sum / dias_n : 0,
+        snapshot_em: (latestRes.data as any)?.snapshot_em ?? null,
       });
       setLoading(false);
     };
