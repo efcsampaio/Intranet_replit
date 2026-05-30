@@ -458,13 +458,14 @@ export default function DevMapaLeve() {
       amarelo: napsFiltrados.filter((r) => r.status_cor === "amarelo").length,
       vermelho: napsFiltrados.filter((r) => r.status_cor === "vermelho").length,
       roxo: napsFiltrados.filter((r) => r.status_cor === "roxo").length,
+      azul: napsFiltrados.filter((r) => r.status_cor === "azul").length,
     }),
     [napsFiltrados]
   );
 
   // ordenar para render: críticos por cima
   const napsRender = useMemo(() => {
-    const order = { roxo: 0, verde: 1, amarelo: 2, vermelho: 3 } as const;
+    const order = { roxo: 0, azul: 1, verde: 2, amarelo: 3, vermelho: 4 } as const;
     return [...napsFiltrados].sort(
       (a, b) => order[a.status_cor] - order[b.status_cor]
     );
