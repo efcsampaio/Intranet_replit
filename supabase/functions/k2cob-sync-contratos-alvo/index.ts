@@ -226,9 +226,26 @@ Deno.serve(async (req) => {
     const contratoIds = contratos.map((c) => String(c.id ?? "").trim()).filter(Boolean);
 
     // 2) enriquecimento em paralelo
-    const [clientesMap, abertoMap] = await Promise.all([
+    const [clientesMap, abertoMap, clientesLocais] = await Promise.all([
       fetchClientesByIds(apiToken, clienteIds),
       fetchAbertoByContratos(apiToken, contratoIds),
+      // Fallback de nomes via tabela local clientes_ixc (sempre atualizada)
+      (async () => {
+        const out: Record<string, string> = {};
+        const CHUNK = 1000;
+        const numIds = clienteIds.map((s) => Number(s)).filter((n) => Number.isFinite(n));
+        for (let i = 0; i < numIds.length; i += CHUNK) {
+          const slice = numIds.slice(i, i + CHUNK);
+          const { data } = await sb
+            .from("clientes_ixc")
+            .select("id_cliente,nome")
+            .in("id_cliente", slice);
+          (data ?? []).forEach((r: any) => {
+            if (r?.nome) out[String(r.id_cliente)] = String(r.nome);
+          });
+        }
+        return out;
+      })(),
     ]);
 
     const hoje = new Date();
@@ -247,7 +264,7 @@ Deno.serve(async (req) => {
       return {
         ixc_contract_id: idContrato,
         ixc_client_id: idCliente,
-        client_name: cleanText(cli.razao) ?? cleanText(cli.nome) ?? cleanText(cli.fantasia) ?? `Cliente #${idCliente}`,
+        client_name: cleanText(cli.razao) ?? cleanText(cli.nome) ?? cleanText(cli.fantasia) ?? cleanText(clientesLocais[idCliente]) ?? `Cliente #${idCliente}`,
         phone,
         city: cleanText(cli.cidade) ?? null,
         plano: cleanText(c.contrato) ?? cleanText(c.descricao) ?? null,
