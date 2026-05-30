@@ -960,6 +960,10 @@ export default function DevMapaLeve() {
                 <span className="inline-block h-3 w-3 rounded-full ring-2 ring-background" style={{ backgroundColor: "#a855f7" }} />
                 <span>Sem logins associados</span>
               </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full ring-2 ring-background" style={{ backgroundColor: "#3b82f6" }} />
+                <span>Ativa sem clientes (com cancelados)</span>
+              </div>
             </CardContent>
           </Card>
         </div>
