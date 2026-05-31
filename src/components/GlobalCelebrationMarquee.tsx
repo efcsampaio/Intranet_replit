@@ -46,11 +46,14 @@ const GlobalCelebrationMarquee = () => {
     if (typeof document === "undefined") return;
     if (visible) {
       document.body.style.paddingTop = `${MARQUEE_HEIGHT}px`;
+      document.documentElement.style.setProperty("--marquee-h", `${MARQUEE_HEIGHT}px`);
     } else {
       document.body.style.paddingTop = "";
+      document.documentElement.style.setProperty("--marquee-h", "0px");
     }
     return () => {
       document.body.style.paddingTop = "";
+      document.documentElement.style.setProperty("--marquee-h", "0px");
     };
   }, [visible]);
 
