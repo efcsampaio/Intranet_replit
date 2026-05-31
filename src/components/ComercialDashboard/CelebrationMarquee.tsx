@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PartyPopper, Sparkles, Trophy } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface CelebrationMarqueeProps {
   instalacoes: number;
