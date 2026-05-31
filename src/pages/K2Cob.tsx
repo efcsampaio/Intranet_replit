@@ -132,7 +132,7 @@ const K2Cob = () => {
               </p>
             </div>
 
-            {sessionActive && (
+            {sessionActive && !isSupervisorView && (
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
                   <Users className="h-3.5 w-3.5 text-muted-foreground" />
@@ -178,7 +178,9 @@ const K2Cob = () => {
             )}
           </div>
 
-          {!sessionActive ? (
+          {isSupervisorView ? (
+            <K2CobSupervisorDashboard />
+          ) : !sessionActive ? (
             // Gate de login do agente
             <div className="flex items-center justify-center min-h-[60vh]">
               <Card className="p-8 w-full max-w-md">
