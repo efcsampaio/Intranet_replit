@@ -113,6 +113,22 @@ export function useK2CobAlvoStats() {
         }
       }
 
+      // Funil 30d por bucket
+      const { data: funnelRows } = await supabase.rpc("k2cob_funnel_30d" as any);
+      const funnelMap: Record<string, FunnelStats> = {};
+      for (const row of (funnelRows as any[]) ?? []) {
+        funnelMap[row.bucket_key] = {
+          acionados: Number(row.acionados ?? 0),
+          interagiram: Number(row.interagiram ?? 0),
+          solucionados: Number(row.solucionados ?? 0),
+          evoluiram: Number(row.evoluiram ?? 0),
+        };
+      }
+      const attach = (key: string, b: BucketStats) => {
+        b.funnel = funnelMap[key] ?? { acionados: 0, interagiram: 0, solucionados: 0, evoluiram: 0 };
+        return b;
+      };
+
       setStats({
         total,
         bloqueio_auto,
@@ -123,13 +139,13 @@ export function useK2CobAlvoStats() {
         ticket_medio: total ? valor_total / total : 0,
         dias_atraso_medio: dias_n ? dias_sum / dias_n : 0,
         snapshot_em: (latestRes.data as any)?.snapshot_em ?? null,
-        bloq_ate_10,
-        bloq_11_20,
-        bloq_21_30,
-        bloq_31_60,
-        bloq_mais_60,
-        atr_ate_7,
-        atr_7_10,
+        bloq_ate_10: attach("bloq_ate_10", bloq_ate_10),
+        bloq_11_20: attach("bloq_11_20", bloq_11_20),
+        bloq_21_30: attach("bloq_21_30", bloq_21_30),
+        bloq_31_60: attach("bloq_31_60", bloq_31_60),
+        bloq_mais_60: attach("bloq_mais_60", bloq_mais_60),
+        atr_ate_7: attach("atr_ate_7", atr_ate_7),
+        atr_7_10: attach("atr_7_10", atr_7_10),
       });
       setLoading(false);
   }, []);
