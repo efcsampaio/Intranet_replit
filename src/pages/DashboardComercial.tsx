@@ -19,7 +19,7 @@ import VendedorPapModal from "@/components/ComercialDashboard/VendedorPapModal";
 import ModalHint from "@/components/ModalHint";
 import ModalCloseButton from "@/components/ModalCloseButton";
 import { shareKpiPdfWhatsApp } from "@/lib/sharePdf";
-import CelebrationMarquee from "@/components/ComercialDashboard/CelebrationMarquee";
+
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell, LabelList } from "recharts";
 import { cardClass, inputDateClass, progressTrackClass, progressFillClass, modalPanelClass, primaryButtonClass, secondaryButtonClass, emptyStateClass, tooltipStyle } from "@/lib/theme";
