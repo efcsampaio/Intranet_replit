@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+export interface FunnelStats {
+  acionados: number;
+  interagiram: number;
+  solucionados: number;
+  evoluiram: number;
+}
+
 export interface BucketStats {
   count: number;
   valor: number;
+  funnel?: FunnelStats;
 }
 
 export interface K2CobAlvoStats {
