@@ -5,10 +5,11 @@ import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { useAuth } from "@/contexts/AuthContext";
 
 /**
- * Monta o CelebrationMarquee globalmente, fixo no topo de todas as rotas
+ * Monta o CelebrationMarquee globalmente abaixo do header em todas as rotas
  * autenticadas. Empurra o restante da página para baixo via padding no <body>.
  */
 const MARQUEE_HEIGHT = 48; // px (h-12)
+const HEADER_HEIGHT = 56; // px (h-14)
 
 const GlobalCelebrationMarquee = () => {
   const { user } = useAuth();
@@ -61,8 +62,8 @@ const GlobalCelebrationMarquee = () => {
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-[60]"
-      style={{ height: MARQUEE_HEIGHT }}
+      className="fixed left-0 right-0 z-[39]"
+      style={{ top: HEADER_HEIGHT, height: MARQUEE_HEIGHT }}
     >
       <CelebrationMarquee instalacoes={instalacoes} threshold={700} periodo={periodo} />
     </div>
