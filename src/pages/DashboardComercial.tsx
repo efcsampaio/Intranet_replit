@@ -190,11 +190,7 @@ const DashboardComercial = () => {
       />
 
       <main className="md:ml-16 pt-14 min-h-screen">
-        <CelebrationMarquee
-          instalacoes={instalacoesPeriodoUi}
-          threshold={700}
-          periodo={`${startDate.split("-").reverse().join("/")} a ${endDate.split("-").reverse().join("/")}`}
-        />
+        {/* CelebrationMarquee agora é montado globalmente em App.tsx */}
         <div className="max-w-6xl mx-auto px-4 pb-12 pt-6 space-y-6">
 
 
