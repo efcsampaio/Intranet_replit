@@ -31,6 +31,7 @@ import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
 import { useK2CobConversations, useK2CobOnlineAgents, type K2CobConversation } from "@/hooks/useK2Cob";
 import K2CobChatPanel from "@/components/k2cob/K2CobChatPanel";
 import K2CobAlvoKpis from "@/components/k2cob/K2CobAlvoKpis";
+import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
 
 const convStatusLabel: Record<string, { label: string; cls: string }> = {
   aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
@@ -46,10 +47,11 @@ const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: s
 
 const K2Cob = () => {
   const { user } = useAuth();
+  const isSupervisorView = user?.role === "supervisor" || user?.role === "admin";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [openConvId, setOpenConvId] = useState<string | null>(null);
-  const { status, loading, setStatus } = useK2CobPresence(sessionActive);
+  const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const { conversations, loading: loadingConv } = useK2CobConversations();
   const agents = useK2CobOnlineAgents();
   const openConv = conversations.find((c) => c.id === openConvId) ?? null;
@@ -117,13 +119,20 @@ const K2Cob = () => {
               <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-3">
                 <Headset className="h-7 w-7 text-cyan-400" />
                 K2Cob
+                {isSupervisorView && (
+                  <Badge variant="secondary" className="text-[10px] uppercase tracking-wide">
+                    Supervisão
+                  </Badge>
+                )}
               </h1>
               <p className="text-muted-foreground text-sm mt-1">
-                Central de cobrança ativa — recuperação de clientes em atraso
+                {isSupervisorView
+                  ? "Visão de supervisão — fila, performance e status por agente"
+                  : "Central de cobrança ativa — recuperação de clientes em atraso"}
               </p>
             </div>
 
-            {sessionActive && (
+            {sessionActive && !isSupervisorView && (
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
                   <Users className="h-3.5 w-3.5 text-muted-foreground" />
@@ -169,7 +178,9 @@ const K2Cob = () => {
             )}
           </div>
 
-          {!sessionActive ? (
+          {isSupervisorView ? (
+            <K2CobSupervisorDashboard />
+          ) : !sessionActive ? (
             // Gate de login do agente
             <div className="flex items-center justify-center min-h-[60vh]">
               <Card className="p-8 w-full max-w-md">
