@@ -33,7 +33,14 @@ const CelebrationMarquee = ({
   threshold = 700,
   periodo,
 }: CelebrationMarqueeProps) => {
-  const visible = instalacoes >= threshold;
+  // Override temporário: manter visível até 02/06/2026 (inclusive),
+  // independentemente do total. Após essa data, volta a depender do threshold.
+  const hojeSP = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }),
+  );
+  const forcarAte = new Date(2026, 5, 2, 23, 59, 59); // 02/06/2026 fim do dia
+  const forcado = hojeSP <= forcarAte;
+  const visible = forcado || instalacoes >= threshold;
   const { user } = useAuth();
   const role = user?.role;
 
