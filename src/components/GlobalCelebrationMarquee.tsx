@@ -1,12 +1,15 @@
+import { useEffect, useState } from "react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import CelebrationMarquee from "@/components/ComercialDashboard/CelebrationMarquee";
 import { useComercialDashboardFast } from "@/hooks/useComercialDashboardFast";
 import { useAuth } from "@/contexts/AuthContext";
 
 /**
- * Monta o CelebrationMarquee globalmente, em qualquer rota autenticada.
- * Busca o total de instalações do mês corrente (cache compartilhado via React Query).
+ * Monta o CelebrationMarquee globalmente, fixo no topo de todas as rotas
+ * autenticadas. Empurra o restante da página para baixo via padding no <body>.
  */
+const MARQUEE_HEIGHT = 48; // px (h-12)
+
 const GlobalCelebrationMarquee = () => {
   const { user } = useAuth();
   const role = user?.role ?? null;
@@ -28,7 +31,39 @@ const GlobalCelebrationMarquee = () => {
   const instalacoes = (data as any)?.instalacoesNoPeriodoCount ?? 0;
   const periodo = `${startDate.split("-").reverse().join("/")} a ${endDate.split("-").reverse().join("/")}`;
 
-  return <CelebrationMarquee instalacoes={instalacoes} threshold={700} periodo={periodo} />;
+  // Visibilidade alinhada ao componente interno (force date até 02/06/2026).
+  const hojeSP = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }),
+  );
+  const forcarAte = new Date(2026, 5, 2, 23, 59, 59);
+  const forcado = hojeSP <= forcarAte;
+  const visible = forcado || instalacoes >= 700;
+
+  // Empurra o conteúdo da página para baixo enquanto o marquee é exibido.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (visible) {
+      document.body.style.paddingTop = `${MARQUEE_HEIGHT}px`;
+    } else {
+      document.body.style.paddingTop = "";
+    }
+    return () => {
+      document.body.style.paddingTop = "";
+    };
+  }, [visible]);
+
+  if (!mounted || !visible) return null;
+
+  return (
+    <div
+      className="fixed top-0 left-0 right-0 z-[60]"
+      style={{ height: MARQUEE_HEIGHT }}
+    >
+      <CelebrationMarquee instalacoes={instalacoes} threshold={700} periodo={periodo} />
+    </div>
+  );
 };
 
 export default GlobalCelebrationMarquee;
