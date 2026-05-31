@@ -119,9 +119,16 @@ const K2Cob = () => {
               <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-3">
                 <Headset className="h-7 w-7 text-cyan-400" />
                 K2Cob
+                {isSupervisorView && (
+                  <Badge variant="secondary" className="text-[10px] uppercase tracking-wide">
+                    Supervisão
+                  </Badge>
+                )}
               </h1>
               <p className="text-muted-foreground text-sm mt-1">
-                Central de cobrança ativa — recuperação de clientes em atraso
+                {isSupervisorView
+                  ? "Visão de supervisão — fila, performance e status por agente"
+                  : "Central de cobrança ativa — recuperação de clientes em atraso"}
               </p>
             </div>
 
