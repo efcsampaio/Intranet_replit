@@ -34,12 +34,28 @@ const CelebrationMarquee = ({
   periodo,
 }: CelebrationMarqueeProps) => {
   const visible = instalacoes >= threshold;
+  const { role } = useAuth();
 
   // Re-trigger entry animation ao alternar visibilidade
   const [mountKey, setMountKey] = useState(0);
   useEffect(() => {
     if (visible) setMountKey((k) => k + 1);
   }, [visible]);
+
+  // Dispara push festivo 1x por (período + threshold) — apenas admin aciona.
+  useEffect(() => {
+    if (!visible || role !== "admin") return;
+    const key = `k2-meta-push:${threshold}:${periodo || "sem-periodo"}`;
+    if (typeof window === "undefined") return;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, String(Date.now()));
+    supabase.functions
+      .invoke("celebration-push", { body: { instalacoes, periodo } })
+      .catch((err) => {
+        console.warn("[CelebrationMarquee] push falhou", err);
+        localStorage.removeItem(key);
+      });
+  }, [visible, role, instalacoes, threshold, periodo]);
 
   const confetti = useMemo(
     () =>
