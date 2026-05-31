@@ -1,0 +1,213 @@
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Clock,
+  Users,
+  Timer,
+  Inbox,
+  CheckCircle2,
+  Circle,
+  Coffee,
+  CircleOff,
+  Headset,
+} from "lucide-react";
+import { useK2CobSupervisorStats, type AgentBreakdown } from "@/hooks/useK2CobSupervisorStats";
+import K2CobAlvoKpis from "./K2CobAlvoKpis";
+
+const fmtDuration = (m: number | null) => {
+  if (m == null) return "—";
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r ? `${h}h ${r}m` : `${h}h`;
+};
+
+const statusIcon = (s: AgentBreakdown["status"]) => {
+  if (s === "online")
+    return <Circle className="h-2.5 w-2.5 fill-current text-emerald-400" />;
+  if (s === "pausa") return <Coffee className="h-3.5 w-3.5 text-amber-400" />;
+  return <CircleOff className="h-3.5 w-3.5 text-slate-500" />;
+};
+
+const statusLabel: Record<AgentBreakdown["status"], string> = {
+  online: "Online",
+  pausa: "Em pausa",
+  offline: "Offline",
+};
+
+export default function K2CobSupervisorDashboard() {
+  const s = useK2CobSupervisorStats();
+
+  const online = s.agentes.filter((a) => a.status === "online").length;
+  const pausa = s.agentes.filter((a) => a.status === "pausa").length;
+
+  return (
+    <div className="space-y-6">
+      {/* Carteira de cobrança */}
+      <K2CobAlvoKpis />
+
+      {/* KPIs operacionais */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <KpiCard
+          icon={<Inbox className="h-4 w-4" />}
+          label="Fila"
+          value={s.fila}
+          tone="amber"
+        />
+        <KpiCard
+          icon={<Headset className="h-4 w-4" />}
+          label="Em atendimento"
+          value={s.em_atendimento}
+          tone="cyan"
+        />
+        <KpiCard
+          icon={<CheckCircle2 className="h-4 w-4" />}
+          label="Encerradas hoje"
+          value={s.encerradas_hoje}
+          tone="emerald"
+        />
+        <KpiCard
+          icon={<Timer className="h-4 w-4" />}
+          label="TMA"
+          value={fmtDuration(s.tempo_medio_min)}
+          tone="violet"
+          hint="Tempo médio de atendimento"
+        />
+        <KpiCard
+          icon={<Clock className="h-4 w-4" />}
+          label="1ª resposta"
+          value={fmtDuration(s.tempo_primeira_resposta_min)}
+          tone="sky"
+          hint="Da entrada à atribuição"
+        />
+      </div>
+
+      {/* Status por agente */}
+      <Card className="p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-cyan-400" />
+            <h2 className="font-semibold text-sm">Status por agente</h2>
+          </div>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Circle className="h-2 w-2 fill-current text-emerald-400" />
+              {online} online
+            </span>
+            <span className="flex items-center gap-1">
+              <Coffee className="h-3 w-3 text-amber-400" />
+              {pausa} em pausa
+            </span>
+            <Badge variant="secondary" className="text-xs">
+              {s.agentes.length} total
+            </Badge>
+          </div>
+        </div>
+
+        {s.loading ? (
+          <div className="space-y-2">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />
+            ))}
+          </div>
+        ) : s.agentes.length === 0 ? (
+          <p className="text-xs text-muted-foreground py-6 text-center">
+            Nenhum agente com sessão registrada.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] text-muted-foreground border-b border-border/40">
+                  <th className="py-2 font-medium">Agente</th>
+                  <th className="py-2 font-medium">Status</th>
+                  <th className="py-2 font-medium text-right">Ativas</th>
+                  <th className="py-2 font-medium text-right">Encerradas hoje</th>
+                  <th className="py-2 font-medium">Desde</th>
+                  <th className="py-2 font-medium">Último sinal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.agentes.map((a) => (
+                  <tr key={a.user_id} className="border-b border-border/20 last:border-0">
+                    <td className="py-2 font-medium">{a.name}</td>
+                    <td className="py-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        {statusIcon(a.status)}
+                        <span className="text-xs">{statusLabel[a.status]}</span>
+                      </span>
+                    </td>
+                    <td className="py-2 text-right">
+                      {a.ativas > 0 ? (
+                        <span className="text-cyan-400 font-medium">{a.ativas}</span>
+                      ) : (
+                        <span className="text-muted-foreground">0</span>
+                      )}
+                    </td>
+                    <td className="py-2 text-right text-muted-foreground">
+                      {a.encerradas_hoje}
+                    </td>
+                    <td className="py-2 text-xs text-muted-foreground">
+                      {a.entered_at
+                        ? new Date(a.entered_at).toLocaleTimeString("pt-BR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                    </td>
+                    <td className="py-2 text-xs text-muted-foreground">
+                      {a.last_heartbeat
+                        ? new Date(a.last_heartbeat).toLocaleTimeString("pt-BR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function KpiCard({
+  icon,
+  label,
+  value,
+  tone,
+  hint,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string | number;
+  tone: "amber" | "cyan" | "emerald" | "violet" | "sky";
+  hint?: string;
+}) {
+  const toneCls: Record<string, string> = {
+    amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+    cyan: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
+    emerald: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+    violet: "text-violet-400 bg-violet-500/10 border-violet-500/20",
+    sky: "text-sky-400 bg-sky-500/10 border-sky-500/20",
+  };
+  return (
+    <Card className="p-3">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+          {label}
+        </span>
+        <span
+          className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneCls[tone]}`}
+        >
+          {icon}
+        </span>
+      </div>
+      <div className="text-2xl font-bold text-foreground">{value}</div>
+      {hint && <div className="text-[10px] text-muted-foreground mt-0.5">{hint}</div>}
+    </Card>
+  );
+}

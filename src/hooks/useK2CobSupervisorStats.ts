@@ -1,0 +1,173 @@
+import { useEffect, useState, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+
+export interface AgentBreakdown {
+  user_id: string;
+  name: string;
+  status: "online" | "pausa" | "offline";
+  last_heartbeat: string | null;
+  entered_at: string | null;
+  ativas: number;
+  encerradas_hoje: number;
+}
+
+export interface SupervisorStats {
+  fila: number;
+  em_atendimento: number;
+  encerradas_hoje: number;
+  tempo_medio_min: number | null; // minutos
+  tempo_primeira_resposta_min: number | null;
+  agentes: AgentBreakdown[];
+  loading: boolean;
+  refresh: () => void;
+}
+
+function startOfTodaySP(): Date {
+  const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  nowSP.setHours(0, 0, 0, 0);
+  return nowSP;
+}
+
+export function useK2CobSupervisorStats(): SupervisorStats {
+  const [fila, setFila] = useState(0);
+  const [emAtendimento, setEmAtendimento] = useState(0);
+  const [encerradasHoje, setEncerradasHoje] = useState(0);
+  const [tempoMedio, setTempoMedio] = useState<number | null>(null);
+  const [tempoFR, setTempoFR] = useState<number | null>(null);
+  const [agentes, setAgentes] = useState<AgentBreakdown[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    const todayISO = startOfTodaySP().toISOString();
+
+    // conversas atuais
+    const { data: convs } = await supabase
+      .from("k2cob_conversations" as any)
+      .select("id, status, assigned_to, assigned_at, closed_at, last_inbound_at, last_message_at, created_at")
+      .limit(2000);
+
+    const list = (convs as any[]) ?? [];
+    const aguardando = list.filter((c) => c.status === "aguardando");
+    const ativas = list.filter((c) => c.status === "em_atendimento");
+    const encerradas = list.filter(
+      (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= todayISO,
+    );
+
+    setFila(aguardando.length);
+    setEmAtendimento(ativas.length);
+    setEncerradasHoje(encerradas.length);
+
+    // Tempo médio de atendimento (encerradas hoje, com assigned_at e closed_at)
+    const durations = encerradas
+      .filter((c) => c.assigned_at && c.closed_at)
+      .map(
+        (c) =>
+          (new Date(c.closed_at).getTime() - new Date(c.assigned_at).getTime()) / 60000,
+      )
+      .filter((m) => m > 0 && m < 60 * 24);
+    setTempoMedio(
+      durations.length ? Math.round(durations.reduce((s, m) => s + m, 0) / durations.length) : null,
+    );
+
+    // Tempo de primeira resposta (assigned_at - created_at) das encerradas + ativas iniciadas hoje
+    const frPool = [...encerradas, ...ativas].filter(
+      (c) => c.assigned_at && c.created_at && c.assigned_at >= todayISO,
+    );
+    const frs = frPool
+      .map(
+        (c) =>
+          (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000,
+      )
+      .filter((m) => m >= 0 && m < 60 * 12);
+    setTempoFR(frs.length ? Math.round(frs.reduce((s, m) => s + m, 0) / frs.length) : null);
+
+    // Presença + perfis
+    const { data: presenceRaw } = await supabase
+      .from("k2cob_agent_presence" as any)
+      .select("user_id, status, last_heartbeat, entered_at");
+    const presence = (presenceRaw as any[]) ?? [];
+
+    const ids = presence.map((p) => p.user_id);
+    let names: Record<string, string> = {};
+    if (ids.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("user_id, name")
+        .in("user_id", ids);
+      (profs ?? []).forEach((p: any) => {
+        names[p.user_id] = p.name;
+      });
+    }
+
+    const STALE_MS = 90_000;
+    const ativasPorAgente: Record<string, number> = {};
+    ativas.forEach((c) => {
+      if (c.assigned_to) ativasPorAgente[c.assigned_to] = (ativasPorAgente[c.assigned_to] ?? 0) + 1;
+    });
+    const encerradasPorAgente: Record<string, number> = {};
+    encerradas.forEach((c) => {
+      if (c.assigned_to)
+        encerradasPorAgente[c.assigned_to] = (encerradasPorAgente[c.assigned_to] ?? 0) + 1;
+    });
+
+    const breakdown: AgentBreakdown[] = presence.map((p: any) => {
+      const stale =
+        !p.last_heartbeat ||
+        Date.now() - new Date(p.last_heartbeat).getTime() > STALE_MS;
+      const effective: AgentBreakdown["status"] =
+        stale && p.status !== "offline" ? "offline" : (p.status as AgentBreakdown["status"]);
+      return {
+        user_id: p.user_id,
+        name: names[p.user_id] ?? p.user_id.slice(0, 8),
+        status: effective,
+        last_heartbeat: p.last_heartbeat,
+        entered_at: p.entered_at,
+        ativas: ativasPorAgente[p.user_id] ?? 0,
+        encerradas_hoje: encerradasPorAgente[p.user_id] ?? 0,
+      };
+    });
+
+    // Ordena: online primeiro, depois pausa, depois offline
+    const ord = { online: 0, pausa: 1, offline: 2 } as const;
+    breakdown.sort((a, b) => ord[a.status] - ord[b.status] || a.name.localeCompare(b.name));
+    setAgentes(breakdown);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 15_000);
+    const ch1 = supabase
+      .channel("k2cob_sup_conv")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "k2cob_conversations" },
+        () => load(),
+      )
+      .subscribe();
+    const ch2 = supabase
+      .channel("k2cob_sup_presence")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "k2cob_agent_presence" },
+        () => load(),
+      )
+      .subscribe();
+    return () => {
+      clearInterval(t);
+      supabase.removeChannel(ch1);
+      supabase.removeChannel(ch2);
+    };
+  }, [load]);
+
+  return {
+    fila,
+    em_atendimento: emAtendimento,
+    encerradas_hoje: encerradasHoje,
+    tempo_medio_min: tempoMedio,
+    tempo_primeira_resposta_min: tempoFR,
+    agentes,
+    loading,
+    refresh: load,
+  };
+}
