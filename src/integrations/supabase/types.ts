@@ -1342,6 +1342,33 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_carteira_snapshots: {
+        Row: {
+          bucket_key: string
+          dias_atraso: number | null
+          ixc_contract_id: string
+          snapshot_date: string
+          status_label: string
+          valor_em_aberto: number | null
+        }
+        Insert: {
+          bucket_key: string
+          dias_atraso?: number | null
+          ixc_contract_id: string
+          snapshot_date: string
+          status_label: string
+          valor_em_aberto?: number | null
+        }
+        Update: {
+          bucket_key?: string
+          dias_atraso?: number | null
+          ixc_contract_id?: string
+          snapshot_date?: string
+          status_label?: string
+          valor_em_aberto?: number | null
+        }
+        Relationships: []
+      }
       k2cob_contratos_alvo: {
         Row: {
           city: string | null
@@ -1505,6 +1532,69 @@ export type Database = {
             columns: ["conversation_id"]
             isOneToOne: false
             referencedRelation: "k2cob_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      k2cob_outreach: {
+        Row: {
+          bucket_key: string
+          conversation_id: string | null
+          delivered_at: string | null
+          dias_atraso_at_send: number | null
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string
+          message_id: string | null
+          read_at: string | null
+          replied_at: string | null
+          sent_at: string
+          status_label_at_send: string
+          wa_message_id: string | null
+        }
+        Insert: {
+          bucket_key: string
+          conversation_id?: string | null
+          delivered_at?: string | null
+          dias_atraso_at_send?: number | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id: string
+          message_id?: string | null
+          read_at?: string | null
+          replied_at?: string | null
+          sent_at?: string
+          status_label_at_send: string
+          wa_message_id?: string | null
+        }
+        Update: {
+          bucket_key?: string
+          conversation_id?: string | null
+          delivered_at?: string | null
+          dias_atraso_at_send?: number | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string
+          message_id?: string | null
+          read_at?: string | null
+          replied_at?: string | null
+          sent_at?: string
+          status_label_at_send?: string
+          wa_message_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "k2cob_outreach_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "k2cob_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "k2cob_outreach_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "k2cob_messages"
             referencedColumns: ["id"]
           },
         ]
@@ -2714,7 +2804,22 @@ export type Database = {
         Returns: boolean
       }
       k2cob_assign_next: { Args: { _conversation_id: string }; Returns: string }
+      k2cob_bucket_key: {
+        Args: { p_dias: number; p_status: string }
+        Returns: string
+      }
+      k2cob_bucket_order: { Args: { p_key: string }; Returns: number }
       k2cob_claim: { Args: { _conversation_id: string }; Returns: boolean }
+      k2cob_funnel_30d: {
+        Args: never
+        Returns: {
+          acionados: number
+          bucket_key: string
+          evoluiram: number
+          interagiram: number
+          solucionados: number
+        }[]
+      }
       match_knowledge: {
         Args: {
           match_count?: number

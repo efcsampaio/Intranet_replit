@@ -167,6 +167,48 @@ Deno.serve(async (req) => {
       })
       .eq("id", conv.id);
 
+    // Registrar outreach (funil de cobrança) — vincula mensagem ao bucket do contrato no momento do envio
+    try {
+      const phoneDigits = String(conv.phone || "").replace(/\D/g, "");
+      const last8 = phoneDigits.slice(-8);
+      if (last8) {
+        const { data: alvo } = await admin
+          .from("k2cob_contratos_alvo")
+          .select("ixc_contract_id,ixc_client_id,status_label,dias_atraso,phone")
+          .ilike("phone", `%${last8}%`)
+          .limit(1)
+          .maybeSingle();
+        if (alvo) {
+          const dias = Number((alvo as any).dias_atraso ?? 0);
+          const status = String((alvo as any).status_label);
+          let bucket: string | null = null;
+          if (status === "bloqueio_auto") {
+            bucket = dias > 60 ? "bloq_mais_60"
+              : dias >= 31 ? "bloq_31_60"
+              : dias >= 21 ? "bloq_21_30"
+              : dias >= 11 ? "bloq_11_20"
+              : "bloq_ate_10";
+          } else if (status === "em_atraso") {
+            bucket = dias >= 7 ? "atr_7_10" : "atr_ate_7";
+          }
+          if (bucket) {
+            await admin.from("k2cob_outreach").insert({
+              ixc_contract_id: (alvo as any).ixc_contract_id,
+              ixc_client_id: (alvo as any).ixc_client_id,
+              conversation_id: conv.id,
+              message_id: (inserted as any).id,
+              wa_message_id: r.messageId ?? null,
+              bucket_key: bucket,
+              status_label_at_send: status,
+              dias_atraso_at_send: dias,
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("outreach insert failed", String(e));
+    }
+
     return new Response(JSON.stringify({ ok: true, message: inserted }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

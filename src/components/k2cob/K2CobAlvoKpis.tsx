@@ -268,22 +268,51 @@ function SubCard({
   loading: boolean;
   onClick?: () => void;
 }) {
+  const count = data?.count ?? 0;
+  const f = data?.funnel;
+  const pct = (n: number) => (count > 0 ? Math.min(100, Math.round((n / count) * 100)) : 0);
+  const bars = [
+    { label: "Acionados", v: f?.acionados ?? 0, color: "bg-sky-500" },
+    { label: "Interagiram", v: f?.interagiram ?? 0, color: "bg-indigo-500" },
+    { label: "Solucionados", v: f?.solucionados ?? 0, color: "bg-emerald-500" },
+    { label: "Evoluíram", v: f?.evoluiram ?? 0, color: "bg-rose-500" },
+  ];
   return (
     <button
       type="button"
       onClick={onClick}
-      className="text-left rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/80 hover:border-white/20 transition-colors cursor-pointer"
+      className="text-left rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/80 hover:border-white/20 transition-colors cursor-pointer flex flex-col"
     >
       <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
         {label}
       </div>
       {hint && <div className="text-[10px] text-slate-500 italic">{hint}</div>}
       <div className="mt-1.5 text-lg font-bold text-slate-100 leading-tight">
-        {loading ? "…" : fmtNum(data?.count ?? 0)}
+        {loading ? "…" : fmtNum(count)}
       </div>
       <div className="text-[11px] text-emerald-400 font-medium">
         {loading ? "" : fmtMoney(data?.valor ?? 0)}
       </div>
+      {!loading && count > 0 && (
+        <div className="mt-2 space-y-1.5 border-t border-white/5 pt-2">
+          {bars.map((b) => {
+            const p = pct(b.v);
+            return (
+              <div key={b.label}>
+                <div className="flex items-center justify-between text-[9px] text-slate-400">
+                  <span>{b.label}</span>
+                  <span className="tabular-nums text-slate-300">
+                    {fmtNum(b.v)} <span className="text-slate-500">({p}%)</span>
+                  </span>
+                </div>
+                <div className="h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div className={`h-full ${b.color} transition-all`} style={{ width: `${p}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </button>
   );
 }

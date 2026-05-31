@@ -193,6 +193,14 @@ Deno.serve(async (req) => {
           .update(patch)
           .eq("wa_message_id", waId);
         if (upErr) console.warn("status update failed", waId, upErr.message);
+        // K2Cob: também propaga status para k2cob_messages e outreach
+        await admin.from("k2cob_messages").update({ wa_status: stName }).eq("wa_message_id", waId);
+        const outreachPatch: Record<string, any> = {};
+        if (stName === "delivered") outreachPatch.delivered_at = tsIso;
+        if (stName === "read") outreachPatch.read_at = tsIso;
+        if (Object.keys(outreachPatch).length) {
+          await admin.from("k2cob_outreach").update(outreachPatch).eq("wa_message_id", waId);
+        }
       }
       return new Response(JSON.stringify({ ok: true, statuses: statuses.length }), {
         status: 200,
