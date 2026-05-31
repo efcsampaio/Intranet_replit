@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import PushPermissionBanner from "@/components/PushPermissionBanner";
 import GlobalAnnouncementTicker from "@/components/GlobalAnnouncementTicker";
+import GlobalCelebrationMarquee from "@/components/GlobalCelebrationMarquee";
 import { useSessionMonitor } from "@/hooks/useSessionMonitor";
 
 const SessionMonitorMount = () => {
@@ -93,6 +94,7 @@ const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; ro
       <SessionMonitorMount />
       <PushPermissionBanner />
       <GlobalAnnouncementTicker />
+      <GlobalCelebrationMarquee />
       {children}
     </>
   );
