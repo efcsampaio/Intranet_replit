@@ -59,7 +59,51 @@ export default function K2CobAlvoKpis() {
         </Button>
       </div>
 
-      {/* Linha 1 — Bloqueio automático */}
+      {/* Linha 1 — Em atraso */}
+      <CategoryRow
+        icon={<AlertTriangle className="h-4 w-4" />}
+        label="Em atraso"
+        count={stats?.em_atraso ?? 0}
+        valor={stats?.valor_atraso ?? 0}
+        loading={loading}
+        color="text-amber-400"
+        ring="border-amber-500/20 bg-amber-500/5"
+        onOpenTotal={() =>
+          openFilter({
+            statusLabel: "em_atraso",
+            title: "Em atraso — todos os contratos",
+          })
+        }
+        buckets={[
+          {
+            label: "Até 6 dias",
+            data: stats?.atr_ate_7,
+            hint: "Antes do bloqueio",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                maxDias: 6,
+                title: "Em atraso · até 6 dias",
+                hint: "Antes do bloqueio",
+              }),
+          },
+          {
+            label: "7 a 10 dias",
+            data: stats?.atr_7_10,
+            hint: "Desbloqueio de confiança",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                minDias: 7,
+                maxDias: 10,
+                title: "Em atraso · 7 a 10 dias",
+                hint: "Desbloqueio de confiança",
+              }),
+          },
+        ]}
+      />
+
+      {/* Linha 2 — Bloqueio automático */}
       <CategoryRow
         icon={<Ban className="h-4 w-4" />}
         label="Bloqueio automático"
@@ -126,50 +170,6 @@ export default function K2CobAlvoKpis() {
                 statusLabel: "bloqueio_auto",
                 minDias: 61,
                 title: "Bloqueio automático · mais de 60 dias",
-              }),
-          },
-        ]}
-      />
-
-      {/* Linha 2 — Em atraso */}
-      <CategoryRow
-        icon={<AlertTriangle className="h-4 w-4" />}
-        label="Em atraso"
-        count={stats?.em_atraso ?? 0}
-        valor={stats?.valor_atraso ?? 0}
-        loading={loading}
-        color="text-amber-400"
-        ring="border-amber-500/20 bg-amber-500/5"
-        onOpenTotal={() =>
-          openFilter({
-            statusLabel: "em_atraso",
-            title: "Em atraso — todos os contratos",
-          })
-        }
-        buckets={[
-          {
-            label: "Até 6 dias",
-            data: stats?.atr_ate_7,
-            hint: "Antes do bloqueio",
-            onClick: () =>
-              openFilter({
-                statusLabel: "em_atraso",
-                maxDias: 6,
-                title: "Em atraso · até 6 dias",
-                hint: "Antes do bloqueio",
-              }),
-          },
-          {
-            label: "7 a 10 dias",
-            data: stats?.atr_7_10,
-            hint: "Desbloqueio de confiança",
-            onClick: () =>
-              openFilter({
-                statusLabel: "em_atraso",
-                minDias: 7,
-                maxDias: 10,
-                title: "Em atraso · 7 a 10 dias",
-                hint: "Desbloqueio de confiança",
               }),
           },
         ]}
