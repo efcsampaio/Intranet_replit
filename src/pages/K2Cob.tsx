@@ -47,10 +47,11 @@ const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: s
 
 const K2Cob = () => {
   const { user } = useAuth();
+  const isSupervisorView = user?.role === "supervisor" || user?.role === "admin";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [openConvId, setOpenConvId] = useState<string | null>(null);
-  const { status, loading, setStatus } = useK2CobPresence(sessionActive);
+  const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const { conversations, loading: loadingConv } = useK2CobConversations();
   const agents = useK2CobOnlineAgents();
   const openConv = conversations.find((c) => c.id === openConvId) ?? null;
