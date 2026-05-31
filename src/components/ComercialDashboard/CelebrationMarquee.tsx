@@ -34,7 +34,8 @@ const CelebrationMarquee = ({
   periodo,
 }: CelebrationMarqueeProps) => {
   const visible = instalacoes >= threshold;
-  const { role } = useAuth();
+  const { user } = useAuth();
+  const role = user?.role;
 
   // Re-trigger entry animation ao alternar visibilidade
   const [mountKey, setMountKey] = useState(0);
