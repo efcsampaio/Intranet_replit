@@ -444,10 +444,9 @@ Deno.serve(async (req) => {
           .maybeSingle();
 
         if (alvo?.ixc_contract_id) {
-          const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
-
-          // 1) tenta cache (pré-gerado no disparo dos templates D+2/D+6).
-          //    Considera válido se < 12h — boletos com PIX raramente mudam nesse intervalo.
+          // 1) tenta cache pré-gerado (válido se < 12h e admin populou manualmente pix_emv).
+          //    Enquanto a IXC não expor endpoint de geração de PIX no webservice
+          //    (chamado aberto), NÃO tentamos gerar em tempo real — vamos direto pro handoff.
           const cachedAt = (alvo as any).pix_cached_at
             ? new Date((alvo as any).pix_cached_at).getTime()
             : 0;
@@ -456,31 +455,16 @@ Deno.serve(async (req) => {
             cachedAt > 0 &&
             Date.now() - cachedAt < 12 * 60 * 60 * 1000;
 
-          let result: { ok: boolean; code?: string; valor?: string; vencimento?: string; tituloId?: string; error?: string };
-          if (cacheFresh) {
-            result = {
-              ok: true,
-              code: (alvo as any).pix_emv,
-              valor: (alvo as any).pix_valor,
-              vencimento: (alvo as any).pix_vencimento,
-              tituloId: (alvo as any).pix_titulo_id,
-            };
-          } else {
-            result = await fetchPixForContract(IXC_TOKEN, (alvo as any).ixc_contract_id);
-            // write-through no cache (sucesso ou erro)
-            await admin
-              .from("k2cob_contratos_alvo")
-              .update({
-                pix_emv: result.ok ? (result.code ?? null) : null,
-                pix_valor: result.valor ?? null,
-                pix_vencimento: result.vencimento ?? null,
-                pix_titulo_id: result.tituloId ?? null,
-                pix_cached_at: new Date().toISOString(),
-                pix_last_error: result.ok ? null : (result.error ?? "unknown"),
-              })
-              .eq("id", (alvo as any).id)
-              .then(() => {}, () => {});
-          }
+          const result: { ok: boolean; code?: string; valor?: string; vencimento?: string; tituloId?: string; error?: string } =
+            cacheFresh
+              ? {
+                  ok: true,
+                  code: (alvo as any).pix_emv,
+                  valor: (alvo as any).pix_valor,
+                  vencimento: (alvo as any).pix_vencimento,
+                  tituloId: (alvo as any).pix_titulo_id,
+                }
+              : { ok: false, error: "ixc_webservice_sem_endpoint_pix" };
 
           const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
           const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
@@ -499,17 +483,19 @@ Deno.serve(async (req) => {
               `A reativação é automática assim que o pagamento for identificado. 🙏`;
           } else {
             handoffOnFail = true;
+            const firstName = String((alvo as any).client_name || "").split(/\s+/)[0] || "";
             replyText =
-              `Tive um probleminha pra gerar seu PIX aqui agora 😕\n` +
-              `Já chamei um atendente da K2 pra te enviar o código atualizado em instantes. ` +
+              `Oi${firstName ? `, ${firstName}` : ""}! 💙\n` +
+              `Vou te transferir agora para um atendente da K2 enviar o seu *PIX atualizado* em instantes. ` +
               `Pode aguardar nesse mesmo chat, tá bom? 🙏`;
             await notifyAdminsPush({
-              title: "K2Cob: falha ao gerar PIX para cliente",
-              body: `${(alvo as any).client_name || phone} — ${result.error || "erro"}`,
-              dedupeKey: `k2cob-pix-fail:${(alvo as any).ixc_contract_id}`,
+              title: "K2Cob: cliente pediu PIX — atendimento manual",
+              body: `${(alvo as any).client_name || phone} · contrato ${(alvo as any).ixc_contract_id} — enviar PIX manualmente`,
+              dedupeKey: `k2cob-pix-handoff:${(alvo as any).ixc_contract_id}`,
               url: "/k2cob",
             }).catch(() => {});
           }
+
 
           let waId: string | null = null;
           if (WA_TOKEN && WA_PHONE_ID) {
