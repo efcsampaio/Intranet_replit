@@ -1,0 +1,133 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { CalendarClock, AlertTriangle, Ban, CheckCircle2 } from "lucide-react";
+
+interface Props {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}
+
+interface Regra {
+  dia: string;
+  titulo: string;
+  template: string | null;
+  status: "ativo" | "dev" | "previsto";
+  descricao: string;
+  preview?: string;
+  icon: React.ReactNode;
+  accent: string;
+}
+
+const REGRAS: Regra[] = [
+  {
+    dia: "D+2",
+    titulo: "Lembrete suave",
+    template: "k2cob_lembrete_suave_d2",
+    status: "dev",
+    icon: <CalendarClock className="h-4 w-4" />,
+    accent: "text-sky-400 border-sky-500/30 bg-sky-500/10",
+    descricao:
+      "2 dias após o vencimento, antes de qualquer bloqueio. Tom leve, sem cobrança agressiva — só lembra com carinho e oferece PIX/2ª via.",
+    preview:
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nPassando rapidinho porque vi que o boleto de R${valor} (venc. {vencimento}) ainda está em aberto — e a gente sabe que, na correria do dia a dia, é super comum uma conta escapar.\n\nSua internet segue 100% liberada, viu? Só queria te lembrar com carinho. Se já pagou, é só desconsiderar 🙏\n\nPosso te mandar o PIX aqui mesmo pra facilitar?",
+  },
+  {
+    dia: "D+6",
+    titulo: "Aviso de corte amanhã",
+    template: "k2cob_aviso_corte_d6",
+    status: "dev",
+    icon: <AlertTriangle className="h-4 w-4" />,
+    accent: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+    descricao:
+      "6 dias após o vencimento, último contato antes do bloqueio automático no D+7. Tom transparente e empático, deixando claro que o corte é automático do sistema.",
+    preview:
+      "Oi, {nome}! É a Isabela de novo, da K2 Network 💙\n\nVoltei aqui só pra te avisar com transparência: o boleto de R${valor} (venc. {vencimento}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\nA gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho. 🙏",
+  },
+  {
+    dia: "D+7",
+    titulo: "Bloqueio automático",
+    template: null,
+    status: "previsto",
+    icon: <Ban className="h-4 w-4" />,
+    accent: "text-red-400 border-red-500/30 bg-red-500/10",
+    descricao:
+      "Bloqueio executado pelo IXC. Cliente passa para o bucket 'bloqueio_auto' e entra no fluxo de reengajamento da operação humana (agentes K2Cob).",
+  },
+];
+
+const statusMeta: Record<Regra["status"], { label: string; cls: string }> = {
+  ativo: { label: "Ativo", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
+  dev: { label: "Em desenvolvimento", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+  previsto: { label: "Sistema (IXC)", cls: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
+};
+
+export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-cyan-400" />
+            Regras de negócio — Cadência de cobrança
+          </DialogTitle>
+          <DialogDescription>
+            Sequência automatizada de comunicação com clientes em atraso. Persona{" "}
+            <span className="text-cyan-400 font-medium">Isabela</span> (K2Cob), tom empático e
+            transparente.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3 mt-4">
+          {REGRAS.map((r) => (
+            <div
+              key={r.dia}
+              className="rounded-lg border border-border/50 bg-card/40 p-4 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs font-mono ${r.accent}`}
+                  >
+                    {r.icon}
+                    {r.dia}
+                  </span>
+                  <h3 className="font-semibold text-sm">{r.titulo}</h3>
+                </div>
+                <Badge variant="outline" className={`text-[10px] ${statusMeta[r.status].cls}`}>
+                  {statusMeta[r.status].label}
+                </Badge>
+              </div>
+
+              {r.template && (
+                <div className="text-[11px] text-muted-foreground font-mono">
+                  template: <span className="text-cyan-400">{r.template}</span>
+                </div>
+              )}
+
+              <p className="text-xs text-muted-foreground">{r.descricao}</p>
+
+              {r.preview && (
+                <details className="text-xs">
+                  <summary className="cursor-pointer text-cyan-400 hover:underline select-none">
+                    Ver preview da mensagem
+                  </summary>
+                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-background/60 border border-border/40 p-3 text-[11px] text-slate-300 font-sans">
+                    {r.preview}
+                  </pre>
+                </details>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 rounded-md border border-cyan-500/20 bg-cyan-500/5 p-3 text-[11px] text-cyan-100/80">
+          <strong className="text-cyan-300">Variáveis:</strong> todos os templates recebem{" "}
+          <code className="font-mono">{"{nome}"}</code>,{" "}
+          <code className="font-mono">{"{valor}"}</code> e{" "}
+          <code className="font-mono">{"{vencimento}"}</code>. Disparos automáticos respeitam a
+          blacklist do CRM e a janela 24h da Meta.
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

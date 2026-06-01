@@ -16,6 +16,7 @@ import {
   Coffee,
   ShieldCheck,
   Loader2,
+  BookOpen,
 } from "lucide-react";
 import {
   Select,
@@ -32,6 +33,7 @@ import { useK2CobConversations, useK2CobOnlineAgents, type K2CobConversation } f
 import K2CobChatPanel from "@/components/k2cob/K2CobChatPanel";
 import K2CobAlvoKpis from "@/components/k2cob/K2CobAlvoKpis";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
+import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
 
 const convStatusLabel: Record<string, { label: string; cls: string }> = {
   aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
@@ -51,6 +53,7 @@ const K2Cob = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [openConvId, setOpenConvId] = useState<string | null>(null);
+  const [regrasOpen, setRegrasOpen] = useState(false);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const { conversations, loading: loadingConv } = useK2CobConversations();
   const agents = useK2CobOnlineAgents();
@@ -132,50 +135,62 @@ const K2Cob = () => {
               </p>
             </div>
 
-            {sessionActive && !isSupervisorView && (
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
-                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground">Online:</span>
-                  <span className="font-semibold">{agents.length}</span>
-                </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setRegrasOpen(true)}
+                className="border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200"
+              >
+                <BookOpen className="h-4 w-4 mr-2" />
+                Regras de negócio
+              </Button>
 
-                <Select
-                  value={status}
-                  onValueChange={(v) => handleStatusChange(v as AgentStatus)}
-                  disabled={loading}
-                >
-                  <SelectTrigger className="w-[180px]">
-                    <span className="flex items-center gap-2">
-                      <Circle
-                        className={`h-2.5 w-2.5 fill-current ${agentStatusMeta[status].text}`}
-                      />
-                      <SelectValue />
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="online">
+              {sessionActive && !isSupervisorView && (
+                <>
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
+                    <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="text-muted-foreground">Online:</span>
+                    <span className="font-semibold">{agents.length}</span>
+                  </div>
+
+                  <Select
+                    value={status}
+                    onValueChange={(v) => handleStatusChange(v as AgentStatus)}
+                    disabled={loading}
+                  >
+                    <SelectTrigger className="w-[180px]">
                       <span className="flex items-center gap-2">
-                        <Circle className="h-2.5 w-2.5 fill-current text-emerald-400" />
-                        Online
+                        <Circle
+                          className={`h-2.5 w-2.5 fill-current ${agentStatusMeta[status].text}`}
+                        />
+                        <SelectValue />
                       </span>
-                    </SelectItem>
-                    <SelectItem value="pausa">
-                      <span className="flex items-center gap-2">
-                        <Coffee className="h-3.5 w-3.5 text-amber-400" />
-                        Em pausa
-                      </span>
-                    </SelectItem>
-                    <SelectItem value="offline">
-                      <span className="flex items-center gap-2">
-                        <LogOut className="h-3.5 w-3.5 text-red-400" />
-                        Deslogar
-                      </span>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="online">
+                        <span className="flex items-center gap-2">
+                          <Circle className="h-2.5 w-2.5 fill-current text-emerald-400" />
+                          Online
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="pausa">
+                        <span className="flex items-center gap-2">
+                          <Coffee className="h-3.5 w-3.5 text-amber-400" />
+                          Em pausa
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="offline">
+                        <span className="flex items-center gap-2">
+                          <LogOut className="h-3.5 w-3.5 text-red-400" />
+                          Deslogar
+                        </span>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+            </div>
           </div>
 
           {isSupervisorView ? (
@@ -301,6 +316,8 @@ const K2Cob = () => {
         conversation={openConv}
         onClose={() => setOpenConvId(null)}
       />
+
+      <K2CobRegrasNegocioDialog open={regrasOpen} onOpenChange={setRegrasOpen} />
     </div>
   );
 };
