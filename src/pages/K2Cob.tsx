@@ -53,6 +53,7 @@ const K2Cob = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [openConvId, setOpenConvId] = useState<string | null>(null);
+  const [regrasOpen, setRegrasOpen] = useState(false);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const { conversations, loading: loadingConv } = useK2CobConversations();
   const agents = useK2CobOnlineAgents();
