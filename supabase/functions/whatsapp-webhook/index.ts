@@ -4,6 +4,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
+import { fetchPixForContract } from "../_shared/ixc-pix.ts";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -414,7 +416,143 @@ Deno.serve(async (req) => {
       });
     }
 
+    // === Botão "Quero receber o PIX" (templates K2Cob D+2 / D+6) ===
+    // Identifica contrato via k2cob_contratos_alvo (pelo telefone), busca a
+    // parcela em aberto mais antiga no IXC e envia o copia-e-cola. Se falhar,
+    // alerta admins e faz handoff humano — NUNCA chuta código.
+    try {
+      const rawPix = text.trim().toLowerCase();
+      const isPixReq =
+        /quero\s*receber\s*o?\s*pix/.test(rawPix) ||
+        /^(me\s*manda|envia|manda|enviar|mandar)\s*(o\s*)?pix/.test(rawPix) ||
+        rawPix === "pix" ||
+        rawPix === "quero o pix" ||
+        rawPix === "quero pix";
+
+      if (isPixReq) {
+        const phoneVariants = Array.from(
+          new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
+        );
+        const last8 = phone.replace(/\D/g, "").slice(-8);
+        const { data: alvo } = await admin
+          .from("k2cob_contratos_alvo")
+          .select("ixc_contract_id, ixc_client_id, client_name, phone")
+          .or(phoneVariants.map((p) => `phone.eq.${p}`).concat([`phone.ilike.%${last8}`]).join(","))
+          .limit(1)
+          .maybeSingle();
+
+        if (alvo?.ixc_contract_id) {
+          const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+          const result = await fetchPixForContract(IXC_TOKEN, (alvo as any).ixc_contract_id);
+
+          const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+          const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+
+          let replyText: string;
+          let handoffOnFail = false;
+
+          if (result.ok && result.code) {
+            const firstName = String((alvo as any).client_name || "").split(/\s+/)[0] || "tudo bem";
+            replyText =
+              `Aqui está, ${firstName}! 💙\n\n` +
+              `*PIX (copia e cola)* — Valor R$${result.valor} · Venc. ${result.vencimento}\n` +
+              `Beneficiário: K2 Network\n\n` +
+              `\`\`\`${result.code}\`\`\`\n\n` +
+              `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*. ` +
+              `A reativação é automática assim que o pagamento for identificado. 🙏`;
+          } else {
+            handoffOnFail = true;
+            replyText =
+              `Tive um probleminha pra gerar seu PIX aqui agora 😕\n` +
+              `Já chamei um atendente da K2 pra te enviar o código atualizado em instantes. ` +
+              `Pode aguardar nesse mesmo chat, tá bom? 🙏`;
+            await notifyAdminsPush({
+              title: "K2Cob: falha ao gerar PIX para cliente",
+              body: `${(alvo as any).client_name || phone} — ${result.error || "erro"}`,
+              dedupeKey: `k2cob-pix-fail:${(alvo as any).ixc_contract_id}`,
+              url: "/k2cob",
+            }).catch(() => {});
+          }
+
+          let waId: string | null = null;
+          if (WA_TOKEN && WA_PHONE_ID) {
+            try {
+              const r = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  messaging_product: "whatsapp",
+                  to: phone,
+                  type: "text",
+                  text: { body: replyText, preview_url: false },
+                }),
+              });
+              const j = await r.json().catch(() => ({}));
+              waId = j?.messages?.[0]?.id ?? null;
+            } catch (e) {
+              console.warn("[webhook] pix reply send failed:", e);
+            }
+          }
+
+          // Mirror em whatsapp_messages
+          await admin.from("whatsapp_messages").insert({
+            conversation_id: conversationId,
+            role: "assistant",
+            content: replyText,
+            wa_message_id: waId,
+            metadata: {
+              kind: "k2cob_pix_reply",
+              ok: result.ok,
+              titulo_id: result.tituloId ?? null,
+              error: result.error ?? null,
+            },
+          });
+
+          // Mirror em k2cob_messages (se existir conversa K2Cob)
+          try {
+            const { data: kconv } = await admin
+              .from("k2cob_conversations")
+              .select("id")
+              .eq("phone", phone)
+              .order("last_message_at", { ascending: false, nullsFirst: false })
+              .limit(1)
+              .maybeSingle();
+            if (kconv?.id) {
+              await admin.from("k2cob_messages").insert({
+                conversation_id: kconv.id,
+                direction: "outbound",
+                body: replyText,
+                wa_message_id: waId,
+                wa_status: waId ? "sent" : "failed",
+              });
+              await admin
+                .from("k2cob_conversations")
+                .update({ last_message_at: new Date().toISOString() })
+                .eq("id", kconv.id);
+            }
+          } catch (e) {
+            console.warn("[webhook] k2cob mirror failed:", e);
+          }
+
+          if (handoffOnFail) {
+            await admin
+              .from("whatsapp_conversations")
+              .update({ human_handoff: true, status: "open" })
+              .eq("id", conversationId);
+          }
+
+          return new Response(
+            JSON.stringify({ ok: true, k2cob_pix: result.ok, conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    } catch (e) {
+      console.warn("[webhook] k2cob pix handling failed:", e);
+    }
+
     // === Botões de antecipação (template agenda_antecipacao) ===
+
     try {
       const rawNorm = text.trim().toLowerCase();
       // Aceita payloads exatos dos quick-reply OU heurística pelo título do botão

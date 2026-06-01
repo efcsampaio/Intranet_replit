@@ -153,6 +153,16 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           <code className="font-mono">{"{vencimento}"}</code>. Disparos automáticos respeitam a
           blacklist do CRM e a janela 24h da Meta.
         </div>
+
+        <div className="mt-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
+          <strong className="text-emerald-300">Botão "Quero receber o PIX":</strong> quando o
+          cliente toca no botão, o bot identifica o contrato pelo telefone (via{" "}
+          <code className="font-mono">k2cob_contratos_alvo</code>), busca a parcela em aberto mais
+          antiga no IXC e chama <code className="font-mono">get_pix</code> para enviar o copia-e-cola
+          real do título — com valor, vencimento e beneficiário K2 Network. Se o IXC não devolver o
+          PIX, o bot envia mensagem de espera, marca handoff humano e dispara push para os admins
+          (nunca chuta código).
+        </div>
       </DialogContent>
     </Dialog>
   );
