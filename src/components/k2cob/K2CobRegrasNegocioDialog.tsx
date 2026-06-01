@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { CalendarClock, AlertTriangle, Ban, CheckCircle2 } from "lucide-react";
+import { CalendarClock, AlertTriangle, Ban, CheckCircle2, RotateCcw } from "lucide-react";
 
 interface Props {
   open: boolean;
@@ -45,13 +45,25 @@ const REGRAS: Regra[] = [
   },
   {
     dia: "D+7",
-    titulo: "Bloqueio automático",
-    template: null,
-    status: "previsto",
+    titulo: "Corte / Suspensão",
+    template: "k2cob_corte_d7",
+    status: "dev",
     icon: <Ban className="h-4 w-4" />,
     accent: "text-red-400 border-red-500/30 bg-red-500/10",
     descricao:
-      "Bloqueio executado pelo IXC. Cliente passa para o bucket 'bloqueio_auto' e entra no fluxo de reengajamento da operação humana (agentes K2Cob).",
+      "No 7º dia de atraso, após o bloqueio automático da conexão. Notificação empática informando a suspensão e oferecendo PIX/2ª via para reativação imediata.",
+    preview:
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, como o boleto de R${valor} (venc. {vencimento}) ainda não foi identificado, tivemos que suspender temporariamente sua conexão. Sei que ninguém quer ficar sem internet 😔\n\nAssim que você regularizar, a gente reativa imediatamente! Posso te enviar o PIX ou a 2ª via aqui mesmo?",
+  },
+  {
+    dia: "D+8 em diante",
+    titulo: "Reengajamento pós-corte",
+    template: null,
+    status: "previsto",
+    icon: <RotateCcw className="h-4 w-4" />,
+    accent: "text-slate-400 border-slate-500/30 bg-slate-500/10",
+    descricao:
+      "Após o corte, clientes no bucket 'bloqueio_auto' entram no fluxo de reengajamento da operação humana (agentes K2Cob). Template a ser definido.",
   },
 ];
 

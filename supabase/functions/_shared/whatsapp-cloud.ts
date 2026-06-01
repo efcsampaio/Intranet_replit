@@ -269,6 +269,15 @@ export function renderTemplatePreview(
         `A gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho. 🙏\n\n` +
         `K2 Network · Mensagem automática`
       );
+    case "k2cob_corte_d7":
+      // Persona Isabela (K2Cob) — notificação de corte/suspensão no D+7.
+      // {{1}}=nome, {{2}}=valor (ex: "129,90"), {{3}}=vencimento (ex: "10/06")
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Infelizmente, como o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) ainda não foi identificado, tivemos que suspender temporariamente sua conexão. Sei que ninguém quer ficar sem internet 😔\n\n` +
+        `Assim que você regularizar, a gente reativa imediatamente! Posso te enviar o PIX ou a 2ª via aqui mesmo?\n` +
+        `K2 Network · Mensagem automática`
+      );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
   }
