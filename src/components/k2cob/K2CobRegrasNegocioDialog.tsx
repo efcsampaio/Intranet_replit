@@ -42,7 +42,8 @@ const REGRAS: Regra[] = [
     descricao:
       "6 dias após o vencimento, último contato antes do bloqueio automático no D+7. Tom transparente e empático, deixando claro que o corte é automático do sistema.",
     preview:
-      "Oi, {nome}! É a Isabela de novo, da K2 Network 💙\n\nVoltei aqui só pra te avisar com transparência: o boleto de R${valor} (venc. {vencimento}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\nA gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho. 🙏",
+      "Oi, {nome}! É a Isabela de novo, da K2 Network 💙\n\nVoltei aqui só pra te avisar com transparência: o boleto de R${valor} (venc. {vencimento}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\nA gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho, ou se preferir, posso te transferir para um atendente. 🙏\n\nK2 Network · Mensagem automática",
+    buttons: ["Quero receber o PIX", "Falar com um atendente"],
   },
   {
     dia: "D+7",
