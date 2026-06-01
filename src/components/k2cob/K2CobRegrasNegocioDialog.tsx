@@ -155,13 +155,15 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
         </div>
 
         <div className="mt-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
-          <strong className="text-emerald-300">Botão "Quero receber o PIX":</strong> quando o
-          cliente toca no botão, o bot identifica o contrato pelo telefone (via{" "}
-          <code className="font-mono">k2cob_contratos_alvo</code>), busca a parcela em aberto mais
-          antiga no IXC e chama <code className="font-mono">get_pix</code> para enviar o copia-e-cola
-          real do título — com valor, vencimento e beneficiário K2 Network. Se o IXC não devolver o
-          PIX, o bot envia mensagem de espera, marca handoff humano e dispara push para os admins
-          (nunca chuta código).
+          <strong className="text-emerald-300">Botão "Quero receber o PIX":</strong> no momento do
+          disparo dos templates D+2 e D+6, o sistema chama{" "}
+          <code className="font-mono">k2cob-prepare-pix</code> e salva o copia-e-cola, valor e
+          vencimento direto em <code className="font-mono">k2cob_contratos_alvo</code> (cache válido
+          por 12h). Quando o cliente toca no botão, o bot responde instantaneamente com o PIX
+          cacheado — sem depender de chamada ao IXC naquele instante. Se o cache estiver vazio ou
+          expirado, faz fallback ao vivo (<code className="font-mono">get_pix</code>) e reescreve o
+          cache. Em qualquer falha, o bot envia mensagem de espera, marca handoff humano e dispara
+          push para os admins — nunca chuta código.
         </div>
       </DialogContent>
     </Dialog>
