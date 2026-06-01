@@ -416,7 +416,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // === Botão "Quero receber o PIX" (templates K2Cob D+2 / D+6) ===
+    // === Botões "Quero receber o PIX" / "Me envie o PIX e desbloquei minha conexão" (templates K2Cob D+2 / D+6 / D+7) ===
     // Identifica contrato via k2cob_contratos_alvo (pelo telefone), busca a
     // parcela em aberto mais antiga no IXC e envia o copia-e-cola. Se falhar,
     // alerta admins e faz handoff humano — NUNCA chuta código.
@@ -425,6 +425,8 @@ Deno.serve(async (req) => {
       const isPixReq =
         /quero\s*receber\s*o?\s*pix/.test(rawPix) ||
         /^(me\s*manda|envia|manda|enviar|mandar)\s*(o\s*)?pix/.test(rawPix) ||
+        /desbloque[ia].*pix/.test(rawPix) ||
+        /pix.*desbloque[ia]/.test(rawPix) ||
         rawPix === "pix" ||
         rawPix === "quero o pix" ||
         rawPix === "quero pix";
