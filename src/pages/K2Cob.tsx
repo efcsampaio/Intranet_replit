@@ -34,10 +34,10 @@ import K2CobAgentWorkspace from "@/components/k2cob/K2CobAgentWorkspace";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
 
-const convStatusLabel: Record<string, { label: string; cls: string }> = {
-  aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
-  em_atendimento: { label: "Em atendimento", cls: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30" },
-  encerrada: { label: "Encerrada", cls: "bg-muted text-muted-foreground" },
+const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: string }> = {
+  online: { label: "Online", dot: "bg-emerald-500", text: "text-emerald-400" },
+  pausa: { label: "Em pausa", dot: "bg-amber-500", text: "text-amber-400" },
+  offline: { label: "Offline", dot: "bg-slate-500", text: "text-slate-400" },
 };
 
 const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: string }> = {
