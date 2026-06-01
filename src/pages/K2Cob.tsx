@@ -29,9 +29,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
-import { useK2CobConversations, useK2CobOnlineAgents, type K2CobConversation } from "@/hooks/useK2Cob";
-import K2CobChatPanel from "@/components/k2cob/K2CobChatPanel";
-import K2CobAlvoKpis from "@/components/k2cob/K2CobAlvoKpis";
+import { useK2CobOnlineAgents } from "@/hooks/useK2Cob";
+import K2CobAgentWorkspace from "@/components/k2cob/K2CobAgentWorkspace";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
 
