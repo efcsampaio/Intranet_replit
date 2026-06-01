@@ -11,6 +11,7 @@ interface User {
   initials: string;
   department: string;
   role: UserRole;
+  roles: UserRole[];
   permissions: string[];
   sidebarItems: string[];
   dashboardCards: string[];
@@ -43,14 +44,21 @@ const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
 
 function buildUser(
   profile: any,
-  rolePerm: { sidebar_items: string[]; dashboard_cards: string[] } | null
+  rolePerms: { sidebar_items: string[]; dashboard_cards: string[] }[],
+  roles: UserRole[]
 ): User {
   const role = (profile.role as UserRole) || "comercial";
+  const effectiveRoles = Array.from(new Set([role, ...roles]));
   const name = profile.name || profile.email?.split("@")[0] || "Usuário";
   const parts = name.split(" ");
   const initials = parts.length >= 2
     ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
     : name.slice(0, 2).toUpperCase();
+  const sidebarItems = Array.from(new Set(rolePerms.flatMap((perm) => perm.sidebar_items ?? [])));
+  const dashboardCards = Array.from(new Set(rolePerms.flatMap((perm) => perm.dashboard_cards ?? [])));
+  const permissions = Array.from(
+    new Set(effectiveRoles.flatMap((effectiveRole) => ROLE_PERMISSIONS[effectiveRole] || []))
+  );
 
   return {
     id: profile.user_id,
@@ -59,9 +67,10 @@ function buildUser(
     initials,
     department: profile.department || "",
     role,
-    permissions: ROLE_PERMISSIONS[role] || [],
-    sidebarItems: rolePerm?.sidebar_items ?? [],
-    dashboardCards: rolePerm?.dashboard_cards ?? [],
+    roles: effectiveRoles,
+    permissions,
+    sidebarItems,
+    dashboardCards,
     mustChangePassword: profile.must_change_password ?? false,
     ixcFuncionarioId: profile.ixc_funcionario_id ?? null,
   };
@@ -84,12 +93,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
       } else {
         const role = (data.role as UserRole) || "comercial";
+        const extraRoles: UserRole[] = [];
+        if (role !== "cobranca") {
+          const { data: hasCobranca } = await supabase.rpc("has_role", {
+            _user_id: supabaseUser.id,
+            _role: "cobranca",
+          });
+          if (hasCobranca) extraRoles.push("cobranca");
+        }
+        const roles = Array.from(new Set([role, ...extraRoles]));
         const { data: permData } = await supabase
           .from("role_permissions" as any)
           .select("sidebar_items, dashboard_cards")
-          .eq("role", role)
-          .maybeSingle();
-        setUser(buildUser(data, permData as any));
+          .in("role", roles);
+        setUser(buildUser(data, (permData as any) ?? [], roles));
       }
     } finally {
       setLoading(false);
