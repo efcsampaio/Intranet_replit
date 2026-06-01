@@ -1380,6 +1380,12 @@ export type Database = {
           ixc_client_id: string
           ixc_contract_id: string
           phone: string | null
+          pix_cached_at: string | null
+          pix_emv: string | null
+          pix_last_error: string | null
+          pix_titulo_id: string | null
+          pix_valor: string | null
+          pix_vencimento: string | null
           plano: string | null
           plano_valor: number | null
           raw: Json | null
@@ -1401,6 +1407,12 @@ export type Database = {
           ixc_client_id: string
           ixc_contract_id: string
           phone?: string | null
+          pix_cached_at?: string | null
+          pix_emv?: string | null
+          pix_last_error?: string | null
+          pix_titulo_id?: string | null
+          pix_valor?: string | null
+          pix_vencimento?: string | null
           plano?: string | null
           plano_valor?: number | null
           raw?: Json | null
@@ -1422,6 +1434,12 @@ export type Database = {
           ixc_client_id?: string
           ixc_contract_id?: string
           phone?: string | null
+          pix_cached_at?: string | null
+          pix_emv?: string | null
+          pix_last_error?: string | null
+          pix_titulo_id?: string | null
+          pix_valor?: string | null
+          pix_vencimento?: string | null
           plano?: string | null
           plano_valor?: number | null
           raw?: Json | null
