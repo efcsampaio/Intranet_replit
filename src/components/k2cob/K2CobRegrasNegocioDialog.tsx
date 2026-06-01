@@ -47,15 +47,16 @@ const REGRAS: Regra[] = [
   },
   {
     dia: "D+7",
-    titulo: "Corte / Suspensão",
+    titulo: "Corte / Suspensão + Desbloqueio de confiança",
     template: "k2cob_corte_d7",
     status: "dev",
     icon: <Ban className="h-4 w-4" />,
     accent: "text-red-400 border-red-500/30 bg-red-500/10",
     descricao:
-      "No 7º dia de atraso, após o bloqueio automático da conexão. Notificação empática informando a suspensão e oferecendo PIX/2ª via para reativação imediata.",
+      "No 7º dia de atraso, após o bloqueio automático da conexão. Notifica o corte, oferece o desbloqueio de confiança (liberação temporária após pagamento) e disponibiliza PIX/2ª via.",
     preview:
-      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, como o boleto de R${valor} (venc. {vencimento}) ainda não foi identificado, tivemos que suspender temporariamente sua conexão. Sei que ninguém quer ficar sem internet 😔\n\nAssim que você regularizar, a gente reativa imediatamente! Posso te enviar o PIX ou a 2ª via aqui mesmo?",
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, como o boleto de R${valor} (venc. {vencimento}) ainda não foi identificado, sua conexão foi suspensa automaticamente hoje. Sei que ninguém quer ficar sem internet 😔\n\nA boa notícia é que temos a possibilidade do *desbloqueio de confiança*: se você regularizar o pagamento nas próximas horas, podemos reativar sua conexão sem burocracia! 🙏\n\nPosso te ajudar com isso agora mesmo?\nK2 Network · Mensagem automática",
+    buttons: ["Me envie o PIX e desbloquei minha conexão", "Obrigado, vou pagar por outro meio"],
   },
   {
     dia: "D+8 em diante",
@@ -155,8 +156,8 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
         </div>
 
         <div className="mt-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
-          <strong className="text-emerald-300">Botão "Quero receber o PIX":</strong> no momento do
-          disparo dos templates D+2 e D+6, o sistema chama{" "}
+          <strong className="text-emerald-300">Botão "Quero receber o PIX" (D+2/D+6):</strong>{" "}
+          no momento do disparo dos templates D+2 e D+6, o sistema chama{" "}
           <code className="font-mono">k2cob-prepare-pix</code> e salva o copia-e-cola, valor e
           vencimento direto em <code className="font-mono">k2cob_contratos_alvo</code> (cache válido
           por 12h). Quando o cliente toca no botão, o bot responde instantaneamente com o PIX
@@ -164,6 +165,16 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           expirado, faz fallback ao vivo (<code className="font-mono">get_pix</code>) e reescreve o
           cache. Em qualquer falha, o bot envia mensagem de espera, marca handoff humano e dispara
           push para os admins — nunca chuta código.
+        </div>
+
+        <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] text-amber-100/80">
+          <strong className="text-amber-300">Botão "Me envie o PIX e desbloquei minha conexão" (D+7):</strong>{" "}
+          o mesmo fluxo de PIX cacheado dos templates anteriores. O cliente recebe o copia-e-cola + valor + vencimento. Pagamento identificado = reativação automática.
+        </div>
+
+        <div className="mt-2 rounded-md border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] text-sky-100/80">
+          <strong className="text-sky-300">Botão "Obrigado, vou pagar por outro meio" (D+7):</strong>{" "}
+          o bot responde com informações sobre o desbloqueio de confiança, reforçando que a conexão pode ser liberada temporariamente enquanto o pagamento é processado.
         </div>
       </DialogContent>
     </Dialog>

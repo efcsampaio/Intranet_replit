@@ -416,7 +416,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // === Botão "Quero receber o PIX" (templates K2Cob D+2 / D+6) ===
+    // === Botões "Quero receber o PIX" / "Me envie o PIX e desbloquei minha conexão" (templates K2Cob D+2 / D+6 / D+7) ===
     // Identifica contrato via k2cob_contratos_alvo (pelo telefone), busca a
     // parcela em aberto mais antiga no IXC e envia o copia-e-cola. Se falhar,
     // alerta admins e faz handoff humano — NUNCA chuta código.
@@ -425,6 +425,8 @@ Deno.serve(async (req) => {
       const isPixReq =
         /quero\s*receber\s*o?\s*pix/.test(rawPix) ||
         /^(me\s*manda|envia|manda|enviar|mandar)\s*(o\s*)?pix/.test(rawPix) ||
+        /desbloque[ia].*pix/.test(rawPix) ||
+        /pix.*desbloque[ia]/.test(rawPix) ||
         rawPix === "pix" ||
         rawPix === "quero o pix" ||
         rawPix === "quero pix";
@@ -584,6 +586,110 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       console.warn("[webhook] k2cob pix handling failed:", e);
+    }
+
+    // === Botão "Obrigado, vou pagar por outro meio" (template K2Cob D+7) ===
+    // Cliente confirma que vai pagar por outro canal (não PIX). Oferece
+    // desbloqueio de confiança e orienta sobre reativação automática.
+    try {
+      const rawPay = text.trim().toLowerCase();
+      const isOtherPay =
+        /obrigad[o,a].*vou\s*pagar/.test(rawPay) ||
+        /vou\s*pagar.*outro\s*meio/.test(rawPay) ||
+        /pagar\s*por\s*outro/.test(rawPay) ||
+        rawPay === "obrigado, vou pagar por outro meio" ||
+        rawPay === "pagar por outro meio";
+
+      if (isOtherPay) {
+        const phoneVariants = Array.from(
+          new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
+        );
+        const last8 = phone.replace(/\D/g, "").slice(-8);
+        const { data: alvo } = await admin
+          .from("k2cob_contratos_alvo")
+          .select("id, client_name, pix_valor, pix_vencimento")
+          .or(phoneVariants.map((p) => `phone.eq.${p}`).concat([`phone.ilike.%${last8}`]).join(","))
+          .limit(1)
+          .maybeSingle();
+
+        const firstName = String((alvo as any)?.client_name || "").split(/\s+/)[0] || "tudo bem";
+        const valor = (alvo as any)?.pix_valor || "";
+        const vencimento = (alvo as any)?.pix_vencimento || "";
+
+        const replyText =
+          `Perfeito, ${firstName}! 🙏\n\n` +
+          `O *desbloqueio de confiança* pode ser ativado agora mesmo — sua conexão fica liberada temporariamente enquanto seu pagamento é processado. ` +
+          `Assim que identificarmos a quitação${valor ? ` de R$${valor}` : ""}${vencimento ? ` (venc. ${vencimento})` : ""}, tudo volta ao normal automaticamente.\n\n` +
+          `Se precisar de ajuda com a 2ª via ou tiver qualquer dúvida, é só chamar!`;
+
+        const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+        const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+
+        let waId: string | null = null;
+        if (WA_TOKEN && WA_PHONE_ID) {
+          try {
+            const r = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                messaging_product: "whatsapp",
+                to: phone,
+                type: "text",
+                text: { body: replyText, preview_url: false },
+              }),
+            });
+            const j = await r.json().catch(() => ({}));
+            waId = j?.messages?.[0]?.id ?? null;
+          } catch (e) {
+            console.warn("[webhook] other-pay reply send failed:", e);
+          }
+        }
+
+        // Mirror em whatsapp_messages
+        await admin.from("whatsapp_messages").insert({
+          conversation_id: conversationId,
+          role: "assistant",
+          content: replyText,
+          wa_message_id: waId,
+          metadata: {
+            kind: "k2cob_other_pay_reply",
+            alvo_id: (alvo as any)?.id ?? null,
+          },
+        });
+
+        // Mirror em k2cob_messages
+        try {
+          const { data: kconv } = await admin
+            .from("k2cob_conversations")
+            .select("id")
+            .eq("phone", phone)
+            .order("last_message_at", { ascending: false, nullsFirst: false })
+            .limit(1)
+            .maybeSingle();
+          if (kconv?.id) {
+            await admin.from("k2cob_messages").insert({
+              conversation_id: kconv.id,
+              direction: "outbound",
+              body: replyText,
+              wa_message_id: waId,
+              wa_status: waId ? "sent" : "failed",
+            });
+            await admin
+              .from("k2cob_conversations")
+              .update({ last_message_at: new Date().toISOString() })
+              .eq("id", kconv.id);
+          }
+        } catch (e) {
+          console.warn("[webhook] k2cob other-pay mirror failed:", e);
+        }
+
+        return new Response(
+          JSON.stringify({ ok: true, k2cob_other_pay: true, conversation_id: conversationId }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+    } catch (e) {
+      console.warn("[webhook] k2cob other-pay handling failed:", e);
     }
 
     // === Botões de antecipação (template agenda_antecipacao) ===
