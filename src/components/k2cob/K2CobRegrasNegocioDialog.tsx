@@ -14,6 +14,7 @@ interface Regra {
   status: "ativo" | "dev" | "previsto";
   descricao: string;
   preview?: string;
+  buttons?: string[];
   icon: React.ReactNode;
   accent: string;
 }
