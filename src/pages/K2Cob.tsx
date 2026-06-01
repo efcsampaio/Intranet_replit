@@ -16,6 +16,7 @@ import {
   Coffee,
   ShieldCheck,
   Loader2,
+  BookOpen,
 } from "lucide-react";
 import {
   Select,
