@@ -33,6 +33,7 @@ import { useK2CobConversations, useK2CobOnlineAgents, type K2CobConversation } f
 import K2CobChatPanel from "@/components/k2cob/K2CobChatPanel";
 import K2CobAlvoKpis from "@/components/k2cob/K2CobAlvoKpis";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
+import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
 
 const convStatusLabel: Record<string, { label: string; cls: string }> = {
   aguardando: { label: "Aguardando", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
