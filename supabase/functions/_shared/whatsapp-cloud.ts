@@ -250,6 +250,16 @@ export function renderTemplatePreview(
         `Caso não tenha interesse, responda "não" que eu não te incomodo mais.\n\n` +
         `Aguardo seu retorno!\n— Elis, K2 Network`
       );
+    case "k2cob_lembrete_suave_d2":
+      // Persona Isabela (K2Cob) — lembrete leve D+2 do vencimento.
+      // {{1}}=nome, {{2}}=valor (ex: "129,90"), {{3}}=vencimento (ex: "10/06")
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Passando rapidinho porque vi que o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) ainda está em aberto — e a gente sabe que, na correria do dia a dia, é super comum uma conta escapar.\n\n` +
+        `Sua internet segue 100% liberada, viu? Só queria te lembrar com carinho. Se já pagou, é só desconsiderar 🙏\n\n` +
+        `Posso te mandar o PIX aqui mesmo pra facilitar?\n` +
+        `K2 Network · Mensagem automática`
+      );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
   }
