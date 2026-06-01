@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.whatsapp-webhook]
 verify_jwt = false
+
+[functions.k2cob-ixc-probe]
+verify_jwt = false
