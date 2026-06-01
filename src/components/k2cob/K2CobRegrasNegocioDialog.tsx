@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { CalendarClock, AlertTriangle, Ban, CheckCircle2 } from "lucide-react";
+import { CalendarClock, AlertTriangle, Ban, CheckCircle2, RotateCcw } from "lucide-react";
 
 interface Props {
   open: boolean;
