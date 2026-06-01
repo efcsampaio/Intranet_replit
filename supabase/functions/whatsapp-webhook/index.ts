@@ -4,6 +4,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
+import { fetchPixForContract } from "../_shared/ixc-pix.ts";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
