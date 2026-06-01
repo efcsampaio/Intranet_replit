@@ -14,6 +14,7 @@ interface Regra {
   status: "ativo" | "dev" | "previsto";
   descricao: string;
   preview?: string;
+  buttons?: string[];
   icon: React.ReactNode;
   accent: string;
 }
@@ -41,7 +42,8 @@ const REGRAS: Regra[] = [
     descricao:
       "6 dias após o vencimento, último contato antes do bloqueio automático no D+7. Tom transparente e empático, deixando claro que o corte é automático do sistema.",
     preview:
-      "Oi, {nome}! É a Isabela de novo, da K2 Network 💙\n\nVoltei aqui só pra te avisar com transparência: o boleto de R${valor} (venc. {vencimento}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\nA gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho. 🙏",
+      "Oi, {nome}! É a Isabela de novo, da K2 Network 💙\n\nVoltei aqui só pra te avisar com transparência: o boleto de R${valor} (venc. {vencimento}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\nA gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho, ou se preferir, posso te transferir para um atendente. 🙏\n\nK2 Network · Mensagem automática",
+    buttons: ["Quero receber o PIX", "Falar com um atendente"],
   },
   {
     dia: "D+7",
@@ -76,13 +78,13 @@ const statusMeta: Record<Regra["status"], { label: string; cls: string }> = {
 export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-slate-950/95 border border-cyan-500/20 text-slate-100 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2 text-slate-100">
             <CheckCircle2 className="h-5 w-5 text-cyan-400" />
             Regras de negócio — Cadência de cobrança
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-slate-400">
             Sequência automatizada de comunicação com clientes em atraso. Persona{" "}
             <span className="text-cyan-400 font-medium">Isabela</span> (K2Cob), tom empático e
             transparente.
@@ -93,7 +95,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           {REGRAS.map((r) => (
             <div
               key={r.dia}
-              className="rounded-lg border border-border/50 bg-card/40 p-4 space-y-2"
+              className="rounded-lg border border-white/10 bg-slate-900/60 p-4 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -103,7 +105,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
                     {r.icon}
                     {r.dia}
                   </span>
-                  <h3 className="font-semibold text-sm">{r.titulo}</h3>
+                  <h3 className="font-semibold text-sm text-slate-100">{r.titulo}</h3>
                 </div>
                 <Badge variant="outline" className={`text-[10px] ${statusMeta[r.status].cls}`}>
                   {statusMeta[r.status].label}
@@ -111,21 +113,33 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
               </div>
 
               {r.template && (
-                <div className="text-[11px] text-muted-foreground font-mono">
+                <div className="text-[11px] text-slate-500 font-mono">
                   template: <span className="text-cyan-400">{r.template}</span>
                 </div>
               )}
 
-              <p className="text-xs text-muted-foreground">{r.descricao}</p>
+              <p className="text-xs text-slate-400">{r.descricao}</p>
 
               {r.preview && (
                 <details className="text-xs">
                   <summary className="cursor-pointer text-cyan-400 hover:underline select-none">
                     Ver preview da mensagem
                   </summary>
-                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-background/60 border border-border/40 p-3 text-[11px] text-slate-300 font-sans">
+                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-slate-950/60 border border-white/10 p-3 text-[11px] text-slate-300 font-sans">
                     {r.preview}
                   </pre>
+                  {r.buttons && r.buttons.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {r.buttons.map((b) => (
+                        <span
+                          key={b}
+                          className="inline-flex items-center rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300"
+                        >
+                          {b}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </details>
               )}
             </div>

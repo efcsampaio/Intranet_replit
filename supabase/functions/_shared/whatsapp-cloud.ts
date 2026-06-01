@@ -266,7 +266,7 @@ export function renderTemplatePreview(
       return (
         `Oi, ${v[0] || ""}! É a Isabela de novo, da K2 Network 💙\n\n` +
         `Voltei aqui só pra te avisar com transparência: o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\n` +
-        `A gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho. 🙏\n\n` +
+        `A gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho, ou se preferir, posso te transferir para um atendente. 🙏\n\n` +
         `K2 Network · Mensagem automática`
       );
     case "k2cob_corte_d7":
