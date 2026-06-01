@@ -531,15 +531,36 @@ Deno.serve(async (req) => {
             },
           });
 
-          // Mirror em k2cob_messages (se existir conversa K2Cob)
+          // Mirror em k2cob_messages — cria/reabre conversa K2Cob se preciso
+          // e, em caso de handoff, garante que entre na FILA dos atendentes
+          // (status='aguardando', assigned_to=null).
           try {
-            const { data: kconv } = await admin
+            let { data: kconv } = await admin
               .from("k2cob_conversations")
-              .select("id")
+              .select("id, status, assigned_to")
               .eq("phone", phone)
               .order("last_message_at", { ascending: false, nullsFirst: false })
               .limit(1)
               .maybeSingle();
+
+            if (!kconv?.id && handoffOnFail) {
+              const { data: inserted } = await admin
+                .from("k2cob_conversations")
+                .insert({
+                  phone,
+                  ixc_client_id: (alvo as any).ixc_client_id ?? null,
+                  ixc_contract_id: String((alvo as any).ixc_contract_id ?? ""),
+                  client_name: (alvo as any).client_name ?? null,
+                  status: "aguardando",
+                  last_inbound_at: new Date().toISOString(),
+                  last_message_at: new Date().toISOString(),
+                  unread_count: 1,
+                })
+                .select("id, status, assigned_to")
+                .maybeSingle();
+              kconv = inserted ?? null;
+            }
+
             if (kconv?.id) {
               await admin.from("k2cob_messages").insert({
                 conversation_id: kconv.id,
@@ -548,13 +569,24 @@ Deno.serve(async (req) => {
                 wa_message_id: waId,
                 wa_status: waId ? "sent" : "failed",
               });
+              const convPatch: Record<string, unknown> = {
+                last_message_at: new Date().toISOString(),
+              };
+              if (handoffOnFail) {
+                // Devolve pra fila: limpa atribuição e marca como aguardando
+                convPatch.status = "aguardando";
+                convPatch.assigned_to = null;
+                convPatch.assigned_at = null;
+                convPatch.closed_at = null;
+                convPatch.last_inbound_at = new Date().toISOString();
+              }
               await admin
                 .from("k2cob_conversations")
-                .update({ last_message_at: new Date().toISOString() })
+                .update(convPatch)
                 .eq("id", kconv.id);
             }
           } catch (e) {
-            console.warn("[webhook] k2cob mirror failed:", e);
+            console.warn("[webhook] k2cob mirror/enqueue failed:", e);
           }
 
           if (handoffOnFail) {
@@ -563,6 +595,7 @@ Deno.serve(async (req) => {
               .update({ human_handoff: true, status: "open" })
               .eq("id", conversationId);
           }
+
 
           return new Response(
             JSON.stringify({ ok: true, k2cob_pix: result.ok, conversation_id: conversationId }),
