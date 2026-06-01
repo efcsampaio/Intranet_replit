@@ -141,12 +141,11 @@ export default function K2CobAgentWorkspace() {
             <ul className="divide-y divide-border/30">
               {visible.map((c) => {
                 const selected = c.id === openId;
-                const minutes = c.last_inbound_at
+                const ref = (c as any).last_inbound_at || c.last_message_at;
+                const minutes = ref
                   ? Math.max(
                       0,
-                      Math.floor(
-                        (Date.now() - new Date(c.last_inbound_at).getTime()) / 60000,
-                      ),
+                      Math.floor((Date.now() - new Date(ref).getTime()) / 60000),
                     )
                   : null;
                 return (
