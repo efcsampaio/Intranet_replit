@@ -1460,6 +1460,7 @@ export type Database = {
           client_name: string | null
           closed_at: string | null
           closed_by: string | null
+          closing_note: string | null
           created_at: string
           id: string
           ixc_client_id: string | null
@@ -1477,6 +1478,7 @@ export type Database = {
           client_name?: string | null
           closed_at?: string | null
           closed_by?: string | null
+          closing_note?: string | null
           created_at?: string
           id?: string
           ixc_client_id?: string | null
@@ -1494,6 +1496,7 @@ export type Database = {
           client_name?: string | null
           closed_at?: string | null
           closed_by?: string | null
+          closing_note?: string | null
           created_at?: string
           id?: string
           ixc_client_id?: string | null
@@ -2828,6 +2831,10 @@ export type Database = {
       }
       k2cob_bucket_order: { Args: { p_key: string }; Returns: number }
       k2cob_claim: { Args: { _conversation_id: string }; Returns: boolean }
+      k2cob_close: {
+        Args: { _conversation_id: string; _note?: string }
+        Returns: boolean
+      }
       k2cob_funnel_30d: {
         Args: never
         Returns: {
@@ -2837,6 +2844,10 @@ export type Database = {
           interagiram: number
           solucionados: number
         }[]
+      }
+      k2cob_transfer: {
+        Args: { _conversation_id: string; _to_user_id?: string }
+        Returns: boolean
       }
       match_knowledge: {
         Args: {
