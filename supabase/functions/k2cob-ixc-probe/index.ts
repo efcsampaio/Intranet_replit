@@ -31,14 +31,22 @@ Deno.serve(async (req) => {
   const { tituloId = "1829609", endpoint } = await req.json().catch(() => ({}));
 
   const endpoints = endpoint ? [endpoint] : [
-    "get_pix",
-    "gerar_pix",
-    "fn_areceber_gerar_pix",
-    "gerar_link_pix",
-    "pix_emv",
-    "fn_areceber_pix",
-    "boleto_pix",
-    "fn_areceber",
+    "gera_pix",
+    "gerar_cobranca_pix",
+    "pix_cobranca_avulsa",
+    "boleto_hibrido",
+    "gera_link_pix",
+    "carteira_cobranca_pix",
+    "pix_avulso",
+    "fn_areceber_pix_hibrido",
+    "gera_pix_hibrido",
+    "fn_pix",
+    "fn_pix_envio",
+    "fn_pix_recebimentos",
+    "consulta_pix",
+    "pix_qrcode",
+    "imprime_pix",
+    "envio_pix",
   ];
 
   const results: Record<string, any> = {};
