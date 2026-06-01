@@ -101,6 +101,18 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Persiste o telefone usado no alvo — sem isso o webhook não consegue
+    // casar a resposta inbound ("Quero receber o PIX") com este contrato e
+    // a mensagem cai no bot padrão do CRM (persona Janiel/winback).
+    if (overridePhone && overridePhone !== String(alvo.phone || "").replace(/\D/g, "")) {
+      await admin
+        .from("k2cob_contratos_alvo")
+        .update({ phone: overridePhone })
+        .eq("id", alvo.id)
+        .then(() => {}, () => {});
+    }
+
+
     const creds = getCloudCredentials();
     if (!creds) {
       return new Response(JSON.stringify({ error: "whatsapp_cloud_not_configured" }), {
