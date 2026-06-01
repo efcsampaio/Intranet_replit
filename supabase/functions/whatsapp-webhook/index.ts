@@ -436,14 +436,49 @@ Deno.serve(async (req) => {
         const last8 = phone.replace(/\D/g, "").slice(-8);
         const { data: alvo } = await admin
           .from("k2cob_contratos_alvo")
-          .select("ixc_contract_id, ixc_client_id, client_name, phone")
+          .select("id, ixc_contract_id, ixc_client_id, client_name, phone, pix_emv, pix_valor, pix_vencimento, pix_titulo_id, pix_cached_at")
           .or(phoneVariants.map((p) => `phone.eq.${p}`).concat([`phone.ilike.%${last8}`]).join(","))
           .limit(1)
           .maybeSingle();
 
         if (alvo?.ixc_contract_id) {
           const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
-          const result = await fetchPixForContract(IXC_TOKEN, (alvo as any).ixc_contract_id);
+
+          // 1) tenta cache (pré-gerado no disparo dos templates D+2/D+6).
+          //    Considera válido se < 12h — boletos com PIX raramente mudam nesse intervalo.
+          const cachedAt = (alvo as any).pix_cached_at
+            ? new Date((alvo as any).pix_cached_at).getTime()
+            : 0;
+          const cacheFresh =
+            !!(alvo as any).pix_emv &&
+            cachedAt > 0 &&
+            Date.now() - cachedAt < 12 * 60 * 60 * 1000;
+
+          let result: { ok: boolean; code?: string; valor?: string; vencimento?: string; tituloId?: string; error?: string };
+          if (cacheFresh) {
+            result = {
+              ok: true,
+              code: (alvo as any).pix_emv,
+              valor: (alvo as any).pix_valor,
+              vencimento: (alvo as any).pix_vencimento,
+              tituloId: (alvo as any).pix_titulo_id,
+            };
+          } else {
+            result = await fetchPixForContract(IXC_TOKEN, (alvo as any).ixc_contract_id);
+            // write-through no cache (sucesso ou erro)
+            await admin
+              .from("k2cob_contratos_alvo")
+              .update({
+                pix_emv: result.ok ? (result.code ?? null) : null,
+                pix_valor: result.valor ?? null,
+                pix_vencimento: result.vencimento ?? null,
+                pix_titulo_id: result.tituloId ?? null,
+                pix_cached_at: new Date().toISOString(),
+                pix_last_error: result.ok ? null : (result.error ?? "unknown"),
+              })
+              .eq("id", (alvo as any).id)
+              .then(() => {}, () => {});
+          }
 
           const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
           const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
