@@ -316,6 +316,8 @@ const K2Cob = () => {
         conversation={openConv}
         onClose={() => setOpenConvId(null)}
       />
+
+      <K2CobRegrasNegocioDialog open={regrasOpen} onOpenChange={setRegrasOpen} />
     </div>
   );
 };
