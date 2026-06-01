@@ -260,6 +260,15 @@ export function renderTemplatePreview(
         `Posso te mandar o PIX aqui mesmo pra facilitar?\n` +
         `K2 Network · Mensagem automática`
       );
+    case "k2cob_aviso_corte_d6":
+      // Persona Isabela (K2Cob) — aviso sutil de corte no dia seguinte (D+6 de atraso).
+      // {{1}}=nome, {{2}}=valor (ex: "129,90"), {{3}}=vencimento (ex: "10/06")
+      return (
+        `Oi, ${v[0] || ""}! É a Isabela de novo, da K2 Network 💙\n\n` +
+        `Voltei aqui só pra te avisar com transparência: o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\n` +
+        `A gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho. 🙏\n\n` +
+        `K2 Network · Mensagem automática`
+      );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
   }
