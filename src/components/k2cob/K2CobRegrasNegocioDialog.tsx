@@ -78,7 +78,7 @@ const statusMeta: Record<Regra["status"], { label: string; cls: string }> = {
 export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-slate-950/95 border border-cyan-500/20 text-slate-100 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-slate-950/95 border border-cyan-500/20 text-slate-100 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-slate-100">
             <CheckCircle2 className="h-5 w-5 text-cyan-400" />
