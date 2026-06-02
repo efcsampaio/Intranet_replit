@@ -53,7 +53,7 @@ const REGRAS: Regra[] = [
     icon: <Ban className="h-4 w-4" />,
     accent: "text-red-400 border-red-500/30 bg-red-500/10",
     descricao:
-      "No 7º dia de atraso, após o bloqueio automático da conexão. Notifica o corte e oferece o *desbloqueio de confiança*: o cliente pode reativar a conexão por até 3 dias (independente do pagamento no momento), prazo no qual deve regularizar para evitar o bloqueio definitivo.",
+      "Disparado para os cards do funil de atendimento *Em atraso · 7 a 10 dias* e *Bloqueio automático · até 10 dias*. Notifica o corte e oferece o *desbloqueio de confiança*: o cliente pode reativar a conexão por até 3 dias (independente do pagamento no momento), prazo no qual deve regularizar para evitar o bloqueio definitivo.",
     preview:
       "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, como o boleto de R${valor} (venc. {vencimento}) ainda não foi identificado, sua conexão foi suspensa automaticamente hoje. Sei que ninguém quer ficar sem internet 😔\n\nA boa notícia é que você pode usar o *desbloqueio de confiança*: liberamos sua conexão por até 3 dias para você se organizar e regularizar o pagamento sem pressa. Se não regularizar nesse prazo, ocorre o bloqueio definitivo.\n\nPosso liberar seu desbloqueio agora e te enviar o PIX pra você quitar dentro desses 3 dias?\nK2 Network · Mensagem automática",
     buttons: ["Quero o desbloqueio e o PIX", "Vou pagar por outro meio"],
