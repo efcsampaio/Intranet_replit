@@ -227,7 +227,7 @@ Deno.serve(async (req) => {
       }
 
       for (const a of novosAlarmes) {
-        const titulo = a.online === 0 ? "NAP totalmente offline" : "NAP com queda crítica";
+        const titulo = "NAP totalmente offline";
         const texto = [
           `🚨 *ALARME — ${titulo}*`,
           ``,
