@@ -267,12 +267,14 @@ function CategoryRow({
 function SubCard({
   label,
   hint,
+  template,
   data,
   loading,
   onClick,
 }: {
   label: string;
   hint?: string;
+  template?: string;
   data?: BucketStats;
   loading: boolean;
   onClick?: () => void;
@@ -286,6 +288,7 @@ function SubCard({
     { label: "Solucionados", v: f?.solucionados ?? 0, color: "bg-emerald-500" },
     { label: "Evoluíram", v: f?.evoluiram ?? 0, color: "bg-rose-500" },
   ];
+  const isHumano = template?.toLowerCase().includes("humano");
   return (
     <button
       type="button"
