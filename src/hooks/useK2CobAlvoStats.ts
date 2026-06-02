@@ -32,6 +32,8 @@ export interface K2CobAlvoStats {
   bloq_31_60_novo: BucketStats;
   bloq_31_60_fiel: BucketStats;
   bloq_mais_60: BucketStats;
+  bloq_mais_60_novo: BucketStats;
+  bloq_mais_60_fiel: BucketStats;
   // Buckets em atraso
   atr_ate_7: BucketStats;
   atr_7_10: BucketStats;
@@ -71,6 +73,8 @@ export function useK2CobAlvoStats() {
       const bloq_31_60_novo = empty();
       const bloq_31_60_fiel = empty();
       const bloq_mais_60 = empty();
+      const bloq_mais_60_novo = empty();
+      const bloq_mais_60_fiel = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
 
@@ -104,12 +108,18 @@ export function useK2CobAlvoStats() {
             else b = bloq_ate_10;
             b.count += 1;
             b.valor += v;
-            if (d >= 31 && d <= 60) {
+            if (d >= 31) {
               const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
               const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff12m;
-              const sub = isFiel ? bloq_31_60_fiel : bloq_31_60_novo;
-              sub.count += 1;
-              sub.valor += v;
+              if (d <= 60) {
+                const sub = isFiel ? bloq_31_60_fiel : bloq_31_60_novo;
+                sub.count += 1;
+                sub.valor += v;
+              } else {
+                const sub = isFiel ? bloq_mais_60_fiel : bloq_mais_60_novo;
+                sub.count += 1;
+                sub.valor += v;
+              }
             }
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
@@ -159,6 +169,8 @@ export function useK2CobAlvoStats() {
         bloq_31_60_novo: attach("bloq_31_60_novo", bloq_31_60_novo),
         bloq_31_60_fiel: attach("bloq_31_60_fiel", bloq_31_60_fiel),
         bloq_mais_60: attach("bloq_mais_60", bloq_mais_60),
+        bloq_mais_60_novo: attach("bloq_mais_60_novo", bloq_mais_60_novo),
+        bloq_mais_60_fiel: attach("bloq_mais_60_fiel", bloq_mais_60_fiel),
         atr_ate_7: attach("atr_ate_7", atr_ate_7),
         atr_7_10: attach("atr_7_10", atr_7_10),
       });
