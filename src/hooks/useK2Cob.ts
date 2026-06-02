@@ -91,10 +91,10 @@ export function useK2CobOnlineAgents() {
     };
     load();
     const t = setInterval(load, 20_000);
-    const channel = supabase
-      .channel("k2cob_presence")
+    const channel = supabase.channel(`k2cob_presence_${Math.random().toString(36).slice(2)}`);
+    channel
       .on(
-        "postgres_changes",
+        "postgres_changes" as any,
         { event: "*", schema: "public", table: "k2cob_agent_presence" },
         () => load(),
       )
