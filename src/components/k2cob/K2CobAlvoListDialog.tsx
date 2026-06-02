@@ -21,6 +21,7 @@ interface Row {
   client_name: string | null;
   valor_em_aberto: number | null;
   dias_atraso: number | null;
+  data_ativacao: string | null;
 }
 
 const PAGE_SIZE = 10;
