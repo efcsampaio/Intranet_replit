@@ -32,6 +32,8 @@ export interface K2CobAlvoStats {
   bloq_31_60_novo: BucketStats;
   bloq_31_60_fiel: BucketStats;
   bloq_mais_60: BucketStats;
+  bloq_mais_60_novo: BucketStats;
+  bloq_mais_60_fiel: BucketStats;
   // Buckets em atraso
   atr_ate_7: BucketStats;
   atr_7_10: BucketStats;
