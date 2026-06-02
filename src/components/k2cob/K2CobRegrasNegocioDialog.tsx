@@ -53,9 +53,9 @@ const REGRAS: Regra[] = [
     icon: <Ban className="h-4 w-4" />,
     accent: "text-red-400 border-red-500/30 bg-red-500/10",
     descricao:
-      "No 7º dia de atraso, após o bloqueio automático da conexão. Notifica o corte e oferece o *desbloqueio de confiança*: o cliente pode reativar a conexão por até 3 dias (independente do pagamento no momento), prazo no qual deve regularizar antes do bloqueio definitivo no D+10.",
+      "No 7º dia de atraso, após o bloqueio automático da conexão. Notifica o corte e oferece o *desbloqueio de confiança*: o cliente pode reativar a conexão por até 3 dias (independente do pagamento no momento), prazo no qual deve regularizar para evitar o bloqueio definitivo.",
     preview:
-      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, como o boleto de R${valor} (venc. {vencimento}) ainda não foi identificado, sua conexão foi suspensa automaticamente hoje. Sei que ninguém quer ficar sem internet 😔\n\nA boa notícia é que você pode usar o *desbloqueio de confiança*: liberamos sua conexão por até 3 dias para você se organizar e regularizar o pagamento sem pressa. Após esse prazo, no 10º dia, ocorre o bloqueio definitivo.\n\nPosso liberar seu desbloqueio agora e te enviar o PIX pra você quitar dentro desses 3 dias?\nK2 Network · Mensagem automática",
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, como o boleto de R${valor} (venc. {vencimento}) ainda não foi identificado, sua conexão foi suspensa automaticamente hoje. Sei que ninguém quer ficar sem internet 😔\n\nA boa notícia é que você pode usar o *desbloqueio de confiança*: liberamos sua conexão por até 3 dias para você se organizar e regularizar o pagamento sem pressa. Se não regularizar nesse prazo, ocorre o bloqueio definitivo.\n\nPosso liberar seu desbloqueio agora e te enviar o PIX pra você quitar dentro desses 3 dias?\nK2 Network · Mensagem automática",
     buttons: ["Quero o desbloqueio e o PIX", "Vou pagar por outro meio"],
   },
   {
@@ -169,12 +169,12 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
 
         <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] text-amber-100/80">
           <strong className="text-amber-300">Botão "Quero o desbloqueio e o PIX" (D+7):</strong>{" "}
-          o bot aciona o desbloqueio de confiança (liberação imediata por 3 dias, independente do pagamento naquele instante) e envia o PIX cacheado para o cliente regularizar dentro do prazo. Se nada for pago até o D+10, ocorre o bloqueio definitivo.
+          o bot aciona o desbloqueio de confiança (liberação imediata por 3 dias, independente do pagamento naquele instante) e envia o PIX cacheado para o cliente regularizar dentro do prazo. Se não regularizar nesse prazo, ocorre o bloqueio definitivo.
         </div>
 
         <div className="mt-2 rounded-md border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] text-sky-100/80">
           <strong className="text-sky-300">Botão "Vou pagar por outro meio" (D+7):</strong>{" "}
-          o bot ainda assim oferece ativar o desbloqueio de confiança (3 dias de conexão liberada para o cliente se organizar) e reforça o prazo limite do D+10 para evitar o bloqueio definitivo.
+          o bot ainda assim oferece ativar o desbloqueio de confiança (3 dias de conexão liberada para o cliente se organizar) e reforça o prazo limite de 3 dias para evitar o bloqueio definitivo.
         </div>
       </DialogContent>
     </Dialog>
