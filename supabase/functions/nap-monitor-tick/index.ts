@@ -15,6 +15,8 @@ const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 // whatsapp-webhook já filtra grupos (@g.us) antes de invocar a IA.
 const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 const MIN_ATIVOS = 5;
+const MIN_OFFLINE_CRITICO = 5;
+const OFFLINE_CRITICO_RATIO = 0.7;
 const MAX_NAPS_POR_CICLO = 250;
 const MAX_ALARMES_SIMULTANEOS = 7; // acima disso provavelmente é fibra primária (alarme vem direto da OLT)
 const CONCURRENCY = 4;
@@ -145,7 +147,7 @@ Deno.serve(async (req) => {
 
 
     // 3) Para cada candidato consulta IXC (com concorrência limitada)
-    const novosAlarmes: Array<{ prefixo: string; ativos: number; previo_online: number }> = [];
+    const novosAlarmes: Array<{ prefixo: string; ativos: number; online: number; offline: number; previo_online: number }> = [];
     const upserts: any[] = [];
 
     for (let i = 0; i < candidatos.length; i += CONCURRENCY) {
@@ -154,28 +156,28 @@ Deno.serve(async (req) => {
         const cur = await checarPrefixo(prefixo);
         const prev = estadoMap.get(prefixo);
 
-        // Critério: previamente conhecida com >=5 ativos, agora 0 online
-        // (não exigimos prev.online>0 — assim NAPs que ficaram presas sem online voltam a alarmar)
+        // Critério: previamente conhecida com >=5 ativos, agora em queda total ou crítica.
+        // Queda crítica cobre NAPs como 389: maioria offline, mas alguns clientes ainda online.
         const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
-        const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
-        // Resolve sempre que houver pelo menos 1 online — cobre alarmes
-        // manuais (reabertura via UI) onde prev.in_alarm pode estar falso.
-        const resolveu = cur.online > 0;
+        const queda_critica = cur.ativos >= MIN_ATIVOS
+          && cur.offline >= MIN_OFFLINE_CRITICO
+          && (caiu_tudo || (cur.offline / cur.ativos) >= OFFLINE_CRITICO_RATIO);
+        const novo_alarme = era_estavel && queda_critica && !prev?.in_alarm;
+        // Resolve quando não está mais em queda crítica e há ao menos 1 online.
+        const resolveu = cur.online > 0 && !queda_critica;
 
-        return { prefixo, cur, prev, novo_alarme, resolveu };
+        return { prefixo, cur, prev, novo_alarme, resolveu, queda_critica };
 
       }));
 
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
-        const { prefixo, cur, novo_alarme, resolveu } = r.value;
+        const { prefixo, cur, novo_alarme, resolveu, queda_critica } = r.value;
         const prevInAlarm = estadoMap.get(prefixo)?.in_alarm ?? false;
-        // Regra explícita: alarme SÓ é limpo quando cur.online >= 1.
-        // Se já estava em alarme e ainda há 0 online, MANTÉM in_alarm=true (não importa ativos).
         const nextInAlarm = novo_alarme
           ? true
-          : (prevInAlarm && cur.online === 0)
+          : (prevInAlarm && queda_critica)
             ? true
             : (resolveu ? false : prevInAlarm);
         upserts.push({
@@ -188,7 +190,7 @@ Deno.serve(async (req) => {
           alarm_started_at: novo_alarme ? new Date().toISOString() : undefined,
         });
         if (novo_alarme) {
-          novosAlarmes.push({ prefixo, ativos: cur.ativos, previo_online: r.value.prev?.last_online ?? 0 });
+          novosAlarmes.push({ prefixo, ativos: cur.ativos, online: cur.online, offline: cur.offline, previo_online: r.value.prev?.last_online ?? 0 });
         }
         if (resolveu) {
           await admin
