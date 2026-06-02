@@ -195,9 +195,14 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
         </div>
 
         <div className="mt-2 rounded-md border border-rose-500/20 bg-rose-500/5 p-3 text-[11px] text-rose-100/80">
-          <strong className="text-rose-300">Botão "Quero regularizar com desconto" (D+11):</strong>{" "}
-          o bot oferece a condição especial (isentar multas e taxas), envia o PIX cacheado e aciona o religue imediato por 48h para compensação do acordo. Se o cliente tocar em "Já efetuei o pagamento", o bot verifica o status no IXC; se não constar, pede comprovante e marca handoff humano.
+          <strong className="text-rose-300">Botões do D+11 → fila humana:</strong>{" "}
+          qualquer botão tocado pelo cliente no template <code className="font-mono">k2cob_reengajamento_d11</code>{" "}
+          (<em>Quero regularizar com desconto</em>, <em>Já efetuei o pagamento</em> ou{" "}
+          <em>Falar com um atendente</em>) encerra o fluxo automático e deriva imediatamente para a{" "}
+          <strong>fila de atendimento humano</strong> do K2Cob. O agente assume a conversa para validar a condição especial
+          (isenção de multas/taxas + religue de 48h), conferir comprovante ou tratar a negociação caso a caso.
         </div>
+
       </DialogContent>
     </Dialog>
   );
