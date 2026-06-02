@@ -210,7 +210,7 @@ function CategoryRow({
   loading: boolean;
   color: string;
   ring: string;
-  buckets: { label: string; data?: BucketStats; hint?: string; onClick?: () => void }[];
+  buckets: { label: string; data?: BucketStats; hint?: string; template?: string; onClick?: () => void }[];
   onOpenTotal?: () => void;
 }) {
   return (
