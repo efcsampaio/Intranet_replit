@@ -296,7 +296,7 @@ export function renderTemplatePreview(
       return (
         `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
         `Mesmo depois de todos os nossos contatos, o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) segue em aberto — e antes de qualquer outra medida, preciso te dizer uma coisa.\n\n` +
-        `A gente é o maior provedor da região não só pelo produto que entrega, mas porque sabe o quanto cada cliente importa. E aqui na K2 a gente entende que uma questão financeira pontual não pode ser o motivo de encerrar um vínculo com você e sua família 🤝\n\n` +
+        `Nós somos o maior provedor da região não só pelo produto que entregamos, mas porque sabemos o quanto cada cliente importa. E aqui na K2 a gente entende que uma questão financeira pontual não pode ser o motivo de encerrar um vínculo com você e sua família 🤝\n\n` +
         `Por isso liberei uma condição especial de retenção pra você: *parcelamento do débito em até 4x*, com a *1ª parcela paga no ato* (e seu acesso religado imediatamente) e as demais somadas aos seus próximos boletos.\n\n` +
         `Posso te enviar agora o PIX da 1ª parcela e já organizar o parcelamento do restante?\n` +
         `K2 Network · Mensagem automática`
