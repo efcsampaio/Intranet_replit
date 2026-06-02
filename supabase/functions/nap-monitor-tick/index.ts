@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
         const queda_critica = cur.ativos >= MIN_ATIVOS
           && cur.offline >= MIN_OFFLINE_CRITICO
           && (caiu_tudo || (cur.offline / cur.ativos) >= OFFLINE_CRITICO_RATIO);
-        const novo_alarme = era_estavel && queda_critica && !prev?.in_alarm;
+        const novo_alarme = (forcedPrefixo === prefixo ? queda_critica : (era_estavel && queda_critica)) && !prev?.in_alarm;
         // Resolve quando não está mais em queda crítica e há ao menos 1 online.
         const resolveu = cur.online > 0 && !queda_critica;
 
