@@ -69,7 +69,11 @@ const REGRAS: Regra[] = [
       "Disparado para o bucket *Bloqueio automático · 11 a 20 dias*. O período de 3 dias do desbloqueio de confiança encerrou e o pagamento ainda não foi identificado. Tom empático, reforça o valor do cliente para a K2 e oferece condição especial: pagamento sem multas e taxas + religue imediato por 48h para compensação do acordo.",
     preview:
       "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, o prazo do nosso desbloqueio de confiança encerrou e ainda não identificamos a regularização do boleto de R${valor} (venc. {vencimento}).\n\nQuero que saiba que você é muito importante para nós e não queremos deixar de atender você e sua família. Estamos dispostos a fazer de tudo para resolvermos isso juntos 🤝\n\nPor isso, conseguimos uma condição especial para você: se regularizar agora, *isentamos multas e taxas* e religamos sua conexão *imediatamente por mais 48h* para que você não fique sem internet enquanto o pagamento compensa.\n\nPosso te enviar o PIX com essa condição especial agora mesmo?\nK2 Network · Mensagem automática",
-    buttons: ["Quero regularizar com desconto", "Já efetuei o pagamento"],
+    buttons: [
+      "Quero regularizar com desconto",
+      "Já efetuei o pagamento",
+      "Falar com um atendente",
+    ],
   },
   {
     dia: "D+12 em diante",
@@ -191,9 +195,14 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
         </div>
 
         <div className="mt-2 rounded-md border border-rose-500/20 bg-rose-500/5 p-3 text-[11px] text-rose-100/80">
-          <strong className="text-rose-300">Botão "Quero regularizar com desconto" (D+11):</strong>{" "}
-          o bot oferece a condição especial (isentar multas e taxas), envia o PIX cacheado e aciona o religue imediato por 48h para compensação do acordo. Se o cliente tocar em "Já efetuei o pagamento", o bot verifica o status no IXC; se não constar, pede comprovante e marca handoff humano.
+          <strong className="text-rose-300">Botões do D+11 → fila humana:</strong>{" "}
+          qualquer botão tocado pelo cliente no template <code className="font-mono">k2cob_reengajamento_d11</code>{" "}
+          (<em>Quero regularizar com desconto</em>, <em>Já efetuei o pagamento</em> ou{" "}
+          <em>Falar com um atendente</em>) encerra o fluxo automático e deriva imediatamente para a{" "}
+          <strong>fila de atendimento humano</strong> do K2Cob. O agente assume a conversa para validar a condição especial
+          (isenção de multas/taxas + religue de 48h), conferir comprovante ou tratar a negociação caso a caso.
         </div>
+
       </DialogContent>
     </Dialog>
   );
