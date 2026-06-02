@@ -79,6 +79,7 @@ export default function K2CobAlvoKpis() {
             label: "Até 6 dias",
             data: stats?.atr_ate_7,
             hint: "Antes do bloqueio",
+            template: "k2cob_lembrete_suave_d2 + k2cob_aviso_corte_d6",
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
@@ -91,6 +92,7 @@ export default function K2CobAlvoKpis() {
             label: "7 a 10 dias",
             data: stats?.atr_7_10,
             hint: "Desbloqueio de confiança",
+            template: "k2cob_corte_d7",
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
@@ -122,6 +124,8 @@ export default function K2CobAlvoKpis() {
           {
             label: "Até 10 dias",
             data: stats?.bloq_ate_10,
+            template: "k2cob_corte_d7",
+            hint: "Desbloqueio de confiança",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -132,6 +136,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "11 a 20 dias",
             data: stats?.bloq_11_20,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -143,6 +148,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "21 a 30 dias",
             data: stats?.bloq_21_30,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -154,6 +160,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "31 a 60 dias",
             data: stats?.bloq_31_60,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -165,6 +172,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "+60 dias",
             data: stats?.bloq_mais_60,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -202,7 +210,7 @@ function CategoryRow({
   loading: boolean;
   color: string;
   ring: string;
-  buckets: { label: string; data?: BucketStats; hint?: string; onClick?: () => void }[];
+  buckets: { label: string; data?: BucketStats; hint?: string; template?: string; onClick?: () => void }[];
   onOpenTotal?: () => void;
 }) {
   return (
@@ -245,6 +253,7 @@ function CategoryRow({
             key={b.label}
             label={b.label}
             hint={b.hint}
+            template={b.template}
             data={b.data}
             loading={loading}
             onClick={b.onClick}
@@ -258,12 +267,14 @@ function CategoryRow({
 function SubCard({
   label,
   hint,
+  template,
   data,
   loading,
   onClick,
 }: {
   label: string;
   hint?: string;
+  template?: string;
   data?: BucketStats;
   loading: boolean;
   onClick?: () => void;
@@ -277,6 +288,7 @@ function SubCard({
     { label: "Solucionados", v: f?.solucionados ?? 0, color: "bg-emerald-500" },
     { label: "Evoluíram", v: f?.evoluiram ?? 0, color: "bg-rose-500" },
   ];
+  const isHumano = template?.toLowerCase().includes("humano");
   return (
     <button
       type="button"
@@ -293,6 +305,19 @@ function SubCard({
       <div className="text-[11px] text-emerald-400 font-medium">
         {loading ? "" : fmtMoney(data?.valor ?? 0)}
       </div>
+      {template && (
+        <div
+          className={`mt-2 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-mono leading-tight w-fit ${
+            isHumano
+              ? "border-slate-500/30 bg-slate-500/10 text-slate-300"
+              : "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+          }`}
+          title={isHumano ? "Operação humana — sem template automático" : `Template WhatsApp: ${template}`}
+        >
+          <span className="opacity-60">tpl:</span>
+          <span className="truncate max-w-[160px]">{template}</span>
+        </div>
+      )}
       {!loading && count > 0 && (
         <div className="mt-2 space-y-1.5 border-t border-white/5 pt-2">
           {bars.map((b) => {
