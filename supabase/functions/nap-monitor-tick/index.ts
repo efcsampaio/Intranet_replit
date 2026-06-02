@@ -60,6 +60,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const url = new URL(req.url);
+  const forcedPrefixo = String(url.searchParams.get("prefixo") || "").trim();
   // Modo teste: dispara mensagem fake no grupo para validar entrega
   if (url.searchParams.get("test") === "1") {
     const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
@@ -132,13 +133,15 @@ Deno.serve(async (req) => {
 
     // Rotação: NAPs nunca checadas primeiro, depois as mais antigas.
     // Garante varredura completa em ~ceil(1699/250)≈7 ciclos (35 min).
-    const candidatos = todosCandidatos
-      .sort((a, b) => {
-        const ta = estadoMap.get(a)?.last_check_at ?? "";
-        const tb = estadoMap.get(b)?.last_check_at ?? "";
-        return ta.localeCompare(tb); // "" (nunca checada) vem antes
-      })
-      .slice(0, MAX_NAPS_POR_CICLO);
+    const candidatos = forcedPrefixo
+      ? [forcedPrefixo]
+      : todosCandidatos
+        .sort((a, b) => {
+          const ta = estadoMap.get(a)?.last_check_at ?? "";
+          const tb = estadoMap.get(b)?.last_check_at ?? "";
+          return ta.localeCompare(tb); // "" (nunca checada) vem antes
+        })
+        .slice(0, MAX_NAPS_POR_CICLO);
 
 
     // 3) Para cada candidato consulta IXC (com concorrência limitada)
@@ -279,6 +282,7 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       ok: true,
+      forced_prefixo: forcedPrefixo || null,
       candidatos: candidatos.length,
       checados: upserts.length,
       novos_alarmes: novosAlarmes.length,
