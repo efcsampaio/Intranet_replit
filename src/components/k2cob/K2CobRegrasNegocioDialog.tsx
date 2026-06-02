@@ -76,14 +76,31 @@ const REGRAS: Regra[] = [
     ],
   },
   {
-    dia: "D+12 em diante",
+    dia: "D+21",
+    titulo: "Retenção — parcelamento em 4x",
+    template: "k2cob_retencao_d21",
+    status: "dev",
+    icon: <RotateCcw className="h-4 w-4" />,
+    accent: "text-fuchsia-400 border-fuchsia-500/30 bg-fuchsia-500/10",
+    descricao:
+      "Disparado para o bucket *Bloqueio automático · 21 a 30 dias*. Mesma linha emocional do D+11, agora reforçando posicionamento de mercado (maior provedor da região) e o vínculo com o cliente. Oferta de retenção: parcelamento do débito em até 4x, sendo a 1ª parcela paga no ato (com religue imediato) e as demais somadas aos próximos boletos.",
+    preview:
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nMesmo depois de todos os nossos contatos, o boleto de R${valor} (venc. {vencimento}) segue em aberto — e antes de qualquer outra medida, preciso te dizer uma coisa.\n\nA gente é o maior provedor da região não só pelo produto que entrega, mas porque sabe o quanto cada cliente importa. E aqui na K2 a gente entende que uma questão financeira pontual não pode ser o motivo de encerrar um vínculo com você e sua família 🤝\n\nPor isso liberei uma condição especial de retenção pra você: *parcelamento do débito em até 4x*, com a *1ª parcela paga no ato* (e seu acesso religado imediatamente) e as demais somadas aos seus próximos boletos.\n\nPosso te enviar agora o PIX da 1ª parcela e já organizar o parcelamento do restante?\nK2 Network · Mensagem automática",
+    buttons: [
+      "Quero parcelar em 4x",
+      "Já efetuei o pagamento",
+      "Falar com um atendente",
+    ],
+  },
+  {
+    dia: "D+31 em diante",
     titulo: "Reengajamento contínuo / Operação humana",
     template: null,
     status: "previsto",
     icon: <RotateCcw className="h-4 w-4" />,
     accent: "text-slate-400 border-slate-500/30 bg-slate-500/10",
     descricao:
-      "Após o D+11, clientes nos buckets 12+ dias de bloqueio entram no fluxo de reengajamento da operação humana (agentes K2Cob) ou templates adicionais a serem definidos.",
+      "Após o D+21, clientes nos buckets 31+ dias de bloqueio entram no fluxo de reengajamento da operação humana (agentes K2Cob) ou templates adicionais a serem definidos.",
   },
 ];
 
@@ -201,6 +218,15 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           <em>Falar com um atendente</em>) encerra o fluxo automático e deriva imediatamente para a{" "}
           <strong>fila de atendimento humano</strong> do K2Cob. O agente assume a conversa para validar a condição especial
           (isenção de multas/taxas + religue de 48h), conferir comprovante ou tratar a negociação caso a caso.
+        </div>
+
+        <div className="mt-2 rounded-md border border-fuchsia-500/20 bg-fuchsia-500/5 p-3 text-[11px] text-fuchsia-100/80">
+          <strong className="text-fuchsia-300">Botões do D+21 → fila humana (retenção):</strong>{" "}
+          qualquer botão tocado pelo cliente no template <code className="font-mono">k2cob_retencao_d21</code>{" "}
+          (<em>Quero parcelar em 4x</em>, <em>Já efetuei o pagamento</em> ou{" "}
+          <em>Falar com um atendente</em>) deriva imediatamente para a{" "}
+          <strong>fila de retenção humana</strong> do K2Cob. O agente formaliza o parcelamento (1ª parcela no ato com religue imediato + demais
+          somadas aos próximos boletos), confere comprovante ou conduz a negociação caso a caso.
         </div>
 
       </DialogContent>
