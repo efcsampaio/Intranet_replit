@@ -119,14 +119,30 @@ const REGRAS: Regra[] = [
     buttons: ["Aceitar perdão da dívida", "Falar com um atendente"],
   },
   {
-    dia: "D+61 em diante",
-    titulo: "Reengajamento contínuo / Operação humana",
-    template: null,
-    status: "previsto",
+    dia: "D+61 · novo",
+    titulo: "Retenção cliente novo (<12 meses) — parcelamento 12x sem juros",
+    template: "k2cob_retencao_d61_novo",
+    status: "ativo",
     icon: <RotateCcw className="h-4 w-4" />,
-    accent: "text-slate-400 border-slate-500/30 bg-slate-500/10",
+    accent: "text-orange-400 border-orange-500/30 bg-orange-500/10",
     descricao:
-      "Após o D+31, clientes que não aceitaram nenhuma das condições especiais entram no fluxo de reengajamento da operação humana (agentes K2Cob) ou templates adicionais a serem definidos.",
+      "Disparado para o bucket *Bloqueio automático · +60 dias · cliente novo (<12 meses de base)*. Última cartada antes do cancelamento/operação humana: parcelamento da dívida em até 12x sem juros e sem taxas, 1ª parcela paga no ato com religue imediato e demais parcelas somadas aos próximos boletos.",
+    preview:
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nMesmo depois de todas as nossas tentativas, o boleto de R${valor} (venc. {vencimento}) continua em aberto. Antes de qualquer próxima medida, quero abrir uma última condição especial pra você.\n\nNós somos o maior provedor da região não só pelo produto, mas porque levamos a sério o vínculo com cada cliente — principalmente quem está começando agora com a gente. E uma questão financeira pontual não pode ser o motivo de encerrar isso 🤝\n\nPor isso liberei uma condição exclusiva: *parcelamento da dívida em até 12x, sem juros e sem taxas*, com a *1ª parcela paga no ato* (e seu acesso religado imediatamente) e as demais somadas aos seus próximos boletos.\n\nPosso te enviar agora o PIX da 1ª parcela e já formalizar o parcelamento do restante?\nK2 Network · Mensagem automática",
+    buttons: ["Quero parcelar em 12x", "Falar com um atendente"],
+  },
+  {
+    dia: "D+61 · fiel",
+    titulo: "Retenção cliente fiel (≥12 meses) — perdão da dívida",
+    template: "k2cob_perdao_d61_fiel",
+    status: "ativo",
+    icon: <RotateCcw className="h-4 w-4" />,
+    accent: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+    descricao:
+      "Disparado para o bucket *Bloqueio automático · +60 dias · cliente fiel (≥12 meses de base)*. Em reconhecimento ao tempo de relacionamento, oferecemos o perdão integral do débito com religue imediato. Importante: esse benefício é único e não pode ser utilizado novamente nos próximos 12 meses.",
+    preview:
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nMesmo depois de todas as nossas tentativas, o boleto de R${valor} (venc. {vencimento}) continua em aberto — e antes de qualquer próxima medida, preciso te dizer uma coisa.\n\nNós somos o maior provedor da região não só pelo produto que entregamos, mas porque sabemos o quanto cada cliente importa. E você está com a gente há mais de um ano, fazendo parte da nossa história 💙\n\nPelo seu relacionamento e pela importância que você tem pra K2, tomamos uma decisão especial: *vamos perdoar integralmente esse débito* e religar sua conexão imediatamente. Você não precisa pagar nada referente a esse boleto em aberto.\n\nÉ importante saber que esse é um *benefício único*, que não poderá ser utilizado novamente nos próximos 12 meses. Combinado?\n\nPosso confirmar agora o perdão e religar seu acesso?\nK2 Network · Mensagem automática",
+    buttons: ["Aceitar perdão da dívida", "Falar com um atendente"],
   },
 ];
 
