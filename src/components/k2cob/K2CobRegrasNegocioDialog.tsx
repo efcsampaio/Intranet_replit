@@ -169,12 +169,12 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
 
         <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] text-amber-100/80">
           <strong className="text-amber-300">Botão "Quero o desbloqueio e o PIX" (D+7):</strong>{" "}
-          o bot aciona o desbloqueio de confiança (liberação imediata por 3 dias, independente do pagamento naquele instante) e envia o PIX cacheado para o cliente regularizar dentro do prazo. Se nada for pago até o D+10, ocorre o bloqueio definitivo.
+          o bot aciona o desbloqueio de confiança (liberação imediata por 3 dias, independente do pagamento naquele instante) e envia o PIX cacheado para o cliente regularizar dentro do prazo. Se não regularizar nesse prazo, ocorre o bloqueio definitivo.
         </div>
 
         <div className="mt-2 rounded-md border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] text-sky-100/80">
           <strong className="text-sky-300">Botão "Vou pagar por outro meio" (D+7):</strong>{" "}
-          o bot ainda assim oferece ativar o desbloqueio de confiança (3 dias de conexão liberada para o cliente se organizar) e reforça o prazo limite do D+10 para evitar o bloqueio definitivo.
+          o bot ainda assim oferece ativar o desbloqueio de confiança (3 dias de conexão liberada para o cliente se organizar) e reforça o prazo limite de 3 dias para evitar o bloqueio definitivo.
         </div>
       </DialogContent>
     </Dialog>
