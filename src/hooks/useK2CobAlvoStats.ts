@@ -29,6 +29,8 @@ export interface K2CobAlvoStats {
   bloq_11_20: BucketStats;
   bloq_21_30: BucketStats;
   bloq_31_60: BucketStats;
+  bloq_31_60_novo: BucketStats;
+  bloq_31_60_fiel: BucketStats;
   bloq_mais_60: BucketStats;
   // Buckets em atraso
   atr_ate_7: BucketStats;
@@ -66,17 +68,21 @@ export function useK2CobAlvoStats() {
       const bloq_11_20 = empty();
       const bloq_21_30 = empty();
       const bloq_31_60 = empty();
+      const bloq_31_60_novo = empty();
+      const bloq_31_60_fiel = empty();
       const bloq_mais_60 = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
 
       const PAGE = 1000;
       const total = totalRes.count ?? 0;
+      const cutoff12m = new Date();
+      cutoff12m.setMonth(cutoff12m.getMonth() - 12);
       for (let from = 0; from < total; from += PAGE) {
         const to = Math.min(from + PAGE - 1, total - 1);
         const { data, error } = await supabase
           .from("k2cob_contratos_alvo" as any)
-          .select("status_label,valor_em_aberto,dias_atraso")
+          .select("status_label,valor_em_aberto,dias_atraso,data_ativacao")
           .range(from, to);
         if (error || !data) break;
         for (const r of data as any[]) {
@@ -98,6 +104,13 @@ export function useK2CobAlvoStats() {
             else b = bloq_ate_10;
             b.count += 1;
             b.valor += v;
+            if (d >= 31 && d <= 60) {
+              const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
+              const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff12m;
+              const sub = isFiel ? bloq_31_60_fiel : bloq_31_60_novo;
+              sub.count += 1;
+              sub.valor += v;
+            }
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
             valor_atraso += v;
@@ -143,6 +156,8 @@ export function useK2CobAlvoStats() {
         bloq_11_20: attach("bloq_11_20", bloq_11_20),
         bloq_21_30: attach("bloq_21_30", bloq_21_30),
         bloq_31_60: attach("bloq_31_60", bloq_31_60),
+        bloq_31_60_novo: attach("bloq_31_60_novo", bloq_31_60_novo),
+        bloq_31_60_fiel: attach("bloq_31_60_fiel", bloq_31_60_fiel),
         bloq_mais_60: attach("bloq_mais_60", bloq_mais_60),
         atr_ate_7: attach("atr_ate_7", atr_ate_7),
         atr_7_10: attach("atr_7_10", atr_7_10),

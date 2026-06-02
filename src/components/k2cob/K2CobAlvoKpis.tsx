@@ -162,15 +162,33 @@ export default function K2CobAlvoKpis() {
               }),
           },
           {
-            label: "31 a 60 dias",
-            data: stats?.bloq_31_60,
-            template: "Reengajamento humano",
+            label: "31 a 60 · novo (<12m)",
+            data: stats?.bloq_31_60_novo,
+            template: "k2cob_retencao_d31_novo",
+            hint: "Parcelamento 6x sem juros",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
                 minDias: 31,
                 maxDias: 60,
-                title: "Bloqueio automático · 31 a 60 dias",
+                tenure: "novo",
+                title: "Bloqueio automático · 31 a 60 dias · cliente novo (<12 meses)",
+                hint: "Parcelamento 6x sem juros",
+              }),
+          },
+          {
+            label: "31 a 60 · fiel (≥12m)",
+            data: stats?.bloq_31_60_fiel,
+            template: "k2cob_perdao_d31_fiel",
+            hint: "Perdão da dívida (1x a cada 12m)",
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                minDias: 31,
+                maxDias: 60,
+                tenure: "fiel",
+                title: "Bloqueio automático · 31 a 60 dias · cliente fiel (≥12 meses)",
+                hint: "Perdão da dívida — benefício único nos próximos 12 meses",
               }),
           },
           {
