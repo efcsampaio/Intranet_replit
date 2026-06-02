@@ -104,6 +104,13 @@ export function useK2CobAlvoStats() {
             else b = bloq_ate_10;
             b.count += 1;
             b.valor += v;
+            if (d >= 31 && d <= 60) {
+              const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
+              const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff12m;
+              const sub = isFiel ? bloq_31_60_fiel : bloq_31_60_novo;
+              sub.count += 1;
+              sub.valor += v;
+            }
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
             valor_atraso += v;
