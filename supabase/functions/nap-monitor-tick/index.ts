@@ -15,6 +15,8 @@ const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 // whatsapp-webhook já filtra grupos (@g.us) antes de invocar a IA.
 const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 const MIN_ATIVOS = 5;
+const MIN_OFFLINE_CRITICO = 5;
+const OFFLINE_CRITICO_RATIO = 0.7;
 const MAX_NAPS_POR_CICLO = 250;
 const MAX_ALARMES_SIMULTANEOS = 7; // acima disso provavelmente é fibra primária (alarme vem direto da OLT)
 const CONCURRENCY = 4;
@@ -60,6 +62,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const url = new URL(req.url);
+  const forcedPrefixo = String(url.searchParams.get("prefixo") || "").trim();
   // Modo teste: dispara mensagem fake no grupo para validar entrega
   if (url.searchParams.get("test") === "1") {
     const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
@@ -132,17 +135,19 @@ Deno.serve(async (req) => {
 
     // Rotação: NAPs nunca checadas primeiro, depois as mais antigas.
     // Garante varredura completa em ~ceil(1699/250)≈7 ciclos (35 min).
-    const candidatos = todosCandidatos
-      .sort((a, b) => {
-        const ta = estadoMap.get(a)?.last_check_at ?? "";
-        const tb = estadoMap.get(b)?.last_check_at ?? "";
-        return ta.localeCompare(tb); // "" (nunca checada) vem antes
-      })
-      .slice(0, MAX_NAPS_POR_CICLO);
+    const candidatos = forcedPrefixo
+      ? [forcedPrefixo]
+      : todosCandidatos
+        .sort((a, b) => {
+          const ta = estadoMap.get(a)?.last_check_at ?? "";
+          const tb = estadoMap.get(b)?.last_check_at ?? "";
+          return ta.localeCompare(tb); // "" (nunca checada) vem antes
+        })
+        .slice(0, MAX_NAPS_POR_CICLO);
 
 
     // 3) Para cada candidato consulta IXC (com concorrência limitada)
-    const novosAlarmes: Array<{ prefixo: string; ativos: number; previo_online: number }> = [];
+    const novosAlarmes: Array<{ prefixo: string; ativos: number; online: number; offline: number; previo_online: number }> = [];
     const upserts: any[] = [];
 
     for (let i = 0; i < candidatos.length; i += CONCURRENCY) {
@@ -151,28 +156,28 @@ Deno.serve(async (req) => {
         const cur = await checarPrefixo(prefixo);
         const prev = estadoMap.get(prefixo);
 
-        // Critério: previamente conhecida com >=5 ativos, agora 0 online
-        // (não exigimos prev.online>0 — assim NAPs que ficaram presas sem online voltam a alarmar)
+        // Critério: previamente conhecida com >=5 ativos, agora em queda total ou crítica.
+        // Queda crítica cobre NAPs como 389: maioria offline, mas alguns clientes ainda online.
         const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
-        const novo_alarme = era_estavel && caiu_tudo && !prev?.in_alarm;
-        // Resolve sempre que houver pelo menos 1 online — cobre alarmes
-        // manuais (reabertura via UI) onde prev.in_alarm pode estar falso.
-        const resolveu = cur.online > 0;
+        const queda_critica = cur.ativos >= MIN_ATIVOS
+          && cur.offline >= MIN_OFFLINE_CRITICO
+          && (caiu_tudo || (cur.offline / cur.ativos) >= OFFLINE_CRITICO_RATIO);
+        const novo_alarme = (forcedPrefixo === prefixo ? queda_critica : (era_estavel && queda_critica)) && !prev?.in_alarm;
+        // Resolve quando não está mais em queda crítica e há ao menos 1 online.
+        const resolveu = cur.online > 0 && !queda_critica;
 
-        return { prefixo, cur, prev, novo_alarme, resolveu };
+        return { prefixo, cur, prev, novo_alarme, resolveu, queda_critica };
 
       }));
 
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
-        const { prefixo, cur, novo_alarme, resolveu } = r.value;
+        const { prefixo, cur, novo_alarme, resolveu, queda_critica } = r.value;
         const prevInAlarm = estadoMap.get(prefixo)?.in_alarm ?? false;
-        // Regra explícita: alarme SÓ é limpo quando cur.online >= 1.
-        // Se já estava em alarme e ainda há 0 online, MANTÉM in_alarm=true (não importa ativos).
         const nextInAlarm = novo_alarme
           ? true
-          : (prevInAlarm && cur.online === 0)
+          : (prevInAlarm && queda_critica)
             ? true
             : (resolveu ? false : prevInAlarm);
         upserts.push({
@@ -185,7 +190,7 @@ Deno.serve(async (req) => {
           alarm_started_at: novo_alarme ? new Date().toISOString() : undefined,
         });
         if (novo_alarme) {
-          novosAlarmes.push({ prefixo, ativos: cur.ativos, previo_online: r.value.prev?.last_online ?? 0 });
+          novosAlarmes.push({ prefixo, ativos: cur.ativos, online: cur.online, offline: cur.offline, previo_online: r.value.prev?.last_online ?? 0 });
         }
         if (resolveu) {
           await admin
@@ -227,11 +232,14 @@ Deno.serve(async (req) => {
       }
 
       for (const a of novosAlarmes) {
+        const titulo = a.online === 0 ? "NAP totalmente offline" : "NAP com queda crítica";
         const texto = [
-          `🚨 *ALARME — NAP totalmente offline*`,
+          `🚨 *ALARME — ${titulo}*`,
           ``,
           `🔌 NAP: *${a.prefixo}*`,
-          `👥 Clientes ativos: *${a.ativos}* (todos caíram)`,
+          `👥 Clientes ativos: *${a.ativos}*`,
+          `🔴 Offline agora: *${a.offline}*`,
+          `🟢 Online agora: *${a.online}*`,
           `📡 Antes deste ciclo: ${a.previo_online} online`,
           ``,
           `Verificar OLT/backbone imediatamente.`,
@@ -259,8 +267,8 @@ Deno.serve(async (req) => {
         // Fallback: push para admins se WhatsApp falhar
         if (!enviado) {
           await notifyAdminsPush({
-            title: `🚨 NAP ${a.prefixo} offline`,
-            body: `${a.ativos} clientes caíram (antes ${a.previo_online} online). WhatsApp infra falhou.`,
+            title: `🚨 NAP ${a.prefixo}: ${a.online === 0 ? "offline" : "queda crítica"}`,
+            body: `${a.offline}/${a.ativos} offline (antes ${a.previo_online} online). WhatsApp infra falhou.`,
             dedupeKey: `nap-alarm-${a.prefixo}`,
           });
         }
@@ -269,7 +277,7 @@ Deno.serve(async (req) => {
           prefixo_nap: a.prefixo,
           ativos_total: a.ativos,
           whatsapp_enviado: enviado,
-          detalhes: { previo_online: a.previo_online, texto, respostas },
+          detalhes: { previo_online: a.previo_online, online: a.online, offline: a.offline, texto, respostas },
         });
       }
     } else {
@@ -279,6 +287,7 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       ok: true,
+      forced_prefixo: forcedPrefixo || null,
       candidatos: candidatos.length,
       checados: upserts.length,
       novos_alarmes: novosAlarmes.length,
