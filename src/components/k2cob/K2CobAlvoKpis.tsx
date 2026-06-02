@@ -253,6 +253,7 @@ function CategoryRow({
             key={b.label}
             label={b.label}
             hint={b.hint}
+            template={b.template}
             data={b.data}
             loading={loading}
             onClick={b.onClick}
