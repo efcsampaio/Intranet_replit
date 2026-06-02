@@ -68,17 +68,21 @@ export function useK2CobAlvoStats() {
       const bloq_11_20 = empty();
       const bloq_21_30 = empty();
       const bloq_31_60 = empty();
+      const bloq_31_60_novo = empty();
+      const bloq_31_60_fiel = empty();
       const bloq_mais_60 = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
 
       const PAGE = 1000;
       const total = totalRes.count ?? 0;
+      const cutoff12m = new Date();
+      cutoff12m.setMonth(cutoff12m.getMonth() - 12);
       for (let from = 0; from < total; from += PAGE) {
         const to = Math.min(from + PAGE - 1, total - 1);
         const { data, error } = await supabase
           .from("k2cob_contratos_alvo" as any)
-          .select("status_label,valor_em_aberto,dias_atraso")
+          .select("status_label,valor_em_aberto,dias_atraso,data_ativacao")
           .range(from, to);
         if (error || !data) break;
         for (const r of data as any[]) {
