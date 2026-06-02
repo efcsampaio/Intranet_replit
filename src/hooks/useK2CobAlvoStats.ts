@@ -73,6 +73,8 @@ export function useK2CobAlvoStats() {
       const bloq_31_60_novo = empty();
       const bloq_31_60_fiel = empty();
       const bloq_mais_60 = empty();
+      const bloq_mais_60_novo = empty();
+      const bloq_mais_60_fiel = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
 
