@@ -59,14 +59,27 @@ const REGRAS: Regra[] = [
     buttons: ["Quero o desbloqueio e o PIX", "Vou pagar por outro meio"],
   },
   {
-    dia: "D+8 em diante",
-    titulo: "Reengajamento pós-corte",
+    dia: "D+11",
+    titulo: "Reengajamento pós-desbloqueio de confiança",
+    template: "k2cob_reengajamento_d11",
+    status: "dev",
+    icon: <RotateCcw className="h-4 w-4" />,
+    accent: "text-rose-400 border-rose-500/30 bg-rose-500/10",
+    descricao:
+      "Disparado para o bucket *Bloqueio automático · 11 a 20 dias*. O período de 3 dias do desbloqueio de confiança encerrou e o pagamento ainda não foi identificado. Tom empático, reforça o valor do cliente para a K2 e oferece condição especial: pagamento sem multas e taxas + religue imediato por 48h para compensação do acordo.",
+    preview:
+      "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nInfelizmente, o prazo do nosso desbloqueio de confiança encerrou e ainda não identificamos a regularização do boleto de R${valor} (venc. {vencimento}).\n\nQuero que saiba que você é muito importante para nós e não queremos deixar de atender você e sua família. Estamos dispostos a fazer de tudo para resolvermos isso juntos 🤝\n\nPor isso, conseguimos uma condição especial para você: se regularizar agora, *isentamos multas e taxas* e religamos sua conexão *imediatamente por mais 48h* para que você não fique sem internet enquanto o pagamento compensa.\n\nPosso te enviar o PIX com essa condição especial agora mesmo?\nK2 Network · Mensagem automática",
+    buttons: ["Quero regularizar com desconto", "Já efetuei o pagamento"],
+  },
+  {
+    dia: "D+12 em diante",
+    titulo: "Reengajamento contínuo / Operação humana",
     template: null,
     status: "previsto",
     icon: <RotateCcw className="h-4 w-4" />,
     accent: "text-slate-400 border-slate-500/30 bg-slate-500/10",
     descricao:
-      "Após o corte, clientes no bucket 'bloqueio_auto' entram no fluxo de reengajamento da operação humana (agentes K2Cob). Template a ser definido.",
+      "Após o D+11, clientes nos buckets 12+ dias de bloqueio entram no fluxo de reengajamento da operação humana (agentes K2Cob) ou templates adicionais a serem definidos.",
   },
 ];
 
@@ -175,6 +188,11 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
         <div className="mt-2 rounded-md border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] text-sky-100/80">
           <strong className="text-sky-300">Botão "Vou pagar por outro meio" (D+7):</strong>{" "}
           o bot ainda assim oferece ativar o desbloqueio de confiança (3 dias de conexão liberada para o cliente se organizar) e reforça o prazo limite de 3 dias para evitar o bloqueio definitivo.
+        </div>
+
+        <div className="mt-2 rounded-md border border-rose-500/20 bg-rose-500/5 p-3 text-[11px] text-rose-100/80">
+          <strong className="text-rose-300">Botão "Quero regularizar com desconto" (D+11):</strong>{" "}
+          o bot oferece a condição especial (isentar multas e taxas), envia o PIX cacheado e aciona o religue imediato por 48h para compensação do acordo. Se o cliente tocar em "Já efetuei o pagamento", o bot verifica o status no IXC; se não constar, pede comprovante e marca handoff humano.
         </div>
       </DialogContent>
     </Dialog>

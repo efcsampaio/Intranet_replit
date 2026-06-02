@@ -136,13 +136,15 @@ export default function K2CobAlvoKpis() {
           {
             label: "11 a 20 dias",
             data: stats?.bloq_11_20,
-            template: "Reengajamento humano",
+            template: "k2cob_reengajamento_d11",
+            hint: "Pós-desbloqueio de confiança",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
                 minDias: 11,
                 maxDias: 20,
                 title: "Bloqueio automático · 11 a 20 dias",
+                hint: "Pós-desbloqueio de confiança",
               }),
           },
           {
