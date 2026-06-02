@@ -220,6 +220,15 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           (isenção de multas/taxas + religue de 48h), conferir comprovante ou tratar a negociação caso a caso.
         </div>
 
+        <div className="mt-2 rounded-md border border-fuchsia-500/20 bg-fuchsia-500/5 p-3 text-[11px] text-fuchsia-100/80">
+          <strong className="text-fuchsia-300">Botões do D+21 → fila humana (retenção):</strong>{" "}
+          qualquer botão tocado pelo cliente no template <code className="font-mono">k2cob_retencao_d21</code>{" "}
+          (<em>Quero parcelar em 4x</em>, <em>Já efetuei o pagamento</em> ou{" "}
+          <em>Falar com um atendente</em>) deriva imediatamente para a{" "}
+          <strong>fila de retenção humana</strong> do K2Cob. O agente formaliza o parcelamento (1ª parcela no ato com religue imediato + demais
+          somadas aos próximos boletos), confere comprovante ou conduz a negociação caso a caso.
+        </div>
+
       </DialogContent>
     </Dialog>
   );
