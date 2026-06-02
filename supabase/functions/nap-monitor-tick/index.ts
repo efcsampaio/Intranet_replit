@@ -15,8 +15,6 @@ const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 // whatsapp-webhook já filtra grupos (@g.us) antes de invocar a IA.
 const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 const MIN_ATIVOS = 5;
-const MIN_OFFLINE_CRITICO = 5;
-const OFFLINE_CRITICO_RATIO = 0.7;
 const MAX_NAPS_POR_CICLO = 250;
 const MAX_ALARMES_SIMULTANEOS = 7; // acima disso provavelmente é fibra primária (alarme vem direto da OLT)
 const CONCURRENCY = 4;
