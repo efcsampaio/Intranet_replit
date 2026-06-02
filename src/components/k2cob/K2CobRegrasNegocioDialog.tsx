@@ -255,6 +255,20 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           somadas aos próximos boletos), confere comprovante ou conduz a negociação caso a caso.
         </div>
 
+        <div className="mt-2 rounded-md border border-orange-500/20 bg-orange-500/5 p-3 text-[11px] text-orange-100/80">
+          <strong className="text-orange-300">Bucket 31 a 60 dias · diferenciação por tempo de casa:</strong>{" "}
+          o app classifica cada cliente automaticamente pela coluna <code className="font-mono">data_ativacao</code>{" "}
+          (origem IXC). Quem está com a K2 há <strong>menos de 12 meses</strong> recebe o template{" "}
+          <code className="font-mono">k2cob_retencao_d31_novo</code> (parcelamento 6x sem juros). Quem está há{" "}
+          <strong>12 meses ou mais</strong> recebe <code className="font-mono">k2cob_perdao_d31_fiel</code> (perdão integral da dívida,
+          benefício único nos próximos 12 meses). Em ambos os templates o botão{" "}
+          <em>Já efetuei o pagamento</em> foi removido — nessa etapa a chance de pagamento espontâneo é remota.
+          Qualquer botão tocado deriva imediatamente para a{" "}
+          <strong>fila de retenção humana</strong> do K2Cob para formalização da condição.
+        </div>
+
+
+
       </DialogContent>
     </Dialog>
   );
