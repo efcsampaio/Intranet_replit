@@ -124,6 +124,8 @@ export default function K2CobAlvoKpis() {
           {
             label: "Até 10 dias",
             data: stats?.bloq_ate_10,
+            template: "k2cob_corte_d7",
+            hint: "Desbloqueio de confiança",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -134,6 +136,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "11 a 20 dias",
             data: stats?.bloq_11_20,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -145,6 +148,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "21 a 30 dias",
             data: stats?.bloq_21_30,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -156,6 +160,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "31 a 60 dias",
             data: stats?.bloq_31_60,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
@@ -167,6 +172,7 @@ export default function K2CobAlvoKpis() {
           {
             label: "+60 dias",
             data: stats?.bloq_mais_60,
+            template: "Reengajamento humano",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
