@@ -150,13 +150,15 @@ export default function K2CobAlvoKpis() {
           {
             label: "21 a 30 dias",
             data: stats?.bloq_21_30,
-            template: "Reengajamento humano",
+            template: "k2cob_retencao_d21",
+            hint: "Retenção · parcelamento 4x",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
                 minDias: 21,
                 maxDias: 30,
                 title: "Bloqueio automático · 21 a 30 dias",
+                hint: "Retenção · parcelamento 4x",
               }),
           },
           {
