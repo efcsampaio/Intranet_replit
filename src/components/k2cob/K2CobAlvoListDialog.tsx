@@ -11,6 +11,7 @@ export interface AlvoListFilter {
   statusLabel: "bloqueio_auto" | "em_atraso";
   minDias?: number;
   maxDias?: number; // inclusive
+  tenure?: "novo" | "fiel"; // novo: <12 meses, fiel: >=12 meses
   title: string;
   hint?: string;
 }
