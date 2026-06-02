@@ -15,8 +15,6 @@ const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 // whatsapp-webhook já filtra grupos (@g.us) antes de invocar a IA.
 const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 const MIN_ATIVOS = 5;
-const MIN_OFFLINE_CRITICO = 5;
-const OFFLINE_CRITICO_RATIO = 0.7;
 const MAX_NAPS_POR_CICLO = 250;
 const MAX_ALARMES_SIMULTANEOS = 7; // acima disso provavelmente é fibra primária (alarme vem direto da OLT)
 const CONCURRENCY = 4;
@@ -156,28 +154,25 @@ Deno.serve(async (req) => {
         const cur = await checarPrefixo(prefixo);
         const prev = estadoMap.get(prefixo);
 
-        // Critério: previamente conhecida com >=5 ativos, agora em queda total ou crítica.
-        // Queda crítica cobre NAPs como 389: maioria offline, mas alguns clientes ainda online.
+        // Critério: previamente conhecida com >=5 ativos, agora 100% offline.
+        // Se houver pelo menos 1 cliente online, NÃO alarma (provável problema individual).
         const era_estavel = prev && prev.last_ativos >= MIN_ATIVOS;
         const caiu_tudo = cur.ativos >= MIN_ATIVOS && cur.online === 0;
-        const queda_critica = cur.ativos >= MIN_ATIVOS
-          && cur.offline >= MIN_OFFLINE_CRITICO
-          && (caiu_tudo || (cur.offline / cur.ativos) >= OFFLINE_CRITICO_RATIO);
-        const novo_alarme = (forcedPrefixo === prefixo ? queda_critica : (era_estavel && queda_critica)) && !prev?.in_alarm;
-        // Resolve quando não está mais em queda crítica e há ao menos 1 online.
-        const resolveu = cur.online > 0 && !queda_critica;
+        const novo_alarme = (forcedPrefixo === prefixo ? caiu_tudo : (era_estavel && caiu_tudo)) && !prev?.in_alarm;
+        // Resolve assim que houver pelo menos 1 online.
+        const resolveu = cur.online > 0;
 
-        return { prefixo, cur, prev, novo_alarme, resolveu, queda_critica };
+        return { prefixo, cur, prev, novo_alarme, resolveu, caiu_tudo };
 
       }));
 
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
-        const { prefixo, cur, novo_alarme, resolveu, queda_critica } = r.value;
+        const { prefixo, cur, novo_alarme, resolveu, caiu_tudo } = r.value;
         const prevInAlarm = estadoMap.get(prefixo)?.in_alarm ?? false;
         const nextInAlarm = novo_alarme
           ? true
-          : (prevInAlarm && queda_critica)
+          : (prevInAlarm && caiu_tudo)
             ? true
             : (resolveu ? false : prevInAlarm);
         upserts.push({
@@ -232,7 +227,7 @@ Deno.serve(async (req) => {
       }
 
       for (const a of novosAlarmes) {
-        const titulo = a.online === 0 ? "NAP totalmente offline" : "NAP com queda crítica";
+        const titulo = "NAP totalmente offline";
         const texto = [
           `🚨 *ALARME — ${titulo}*`,
           ``,
