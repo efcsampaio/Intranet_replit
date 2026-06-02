@@ -156,6 +156,8 @@ export function useK2CobAlvoStats() {
         bloq_11_20: attach("bloq_11_20", bloq_11_20),
         bloq_21_30: attach("bloq_21_30", bloq_21_30),
         bloq_31_60: attach("bloq_31_60", bloq_31_60),
+        bloq_31_60_novo: attach("bloq_31_60_novo", bloq_31_60_novo),
+        bloq_31_60_fiel: attach("bloq_31_60_fiel", bloq_31_60_fiel),
         bloq_mais_60: attach("bloq_mais_60", bloq_mais_60),
         atr_ate_7: attach("atr_ate_7", atr_ate_7),
         atr_7_10: attach("atr_7_10", atr_7_10),
