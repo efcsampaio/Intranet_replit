@@ -279,6 +279,28 @@ export function renderTemplatePreview(
         `Posso te ajudar com isso agora mesmo?\n` +
         `K2 Network · Mensagem automática`
       );
+    case "k2cob_reengajamento_d11":
+      // Persona Isabela (K2Cob) — reengajamento D+11 pós-desbloqueio de confiança.
+      // {{1}}=nome, {{2}}=valor, {{3}}=vencimento
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Infelizmente, o prazo do nosso desbloqueio de confiança encerrou e ainda não identificamos a regularização do boleto de R$${v[1] || ""} (venc. ${v[2] || ""}).\n\n` +
+        `Quero que saiba que você é muito importante para nós e não queremos deixar de atender você e sua família. Estamos dispostos a fazer de tudo para resolvermos isso juntos 🤝\n\n` +
+        `Por isso, conseguimos uma condição especial para você: se regularizar agora, *isentamos multas e taxas* e religamos sua conexão *imediatamente por mais 48h* para que você não fique sem internet enquanto o pagamento compensa.\n\n` +
+        `Posso te enviar o PIX com essa condição especial agora mesmo?\n` +
+        `K2 Network · Mensagem automática`
+      );
+    case "k2cob_retencao_d21":
+      // Persona Isabela (K2Cob) — retenção D+21 com parcelamento 4x.
+      // {{1}}=nome, {{2}}=valor, {{3}}=vencimento
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Mesmo depois de todos os nossos contatos, o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) segue em aberto — e antes de qualquer outra medida, preciso te dizer uma coisa.\n\n` +
+        `A gente é o maior provedor da região não só pelo produto que entrega, mas porque sabe o quanto cada cliente importa. E aqui na K2 a gente entende que uma questão financeira pontual não pode ser o motivo de encerrar um vínculo com você e sua família 🤝\n\n` +
+        `Por isso liberei uma condição especial de retenção pra você: *parcelamento do débito em até 4x*, com a *1ª parcela paga no ato* (e seu acesso religado imediatamente) e as demais somadas aos seus próximos boletos.\n\n` +
+        `Posso te enviar agora o PIX da 1ª parcela e já organizar o parcelamento do restante?\n` +
+        `K2 Network · Mensagem automática`
+      );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
   }

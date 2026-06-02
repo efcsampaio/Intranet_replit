@@ -22,6 +22,8 @@ const ALLOWED_TEMPLATES = new Set([
   "k2cob_lembrete_suave_d2",
   "k2cob_aviso_corte_d6",
   "k2cob_corte_d7",
+  "k2cob_reengajamento_d11",
+  "k2cob_retencao_d21",
 ]);
 
 function brl(v: number | string | null | undefined): string {
