@@ -105,9 +105,10 @@ Deno.serve(async (req) => {
       for (let from = 0; from < 200000; from += PAGE) {
         const { data, error } = await admin
           .from("clientes_ixc")
-          .select("prefixo_nap")
+          .select("id, prefixo_nap")
           .eq("status_internet", "A")
           .not("prefixo_nap", "is", null)
+          .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (error) { console.error("[nap-monitor] page err", error); break; }
         if (!data || data.length === 0) break;
