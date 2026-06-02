@@ -79,7 +79,7 @@ const REGRAS: Regra[] = [
     dia: "D+21",
     titulo: "Retenção — parcelamento em 4x",
     template: "k2cob_retencao_d21",
-    status: "dev",
+    status: "ativo",
     icon: <RotateCcw className="h-4 w-4" />,
     accent: "text-fuchsia-400 border-fuchsia-500/30 bg-fuchsia-500/10",
     descricao:
