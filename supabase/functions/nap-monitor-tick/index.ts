@@ -232,11 +232,14 @@ Deno.serve(async (req) => {
       }
 
       for (const a of novosAlarmes) {
+        const titulo = a.online === 0 ? "NAP totalmente offline" : "NAP com queda crítica";
         const texto = [
-          `🚨 *ALARME — NAP totalmente offline*`,
+          `🚨 *ALARME — ${titulo}*`,
           ``,
           `🔌 NAP: *${a.prefixo}*`,
-          `👥 Clientes ativos: *${a.ativos}* (todos caíram)`,
+          `👥 Clientes ativos: *${a.ativos}*`,
+          `🔴 Offline agora: *${a.offline}*`,
+          `🟢 Online agora: *${a.online}*`,
           `📡 Antes deste ciclo: ${a.previo_online} online`,
           ``,
           `Verificar OLT/backbone imediatamente.`,
@@ -264,8 +267,8 @@ Deno.serve(async (req) => {
         // Fallback: push para admins se WhatsApp falhar
         if (!enviado) {
           await notifyAdminsPush({
-            title: `🚨 NAP ${a.prefixo} offline`,
-            body: `${a.ativos} clientes caíram (antes ${a.previo_online} online). WhatsApp infra falhou.`,
+            title: `🚨 NAP ${a.prefixo}: ${a.online === 0 ? "offline" : "queda crítica"}`,
+            body: `${a.offline}/${a.ativos} offline (antes ${a.previo_online} online). WhatsApp infra falhou.`,
             dedupeKey: `nap-alarm-${a.prefixo}`,
           });
         }
@@ -274,7 +277,7 @@ Deno.serve(async (req) => {
           prefixo_nap: a.prefixo,
           ativos_total: a.ativos,
           whatsapp_enviado: enviado,
-          detalhes: { previo_online: a.previo_online, texto, respostas },
+          detalhes: { previo_online: a.previo_online, online: a.online, offline: a.offline, texto, respostas },
         });
       }
     } else {
