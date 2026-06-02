@@ -305,6 +305,19 @@ function SubCard({
       <div className="text-[11px] text-emerald-400 font-medium">
         {loading ? "" : fmtMoney(data?.valor ?? 0)}
       </div>
+      {template && (
+        <div
+          className={`mt-2 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-mono leading-tight w-fit ${
+            isHumano
+              ? "border-slate-500/30 bg-slate-500/10 text-slate-300"
+              : "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+          }`}
+          title={isHumano ? "Operação humana — sem template automático" : `Template WhatsApp: ${template}`}
+        >
+          <span className="opacity-60">tpl:</span>
+          <span className="truncate max-w-[160px]">{template}</span>
+        </div>
+      )}
       {!loading && count > 0 && (
         <div className="mt-2 space-y-1.5 border-t border-white/5 pt-2">
           {bars.map((b) => {
