@@ -81,7 +81,8 @@ export default function K2CobAgentWorkspace() {
   return (
     <div className="grid grid-cols-12 gap-3 h-[calc(100vh-220px)] min-h-[560px]">
       {/* ===== Fila ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-card/40">
+      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-slate-900/60 border-white/10">
+
         <div className="p-3 border-b border-border/40 space-y-2">
           <div className="relative">
             <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -192,7 +193,7 @@ export default function K2CobAgentWorkspace() {
       </Card>
 
       {/* ===== Chat ===== */}
-      <Card className="col-span-12 md:col-span-6 flex flex-col overflow-hidden bg-[#0a0f1c]">
+      <Card className="col-span-12 md:col-span-6 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10">
         {openConv ? (
           <ChatView conversation={openConv} />
         ) : (
@@ -204,7 +205,7 @@ export default function K2CobAgentWorkspace() {
       </Card>
 
       {/* ===== Painel do cliente ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-card/40">
+      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-slate-900/60 border-white/10">
         {openConv ? (
           <ClientPanel conversation={openConv} agents={agents} />
         ) : (
@@ -518,7 +519,7 @@ function CloseDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
         <DialogHeader>
           <DialogTitle>Encerrar atendimento</DialogTitle>
           <DialogDescription>
@@ -592,7 +593,7 @@ function TransferDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
         <DialogHeader>
           <DialogTitle>Transferir atendimento</DialogTitle>
           <DialogDescription>
