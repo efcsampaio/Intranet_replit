@@ -313,8 +313,8 @@ Deno.serve(async (req) => {
         ran_at: now.toISOString(),
         second_engagement: {
           candidates: dueSecond?.length ?? 0,
-          sent: secondSent,
-          failed: secondFailed,
+          handoff_ok: handoffOkCount,
+          handoff_failed: handoffFailCount,
           results: secondResults,
         },
         human_handoff: {
