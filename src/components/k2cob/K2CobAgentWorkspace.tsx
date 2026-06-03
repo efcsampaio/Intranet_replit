@@ -180,6 +180,8 @@ export default function K2CobAgentWorkspace() {
                       Math.floor((Date.now() - new Date(ref).getTime()) / 60000),
                     )
                   : null;
+                const paid = !!c.payment_confirmed_at;
+                const awaitingPayment = c.status === "aguardando_pagamento";
                 return (
                   <li key={c.id}>
                     <button
@@ -187,22 +189,40 @@ export default function K2CobAgentWorkspace() {
                       className={cn(
                         "w-full text-left px-3 py-2.5 hover:bg-muted/30 transition-colors",
                         selected && "bg-cyan-500/10 border-l-2 border-cyan-400",
+                        paid && "animate-pulse bg-emerald-500/20 border-l-2 border-emerald-400",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold uppercase truncate text-foreground">
                           {c.client_name || c.phone}
                         </span>
-                        {c.unread_count > 0 && (
+                        {paid ? (
+                          <span className="shrink-0 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.5 font-bold">
+                            ✓ PAGO
+                          </span>
+                        ) : c.unread_count > 0 ? (
                           <span className="shrink-0 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.5">
                             {c.unread_count}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <div className="mt-0.5 text-[10px] text-muted-foreground truncate">
-                        Suporte · K2 Network
+                        {awaitingPayment
+                          ? paid
+                            ? "Pagamento confirmado · encerre o atendimento"
+                            : "Aguardando pagamento PIX"
+                          : "Suporte · K2 Network"}
                       </div>
-                      <div className="mt-1 text-[10px] text-amber-300/80">
+                      <div
+                        className={cn(
+                          "mt-1 text-[10px]",
+                          paid
+                            ? "text-emerald-300"
+                            : awaitingPayment
+                              ? "text-cyan-300/80"
+                              : "text-amber-300/80",
+                        )}
+                      >
                         {minutes !== null
                           ? `Na fila há ${minutes} min`
                           : c.last_message_at
@@ -218,6 +238,7 @@ export default function K2CobAgentWorkspace() {
                   </li>
                 );
               })}
+
             </ul>
           )}
         </div>
