@@ -176,7 +176,7 @@ function FonteRow({
       : "bg-emerald-500";
 
   return (
-    <div className="rounded-md border border-border/40 px-3 py-2 bg-card/40">
+    <div className="rounded-md border border-border/40 px-3 py-2 bg-[#0a0f1d]">
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-xs font-medium truncate">{FONTE_LABELS[row.fonte]}</span>
