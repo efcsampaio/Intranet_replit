@@ -867,6 +867,19 @@ function TransferDialog({
               </Select>
             </div>
           )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs text-muted-foreground">
+              Observação (opcional)
+            </label>
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Motivo da transferência, contexto para o próximo agente…"
+              rows={3}
+              className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
+            />
+          </div>
         </div>
 
         <DialogFooter>
