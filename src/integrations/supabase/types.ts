@@ -2955,6 +2955,13 @@ export type Database = {
           solucionados: number
         }[]
       }
+      k2cob_projecao_inadimplencia: {
+        Args: { p_ano: number; p_mes: number }
+        Returns: {
+          proj_cancel: number
+          real_cancel: number
+        }[]
+      }
       k2cob_transfer:
         | {
             Args: { _conversation_id: string; _to_user_id?: string }
