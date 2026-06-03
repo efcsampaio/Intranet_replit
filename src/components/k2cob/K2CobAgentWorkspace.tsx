@@ -324,13 +324,24 @@ function ChatView({ conversation }: { conversation: any }) {
           variant="secondary"
           className={cn(
             "text-[10px]",
-            conversation.status === "aguardando"
-              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-              : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+            conversation.payment_confirmed_at
+              ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/40 animate-pulse"
+              : conversation.status === "aguardando"
+                ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                : conversation.status === "aguardando_pagamento"
+                  ? "bg-cyan-500/15 text-cyan-200 border-cyan-500/30"
+                  : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
           )}
         >
-          {conversation.status === "aguardando" ? "Aguardando" : "Em atendimento"}
+          {conversation.payment_confirmed_at
+            ? "✓ Pagamento confirmado"
+            : conversation.status === "aguardando"
+              ? "Aguardando"
+              : conversation.status === "aguardando_pagamento"
+                ? "Aguardando pagamento"
+                : "Em atendimento"}
         </Badge>
+
       </div>
 
       <div
