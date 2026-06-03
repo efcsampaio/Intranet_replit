@@ -101,17 +101,18 @@ export function useK2CobAlvoStats() {
             bloqueio_auto += 1;
             valor_bloqueio += v;
             let b: BucketStats;
-            if (d > 60) b = bloq_mais_60;
-            else if (d >= 31) b = bloq_31_60;
-            else if (d >= 21) b = bloq_21_30;
-            else if (d >= 11) b = bloq_11_20;
+            // Thresholds incluem o ciclo de 30d "usa e paga" (dias_atraso já soma +30 no sync).
+            if (d > 90) b = bloq_mais_60;
+            else if (d >= 61) b = bloq_31_60;
+            else if (d >= 51) b = bloq_21_30;
+            else if (d >= 41) b = bloq_11_20;
             else b = bloq_ate_10;
             b.count += 1;
             b.valor += v;
-            if (d >= 31) {
+            if (d >= 61) {
               const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
               const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff12m;
-              if (d <= 60) {
+              if (d <= 90) {
                 const sub = isFiel ? bloq_31_60_fiel : bloq_31_60_novo;
                 sub.count += 1;
                 sub.valor += v;
@@ -125,8 +126,8 @@ export function useK2CobAlvoStats() {
             em_atraso += 1;
             valor_atraso += v;
             let b: BucketStats | null;
-            if (d >= 7) b = atr_7_10;
-            else if (d >= 0) b = atr_ate_7;
+            if (d >= 37) b = atr_7_10;
+            else if (d >= 30) b = atr_ate_7;
             else b = null;
             if (b) {
               b.count += 1;
