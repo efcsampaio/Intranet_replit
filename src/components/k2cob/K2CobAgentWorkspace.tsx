@@ -31,6 +31,9 @@ import {
   User,
   Clock,
   Phone,
+  History,
+  CheckCircle2,
+  Undo2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
