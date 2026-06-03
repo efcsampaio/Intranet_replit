@@ -549,11 +549,12 @@ function ClientPanel({
       />
 
       <CloseDialog
-
         open={closeOpen}
         onOpenChange={setCloseOpen}
         conversationId={conversation.id}
+        pixPending={!!conversation.pix_sent_at && !conversation.payment_confirmed_at}
       />
+
       <TransferDialog
         open={transferOpen}
         onOpenChange={setTransferOpen}
@@ -701,15 +702,23 @@ function CloseDialog({
   open,
   onOpenChange,
   conversationId,
+  pixPending,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   conversationId: string;
+  pixPending?: boolean;
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (pixPending) {
+      toast.error(
+        "PIX enviado e pagamento ainda não confirmado. Aguarde a confirmação antes de encerrar.",
+      );
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.rpc("k2cob_close" as any, {
       _conversation_id: conversationId,
@@ -722,6 +731,7 @@ function CloseDialog({
     onOpenChange(false);
   };
 
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
@@ -731,6 +741,13 @@ function CloseDialog({
             Adicione uma observação opcional sobre como o atendimento terminou.
           </DialogDescription>
         </DialogHeader>
+        {pixPending && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+            PIX enviado e pagamento ainda não confirmado. A conversa deve permanecer em
+            <strong> aguardando pagamento</strong> até a confirmação automática (ou manual)
+            antes de ser encerrada em definitivo.
+          </div>
+        )}
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -751,12 +768,13 @@ function CloseDialog({
 
           <Button
             onClick={submit}
-            disabled={busy}
+            disabled={busy || pixPending}
             className="bg-rose-500 hover:bg-rose-600 text-white"
           >
             {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Encerrar
           </Button>
+
         </DialogFooter>
       </DialogContent>
     </Dialog>
