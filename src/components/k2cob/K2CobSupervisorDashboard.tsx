@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,6 +14,9 @@ import {
 } from "lucide-react";
 import { useK2CobSupervisorStats, type AgentBreakdown } from "@/hooks/useK2CobSupervisorStats";
 import K2CobAlvoKpis from "./K2CobAlvoKpis";
+import K2CobSupervisorCardModal, {
+  type SupervisorBucket,
+} from "./K2CobSupervisorCardModal";
 
 const fmtDuration = (m: number | null) => {
   if (m == null) return "—";
