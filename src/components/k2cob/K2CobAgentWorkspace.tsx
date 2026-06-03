@@ -494,6 +494,137 @@ function ClientPanel({
   );
 }
 
+/* ===================== Step K2Cob ===================== */
+
+function StepK2Cob({ conversation }: { conversation: any }) {
+  const [alvo, setAlvo] = useState<any | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const contractId = conversation.ixc_contract_id;
+    if (!contractId) {
+      setAlvo(null);
+      return;
+    }
+    setLoading(true);
+    (async () => {
+      const { data } = await supabase
+        .from("k2cob_contratos_alvo" as any)
+        .select(
+          "status_label,dias_atraso,valor_em_aberto,titulos_em_aberto,plano,data_ativacao",
+        )
+        .eq("ixc_contract_id", contractId)
+        .maybeSingle();
+      if (!active) return;
+      setAlvo(data ?? null);
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [conversation.ixc_contract_id]);
+
+  const step = useMemo(() => {
+    if (!alvo) return null;
+    const d = Number(alvo.dias_atraso ?? 0);
+    const ativ = alvo.data_ativacao ? new Date(alvo.data_ativacao) : null;
+    const cutoff = new Date();
+    cutoff.setMonth(cutoff.getMonth() - 12);
+    const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff;
+
+    if (alvo.status_label === "em_atraso") {
+      if (d >= 7) return { label: "Negociação rápida", range: "7 a 10 dias", tone: "amber" };
+      return { label: "Lembrete amigável", range: "0 a 6 dias", tone: "emerald" };
+    }
+    if (alvo.status_label === "bloqueio_auto") {
+      if (d <= 10) return { label: "Bloqueio recente", range: "0 a 10 dias", tone: "amber" };
+      if (d <= 20) return { label: "Cobrança ativa", range: "11 a 20 dias", tone: "orange" };
+      if (d <= 30) return { label: "Última chance pré-30d", range: "21 a 30 dias", tone: "orange" };
+      if (d <= 60)
+        return {
+          label: isFiel ? "Negociação 31-60d (fiel)" : "Negociação 31-60d (novo)",
+          range: "31 a 60 dias",
+          tone: "rose",
+        };
+      return {
+        label: isFiel
+          ? "Perdão da dívida (60d+, fiel)"
+          : "Parcelamento até 12x (60d+, novo)",
+        range: "Mais de 60 dias",
+        tone: "rose",
+      };
+    }
+    return { label: alvo.status_label || "—", range: "", tone: "slate" };
+  }, [alvo]);
+
+  if (!conversation.ixc_contract_id) return null;
+
+  const toneClass: Record<string, string> = {
+    emerald: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+    amber: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+    orange: "bg-orange-500/15 text-orange-300 border-orange-500/40",
+    rose: "bg-rose-500/15 text-rose-300 border-rose-500/40",
+    slate: "bg-slate-500/15 text-slate-300 border-slate-500/40",
+  };
+
+  return (
+    <div className="px-4 pb-4 border-t border-border/40 pt-3">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">
+        Etapa K2Cob
+      </div>
+      {loading ? (
+        <div className="h-12 rounded-md bg-muted/30 animate-pulse" />
+      ) : !alvo || !step ? (
+        <div className="text-xs text-muted-foreground">
+          Contrato não está na carteira de cobrança.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div
+            className={cn(
+              "rounded-md border px-2.5 py-2",
+              toneClass[step.tone] ?? toneClass.slate,
+            )}
+          >
+            <div className="text-xs font-semibold">{step.label}</div>
+            {step.range && (
+              <div className="text-[10px] opacity-80 mt-0.5">{step.range}</div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+            <div>
+              <div className="text-[10px] text-muted-foreground">Dias em atraso</div>
+              <div className="font-semibold">{alvo.dias_atraso ?? 0}</div>
+            </div>
+            <div>
+              <div className="text-[10px] text-muted-foreground">Em aberto</div>
+              <div className="font-semibold">
+                {Number(alvo.valor_em_aberto ?? 0).toLocaleString("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                })}
+              </div>
+            </div>
+            {alvo.titulos_em_aberto != null && (
+              <div>
+                <div className="text-[10px] text-muted-foreground">Títulos</div>
+                <div className="font-semibold">{alvo.titulos_em_aberto}</div>
+              </div>
+            )}
+            {alvo.plano && (
+              <div className="col-span-2">
+                <div className="text-[10px] text-muted-foreground">Plano</div>
+                <div className="font-semibold truncate">{alvo.plano}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ===================== Modais ===================== */
 
 function CloseDialog({
