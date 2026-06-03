@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, ChevronLeft, ChevronRight, FileSpreadsheet, FileDown } from "lucide-react";
+import * as XLSX from "xlsx";
 
 const fmtMoney = (n: number) =>
   Number(n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
@@ -25,6 +26,47 @@ interface Row {
 }
 
 const PAGE_SIZE = 10;
+
+function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - 12);
+  const data = rows.map((r) => {
+    const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
+    const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff;
+    return {
+      Cliente: r.client_name ?? "",
+      Contrato: r.ixc_contract_id,
+      Base: ativ ? (isFiel ? "Fiel (>=12m)" : "Novo (<12m)") : "",
+      Ativacao: ativ ? ativ.toLocaleDateString("pt-BR") : "",
+      "Em aberto (R$)": Number(r.valor_em_aberto ?? 0),
+      "Dias atraso": r.dias_atraso ?? 0,
+    };
+  });
+  const safe = title.replace(/[^\w\-]+/g, "_").slice(0, 80);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const ws = XLSX.utils.json_to_sheet(data);
+  if (fmt === "csv") {
+    const csv = XLSX.utils.sheet_to_csv(ws, { FS: ";" });
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    triggerDownload(blob, `${safe}_${stamp}.csv`);
+  } else {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Contratos");
+    const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    triggerDownload(new Blob([buf], { type: "application/octet-stream" }), `${safe}_${stamp}.xlsx`);
+  }
+}
+
+function triggerDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function K2CobAlvoListDialog({
   open,
@@ -93,7 +135,7 @@ export default function K2CobAlvoListDialog({
           )}
         </DialogHeader>
 
-        <div className="flex items-center gap-3 mb-2">
+        <div className="flex items-center gap-2 mb-2">
           <Input
             placeholder="Buscar cliente por nome..."
             value={search}
@@ -106,6 +148,24 @@ export default function K2CobAlvoListDialog({
           <div className="text-xs text-slate-400 whitespace-nowrap">
             {loading ? "Carregando..." : `${filtered.length} contrato(s)`}
           </div>
+          <button
+            type="button"
+            onClick={() => exportRows(filtered, filter?.title ?? "contratos", "csv")}
+            disabled={loading || filtered.length === 0}
+            className="inline-flex items-center h-8 px-2.5 rounded-md border border-white/10 bg-slate-900 text-slate-200 text-xs hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            title="Exportar CSV"
+          >
+            <FileDown className="h-3.5 w-3.5 mr-1" /> CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => exportRows(filtered, filter?.title ?? "contratos", "xlsx")}
+            disabled={loading || filtered.length === 0}
+            className="inline-flex items-center h-8 px-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            title="Exportar XLSX"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-1" /> XLSX
+          </button>
         </div>
 
         <div className="max-h-[60vh] overflow-auto rounded-md border border-white/10">
