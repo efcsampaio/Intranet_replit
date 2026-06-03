@@ -901,3 +901,197 @@ function TransferDialog({
     </Dialog>
   );
 }
+
+/* ===================== Histórico da Conversa ===================== */
+
+type ConvEvent = {
+  id: string;
+  event_type: string;
+  from_user_id: string | null;
+  to_user_id: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+function ConversationHistory({
+  conversationId,
+  agents,
+}: {
+  conversationId: string;
+  agents: { user_id: string; name?: string }[];
+}) {
+  const [events, setEvents] = useState<ConvEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [names, setNames] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      const { data } = await supabase
+        .from("k2cob_conversation_events" as any)
+        .select("*")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (cancelled) return;
+      const evts = (data as any as ConvEvent[]) ?? [];
+      setEvents(evts);
+      setLoading(false);
+
+      // resolve missing user names via profiles
+      const ids = new Set<string>();
+      evts.forEach((e) => {
+        [e.from_user_id, e.to_user_id, e.created_by].forEach((u) => {
+          if (u) ids.add(u);
+        });
+      });
+      const missing = [...ids].filter(
+        (u) => !agents.find((a) => a.user_id === u),
+      );
+      if (missing.length) {
+        const { data: profs } = await supabase
+          .from("profiles" as any)
+          .select("id, full_name")
+          .in("id", missing);
+        if (cancelled) return;
+        const map: Record<string, string> = {};
+        (profs as any[] | null)?.forEach((p: any) => {
+          if (p?.id && p?.full_name) map[p.id] = p.full_name;
+        });
+        setNames(map);
+      }
+    };
+    load();
+
+    const ch = supabase
+      .channel(`k2cob_events_${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "k2cob_conversation_events",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          setEvents((prev) => [payload.new as ConvEvent, ...prev]);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(ch);
+    };
+  }, [conversationId, agents]);
+
+  const nameOf = (uid: string | null) => {
+    if (!uid) return "—";
+    return (
+      agents.find((a) => a.user_id === uid)?.name ||
+      names[uid] ||
+      uid.slice(0, 8)
+    );
+  };
+
+  const fmtDate = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const renderEvent = (e: ConvEvent) => {
+    switch (e.event_type) {
+      case "atendido":
+        return {
+          icon: <UserPlus className="h-3.5 w-3.5 text-cyan-400" />,
+          label: (
+            <>
+              <span className="text-cyan-300 font-medium">{nameOf(e.to_user_id)}</span>{" "}
+              assumiu o atendimento
+            </>
+          ),
+        };
+      case "transferido_agente":
+        return {
+          icon: <ArrowRightLeft className="h-3.5 w-3.5 text-amber-400" />,
+          label: (
+            <>
+              <span className="text-slate-200 font-medium">{nameOf(e.from_user_id ?? e.created_by)}</span>{" "}
+              transferiu para{" "}
+              <span className="text-amber-300 font-medium">{nameOf(e.to_user_id)}</span>
+            </>
+          ),
+        };
+      case "devolvido_fila":
+        return {
+          icon: <Undo2 className="h-3.5 w-3.5 text-amber-400" />,
+          label: (
+            <>
+              <span className="text-slate-200 font-medium">{nameOf(e.from_user_id ?? e.created_by)}</span>{" "}
+              devolveu à fila
+            </>
+          ),
+        };
+      case "encerrado":
+        return {
+          icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />,
+          label: (
+            <>
+              <span className="text-emerald-300 font-medium">{nameOf(e.from_user_id ?? e.created_by)}</span>{" "}
+              encerrou o atendimento
+            </>
+          ),
+        };
+      default:
+        return {
+          icon: <Clock className="h-3.5 w-3.5 text-slate-400" />,
+          label: <span>{e.event_type}</span>,
+        };
+    }
+  };
+
+  return (
+    <div className="px-4 pb-4 border-t border-border/40 pt-3 mt-1">
+      <div className="flex items-center gap-1.5 mb-2 text-xs font-semibold text-slate-300 uppercase tracking-wide">
+        <History className="h-3.5 w-3.5" />
+        Histórico
+      </div>
+      {loading ? (
+        <div className="text-[11px] text-muted-foreground">Carregando…</div>
+      ) : events.length === 0 ? (
+        <div className="text-[11px] text-muted-foreground">
+          Sem eventos registrados.
+        </div>
+      ) : (
+        <ol className="space-y-2.5">
+          {events.map((e) => {
+            const r = renderEvent(e);
+            return (
+              <li key={e.id} className="flex gap-2 text-[11px]">
+                <div className="mt-0.5">{r.icon}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-slate-200 leading-snug">{r.label}</div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {fmtDate(e.created_at)}
+                  </div>
+                  {e.note && (
+                    <div className="mt-1 text-[11px] text-slate-300 bg-slate-900/60 border border-white/5 rounded px-2 py-1">
+                      "{e.note}"
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
