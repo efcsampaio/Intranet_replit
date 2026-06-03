@@ -667,11 +667,18 @@ function CloseDialog({
           placeholder="Ex.: cliente confirmou pagamento via PIX."
           rows={4}
           maxLength={500}
+          className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+            className="bg-slate-900 border-white/10 text-slate-100 hover:bg-slate-800 hover:text-white"
+          >
             Cancelar
           </Button>
+
           <Button
             onClick={submit}
             disabled={busy}
