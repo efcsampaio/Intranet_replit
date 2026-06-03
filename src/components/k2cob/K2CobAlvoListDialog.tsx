@@ -113,6 +113,7 @@ export default function K2CobAlvoListDialog({
             <thead className="sticky top-0 bg-slate-900/95 text-slate-300">
               <tr>
                 <th className="text-left px-3 py-2 font-medium">Cliente</th>
+                <th className="text-left px-3 py-2 font-medium">Base</th>
                 <th className="text-right px-3 py-2 font-medium">Em aberto</th>
                 <th className="text-right px-3 py-2 font-medium">Dias atraso</th>
               </tr>
@@ -120,7 +121,7 @@ export default function K2CobAlvoListDialog({
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={3} className="px-3 py-8 text-center text-slate-400">
+                  <td colSpan={4} className="px-3 py-8 text-center text-slate-400">
                     <Loader2 className="inline h-4 w-4 animate-spin mr-2" />
                     Carregando contratos...
                   </td>
@@ -128,18 +129,39 @@ export default function K2CobAlvoListDialog({
               )}
               {!loading && paginated.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={4} className="px-3 py-8 text-center text-slate-500">
                     Nenhum contrato encontrado neste filtro.
                   </td>
                 </tr>
               )}
               {!loading &&
-                paginated.map((r) => (
+                paginated.map((r) => {
+                  const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
+                  const cutoff = new Date();
+                  cutoff.setMonth(cutoff.getMonth() - 12);
+                  const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff;
+                  return (
                   <tr
                     key={r.ixc_contract_id}
                     className="border-t border-white/5 hover:bg-slate-900/50"
                   >
                     <td className="px-3 py-2 text-slate-100">{r.client_name ?? "—"}</td>
+                    <td className="px-3 py-2">
+                      {ativ ? (
+                        <span
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium border ${
+                            isFiel
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              : "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                          }`}
+                          title={`Ativação: ${ativ.toLocaleDateString("pt-BR")}`}
+                        >
+                          {isFiel ? "Fiel (≥12m)" : "Novo (<12m)"}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 text-[10px]">—</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-right text-emerald-400 font-medium">
                       {fmtMoney(Number(r.valor_em_aberto ?? 0))}
                     </td>
@@ -147,7 +169,8 @@ export default function K2CobAlvoListDialog({
                       {r.dias_atraso ?? 0}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
             </tbody>
           </table>
         </div>
