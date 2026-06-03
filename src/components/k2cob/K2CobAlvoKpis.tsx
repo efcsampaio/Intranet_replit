@@ -129,7 +129,7 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
-                maxDias: 10,
+                maxDias: 40,
                 title: "Bloqueio automático · até 10 dias",
               }),
           },
@@ -141,8 +141,8 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
-                minDias: 11,
-                maxDias: 20,
+                minDias: 41,
+                maxDias: 50,
                 title: "Bloqueio automático · 11 a 20 dias",
                 hint: "Pós-desbloqueio de confiança",
               }),
@@ -155,8 +155,8 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
-                minDias: 21,
-                maxDias: 30,
+                minDias: 51,
+                maxDias: 60,
                 title: "Bloqueio automático · 21 a 30 dias",
                 hint: "Retenção · parcelamento 4x",
               }),
@@ -169,8 +169,8 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
-                minDias: 31,
-                maxDias: 60,
+                minDias: 61,
+                maxDias: 90,
                 tenure: "novo",
                 title: "Bloqueio automático · 31 a 60 dias · cliente novo (<12 meses)",
                 hint: "Parcelamento 6x sem juros",
@@ -184,8 +184,8 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
-                minDias: 31,
-                maxDias: 60,
+                minDias: 61,
+                maxDias: 90,
                 tenure: "fiel",
                 title: "Bloqueio automático · 31 a 60 dias · cliente fiel (≥12 meses)",
                 hint: "Perdão da dívida — benefício único nos próximos 12 meses",
@@ -199,7 +199,7 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
-                minDias: 61,
+                minDias: 91,
                 tenure: "novo",
                 title: "Bloqueio automático · +60 dias · cliente novo (<12 meses)",
                 hint: "Parcelamento 12x sem juros",
@@ -213,7 +213,7 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
-                minDias: 61,
+                minDias: 91,
                 tenure: "fiel",
                 title: "Bloqueio automático · +60 dias · cliente fiel (≥12 meses)",
                 hint: "Perdão da dívida — benefício único nos próximos 12 meses",
