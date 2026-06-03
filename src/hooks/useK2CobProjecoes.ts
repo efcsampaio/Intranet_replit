@@ -36,6 +36,8 @@ export interface UseK2CobProjecoesResult {
   loading: boolean;
   ano: number;
   mes: number;
+  /** Limiar de dias de atraso usado para inadimplência (90 - dias restantes do mês). */
+  inadimplenciaMinDias: number;
   totals: {
     projetado_cancel: number;
     real_cancel: number;
@@ -56,16 +58,36 @@ export function useK2CobProjecoes(): UseK2CobProjecoesResult {
 
   const [rows, setRows] = useState<ProjecaoRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [inadimplenciaMinDias, setInadimplenciaMinDias] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [storedRes, autoRes] = await Promise.all([
+
+    // Threshold de dias para inadimplência: clientes que até o fim do mês
+    // completarão >= 90 dias de atraso.
+    const fimMes = new Date(ano, mes, 0); // último dia
+    const hoje = new Date();
+    const diasRestantes = Math.max(
+      0,
+      Math.ceil((fimMes.getTime() - hoje.getTime()) / 86400000)
+    );
+    const minDias = Math.max(0, 90 - diasRestantes);
+    setInadimplenciaMinDias(minDias);
+
+    const [storedRes, autoRes, retidoRes] = await Promise.all([
       supabase
         .from("k2cob_projecoes_mensais" as any)
         .select("fonte, projetado_cancel, projetado_retido, real_cancel, real_retido")
         .eq("ano", ano)
         .eq("mes", mes),
       supabase.rpc("k2cob_projecao_inadimplencia" as any, { p_ano: ano, p_mes: mes }),
+      // Retidos automáticos: contratos que saíram do bloqueio_auto (estão em em_atraso)
+      // mas que ainda assim cruzariam o limiar de 90 dias até o fim do mês.
+      supabase
+        .from("k2cob_contratos_alvo" as any)
+        .select("ixc_contract_id", { count: "exact", head: true })
+        .eq("status_label", "em_atraso")
+        .gte("dias_atraso", minDias),
     ]);
 
     const stored = new Map<string, any>();
@@ -75,21 +97,17 @@ export function useK2CobProjecoes(): UseK2CobProjecoesResult {
     const auto = ((autoRes.data as any[]) ?? [])[0] ?? { proj_cancel: 0, real_cancel: 0 };
     const autoProjCancel = Number(auto.proj_cancel ?? 0);
     const autoRealCancel = Number(auto.real_cancel ?? 0);
+    const autoRealRetido = Number(retidoRes.count ?? 0);
 
     const newRows: ProjecaoRow[] = FONTES_ORDER.map((fonte) => {
       const s = stored.get(fonte) ?? {};
       if (fonte === "inadimplencia") {
-        const projetado_cancel = autoProjCancel;
-        const real_cancel = autoRealCancel;
-        // Retidos automáticos: meta = projeção; realizados = projeção - real (cancelamentos evitados)
-        const projetado_retido = autoProjCancel;
-        const real_retido = Math.max(0, autoProjCancel - autoRealCancel);
         return {
           fonte,
-          projetado_cancel,
-          projetado_retido,
-          real_cancel,
-          real_retido,
+          projetado_cancel: autoProjCancel,
+          projetado_retido: autoProjCancel,
+          real_cancel: autoRealCancel,
+          real_retido: autoRealRetido,
           auto: {
             projetado_cancel: true,
             real_cancel: true,
@@ -170,5 +188,5 @@ export function useK2CobProjecoes(): UseK2CobProjecoesResult {
     { projetado_cancel: 0, real_cancel: 0, projetado_retido: 0, real_retido: 0 }
   );
 
-  return { rows, loading, ano, mes, totals, save, reload: load };
+  return { rows, loading, ano, mes, inadimplenciaMinDias, totals, save, reload: load };
 }
