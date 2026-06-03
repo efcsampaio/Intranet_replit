@@ -1467,7 +1467,11 @@ export type Database = {
           ixc_contract_id: string | null
           last_inbound_at: string | null
           last_message_at: string | null
+          payment_checked_at: string | null
+          payment_confirmed_at: string | null
           phone: string
+          pix_sent_at: string | null
+          pix_titulo_id: string | null
           status: string
           unread_count: number
           updated_at: string
@@ -1485,7 +1489,11 @@ export type Database = {
           ixc_contract_id?: string | null
           last_inbound_at?: string | null
           last_message_at?: string | null
+          payment_checked_at?: string | null
+          payment_confirmed_at?: string | null
           phone: string
+          pix_sent_at?: string | null
+          pix_titulo_id?: string | null
           status?: string
           unread_count?: number
           updated_at?: string
@@ -1503,7 +1511,11 @@ export type Database = {
           ixc_contract_id?: string | null
           last_inbound_at?: string | null
           last_message_at?: string | null
+          payment_checked_at?: string | null
+          payment_confirmed_at?: string | null
           phone?: string
+          pix_sent_at?: string | null
+          pix_titulo_id?: string | null
           status?: string
           unread_count?: number
           updated_at?: string
