@@ -105,20 +105,24 @@ Deno.serve(async (req) => {
 
     const blacklist = await loadBlacklist(admin);
 
-    // === JOB A — disparar 2ª chamada ===========================================
-    // Candidatos: cliente já interagiu (responded_at), conversa marcada como
-    // "interesse" pelo handoff comercial OU "acionado" com resposta, sem
-    // segunda_chamada_em ainda, e última atividade ≥ 2h atrás.
+    // === JOB A — handoff direto p/ comercial após 2h em silêncio ==============
+    // Mudança de regra (jun/2026): para campanhas onde o cliente já interagiu
+    // com a Elis e ficou ≥ 2h sem responder, NÃO enviamos mais a 2ª chamada
+    // automática (a "mensagem dos 3 planos"). Em vez disso, encaminhamos
+    // direto para o atendimento humano, com briefing mostrando onde a conversa
+    // parou, e classificamos a campanha como "interesse" — assim o cliente
+    // aparece no bucket "Prontos para o comercial".
     const { data: dueSecond, error: dueErr } = await admin
       .from("churn_campaigns")
       .select(
-        "id,client_name,phone,city,conversation_id,status_winback,responded_at,ultimo_contato_em,segunda_chamada_em,handoff_humano_em",
+        "id,client_name,phone,city,old_plan_name,conversation_id,status_winback,responded_at,ultimo_contato_em,segunda_chamada_em,handoff_humano_em,handoff_sent_at",
       )
       .is("segunda_chamada_em", null)
       .is("handoff_humano_em", null)
+      .is("handoff_sent_at", null)
       .not("responded_at", "is", null)
       .lte("responded_at", cutoffIso)
-      .in("status_winback", ["interesse", "acionado", "aguardando_segunda_chamada"])
+      .in("status_winback", ["interesse", "acionado", "respondeu", "aguardando_segunda_chamada"])
       .or("campaign_lifecycle.eq.ativa,campaign_lifecycle.is.null")
       .limit(limit);
 
@@ -126,14 +130,14 @@ Deno.serve(async (req) => {
       console.error("[winback-2nd] query dueSecond error", dueErr.message);
     }
 
-    let secondSent = 0;
-    let secondFailed = 0;
+    let handoffOkCount = 0;
+    let handoffFailCount = 0;
     const secondResults: any[] = [];
 
     for (const c of dueSecond ?? []) {
       const phone = sanitizePhone(c.phone || "");
       if (!phone) {
-        secondFailed++;
+        handoffFailCount++;
         continue;
       }
       if (blacklist.has({ phone })) {
@@ -141,126 +145,78 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Verifica se houve mensagem do cliente nas últimas 2h (responded_at é
-      // o primeiro retorno; precisamos checar última mensagem dele).
+      // Carrega últimas mensagens para detectar silêncio + montar briefing.
+      let tail: { role: string; content: string; created_at: string }[] = [];
       let lastClientMsgAt: string | null = null;
       let lastAssistantMsgAt: string | null = null;
       if (c.conversation_id) {
         const { data: msgs } = await admin
           .from("whatsapp_messages")
-          .select("role,created_at")
+          .select("role,content,created_at")
           .eq("conversation_id", c.conversation_id)
           .order("created_at", { ascending: false })
-          .limit(20);
+          .limit(8);
+        tail = ((msgs ?? []) as any[]).slice().reverse().map((m) => ({
+          role: m.role, content: m.content ?? "", created_at: m.created_at,
+        }));
         for (const m of msgs ?? []) {
-          if (!lastClientMsgAt && (m as any).role === "user") {
-            lastClientMsgAt = (m as any).created_at;
-          }
-          if (!lastAssistantMsgAt && (m as any).role === "assistant") {
-            lastAssistantMsgAt = (m as any).created_at;
-          }
+          if (!lastClientMsgAt && (m as any).role === "user") lastClientMsgAt = (m as any).created_at;
+          if (!lastAssistantMsgAt && (m as any).role === "assistant") lastAssistantMsgAt = (m as any).created_at;
           if (lastClientMsgAt && lastAssistantMsgAt) break;
         }
       }
-      // Só dispara se: a última mensagem foi da Elis (cliente está em silêncio)
-      // E essa última msg da Elis foi ≥ 2h atrás.
+      // Só encaminha se a última mensagem foi da Elis (cliente em silêncio)
+      // E essa última msg foi ≥ 2h atrás.
       const lastClient = lastClientMsgAt ? new Date(lastClientMsgAt).getTime() : 0;
-      const lastAssistant = lastAssistantMsgAt
-        ? new Date(lastAssistantMsgAt).getTime()
-        : 0;
-      const silentSince = lastAssistant && lastAssistant > lastClient
-        ? lastAssistant
-        : 0;
+      const lastAssistant = lastAssistantMsgAt ? new Date(lastAssistantMsgAt).getTime() : 0;
+      const silentSince = lastAssistant && lastAssistant > lastClient ? lastAssistant : 0;
       if (!silentSince || now.getTime() - silentSince < TWO_HOURS_MS) {
         secondResults.push({ id: c.id, skipped: "not_silent_enough" });
         continue;
       }
 
-      const text = buildSecondMessage(firstName(c.client_name), c.city ?? null);
-      const sent = await sendText({ creds, phone, text });
+      const briefing = buildSilentHandoffBriefing({ c, phone, tail });
 
-      if (sent.ok) {
-        secondSent++;
-        if (c.conversation_id) {
-          await admin.from("whatsapp_messages").insert({
-            conversation_id: c.conversation_id,
-            role: "assistant",
-            content: text,
-            wa_message_id: sent.messageId ?? null,
-            status: "sent",
-            metadata: {
-              source: "winback_second_engagement",
-              campaign_id: c.id,
-              second_engagement: true,
-              auto: true,
-            },
+      let handoffOk = false;
+      if (HANDOFF_NUMBER) {
+        try {
+          const r = await sendHandoffMessage({
+            admin,
+            creds,
+            phone: HANDOFF_NUMBER,
+            channel: "comercial",
+            customerName: c.client_name,
+            briefing,
           });
-        }
-        // Agenda handoff humano para o 1º horário comercial do próximo dia útil
-        const nowPlus1Day = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-        const dueAt = nextBusinessOpening(nowPlus1Day);
-        await admin
-          .from("churn_campaigns")
-          .update({
-            segunda_chamada_em: now.toISOString(),
-            status_winback: "segunda_chamada_enviada",
-            handoff_humano_due_at: dueAt.toISOString(),
-            ultimo_contato_em: now.toISOString(),
-          })
-          .eq("id", c.id);
-        secondResults.push({ id: c.id, sent: true, due_at: dueAt.toISOString() });
-      } else {
-        // Envio falhou — quase sempre janela de 24h fechada. Direciona
-        // imediatamente para o handoff comercial (texto livre pro vendedor
-        // continuar pelo próprio canal) em vez de esperar handoff humano.
-        secondFailed++;
-        const briefing =
-          `🎯 *LEAD WIN-BACK — JANELA WHATSAPP FECHADA*\n\n` +
-          `👤 *${c.client_name}*\n` +
-          `📱 wa.me/${phone}\n` +
-          `📍 ${c.city ?? "—"}\n\n` +
-          `_Cliente demonstrou interesse na conversa anterior mas ficou em silêncio. ` +
-          `Tentamos enviar a 2ª chamada com os 3 planos, porém a janela de 24h do ` +
-          `WhatsApp já estava fechada (texto livre não entrega mais)._\n\n` +
-          `*Ação sugerida:* iniciar contato ativo (template aprovado, ligação ` +
-          `ou outro canal) usando a condição especial de retorno reservada.`;
-
-        let handoffOk = false;
-        if (HANDOFF_NUMBER) {
-          try {
-            const r = await sendHandoffMessage({
-              admin,
-              creds,
-              phone: HANDOFF_NUMBER,
-              channel: "comercial",
-              customerName: c.client_name,
-              briefing,
-            });
-            handoffOk = r.ok;
-          } catch (e) {
-            console.error("[winback-2nd] commercial handoff (24h closed) fail", e);
+          handoffOk = r.ok;
+          if (!r.ok) {
+            console.error("[winback-2nd] handoff direto (2h silent) falhou", { id: c.id, error: r.error });
           }
+        } catch (e) {
+          console.error("[winback-2nd] handoff direto (2h silent) exception", e);
         }
-        await admin
-          .from("churn_campaigns")
-          .update({
-            segunda_chamada_em: now.toISOString(),
-            status_winback: "handoff_humano",
-            handoff_humano_em: now.toISOString(),
-            handoff_briefing: briefing,
-            handoff_sent_at: handoffOk ? now.toISOString() : null,
-            ultimo_contato_em: now.toISOString(),
-          })
-          .eq("id", c.id);
-        secondResults.push({
-          id: c.id,
-          sent: false,
-          error: sent.error,
-          escalated_to: "commercial_handoff_24h_closed",
-          handoff_ok: handoffOk,
-        });
+      } else {
+        console.warn("[winback-2nd] COMMERCIAL_HANDOFF_NUMBER ausente — apenas registra");
       }
+
+      // Classifica como "interesse" -> aparece em "Prontos para o comercial".
+      // Marca segunda_chamada_em/handoff_humano_em pra impedir re-disparo.
+      await admin
+        .from("churn_campaigns")
+        .update({
+          status_winback: "interesse",
+          segunda_chamada_em: now.toISOString(),
+          handoff_humano_em: now.toISOString(),
+          handoff_briefing: briefing,
+          handoff_sent_at: handoffOk ? now.toISOString() : null,
+          ultimo_contato_em: now.toISOString(),
+        })
+        .eq("id", c.id);
+
+      if (handoffOk) handoffOkCount++; else handoffFailCount++;
+      secondResults.push({ id: c.id, sent: handoffOk, action: "commercial_handoff_2h_silent" });
     }
+
 
     // === JOB B — handoff humano (acionamento telefônico) ======================
     // Candidatos: segunda chamada enviada, sem nova resposta do cliente,
