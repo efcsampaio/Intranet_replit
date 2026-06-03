@@ -14,7 +14,8 @@ export interface AgentBreakdown {
 export interface SupervisorStats {
   fila: number;
   em_atendimento: number;
-  encerradas_hoje: number;
+  aguardando_pagamento: number;
+  encerradas_periodo: number;
   tempo_medio_min: number | null; // minutos
   tempo_primeira_resposta_min: number | null;
   agentes: AgentBreakdown[];
@@ -24,6 +25,13 @@ export interface SupervisorStats {
 
 function startOfTodaySP(): Date {
   const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  nowSP.setHours(0, 0, 0, 0);
+  return nowSP;
+}
+
+function startOfMonthSP(): Date {
+  const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  nowSP.setDate(1);
   nowSP.setHours(0, 0, 0, 0);
   return nowSP;
 }
