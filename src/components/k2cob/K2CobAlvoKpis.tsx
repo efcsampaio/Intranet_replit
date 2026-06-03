@@ -83,7 +83,7 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
-                maxDias: 6,
+                maxDias: 36,
                 title: "Em atraso · até 6 dias",
                 hint: "Antes do bloqueio",
               }),
@@ -96,8 +96,8 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
-                minDias: 7,
-                maxDias: 10,
+                minDias: 37,
+                maxDias: 40,
                 title: "Em atraso · 7 a 10 dias",
                 hint: "Desbloqueio de confiança",
               }),
