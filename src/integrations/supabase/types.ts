@@ -1453,6 +1453,50 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_conversation_events: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          created_by: string | null
+          event_type: string
+          from_user_id: string | null
+          id: string
+          metadata: Json | null
+          note: string | null
+          to_user_id: string | null
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          created_by?: string | null
+          event_type: string
+          from_user_id?: string | null
+          id?: string
+          metadata?: Json | null
+          note?: string | null
+          to_user_id?: string | null
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          created_by?: string | null
+          event_type?: string
+          from_user_id?: string | null
+          id?: string
+          metadata?: Json | null
+          note?: string | null
+          to_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "k2cob_conversation_events_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "k2cob_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       k2cob_conversations: {
         Row: {
           assigned_at: string | null
@@ -2857,10 +2901,19 @@ export type Database = {
           solucionados: number
         }[]
       }
-      k2cob_transfer: {
-        Args: { _conversation_id: string; _to_user_id?: string }
-        Returns: boolean
-      }
+      k2cob_transfer:
+        | {
+            Args: { _conversation_id: string; _to_user_id?: string }
+            Returns: boolean
+          }
+        | {
+            Args: {
+              _conversation_id: string
+              _note?: string
+              _to_user_id?: string
+            }
+            Returns: boolean
+          }
       match_knowledge: {
         Args: {
           match_count?: number
