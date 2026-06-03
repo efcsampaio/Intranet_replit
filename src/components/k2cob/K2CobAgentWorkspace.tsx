@@ -776,12 +776,14 @@ function TransferDialog({
 }) {
   const [mode, setMode] = useState<"fila" | "agente">("fila");
   const [agentId, setAgentId] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setMode("fila");
       setAgentId(null);
+      setNote("");
     }
   }, [open]);
 
@@ -794,6 +796,7 @@ function TransferDialog({
     const { error } = await supabase.rpc("k2cob_transfer" as any, {
       _conversation_id: conversationId,
       _to_user_id: mode === "agente" ? agentId : null,
+      _note: note.trim() || null,
     });
     setBusy(false);
     if (error) return toast.error("Falha ao transferir.");
