@@ -49,6 +49,9 @@ export default function K2CobSupervisorDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Projeções de cancelamento e retidos */}
+      <K2CobProjecoesCards />
+
       {/* Carteira de cobrança */}
       <K2CobAlvoKpis />
 
