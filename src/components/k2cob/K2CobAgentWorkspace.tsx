@@ -773,8 +773,8 @@ function CloseDialog({
           </Select>
           {outcome === "aguardando_pagamento" && (
             <p className="text-[11px] text-slate-400">
-              A conversa permanece aberta com status "aguardando pagamento" e sai da sua lista
-              até a confirmação do pagamento.
+              A conversa continua aberta na sua lista com o status "aguardando pagamento" para
+              que você acompanhe a confirmação e encerre em definitivo depois.
             </p>
           )}
         </div>
