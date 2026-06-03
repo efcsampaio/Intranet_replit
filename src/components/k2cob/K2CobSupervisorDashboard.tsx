@@ -47,7 +47,7 @@ export default function K2CobSupervisorDashboard() {
       <K2CobAlvoKpis />
 
       {/* KPIs operacionais */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         <KpiCard
           icon={<Inbox className="h-4 w-4" />}
           label="Fila"
@@ -61,10 +61,18 @@ export default function K2CobSupervisorDashboard() {
           tone="cyan"
         />
         <KpiCard
+          icon={<Clock className="h-4 w-4" />}
+          label="Aguardando pagamento"
+          value={s.aguardando_pagamento}
+          tone="amber"
+          hint="PIX enviado, aguardando confirmação"
+        />
+        <KpiCard
           icon={<CheckCircle2 className="h-4 w-4" />}
-          label="Encerradas hoje"
-          value={s.encerradas_hoje}
+          label="Encerradas no período"
+          value={s.encerradas_periodo}
           tone="emerald"
+          hint="Finalizadas no mês atual"
         />
         <KpiCard
           icon={<Timer className="h-4 w-4" />}
