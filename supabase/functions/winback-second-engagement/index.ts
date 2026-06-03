@@ -199,12 +199,15 @@ Deno.serve(async (req) => {
         console.warn("[winback-2nd] COMMERCIAL_HANDOFF_NUMBER ausente — apenas registra");
       }
 
-      // Classifica como "interesse" -> aparece em "Prontos para o comercial".
-      // Marca segunda_chamada_em/handoff_humano_em pra impedir re-disparo.
+      // Classifica como "interesse" -> entra no funil de winback.
+      // NÃO seta status=ready_for_sales: "Prontos para o comercial" é EXCLUSIVO
+      // para clientes que clicaram o botão "quero a proposta" (handoff via tool
+      // call no whatsapp-ai-respond). Aqui só registramos o handoff humano por
+      // silêncio prolongado e marcamos segunda_chamada_em/handoff_humano_em
+      // para impedir re-disparo.
       await admin
         .from("churn_campaigns")
         .update({
-          status: "ready_for_sales",
           status_winback: "interesse",
           segunda_chamada_em: now.toISOString(),
           handoff_humano_em: now.toISOString(),
