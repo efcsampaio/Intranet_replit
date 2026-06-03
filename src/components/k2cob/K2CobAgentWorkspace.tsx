@@ -81,7 +81,8 @@ export default function K2CobAgentWorkspace() {
   return (
     <div className="grid grid-cols-12 gap-3 h-[calc(100vh-220px)] min-h-[560px]">
       {/* ===== Fila ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-slate-900/60 border-white/10">
+      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+
 
         <div className="p-3 border-b border-border/40 space-y-2">
           <div className="relative">
@@ -205,7 +206,7 @@ export default function K2CobAgentWorkspace() {
       </Card>
 
       {/* ===== Painel do cliente ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-slate-900/60 border-white/10">
+      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
         {openConv ? (
           <ClientPanel conversation={openConv} agents={agents} />
         ) : (
