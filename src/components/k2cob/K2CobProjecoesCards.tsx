@@ -88,7 +88,7 @@ function ProjecaoCard({
   const totalPct = totalProj > 0 ? Math.min(100, Math.round((totalReal / totalProj) * 100)) : 0;
 
   return (
-    <Card className="p-4">
+    <Card className="p-4 bg-[#0a0f1d] border-border/40">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <span className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneIcon}`}>
