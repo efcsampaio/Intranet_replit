@@ -81,13 +81,16 @@ export function useK2CobProjecoes(): UseK2CobProjecoesResult {
         .eq("ano", ano)
         .eq("mes", mes),
       supabase.rpc("k2cob_projecao_inadimplencia" as any, { p_ano: ano, p_mes: mes }),
-      // Retidos automáticos: contratos que saíram do bloqueio_auto (estão em em_atraso)
-      // mas que ainda assim cruzariam o limiar de 90 dias até o fim do mês.
+      // Retidos automáticos: contratos que cruzariam o limiar de 90 dias neste mês
+      // mas ainda estão em "em_atraso" (não bloquearam). Excluímos casos com
+      // dias_atraso >= 90, que normalmente indicam acordo/parcelamento e não
+      // representam retenção deste mês.
       supabase
         .from("k2cob_contratos_alvo" as any)
         .select("ixc_contract_id", { count: "exact", head: true })
         .eq("status_label", "em_atraso")
-        .gte("dias_atraso", minDias),
+        .gte("dias_atraso", minDias)
+        .lt("dias_atraso", 90),
     ]);
 
     const stored = new Map<string, any>();

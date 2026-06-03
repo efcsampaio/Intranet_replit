@@ -38,8 +38,9 @@ export default function K2CobProjecoesCards() {
       setFilter({
         statusLabel: "em_atraso",
         minDias: inadimplenciaMinDias,
+        maxDias: 89,
         title: `Retidos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
-        hint: `Contratos que saíram do bloqueio automático e voltaram para "em atraso" (cruzariam o limiar de 90 dias no mês).`,
+        hint: `Contratos em "em atraso" que cruzariam o limiar de 90 dias neste mês, mas ainda não bloquearam (ex.: acordo/parcelamento que evitou o bloqueio).`,
       });
     }
   };
