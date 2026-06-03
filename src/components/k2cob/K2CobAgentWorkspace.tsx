@@ -543,6 +543,11 @@ function ClientPanel({
 
       <StepK2Cob conversation={conversation} />
 
+      <ConversationHistory
+        conversationId={conversation.id}
+        agents={agents}
+      />
+
       <CloseDialog
 
         open={closeOpen}
