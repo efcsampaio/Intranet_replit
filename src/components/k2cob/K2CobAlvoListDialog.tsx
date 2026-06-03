@@ -94,7 +94,7 @@ export default function K2CobAlvoListDialog({
           )}
         </DialogHeader>
 
-        <div className="flex items-center gap-3 mb-2">
+        <div className="flex items-center gap-2 mb-2">
           <Input
             placeholder="Buscar cliente por nome..."
             value={search}
@@ -107,6 +107,24 @@ export default function K2CobAlvoListDialog({
           <div className="text-xs text-slate-400 whitespace-nowrap">
             {loading ? "Carregando..." : `${filtered.length} contrato(s)`}
           </div>
+          <button
+            type="button"
+            onClick={() => exportRows(filtered, filter?.title ?? "contratos", "csv")}
+            disabled={loading || filtered.length === 0}
+            className="inline-flex items-center h-8 px-2.5 rounded-md border border-white/10 bg-slate-900 text-slate-200 text-xs hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            title="Exportar CSV"
+          >
+            <FileDown className="h-3.5 w-3.5 mr-1" /> CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => exportRows(filtered, filter?.title ?? "contratos", "xlsx")}
+            disabled={loading || filtered.length === 0}
+            className="inline-flex items-center h-8 px-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            title="Exportar XLSX"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-1" /> XLSX
+          </button>
         </div>
 
         <div className="max-h-[60vh] overflow-auto rounded-md border border-white/10">
