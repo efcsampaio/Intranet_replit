@@ -204,6 +204,7 @@ Deno.serve(async (req) => {
       await admin
         .from("churn_campaigns")
         .update({
+          status: "ready_for_sales",
           status_winback: "interesse",
           segunda_chamada_em: now.toISOString(),
           handoff_humano_em: now.toISOString(),
