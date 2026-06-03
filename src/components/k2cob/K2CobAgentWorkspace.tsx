@@ -549,11 +549,12 @@ function ClientPanel({
       />
 
       <CloseDialog
-
         open={closeOpen}
         onOpenChange={setCloseOpen}
         conversationId={conversation.id}
+        pixPending={!!conversation.pix_sent_at && !conversation.payment_confirmed_at}
       />
+
       <TransferDialog
         open={transferOpen}
         onOpenChange={setTransferOpen}
