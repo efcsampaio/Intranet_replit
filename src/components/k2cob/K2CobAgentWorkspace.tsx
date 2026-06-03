@@ -702,15 +702,23 @@ function CloseDialog({
   open,
   onOpenChange,
   conversationId,
+  pixPending,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   conversationId: string;
+  pixPending?: boolean;
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (pixPending) {
+      toast.error(
+        "PIX enviado e pagamento ainda não confirmado. Aguarde a confirmação antes de encerrar.",
+      );
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.rpc("k2cob_close" as any, {
       _conversation_id: conversationId,
@@ -722,6 +730,7 @@ function CloseDialog({
     setNote("");
     onOpenChange(false);
   };
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
