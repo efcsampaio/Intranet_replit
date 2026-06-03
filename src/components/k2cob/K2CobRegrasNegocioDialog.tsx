@@ -284,9 +284,26 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           <strong>fila de retenção humana</strong> do K2Cob para formalização da condição.
         </div>
 
-
+        <div className="mt-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
+          <strong className="text-emerald-300">PIX enviado pelo operador · Aguardando pagamento:</strong>{" "}
+          ao enviar o código PIX (copia-e-cola) para o cliente durante um atendimento humano,
+          a conversa <strong>não é encerrada automaticamente</strong>. Ela passa para o status{" "}
+          <code className="font-mono">aguardando_pagamento</code> e permanece na lista de{" "}
+          <em>Meus atendimentos</em> do operador, com badge âmbar e relógio de espera.{" "}
+          O K2Cob faz polling no IXC (<code className="font-mono">k2cob-check-pix-paid</code>,
+          a cada 60s enquanto a conversa estiver aberta) consultando o título{" "}
+          <code className="font-mono">pix_titulo_id</code> salvo em{" "}
+          <code className="font-mono">k2cob_contratos_alvo</code>. Quando o pagamento é
+          identificado (status <code className="font-mono">R</code> /{" "}
+          <code className="font-mono">data_pagamento</code> preenchida), o card do cliente
+          começa a <strong className="text-emerald-300">piscar em verde</strong> sinalizando
+          "Pagamento confirmado" e o operador é o responsável por revisar e clicar em{" "}
+          <em>Encerrar</em> — nunca encerramos sozinhos, para garantir que o atendente confira
+          o comprovante, registre observações de retenção e dê baixa manual no caso.
+        </div>
 
       </DialogContent>
     </Dialog>
   );
 }
+
