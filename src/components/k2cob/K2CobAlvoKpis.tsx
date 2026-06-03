@@ -162,61 +162,30 @@ export default function K2CobAlvoKpis() {
               }),
           },
           {
-            label: "31 a 60 · novo (<12m)",
-            data: stats?.bloq_31_60_novo,
-            template: "k2cob_retencao_d31_novo",
-            hint: "Parcelamento 6x sem juros",
+            label: "31 a 60 dias",
+            data: stats?.bloq_31_60,
+            template: "novo: 6x · fiel: perdão",
+            hint: "Template aplicado por base do cliente",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
                 minDias: 61,
                 maxDias: 90,
-                tenure: "novo",
-                title: "Bloqueio automático · 31 a 60 dias · cliente novo (<12 meses)",
-                hint: "Parcelamento 6x sem juros",
+                title: "Bloqueio automático · 31 a 60 dias",
+                hint: "Template aplicado no disparo (novo <12m → 6x · fiel ≥12m → perdão)",
               }),
           },
           {
-            label: "31 a 60 · fiel (≥12m)",
-            data: stats?.bloq_31_60_fiel,
-            template: "k2cob_perdao_d31_fiel",
-            hint: "Perdão da dívida (1x a cada 12m)",
-            onClick: () =>
-              openFilter({
-                statusLabel: "bloqueio_auto",
-                minDias: 61,
-                maxDias: 90,
-                tenure: "fiel",
-                title: "Bloqueio automático · 31 a 60 dias · cliente fiel (≥12 meses)",
-                hint: "Perdão da dívida — benefício único nos próximos 12 meses",
-              }),
-          },
-          {
-            label: "+60 · novo (<12m)",
-            data: stats?.bloq_mais_60_novo,
-            template: "k2cob_retencao_d61_novo",
-            hint: "Parcelamento 12x sem juros",
+            label: "+60 dias",
+            data: stats?.bloq_mais_60,
+            template: "novo: 12x · fiel: perdão",
+            hint: "Template aplicado por base do cliente",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
                 minDias: 91,
-                tenure: "novo",
-                title: "Bloqueio automático · +60 dias · cliente novo (<12 meses)",
-                hint: "Parcelamento 12x sem juros",
-              }),
-          },
-          {
-            label: "+60 · fiel (≥12m)",
-            data: stats?.bloq_mais_60_fiel,
-            template: "k2cob_perdao_d61_fiel",
-            hint: "Perdão da dívida (1x a cada 12m)",
-            onClick: () =>
-              openFilter({
-                statusLabel: "bloqueio_auto",
-                minDias: 91,
-                tenure: "fiel",
-                title: "Bloqueio automático · +60 dias · cliente fiel (≥12 meses)",
-                hint: "Perdão da dívida — benefício único nos próximos 12 meses",
+                title: "Bloqueio automático · +60 dias",
+                hint: "Template aplicado no disparo (novo <12m → 12x · fiel ≥12m → perdão)",
               }),
           },
         ]}
