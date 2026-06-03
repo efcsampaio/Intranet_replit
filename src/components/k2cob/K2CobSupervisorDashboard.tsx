@@ -41,6 +41,7 @@ const statusLabel: Record<AgentBreakdown["status"], string> = {
 
 export default function K2CobSupervisorDashboard() {
   const s = useK2CobSupervisorStats();
+  const [bucket, setBucket] = useState<SupervisorBucket | null>(null);
 
   const online = s.agentes.filter((a) => a.status === "online").length;
   const pausa = s.agentes.filter((a) => a.status === "pausa").length;
@@ -57,12 +58,14 @@ export default function K2CobSupervisorDashboard() {
           label="Fila"
           value={s.fila}
           tone="amber"
+          onClick={() => setBucket("fila")}
         />
         <KpiCard
           icon={<Headset className="h-4 w-4" />}
           label="Em atendimento"
           value={s.em_atendimento}
           tone="cyan"
+          onClick={() => setBucket("em_atendimento")}
         />
         <KpiCard
           icon={<Clock className="h-4 w-4" />}
@@ -70,6 +73,7 @@ export default function K2CobSupervisorDashboard() {
           value={s.aguardando_pagamento}
           tone="amber"
           hint="PIX enviado, aguardando confirmação"
+          onClick={() => setBucket("aguardando_pagamento")}
         />
         <KpiCard
           icon={<CheckCircle2 className="h-4 w-4" />}
@@ -77,6 +81,7 @@ export default function K2CobSupervisorDashboard() {
           value={s.encerradas_periodo}
           tone="emerald"
           hint="Finalizadas no mês atual"
+          onClick={() => setBucket("encerradas_periodo")}
         />
         <KpiCard
           icon={<Timer className="h-4 w-4" />}
@@ -93,6 +98,12 @@ export default function K2CobSupervisorDashboard() {
           hint="Da entrada à atribuição"
         />
       </div>
+
+      <K2CobSupervisorCardModal
+        open={bucket !== null}
+        onOpenChange={(o) => !o && setBucket(null)}
+        bucket={bucket}
+      />
 
       {/* Status por agente */}
       <Card className="p-4">
