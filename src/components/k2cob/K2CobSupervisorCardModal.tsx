@@ -1,0 +1,869 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import {
+  Loader2,
+  ArrowRightLeft,
+  XCircle,
+  Phone,
+  User,
+  Clock,
+  Search,
+  ArrowLeft,
+  MessageSquare,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+
+export type SupervisorBucket =
+  | "fila"
+  | "em_atendimento"
+  | "aguardando_pagamento"
+  | "encerradas_periodo";
+
+const titles: Record<SupervisorBucket, string> = {
+  fila: "Fila — Aguardando atendimento",
+  em_atendimento: "Em atendimento",
+  aguardando_pagamento: "Aguardando pagamento",
+  encerradas_periodo: "Encerradas no período (mês)",
+};
+
+interface ConvRow {
+  id: string;
+  client_name: string | null;
+  phone: string;
+  status: string;
+  assigned_to: string | null;
+  assigned_at: string | null;
+  closed_at: string | null;
+  outcome: string | null;
+  last_message_at: string | null;
+  last_inbound_at: string | null;
+  created_at: string;
+  ixc_contract_id: string | null;
+  payment_confirmed_at: string | null;
+  pix_sent_at: string | null;
+  closing_note: string | null;
+  closed_by: string | null;
+}
+
+function startOfMonthSP(): Date {
+  const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  nowSP.setDate(1);
+  nowSP.setHours(0, 0, 0, 0);
+  return nowSP;
+}
+
+export default function K2CobSupervisorCardModal({
+  open,
+  onOpenChange,
+  bucket,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  bucket: SupervisorBucket | null;
+}) {
+  const [rows, setRows] = useState<ConvRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [agents, setAgents] = useState<{ user_id: string; name: string }[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+
+  const canAct =
+    bucket === "fila" ||
+    bucket === "aguardando_pagamento" ||
+    bucket === "em_atendimento";
+
+  useEffect(() => {
+    if (!open || !bucket) return;
+    let cancelled = false;
+    setLoading(true);
+    setSelectedId(null);
+    setSearch("");
+
+    (async () => {
+      let query = supabase
+        .from("k2cob_conversations" as any)
+        .select(
+          "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by",
+        )
+        .limit(500);
+
+      if (bucket === "fila") {
+        query = query.eq("status", "aguardando").order("created_at", { ascending: true });
+      } else if (bucket === "em_atendimento") {
+        query = query.eq("status", "em_atendimento").order("assigned_at", { ascending: true });
+      } else if (bucket === "aguardando_pagamento") {
+        query = query
+          .eq("status", "aguardando_pagamento")
+          .order("updated_at" as any, { ascending: false });
+      } else if (bucket === "encerradas_periodo") {
+        query = query
+          .eq("status", "encerrada")
+          .gte("closed_at", startOfMonthSP().toISOString())
+          .order("closed_at", { ascending: false });
+      }
+
+      const { data } = await query;
+      if (cancelled) return;
+      const list = ((data as any[]) ?? []) as ConvRow[];
+      setRows(list);
+      setLoading(false);
+
+      // Carrega nomes dos usuários referenciados
+      const ids = new Set<string>();
+      list.forEach((c) => {
+        if (c.assigned_to) ids.add(c.assigned_to);
+        if (c.closed_by) ids.add(c.closed_by);
+      });
+      if (ids.size) {
+        const { data: profs } = await supabase
+          .from("profiles")
+          .select("user_id, name")
+          .in("user_id", [...ids]);
+        const m: Record<string, string> = {};
+        (profs ?? []).forEach((p: any) => {
+          m[p.user_id] = p.name;
+        });
+        if (!cancelled) setNames(m);
+      }
+
+      // Agentes disponíveis para transferência
+      if (bucket !== "encerradas_periodo") {
+        const { data: presence } = await supabase
+          .from("k2cob_agent_presence" as any)
+          .select("user_id, status, last_heartbeat");
+        const STALE_MS = 90_000;
+        const online = ((presence as any[]) ?? []).filter((p: any) => {
+          const stale =
+            !p.last_heartbeat ||
+            Date.now() - new Date(p.last_heartbeat).getTime() > STALE_MS;
+          return !stale && p.status === "online";
+        });
+        const onlineIds = online.map((p: any) => p.user_id);
+        if (onlineIds.length) {
+          const { data: aProfs } = await supabase
+            .from("profiles")
+            .select("user_id, name")
+            .in("user_id", onlineIds);
+          const am: Record<string, string> = {};
+          (aProfs ?? []).forEach((p: any) => {
+            am[p.user_id] = p.name;
+          });
+          if (!cancelled)
+            setAgents(
+              onlineIds.map((id: string) => ({ user_id: id, name: am[id] || id.slice(0, 8) })),
+            );
+        } else if (!cancelled) {
+          setAgents([]);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, bucket]);
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return rows;
+    const s = search.toLowerCase();
+    return rows.filter(
+      (r) =>
+        (r.client_name || "").toLowerCase().includes(s) ||
+        (r.phone || "").toLowerCase().includes(s) ||
+        (r.ixc_contract_id || "").toLowerCase().includes(s),
+    );
+  }, [rows, search]);
+
+  const selected = useMemo(
+    () => rows.find((r) => r.id === selectedId) ?? null,
+    [rows, selectedId],
+  );
+
+  const refresh = async () => {
+    if (!bucket) return;
+    // re-run loader by toggling
+    setLoading(true);
+    let query = supabase
+      .from("k2cob_conversations" as any)
+      .select(
+        "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by",
+      )
+      .limit(500);
+
+    if (bucket === "fila") query = query.eq("status", "aguardando");
+    else if (bucket === "em_atendimento") query = query.eq("status", "em_atendimento");
+    else if (bucket === "aguardando_pagamento")
+      query = query.eq("status", "aguardando_pagamento");
+    else if (bucket === "encerradas_periodo")
+      query = query
+        .eq("status", "encerrada")
+        .gte("closed_at", startOfMonthSP().toISOString());
+
+    const { data } = await query;
+    setRows(((data as any[]) ?? []) as ConvRow[]);
+    setLoading(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100 max-w-3xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {selected && (
+              <button
+                onClick={() => setSelectedId(null)}
+                className="text-xs text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> voltar
+              </button>
+            )}
+            {bucket ? titles[bucket] : ""}
+            <Badge variant="secondary" className="ml-1 text-[10px]">
+              {rows.length}
+            </Badge>
+          </DialogTitle>
+          <DialogDescription>
+            {selected
+              ? "Detalhes da negociação e ações disponíveis."
+              : "Clique em um cliente para ver detalhes e agir."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {!selected ? (
+          <>
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar por nome, telefone ou contrato…"
+                className="pl-8 h-8 text-xs bg-slate-900 border-white/10"
+              />
+            </div>
+
+            <div className="max-h-[55vh] overflow-y-auto rounded border border-white/10">
+              {loading ? (
+                <div className="p-3 space-y-2">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />
+                  ))}
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="p-8 text-center text-xs text-muted-foreground">
+                  Nenhum cliente encontrado.
+                </div>
+              ) : (
+                <ul className="divide-y divide-white/5">
+                  {filtered.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        onClick={() => setSelectedId(c.id)}
+                        className="w-full text-left px-3 py-2 hover:bg-white/5 transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold uppercase truncate">
+                              {c.client_name || c.phone}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground truncate">
+                              {c.phone}
+                              {c.assigned_to && (
+                                <>
+                                  {" · "}
+                                  <span className="text-cyan-300">
+                                    {names[c.assigned_to] || c.assigned_to.slice(0, 8)}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-[10px] text-right text-muted-foreground shrink-0">
+                            {bucket === "encerradas_periodo" && c.closed_at
+                              ? new Date(c.closed_at).toLocaleString("pt-BR", {
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : c.last_message_at
+                                ? new Date(c.last_message_at).toLocaleString("pt-BR", {
+                                    day: "2-digit",
+                                    month: "2-digit",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })
+                                : "—"}
+                            {bucket === "encerradas_periodo" && c.outcome && (
+                              <div
+                                className={cn(
+                                  "mt-0.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-medium",
+                                  c.outcome === "sucesso"
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : c.outcome === "sem_sucesso"
+                                      ? "bg-rose-500/20 text-rose-300"
+                                      : "bg-amber-500/20 text-amber-300",
+                                )}
+                              >
+                                {c.outcome === "sucesso"
+                                  ? "✓ Sucesso"
+                                  : c.outcome === "sem_sucesso"
+                                    ? "✗ Sem sucesso"
+                                    : c.outcome}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        ) : (
+          <SupervisorConversationDetail
+            conv={selected}
+            agentName={selected.assigned_to ? names[selected.assigned_to] : undefined}
+            closedByName={selected.closed_by ? names[selected.closed_by] : undefined}
+            canAct={canAct}
+            agents={agents}
+            onActed={async () => {
+              await refresh();
+              setSelectedId(null);
+            }}
+          />
+        )}
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="bg-slate-900 border-white/10 text-slate-100 hover:bg-slate-800 hover:text-white"
+          >
+            Fechar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ============ Detalhe + Ações ============ */
+
+function SupervisorConversationDetail({
+  conv,
+  agentName,
+  closedByName,
+  canAct,
+  agents,
+  onActed,
+}: {
+  conv: ConvRow;
+  agentName?: string;
+  closedByName?: string;
+  canAct: boolean;
+  agents: { user_id: string; name: string }[];
+  onActed: () => void;
+}) {
+  const [messages, setMessages] = useState<any[]>([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(true);
+  const [events, setEvents] = useState<any[]>([]);
+
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingMsgs(true);
+    (async () => {
+      const [{ data: msgs }, { data: evts }] = await Promise.all([
+        supabase
+          .from("k2cob_messages" as any)
+          .select("id, direction, body, wa_status, created_at")
+          .eq("conversation_id", conv.id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("k2cob_conversation_events" as any)
+          .select("id, event_type, note, created_at, from_user_id, to_user_id")
+          .eq("conversation_id", conv.id)
+          .order("created_at", { ascending: false })
+          .limit(15),
+      ]);
+      if (cancelled) return;
+      setMessages(((msgs as any[]) ?? []).reverse());
+      setEvents((evts as any[]) ?? []);
+      setLoadingMsgs(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [conv.id]);
+
+  const elapsed = conv.assigned_at
+    ? Math.floor((Date.now() - new Date(conv.assigned_at).getTime()) / 60000)
+    : null;
+
+  return (
+    <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+      {/* Cabeçalho cliente */}
+      <div className="flex items-start gap-3 p-3 rounded border border-white/10 bg-slate-900/60">
+        <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center shrink-0">
+          <User className="h-6 w-6 text-muted-foreground" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold text-sm uppercase truncate">
+            {conv.client_name || "Sem nome"}
+          </div>
+          <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+            <Phone className="h-3 w-3" />
+            {conv.phone}
+          </div>
+          {conv.ixc_contract_id && (
+            <div className="text-[11px] text-muted-foreground mt-0.5">
+              Contrato IXC: {conv.ixc_contract_id}
+            </div>
+          )}
+        </div>
+        <Badge
+          variant="secondary"
+          className={cn(
+            "text-[10px]",
+            conv.status === "aguardando"
+              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+              : conv.status === "aguardando_pagamento"
+                ? "bg-cyan-500/15 text-cyan-200 border-cyan-500/30"
+                : conv.status === "encerrada"
+                  ? "bg-slate-500/20 text-slate-300 border-slate-500/30"
+                  : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+          )}
+        >
+          {conv.status === "aguardando"
+            ? "Aguardando"
+            : conv.status === "aguardando_pagamento"
+              ? "Aguardando pagamento"
+              : conv.status === "encerrada"
+                ? "Encerrada"
+                : "Em atendimento"}
+        </Badge>
+      </div>
+
+      {/* Metadados negociação */}
+      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+        <div className="p-2 rounded border border-white/10 bg-slate-900/40">
+          <div className="text-[10px] text-muted-foreground">Operador atribuído</div>
+          <div className="font-medium">{agentName || (conv.assigned_to ? "—" : "Sem operador")}</div>
+        </div>
+        <div className="p-2 rounded border border-white/10 bg-slate-900/40">
+          <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+            <Clock className="h-3 w-3" /> Tempo
+          </div>
+          <div className="font-medium">
+            {conv.status === "encerrada" && conv.closed_at
+              ? `Encerrada ${new Date(conv.closed_at).toLocaleString("pt-BR")}`
+              : conv.assigned_at
+                ? `Em atendimento há ${elapsed} min`
+                : `Na fila desde ${new Date(conv.created_at).toLocaleString("pt-BR")}`}
+          </div>
+        </div>
+        {conv.status === "aguardando_pagamento" && (
+          <div className="col-span-2 p-2 rounded border border-cyan-500/30 bg-cyan-500/5 text-cyan-200">
+            PIX {conv.pix_sent_at ? `enviado em ${new Date(conv.pix_sent_at).toLocaleString("pt-BR")}` : "ainda não enviado"}
+            {conv.payment_confirmed_at && " · ✓ pagamento confirmado"}
+          </div>
+        )}
+        {conv.status === "encerrada" && (
+          <div className="col-span-2 p-2 rounded border border-white/10 bg-slate-900/40">
+            <div className="text-[10px] text-muted-foreground">Resultado</div>
+            <div className="font-medium">
+              {conv.outcome === "sucesso"
+                ? "✓ Finalizado com sucesso"
+                : conv.outcome === "sem_sucesso"
+                  ? "✗ Finalizado sem sucesso"
+                  : conv.outcome || "—"}
+              {closedByName && (
+                <span className="text-[10px] text-muted-foreground"> · por {closedByName}</span>
+              )}
+            </div>
+            {conv.closing_note && (
+              <div className="mt-1 text-[11px] italic text-slate-400">"{conv.closing_note}"</div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Últimas mensagens */}
+      <div>
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 flex items-center gap-1">
+          <MessageSquare className="h-3 w-3" /> Últimas mensagens
+        </div>
+        <div className="rounded border border-white/10 bg-[#02060f] p-2 space-y-1.5 max-h-48 overflow-y-auto">
+          {loadingMsgs ? (
+            <div className="h-16 rounded bg-muted/30 animate-pulse" />
+          ) : messages.length === 0 ? (
+            <div className="text-[11px] text-muted-foreground text-center py-3">
+              Sem mensagens.
+            </div>
+          ) : (
+            messages.map((m) => {
+              const out = m.direction === "outbound";
+              return (
+                <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={cn(
+                      "max-w-[78%] rounded-lg px-2 py-1 text-[11px] whitespace-pre-wrap break-words",
+                      out
+                        ? "bg-cyan-600/80 text-white"
+                        : "bg-slate-800/80 text-slate-100 border border-slate-700/60",
+                    )}
+                  >
+                    {m.body || <em className="opacity-70">[mídia]</em>}
+                    <div
+                      className={cn(
+                        "mt-0.5 text-[9px]",
+                        out ? "text-cyan-100/80" : "text-slate-400",
+                      )}
+                    >
+                      {new Date(m.created_at).toLocaleTimeString("pt-BR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Histórico de eventos */}
+      {events.length > 0 && (
+        <div>
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
+            Histórico
+          </div>
+          <ul className="rounded border border-white/10 bg-slate-900/40 divide-y divide-white/5 max-h-32 overflow-y-auto">
+            {events.map((e) => (
+              <li key={e.id} className="px-2 py-1 text-[11px]">
+                <span className="text-cyan-300">{e.event_type}</span>{" "}
+                <span className="text-muted-foreground">
+                  · {new Date(e.created_at).toLocaleString("pt-BR")}
+                </span>
+                {e.note && (
+                  <div className="text-[10px] text-slate-400 italic mt-0.5">"{e.note}"</div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Ações */}
+      {canAct && (
+        <div className="flex gap-2 pt-1">
+          <Button
+            onClick={() => setTransferOpen(true)}
+            variant="outline"
+            className="flex-1 bg-slate-900 border-white/10 hover:bg-slate-800 text-slate-100"
+          >
+            <ArrowRightLeft className="h-4 w-4 mr-2" />
+            Transferir
+          </Button>
+          <Button
+            onClick={() => setCloseOpen(true)}
+            className="flex-1 bg-rose-500 hover:bg-rose-600 text-white"
+          >
+            <XCircle className="h-4 w-4 mr-2" />
+            Encerrar
+          </Button>
+        </div>
+      )}
+
+      <SupervisorCloseDialog
+        open={closeOpen}
+        onOpenChange={setCloseOpen}
+        conversation={conv}
+        onDone={onActed}
+      />
+      <SupervisorTransferDialog
+        open={transferOpen}
+        onOpenChange={setTransferOpen}
+        conversationId={conv.id}
+        agents={agents}
+        onDone={onActed}
+      />
+    </div>
+  );
+}
+
+/* ============ Diálogos de ação ============ */
+
+function SupervisorCloseDialog({
+  open,
+  onOpenChange,
+  conversation,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  conversation: ConvRow;
+  onDone: () => void;
+}) {
+  const pixPending = !!conversation.pix_sent_at && !conversation.payment_confirmed_at;
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso">(
+    pixPending ? "aguardando_pagamento" : "sucesso",
+  );
+
+  useEffect(() => {
+    if (open) setOutcome(pixPending ? "aguardando_pagamento" : "sucesso");
+  }, [open, pixPending]);
+
+  const submit = async () => {
+    setBusy(true);
+    const { error } = await supabase.rpc("k2cob_close" as any, {
+      _conversation_id: conversation.id,
+      _note: note.trim() || null,
+      _outcome: outcome,
+    });
+    setBusy(false);
+    if (error) return toast.error("Falha ao encerrar atendimento.");
+    toast.success(
+      outcome === "aguardando_pagamento"
+        ? "Marcado como aguardando pagamento."
+        : "Atendimento encerrado.",
+    );
+    setNote("");
+    onOpenChange(false);
+    onDone();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
+        <DialogHeader>
+          <DialogTitle>Encerrar atendimento (supervisor)</DialogTitle>
+          <DialogDescription>
+            Selecione o resultado e adicione uma observação opcional.
+          </DialogDescription>
+        </DialogHeader>
+
+        {pixPending && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            PIX enviado e pagamento ainda não confirmado — recomendamos manter como
+            <strong> aguardando pagamento</strong>.
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <label className="text-xs text-slate-300">Resultado do atendimento</label>
+          <Select value={outcome} onValueChange={(v) => setOutcome(v as any)}>
+            <SelectTrigger className="bg-slate-900 border-white/10 text-slate-100">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+              <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
+              <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
+              <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Observação (opcional)"
+          rows={3}
+          maxLength={500}
+          className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
+        />
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+            className="bg-slate-900 border-white/10 text-slate-100 hover:bg-slate-800 hover:text-white"
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={submit}
+            disabled={busy}
+            className={cn(
+              "text-white",
+              outcome === "aguardando_pagamento"
+                ? "bg-amber-500 hover:bg-amber-600"
+                : outcome === "sucesso"
+                  ? "bg-emerald-500 hover:bg-emerald-600"
+                  : "bg-rose-500 hover:bg-rose-600",
+            )}
+          >
+            {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            {outcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SupervisorTransferDialog({
+  open,
+  onOpenChange,
+  conversationId,
+  agents,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  conversationId: string;
+  agents: { user_id: string; name: string }[];
+  onDone: () => void;
+}) {
+  const [mode, setMode] = useState<"fila" | "agente">("fila");
+  const [agentId, setAgentId] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setMode("fila");
+      setAgentId(null);
+      setNote("");
+    }
+  }, [open]);
+
+  const submit = async () => {
+    if (mode === "agente" && !agentId) {
+      toast.error("Selecione um agente.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.rpc("k2cob_transfer" as any, {
+      _conversation_id: conversationId,
+      _to_user_id: mode === "agente" ? agentId : null,
+      _note: note.trim() || null,
+    });
+    setBusy(false);
+    if (error) return toast.error("Falha ao transferir.");
+    toast.success(mode === "agente" ? "Transferido para o agente." : "Devolvido à fila.");
+    onOpenChange(false);
+    onDone();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
+        <DialogHeader>
+          <DialogTitle>Transferir atendimento (supervisor)</DialogTitle>
+          <DialogDescription>
+            Devolva a conversa à fila ou escolha um agente online para receber.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div className="flex gap-2">
+            <button
+              onClick={() => setMode("fila")}
+              className={cn(
+                "flex-1 text-sm py-2 rounded border",
+                mode === "fila"
+                  ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                  : "border-border/40 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Devolver à fila
+            </button>
+            <button
+              onClick={() => setMode("agente")}
+              className={cn(
+                "flex-1 text-sm py-2 rounded border",
+                mode === "agente"
+                  ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40"
+                  : "border-border/40 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Transferir para agente
+            </button>
+          </div>
+
+          {mode === "agente" && (
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">
+                Agente online ({agents.length} disponíveis)
+              </label>
+              <Select value={agentId ?? ""} onValueChange={setAgentId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um agente…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {agents.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-muted-foreground">
+                      Nenhum agente online.
+                    </div>
+                  ) : (
+                    agents.map((a) => (
+                      <SelectItem key={a.user_id} value={a.user_id}>
+                        {a.name}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs text-muted-foreground">Observação (opcional)</label>
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Motivo da transferência, contexto…"
+              rows={3}
+              className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+            className="bg-slate-900 border-white/10 text-slate-100 hover:bg-slate-800 hover:text-white"
+          >
+            Cancelar
+          </Button>
+          <Button onClick={submit} disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            Confirmar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
