@@ -157,15 +157,52 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Detecta PIX (EMV copia-e-cola: começa com 000201 e é longo).
+    // Quando o operador envia o PIX, a conversa passa para "aguardando_pagamento"
+    // e NÃO é encerrada automaticamente — fica na fila do operador até ele
+    // confirmar manualmente que o pagamento entrou (com auxílio do polling
+    // k2cob-check-pix-paid, que pisca o card em verde quando o IXC reconhece).
+    const emvMatch = text.match(/000201[0-9A-Za-z\.\-\*\:\+\=\$\%\@\!\#\&]{80,}/);
+    const hasPix = !!emvMatch;
+    let pixTituloId: string | null = null;
+    if (hasPix && (conv as any).ixc_contract_id) {
+      const { data: alvo } = await admin
+        .from("k2cob_contratos_alvo")
+        .select("pix_titulo_id, pix_emv")
+        .eq("ixc_contract_id", (conv as any).ixc_contract_id)
+        .maybeSingle();
+      // Só confia no título cacheado se o EMV enviado bate com o da carteira
+      if (
+        alvo &&
+        (alvo as any).pix_emv &&
+        emvMatch?.[0] &&
+        String((alvo as any).pix_emv).startsWith(emvMatch[0].slice(0, 40))
+      ) {
+        pixTituloId = (alvo as any).pix_titulo_id ?? null;
+      }
+    }
+
+    const convPatch: Record<string, unknown> = {
+      last_message_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      assigned_to: conv.assigned_to ?? user.id,
+    };
+    if (hasPix) {
+      convPatch.status = "aguardando_pagamento";
+      convPatch.pix_sent_at = new Date().toISOString();
+      if (pixTituloId) convPatch.pix_titulo_id = pixTituloId;
+      // Reset confirmação anterior (novo PIX, novo ciclo de espera)
+      convPatch.payment_confirmed_at = null;
+      convPatch.payment_checked_at = null;
+    } else if (conv.status !== "aguardando_pagamento") {
+      convPatch.status = "em_atendimento";
+    }
+
     await admin
       .from("k2cob_conversations")
-      .update({
-        last_message_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        status: "em_atendimento",
-        assigned_to: conv.assigned_to ?? user.id,
-      })
+      .update(convPatch)
       .eq("id", conv.id);
+
 
     // Registrar outreach (funil de cobrança) — vincula mensagem ao bucket do contrato no momento do envio
     try {

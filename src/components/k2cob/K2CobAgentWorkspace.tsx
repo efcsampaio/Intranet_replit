@@ -56,10 +56,40 @@ export default function K2CobAgentWorkspace() {
   const meus = useMemo(
     () =>
       conversations.filter(
-        (c) => c.status === "em_atendimento" && c.assigned_to === user?.id,
+        (c) =>
+          (c.status === "em_atendimento" ||
+            c.status === "aguardando_pagamento") &&
+          c.assigned_to === user?.id,
       ),
     [conversations, user?.id],
   );
+
+  // Polling de verificação de pagamento PIX (a cada 60s) para conversas do
+  // operador que estão em aguardando_pagamento e ainda não foram confirmadas.
+  useEffect(() => {
+    const pending = meus.filter(
+      (c) => c.status === "aguardando_pagamento" && !c.payment_confirmed_at,
+    );
+    if (pending.length === 0) return;
+    let cancelled = false;
+    const check = async () => {
+      for (const c of pending) {
+        if (cancelled) return;
+        await supabase.functions
+          .invoke("k2cob-check-pix-paid", {
+            body: { conversation_id: c.id },
+          })
+          .catch(() => {});
+      }
+    };
+    check();
+    const t = setInterval(check, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [meus]);
+
 
   const visible = (tab === "aguardando" ? aguardando : meus).filter((c) => {
     if (!search.trim()) return true;
@@ -150,6 +180,8 @@ export default function K2CobAgentWorkspace() {
                       Math.floor((Date.now() - new Date(ref).getTime()) / 60000),
                     )
                   : null;
+                const paid = !!c.payment_confirmed_at;
+                const awaitingPayment = c.status === "aguardando_pagamento";
                 return (
                   <li key={c.id}>
                     <button
@@ -157,22 +189,40 @@ export default function K2CobAgentWorkspace() {
                       className={cn(
                         "w-full text-left px-3 py-2.5 hover:bg-muted/30 transition-colors",
                         selected && "bg-cyan-500/10 border-l-2 border-cyan-400",
+                        paid && "animate-pulse bg-emerald-500/20 border-l-2 border-emerald-400",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold uppercase truncate text-foreground">
                           {c.client_name || c.phone}
                         </span>
-                        {c.unread_count > 0 && (
+                        {paid ? (
+                          <span className="shrink-0 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.5 font-bold">
+                            ✓ PAGO
+                          </span>
+                        ) : c.unread_count > 0 ? (
                           <span className="shrink-0 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.5">
                             {c.unread_count}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <div className="mt-0.5 text-[10px] text-muted-foreground truncate">
-                        Suporte · K2 Network
+                        {awaitingPayment
+                          ? paid
+                            ? "Pagamento confirmado · encerre o atendimento"
+                            : "Aguardando pagamento PIX"
+                          : "Suporte · K2 Network"}
                       </div>
-                      <div className="mt-1 text-[10px] text-amber-300/80">
+                      <div
+                        className={cn(
+                          "mt-1 text-[10px]",
+                          paid
+                            ? "text-emerald-300"
+                            : awaitingPayment
+                              ? "text-cyan-300/80"
+                              : "text-amber-300/80",
+                        )}
+                      >
                         {minutes !== null
                           ? `Na fila há ${minutes} min`
                           : c.last_message_at
@@ -188,6 +238,7 @@ export default function K2CobAgentWorkspace() {
                   </li>
                 );
               })}
+
             </ul>
           )}
         </div>
@@ -273,13 +324,24 @@ function ChatView({ conversation }: { conversation: any }) {
           variant="secondary"
           className={cn(
             "text-[10px]",
-            conversation.status === "aguardando"
-              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-              : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+            conversation.payment_confirmed_at
+              ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/40 animate-pulse"
+              : conversation.status === "aguardando"
+                ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                : conversation.status === "aguardando_pagamento"
+                  ? "bg-cyan-500/15 text-cyan-200 border-cyan-500/30"
+                  : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
           )}
         >
-          {conversation.status === "aguardando" ? "Aguardando" : "Em atendimento"}
+          {conversation.payment_confirmed_at
+            ? "✓ Pagamento confirmado"
+            : conversation.status === "aguardando"
+              ? "Aguardando"
+              : conversation.status === "aguardando_pagamento"
+                ? "Aguardando pagamento"
+                : "Em atendimento"}
         </Badge>
+
       </div>
 
       <div

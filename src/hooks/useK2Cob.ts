@@ -6,12 +6,24 @@ export interface K2CobConversation {
   phone: string;
   client_name: string | null;
   ixc_client_id: string | null;
+  ixc_contract_id: string | null;
   assigned_to: string | null;
-  status: "aguardando" | "em_atendimento" | "encerrada";
+  status:
+    | "aguardando"
+    | "em_atendimento"
+    | "aguardando_pagamento"
+    | "encerrada";
   last_message_at: string | null;
+  last_inbound_at?: string | null;
+  assigned_at?: string | null;
   unread_count: number;
   created_at: string;
+  pix_sent_at?: string | null;
+  pix_titulo_id?: string | null;
+  payment_confirmed_at?: string | null;
+  payment_checked_at?: string | null;
 }
+
 
 export function useK2CobConversations() {
   const [conversations, setConversations] = useState<K2CobConversation[]>([]);
