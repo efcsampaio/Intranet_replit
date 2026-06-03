@@ -14,7 +14,8 @@ export interface AgentBreakdown {
 export interface SupervisorStats {
   fila: number;
   em_atendimento: number;
-  encerradas_hoje: number;
+  aguardando_pagamento: number;
+  encerradas_periodo: number;
   tempo_medio_min: number | null; // minutos
   tempo_primeira_resposta_min: number | null;
   agentes: AgentBreakdown[];
@@ -28,10 +29,18 @@ function startOfTodaySP(): Date {
   return nowSP;
 }
 
+function startOfMonthSP(): Date {
+  const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  nowSP.setDate(1);
+  nowSP.setHours(0, 0, 0, 0);
+  return nowSP;
+}
+
 export function useK2CobSupervisorStats(): SupervisorStats {
   const [fila, setFila] = useState(0);
   const [emAtendimento, setEmAtendimento] = useState(0);
-  const [encerradasHoje, setEncerradasHoje] = useState(0);
+  const [aguardandoPagamento, setAguardandoPagamento] = useState(0);
+  const [encerradasPeriodo, setEncerradasPeriodo] = useState(0);
   const [tempoMedio, setTempoMedio] = useState<number | null>(null);
   const [tempoFR, setTempoFR] = useState<number | null>(null);
   const [agentes, setAgentes] = useState<AgentBreakdown[]>([]);
@@ -39,6 +48,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
 
   const load = useCallback(async () => {
     const todayISO = startOfTodaySP().toISOString();
+    const monthISO = startOfMonthSP().toISOString();
 
     // conversas atuais
     const { data: convs } = await supabase
@@ -49,16 +59,19 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     const list = (convs as any[]) ?? [];
     const aguardando = list.filter((c) => c.status === "aguardando");
     const ativas = list.filter((c) => c.status === "em_atendimento");
-    const encerradas = list.filter(
-      (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= todayISO,
+    const aguardandoPag = list.filter((c) => c.status === "aguardando_pagamento");
+    const encerradasMes = list.filter(
+      (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= monthISO,
     );
+    const encerradasHoje = encerradasMes.filter((c) => c.closed_at >= todayISO);
 
     setFila(aguardando.length);
     setEmAtendimento(ativas.length);
-    setEncerradasHoje(encerradas.length);
+    setAguardandoPagamento(aguardandoPag.length);
+    setEncerradasPeriodo(encerradasMes.length);
 
     // Tempo médio de atendimento (encerradas hoje, com assigned_at e closed_at)
-    const durations = encerradas
+    const durations = encerradasHoje
       .filter((c) => c.assigned_at && c.closed_at)
       .map(
         (c) =>
@@ -70,7 +83,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     );
 
     // Tempo de primeira resposta (assigned_at - created_at) das encerradas + ativas iniciadas hoje
-    const frPool = [...encerradas, ...ativas].filter(
+    const frPool = [...encerradasHoje, ...ativas].filter(
       (c) => c.assigned_at && c.created_at && c.assigned_at >= todayISO,
     );
     const frs = frPool
@@ -105,7 +118,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
       if (c.assigned_to) ativasPorAgente[c.assigned_to] = (ativasPorAgente[c.assigned_to] ?? 0) + 1;
     });
     const encerradasPorAgente: Record<string, number> = {};
-    encerradas.forEach((c) => {
+    encerradasHoje.forEach((c) => {
       if (c.assigned_to)
         encerradasPorAgente[c.assigned_to] = (encerradasPorAgente[c.assigned_to] ?? 0) + 1;
     });
@@ -163,7 +176,8 @@ export function useK2CobSupervisorStats(): SupervisorStats {
   return {
     fila,
     em_atendimento: emAtendimento,
-    encerradas_hoje: encerradasHoje,
+    aguardando_pagamento: aguardandoPagamento,
+    encerradas_periodo: encerradasPeriodo,
     tempo_medio_min: tempoMedio,
     tempo_primeira_resposta_min: tempoFR,
     agentes,
