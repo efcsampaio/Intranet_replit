@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { TrendingDown, ShieldCheck, Lock } from "lucide-react";
+import { TrendingDown, ShieldCheck, Lock, ExternalLink } from "lucide-react";
 import {
   useK2CobProjecoes,
   FONTE_LABELS,
@@ -11,6 +11,7 @@ import {
   type ProjecaoRow,
 } from "@/hooks/useK2CobProjecoes";
 import { useAuth } from "@/contexts/AuthContext";
+import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 
 type Mode = "cancel" | "retido";
 
@@ -20,39 +21,67 @@ const MES_LABELS = [
 ];
 
 export default function K2CobProjecoesCards() {
-  const { rows, loading, ano, mes, totals, save } = useK2CobProjecoes();
+  const { rows, loading, ano, mes, totals, save, inadimplenciaMinDias } = useK2CobProjecoes();
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
+  const [filter, setFilter] = useState<AlvoListFilter | null>(null);
+
+  const openInadimplencia = (mode: Mode) => {
+    if (mode === "cancel") {
+      setFilter({
+        statusLabel: "bloqueio_auto",
+        minDias: inadimplenciaMinDias,
+        title: `Projeção de cancelamentos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
+        hint: `Contratos em bloqueio automático que completarão ≥ 90 dias de atraso até o fim do mês.`,
+      });
+    } else {
+      setFilter({
+        statusLabel: "em_atraso",
+        minDias: inadimplenciaMinDias,
+        title: `Retidos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
+        hint: `Contratos que saíram do bloqueio automático e voltaram para "em atraso" (cruzariam o limiar de 90 dias no mês).`,
+      });
+    }
+  };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-      <ProjecaoCard
-        title="Projeção de cancelamentos"
-        subtitle={`${MES_LABELS[mes - 1]}/${ano}`}
-        icon={<TrendingDown className="h-4 w-4" />}
-        tone="rose"
-        mode="cancel"
-        rows={rows}
-        loading={loading}
-        canEdit={canEdit}
-        save={save}
-        totalProj={totals.projetado_cancel}
-        totalReal={totals.real_cancel}
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <ProjecaoCard
+          title="Projeção de cancelamentos"
+          subtitle={`${MES_LABELS[mes - 1]}/${ano}`}
+          icon={<TrendingDown className="h-4 w-4" />}
+          tone="rose"
+          mode="cancel"
+          rows={rows}
+          loading={loading}
+          canEdit={canEdit}
+          save={save}
+          totalProj={totals.projetado_cancel}
+          totalReal={totals.real_cancel}
+          onOpenInadimplencia={() => openInadimplencia("cancel")}
+        />
+        <ProjecaoCard
+          title="Retidos"
+          subtitle={`${MES_LABELS[mes - 1]}/${ano}`}
+          icon={<ShieldCheck className="h-4 w-4" />}
+          tone="emerald"
+          mode="retido"
+          rows={rows}
+          loading={loading}
+          canEdit={canEdit}
+          save={save}
+          totalProj={totals.projetado_retido}
+          totalReal={totals.real_retido}
+          onOpenInadimplencia={() => openInadimplencia("retido")}
+        />
+      </div>
+      <K2CobAlvoListDialog
+        open={!!filter}
+        onOpenChange={(v) => !v && setFilter(null)}
+        filter={filter}
       />
-      <ProjecaoCard
-        title="Retidos"
-        subtitle={`${MES_LABELS[mes - 1]}/${ano}`}
-        icon={<ShieldCheck className="h-4 w-4" />}
-        tone="emerald"
-        mode="retido"
-        rows={rows}
-        loading={loading}
-        canEdit={canEdit}
-        save={save}
-        totalProj={totals.projetado_retido}
-        totalReal={totals.real_retido}
-      />
-    </div>
+    </>
   );
 }
 
@@ -68,6 +97,7 @@ function ProjecaoCard({
   save,
   totalProj,
   totalReal,
+  onOpenInadimplencia,
 }: {
   title: string;
   subtitle: string;
@@ -80,6 +110,7 @@ function ProjecaoCard({
   save: ReturnType<typeof useK2CobProjecoes>["save"];
   totalProj: number;
   totalReal: number;
+  onOpenInadimplencia: () => void;
 }) {
   const toneIcon =
     tone === "rose"
@@ -142,6 +173,7 @@ function ProjecaoCard({
               tone={tone}
               canEdit={canEdit}
               save={save}
+              onOpenInadimplencia={onOpenInadimplencia}
             />
           ))}
         </div>
@@ -156,12 +188,14 @@ function FonteRow({
   tone,
   canEdit,
   save,
+  onOpenInadimplencia,
 }: {
   row: ProjecaoRow;
   mode: Mode;
   tone: "rose" | "emerald";
   canEdit: boolean;
   save: ReturnType<typeof useK2CobProjecoes>["save"];
+  onOpenInadimplencia: () => void;
 }) {
   const projField = mode === "cancel" ? "projetado_cancel" : "projetado_retido";
   const realField = mode === "cancel" ? "real_cancel" : "real_retido";
@@ -174,17 +208,30 @@ function FonteRow({
     tone === "rose"
       ? "bg-rose-500"
       : "bg-emerald-500";
+  const isInad = row.fonte === "inadimplencia";
 
   return (
     <div className="rounded-md border border-border/40 px-3 py-2 bg-[#0a0f1d]">
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-xs font-medium truncate text-white">{FONTE_LABELS[row.fonte]}</span>
-          {row.fonte === "inadimplencia" && (
+          {isInad ? (
+            <button
+              type="button"
+              onClick={onOpenInadimplencia}
+              className="inline-flex items-center gap-1 text-xs font-medium truncate text-white hover:text-cyan-300 hover:underline"
+              title="Ver clientes desta projeção"
+            >
+              {FONTE_LABELS[row.fonte]}
+              <ExternalLink className="h-3 w-3 opacity-60" />
+            </button>
+          ) : (
+            <span className="text-xs font-medium truncate text-white">{FONTE_LABELS[row.fonte]}</span>
+          )}
+          {isInad && (
             <Badge
               variant="secondary"
               className="text-[9px] px-1 py-0 h-4 bg-cyan-500/10 text-cyan-300 border-cyan-500/20"
-              title="Calculado automaticamente a partir do bloqueio automático e dos cancelamentos do mês"
+              title="Calculado automaticamente a partir do bloqueio automático"
             >
               auto
             </Badge>
