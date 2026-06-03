@@ -131,13 +131,14 @@ export function useK2CobProjecoes(): UseK2CobProjecoesResult {
 
     setRows((prev) => prev.map((r) => (r.fonte === fonte ? { ...r, ...patch } : r)));
 
-    const { data: existing } = await supabase
+    const existingRes = await supabase
       .from("k2cob_projecoes_mensais" as any)
       .select("id")
       .eq("ano", ano)
       .eq("mes", mes)
       .eq("fonte", fonte)
       .maybeSingle();
+    const existing = existingRes.data as any;
 
     const payload = {
       ano,
