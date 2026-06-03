@@ -95,26 +95,26 @@ function ProjecaoCard({
             {icon}
           </span>
           <div>
-            <h3 className="font-semibold text-sm leading-tight">{title}</h3>
-            <p className="text-[11px] text-muted-foreground">{subtitle}</p>
+            <h3 className="font-semibold text-sm leading-tight text-white">{title}</h3>
+            <p className="text-[11px] text-white/60">{subtitle}</p>
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="text-[10px] uppercase tracking-wide text-white/60">
             {mode === "cancel" ? "Cancelados / projetado" : "Retidos / projetado"}
           </div>
-          <div className="text-sm font-bold">
+          <div className="text-sm font-bold text-white">
             <span className={tone === "rose" ? "text-rose-300" : "text-emerald-300"}>
               {totalReal}
             </span>
-            <span className="text-muted-foreground"> / {totalProj}</span>
+            <span className="text-white/60"> / {totalProj}</span>
           </div>
         </div>
       </div>
 
       <div className="mb-3">
         <Progress value={totalPct} className="h-1.5" />
-        <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+        <div className="flex justify-between text-[10px] text-white/60 mt-1">
           <span>{totalPct}% do projetado</span>
           {totalProj > 0 && (
             <span>
@@ -179,7 +179,7 @@ function FonteRow({
     <div className="rounded-md border border-border/40 px-3 py-2 bg-[#0a0f1d]">
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-xs font-medium truncate">{FONTE_LABELS[row.fonte]}</span>
+          <span className="text-xs font-medium truncate text-white">{FONTE_LABELS[row.fonte]}</span>
           {row.fonte === "inadimplencia" && (
             <Badge
               variant="secondary"
@@ -198,12 +198,12 @@ function FonteRow({
             tone={tone === "rose" ? "text-rose-300" : "text-emerald-300"}
             label="real"
           />
-          <span className="text-muted-foreground">/</span>
+          <span className="text-white/60">/</span>
           <EditableNumber
             value={proj}
             disabled={!canEdit || projAuto}
             onChange={(v) => save(row.fonte, { [projField]: v } as any)}
-            tone="text-foreground"
+            tone="text-white"
             label="projetado"
           />
         </div>
