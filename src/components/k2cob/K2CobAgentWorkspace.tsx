@@ -476,7 +476,10 @@ function ClientPanel({
         )}
       </div>
 
+      <StepK2Cob conversation={conversation} />
+
       <CloseDialog
+
         open={closeOpen}
         onOpenChange={setCloseOpen}
         conversationId={conversation.id}
