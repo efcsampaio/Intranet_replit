@@ -553,6 +553,7 @@ function ClientPanel({
         onOpenChange={setCloseOpen}
         conversationId={conversation.id}
         pixPending={!!conversation.pix_sent_at && !conversation.payment_confirmed_at}
+        currentStatus={conversation.status}
       />
 
       <TransferDialog
