@@ -56,10 +56,40 @@ export default function K2CobAgentWorkspace() {
   const meus = useMemo(
     () =>
       conversations.filter(
-        (c) => c.status === "em_atendimento" && c.assigned_to === user?.id,
+        (c) =>
+          (c.status === "em_atendimento" ||
+            c.status === "aguardando_pagamento") &&
+          c.assigned_to === user?.id,
       ),
     [conversations, user?.id],
   );
+
+  // Polling de verificação de pagamento PIX (a cada 60s) para conversas do
+  // operador que estão em aguardando_pagamento e ainda não foram confirmadas.
+  useEffect(() => {
+    const pending = meus.filter(
+      (c) => c.status === "aguardando_pagamento" && !c.payment_confirmed_at,
+    );
+    if (pending.length === 0) return;
+    let cancelled = false;
+    const check = async () => {
+      for (const c of pending) {
+        if (cancelled) return;
+        await supabase.functions
+          .invoke("k2cob-check-pix-paid", {
+            body: { conversation_id: c.id },
+          })
+          .catch(() => {});
+      }
+    };
+    check();
+    const t = setInterval(check, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [meus]);
+
 
   const visible = (tab === "aguardando" ? aguardando : meus).filter((c) => {
     if (!search.trim()) return true;
