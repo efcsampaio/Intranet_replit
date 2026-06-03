@@ -258,8 +258,10 @@ Deno.serve(async (req) => {
       const statusLabel = statusInternet === "CA" ? "bloqueio_auto" : "em_atraso";
       const phone = onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone);
       const vencMin = aberto.vencMin;
+      // Modelo "usa e paga": no dia do vencimento já há 30 dias de consumo a receber.
+      // Somamos 30 ao gap (hoje - vencimento) para refletir o atraso comercial real.
       const dias = vencMin
-        ? Math.max(0, Math.floor((hoje.getTime() - new Date(`${vencMin}T00:00:00`).getTime()) / 86_400_000))
+        ? Math.max(0, Math.floor((hoje.getTime() - new Date(`${vencMin}T00:00:00`).getTime()) / 86_400_000)) + 30
         : null;
       return {
         ixc_contract_id: idContrato,
