@@ -704,34 +704,43 @@ function CloseDialog({
   onOpenChange,
   conversationId,
   pixPending,
+  currentStatus,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   conversationId: string;
   pixPending?: boolean;
+  currentStatus?: string;
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso">(
+    pixPending ? "aguardando_pagamento" : "sucesso",
+  );
+
+  useEffect(() => {
+    if (open) {
+      setOutcome(pixPending ? "aguardando_pagamento" : "sucesso");
+    }
+  }, [open, pixPending]);
 
   const submit = async () => {
-    if (pixPending) {
-      toast.error(
-        "PIX enviado e pagamento ainda não confirmado. Aguarde a confirmação antes de encerrar.",
-      );
-      return;
-    }
     setBusy(true);
     const { error } = await supabase.rpc("k2cob_close" as any, {
       _conversation_id: conversationId,
       _note: note.trim() || null,
+      _outcome: outcome,
     });
     setBusy(false);
     if (error) return toast.error("Falha ao encerrar atendimento.");
-    toast.success("Atendimento encerrado.");
+    toast.success(
+      outcome === "aguardando_pagamento"
+        ? "Atendimento marcado como aguardando pagamento."
+        : "Atendimento encerrado.",
+    );
     setNote("");
     onOpenChange(false);
   };
-
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -739,20 +748,41 @@ function CloseDialog({
         <DialogHeader>
           <DialogTitle>Encerrar atendimento</DialogTitle>
           <DialogDescription>
-            Adicione uma observação opcional sobre como o atendimento terminou.
+            Selecione o resultado e adicione uma observação opcional.
           </DialogDescription>
         </DialogHeader>
+
         {pixPending && (
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
-            PIX enviado e pagamento ainda não confirmado. A conversa deve permanecer em
-            <strong> aguardando pagamento</strong> até a confirmação automática (ou manual)
-            antes de ser encerrada em definitivo.
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            PIX enviado e pagamento ainda não confirmado — recomendamos manter como
+            <strong> aguardando pagamento</strong>.
           </div>
         )}
+
+        <div className="space-y-1.5">
+          <label className="text-xs text-slate-300">Resultado do atendimento</label>
+          <Select value={outcome} onValueChange={(v) => setOutcome(v as any)}>
+            <SelectTrigger className="bg-slate-900 border-white/10 text-slate-100">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+              <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
+              <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
+              <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+            </SelectContent>
+          </Select>
+          {outcome === "aguardando_pagamento" && (
+            <p className="text-[11px] text-slate-400">
+              A conversa permanece aberta com status "aguardando pagamento" e sai da sua lista
+              até a confirmação do pagamento.
+            </p>
+          )}
+        </div>
+
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Ex.: cliente confirmou pagamento via PIX."
+          placeholder="Observação (opcional)"
           rows={4}
           maxLength={500}
           className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
@@ -769,13 +799,19 @@ function CloseDialog({
 
           <Button
             onClick={submit}
-            disabled={busy || pixPending}
-            className="bg-rose-500 hover:bg-rose-600 text-white"
+            disabled={busy}
+            className={cn(
+              "text-white",
+              outcome === "aguardando_pagamento"
+                ? "bg-amber-500 hover:bg-amber-600"
+                : outcome === "sucesso"
+                ? "bg-emerald-500 hover:bg-emerald-600"
+                : "bg-rose-500 hover:bg-rose-600",
+            )}
           >
             {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Encerrar
+            {outcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
           </Button>
-
         </DialogFooter>
       </DialogContent>
     </Dialog>
