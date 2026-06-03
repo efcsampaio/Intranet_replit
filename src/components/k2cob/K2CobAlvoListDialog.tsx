@@ -27,6 +27,47 @@ interface Row {
 
 const PAGE_SIZE = 10;
 
+function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - 12);
+  const data = rows.map((r) => {
+    const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
+    const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff;
+    return {
+      Cliente: r.client_name ?? "",
+      Contrato: r.ixc_contract_id,
+      Base: ativ ? (isFiel ? "Fiel (>=12m)" : "Novo (<12m)") : "",
+      Ativacao: ativ ? ativ.toLocaleDateString("pt-BR") : "",
+      "Em aberto (R$)": Number(r.valor_em_aberto ?? 0),
+      "Dias atraso": r.dias_atraso ?? 0,
+    };
+  });
+  const safe = title.replace(/[^\w\-]+/g, "_").slice(0, 80);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const ws = XLSX.utils.json_to_sheet(data);
+  if (fmt === "csv") {
+    const csv = XLSX.utils.sheet_to_csv(ws, { FS: ";" });
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    triggerDownload(blob, `${safe}_${stamp}.csv`);
+  } else {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Contratos");
+    const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    triggerDownload(new Blob([buf], { type: "application/octet-stream" }), `${safe}_${stamp}.xlsx`);
+  }
+}
+
+function triggerDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function K2CobAlvoListDialog({
   open,
   onOpenChange,
