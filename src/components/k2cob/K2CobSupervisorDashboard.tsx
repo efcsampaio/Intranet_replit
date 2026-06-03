@@ -203,12 +203,14 @@ function KpiCard({
   value,
   tone,
   hint,
+  onClick,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string | number;
   tone: "amber" | "cyan" | "emerald" | "violet" | "sky";
   hint?: string;
+  onClick?: () => void;
 }) {
   const toneCls: Record<string, string> = {
     amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
@@ -218,7 +220,18 @@ function KpiCard({
     sky: "text-sky-400 bg-sky-500/10 border-sky-500/20",
   };
   return (
-    <Card className="p-3">
+    <Card
+      className={`p-3 ${onClick ? "cursor-pointer hover:border-cyan-500/40 hover:bg-cyan-500/5 transition-colors" : ""}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (onClick && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+    >
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
           {label}
