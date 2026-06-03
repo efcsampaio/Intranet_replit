@@ -1,17 +1,17 @@
-// Cron: dispara 2ª chamada (texto livre com 3 planos) para campanhas
-// onde o cliente respondeu/demonstrou interesse mas parou de interagir há ≥2h.
-// Se a 2ª chamada também ficar sem resposta, agenda handoff humano para o
-// primeiro horário comercial do próximo dia útil (acionamento telefônico).
+// Cron: para campanhas de win-back onde o cliente respondeu / demonstrou
+// interesse mas parou de interagir há ≥2h, encaminha imediatamente para o
+// atendimento humano (handoff comercial) com um briefing mostrando onde a
+// conversa parou, e classifica como "interesse" (bucket "Prontos para o
+// comercial"). Também mantém o JOB B legado de handoff agendado para
+// segundas chamadas antigas que ainda existam na base.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import {
   isWithinBusinessHours,
-  nextBusinessOpening,
 } from "../_shared/business-hours.ts";
 import {
   getCloudCredentials,
   sanitizePhone,
   sendHandoffMessage,
-  sendText,
 } from "../_shared/whatsapp-cloud.ts";
 import { loadBlacklist } from "../_shared/blacklist.ts";
 
@@ -23,24 +23,36 @@ const corsHeaders = {
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 
-function firstName(full: string | null | undefined): string {
-  const n = (full || "").trim().split(/\s+/)[0] || "";
-  return n;
+function truncate(s: string, max = 220): string {
+  const t = (s || "").trim();
+  if (t.length <= max) return t;
+  return t.slice(0, max - 1) + "…";
 }
 
-function buildSecondMessage(name: string, city: string | null): string {
-  const greeting = name ? `Sr(a) ${name}` : "Olá";
-  const loc = city ? ` aqui em ${city}` : "";
+function buildSilentHandoffBriefing(opts: {
+  c: any;
+  phone: string;
+  tail: { role: string; content: string; created_at: string }[];
+}): string {
+  const { c, phone, tail } = opts;
+  const lines = tail.map((m) => {
+    const who = m.role === "user" ? "👤 Cliente" : "🤖 Elis";
+    const when = m.created_at
+      ? new Date(m.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
+      : "";
+    return `${who} (${when}):\n${truncate(m.content)}`;
+  });
   return (
-    `${greeting}, imagino que o dia esteja corrido por aí 🙏\n\n` +
-    `Pra facilitar, já te adianto nossos 3 planos mais procurados${loc}:\n\n` +
-    `1️⃣ *300 Mega* — Wi-Fi 6, ideal pra casa com 2–3 pessoas\n` +
-    `2️⃣ *600 Mega* — Wi-Fi 6, perfeito pra home office + streaming\n` +
-    `3️⃣ *1 Giga* — máxima performance, várias TVs/jogos ao mesmo tempo\n\n` +
-    `Todos com instalação rápida e suporte local da K2. ` +
-    `Me diz só o número que faz mais sentido pro seu uso (1, 2 ou 3) ` +
-    `e eu já passo o valor com a condição especial de retorno ` +
-    `que reservei pra você ✨`
+    `🎯 *LEAD WIN-BACK — PRONTO PARA O COMERCIAL*\n\n` +
+    `👤 *${c.client_name ?? "—"}*\n` +
+    `📱 wa.me/${phone}\n` +
+    `📍 ${c.city ?? "—"}\n` +
+    (c.old_plan_name ? `*Plano antigo:* ${c.old_plan_name}\n` : "") +
+    `\n_Cliente engajou com a Elis mas ficou ≥ 2h sem responder. ` +
+    `Assumir o atendimento humano agora pelo WhatsApp e continuar do ponto em que a conversa parou._\n\n` +
+    (lines.length
+      ? `*Últimas mensagens:*\n\n${lines.join("\n\n")}`
+      : `_Sem histórico recente de mensagens disponível._`)
   );
 }
 
@@ -51,8 +63,7 @@ function buildHumanHandoffBriefing(c: any, phone: string): string {
     `📱 wa.me/${phone}\n` +
     `📍 ${c.city ?? "—"}\n` +
     (c.old_plan_name ? `*Plano antigo:* ${c.old_plan_name}\n` : "") +
-    `\n_Cliente demonstrou interesse e recebeu a 2ª chamada com os planos, ` +
-    `mas não retornou. Tentar contato por telefone agora._`
+    `\n_Cliente demonstrou interesse mas não retornou. Tentar contato por telefone agora._`
   );
 }
 
