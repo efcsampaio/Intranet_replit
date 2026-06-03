@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useK2CobSupervisorStats, type AgentBreakdown } from "@/hooks/useK2CobSupervisorStats";
 import K2CobAlvoKpis from "./K2CobAlvoKpis";
+import K2CobProjecoesCards from "./K2CobProjecoesCards";
 import K2CobSupervisorCardModal, {
   type SupervisorBucket,
 } from "./K2CobSupervisorCardModal";
@@ -48,6 +49,9 @@ export default function K2CobSupervisorDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Projeções de cancelamento e retidos */}
+      <K2CobProjecoesCards />
+
       {/* Carteira de cobrança */}
       <K2CobAlvoKpis />
 

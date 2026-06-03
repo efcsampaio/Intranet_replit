@@ -1679,6 +1679,48 @@ export type Database = {
           },
         ]
       }
+      k2cob_projecoes_mensais: {
+        Row: {
+          ano: number
+          created_at: string
+          fonte: string
+          id: string
+          mes: number
+          projetado_cancel: number
+          projetado_retido: number
+          real_cancel: number
+          real_retido: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          ano: number
+          created_at?: string
+          fonte: string
+          id?: string
+          mes: number
+          projetado_cancel?: number
+          projetado_retido?: number
+          real_cancel?: number
+          real_retido?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ano?: number
+          created_at?: string
+          fonte?: string
+          id?: string
+          mes?: number
+          projetado_cancel?: number
+          projetado_retido?: number
+          real_cancel?: number
+          real_retido?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       k2cob_sync_runs: {
         Row: {
           atualizados: number | null
@@ -2911,6 +2953,13 @@ export type Database = {
           evoluiram: number
           interagiram: number
           solucionados: number
+        }[]
+      }
+      k2cob_projecao_inadimplencia: {
+        Args: { p_ano: number; p_mes: number }
+        Returns: {
+          proj_cancel: number
+          real_cancel: number
         }[]
       }
       k2cob_transfer:
