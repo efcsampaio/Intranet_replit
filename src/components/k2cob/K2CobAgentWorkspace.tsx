@@ -741,6 +741,13 @@ function CloseDialog({
             Adicione uma observação opcional sobre como o atendimento terminou.
           </DialogDescription>
         </DialogHeader>
+        {pixPending && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+            PIX enviado e pagamento ainda não confirmado. A conversa deve permanecer em
+            <strong> aguardando pagamento</strong> até a confirmação automática (ou manual)
+            antes de ser encerrada em definitivo.
+          </div>
+        )}
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -761,12 +768,13 @@ function CloseDialog({
 
           <Button
             onClick={submit}
-            disabled={busy}
+            disabled={busy || pixPending}
             className="bg-rose-500 hover:bg-rose-600 text-white"
           >
             {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Encerrar
           </Button>
+
         </DialogFooter>
       </DialogContent>
     </Dialog>
