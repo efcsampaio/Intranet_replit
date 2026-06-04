@@ -1505,16 +1505,17 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       .update({ last_message_at: new Date().toISOString() })
       .eq("id", conversation_id);
 
-    // === Notifica contato master (apenas em conversas de win-back/churn) ===
-    if (isChurnConversation) {
+    // === Notifica contato master (apenas em conversas de win-back/churn/retencao) ===
+    if (isK2Campaign) {
       try {
         const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
-        const clientName = (churn as any)?.client_name ?? "Cliente";
+        const clientName = (churn as any)?.client_name ?? (retencao as any)?.client_name ?? "Cliente";
+        const personaLabel = isChurnConversation ? "Elis · Win-back" : "Cecilia · Retenção Final";
         const masterMsg =
-          `🤖 *Elis · Win-back*\n` +
+          `🤖 *${personaLabel}*\n` +
           `👤 ${clientName} (${phone})\n\n` +
           `💬 Cliente: ${(lastUser?.content ?? "").toString().slice(0, 220)}\n\n` +
-          `🗣️ Elis: ${reply.slice(0, 280)}`;
+          `🗣️ ${isChurnConversation ? "Elis" : "Cecilia"}: ${reply.slice(0, 280)}`;
         await fetch(`${SUPABASE_URL}/functions/v1/notify-master`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}` },
@@ -1524,9 +1525,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
             conversation_id,
             phone,
             client_name: clientName,
-            meta: { tools: toolCallsMade.map((t) => t.name) },
+            meta: { tools: toolCallsMade.map((t: any) => t.name) },
           }),
-        }).catch((e) => console.warn("notify-master failed:", e));
+        }).catch((e: any) => console.warn("notify-master failed:", e));
       } catch (e) {
         console.warn("notify-master block error:", e);
       }
