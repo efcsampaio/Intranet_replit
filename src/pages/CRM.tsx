@@ -69,7 +69,7 @@ export default function CRM() {
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
             <TabsList
-              className="grid grid-cols-2 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
+              className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
               style={{ animationDelay: "0.05s" }}
             >
               {TOP_TABS.map(({ value, label, icon: Icon }) => (
