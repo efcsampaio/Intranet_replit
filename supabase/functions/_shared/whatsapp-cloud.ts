@@ -376,13 +376,16 @@ export async function sendHandoffMessage(opts: {
 
   const textComercial = `Olá ${nome}, aqui é o time comercial da K2 Network.\nVi que você demonstrou interesse em ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
   const textFinanceiro = `Olá ${nome}, aqui é o time financeiro da K2 Network.\nVi que você pediu ajuda com ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
+  const textRetencao = `Olá ${nome}, aqui é o time de retenção da K2 Network.\nVi que a Cecília fechou uma proposta de ${ctx} com você.\nVou cuidar pra tudo dar certo. Pode me confirmar os detalhes?`;
 
   const text =
     briefing && briefing.trim().length > 0
       ? briefing
       : channel === "comercial"
         ? textComercial
-        : textFinanceiro;
+        : channel === "retencao"
+          ? textRetencao
+          : textFinanceiro;
 
   const { sendHandoffText } = await import("./handoff-sender.ts");
   const r = await sendHandoffText({ phone, text });
