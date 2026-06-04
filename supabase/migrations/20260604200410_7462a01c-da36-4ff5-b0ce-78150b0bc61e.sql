@@ -1,0 +1,1 @@
+DELETE FROM public.churn_campaigns WHERE id IN ('fcf935e5-bf35-4420-8956-1f8a504c9cff','b3ba3922-9feb-46f1-acf3-29795da6ec08');
