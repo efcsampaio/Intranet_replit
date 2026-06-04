@@ -372,6 +372,105 @@ async function executeHandoffFinanceiro(opts: {
   return { ok: true, reason: "saved" };
 }
 
+async function executeHandoffRetencao(opts: {
+  admin: any;
+  retencao: any;
+  phone: string;
+  args: { summary?: string };
+  cloudCreds: CloudCredentials | null;
+  retencaoNumber: string | null;
+}): Promise<{ ok: boolean; reason?: string }> {
+  const { admin, retencao, phone, args, cloudCreds, retencaoNumber } = opts;
+  if (!retencao) return { ok: false, reason: "no_retencao" };
+  if (retencao.handoff_sent_at) {
+    console.log("[handoff-retencao] already sent for", retencao.id);
+    return { ok: true, reason: "already_sent" };
+  }
+
+  const tenureMonths = retencao.tenure_days ? Math.round(retencao.tenure_days / 30) : null;
+  const briefing =
+    `🛟 *RETENÇÃO FINAL — CLIENTE ACEITOU PROPOSTA*\n\n` +
+    `👤 *${retencao.client_name}*\n` +
+    `📱 wa.me/${phone}\n` +
+    `📍 ${retencao.city ?? "—"}\n` +
+    `🧾 Plano: ${retencao.plano ?? "—"}${retencao.plano_valor ? ` (R$ ${Number(retencao.plano_valor).toFixed(2)}/mês)` : ""}\n` +
+    `🏠 Tempo de casa: ${tenureMonths ? `${tenureMonths} meses` : "—"}\n` +
+    `📂 Motivo: ${retencao.motivo_categoria ?? "—"}\n\n` +
+    `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
+    `_Cecília fechou a proposta. Cliente aguardando execução._`;
+
+  let sendOk = false;
+  let sendMode: "freeform" | "template" | "skipped" = "skipped";
+  if (retencaoNumber && cloudCreds) {
+    try {
+      const r = await sendHandoffMessage({
+        admin,
+        creds: cloudCreds,
+        phone: retencaoNumber,
+        channel: "retencao",
+        customerName: retencao.client_name,
+        briefing,
+      });
+      sendOk = r.ok;
+      sendMode = r.mode;
+      if (!r.ok) {
+        console.error("[handoff-retencao] envio falhou", { mode: r.mode, status: r.status, error: r.error });
+      } else {
+        console.log("[handoff-retencao] enviado", { mode: r.mode, status: r.status });
+      }
+    } catch (err) {
+      console.error("[handoff-retencao] erro no envio", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  } else {
+    console.error("[handoff-retencao] retencaoNumber ou cloudCreds ausentes — briefing salvo no DB mas não enviado");
+  }
+
+  const { error: updErr } = await admin
+    .from("retencao_final_alvo")
+    .update({
+      status: "recuperado",
+      handoff_briefing: briefing,
+      handoff_sent_at: new Date().toISOString(),
+      outcome: "handoff_retencao",
+      outcome_note: args.summary ?? null,
+    })
+    .eq("id", retencao.id);
+  if (updErr) {
+    console.error("[handoff-retencao] update error", updErr.message);
+  } else {
+    console.log("[handoff-retencao] retencao_final_alvo updated → recuperado", { id: retencao.id });
+  }
+
+  // Notifica master
+  try {
+    const sbUrl = Deno.env.get("SUPABASE_URL")!;
+    const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const masterMsg =
+      `🚨 *Cecília passou cliente pro time de retenção*\n\n` +
+      `👤 ${retencao.client_name} (${phone})\n` +
+      `🛟 Motivo: ${retencao.motivo_categoria ?? "—"}\n\n` +
+      `📝 ${(args.summary ?? "").slice(0, 300)}`;
+    fetch(`${sbUrl}/functions/v1/notify-master`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${svc}` },
+      body: JSON.stringify({
+        kind: "ai_help",
+        message: masterMsg,
+        conversation_id: retencao.conversation_id,
+        phone,
+        client_name: retencao.client_name,
+        meta: { event: "handoff_retencao" },
+      }),
+    }).catch((e) => console.warn("notify-master handoff retencao failed:", e));
+  } catch (e) {
+    console.warn("post-handoff-retencao notify error:", e);
+  }
+
+  return { ok: true, reason: sendOk ? `sent_${sendMode}` : "saved_only" };
+}
+
 async function executeHandoffCommercial(opts: {
   admin: any;
   evoUrl: string;
