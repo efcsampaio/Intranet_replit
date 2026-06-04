@@ -129,14 +129,14 @@ export function WinbackProviderBreakdownModal({ open, onClose, contacts }: Props
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {contacts.length === 0 && (
+                {normalized.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={4} className="text-center text-sm text-slate-400 py-6">
                       Nenhum cliente informou o provedor atual ainda.
                     </TableCell>
                   </TableRow>
                 )}
-                {contacts.map((c) => (
+                {normalized.map((c) => (
                   <TableRow key={c.id} className="border-white/5 hover:bg-white/5">
                     <TableCell className="text-slate-100 text-sm">{c.client_name}</TableCell>
                     <TableCell className="font-mono text-xs text-slate-300">{maskPhone(c.phone)}</TableCell>
