@@ -1503,6 +1503,16 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               handoffNumber: COMMERCIAL_NUMBER,
             });
             result = { ok: finRes.ok, reason: finRes.reason };
+          } else if (fname === "handoff_retencao") {
+            const retRes = await executeHandoffRetencao({
+              admin,
+              retencao,
+              phone,
+              args: fargs,
+              cloudCreds,
+              retencaoNumber: RETENCAO_NUMBER,
+            });
+            result = { ok: retRes.ok, reason: retRes.reason };
           } else if (fname === "send_marketing_material") {
             const matRes = await executeSendMarketingMaterial({
               admin,
