@@ -18,7 +18,7 @@ const TOP_TABS = [
 ] as const;
 
 const WINBACK_SUBTABS = [
-  { value: "winback-main", label: "Winback", icon: UserMinus, Component: AdminChurnCampaign },
+  { value: "campanha", label: "Campanha", icon: UserMinus, Component: AdminChurnCampaign },
   { value: "remarketing", label: "Remarketing", icon: Sparkles, Component: AdminRemarketing },
 ] as const;
 
@@ -31,7 +31,7 @@ const CONFIG_SUBTABS = [
 
 export default function CRM() {
   const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>("winback");
-  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("winback-main");
+  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("campanha");
   const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>("whatsapp");
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -69,7 +69,7 @@ export default function CRM() {
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
             <TabsList
-              className="grid grid-cols-2 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
+              className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
               style={{ animationDelay: "0.05s" }}
             >
               {TOP_TABS.map(({ value, label, icon: Icon }) => (
@@ -82,7 +82,7 @@ export default function CRM() {
 
             <TabsContent value="winback" className="mt-0 animate-fade-in">
               <Tabs value={winbackTab} onValueChange={(v) => setWinbackTab(v as any)}>
-                <TabsList className="grid grid-cols-2 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
+                <TabsList className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
                   {WINBACK_SUBTABS.map(({ value, label, icon: Icon }) => (
                     <TabsTrigger key={value} value={value} className={subTabsTriggerClass}>
                       <Icon className="h-4 w-4" />
@@ -100,7 +100,7 @@ export default function CRM() {
 
             <TabsContent value="configuracoes" className="mt-0 animate-fade-in">
               <Tabs value={configTab} onValueChange={(v) => setConfigTab(v as any)}>
-                <TabsList className="grid grid-cols-4 w-full mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
+                <TabsList className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
                   {CONFIG_SUBTABS.map(({ value, label, icon: Icon }) => (
                     <TabsTrigger key={value} value={value} className={subTabsTriggerClass}>
                       <Icon className="h-4 w-4" />
