@@ -32,6 +32,20 @@ function colorFor(name: string) {
   return PROVIDER_COLORS[key] ?? "bg-slate-400";
 }
 
+// Unifica variações de nomes de concorrentes (Claro/Net, Vivo Fibra, Ahton/TJ/Telecom, JSB→JSV, SP*→SPLink)
+function normalizeProvider(raw: string | null | undefined): string | null {
+  const v = (raw ?? "").trim();
+  if (!v) return null;
+  const k = v.toUpperCase().replace(/\s+/g, " ");
+  if (/^N[ÃA]O INFORMADO$/.test(k)) return null;
+  if (k.startsWith("VIVO")) return "Vivo";
+  if (k === "NET" || k.startsWith("CLARO")) return "Claro";
+  if (k === "JSB" || k === "JSV") return "JSV";
+  if (k.startsWith("AHTON") || k.startsWith("ATHON") || k === "TJ TELECOM" || k === "TELECOM" || k === "TELECOM NET") return "Athon Networks";
+  if (k.startsWith("SP")) return "SPLink";
+  return v;
+}
+
 function maskPhone(p: string) {
   const d = (p ?? "").replace(/\D/g, "");
   if (d.length < 8) return p ?? "";
@@ -41,11 +55,15 @@ function maskPhone(p: string) {
 }
 
 export function WinbackProviderBreakdownModal({ open, onClose, contacts }: Props) {
-  const total = contacts.length;
+  const normalized = useMemo(
+    () => contacts.map((c) => ({ ...c, current_provider: normalizeProvider(c.current_provider) })),
+    [contacts],
+  );
+  const total = normalized.length;
 
   const grouped = useMemo(() => {
     const map = new Map<string, number>();
-    contacts.forEach((c) => {
+    normalized.forEach((c) => {
       const name = (c.current_provider ?? "").trim().toUpperCase();
       if (!name) return;
       map.set(name, (map.get(name) ?? 0) + 1);
