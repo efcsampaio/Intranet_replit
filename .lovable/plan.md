@@ -1,63 +1,70 @@
-# Mapa NAP com geometria real das ruas (OSM)
+## Aba "Retenção Final" no CRM
 
-Hoje o `/dev/mapa-leve` desenha um segmento sintético em cima da NAP, dividido proporcionalmente entre as NAPs da mesma rua. Vamos trocar isso pela curva real da rua vinda do OpenStreetMap, fatiando a polyline em pedaços por NAP.
+Nova aba entre **Winback** e **Configurações**, focada em recuperar clientes que já solicitaram cancelamento e aguardam encerramento. Persona Elis, ofertas agressivas, 4 motivos.
 
-## Passos
+### 1. Banco de dados
 
-### 1. Tabela `rua_osm` (jsonb, sem PostGIS)
-```sql
-CREATE TABLE public.rua_osm (
-  osm_id     BIGINT PRIMARY KEY,
-  nome       TEXT NOT NULL,
-  nome_norm  TEXT NOT NULL,         -- minúsculo, sem acento, sem "Rua/Av"
-  bairro     TEXT,
-  coords     jsonb NOT NULL,         -- [[lat,lng], ...]
-  criado_em  TIMESTAMPTZ DEFAULT NOW()
-);
-CREATE INDEX ON public.rua_osm (nome_norm);
+Nova tabela `retencao_final_alvo`:
+- Identificação: `client_name`, `ixc_client_id`, `ixc_contract_id`, `phone`, `city`
+- Motivo: `motivo_categoria` (`inadimplencia` | `mudanca_endereco` | `insatisfacao` | `outros`), `motivo_raw` (texto livre vindo do XLSX)
+- Contrato: `plano`, `plano_valor`, `data_ativacao`, `tenure_days`, `valor_em_aberto`
+- Pipeline: `status` (`pending_enrichment` | `ready` | `sent` | `responded` | `recuperado` | `perdido` | `cancelled`), `conversation_id`, `sent_at`, `responded_at`, `outcome`, `outcome_note`
+- Disparo: `scheduled_send_at`, `last_message_at`, `total_tentativas`
+- Auditoria: `import_batch_id`, `imported_by`, `created_at`, `updated_at`
+
+RLS: admin gerencia tudo; admin/cobranca/supervisor leem. GRANTs autenticated.
+
+Trigger `updated_at`. Nova entrada em `outreach_type` enum: `retencao_final`.
+
+### 2. Edge functions
+
+**`retencao-final-import`** — recebe `[{ nome, motivo }]`, classifica `motivo` no enum (heurística por palavras-chave), busca no `clientes_ixc` por nome (fuzzy/trigram) para preencher `ixc_client_id`, `ixc_contract_id`, `phone`, `city`, `plano`, `data_ativacao`. Para títulos em aberto chama `ixc-query`. Cria registros com `status=ready` quando achou contato; `pending_enrichment` quando não.
+
+**`retencao-final-dispatch`** — drena alvos `ready` com `scheduled_send_at <= now()` (ou todos se import marcar imediato). Aplica blacklist (`_shared/blacklist.ts`), valida horário comercial, envia template Cloud API genérico de abertura (`retencao_final_abertura`, 2 variáveis: nome + motivo amigável), abre `whatsapp_conversations`, marca `sent`.
+
+Trigger `pg_cron` a cada 5 min (horário comercial) chamando o dispatch.
+
+**Bot IA — persona Elis "Retenção Final"** em `whatsapp-ai-respond`: detectar quando a conversation é vinculada a um alvo de retenção final (via `retencao_final_alvo.conversation_id`) e injetar `systemPrompt` específico com:
+- Persona Elis (consultora de relacionamento K2)
+- Importância do cliente, tempo de casa, agradecimento
+- Ofertas escalonadas: desconto por insatisfação, aumento de banda, monitoria 30 dias da equipe de qualidade, parcelamento de débitos, perdão parcial de dívida
+- Regra mudança de endereço: NÃO insistir em consulta de viabilidade; mencionar de forma sutil que somos o maior provedor da região e que ainda podemos chegar a um acordo
+- Tom: humano, empático, agressivo na retenção mas nunca rude
+- Encaminhar para humano em sinais de fechamento
+
+### 3. UI
+
+**Aba "Retenção Final"** (entre Winback e Configurações), ícone `LifeBuoy`. Componente `AdminRetencaoFinal`:
+- KPI cards: total na fila, enviados hoje, respondidos, recuperados, perdidos
+- Botão **"Importar XLSX"** → modal:
+  - Drag-drop ou file input
+  - Parse client-side com `xlsx` (já provavelmente disponível; checar)
+  - Preview das primeiras linhas + mapeamento de colunas
+  - Botão "Importar e disparar"
+- Tabela paginada (10/pg): nome, motivo (badge colorido por categoria), telefone, status, último contato, ações
+- Filtros: motivo, status, busca por nome
+- Click numa linha abre `WinbackClientInteractionModal` reutilizado (ou novo modal similar) com histórico de mensagens
+- Botão exportar CSV/XLSX da lista filtrada
+
+### 4. Template Meta
+
+Documentar texto sugerido para o cadastro manual no Meta:
+- `retencao_final_abertura` (pt_BR): "Olá, {{1}}! Aqui é a Elis, da K2 Network. Vi que você está pensando em encerrar seu plano por {{2}}. Antes disso, posso te oferecer uma última conversa? Tenho certeza que conseguimos um acordo que faça sentido para você."
+
+### Arquivos
+
+```text
+supabase/migrations/<ts>_retencao_final.sql
+supabase/functions/retencao-final-import/index.ts
+supabase/functions/retencao-final-dispatch/index.ts
+supabase/functions/whatsapp-ai-respond/persona.ts        (adicionar persona Elis Retenção Final)
+supabase/functions/whatsapp-ai-respond/index.ts          (detectar contexto retenção)
+src/components/crm/AdminRetencaoFinal.tsx                (UI + import + tabela)
+src/components/crm/RetencaoFinalImportDialog.tsx
+src/hooks/useRetencaoFinal.ts
+src/pages/CRM.tsx                                        (nova aba)
 ```
-RLS: leitura `authenticated`, escrita só admin (igual `nap_faixa_numeracao`).
 
-Adicionar `osm_id BIGINT` em `nap_faixa_numeracao` + índice.
-
-### 2. Edge function `sync-ruas-osm`
-- Lista `DISTINCT rua, bairro` de `nap_faixa_numeracao WHERE osm_id IS NULL`.
-- Para cada rua, consulta Overpass API limitada a um bbox da região (SBC/ABC). Query:
-  ```
-  [out:json][timeout:25];
-  way["highway"]["name"~"^<rua>$",i](bbox);
-  out geom;
-  ```
-- Pega o primeiro `way` com match (e bairro se possível); extrai `id` + `geometry[]`.
-- Upsert em `rua_osm` (coords como `[[lat,lon],...]`).
-- Em seguida, faz UPDATE em `nap_faixa_numeracao` ligando `osm_id` pelo `nome_norm` (+ bairro quando bate).
-- Throttle entre chamadas (Overpass pede ~1 req/s).
-- Body opcional `{ rua, bairro }` para sincronizar uma só.
-
-### 3. Front `/dev/mapa-leve`
-- Novo state `ruas: RuaOsm[]`. Carrega `rua_osm` filtrando pelos `osm_id` presentes nas faixas das NAPs visíveis.
-- Renderização:
-  1. Para cada rua: `<Polyline>` base cinza (`#cbd5e1`, weight 3, opacity 0.6).
-  2. Para cada NAP que tem `osm_id` + `numero_ini/fim`:
-     - Calcula `minNumero`/`maxNumero` do grupo de NAPs da mesma rua.
-     - `iniFrac = (numero_ini - min) / (max - min)`, idem `fimFrac`.
-     - `sliceLineByFraction(coords, iniFrac, fimFrac)` retorna o subtrecho.
-     - `<Polyline>` colorida (`corHex[status_cor]`, weight 6, opacity 0.9, `lineCap: round`).
-  3. Fallback (sem `osm_id`): mantém o segmento sintético atual.
-- Helpers em `src/lib/geo.ts`: `haversine`, `interpolate`, `computeTotalLength`, `sliceLineByFraction`.
-
-### 4. Trigger de sync
-- Botão "Sincronizar ruas OSM" no `/dev/monitor-nap` que invoca `sync-ruas-osm` (full ou por rua).
-- Não vou colocar cron — roda manual por enquanto.
-
-## Ordem de entrega
-1. Migration: `rua_osm` + `osm_id` em `nap_faixa_numeracao` (pede aprovação).
-2. Edge `sync-ruas-osm` + botão no Monitor de NAP.
-3. Front: helpers `geo.ts` + ajuste no `DevMapaLeve.tsx` (Polylines OSM + fallback).
-
-## Pontos de decisão
-- **Bbox da Overpass**: vou usar bbox do ABC paulista (~−24.0,−46.7,−23.5,−46.4). Se as NAPs forem de outra região, me avisa.
-- **Match de rua**: normalização básica (lower + remove acento + remove prefixo "Rua/Av/Avenida/Travessa/Rod"). Se Overpass devolver vários `ways` com mesmo nome (rua longa fatiada), pego o mais próximo do `lat/lng` da NAP.
-- **Sem PostGIS** — coords em jsonb. Fatiamento feito no front. Funciona bem até alguns milhares de ruas.
-
-Confirma que posso seguir? Se sim, começo pela migration.
+### Fora de escopo agora
+- Cadastro do template no Meta (manual, instruções no PR)
+- Realtime na lista (polling de 30s)
