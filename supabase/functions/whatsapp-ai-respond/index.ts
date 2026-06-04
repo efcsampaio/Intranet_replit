@@ -1091,6 +1091,7 @@ Deno.serve(async (req) => {
     const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
     const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE");
     const COMMERCIAL_NUMBER = Deno.env.get("COMMERCIAL_HANDOFF_NUMBER") ?? null;
+    const RETENCAO_NUMBER = Deno.env.get("RETENCAO_HANDOFF_NUMBER") ?? COMMERCIAL_NUMBER;
     const cloudCreds = getCloudCredentials();
 
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not set");
@@ -1502,6 +1503,16 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               handoffNumber: COMMERCIAL_NUMBER,
             });
             result = { ok: finRes.ok, reason: finRes.reason };
+          } else if (fname === "handoff_retencao") {
+            const retRes = await executeHandoffRetencao({
+              admin,
+              retencao,
+              phone,
+              args: fargs,
+              cloudCreds,
+              retencaoNumber: RETENCAO_NUMBER,
+            });
+            result = { ok: retRes.ok, reason: retRes.reason };
           } else if (fname === "send_marketing_material") {
             const matRes = await executeSendMarketingMaterial({
               admin,
