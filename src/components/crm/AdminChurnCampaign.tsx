@@ -208,7 +208,7 @@ export function AdminChurnCampaign() {
   const [modalSearch, setModalSearch] = useState<string>("");
 
   // Filtro de performance (vindo dos cards do WinbackCampaignSummary)
-  type PerfFilter = "all" | "disparados" | "responderam" | "prontos" | "agendados" | "recuperados" | "handoff" | "financeiro" | "nao_fechou";
+  type PerfFilter = "all" | "disparados" | "responderam" | "pediram_proposta" | "prontos" | "agendados" | "recuperados" | "handoff" | "financeiro" | "nao_fechou";
   const [perfFilter, setPerfFilter] = useState<PerfFilter>("all");
 
   // Dialog "Como funciona"
@@ -2244,6 +2244,7 @@ export function AdminChurnCampaign() {
               const perfPred: Record<Exclude<PerfFilter, "all">, (x: CampaignRow) => boolean> = {
                 disparados: (x) => !!x.sent_at,
                 responderam: (x) => ["respondeu","interesse","em_negociacao","sem_interesse","recuperado"].includes(x.status_winback),
+                pediram_proposta: (x) => x.status_winback === "interesse",
                 prontos: (x) => x.status_winback === "interesse" || x.status_winback === "em_negociacao",
                 agendados: (x) => !!x.scheduled_callback_at && x.status_winback !== "recuperado",
                 recuperados: (x) => x.status_winback === "recuperado",

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock, Check, CheckCheck, Send, RefreshCw, MessageCircle, UserCheck, Headphones } from "lucide-react";
+import { Megaphone, TrendingUp, Trophy, PauseCircle, PlayCircle, XCircle, Loader2, Clock, CalendarClock, Check, CheckCheck, Send, RefreshCw, MessageCircle, UserCheck, Headphones, HandHeart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +34,7 @@ export type WinbackPerfFilter =
   | "all"
   | "disparados"
   | "responderam"
+  | "pediram_proposta"
   | "prontos"
   | "agendados"
   | "recuperados"
@@ -406,6 +407,14 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             icon: MessageCircle,
             accent: "text-k2-blue-accent border-k2-blue-accent/40 bg-k2-blue-accent/[0.06] hover:bg-k2-blue-accent/10",
             pred: (c) => c.responded_at != null,
+          },
+          {
+            key: "pediram_proposta",
+            label: "Pediram Proposta",
+            legend: "Clicaram em \"quero receber a proposta\"",
+            icon: HandHeart,
+            accent: "text-amber-200 border-amber-300/40 bg-amber-300/[0.06] hover:bg-amber-300/10",
+            pred: (c) => c.status_winback === "interesse",
           },
           {
             key: "prontos",
