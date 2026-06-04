@@ -312,13 +312,13 @@ export function renderTemplatePreview(
 // podemos enviar texto livre. Fora da janela, somente template aprovado.
 // =====================================================================
 
-export type HandoffChannel = "comercial" | "financeiro";
+export type HandoffChannel = "comercial" | "financeiro" | "retencao";
 
 /** Mapeia o canal interno para um contexto curto exibido ao cliente. */
 function channelToContext(channel: HandoffChannel): string {
-  return channel === "comercial"
-    ? "o seu retorno como cliente"
-    : "a regularização da sua conta";
+  if (channel === "comercial") return "o seu retorno como cliente";
+  if (channel === "retencao") return "a proposta de retenção aceita";
+  return "a regularização da sua conta";
 }
 
 /**
@@ -376,13 +376,16 @@ export async function sendHandoffMessage(opts: {
 
   const textComercial = `Olá ${nome}, aqui é o time comercial da K2 Network.\nVi que você demonstrou interesse em ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
   const textFinanceiro = `Olá ${nome}, aqui é o time financeiro da K2 Network.\nVi que você pediu ajuda com ${ctx}.\nPodemos continuar seu atendimento por aqui?`;
+  const textRetencao = `Olá ${nome}, aqui é o time de retenção da K2 Network.\nVi que a Cecília fechou uma proposta de ${ctx} com você.\nVou cuidar pra tudo dar certo. Pode me confirmar os detalhes?`;
 
   const text =
     briefing && briefing.trim().length > 0
       ? briefing
       : channel === "comercial"
         ? textComercial
-        : textFinanceiro;
+        : channel === "retencao"
+          ? textRetencao
+          : textFinanceiro;
 
   const { sendHandoffText } = await import("./handoff-sender.ts");
   const r = await sendHandoffText({ phone, text });
