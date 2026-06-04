@@ -1174,8 +1174,17 @@ Deno.serve(async (req) => {
       .limit(1);
     const churn = churnRows?.[0] ?? null;
 
-    churnContext = buildChurnContext(churn as any);
-    console.log(`[persona] conversation_id=${conversation_id} churn=${churn ? `FOUND id=${(churn as any).id} client=${(churn as any).client_name}` : "NULL"} → persona=${churn ? "ELIS" : "CECILIA"}`);
+    // ============ RETENÇÃO FINAL CONTEXT ============
+    const { data: retencaoRows } = await admin
+      .from("retencao_final_alvo")
+      .select("client_name, motivo_categoria, motivo_raw, city, plano, plano_valor, valor_em_aberto, tenure_days")
+      .eq("conversation_id", conversation_id)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const retencao = retencaoRows?.[0] ?? null;
+
+    churnContext = buildChurnContext(churn as any) + buildRetencaoFinalContext(retencao as any);
+    console.log(`[persona] conversation_id=${conversation_id} churn=${churn ? "YES" : "NO"} retencao=${retencao ? "YES" : "NO"}`);
 
     const ixcInstructions = `\n\n## Ferramentas IXC (ERP K2 Network)
 Você tem acesso ao ERP da K2 Network via tools. Use-as quando o usuário:
