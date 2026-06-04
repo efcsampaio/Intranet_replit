@@ -1230,15 +1230,27 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const financialPolicyNote = `\n\n[POLÍTICA — ROTEAMENTO DE HANDOFF]\n- Necessidade COMERCIAL (plano novo, voltar a ser cliente, upgrade, oferta): use a tool **handoff_commercial**.\n- Necessidade FINANCEIRA (débito, boleto, 2ª via, negociação, parcelamento, acordo, atraso): use a tool **handoff_financeiro** com subject e summary.\nVocê NÃO precisa se preocupar com template/janela de 24h — o backend decide automaticamente como entregar a mensagem ao time. Apenas escolha a tool correta.`;
 
     // 🎭 SEPARAÇÃO DE PERSONAS:
-    // - Se a conversa pertence a uma campanha de churn → persona é ELIS (K2 Network), SEM o prompt da Cecília/VerificaNet
+    // - Se a conversa pertence a win-back (churn) → persona é ELIS (K2 Network)
+    // - Se a conversa pertence a retenção final → persona é CECILIA (K2 Network)
     // - Caso contrário → persona é CECÍLIA (VerificaNet), prompt normal
-    // Nunca misturar as duas no mesmo systemPrompt — isso fazia o modelo confundir as identidades.
-    const isChurnConversation = !!churn || !!retencao;
+    // Nunca misturar as identidades no mesmo systemPrompt.
+    const isChurnConversation = !!churn;
+    const isRetencaoConversation = !!retencao;
+    const isK2Campaign = isChurnConversation || isRetencaoConversation;
 
     // Prompts e guia de humanização vêm da tabela whatsapp_ai_config (UI de Bot IA → Configuração).
     // Defaults só são usados se a coluna estiver vazia (não deveria acontecer — tem DEFAULT no banco).
     const elisBasePrompt = (cfg as any).elis_base_prompt ||
       `Você é a Elis, analista de relacionamento da K2 Network. Conduz pesquisa win-back. Tom curto e empático.`;
+
+    const retencaoBasePrompt = (cfg as any).retencao_base_prompt ||
+      `Você é a Cecilia, analista de retenção final da K2 Network. Conduz negociação de última chance com clientes que solicitaram cancelamento. Tom curto, empático, humano e ligeiramente vulnerável.`;
+
+    const activeBasePrompt = isChurnConversation
+      ? elisBasePrompt
+      : isRetencaoConversation
+        ? retencaoBasePrompt
+        : cfg.system_prompt;
 
     const humanizationGuide = (cfg as any).humanization_guide
       ? `\n\n${(cfg as any).humanization_guide}`
@@ -1253,7 +1265,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // Material de marketing — instrução fixa
     const marketingNote = `\n\n[MATERIAIS DE MARKETING]\nQuando o cliente pedir os planos, valores, preços, "uma tabela", "um folder" ou perguntar quanto custa cada plano, CHAME a tool **send_marketing_material** com kind="planos_default" — o sistema envia automaticamente o folder oficial atualizado da K2. Em paralelo, escreva uma frase CURTA acompanhando (ex.: "Olha aqui nossos planos atualizados 👇 qualquer dúvida me chama"). NUNCA recite a tabela inteira por texto — sempre prefira mandar o folder oficial.`;
 
-    // Horário comercial — instrução fixa para AMBAS as personas (Elis e Cecília).
+    // Horário comercial — instrução fixa para TODAS as personas (Elis, Cecilia retencao e Cecília VerificaNet).
     const businessHoursNote = `\n\n[HORÁRIO DE ATENDIMENTO]\nVocê atende de segunda a sábado, das 9h às 20h (horário de Brasília). Mensagens recebidas fora desse horário recebem uma resposta automática educada e são respondidas no próximo dia útil às 9h. Se o cliente perguntar o horário, informe assim, com gentileza. Se você estiver retornando um contato no dia seguinte (porque o cliente escreveu de madrugada/domingo), comece reconhecendo a espera de forma humana ("Oi, bom dia! Desculpa retornar só agora — vi que você me chamou fora do nosso horário..."). NUNCA prometa atendimento 24/7.`;
 
     // 📅 CALENDÁRIO DETERMINÍSTICO — evita o LLM "chutar" dias da semana e datas
@@ -1278,9 +1290,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       return `\n\n[CALENDÁRIO — FONTE ÚNICA DA VERDADE PARA DATAS]\nUse APENAS esta tabela para mapear datas ↔ dias da semana. NUNCA invente, calcule de cabeça ou cite uma data fora desta lista. Se o cliente pedir um dia que não está aqui, ofereça apenas opções da lista.\n${lines.join("\n")}\n\nRegras:\n- Quando o cliente disser "segunda", "terça", etc., procure a PRÓXIMA ocorrência desse dia na tabela e cite a data exata.\n- Quando você citar uma data, SEMPRE diga o dia da semana junto, conforme a tabela.\n- Se o cliente apontar que você errou uma data, releia esta tabela antes de responder.`;
     })();
 
-    const systemPrompt = (isChurnConversation
-      ? `${elisBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
-      : `${cfg.system_prompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote + dateContext;
+    const systemPrompt = (isK2Campaign
+      ? `${activeBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
+      : `${activeBasePrompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote + dateContext;
 
 
     // ============ LOOP DE TOOL CALLING ============
@@ -1297,14 +1309,14 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const toolCallsMade: any[] = [];
     const MAX_ITERATIONS = 4;
 
-    // Modelo híbrido: Pro para campanha de churn (Elis, prompt complexo + ticket alto),
+    // Modelo híbrido: Pro para campanha de retenção K2 (Elis/Cecilia, prompt complexo + ticket alto),
     // Flash (cfg.model) para o resto. Override via secret WHATSAPP_CHURN_MODEL se quiser.
     // Modelo da campanha de churn vem da config (cfg.churn_model). Fallback: secret > default.
     const churnModel = (cfg as any).churn_model ||
       Deno.env.get("WHATSAPP_CHURN_MODEL") ||
       "google/gemini-2.5-pro";
-    const activeModel = isChurnConversation ? churnModel : cfg.model;
-    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : "CECILIA"} model=${activeModel}`);
+    const activeModel = isK2Campaign ? churnModel : cfg.model;
+    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : "CECILIA"} model=${activeModel}`);
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -1493,16 +1505,17 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       .update({ last_message_at: new Date().toISOString() })
       .eq("id", conversation_id);
 
-    // === Notifica contato master (apenas em conversas de win-back/churn) ===
-    if (isChurnConversation) {
+    // === Notifica contato master (apenas em conversas de win-back/churn/retencao) ===
+    if (isK2Campaign) {
       try {
         const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
-        const clientName = (churn as any)?.client_name ?? "Cliente";
+        const clientName = (churn as any)?.client_name ?? (retencao as any)?.client_name ?? "Cliente";
+        const personaLabel = isChurnConversation ? "Elis · Win-back" : "Cecilia · Retenção Final";
         const masterMsg =
-          `🤖 *Elis · Win-back*\n` +
+          `🤖 *${personaLabel}*\n` +
           `👤 ${clientName} (${phone})\n\n` +
           `💬 Cliente: ${(lastUser?.content ?? "").toString().slice(0, 220)}\n\n` +
-          `🗣️ Elis: ${reply.slice(0, 280)}`;
+          `🗣️ ${isChurnConversation ? "Elis" : "Cecilia"}: ${reply.slice(0, 280)}`;
         await fetch(`${SUPABASE_URL}/functions/v1/notify-master`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}` },
@@ -1512,9 +1525,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
             conversation_id,
             phone,
             client_name: clientName,
-            meta: { tools: toolCallsMade.map((t) => t.name) },
+            meta: { tools: toolCallsMade.map((t: any) => t.name) },
           }),
-        }).catch((e) => console.warn("notify-master failed:", e));
+        }).catch((e: any) => console.warn("notify-master failed:", e));
       } catch (e) {
         console.warn("notify-master block error:", e);
       }

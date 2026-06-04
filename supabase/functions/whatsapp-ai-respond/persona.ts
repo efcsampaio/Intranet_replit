@@ -301,7 +301,7 @@ export function buildRetencaoFinalContext(alvo: RetencaoFinalRow | null | undefi
   })();
 
   return `\n\n========================================
-🛟 RETENÇÃO FINAL — VOCÊ É A ELIS, DA K2 NETWORK
+🛟 RETENÇÃO FINAL — VOCÊ É A CECILIA, DA K2 NETWORK
 ========================================
 Este cliente JÁ solicitou cancelamento e está aguardando o encerramento no sistema. Esta é a **última chance** de retenção. Seja **agressiva, humana e empática**, nunca rude.
 
