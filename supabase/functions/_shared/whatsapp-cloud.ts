@@ -312,13 +312,13 @@ export function renderTemplatePreview(
 // podemos enviar texto livre. Fora da janela, somente template aprovado.
 // =====================================================================
 
-export type HandoffChannel = "comercial" | "financeiro";
+export type HandoffChannel = "comercial" | "financeiro" | "retencao";
 
 /** Mapeia o canal interno para um contexto curto exibido ao cliente. */
 function channelToContext(channel: HandoffChannel): string {
-  return channel === "comercial"
-    ? "o seu retorno como cliente"
-    : "a regularização da sua conta";
+  if (channel === "comercial") return "o seu retorno como cliente";
+  if (channel === "retencao") return "a proposta de retenção aceita";
+  return "a regularização da sua conta";
 }
 
 /**

@@ -2181,6 +2181,8 @@ export type Database = {
           created_at: string
           data_ativacao: string | null
           enrichment_error: string | null
+          handoff_briefing: string | null
+          handoff_sent_at: string | null
           id: string
           import_batch_id: string | null
           imported_by: string | null
@@ -2210,6 +2212,8 @@ export type Database = {
           created_at?: string
           data_ativacao?: string | null
           enrichment_error?: string | null
+          handoff_briefing?: string | null
+          handoff_sent_at?: string | null
           id?: string
           import_batch_id?: string | null
           imported_by?: string | null
@@ -2239,6 +2243,8 @@ export type Database = {
           created_at?: string
           data_ativacao?: string | null
           enrichment_error?: string | null
+          handoff_briefing?: string | null
+          handoff_sent_at?: string | null
           id?: string
           import_batch_id?: string | null
           imported_by?: string | null
