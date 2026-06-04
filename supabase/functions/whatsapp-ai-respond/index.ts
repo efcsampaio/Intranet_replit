@@ -1309,14 +1309,14 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const toolCallsMade: any[] = [];
     const MAX_ITERATIONS = 4;
 
-    // Modelo híbrido: Pro para campanha de churn (Elis, prompt complexo + ticket alto),
+    // Modelo híbrido: Pro para campanha de retenção K2 (Elis/Cecilia, prompt complexo + ticket alto),
     // Flash (cfg.model) para o resto. Override via secret WHATSAPP_CHURN_MODEL se quiser.
     // Modelo da campanha de churn vem da config (cfg.churn_model). Fallback: secret > default.
     const churnModel = (cfg as any).churn_model ||
       Deno.env.get("WHATSAPP_CHURN_MODEL") ||
       "google/gemini-2.5-pro";
-    const activeModel = isChurnConversation ? churnModel : cfg.model;
-    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : "CECILIA"} model=${activeModel}`);
+    const activeModel = isK2Campaign ? churnModel : cfg.model;
+    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : "CECILIA"} model=${activeModel}`);
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
