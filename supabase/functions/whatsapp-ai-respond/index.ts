@@ -1091,6 +1091,7 @@ Deno.serve(async (req) => {
     const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
     const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE");
     const COMMERCIAL_NUMBER = Deno.env.get("COMMERCIAL_HANDOFF_NUMBER") ?? null;
+    const RETENCAO_NUMBER = Deno.env.get("RETENCAO_HANDOFF_NUMBER") ?? COMMERCIAL_NUMBER;
     const cloudCreds = getCloudCredentials();
 
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not set");
