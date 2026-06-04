@@ -208,7 +208,7 @@ export function AdminChurnCampaign() {
   const [modalSearch, setModalSearch] = useState<string>("");
 
   // Filtro de performance (vindo dos cards do WinbackCampaignSummary)
-  type PerfFilter = "all" | "disparados" | "responderam" | "prontos" | "agendados" | "recuperados" | "handoff" | "financeiro" | "nao_fechou";
+  type PerfFilter = "all" | "disparados" | "responderam" | "pediram_proposta" | "prontos" | "agendados" | "recuperados" | "handoff" | "financeiro" | "nao_fechou";
   const [perfFilter, setPerfFilter] = useState<PerfFilter>("all");
 
   // Dialog "Como funciona"
