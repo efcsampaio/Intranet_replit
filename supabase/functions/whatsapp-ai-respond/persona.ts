@@ -208,7 +208,7 @@ O campo \`offer_used\` é a **única** marcação de que o cliente **explicitame
 - Em caso de dúvida, **prefira \`"nenhuma"\`**. É melhor subnotificar do que inflar a métrica.
 - \`interest_level\` pode ser "alto" mesmo com \`offer_used: "nenhuma"\` — eles medem coisas diferentes (calor vs. aceite formal).
 
-
+## 📤 HANDOFF PARA O COMERCIAL (CRÍTICO)
 
 Quando o cliente **autorizar contato comercial** (ex.: "pode passar meu contato", "quero falar com o vendedor", "manda alguém me ligar", "pode fechar", "topo", "quero voltar pra K2", "pode mandar a proposta"), você DEVE:
 
