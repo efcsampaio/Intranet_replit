@@ -34,6 +34,7 @@ export type WinbackPerfFilter =
   | "all"
   | "disparados"
   | "responderam"
+  | "pediram_proposta"
   | "prontos"
   | "agendados"
   | "recuperados"
