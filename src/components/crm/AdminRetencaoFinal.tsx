@@ -135,7 +135,7 @@ export function AdminRetencaoFinal() {
           </h2>
           <p className="text-sm text-slate-400 mt-1 max-w-2xl">
             Clientes que já solicitaram cancelamento e aguardam encerramento. Última chance —
-            Elis aborda automaticamente com ofertas escalonadas conforme o motivo.
+            Cecilia aborda automaticamente com ofertas escalonadas conforme o motivo.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
