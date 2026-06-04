@@ -409,6 +409,14 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             pred: (c) => c.responded_at != null,
           },
           {
+            key: "pediram_proposta",
+            label: "Pediram Proposta",
+            legend: "Clicaram em \"quero receber a proposta\"",
+            icon: HandHeart,
+            accent: "text-amber-200 border-amber-300/40 bg-amber-300/[0.06] hover:bg-amber-300/10",
+            pred: (c) => c.status_winback === "interesse",
+          },
+          {
             key: "prontos",
             label: "Oportunidades comerciais",
             legend: "Clientes prontos para atendimento do time",
