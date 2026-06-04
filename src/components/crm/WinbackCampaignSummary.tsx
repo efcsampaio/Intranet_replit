@@ -411,10 +411,10 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
           {
             key: "pediram_proposta",
             label: "Pediram Proposta",
-            legend: "Clicaram em \"quero receber a proposta\"",
+            legend: "Aceitaram explicitamente a oferta (offer_used preenchido)",
             icon: HandHeart,
             accent: "text-amber-200 border-amber-300/40 bg-amber-300/[0.06] hover:bg-amber-300/10",
-            pred: (c) => c.status_winback === "interesse",
+            pred: (c) => !!c.offer_used,
           },
           {
             key: "prontos",
