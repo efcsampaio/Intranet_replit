@@ -100,6 +100,12 @@ export default function CRM() {
               </Tabs>
             </TabsContent>
 
+            <TabsContent value="retencao-final" className="mt-0 animate-fade-in">
+              <AdminRetencaoFinal />
+            </TabsContent>
+
+
+
             <TabsContent value="configuracoes" className="mt-0 animate-fade-in">
               <Tabs value={configTab} onValueChange={(v) => setConfigTab(v as any)}>
                 <TabsList className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
