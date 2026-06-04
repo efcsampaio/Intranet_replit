@@ -18,7 +18,7 @@ const TOP_TABS = [
 ] as const;
 
 const WINBACK_SUBTABS = [
-  { value: "winback-main", label: "Winback", icon: UserMinus, Component: AdminChurnCampaign },
+  { value: "campanha", label: "Campanha", icon: UserMinus, Component: AdminChurnCampaign },
   { value: "remarketing", label: "Remarketing", icon: Sparkles, Component: AdminRemarketing },
 ] as const;
 
