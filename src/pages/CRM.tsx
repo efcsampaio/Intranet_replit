@@ -31,7 +31,7 @@ const CONFIG_SUBTABS = [
 
 export default function CRM() {
   const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>("winback");
-  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("winback-main");
+  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("campanha");
   const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>("whatsapp");
   const [mobileOpen, setMobileOpen] = useState(false);
 
