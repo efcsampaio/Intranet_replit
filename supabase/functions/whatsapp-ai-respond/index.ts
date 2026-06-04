@@ -1294,7 +1294,7 @@ Deno.serve(async (req) => {
     // ============ RETENÇÃO FINAL CONTEXT ============
     const { data: retencaoRows } = await admin
       .from("retencao_final_alvo")
-      .select("client_name, motivo_categoria, motivo_raw, city, plano, plano_valor, valor_em_aberto, tenure_days")
+      .select("id, client_name, motivo_categoria, motivo_raw, city, plano, plano_valor, valor_em_aberto, tenure_days, conversation_id, handoff_sent_at, handoff_briefing")
       .eq("conversation_id", conversation_id)
       .order("created_at", { ascending: false })
       .limit(1);
