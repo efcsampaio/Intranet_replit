@@ -28,6 +28,7 @@ interface CampaignLite {
   responded_at?: string | null;
   scheduled_callback_at?: string | null;
   handoff_sent_at?: string | null;
+  offer_used?: string | null;
 }
 
 export type WinbackPerfFilter =
