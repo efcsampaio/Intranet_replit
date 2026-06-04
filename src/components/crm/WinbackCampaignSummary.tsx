@@ -405,8 +405,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             legend: "Clientes que interagiram com a Elis",
             icon: MessageCircle,
             accent: "text-k2-blue-accent border-k2-blue-accent/40 bg-k2-blue-accent/[0.06] hover:bg-k2-blue-accent/10",
-            pred: (c) =>
-              ["respondeu", "interesse", "em_negociacao", "sem_interesse", "recuperado"].includes(c.status_winback),
+            pred: (c) => c.responded_at != null,
           },
           {
             key: "prontos",
