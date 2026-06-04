@@ -156,6 +156,24 @@ const IXC_TOOLS = [
   {
     type: "function",
     function: {
+      name: "handoff_retencao",
+      description:
+        "RETENÇÃO FINAL: Use quando o cliente ACEITAR uma proposta de retenção (ex.: 'topo', 'fechado', 'vamos nessa', 'aceito o desconto', 'quero ficar', 'fecha o acordo'). Encaminha IMEDIATAMENTE para o time de retenção humano com briefing completo. NUNCA use em win-back — só em retenção final.",
+      parameters: {
+        type: "object",
+        properties: {
+          summary: {
+            type: "string",
+            description: "Briefing de 2-4 frases em português, neutro, sem emojis. Conta: motivo do cancelamento, oferta aceita, condições combinadas, próximo passo. Para o time de retenção dar continuidade.",
+          },
+        },
+        required: ["summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "handoff_financeiro",
       description:
         "Use quando o cliente pedir algo CLARAMENTE FINANCEIRO: verificar débitos/boletos/faturas, 2ª via, negociar dívida, parcelar, acordo, quitar conta em aberto. NÃO é lead comercial — não chame handoff_commercial nesses casos. Apenas registra a pendência para o time financeiro retornar.",
