@@ -1,7 +1,7 @@
 // src/pages/CRM.tsx — Hub CRM (Winback + Configurações)
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff, Settings } from "lucide-react";
+import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff, Settings, LifeBuoy } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 
@@ -11,9 +11,11 @@ import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
 import { AdminRemarketing } from "@/components/crm/AdminRemarketing";
 import { AdminBlacklist } from "@/components/crm/AdminBlacklist";
+import { AdminRetencaoFinal } from "@/components/crm/AdminRetencaoFinal";
 
 const TOP_TABS = [
   { value: "winback", label: "Winback", icon: UserMinus },
+  { value: "retencao-final", label: "Retenção Final", icon: LifeBuoy },
   { value: "configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
@@ -97,6 +99,12 @@ export default function CRM() {
                 ))}
               </Tabs>
             </TabsContent>
+
+            <TabsContent value="retencao-final" className="mt-0 animate-fade-in">
+              <AdminRetencaoFinal />
+            </TabsContent>
+
+
 
             <TabsContent value="configuracoes" className="mt-0 animate-fade-in">
               <Tabs value={configTab} onValueChange={(v) => setConfigTab(v as any)}>

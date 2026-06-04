@@ -2173,6 +2173,96 @@ export type Database = {
         }
         Relationships: []
       }
+      retencao_final_alvo: {
+        Row: {
+          city: string | null
+          client_name: string
+          conversation_id: string | null
+          created_at: string
+          data_ativacao: string | null
+          enrichment_error: string | null
+          id: string
+          import_batch_id: string | null
+          imported_by: string | null
+          ixc_client_id: string | null
+          ixc_contract_id: string | null
+          last_message_at: string | null
+          motivo_categoria: string
+          motivo_raw: string | null
+          outcome: string | null
+          outcome_note: string | null
+          phone: string | null
+          plano: string | null
+          plano_valor: number | null
+          responded_at: string | null
+          scheduled_send_at: string | null
+          sent_at: string | null
+          status: string
+          tenure_days: number | null
+          total_tentativas: number
+          updated_at: string
+          valor_em_aberto: number | null
+        }
+        Insert: {
+          city?: string | null
+          client_name: string
+          conversation_id?: string | null
+          created_at?: string
+          data_ativacao?: string | null
+          enrichment_error?: string | null
+          id?: string
+          import_batch_id?: string | null
+          imported_by?: string | null
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          last_message_at?: string | null
+          motivo_categoria?: string
+          motivo_raw?: string | null
+          outcome?: string | null
+          outcome_note?: string | null
+          phone?: string | null
+          plano?: string | null
+          plano_valor?: number | null
+          responded_at?: string | null
+          scheduled_send_at?: string | null
+          sent_at?: string | null
+          status?: string
+          tenure_days?: number | null
+          total_tentativas?: number
+          updated_at?: string
+          valor_em_aberto?: number | null
+        }
+        Update: {
+          city?: string | null
+          client_name?: string
+          conversation_id?: string | null
+          created_at?: string
+          data_ativacao?: string | null
+          enrichment_error?: string | null
+          id?: string
+          import_batch_id?: string | null
+          imported_by?: string | null
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          last_message_at?: string | null
+          motivo_categoria?: string
+          motivo_raw?: string | null
+          outcome?: string | null
+          outcome_note?: string | null
+          phone?: string | null
+          plano?: string | null
+          plano_valor?: number | null
+          responded_at?: string | null
+          scheduled_send_at?: string | null
+          sent_at?: string | null
+          status?: string
+          tenure_days?: number | null
+          total_tentativas?: number
+          updated_at?: string
+          valor_em_aberto?: number | null
+        }
+        Relationships: []
+      }
       role_permissions: {
         Row: {
           created_at: string
@@ -3024,7 +3114,7 @@ export type Database = {
         | "neutro"
         | "receptivo"
         | "saudoso"
-      outreach_type: "winback" | "followup" | "remarketing"
+      outreach_type: "winback" | "followup" | "remarketing" | "retencao_final"
       points_source:
         | "venda"
         | "instalacao"
@@ -3191,7 +3281,7 @@ export const Constants = {
         "receptivo",
         "saudoso",
       ],
-      outreach_type: ["winback", "followup", "remarketing"],
+      outreach_type: ["winback", "followup", "remarketing", "retencao_final"],
       points_source: [
         "venda",
         "instalacao",

@@ -1,6 +1,6 @@
 // Gera resposta usando Lovable AI Gateway (Gemini 2.5 Flash) + RAG + Tools (IXC) e envia via Evolution API.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { buildChurnContext } from "./persona.ts";
+import { buildChurnContext, buildRetencaoFinalContext } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
 import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText, sendHandoffMessage } from "../_shared/whatsapp-cloud.ts";
 
@@ -1174,8 +1174,17 @@ Deno.serve(async (req) => {
       .limit(1);
     const churn = churnRows?.[0] ?? null;
 
-    churnContext = buildChurnContext(churn as any);
-    console.log(`[persona] conversation_id=${conversation_id} churn=${churn ? `FOUND id=${(churn as any).id} client=${(churn as any).client_name}` : "NULL"} → persona=${churn ? "ELIS" : "CECILIA"}`);
+    // ============ RETENÇÃO FINAL CONTEXT ============
+    const { data: retencaoRows } = await admin
+      .from("retencao_final_alvo")
+      .select("client_name, motivo_categoria, motivo_raw, city, plano, plano_valor, valor_em_aberto, tenure_days")
+      .eq("conversation_id", conversation_id)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const retencao = retencaoRows?.[0] ?? null;
+
+    churnContext = buildChurnContext(churn as any) + buildRetencaoFinalContext(retencao as any);
+    console.log(`[persona] conversation_id=${conversation_id} churn=${churn ? "YES" : "NO"} retencao=${retencao ? "YES" : "NO"}`);
 
     const ixcInstructions = `\n\n## Ferramentas IXC (ERP K2 Network)
 Você tem acesso ao ERP da K2 Network via tools. Use-as quando o usuário:
@@ -1224,7 +1233,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // - Se a conversa pertence a uma campanha de churn → persona é ELIS (K2 Network), SEM o prompt da Cecília/VerificaNet
     // - Caso contrário → persona é CECÍLIA (VerificaNet), prompt normal
     // Nunca misturar as duas no mesmo systemPrompt — isso fazia o modelo confundir as identidades.
-    const isChurnConversation = !!churn;
+    const isChurnConversation = !!churn || !!retencao;
 
     // Prompts e guia de humanização vêm da tabela whatsapp_ai_config (UI de Bot IA → Configuração).
     // Defaults só são usados se a coluna estiver vazia (não deveria acontecer — tem DEFAULT no banco).

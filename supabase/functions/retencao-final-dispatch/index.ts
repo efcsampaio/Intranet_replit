@@ -1,0 +1,177 @@
+// retencao-final-dispatch: drena alvos com status=ready, envia template
+// de abertura Cloud API (persona Elis) e abre uma conversa WhatsApp.
+// Pode ser chamada por cron, por usuário (admin/cobranca) ou pela import.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { loadBlacklist } from "../_shared/blacklist.ts";
+import { isWithinBusinessHours } from "../_shared/business-hours.ts";
+import {
+  getCloudCredentials,
+  sendTemplate,
+  sanitizePhone,
+  renderTemplatePreview,
+  firstName,
+} from "../_shared/whatsapp-cloud.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const TEMPLATE_NAME = Deno.env.get("RETENCAO_FINAL_TEMPLATE") || "retencao_final_abertura";
+const TEMPLATE_LANG = "pt_BR";
+
+const MOTIVO_FRIENDLY: Record<string, string> = {
+  inadimplencia: "questões financeiras",
+  mudanca_endereco: "uma possível mudança",
+  insatisfacao: "uma experiência abaixo do esperado",
+  outros: "motivos pessoais",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(JSON.stringify({ ok: false, error: "WhatsApp Cloud not configured" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const body = await req.json().catch(() => ({}));
+    const limit = Math.min(Number((body as any)?.limit ?? 10), 100);
+    const force = Boolean((body as any)?.force);
+
+    if (!force && !isWithinBusinessHours(new Date())) {
+      return new Response(JSON.stringify({ ok: true, processed: 0, skipped: "outside_business_hours" }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: due, error } = await admin
+      .from("retencao_final_alvo")
+      .select("id, client_name, phone, motivo_categoria, ixc_client_id, ixc_contract_id")
+      .eq("status", "ready")
+      .or(`scheduled_send_at.is.null,scheduled_send_at.lte.${new Date().toISOString()}`)
+      .order("created_at", { ascending: true })
+      .limit(limit);
+
+    if (error) {
+      return new Response(JSON.stringify({ ok: false, error: error.message }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const blacklist = await loadBlacklist(admin);
+    const results: any[] = [];
+
+    for (const row of due ?? []) {
+      const phone = sanitizePhone(row.phone || "");
+      if (!phone) {
+        await admin.from("retencao_final_alvo")
+          .update({ status: "failed", enrichment_error: "phone_vazio" })
+          .eq("id", row.id);
+        results.push({ id: row.id, ok: false, error: "phone_vazio" });
+        continue;
+      }
+
+      if (blacklist.has({ phone, clientId: row.ixc_client_id, contractId: row.ixc_contract_id })) {
+        await admin.from("retencao_final_alvo")
+          .update({ status: "blacklist" })
+          .eq("id", row.id);
+        results.push({ id: row.id, ok: false, skipped: "blacklist" });
+        continue;
+      }
+
+      // Conversa
+      let conversationId: string | null = null;
+      const { data: existing } = await admin
+        .from("whatsapp_conversations")
+        .select("id")
+        .eq("phone", phone)
+        .order("last_message_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existing?.id) {
+        conversationId = existing.id;
+      } else {
+        const { data: nc } = await admin
+          .from("whatsapp_conversations")
+          .insert({ phone, status: "open" })
+          .select("id")
+          .single();
+        conversationId = nc?.id ?? null;
+      }
+
+      const nomeStr = firstName(row.client_name) || "tudo bem";
+      const motivoStr = MOTIVO_FRIENDLY[row.motivo_categoria] || "motivos pessoais";
+
+      const sent = await sendTemplate({
+        creds,
+        phone,
+        templateName: TEMPLATE_NAME,
+        language: TEMPLATE_LANG,
+        variables: [nomeStr, motivoStr],
+      });
+      const preview = renderTemplatePreview(TEMPLATE_NAME, [nomeStr, motivoStr]) ||
+        `Olá, ${nomeStr}! Aqui é a Elis, da K2 Network. Vi que você está pensando em encerrar seu plano por ${motivoStr}. Antes disso, posso te oferecer uma última conversa? Tenho certeza que conseguimos um acordo que faça sentido para você.`;
+
+      if (sent.ok && conversationId) {
+        await admin.from("whatsapp_messages").insert({
+          conversation_id: conversationId,
+          role: "assistant",
+          content: preview,
+          wa_message_id: sent.messageId ?? null,
+          status: "sent",
+          metadata: { source: "retencao_final", template: TEMPLATE_NAME, alvo_id: row.id },
+        });
+        await admin.from("whatsapp_conversations")
+          .update({ last_message_at: new Date().toISOString() })
+          .eq("id", conversationId);
+      }
+
+      await admin.from("whatsapp_outreach").insert({
+        phone, message: preview, mode: "auto",
+        status: sent.ok ? "success" : "failed",
+        error: sent.ok ? null : sent.error,
+        evolution_response: { provider: "whatsapp_cloud", template: TEMPLATE_NAME, source: "retencao_final", ...sent.response },
+      });
+
+      if (sent.ok) {
+        await admin.from("retencao_final_alvo").update({
+          status: "sent",
+          sent_at: new Date().toISOString(),
+          conversation_id: conversationId,
+          total_tentativas: 1,
+          last_message_at: new Date().toISOString(),
+        }).eq("id", row.id);
+      } else {
+        await admin.from("retencao_final_alvo").update({
+          status: "failed",
+          enrichment_error: sent.error?.slice(0, 500) ?? "send_failed",
+        }).eq("id", row.id);
+      }
+
+      results.push({ id: row.id, ok: sent.ok, error: sent.ok ? null : sent.error });
+    }
+
+    const { count: pending } = await admin
+      .from("retencao_final_alvo")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "ready");
+
+    return new Response(JSON.stringify({
+      ok: true, processed: results.length, pending: pending ?? 0, results,
+    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("retencao-final-dispatch error:", msg);
+    return new Response(JSON.stringify({ ok: false, error: msg }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

@@ -1,0 +1,301 @@
+import { useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import {
+  Pagination, PaginationContent, PaginationItem, PaginationLink,
+  PaginationNext, PaginationPrevious,
+} from "@/components/ui/pagination";
+import {
+  Upload, Download, Play, LifeBuoy, Search, RefreshCcw,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus } from "@/hooks/useRetencaoFinal";
+import RetencaoFinalImportDialog from "./RetencaoFinalImportDialog";
+
+const PAGE_SIZE = 10;
+
+const MOTIVO_LABEL: Record<RetencaoMotivo, string> = {
+  inadimplencia: "Inadimplência",
+  mudanca_endereco: "Mudança de endereço",
+  insatisfacao: "Insatisfação",
+  outros: "Outros",
+};
+
+const MOTIVO_COLOR: Record<RetencaoMotivo, string> = {
+  inadimplencia: "bg-red-500/15 text-red-300 border-red-500/30",
+  mudanca_endereco: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  insatisfacao: "bg-purple-500/15 text-purple-300 border-purple-500/30",
+  outros: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+};
+
+const STATUS_LABEL: Record<RetencaoStatus, string> = {
+  pending_enrichment: "Sem dados",
+  ready: "Aguardando",
+  sent: "Enviado",
+  responded: "Respondeu",
+  recuperado: "Recuperado",
+  perdido: "Perdido",
+  cancelled: "Cancelado",
+  failed: "Falha",
+  blacklist: "Blacklist",
+};
+
+const STATUS_COLOR: Record<RetencaoStatus, string> = {
+  pending_enrichment: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  ready: "bg-blue-500/15 text-blue-300 border-blue-500/30",
+  sent: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+  responded: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  recuperado: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  perdido: "bg-red-500/15 text-red-300 border-red-500/30",
+  cancelled: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  failed: "bg-red-500/15 text-red-300 border-red-500/30",
+  blacklist: "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
+};
+
+function formatPhone(p?: string | null) {
+  if (!p) return "—";
+  const d = p.replace(/\D/g, "");
+  if (d.length < 10) return p;
+  const country = d.length > 11 ? d.slice(0, d.length - 11) : "";
+  const rest = d.slice(-11);
+  const ddd = rest.slice(0, 2);
+  const a = rest.slice(2, 7);
+  const b = rest.slice(7);
+  return `${country ? `+${country} ` : ""}(${ddd}) ${a}-${b}`;
+}
+
+export function AdminRetencaoFinal() {
+  const [importOpen, setImportOpen] = useState(false);
+  const [motivo, setMotivo] = useState<RetencaoMotivo | "all">("all");
+  const [status, setStatus] = useState<RetencaoStatus | "all">("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [dispatching, setDispatching] = useState(false);
+
+  const { rows, stats, loading, reload } = useRetencaoFinal({ motivo, status, search });
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const pageRows = useMemo(
+    () => rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [rows, page],
+  );
+
+  async function handleDispatch() {
+    setDispatching(true);
+    try {
+      const res: any = await dispatchRetencaoNow(20);
+      toast.success(`Disparados ${res?.processed ?? 0} clientes • ${res?.pending ?? 0} na fila`);
+      reload();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao disparar");
+    } finally {
+      setDispatching(false);
+    }
+  }
+
+  function exportXlsx() {
+    const data = rows.map((r) => ({
+      Nome: r.client_name,
+      Telefone: r.phone,
+      Cidade: r.city,
+      Motivo: MOTIVO_LABEL[r.motivo_categoria] ?? r.motivo_categoria,
+      "Motivo (texto)": r.motivo_raw,
+      Status: STATUS_LABEL[r.status] ?? r.status,
+      "Último envio": r.sent_at,
+      "Última msg": r.last_message_at,
+      Resultado: r.outcome,
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Retencao Final");
+    const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    const blob = new Blob([buf], { type: "application/octet-stream" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `retencao-final-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold flex items-center gap-2">
+            <LifeBuoy className="h-5 w-5 text-k2-cyan" />
+            Retenção Final
+          </h2>
+          <p className="text-sm text-slate-400 mt-1 max-w-2xl">
+            Clientes que já solicitaram cancelamento e aguardam encerramento. Última chance —
+            Elis aborda automaticamente com ofertas escalonadas conforme o motivo.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={reload} disabled={loading}>
+            <RefreshCcw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+            Atualizar
+          </Button>
+          <Button variant="ghost" onClick={exportXlsx} disabled={!rows.length}>
+            <Download className="h-4 w-4 mr-2" /> Exportar
+          </Button>
+          <Button onClick={handleDispatch} disabled={dispatching || !stats.ready}
+            className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30">
+            <Play className="h-4 w-4 mr-2" />
+            Disparar fila ({stats.ready})
+          </Button>
+          <Button onClick={() => setImportOpen(true)}
+            className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
+            <Upload className="h-4 w-4 mr-2" /> Importar XLSX
+          </Button>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <KpiCard label="Total" value={stats.total} />
+        <KpiCard label="Sem dados" value={stats.pending} tone="slate" />
+        <KpiCard label="Aguardando" value={stats.ready} tone="blue" />
+        <KpiCard label="Enviados" value={stats.sent} tone="cyan" />
+        <KpiCard label="Responderam" value={stats.responded} tone="amber" />
+        <KpiCard label="Recuperados" value={stats.recuperado} tone="emerald" />
+        <KpiCard label="Perdidos" value={stats.perdido} tone="red" />
+      </div>
+
+      <Card className="bg-slate-900/60 border-white/10 p-4 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+            <Input
+              placeholder="Buscar por nome…"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              className="pl-9 bg-slate-950/40 border-white/10"
+            />
+          </div>
+          <Select value={motivo} onValueChange={(v) => { setMotivo(v as any); setPage(1); }}>
+            <SelectTrigger className="bg-slate-950/40 border-white/10"><SelectValue placeholder="Motivo" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os motivos</SelectItem>
+              <SelectItem value="inadimplencia">Inadimplência</SelectItem>
+              <SelectItem value="mudanca_endereco">Mudança de endereço</SelectItem>
+              <SelectItem value="insatisfacao">Insatisfação</SelectItem>
+              <SelectItem value="outros">Outros</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={(v) => { setStatus(v as any); setPage(1); }}>
+            <SelectTrigger className="bg-slate-950/40 border-white/10"><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os status</SelectItem>
+              <SelectItem value="pending_enrichment">Sem dados</SelectItem>
+              <SelectItem value="ready">Aguardando</SelectItem>
+              <SelectItem value="sent">Enviado</SelectItem>
+              <SelectItem value="responded">Respondeu</SelectItem>
+              <SelectItem value="recuperado">Recuperado</SelectItem>
+              <SelectItem value="perdido">Perdido</SelectItem>
+              <SelectItem value="failed">Falha</SelectItem>
+              <SelectItem value="blacklist">Blacklist</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="rounded-lg border border-white/10 overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-white/10 hover:bg-transparent">
+                <TableHead className="text-slate-400">Cliente</TableHead>
+                <TableHead className="text-slate-400">Telefone</TableHead>
+                <TableHead className="text-slate-400">Cidade</TableHead>
+                <TableHead className="text-slate-400">Motivo</TableHead>
+                <TableHead className="text-slate-400">Status</TableHead>
+                <TableHead className="text-slate-400">Último envio</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow><TableCell colSpan={6} className="text-center text-slate-500 py-8">Carregando…</TableCell></TableRow>
+              ) : pageRows.length === 0 ? (
+                <TableRow><TableCell colSpan={6} className="text-center text-slate-500 py-8">
+                  Nenhum cliente. Importe um XLSX para começar.
+                </TableCell></TableRow>
+              ) : pageRows.map((r) => (
+                <TableRow key={r.id} className="border-white/5 hover:bg-white/5">
+                  <TableCell className="font-medium text-slate-200">{r.client_name}</TableCell>
+                  <TableCell className="text-slate-400">{formatPhone(r.phone)}</TableCell>
+                  <TableCell className="text-slate-400">{r.city ?? "—"}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={MOTIVO_COLOR[r.motivo_categoria] ?? ""}>
+                      {MOTIVO_LABEL[r.motivo_categoria] ?? r.motivo_categoria}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={STATUS_COLOR[r.status] ?? ""}>
+                      {STATUS_LABEL[r.status] ?? r.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-slate-400 text-sm">
+                    {r.sent_at ? new Date(r.sent_at).toLocaleString("pt-BR") : "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {totalPages > 1 && (
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious onClick={() => setPage((p) => Math.max(1, p - 1))} />
+              </PaginationItem>
+              {Array.from({ length: totalPages }).slice(0, 7).map((_, i) => {
+                const p = i + 1;
+                return (
+                  <PaginationItem key={p}>
+                    <PaginationLink isActive={p === page} onClick={() => setPage(p)}>{p}</PaginationLink>
+                  </PaginationItem>
+                );
+              })}
+              <PaginationItem>
+                <PaginationNext onClick={() => setPage((p) => Math.min(totalPages, p + 1))} />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        )}
+      </Card>
+
+      <RetencaoFinalImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={() => reload()}
+      />
+    </div>
+  );
+}
+
+function KpiCard({ label, value, tone }: { label: string; value: number; tone?: "slate" | "blue" | "cyan" | "amber" | "emerald" | "red" }) {
+  const colors: Record<string, string> = {
+    slate: "border-slate-500/30 bg-slate-500/5",
+    blue: "border-blue-500/30 bg-blue-500/5",
+    cyan: "border-cyan-500/30 bg-cyan-500/5",
+    amber: "border-amber-500/30 bg-amber-500/5",
+    emerald: "border-emerald-500/30 bg-emerald-500/5",
+    red: "border-red-500/30 bg-red-500/5",
+    default: "border-white/10 bg-slate-900/40",
+  };
+  const cls = colors[tone ?? "default"];
+  return (
+    <Card className={`p-3 ${cls}`}>
+      <div className="text-xs text-slate-400 uppercase tracking-wide">{label}</div>
+      <div className="text-2xl font-semibold text-slate-100 mt-1">{value}</div>
+    </Card>
+  );
+}
+
+export default AdminRetencaoFinal;
