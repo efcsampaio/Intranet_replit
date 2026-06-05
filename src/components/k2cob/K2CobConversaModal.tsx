@@ -39,32 +39,56 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [matchedPhone, setMatchedPhone] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || !phone) return;
+    if (!open || (!phone && !clientName)) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
       setError(null);
       setMessages([]);
-      const normalized = normalize(phone);
-      const { data: convs, error: e1 } = await supabase
-        .from("k2cob_conversations")
-        .select("id")
-        .eq("phone", normalized)
-        .order("last_message_at", { ascending: false });
-      if (cancelled) return;
-      if (e1) {
-        setError(e1.message);
-        setLoading(false);
-        return;
+      setMatchedPhone(null);
+      const normalized = phone ? normalize(phone) : "";
+      let convs: { id: string; phone: string | null }[] = [];
+
+      if (normalized) {
+        const { data, error: e1 } = await supabase
+          .from("k2cob_conversations")
+          .select("id, phone")
+          .eq("phone", normalized)
+          .order("last_message_at", { ascending: false });
+        if (cancelled) return;
+        if (e1) {
+          setError(e1.message);
+          setLoading(false);
+          return;
+        }
+        convs = (data ?? []) as { id: string; phone: string | null }[];
       }
+
+      if (convs.length === 0 && clientName?.trim()) {
+        const { data, error: e1 } = await supabase
+          .from("k2cob_conversations")
+          .select("id, phone")
+          .ilike("client_name", clientName.trim())
+          .order("last_message_at", { ascending: false });
+        if (cancelled) return;
+        if (e1) {
+          setError(e1.message);
+          setLoading(false);
+          return;
+        }
+        convs = (data ?? []) as { id: string; phone: string | null }[];
+      }
+      if (cancelled) return;
       const ids = (convs ?? []).map((c) => c.id);
       if (ids.length === 0) {
         setMessages([]);
         setLoading(false);
         return;
       }
+      setMatchedPhone(convs[0]?.phone ?? null);
       const { data: msgs, error: e2 } = await supabase
         .from("k2cob_messages")
         .select("id, direction, body, created_at, wa_status, imported_from")
@@ -83,7 +107,7 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
     return () => {
       cancelled = true;
     };
-  }, [open, phone]);
+  }, [open, phone, clientName]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -92,7 +116,9 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
           <DialogTitle className="flex items-center gap-2">
             <MessageCircle className="h-4 w-4 text-cyan-400" />
             Conversa K2Cob {clientName ? `· ${clientName}` : ""}
-            {phone && <span className="text-xs font-mono text-slate-400 ml-2">{phone}</span>}
+            {(matchedPhone || phone) && (
+              <span className="text-xs font-mono text-slate-400 ml-2">{matchedPhone || phone}</span>
+            )}
           </DialogTitle>
         </DialogHeader>
 
