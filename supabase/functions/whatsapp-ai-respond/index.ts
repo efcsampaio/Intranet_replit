@@ -458,7 +458,22 @@ async function executeHandoffRetencao(opts: {
           motivo: retencao.motivo_categoria,
         },
       });
+
+      // Importa histórico (últimos 7 dias) da conversa Cecília → K2Cob (idempotente)
+      try {
+        const { data: imported, error: impErr } = await admin.rpc("k2cob_import_history", {
+          _conversation_id: k2cobConvId,
+          _phone: phone,
+          _origin: "retencao_final",
+          _days: 7,
+        });
+        if (impErr) console.warn("[handoff-retencao] import history error:", impErr.message);
+        else console.log("[handoff-retencao] imported messages:", imported);
+      } catch (e) {
+        console.warn("[handoff-retencao] import history failed:", e);
+      }
     }
+
   } catch (err) {
     console.error("[handoff-retencao] erro ao rotear para K2Cob", err instanceof Error ? err.message : String(err));
   }
