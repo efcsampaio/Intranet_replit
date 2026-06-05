@@ -213,7 +213,7 @@ Deno.serve(async (req) => {
         skipped++; results.push({ contractId, skipped: "blacklist" }); continue;
       }
 
-      const templateName = pickTemplate(bucket, Number(alvo.dias_atraso ?? 0));
+      const templateName = pickTemplate(bucket, Number(alvo.dias_atraso ?? 0), alvo.data_ativacao);
       if (!templateName || !ALLOWED_TEMPLATES.has(templateName)) {
         skipped++; results.push({ contractId, skipped: "no_template" }); continue;
       }
