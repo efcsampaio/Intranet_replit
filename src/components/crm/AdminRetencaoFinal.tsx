@@ -141,7 +141,7 @@ export function AdminRetencaoFinal() {
     }
   }
 
-
+  function exportXlsx() {
     const data = rows.map((r) => ({
       Nome: r.client_name,
       Telefone: r.phone,
