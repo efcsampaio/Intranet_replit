@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 export type RetencaoMotivo = "inadimplencia" | "mudanca_endereco" | "insatisfacao" | "outros";
 export type RetencaoStatus =
   | "pending_enrichment" | "ready" | "sent" | "responded"
-  | "recuperado" | "perdido" | "cancelled" | "failed" | "blacklist";
+  | "encaminhado" | "recuperado" | "perdido" | "cancelled" | "failed" | "blacklist";
 
 export interface RetencaoFinalRow {
   id: string;
