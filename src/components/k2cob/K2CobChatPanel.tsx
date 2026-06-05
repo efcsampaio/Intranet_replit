@@ -3,7 +3,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { X, Send, UserPlus, Loader2, MessageSquareDashed, CheckCheck } from "lucide-react";
+import { X, Send, UserPlus, Loader2, MessageSquareDashed } from "lucide-react";
+import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useK2CobMessages } from "@/hooks/useK2CobMessages";
@@ -133,41 +135,59 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
               <p className="text-sm">Sem mensagens ainda.</p>
             </div>
           ) : (
-            messages.map((m) => {
+            messages.map((m, idx) => {
               const out = m.direction === "outbound";
+              const isImported = !!m.imported_from;
+              const prev = idx > 0 ? messages[idx - 1] : null;
+              const showHistDivider = isImported && !prev?.imported_from;
+              const showEndDivider = !isImported && prev?.imported_from;
               return (
-                <div
-                  key={m.id}
-                  className={`flex ${out ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${
-                      out
-                        ? "bg-cyan-600/90 text-white"
-                        : "bg-slate-800/80 text-slate-100 border border-slate-700/60"
-                    }`}
-                  >
-                    {m.body || <em className="opacity-70">[mídia]</em>}
+                <div key={m.id}>
+                  {showHistDivider && (
+                    <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="flex-1 border-t border-border/40" />
+                      <span>Histórico anterior ({m.imported_from === "retencao_final" ? "Cecília — Retenção Final" : "bot K2Cob"})</span>
+                      <div className="flex-1 border-t border-border/40" />
+                    </div>
+                  )}
+                  {showEndDivider && (
+                    <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-cyan-400/80">
+                      <div className="flex-1 border-t border-cyan-500/30" />
+                      <span>Início do atendimento K2Cob</span>
+                      <div className="flex-1 border-t border-cyan-500/30" />
+                    </div>
+                  )}
+                  <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
                     <div
-                      className={`mt-1 flex items-center gap-1 text-[10px] ${
-                        out ? "text-cyan-100/80" : "text-slate-400"
-                      }`}
+                      className={`max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                        out
+                          ? "bg-cyan-600/90 text-white"
+                          : "bg-slate-800/80 text-slate-100 border border-slate-700/60"
+                      } ${isImported ? "opacity-70" : ""}`}
                     >
-                      <span>
-                        {new Date(m.created_at).toLocaleTimeString("pt-BR", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                      {out && m.wa_status && (
-                        <CheckCheck className="h-3 w-3" />
-                      )}
+                      {m.body || <em className="opacity-70">[mídia]</em>}
+                      <div
+                        className={`mt-1 flex items-center gap-1 text-[10px] ${
+                          out ? "text-cyan-100/80" : "text-slate-400"
+                        }`}
+                      >
+                        <span>
+                          {new Date(m.created_at).toLocaleTimeString("pt-BR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                        {out && !isImported && (
+                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
               );
             })
           )}
+
         </div>
 
         {/* Composer */}

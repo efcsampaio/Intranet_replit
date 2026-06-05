@@ -42,6 +42,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
 import { useK2CobMessages } from "@/hooks/useK2CobMessages";
 import { cn } from "@/lib/utils";
+import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+
 
 type Tab = "aguardando" | "meus";
 
@@ -371,38 +373,62 @@ function ChatView({ conversation }: { conversation: any }) {
             <p className="text-sm">Sem mensagens ainda.</p>
           </div>
         ) : (
-          messages.map((m) => {
+          messages.map((m, idx) => {
             const out = m.direction === "outbound";
+            const isImported = !!(m as any).imported_from;
+            const prev = idx > 0 ? messages[idx - 1] : null;
+            const showHistDivider = isImported && !(prev as any)?.imported_from;
+            const showEndDivider = !isImported && (prev as any)?.imported_from;
             return (
-              <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
-                <div
-                  className={cn(
-                    "max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words",
-                    out
-                      ? "bg-cyan-600/90 text-white"
-                      : "bg-slate-800/80 text-slate-100 border border-slate-700/60",
-                  )}
-                >
-                  {m.body || <em className="opacity-70">[mídia]</em>}
+              <div key={m.id}>
+                {showHistDivider && (
+                  <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <div className="flex-1 border-t border-border/40" />
+                    <span>Histórico anterior ({(m as any).imported_from === "retencao_final" ? "Cecília — Retenção Final" : "bot K2Cob"})</span>
+                    <div className="flex-1 border-t border-border/40" />
+                  </div>
+                )}
+                {showEndDivider && (
+                  <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-cyan-400/80">
+                    <div className="flex-1 border-t border-cyan-500/30" />
+                    <span>Início do atendimento K2Cob</span>
+                    <div className="flex-1 border-t border-cyan-500/30" />
+                  </div>
+                )}
+                <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
                   <div
                     className={cn(
-                      "mt-1 flex items-center gap-1 text-[10px]",
-                      out ? "text-cyan-100/80" : "text-slate-400",
+                      "max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words",
+                      out
+                        ? "bg-cyan-600/90 text-white"
+                        : "bg-slate-800/80 text-slate-100 border border-slate-700/60",
+                      isImported && "opacity-70",
                     )}
                   >
-                    <span>
-                      {new Date(m.created_at).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                    {out && m.wa_status && <CheckCheck className="h-3 w-3" />}
+                    {m.body || <em className="opacity-70">[mídia]</em>}
+                    <div
+                      className={cn(
+                        "mt-1 flex items-center gap-1 text-[10px]",
+                        out ? "text-cyan-100/80" : "text-slate-400",
+                      )}
+                    >
+                      <span>
+                        {new Date(m.created_at).toLocaleTimeString("pt-BR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                      {out && !isImported && (
+                        <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
             );
           })
         )}
+
       </div>
 
       <div className="border-t border-border/40 p-3">
