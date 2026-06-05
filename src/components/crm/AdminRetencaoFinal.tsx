@@ -332,8 +332,13 @@ export function AdminRetencaoFinal() {
                   Nenhum cliente. Importe um XLSX para começar.
                 </TableCell></TableRow>
               ) : pageRows.map((r) => (
-                <TableRow key={r.id} className="border-white/5 hover:bg-white/5">
-                  <TableCell className="font-medium text-slate-200">{r.client_name}</TableCell>
+                <TableRow
+                  key={r.id}
+                  className="border-white/5 hover:bg-white/5 cursor-pointer"
+                  onClick={() => setConvClient(r)}
+                  title="Ver conversa"
+                >
+                  <TableCell className="font-medium text-slate-200 underline-offset-2 hover:underline">{r.client_name}</TableCell>
                   <TableCell className="text-slate-400">{formatPhone(r.phone)}</TableCell>
                   <TableCell className="text-slate-400">{r.city ?? "—"}</TableCell>
                   <TableCell>
