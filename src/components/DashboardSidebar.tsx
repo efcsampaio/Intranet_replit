@@ -122,12 +122,13 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const isAdmin = user?.role === "admin";
   const isNoc = user?.role === "noc";
   const isSupervisor = user?.role === "supervisor";
-  const strictSidebar = isNoc || isSupervisor;
+  const isCobranca = user?.role === "cobranca";
+  const strictSidebar = isNoc || isSupervisor || isCobranca;
 
   const allowedMenuItems = menuItems.filter((item) => {
     // Admin: enxerga tudo
     if (isAdmin) return true;
-    // NOC e Supervisor: veem apenas o que está explicitamente liberado em sidebarItems
+    // NOC, Supervisor e Cobrança: veem apenas o que está explicitamente liberado em sidebarItems
     if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;
     if (item.adminOnly) return false;
     if (!item.configurable) return true;
