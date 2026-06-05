@@ -109,6 +109,13 @@ async function fetchClientesByIds(apiToken: string, ids: string[]): Promise<Reco
         grid_param: grid,
       });
       const reg = Array.isArray(data?.registros) ? data.registros : [];
+      if (i === 0 && reg[0]) {
+        console.log("[sync-alvo] sample cliente keys:", Object.keys(reg[0]).join(","));
+        const phoneLike = Object.keys(reg[0]).filter((k) => /fone|telef|celular|whats|phone/i.test(k));
+        console.log("[sync-alvo] sample cliente phone-like fields:", JSON.stringify(
+          Object.fromEntries(phoneLike.map((k) => [k, reg[0][k]])),
+        ));
+      }
       for (const c of reg) {
         map[String(c.id)] = c;
       }
