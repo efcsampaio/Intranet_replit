@@ -152,10 +152,11 @@ Deno.serve(async (req) => {
 
 
 
-    // Carrega blacklist + contratos que JÁ receberam outreach nesse bucket
-    // (evita reenviar e respeita exclusões).
-    const [bl, sentRes] = await Promise.all([
+    // Carrega blacklist + protegidos por retenção final + contratos que JÁ
+    // receberam outreach nesse bucket (evita reenviar e respeita exclusões).
+    const [bl, rf, sentRes] = await Promise.all([
       loadBlacklist(admin),
+      loadRetencaoFinalProtegidos(admin),
       admin
         .from("k2cob_outreach")
         .select("ixc_contract_id")
@@ -205,6 +206,15 @@ Deno.serve(async (req) => {
         })
       ) {
         skipped++; results.push({ contractId, skipped: "blacklist" }); continue;
+      }
+      if (
+        rf.has({
+          phone: phoneE164,
+          clientId: alvo.ixc_client_id,
+          contractId,
+        })
+      ) {
+        skipped++; results.push({ contractId, skipped: "retencao_final" }); continue;
       }
 
       const templateName = pickTemplate(bucket, Number(alvo.dias_atraso ?? 0), alvo.data_ativacao);
