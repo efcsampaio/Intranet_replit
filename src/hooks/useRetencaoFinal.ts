@@ -39,7 +39,7 @@ export interface RetencaoStats {
 
 export function useRetencaoFinal(options?: { motivo?: RetencaoMotivo | "all"; status?: RetencaoStatus | "all"; search?: string }) {
   const [rows, setRows] = useState<RetencaoFinalRow[]>([]);
-  const [stats, setStats] = useState<RetencaoStats>({ total: 0, pending: 0, ready: 0, sent: 0, responded: 0, recuperado: 0, perdido: 0, failed: 0 });
+  const [stats, setStats] = useState<RetencaoStats>({ total: 0, pending: 0, ready: 0, sent: 0, responded: 0, encaminhado: 0, recuperado: 0, perdido: 0, failed: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
