@@ -13,6 +13,42 @@ const corsHeaders = {
 
 type Motivo = "inadimplencia" | "mudanca_endereco" | "insatisfacao" | "outros";
 
+const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+
+async function ixcRequest(apiToken: string, endpoint: string, payload: Record<string, unknown>): Promise<any> {
+  const url = `${IXC_BASE_URL}/${endpoint}`;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Authorization: `Basic ${btoa(apiToken)}`,
+    ixcsoft: "listar",
+  };
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(payload)) {
+    params.append(k, typeof v === "string" ? v : JSON.stringify(v));
+  }
+  const res = await fetch(url, { method: "POST", headers, body: params.toString() });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+function onlyDigits(s?: string | null): string {
+  return (s || "").toString().replace(/\D/g, "");
+}
+
+async function fetchPhoneFromIxc(apiToken: string, clientId: string): Promise<string | null> {
+  try {
+    const r = await ixcRequest(apiToken, "cliente", {
+      qtype: "cliente.id", query: String(clientId), oper: "=", page: "1", rp: "1",
+    });
+    const rec = Array.isArray(r?.registros) ? r.registros[0] : null;
+    if (!rec) return null;
+    const p = onlyDigits(rec.telefone_celular) || onlyDigits(rec.whatsapp) || onlyDigits(rec.telefone_primario) || onlyDigits(rec.fone);
+    return p && p.length >= 10 ? p : null;
+  } catch {
+    return null;
+  }
+}
+
 function classifyMotivo(raw: string): Motivo {
   const s = (raw || "").toLowerCase();
   if (!s.trim()) return "outros";
