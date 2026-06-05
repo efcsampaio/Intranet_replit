@@ -55,6 +55,10 @@ function normalizePhone(p?: string | null) {
   return d.startsWith("55") ? d : "55" + d;
 }
 
+function normalizeName(name?: string | null) {
+  return (name ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+}
+
 async function chunked<T, R>(arr: T[], size: number, fn: (chunk: T[]) => Promise<R[]>): Promise<R[]> {
   const out: R[] = [];
   for (let i = 0; i < arr.length; i += size) {
@@ -179,6 +183,9 @@ export default function K2CobAlvoListDialog({
       const phones = Array.from(
         new Set(baseRows.map((r) => normalizePhone(r.phone)).filter(Boolean)),
       );
+      const clientNames = Array.from(
+        new Set(baseRows.map((r) => String(r.client_name ?? "").trim()).filter(Boolean)),
+      );
 
       // Latest outreach per contract
       const outreach = await chunked(contractIds, 200, async (chunk) => {
@@ -200,23 +207,35 @@ export default function K2CobAlvoListDialog({
       const convs = await chunked(phones, 200, async (chunk) => {
         const { data: c } = await supabase
           .from("k2cob_conversations" as any)
-          .select("phone,status,assigned_to")
+          .select("phone,client_name,status,assigned_to")
           .in("phone", chunk);
         return (c as any[]) ?? [];
       });
+      const convsByName = await chunked(clientNames, 200, async (chunk) => {
+        const { data: c } = await supabase
+          .from("k2cob_conversations" as any)
+          .select("phone,client_name,status,assigned_to")
+          .in("client_name", chunk);
+        return (c as any[]) ?? [];
+      });
       const convPhones = new Set<string>();
-      for (const c of convs) {
+      const convNames = new Set<string>();
+      for (const c of [...convs, ...convsByName]) {
         if (c.assigned_to || ["em_atendimento", "encerrada", "aguardando_pagamento"].includes(c.status)) {
-          convPhones.add(c.phone);
+          const cp = normalizePhone(c.phone);
+          const cn = normalizeName(c.client_name);
+          if (cp) convPhones.add(cp);
+          if (cn) convNames.add(cn);
         }
       }
 
       const computed: Row[] = baseRows.map((r) => {
         let status: RowStatus;
         const np = normalizePhone(r.phone);
+        const nn = normalizeName(r.client_name);
         const o = outMap.get(r.ixc_contract_id);
         if (!np) status = "sem_dados";
-        else if (convPhones.has(np)) status = "encaminhado";
+        else if (convPhones.has(np) || convNames.has(nn)) status = "encaminhado";
         else if (o?.replied_at) status = "respondeu";
         else if (o?.sent_at) status = "enviado";
         else status = "aguardando";
