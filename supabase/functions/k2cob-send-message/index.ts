@@ -7,6 +7,7 @@ import {
   sendText,
 } from "../_shared/whatsapp-cloud.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
+import { loadRetencaoFinalProtegidos } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
