@@ -320,38 +320,7 @@ function SubCard({
     { label: "Evoluíram", v: f?.evoluiram ?? 0, color: "bg-rose-500" },
   ];
   const isHumano = template?.toLowerCase().includes("humano");
-  const [dispatching, setDispatching] = useState(false);
-  // Buckets sem template aprovado (novo/fiel) — botão desabilitado por enquanto.
-  const dispatchBlocked = bucketKey === "bloq_31_60" || bucketKey === "bloq_mais_60";
 
-  const handleDispatch = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!bucketKey || dispatching) return;
-    if (dispatchBlocked) {
-      toast.error("Templates novo/fiel ainda não aprovados para este card.");
-      return;
-    }
-    const confirmMsg = `Disparar até 10 mensagens para "${label}"?\nO sistema escolhe o template correto por cliente e ignora quem já recebeu nesse bucket.`;
-    if (!window.confirm(confirmMsg)) return;
-    setDispatching(true);
-    try {
-      const { data: resp, error } = await supabase.functions.invoke("k2cob-batch-dispatch", {
-        body: { bucket_key: bucketKey, limit: 10 },
-      });
-      if (error) throw error;
-      const sent = (resp as any)?.sent ?? 0;
-      const skipped = (resp as any)?.skipped ?? 0;
-      if (sent > 0) {
-        toast.success(`Enviadas ${sent} mensagem(ns). Ignoradas: ${skipped}.`);
-      } else {
-        toast.warning(`Nenhuma mensagem enviada (ignoradas: ${skipped}).`);
-      }
-    } catch (err: any) {
-      toast.error(`Falha no disparo: ${err?.message ?? "erro desconhecido"}`);
-    } finally {
-      setDispatching(false);
-    }
-  };
 
   return (
     <div
