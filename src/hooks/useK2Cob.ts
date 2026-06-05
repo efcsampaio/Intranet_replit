@@ -22,6 +22,7 @@ export interface K2CobConversation {
   pix_titulo_id?: string | null;
   payment_confirmed_at?: string | null;
   payment_checked_at?: string | null;
+  origem?: string | null;
 }
 
 
