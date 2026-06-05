@@ -31,6 +31,7 @@ export interface RetencaoStats {
   ready: number;
   sent: number;
   responded: number;
+  encaminhado: number;
   recuperado: number;
   perdido: number;
   failed: number;
