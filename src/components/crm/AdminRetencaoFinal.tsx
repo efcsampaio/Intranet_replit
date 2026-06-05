@@ -194,8 +194,58 @@ export function AdminRetencaoFinal() {
             className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
             <Upload className="h-4 w-4 mr-2" /> Importar XLSX
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="text-red-300 hover:text-red-200 hover:bg-red-500/10">
+                <Trash2 className="h-4 w-4 mr-2" /> Excluir base
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                disabled={!rows.length}
+                onClick={() => setDeleteScope("filtered")}
+              >
+                Excluir filtrados ({rows.length})
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-red-400 focus:text-red-300"
+                onClick={() => setDeleteScope("all")}
+              >
+                Excluir toda a base
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={() => setImportOpen(true)}
+            className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
+            <Upload className="h-4 w-4 mr-2" /> Importar XLSX
+          </Button>
         </div>
       </header>
+
+      <AlertDialog open={!!deleteScope} onOpenChange={(o) => !o && setDeleteScope(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {deleteScope === "all" ? "Excluir toda a base?" : "Excluir registros filtrados?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteScope === "all"
+                ? "Isso vai apagar TODOS os clientes da Retenção Final. Ação irreversível."
+                : `Serão excluídos ${rows.length} registros que correspondem aos filtros atuais. Ação irreversível.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(e) => { e.preventDefault(); handleDelete(); }}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deleting ? "Excluindo…" : "Confirmar exclusão"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
         <KpiCard label="Total" value={stats.total} />
