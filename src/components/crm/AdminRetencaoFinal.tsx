@@ -113,7 +113,35 @@ export function AdminRetencaoFinal() {
     }
   }
 
-  function exportXlsx() {
+  async function handleDelete() {
+    if (!deleteScope) return;
+    setDeleting(true);
+    try {
+      let q = supabase.from("retencao_final_alvo").delete();
+      if (deleteScope === "filtered") {
+        if (motivo !== "all") q = q.eq("motivo_categoria", motivo);
+        if (status !== "all") q = q.eq("status", status);
+        if (search.trim()) q = q.ilike("client_name", `%${search.trim()}%`);
+        if (motivo === "all" && status === "all" && !search.trim()) {
+          // sem filtros = mesmo efeito que "all": exigir confirmação explícita
+          q = q.not("id", "is", null);
+        }
+      } else {
+        q = q.not("id", "is", null);
+      }
+      const { error, count } = await q.select("id", { count: "exact", head: true });
+      if (error) throw error;
+      toast.success(`Excluídos ${count ?? 0} registros`);
+      setDeleteScope(null);
+      reload();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao excluir");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+
     const data = rows.map((r) => ({
       Nome: r.client_name,
       Telefone: r.phone,
