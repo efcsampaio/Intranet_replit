@@ -204,24 +204,41 @@ export default function K2CobAlvoListDialog({
         }
       }
 
-      // Conversations by phone — encaminhamento se houver conversa atribuída ou encerrada
+      // Conversations by contract/phone/name — encaminhamento se houver conversa atribuída ou encerrada
+      const convsByContract = await chunked(contractIds, 200, async (chunk) => {
+        const { data: c } = await supabase
+          .from("k2cob_conversations" as any)
+          .select("id,ixc_contract_id,phone,client_name,status,assigned_to")
+          .in("ixc_contract_id", chunk);
+        return (c as any[]) ?? [];
+      });
       const convs = await chunked(phones, 200, async (chunk) => {
         const { data: c } = await supabase
           .from("k2cob_conversations" as any)
-          .select("phone,client_name,status,assigned_to")
+          .select("id,ixc_contract_id,phone,client_name,status,assigned_to")
           .in("phone", chunk);
         return (c as any[]) ?? [];
       });
       const convsByName = await chunked(clientNames, 200, async (chunk) => {
         const { data: c } = await supabase
           .from("k2cob_conversations" as any)
-          .select("phone,client_name,status,assigned_to")
+          .select("id,ixc_contract_id,phone,client_name,status,assigned_to")
           .in("client_name", chunk);
         return (c as any[]) ?? [];
       });
+      const allConvs = [...convsByContract, ...convs, ...convsByName];
       const convPhones = new Set<string>();
       const convNames = new Set<string>();
-      for (const c of [...convs, ...convsByName]) {
+      const convKeys = new Map<string, { contract?: string; phone: string; name: string }>();
+      for (const c of allConvs) {
+        const id = String(c.id ?? "");
+        if (id && !convKeys.has(id)) {
+          convKeys.set(id, {
+            contract: c.ixc_contract_id ? String(c.ixc_contract_id) : undefined,
+            phone: normalizePhone(c.phone),
+            name: normalizeName(c.client_name),
+          });
+        }
         if (c.assigned_to || ["em_atendimento", "encerrada", "aguardando_pagamento"].includes(c.status)) {
           const cp = normalizePhone(c.phone);
           const cn = normalizeName(c.client_name);
@@ -230,15 +247,47 @@ export default function K2CobAlvoListDialog({
         }
       }
 
+      // Fallback: algumas interações K2Cob foram registradas em k2cob_messages
+      // sem linha correspondente em k2cob_outreach. O modal deve refletir essas mensagens.
+      const convIds = Array.from(convKeys.keys());
+      const messages = await chunked(convIds, 200, async (chunk) => {
+        const { data: m } = await supabase
+          .from("k2cob_messages" as any)
+          .select("conversation_id,direction,created_at")
+          .in("conversation_id", chunk)
+          .order("created_at", { ascending: true });
+        return (m as any[]) ?? [];
+      });
+      const msgMap = new Map<string, { sent_at: string | null; replied_at: string | null }>();
+      const mergeMsg = (key: string, direction: string, createdAt: string) => {
+        if (!key) return;
+        const prev = msgMap.get(key) ?? { sent_at: null, replied_at: null };
+        if (direction === "outbound" && (!prev.sent_at || createdAt < prev.sent_at)) prev.sent_at = createdAt;
+        if (direction === "inbound" && (!prev.replied_at || createdAt < prev.replied_at)) prev.replied_at = createdAt;
+        msgMap.set(key, prev);
+      };
+      for (const m of messages) {
+        const keys = convKeys.get(String(m.conversation_id ?? ""));
+        if (!keys) continue;
+        const direction = String(m.direction ?? "");
+        const createdAt = String(m.created_at ?? "");
+        mergeMsg(keys.contract ?? "", direction, createdAt);
+        mergeMsg(keys.phone, direction, createdAt);
+        mergeMsg(keys.name, direction, createdAt);
+      }
+
       const computed: Row[] = baseRows.map((r) => {
         let status: RowStatus;
         const np = normalizePhone(r.phone);
         const nn = normalizeName(r.client_name);
         const o = outMap.get(r.ixc_contract_id);
+        const m = msgMap.get(String(r.ixc_contract_id)) ?? msgMap.get(np) ?? msgMap.get(nn);
+        const sentAt = o?.sent_at ?? m?.sent_at;
+        const repliedAt = o?.replied_at ?? m?.replied_at;
         if (!np) status = "sem_dados";
         else if (convPhones.has(np) || convNames.has(nn)) status = "encaminhado";
-        else if (o?.replied_at) status = "respondeu";
-        else if (o?.sent_at) status = "enviado";
+        else if (repliedAt) status = "respondeu";
+        else if (sentAt) status = "enviado";
         else status = "aguardando";
         return { ...r, _status: status } as Row;
       });
