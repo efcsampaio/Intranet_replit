@@ -132,29 +132,42 @@ export default function K2CobAlvoListDialog({
       setSearch("");
       setStatusFilter("all");
 
-      let q = supabase
-        .from("k2cob_contratos_alvo" as any)
-        .select("ixc_contract_id,client_name,phone,valor_em_aberto,dias_atraso,data_ativacao")
-        .eq("status_label", filter.statusLabel)
-        .order("dias_atraso", { ascending: false })
-        .limit(2000);
-      if (filter.minDias != null) q = q.gte("dias_atraso", filter.minDias);
-      if (filter.maxDias != null) q = q.lte("dias_atraso", filter.maxDias);
-      if (filter.tenure) {
-        const cutoff = new Date();
-        cutoff.setMonth(cutoff.getMonth() - 12);
-        const iso = cutoff.toISOString().slice(0, 10);
-        if (filter.tenure === "novo") q = q.gte("data_ativacao", iso);
-        else q = q.lt("data_ativacao", iso);
+      const buildQuery = (from: number, to: number) => {
+        let q = supabase
+          .from("k2cob_contratos_alvo" as any)
+          .select("ixc_contract_id,client_name,phone,valor_em_aberto,dias_atraso,data_ativacao")
+          .eq("status_label", filter.statusLabel)
+          .order("dias_atraso", { ascending: false })
+          .range(from, to);
+        if (filter.minDias != null) q = q.gte("dias_atraso", filter.minDias);
+        if (filter.maxDias != null) q = q.lte("dias_atraso", filter.maxDias);
+        if (filter.tenure) {
+          const cutoff = new Date();
+          cutoff.setMonth(cutoff.getMonth() - 12);
+          const iso = cutoff.toISOString().slice(0, 10);
+          if (filter.tenure === "novo") q = q.gte("data_ativacao", iso);
+          else q = q.lt("data_ativacao", iso);
+        }
+        return q;
+      };
+
+      const PAGE = 1000;
+      const HARD_CAP = 10000;
+      const baseRows: any[] = [];
+      for (let from = 0; from < HARD_CAP; from += PAGE) {
+        const { data, error } = await buildQuery(from, from + PAGE - 1);
+        if (cancelled) return;
+        if (error) break;
+        const batch = (data as any[]) ?? [];
+        baseRows.push(...batch);
+        if (batch.length < PAGE) break;
       }
-      const { data, error } = await q;
-      if (cancelled) return;
-      if (error || !data) {
+      if (baseRows.length === 0) {
         setRows([]);
         setLoading(false);
         return;
       }
-      const baseRows = data as any[];
+
       const contractIds = baseRows.map((r) => r.ixc_contract_id);
       const phones = Array.from(
         new Set(baseRows.map((r) => normalizePhone(r.phone)).filter(Boolean)),
