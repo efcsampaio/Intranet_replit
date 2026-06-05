@@ -52,3 +52,44 @@ export async function loadBlacklist(admin: ReturnType<typeof createClient>): Pro
     },
   };
 }
+
+// Clientes atualmente sob a esteira de "retenção final" não devem ser
+// impactados pelo K2Cob (cobrança). Eles já estão sendo trabalhados por outra
+// equipe/fluxo e qualquer mensagem da Isabela atrapalha a negociação de retenção.
+// Considera ativos todos os status exceto os terminais ('encerrado'/'cancelado'/'concluded').
+export async function loadRetencaoFinalProtegidos(
+  admin: ReturnType<typeof createClient>,
+): Promise<BlacklistSets> {
+  const phones = new Set<string>();
+  const clientIds = new Set<string>();
+  const contractIds = new Set<string>();
+
+  try {
+    const { data } = await admin
+      .from("retencao_final_alvo")
+      .select("phone, ixc_client_id, ixc_contract_id, status")
+      .not("status", "in", "(encerrado,cancelado,concluded)");
+
+    for (const row of (data ?? []) as any[]) {
+      const p = normalizeBlacklistPhone(row.phone);
+      if (p) phones.add(p);
+      if (row.ixc_client_id) clientIds.add(String(row.ixc_client_id));
+      if (row.ixc_contract_id) contractIds.add(String(row.ixc_contract_id));
+    }
+  } catch (e) {
+    console.warn("loadRetencaoFinalProtegidos failed:", e);
+  }
+
+  return {
+    phones,
+    clientIds,
+    contractIds,
+    has({ phone, clientId, contractId }) {
+      const p = normalizeBlacklistPhone(phone);
+      if (p && phones.has(p)) return true;
+      if (clientId && clientIds.has(String(clientId))) return true;
+      if (contractId && contractIds.has(String(contractId))) return true;
+      return false;
+    },
+  };
+}
