@@ -15,8 +15,17 @@ import {
   PaginationNext, PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  Upload, Download, Play, LifeBuoy, Search, RefreshCcw,
+  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2,
 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus } from "@/hooks/useRetencaoFinal";
 import RetencaoFinalImportDialog from "./RetencaoFinalImportDialog";
@@ -80,6 +89,8 @@ export function AdminRetencaoFinal() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dispatching, setDispatching] = useState(false);
+  const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
+  const [deleting, setDeleting] = useState(false);
 
   const { rows, stats, loading, reload } = useRetencaoFinal({ motivo, status, search });
 
@@ -99,6 +110,34 @@ export function AdminRetencaoFinal() {
       toast.error(e?.message ?? "Falha ao disparar");
     } finally {
       setDispatching(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteScope) return;
+    setDeleting(true);
+    try {
+      let q = supabase.from("retencao_final_alvo").delete();
+      if (deleteScope === "filtered") {
+        if (motivo !== "all") q = q.eq("motivo_categoria", motivo);
+        if (status !== "all") q = q.eq("status", status);
+        if (search.trim()) q = q.ilike("client_name", `%${search.trim()}%`);
+        if (motivo === "all" && status === "all" && !search.trim()) {
+          // sem filtros = mesmo efeito que "all": exigir confirmação explícita
+          q = q.not("id", "is", null);
+        }
+      } else {
+        q = q.not("id", "is", null);
+      }
+      const { data, error } = await q.select("id");
+      if (error) throw error;
+      toast.success(`Excluídos ${data?.length ?? 0} registros`);
+      setDeleteScope(null);
+      reload();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao excluir");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -155,8 +194,58 @@ export function AdminRetencaoFinal() {
             className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
             <Upload className="h-4 w-4 mr-2" /> Importar XLSX
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="text-red-300 hover:text-red-200 hover:bg-red-500/10">
+                <Trash2 className="h-4 w-4 mr-2" /> Excluir base
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                disabled={!rows.length}
+                onClick={() => setDeleteScope("filtered")}
+              >
+                Excluir filtrados ({rows.length})
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-red-400 focus:text-red-300"
+                onClick={() => setDeleteScope("all")}
+              >
+                Excluir toda a base
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={() => setImportOpen(true)}
+            className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
+            <Upload className="h-4 w-4 mr-2" /> Importar XLSX
+          </Button>
         </div>
       </header>
+
+      <AlertDialog open={!!deleteScope} onOpenChange={(o) => !o && setDeleteScope(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {deleteScope === "all" ? "Excluir toda a base?" : "Excluir registros filtrados?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteScope === "all"
+                ? "Isso vai apagar TODOS os clientes da Retenção Final. Ação irreversível."
+                : `Serão excluídos ${rows.length} registros que correspondem aos filtros atuais. Ação irreversível.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(e) => { e.preventDefault(); handleDelete(); }}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deleting ? "Excluindo…" : "Confirmar exclusão"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
         <KpiCard label="Total" value={stats.total} />

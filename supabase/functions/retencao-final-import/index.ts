@@ -16,9 +16,17 @@ type Motivo = "inadimplencia" | "mudanca_endereco" | "insatisfacao" | "outros";
 function classifyMotivo(raw: string): Motivo {
   const s = (raw || "").toLowerCase();
   if (!s.trim()) return "outros";
+
+  // 1) "Outros" tem prioridade: motivos pessoais/alheios à qualidade do serviço
+  //    (problemas pessoais, financeiros, familiares, falecimento, desemprego,
+  //     concorrência, sem uso, viagem, etc.) NÃO devem virar insatisfação.
+  if (/(problema[s]?\s*pessoa|pessoal|particular|fam[ií]li|doen|sa[úu]de|faleci|[óo]bito|morte|desemprego|sem\s*condi|financeir|dificuldade financeira|concorr|outro\s*provedor|outra\s*operadora|trocou\s*de\s*provedor|trocou\s*de\s*operadora|sem\s*uso|n[aã]o\s*usa|n[aã]o\s*utiliza|pouco\s*uso|viagem|temporari|aposentad|reforma|obra|venda\s*do\s*im[óo]vel|vendeu\s*a\s*casa|desocup|desistiu|cancelamento\s*a\s*pedido|a\s*pedido\s*do\s*cliente|motivo\s*pessoal)/i.test(s)) {
+    return "outros";
+  }
+
   if (/(inad|d[ií]vid|atras|fatur|boleto|pix|pagamento|pgto|d[ée]bito|cobran)/i.test(s)) return "inadimplencia";
   if (/(mud|endere|cidade|outra cidade|outro endere|mor[ae] em outro|trocou de end)/i.test(s)) return "mudanca_endereco";
-  if (/(insat|reclam|p[eé]ssim|ruim|lent|cai|qued|problema|suporte|atendimento|n[aã]o resolve)/i.test(s)) return "insatisfacao";
+  if (/(insat|reclam|p[eé]ssim|ruim|lent|cai|qued|instabil|oscil|suporte|atendimento|n[aã]o resolve|sem sinal|sem internet|wifi|wi-fi|velocidade|conex[aã]o)/i.test(s)) return "insatisfacao";
   return "outros";
 }
 
