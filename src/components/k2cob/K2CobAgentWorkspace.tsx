@@ -495,13 +495,35 @@ function ChatView({ conversation }: { conversation: any }) {
       </div>
 
       <div className="border-t border-border/40 p-3">
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+          onChange={handleFileSelected}
+        />
         <div className="flex items-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={handleAttachClick}
+            disabled={!isMine || uploading || sending}
+            title="Anexar arquivo (boleto PDF, imagem...)"
+            className="shrink-0"
+          >
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Paperclip className="h-4 w-4" />
+            )}
+          </Button>
           <Textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={
               isMine
-                ? "Escreva uma mensagem…"
+                ? "Escreva uma mensagem… (ou anexe um arquivo 📎)"
                 : "Clique em Atender para responder este cliente"
             }
             disabled={!isMine || sending}
@@ -524,7 +546,7 @@ function ChatView({ conversation }: { conversation: any }) {
           </Button>
         </div>
         <p className="text-[10px] text-muted-foreground mt-1.5">
-          Enter envia, Shift+Enter quebra linha.
+          Enter envia. Use o clipe 📎 para anexar boleto/imagem (vai como legenda se houver texto).
         </p>
       </div>
     </>
