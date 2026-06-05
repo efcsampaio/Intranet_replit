@@ -142,6 +142,7 @@ export default function K2CobAlvoKpis() {
                 statusLabel: "bloqueio_auto",
                 maxDias: 40,
                 title: "Bloqueio automático · até 10 dias",
+                bucketKey: "bloq_ate_10",
               }),
           },
           {
@@ -157,6 +158,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 50,
                 title: "Bloqueio automático · 11 a 20 dias",
                 hint: "Pós-desbloqueio de confiança",
+                bucketKey: "bloq_11_20",
               }),
           },
           {
@@ -172,6 +174,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 60,
                 title: "Bloqueio automático · 21 a 30 dias",
                 hint: "Retenção · parcelamento 4x",
+                bucketKey: "bloq_21_30",
               }),
           },
           {
@@ -187,6 +190,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 90,
                 title: "Bloqueio automático · 31 a 60 dias",
                 hint: "Template aplicado no disparo (novo <12m → 6x · fiel ≥12m → perdão)",
+                bucketKey: "bloq_31_60",
               }),
           },
           {
@@ -201,6 +205,7 @@ export default function K2CobAlvoKpis() {
                 minDias: 91,
                 title: "Bloqueio automático · +60 dias",
                 hint: "Template aplicado no disparo (novo <12m → 12x · fiel ≥12m → perdão)",
+                bucketKey: "bloq_mais_60",
               }),
           },
         ]}
