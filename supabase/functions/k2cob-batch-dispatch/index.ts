@@ -15,7 +15,7 @@ import {
   firstName,
   formatDateBR,
 } from "../_shared/whatsapp-cloud.ts";
-import { loadBlacklist, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
+import { loadBlacklist, loadRetencaoFinalProtegidos, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
