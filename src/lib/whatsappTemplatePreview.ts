@@ -22,6 +22,14 @@ const TEMPLATE_RENDERERS: Record<string, (vars: string[]) => string> = {
     `Olá, ${nome ?? "cliente"}! Aqui é a Cecília da K2 Network 💙\n\n` +
     `O técnico *${tecnico ?? "da K2"}* já está a caminho do seu endereço no período da *${periodo ?? "A confirmar"}*.\n\n` +
     `Qualquer coisa, é só me chamar por aqui!`,
+
+  retencao_final_ultima_chamada: ([nome]) =>
+    `Oi ${nome ?? "cliente"}, aqui é a Cecília da K2 Network. Vi que você solicitou o cancelamento e, antes de tudo seguir, queria uma última conversa com você. Você é um cliente importante pra gente. 🙏\n\n` +
+    `Tenho autorização da diretoria pra chegar no melhor acordo possível — desconto, upgrade de plano, parcelamento de débito, o que for preciso pra você ficar. Tudo está na mesa.\n\n` +
+    `Pode me dar 2 minutos?`,
+
+  retencao_final_abertura: ([nome, motivo]) =>
+    `Olá, ${nome ?? "cliente"}! Aqui é a Elis, da K2 Network. Vi que você está pensando em encerrar seu plano por ${motivo ?? "motivos pessoais"}. Antes disso, posso te oferecer uma última conversa? Tenho certeza que conseguimos um acordo que faça sentido para você.`,
 };
 
 const TEMPLATE_REGEX = /^\[template:([a-z0-9_]+)\]\s*(.*)$/is;
