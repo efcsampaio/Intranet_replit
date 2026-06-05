@@ -426,7 +426,29 @@ export default function K2CobAlvoListDialog({
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1" /> XLSX
           </button>
+          {filter?.bucketKey && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleDispatch}
+              disabled={dispatching || dispatchBlocked || loading}
+              title={
+                dispatchBlocked
+                  ? "Templates novo/fiel ainda não aprovados"
+                  : "Dispara até 10 mensagens, escolhendo o template correto por cliente"
+              }
+              className="h-8 gap-1.5 border border-cyan-500/30 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 text-xs whitespace-nowrap"
+            >
+              {dispatching ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              Disparar 10
+            </Button>
+          )}
         </div>
+
 
         <div className="max-h-[55vh] overflow-auto rounded-md border border-white/10">
           <table className="w-full text-sm">
