@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -126,15 +126,16 @@ export default function K2CobAlvoListDialog({
   const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
 
-  useEffect(() => {
-    if (!open || !filter) return;
-    let cancelled = false;
-    (async () => {
+  const loadRows = useCallback(
+    async (cancelled: () => boolean, resetUi = false) => {
+      if (!filter) return;
       setLoading(true);
       setRows([]);
-      setPage(1);
-      setSearch("");
-      setStatusFilter("all");
+      if (resetUi) {
+        setPage(1);
+        setSearch("");
+        setStatusFilter("all");
+      }
 
       const buildQuery = (from: number, to: number) => {
         let q = supabase
@@ -162,7 +163,7 @@ export default function K2CobAlvoListDialog({
       const baseRows: any[] = [];
       for (let from = 0; from < HARD_CAP; from += PAGE) {
         const { data, error } = await buildQuery(from, from + PAGE - 1);
-        if (cancelled) return;
+        if (cancelled()) return;
         if (error) break;
         const batch = (data as any[]) ?? [];
         for (const r of batch) {
@@ -244,11 +245,33 @@ export default function K2CobAlvoListDialog({
 
       setRows(computed);
       setLoading(false);
-    })();
+    },
+    [filter],
+  );
+
+  useEffect(() => {
+    if (!open || !filter) return;
+    let cancelled = false;
+    loadRows(() => cancelled, true);
     return () => {
       cancelled = true;
     };
-  }, [open, filter]);
+  }, [open, filter, loadRows]);
+
+  useEffect(() => {
+    if (!open || !filter) return;
+    let cancelled = false;
+    const reload = () => void loadRows(() => cancelled, false);
+    const channel = supabase
+      .channel("k2cob_alvo_list")
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_outreach" }, reload)
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_conversations" }, reload)
+      .subscribe();
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [open, filter, loadRows]);
 
   const stats = useMemo(() => {
     const acc = { total: rows.length, sem_dados: 0, aguardando: 0, enviado: 0, respondeu: 0, encaminhado: 0 };
