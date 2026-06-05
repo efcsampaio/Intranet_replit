@@ -88,7 +88,9 @@ Deno.serve(async (req) => {
 
     const { data: alvo, error: alvoErr } = await admin
       .from("k2cob_contratos_alvo")
-      .select("id, client_name, phone, valor_em_aberto, vencimento_mais_antigo")
+      .select(
+        "id, client_name, phone, valor_em_aberto, vencimento_mais_antigo, ixc_client_id, ixc_contract_id, status_label, dias_atraso",
+      )
       .eq("id", alvoId).single();
     if (alvoErr || !alvo) {
       return new Response(JSON.stringify({ error: "alvo_not_found" }), {
@@ -96,8 +98,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    const phone = overridePhone || String(alvo.phone || "").replace(/\D/g, "");
-    if (!phone) {
+    const rawPhone = overridePhone || String(alvo.phone || "").replace(/\D/g, "");
+    // Normaliza para formato E.164-BR (55 + DDD + número), igual ao que o
+    // webhook recebe e usa como chave em k2cob_conversations.phone.
+    const phone = rawPhone.startsWith("55") ? rawPhone : `55${rawPhone}`;
+    if (!rawPhone) {
       return new Response(JSON.stringify({ error: "phone_empty" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -138,6 +143,109 @@ Deno.serve(async (req) => {
 
     const preview = renderTemplatePreview(templateName, vars);
 
+    // ------------------------------------------------------------------
+    // Persistência na fila K2Cob: sem isso os cards/modais não mostram
+    // mensagens enviadas, e as respostas do cliente não são espelhadas
+    // (o mirror inbound do webhook exige um k2cob_conversations aberto).
+    // ------------------------------------------------------------------
+    let conversationId: string | null = null;
+    if (result.ok) {
+      try {
+        const status = String((alvo as any).status_label ?? "");
+        const dias = Number((alvo as any).dias_atraso ?? 0);
+        let bucket: string | null = null;
+        if (status === "bloqueio_auto") {
+          bucket = dias > 60 ? "bloq_mais_60"
+            : dias >= 31 ? "bloq_31_60"
+            : dias >= 21 ? "bloq_21_30"
+            : dias >= 11 ? "bloq_11_20"
+            : "bloq_ate_10";
+        } else if (status === "em_atraso") {
+          bucket = dias >= 7 ? "atr_7_10" : "atr_ate_7";
+        }
+
+        const { data: existing } = await admin
+          .from("k2cob_conversations")
+          .select("id, status")
+          .eq("phone", phone)
+          .neq("status", "encerrada")
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (existing?.id) {
+          conversationId = existing.id;
+        } else {
+          const { data: created } = await admin
+            .from("k2cob_conversations")
+            .insert({
+              phone,
+              ixc_client_id: (alvo as any).ixc_client_id ?? null,
+              ixc_contract_id: String((alvo as any).ixc_contract_id ?? ""),
+              client_name: (alvo as any).client_name ?? null,
+              status: "aguardando",
+              last_message_at: new Date().toISOString(),
+              unread_count: 0,
+              origem: "disparo_template",
+            })
+            .select("id")
+            .maybeSingle();
+          conversationId = (created as any)?.id ?? null;
+
+          if (conversationId) {
+            await admin.rpc("k2cob_import_history", {
+              _conversation_id: conversationId,
+              _phone: phone,
+              _origin: "template_dispatch",
+              _days: 7,
+            }).then(() => {}, () => {});
+          }
+        }
+
+        let messageId: string | null = null;
+        if (conversationId) {
+          const { data: ins } = await admin
+            .from("k2cob_messages")
+            .insert({
+              conversation_id: conversationId,
+              direction: "outbound",
+              body: preview || `[template:${templateName}]`,
+              wa_message_id: result.messageId ?? null,
+              wa_status: "sent",
+            })
+            .select("id")
+            .maybeSingle();
+          messageId = (ins as any)?.id ?? null;
+
+          await admin
+            .from("k2cob_conversations")
+            .update({ last_message_at: new Date().toISOString() })
+            .eq("id", conversationId);
+        }
+
+        if (bucket) {
+          await admin.from("k2cob_outreach").insert({
+            ixc_contract_id: String((alvo as any).ixc_contract_id ?? ""),
+            ixc_client_id: String((alvo as any).ixc_client_id ?? ""),
+            conversation_id: conversationId,
+            message_id: messageId,
+            wa_message_id: result.messageId ?? null,
+            bucket_key: bucket,
+            status_label_at_send: status,
+            dias_atraso_at_send: dias,
+          }).then(() => {}, () => {});
+        }
+
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: true })
+          .eq("phone", phone)
+          .then(() => {}, () => {});
+      } catch (e) {
+        console.warn("[k2cob-test-dispatch] persistence failed:", String(e));
+      }
+    }
+
     return new Response(
       JSON.stringify({
         ok: result.ok,
@@ -149,6 +257,7 @@ Deno.serve(async (req) => {
         template: templateName,
         variables: vars,
         preview,
+        conversation_id: conversationId,
       }),
       {
         status: result.ok ? 200 : 502,
