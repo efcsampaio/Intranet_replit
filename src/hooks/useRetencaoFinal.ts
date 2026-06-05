@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 export type RetencaoMotivo = "inadimplencia" | "mudanca_endereco" | "insatisfacao" | "outros";
 export type RetencaoStatus =
   | "pending_enrichment" | "ready" | "sent" | "responded"
-  | "recuperado" | "perdido" | "cancelled" | "failed" | "blacklist";
+  | "encaminhado" | "recuperado" | "perdido" | "cancelled" | "failed" | "blacklist";
 
 export interface RetencaoFinalRow {
   id: string;
@@ -31,6 +31,7 @@ export interface RetencaoStats {
   ready: number;
   sent: number;
   responded: number;
+  encaminhado: number;
   recuperado: number;
   perdido: number;
   failed: number;
@@ -38,7 +39,7 @@ export interface RetencaoStats {
 
 export function useRetencaoFinal(options?: { motivo?: RetencaoMotivo | "all"; status?: RetencaoStatus | "all"; search?: string }) {
   const [rows, setRows] = useState<RetencaoFinalRow[]>([]);
-  const [stats, setStats] = useState<RetencaoStats>({ total: 0, pending: 0, ready: 0, sent: 0, responded: 0, recuperado: 0, perdido: 0, failed: 0 });
+  const [stats, setStats] = useState<RetencaoStats>({ total: 0, pending: 0, ready: 0, sent: 0, responded: 0, encaminhado: 0, recuperado: 0, perdido: 0, failed: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,13 +63,14 @@ export function useRetencaoFinal(options?: { motivo?: RetencaoMotivo | "all"; st
       setRows(list);
 
       const { data: all } = await supabase.from("retencao_final_alvo").select("status");
-      const acc: RetencaoStats = { total: 0, pending: 0, ready: 0, sent: 0, responded: 0, recuperado: 0, perdido: 0, failed: 0 };
+      const acc: RetencaoStats = { total: 0, pending: 0, ready: 0, sent: 0, responded: 0, encaminhado: 0, recuperado: 0, perdido: 0, failed: 0 };
       for (const r of (all ?? []) as { status: string }[]) {
         acc.total += 1;
         if (r.status === "pending_enrichment") acc.pending += 1;
         else if (r.status === "ready") acc.ready += 1;
         else if (r.status === "sent") acc.sent += 1;
         else if (r.status === "responded") acc.responded += 1;
+        else if (r.status === "encaminhado") acc.encaminhado += 1;
         else if (r.status === "recuperado") acc.recuperado += 1;
         else if (r.status === "perdido") acc.perdido += 1;
         else if (r.status === "failed" || r.status === "blacklist") acc.failed += 1;
