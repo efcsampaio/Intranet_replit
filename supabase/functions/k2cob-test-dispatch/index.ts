@@ -98,8 +98,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    const phone = overridePhone || String(alvo.phone || "").replace(/\D/g, "");
-    if (!phone) {
+    const rawPhone = overridePhone || String(alvo.phone || "").replace(/\D/g, "");
+    // Normaliza para formato E.164-BR (55 + DDD + número), igual ao que o
+    // webhook recebe e usa como chave em k2cob_conversations.phone.
+    const phone = rawPhone.startsWith("55") ? rawPhone : `55${rawPhone}`;
+    if (!rawPhone) {
       return new Response(JSON.stringify({ error: "phone_empty" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
