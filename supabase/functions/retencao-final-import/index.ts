@@ -154,7 +154,10 @@ Deno.serve(async (req) => {
     const ixcByNorm = new Map<string, any>();      // match exato por nome normalizado
     const ixcByFirst = new Map<string, any[]>();   // candidatos por primeiro nome (fuzzy)
 
-    const FETCH_CHUNK = 80;
+    // Chunks pequenos para evitar estourar o limit de 10k (primeiros nomes
+    // comuns como MARIA/JOSE/ANA, sozinhos, já trazem centenas de linhas;
+    // chunks grandes faziam nomes raros serem cortados pela ausência de order).
+    const FETCH_CHUNK = 15;
     for (let i = 0; i < firstNames.length; i += FETCH_CHUNK) {
       const chunk = firstNames
         .slice(i, i + FETCH_CHUNK)
