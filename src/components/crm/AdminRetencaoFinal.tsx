@@ -307,6 +307,7 @@ export function AdminRetencaoFinal() {
               <SelectItem value="ready">Aguardando</SelectItem>
               <SelectItem value="sent">Enviado</SelectItem>
               <SelectItem value="responded">Respondeu</SelectItem>
+              <SelectItem value="encaminhado">Encaminhado K2Cob</SelectItem>
               <SelectItem value="recuperado">Recuperado</SelectItem>
               <SelectItem value="perdido">Perdido</SelectItem>
               <SelectItem value="failed">Falha</SelectItem>
