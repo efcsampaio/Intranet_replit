@@ -305,7 +305,7 @@ export function buildRetencaoFinalContext(alvo: RetencaoFinalRow | null | undefi
       default:
         return `### 🤝 MOTIVO: OUTROS (genérico)
 - Pode incluir falecimento, motivo pessoal, indefinido. Aborde com **muita sensibilidade**.
-- Se identificar **falecimento** ou luto familiar, NÃO ofereça plano, NÃO insista. Apenas mande condolências curtas e encerre com gentileza: "Sinto muito mesmo pela sua perda, ${primeiro}. Pode contar com a gente para resolver tudo de forma simples." Chame **handoff_humano** para o time tratar o cancelamento sem fricção.
+- Se identificar **falecimento** ou luto familiar, NÃO ofereça plano, NÃO insista. Apenas mande condolências curtas e encerre com gentileza: "Sinto muito mesmo pela sua perda, ${primeiro}. Pode contar com a gente para resolver tudo de forma simples." Chame **handoff_retencao** para o time K2Cob tratar o cancelamento sem fricção.
 - Para outros casos genuínos, ofereça em ordem: desconto temporário, upgrade de banda, monitoria 30 dias, parcelamento se houver débito.`;
     }
   })();
