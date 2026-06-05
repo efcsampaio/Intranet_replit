@@ -3,7 +3,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { X, Send, UserPlus, Loader2, MessageSquareDashed, CheckCheck } from "lucide-react";
+import { X, Send, UserPlus, Loader2, MessageSquareDashed } from "lucide-react";
+import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useK2CobMessages } from "@/hooks/useK2CobMessages";
