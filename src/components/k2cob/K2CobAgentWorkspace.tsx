@@ -505,17 +505,17 @@ function ChatView({ conversation }: { conversation: any }) {
         <div className="flex items-end gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={handleAttachClick}
             disabled={!isMine || uploading || sending}
             title="Anexar arquivo (boleto PDF, imagem...)"
-            className="shrink-0"
+            className="shrink-0 text-primary hover:bg-primary hover:text-primary-foreground"
           >
             {uploading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
-              <Paperclip className="h-4 w-4" />
+              <Paperclip className="h-5 w-5" />
             )}
           </Button>
           <Textarea
