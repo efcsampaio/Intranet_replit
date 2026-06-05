@@ -92,37 +92,42 @@ async function fetchContratosByStatus(apiToken: string, statusInternet: "CA" | "
 
 async function fetchClientesByIds(apiToken: string, ids: string[]): Promise<Record<string, any>> {
   const map: Record<string, any> = {};
-  for (let i = 0; i < ids.length; i += BATCH_ENRICH) {
-    const slice = ids.slice(i, i + BATCH_ENRICH);
-    const grid = JSON.stringify([
-      { TB: "cliente.id", OP: "in", P: slice.join(",") },
-    ]);
-    try {
-      const data = await ixcRequest(apiToken, "cliente", {
-        qtype: "cliente.id",
-        query: "",
-        oper: "=",
-        page: "1",
-        rp: String(slice.length),
-        sortname: "cliente.id",
-        sortorder: "asc",
-        grid_param: grid,
-      });
-      const reg = Array.isArray(data?.registros) ? data.registros : [];
-      if (i === 0 && reg[0]) {
-        console.log("[sync-alvo] sample cliente keys:", Object.keys(reg[0]).join(","));
-        const phoneLike = Object.keys(reg[0]).filter((k) => /fone|telef|celular|whats|phone/i.test(k));
-        console.log("[sync-alvo] sample cliente phone-like fields:", JSON.stringify(
-          Object.fromEntries(phoneLike.map((k) => [k, reg[0][k]])),
-        ));
+  // IXC retorna HTML de erro quando usamos grid_param/IN no endpoint `cliente`.
+  // Padrão estável (mesmo que retencao-final-enrich): uma requisição por id,
+  // com concorrência. Logamos uma amostra para conferir nomes de campos.
+  const CONCURRENCY = 10;
+  let sampled = false;
+  let i = 0;
+  async function worker() {
+    while (i < ids.length) {
+      const idx = i++;
+      const id = ids[idx];
+      try {
+        const data = await ixcRequest(apiToken, "cliente", {
+          qtype: "cliente.id",
+          query: String(id),
+          oper: "=",
+          page: "1",
+          rp: "1",
+        });
+        const reg = Array.isArray(data?.registros) ? data.registros[0] : null;
+        if (reg) {
+          map[String(reg.id ?? id)] = reg;
+          if (!sampled) {
+            sampled = true;
+            const phoneLike = Object.keys(reg).filter((k) => /fone|telef|celular|whats|phone/i.test(k));
+            console.log("[sync-alvo] cliente phone-like sample:", JSON.stringify(
+              Object.fromEntries(phoneLike.map((k) => [k, reg[k]])),
+            ));
+          }
+        }
+      } catch (e) {
+        console.warn("[sync-alvo] cliente id err", id, (e as Error).message.slice(0, 120));
       }
-      for (const c of reg) {
-        map[String(c.id)] = c;
-      }
-    } catch (e) {
-      console.warn("[sync-alvo] cliente batch err", (e as Error).message);
     }
   }
+  await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+  console.log(`[sync-alvo] clientes resolvidos: ${Object.keys(map).length}/${ids.length}`);
   return map;
 }
 
