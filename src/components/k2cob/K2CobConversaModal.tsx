@@ -109,36 +109,59 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
             </div>
           )}
           {!loading &&
-            messages.map((m) => {
+            messages.map((m, idx) => {
               const isUser = m.direction === "in" || m.direction === "inbound" || m.direction === "client";
+              const isImported = !!m.imported_from;
+              const prev = idx > 0 ? messages[idx - 1] : null;
+              const showHistDivider = isImported && !prev?.imported_from;
+              const showEndDivider = !isImported && prev?.imported_from;
               return (
-                <div key={m.id} className={`flex gap-2 ${isUser ? "justify-start" : "justify-end"}`}>
-                  {isUser && (
-                    <div className="h-7 w-7 shrink-0 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center">
-                      <User className="h-3.5 w-3.5 text-slate-300" />
+                <div key={m.id}>
+                  {showHistDivider && (
+                    <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-slate-500">
+                      <div className="flex-1 border-t border-white/10" />
+                      <span>Histórico anterior ({m.imported_from === "retencao_final" ? "Cecília — Retenção Final" : "bot K2Cob"})</span>
+                      <div className="flex-1 border-t border-white/10" />
                     </div>
                   )}
-                  <div
-                    className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
-                      isUser
-                        ? "bg-slate-800/80 border border-white/10 text-slate-100"
-                        : "bg-cyan-500/15 border border-cyan-500/30 text-slate-50"
-                    }`}
-                  >
-                    <div>{m.body ?? ""}</div>
-                    <div className="text-[10px] text-slate-400 mt-1 flex gap-2">
-                      <span>{fmt(m.created_at)}</span>
-                      {m.wa_status && <span>· {m.wa_status}</span>}
+                  {showEndDivider && (
+                    <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-cyan-400/80">
+                      <div className="flex-1 border-t border-cyan-500/30" />
+                      <span>Início do atendimento K2Cob</span>
+                      <div className="flex-1 border-t border-cyan-500/30" />
                     </div>
+                  )}
+                  <div className={`flex gap-2 ${isUser ? "justify-start" : "justify-end"}`}>
+                    {isUser && (
+                      <div className="h-7 w-7 shrink-0 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center">
+                        <User className="h-3.5 w-3.5 text-slate-300" />
+                      </div>
+                    )}
+                    <div
+                      className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                        isUser
+                          ? "bg-slate-800/80 border border-white/10 text-slate-100"
+                          : "bg-cyan-500/15 border border-cyan-500/30 text-slate-50"
+                      } ${isImported ? "opacity-70" : ""}`}
+                    >
+                      <div>{m.body ?? ""}</div>
+                      <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-2">
+                        <span>{fmt(m.created_at)}</span>
+                        {!isUser && !isImported && (
+                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                        )}
+                      </div>
+                    </div>
+                    {!isUser && (
+                      <div className="h-7 w-7 shrink-0 rounded-full bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center">
+                        <Bot className="h-3.5 w-3.5 text-cyan-400" />
+                      </div>
+                    )}
                   </div>
-                  {!isUser && (
-                    <div className="h-7 w-7 shrink-0 rounded-full bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center">
-                      <Bot className="h-3.5 w-3.5 text-cyan-400" />
-                    </div>
-                  )}
                 </div>
               );
             })}
+
         </div>
       </DialogContent>
     </Dialog>
