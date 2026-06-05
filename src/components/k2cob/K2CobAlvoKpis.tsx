@@ -231,7 +231,7 @@ function CategoryRow({
   loading: boolean;
   color: string;
   ring: string;
-  buckets: { label: string; data?: BucketStats; hint?: string; template?: string; onClick?: () => void }[];
+  buckets: { label: string; bucketKey?: BucketKey; data?: BucketStats; hint?: string; template?: string; onClick?: () => void }[];
   onOpenTotal?: () => void;
 }) {
   return (
@@ -278,6 +278,7 @@ function CategoryRow({
             data={b.data}
             loading={loading}
             onClick={b.onClick}
+            bucketKey={b.bucketKey}
           />
         ))}
       </div>
