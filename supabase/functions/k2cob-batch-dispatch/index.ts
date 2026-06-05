@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
     let query = admin
       .from("k2cob_contratos_alvo")
       .select(
-        "id, client_name, phone, valor_em_aberto, vencimento_mais_antigo, ixc_client_id, ixc_contract_id, status_label, dias_atraso",
+        "id, client_name, phone, valor_em_aberto, vencimento_mais_antigo, ixc_client_id, ixc_contract_id, status_label, dias_atraso, data_ativacao",
       )
       .eq("status_label", rule.status)
       .order("dias_atraso", { ascending: false })
