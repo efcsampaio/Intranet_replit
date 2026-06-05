@@ -400,7 +400,7 @@ function SupervisorConversationDetail({
       const [{ data: msgs }, { data: evts }] = await Promise.all([
         supabase
           .from("k2cob_messages" as any)
-          .select("id, direction, body, wa_status, created_at")
+          .select("id, direction, body, wa_status, created_at, imported_from")
           .eq("conversation_id", conv.id)
           .order("created_at", { ascending: false })
           .limit(20),
