@@ -416,6 +416,38 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Atualiza imediatamente o alvo de Retenção Final (status=sent → responded)
+    // para o card "Responderam" refletir a interação do cliente.
+    try {
+      const nowIso = new Date().toISOString();
+      const { data: alvoRet } = await admin
+        .from("retencao_final_alvo")
+        .select("id, status, responded_at")
+        .eq("phone", phone)
+        .in("status", ["sent", "ready"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (alvoRet?.id) {
+        await admin
+          .from("retencao_final_alvo")
+          .update({
+            status: "responded",
+            responded_at: (alvoRet as any).responded_at ?? nowIso,
+            last_message_at: nowIso,
+            conversation_id: conversationId,
+          })
+          .eq("id", alvoRet.id);
+        console.log("[webhook] retencao_final_alvo marked responded", { id: alvoRet.id, phone });
+      }
+    } catch (e) {
+      console.error("[webhook] failed to bump retencao_final_alvo on inbound:", {
+        error: e instanceof Error ? e.message : String(e),
+        phone,
+      });
+    }
+
+
     // === Botões "Quero receber o PIX" / "Me envie o PIX e desbloquei minha conexão" (templates K2Cob D+2 / D+6 / D+7) ===
     // Identifica contrato via k2cob_contratos_alvo (pelo telefone), busca a
     // parcela em aberto mais antiga no IXC e envia o copia-e-cola. Se falhar,
