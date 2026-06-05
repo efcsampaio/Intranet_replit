@@ -1,10 +1,9 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Ban, AlertTriangle, RefreshCw, Loader2, Send } from "lucide-react";
+import { Ban, AlertTriangle, RefreshCw, Loader2 } from "lucide-react";
 import { useK2CobAlvoStats, type BucketStats } from "@/hooks/useK2CobAlvoStats";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 
 const fmtMoney = (n: number) =>
@@ -93,6 +92,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 6,
                 title: "Em atraso · até 6 dias",
                 hint: "Antes do bloqueio",
+                bucketKey: "atr_ate_7",
               }),
           },
           {
@@ -108,6 +108,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 10,
                 title: "Em atraso · 7 a 10 dias",
                 hint: "Desbloqueio de confiança",
+                bucketKey: "atr_7_10",
               }),
           },
         ]}
@@ -140,6 +141,7 @@ export default function K2CobAlvoKpis() {
                 statusLabel: "bloqueio_auto",
                 maxDias: 40,
                 title: "Bloqueio automático · até 10 dias",
+                bucketKey: "bloq_ate_10",
               }),
           },
           {
@@ -155,6 +157,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 50,
                 title: "Bloqueio automático · 11 a 20 dias",
                 hint: "Pós-desbloqueio de confiança",
+                bucketKey: "bloq_11_20",
               }),
           },
           {
@@ -170,6 +173,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 60,
                 title: "Bloqueio automático · 21 a 30 dias",
                 hint: "Retenção · parcelamento 4x",
+                bucketKey: "bloq_21_30",
               }),
           },
           {
@@ -185,6 +189,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 90,
                 title: "Bloqueio automático · 31 a 60 dias",
                 hint: "Template aplicado no disparo (novo <12m → 6x · fiel ≥12m → perdão)",
+                bucketKey: "bloq_31_60",
               }),
           },
           {
@@ -199,6 +204,7 @@ export default function K2CobAlvoKpis() {
                 minDias: 91,
                 title: "Bloqueio automático · +60 dias",
                 hint: "Template aplicado no disparo (novo <12m → 12x · fiel ≥12m → perdão)",
+                bucketKey: "bloq_mais_60",
               }),
           },
         ]}
@@ -313,38 +319,7 @@ function SubCard({
     { label: "Evoluíram", v: f?.evoluiram ?? 0, color: "bg-rose-500" },
   ];
   const isHumano = template?.toLowerCase().includes("humano");
-  const [dispatching, setDispatching] = useState(false);
-  // Buckets sem template aprovado (novo/fiel) — botão desabilitado por enquanto.
-  const dispatchBlocked = bucketKey === "bloq_31_60" || bucketKey === "bloq_mais_60";
 
-  const handleDispatch = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!bucketKey || dispatching) return;
-    if (dispatchBlocked) {
-      toast.error("Templates novo/fiel ainda não aprovados para este card.");
-      return;
-    }
-    const confirmMsg = `Disparar até 10 mensagens para "${label}"?\nO sistema escolhe o template correto por cliente e ignora quem já recebeu nesse bucket.`;
-    if (!window.confirm(confirmMsg)) return;
-    setDispatching(true);
-    try {
-      const { data: resp, error } = await supabase.functions.invoke("k2cob-batch-dispatch", {
-        body: { bucket_key: bucketKey, limit: 10 },
-      });
-      if (error) throw error;
-      const sent = (resp as any)?.sent ?? 0;
-      const skipped = (resp as any)?.skipped ?? 0;
-      if (sent > 0) {
-        toast.success(`Enviadas ${sent} mensagem(ns). Ignoradas: ${skipped}.`);
-      } else {
-        toast.warning(`Nenhuma mensagem enviada (ignoradas: ${skipped}).`);
-      }
-    } catch (err: any) {
-      toast.error(`Falha no disparo: ${err?.message ?? "erro desconhecido"}`);
-    } finally {
-      setDispatching(false);
-    }
-  };
 
   return (
     <div
@@ -373,27 +348,6 @@ function SubCard({
           <span className="opacity-60">tpl:</span>
           <span className="truncate max-w-[160px]">{template}</span>
         </div>
-      )}
-      {bucketKey && !loading && count > 0 && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={dispatching || dispatchBlocked}
-          onClick={handleDispatch}
-          title={
-            dispatchBlocked
-              ? "Templates novo/fiel ainda não aprovados"
-              : "Dispara até 10 mensagens, escolhendo o template correto por cliente"
-          }
-          className="mt-2 h-7 text-[10px] gap-1.5 border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20"
-        >
-          {dispatching ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : (
-            <Send className="h-3 w-3" />
-          )}
-          Disparar 10
-        </Button>
       )}
       {!loading && count > 0 && (
         <div className="mt-2 space-y-1.5 border-t border-white/5 pt-2">

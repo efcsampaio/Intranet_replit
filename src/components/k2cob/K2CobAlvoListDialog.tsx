@@ -2,10 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, ChevronLeft, ChevronRight, FileSpreadsheet, FileDown } from "lucide-react";
+import { Loader2, ChevronLeft, ChevronRight, FileSpreadsheet, FileDown, Send } from "lucide-react";
 import * as XLSX from "xlsx";
+import { toast } from "sonner";
 import K2CobConversaModal from "./K2CobConversaModal";
+
+export type DispatchBucketKey =
+  | "atr_ate_7" | "atr_7_10"
+  | "bloq_ate_10" | "bloq_11_20" | "bloq_21_30"
+  | "bloq_31_60" | "bloq_mais_60";
 
 const fmtMoney = (n: number) =>
   Number(n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
@@ -18,6 +25,7 @@ export interface AlvoListFilter {
   tenure?: "novo" | "fiel";
   title: string;
   hint?: string;
+  bucketKey?: DispatchBucketKey;
 }
 
 type RowStatus = "sem_dados" | "aguardando" | "enviado" | "respondeu" | "encaminhado";
@@ -125,6 +133,34 @@ export default function K2CobAlvoListDialog({
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
+  const [dispatching, setDispatching] = useState(false);
+
+  const dispatchBlocked =
+    filter?.bucketKey === "bloq_31_60" || filter?.bucketKey === "bloq_mais_60";
+
+  const handleDispatch = async () => {
+    if (!filter?.bucketKey || dispatching) return;
+    if (dispatchBlocked) {
+      toast.error("Templates novo/fiel ainda não aprovados para este card.");
+      return;
+    }
+    if (!window.confirm(`Disparar até 10 mensagens para "${filter.title}"?\nO sistema escolhe o template correto por cliente e ignora quem já recebeu nesse bucket.`)) return;
+    setDispatching(true);
+    try {
+      const { data: resp, error } = await supabase.functions.invoke("k2cob-batch-dispatch", {
+        body: { bucket_key: filter.bucketKey, limit: 10 },
+      });
+      if (error) throw error;
+      const sent = (resp as any)?.sent ?? 0;
+      const skipped = (resp as any)?.skipped ?? 0;
+      if (sent > 0) toast.success(`Enviadas ${sent} mensagem(ns). Ignoradas: ${skipped}.`);
+      else toast.warning(`Nenhuma mensagem enviada (ignoradas: ${skipped}).`);
+    } catch (err: any) {
+      toast.error(`Falha no disparo: ${err?.message ?? "erro desconhecido"}`);
+    } finally {
+      setDispatching(false);
+    }
+  };
 
   const loadRows = useCallback(
     async (cancelled: () => boolean, resetUi = false) => {
@@ -390,7 +426,29 @@ export default function K2CobAlvoListDialog({
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1" /> XLSX
           </button>
+          {filter?.bucketKey && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleDispatch}
+              disabled={dispatching || dispatchBlocked || loading}
+              title={
+                dispatchBlocked
+                  ? "Templates novo/fiel ainda não aprovados"
+                  : "Dispara até 10 mensagens, escolhendo o template correto por cliente"
+              }
+              className="h-8 gap-1.5 border border-cyan-500/30 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 text-xs whitespace-nowrap"
+            >
+              {dispatching ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              Disparar 10
+            </Button>
+          )}
         </div>
+
 
         <div className="max-h-[55vh] overflow-auto rounded-md border border-white/10">
           <table className="w-full text-sm">
