@@ -1579,8 +1579,11 @@ export type Database = {
           created_at: string
           direction: string
           id: string
+          imported_at: string | null
+          imported_from: string | null
           media_type: string | null
           media_url: string | null
+          original_created_at: string | null
           sent_by: string | null
           wa_message_id: string | null
           wa_status: string | null
@@ -1591,8 +1594,11 @@ export type Database = {
           created_at?: string
           direction: string
           id?: string
+          imported_at?: string | null
+          imported_from?: string | null
           media_type?: string | null
           media_url?: string | null
+          original_created_at?: string | null
           sent_by?: string | null
           wa_message_id?: string | null
           wa_status?: string | null
@@ -1603,8 +1609,11 @@ export type Database = {
           created_at?: string
           direction?: string
           id?: string
+          imported_at?: string | null
+          imported_from?: string | null
           media_type?: string | null
           media_url?: string | null
+          original_created_at?: string | null
           sent_by?: string | null
           wa_message_id?: string | null
           wa_status?: string | null
@@ -3053,6 +3062,15 @@ export type Database = {
           interagiram: number
           solucionados: number
         }[]
+      }
+      k2cob_import_history: {
+        Args: {
+          _conversation_id: string
+          _days?: number
+          _origin: string
+          _phone: string
+        }
+        Returns: number
       }
       k2cob_projecao_inadimplencia: {
         Args: { p_ano: number; p_mes: number }
