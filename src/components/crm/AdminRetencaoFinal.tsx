@@ -129,9 +129,9 @@ export function AdminRetencaoFinal() {
       } else {
         q = q.not("id", "is", null);
       }
-      const { error, count } = await q.select("id", { count: "exact", head: true });
+      const { data, error } = await q.select("id");
       if (error) throw error;
-      toast.success(`Excluídos ${count ?? 0} registros`);
+      toast.success(`Excluídos ${data?.length ?? 0} registros`);
       setDeleteScope(null);
       reload();
     } catch (e: any) {
