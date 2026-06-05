@@ -27,8 +27,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus } from "@/hooks/useRetencaoFinal";
+import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus, RetencaoFinalRow } from "@/hooks/useRetencaoFinal";
 import RetencaoFinalImportDialog from "./RetencaoFinalImportDialog";
+import ConversaModal from "@/components/agenda/ConversaModal";
 
 const PAGE_SIZE = 10;
 
