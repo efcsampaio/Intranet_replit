@@ -142,15 +142,14 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (!rule.defaultTemplate && bucket !== "atr_ate_7") {
-      return new Response(
-        JSON.stringify({
-          error: "bucket_template_pending",
-          message: "Bucket sem template aprovado (novo/fiel). Disparo bloqueado.",
-        }),
-        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+
+    const creds = getCloudCredentials();
+    if (!creds && !dryRun) {
+      return new Response(JSON.stringify({ error: "whatsapp_cloud_not_configured" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
+
 
     const creds = getCloudCredentials();
     if (!creds && !dryRun) {
