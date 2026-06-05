@@ -89,6 +89,8 @@ export function AdminRetencaoFinal() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dispatching, setDispatching] = useState(false);
+  const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
+  const [deleting, setDeleting] = useState(false);
 
   const { rows, stats, loading, reload } = useRetencaoFinal({ motivo, status, search });
 
