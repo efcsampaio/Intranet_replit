@@ -292,7 +292,7 @@ function SubCard({
   const pct = (n: number) => (count > 0 ? Math.min(100, Math.round((n / count) * 100)) : 0);
   const bars = [
     { label: "Acionados", v: f?.acionados ?? 0, color: "bg-sky-500" },
-    { label: "Interagiram", v: f?.interagiram ?? 0, color: "bg-indigo-500" },
+    { label: "Responderam", v: f?.interagiram ?? 0, color: "bg-indigo-500" },
     { label: "Solucionados", v: f?.solucionados ?? 0, color: "bg-emerald-500" },
     { label: "Evoluíram", v: f?.evoluiram ?? 0, color: "bg-rose-500" },
   ];

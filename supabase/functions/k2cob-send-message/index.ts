@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
 
     const { data: conv, error: convErr } = await admin
       .from("k2cob_conversations")
-      .select("id, phone, assigned_to, status")
+      .select("id, phone, client_name, ixc_client_id, ixc_contract_id, assigned_to, status")
       .eq("id", conversation_id)
       .single();
     if (convErr || !conv) {
@@ -206,16 +206,28 @@ Deno.serve(async (req) => {
 
     // Registrar outreach (funil de cobrança) — vincula mensagem ao bucket do contrato no momento do envio
     try {
+      const contractId = String((conv as any).ixc_contract_id ?? "").trim();
       const phoneDigits = String(conv.phone || "").replace(/\D/g, "");
       const last8 = phoneDigits.slice(-8);
-      if (last8) {
-        const { data: alvo } = await admin
+      let alvo: any = null;
+      if (contractId) {
+        const { data } = await admin
+          .from("k2cob_contratos_alvo")
+          .select("ixc_contract_id,ixc_client_id,status_label,dias_atraso,phone")
+          .eq("ixc_contract_id", contractId)
+          .maybeSingle();
+        alvo = data;
+      }
+      if (!alvo && last8) {
+        const { data } = await admin
           .from("k2cob_contratos_alvo")
           .select("ixc_contract_id,ixc_client_id,status_label,dias_atraso,phone")
           .ilike("phone", `%${last8}%`)
           .limit(1)
           .maybeSingle();
-        if (alvo) {
+        alvo = data;
+      }
+      if (alvo) {
           const dias = Number((alvo as any).dias_atraso ?? 0);
           const status = String((alvo as any).status_label);
           let bucket: string | null = null;
@@ -240,7 +252,6 @@ Deno.serve(async (req) => {
               dias_atraso_at_send: dias,
             });
           }
-        }
       }
     } catch (e) {
       console.warn("outreach insert failed", String(e));
