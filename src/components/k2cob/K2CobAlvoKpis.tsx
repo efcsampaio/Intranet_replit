@@ -131,6 +131,7 @@ export default function K2CobAlvoKpis() {
         buckets={[
           {
             label: "Até 10 dias",
+            bucketKey: "bloq_ate_10",
             data: stats?.bloq_ate_10,
             template: "k2cob_corte_d7",
             hint: "Desbloqueio de confiança",
@@ -143,6 +144,7 @@ export default function K2CobAlvoKpis() {
           },
           {
             label: "11 a 20 dias",
+            bucketKey: "bloq_11_20",
             data: stats?.bloq_11_20,
             template: "k2cob_reengajamento_d11",
             hint: "Pós-desbloqueio de confiança",
@@ -157,6 +159,7 @@ export default function K2CobAlvoKpis() {
           },
           {
             label: "21 a 30 dias",
+            bucketKey: "bloq_21_30",
             data: stats?.bloq_21_30,
             template: "k2cob_retencao_d21",
             hint: "Retenção · parcelamento 4x",
@@ -171,6 +174,7 @@ export default function K2CobAlvoKpis() {
           },
           {
             label: "31 a 60 dias",
+            bucketKey: "bloq_31_60",
             data: stats?.bloq_31_60,
             template: "novo: 6x · fiel: perdão",
             hint: "Template aplicado por base do cliente",
@@ -185,6 +189,7 @@ export default function K2CobAlvoKpis() {
           },
           {
             label: "+60 dias",
+            bucketKey: "bloq_mais_60",
             data: stats?.bloq_mais_60,
             template: "novo: 12x · fiel: perdão",
             hint: "Template aplicado por base do cliente",
