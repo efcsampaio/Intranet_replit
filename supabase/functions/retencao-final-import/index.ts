@@ -121,9 +121,10 @@ Deno.serve(async (req) => {
       const pattern = `^(${chunk.join("|")})( |$)`;
       const { data: candidates, error: candErr } = await admin
         .from("clientes_ixc")
-        .select("id_cliente, id_contrato, nome, cidade, endereco, status_internet, status_cliente, telefone_celular, telefone_primario")
+        .select("id_cliente, id_contrato, nome, cidade, endereco, status_internet, status_cliente")
         .filter("nome", "imatch", pattern)
         .limit(10000);
+
       if (candErr) {
         console.warn("[retencao-final-import] enrichment chunk error:", candErr.message);
         continue;
