@@ -56,7 +56,9 @@ export async function loadBlacklist(admin: ReturnType<typeof createClient>): Pro
 // Clientes atualmente sob a esteira de "retenção final" não devem ser
 // impactados pelo K2Cob (cobrança). Eles já estão sendo trabalhados por outra
 // equipe/fluxo e qualquer mensagem da Isabela atrapalha a negociação de retenção.
-// Considera ativos todos os status exceto os terminais ('encerrado'/'cancelado'/'concluded').
+// Status considerados "fora da esteira" (liberados para K2Cob):
+//   - terminais: encerrado / cancelado / concluded
+//   - encaminhado: já foi entregue ao K2Cob (handoff humano em andamento)
 export async function loadRetencaoFinalProtegidos(
   admin: ReturnType<typeof createClient>,
 ): Promise<BlacklistSets> {
@@ -68,7 +70,7 @@ export async function loadRetencaoFinalProtegidos(
     const { data } = await admin
       .from("retencao_final_alvo")
       .select("phone, ixc_client_id, ixc_contract_id, status")
-      .not("status", "in", "(encerrado,cancelado,concluded)");
+      .not("status", "in", "(encerrado,cancelado,concluded,encaminhado)");
 
     for (const row of (data ?? []) as any[]) {
       const p = normalizeBlacklistPhone(row.phone);
