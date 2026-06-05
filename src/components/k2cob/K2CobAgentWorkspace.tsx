@@ -35,6 +35,7 @@ import {
   CheckCircle2,
   Undo2,
   LifeBuoy,
+  Paperclip,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -290,6 +291,8 @@ function ChatView({ conversation }: { conversation: any }) {
   const { messages, loading } = useK2CobMessages(conversation.id);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const isMine = conversation.assigned_to === user?.id;
@@ -320,6 +323,66 @@ function ChatView({ conversation }: { conversation: any }) {
       return;
     }
     setDraft("");
+  };
+
+  const handleAttachClick = () => {
+    if (!isMine || uploading || sending) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 16 * 1024 * 1024) {
+      toast.error("Arquivo muito grande (máx 16 MB).");
+      return;
+    }
+    setUploading(true);
+    try {
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const safeBase = file.name
+        .replace(/\.[^.]+$/, "")
+        .replace(/[^a-zA-Z0-9._-]+/g, "_")
+        .slice(0, 60) || "anexo";
+      const path = `${conversation.id}/${Date.now()}_${safeBase}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("k2cob-attachments")
+        .upload(path, file, {
+          contentType: file.type || "application/octet-stream",
+          upsert: false,
+        });
+      if (upErr) {
+        toast.error("Falha no upload do arquivo.");
+        return;
+      }
+      const caption = draft.trim();
+      const { data, error } = await supabase.functions.invoke(
+        "k2cob-send-attachment",
+        {
+          body: {
+            conversation_id: conversation.id,
+            storage_path: path,
+            mime_type: file.type || "application/octet-stream",
+            file_name: file.name,
+            caption,
+          },
+        },
+      );
+      if (error || (data as any)?.error) {
+        const code = (data as any)?.error;
+        toast.error(
+          code === "outside_24h_window"
+            ? "Fora da janela de 24h — o cliente precisa enviar uma mensagem primeiro."
+            : "Falha ao enviar anexo.",
+        );
+        return;
+      }
+      setDraft("");
+      toast.success("Anexo enviado.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -432,13 +495,35 @@ function ChatView({ conversation }: { conversation: any }) {
       </div>
 
       <div className="border-t border-border/40 p-3">
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+          onChange={handleFileSelected}
+        />
         <div className="flex items-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={handleAttachClick}
+            disabled={!isMine || uploading || sending}
+            title="Anexar arquivo (boleto PDF, imagem...)"
+            className="shrink-0"
+          >
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Paperclip className="h-4 w-4" />
+            )}
+          </Button>
           <Textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={
               isMine
-                ? "Escreva uma mensagem…"
+                ? "Escreva uma mensagem… (ou anexe um arquivo 📎)"
                 : "Clique em Atender para responder este cliente"
             }
             disabled={!isMine || sending}
@@ -461,7 +546,7 @@ function ChatView({ conversation }: { conversation: any }) {
           </Button>
         </div>
         <p className="text-[10px] text-muted-foreground mt-1.5">
-          Enter envia, Shift+Enter quebra linha.
+          Enter envia. Use o clipe 📎 para anexar boleto/imagem (vai como legenda se houver texto).
         </p>
       </div>
     </>
