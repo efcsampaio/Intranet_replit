@@ -11,6 +11,8 @@ export interface K2CobMessage {
   wa_status: string | null;
   sent_by: string | null;
   created_at: string;
+  imported_from: string | null;
+  original_created_at: string | null;
 }
 
 export function useK2CobMessages(conversationId: string | null) {
@@ -53,6 +55,21 @@ export function useK2CobMessages(conversationId: string | null) {
             const m = payload.new as K2CobMessage;
             if (prev.some((x) => x.id === m.id)) return prev;
             return [...prev, m];
+          });
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "k2cob_messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          setMessages((prev) => {
+            const m = payload.new as K2CobMessage;
+            return prev.map((x) => (x.id === m.id ? { ...x, ...m } : x));
           });
         },
       )
