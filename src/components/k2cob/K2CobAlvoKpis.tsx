@@ -83,6 +83,7 @@ export default function K2CobAlvoKpis() {
         buckets={[
           {
             label: "Até 6 dias",
+            bucketKey: "atr_ate_7",
             data: stats?.atr_ate_7,
             hint: "Antes do bloqueio",
             template: "k2cob_lembrete_suave_d2 + k2cob_aviso_corte_d6",
@@ -96,6 +97,7 @@ export default function K2CobAlvoKpis() {
           },
           {
             label: "7 a 10 dias",
+            bucketKey: "atr_7_10",
             data: stats?.atr_7_10,
             hint: "Desbloqueio de confiança",
             template: "k2cob_corte_d7",
