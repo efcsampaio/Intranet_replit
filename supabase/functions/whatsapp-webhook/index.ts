@@ -591,7 +591,22 @@ Deno.serve(async (req) => {
                 .select("id, status, assigned_to")
                 .maybeSingle();
               kconv = inserted ?? null;
+
+              // Importa histórico (últimos 7 dias) da conversa do bot K2Cob → fila humana
+              if (kconv?.id) {
+                try {
+                  await admin.rpc("k2cob_import_history", {
+                    _conversation_id: kconv.id,
+                    _phone: phone,
+                    _origin: "k2cob_bot",
+                    _days: 7,
+                  });
+                } catch (e) {
+                  console.warn("[webhook] k2cob import history failed:", e);
+                }
+              }
             }
+
 
             if (kconv?.id) {
               await admin.from("k2cob_messages").insert({
