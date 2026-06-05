@@ -1,31 +1,68 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, ChevronLeft, ChevronRight, FileSpreadsheet, FileDown } from "lucide-react";
 import * as XLSX from "xlsx";
+import K2CobConversaModal from "./K2CobConversaModal";
 
 const fmtMoney = (n: number) =>
   Number(n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
+const fmtNum = (n: number) => n.toLocaleString("pt-BR");
 
 export interface AlvoListFilter {
   statusLabel: "bloqueio_auto" | "em_atraso";
   minDias?: number;
-  maxDias?: number; // inclusive
-  tenure?: "novo" | "fiel"; // novo: <12 meses, fiel: >=12 meses
+  maxDias?: number;
+  tenure?: "novo" | "fiel";
   title: string;
   hint?: string;
 }
 
+type RowStatus = "sem_dados" | "aguardando" | "enviado" | "respondeu" | "encaminhado";
+
 interface Row {
   ixc_contract_id: string;
   client_name: string | null;
+  phone: string | null;
   valor_em_aberto: number | null;
   dias_atraso: number | null;
   data_ativacao: string | null;
+  _status: RowStatus;
 }
 
 const PAGE_SIZE = 10;
+
+const STATUS_LABEL: Record<RowStatus, string> = {
+  sem_dados: "Sem dados",
+  aguardando: "Aguardando",
+  enviado: "Enviado",
+  respondeu: "Respondeu",
+  encaminhado: "Encaminhado",
+};
+const STATUS_COLOR: Record<RowStatus, string> = {
+  sem_dados: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  aguardando: "bg-blue-500/15 text-blue-300 border-blue-500/30",
+  enviado: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+  respondeu: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  encaminhado: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+};
+
+function normalizePhone(p?: string | null) {
+  if (!p) return "";
+  const d = p.replace(/\D+/g, "");
+  return d.startsWith("55") ? d : "55" + d;
+}
+
+async function chunked<T, R>(arr: T[], size: number, fn: (chunk: T[]) => Promise<R[]>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    const r = await fn(arr.slice(i, i + size));
+    out.push(...r);
+  }
+  return out;
+}
 
 function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
   const cutoff = new Date();
@@ -40,6 +77,7 @@ function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
       Ativacao: ativ ? ativ.toLocaleDateString("pt-BR") : "",
       "Em aberto (R$)": Number(r.valor_em_aberto ?? 0),
       "Dias atraso": r.dias_atraso ?? 0,
+      Status: STATUS_LABEL[r._status],
     };
   });
   const safe = title.replace(/[^\w\-]+/g, "_").slice(0, 80);
@@ -81,6 +119,8 @@ export default function K2CobAlvoListDialog({
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
+  const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
 
   useEffect(() => {
     if (!open || !filter) return;
@@ -90,9 +130,11 @@ export default function K2CobAlvoListDialog({
       setRows([]);
       setPage(1);
       setSearch("");
+      setStatusFilter("all");
+
       let q = supabase
         .from("k2cob_contratos_alvo" as any)
-        .select("ixc_contract_id,client_name,valor_em_aberto,dias_atraso,data_ativacao")
+        .select("ixc_contract_id,client_name,phone,valor_em_aberto,dias_atraso,data_ativacao")
         .eq("status_label", filter.statusLabel)
         .order("dias_atraso", { ascending: false })
         .limit(2000);
@@ -107,7 +149,61 @@ export default function K2CobAlvoListDialog({
       }
       const { data, error } = await q;
       if (cancelled) return;
-      if (!error && data) setRows(data as any);
+      if (error || !data) {
+        setRows([]);
+        setLoading(false);
+        return;
+      }
+      const baseRows = data as any[];
+      const contractIds = baseRows.map((r) => r.ixc_contract_id);
+      const phones = Array.from(
+        new Set(baseRows.map((r) => normalizePhone(r.phone)).filter(Boolean)),
+      );
+
+      // Latest outreach per contract
+      const outreach = await chunked(contractIds, 200, async (chunk) => {
+        const { data: o } = await supabase
+          .from("k2cob_outreach" as any)
+          .select("ixc_contract_id,sent_at,replied_at")
+          .in("ixc_contract_id", chunk)
+          .order("sent_at", { ascending: false });
+        return (o as any[]) ?? [];
+      });
+      const outMap = new Map<string, { sent_at: string | null; replied_at: string | null }>();
+      for (const o of outreach) {
+        if (!outMap.has(o.ixc_contract_id)) {
+          outMap.set(o.ixc_contract_id, { sent_at: o.sent_at, replied_at: o.replied_at });
+        }
+      }
+
+      // Conversations by phone — encaminhamento se houver conversa atribuída ou encerrada
+      const convs = await chunked(phones, 200, async (chunk) => {
+        const { data: c } = await supabase
+          .from("k2cob_conversations" as any)
+          .select("phone,status,assigned_to")
+          .in("phone", chunk);
+        return (c as any[]) ?? [];
+      });
+      const convPhones = new Set<string>();
+      for (const c of convs) {
+        if (c.assigned_to || ["em_atendimento", "encerrada", "aguardando_pagamento"].includes(c.status)) {
+          convPhones.add(c.phone);
+        }
+      }
+
+      const computed: Row[] = baseRows.map((r) => {
+        let status: RowStatus;
+        const np = normalizePhone(r.phone);
+        const o = outMap.get(r.ixc_contract_id);
+        if (!np) status = "sem_dados";
+        else if (convPhones.has(np)) status = "encaminhado";
+        else if (o?.replied_at) status = "respondeu";
+        else if (o?.sent_at) status = "enviado";
+        else status = "aguardando";
+        return { ...r, _status: status } as Row;
+      });
+
+      setRows(computed);
       setLoading(false);
     })();
     return () => {
@@ -115,11 +211,20 @@ export default function K2CobAlvoListDialog({
     };
   }, [open, filter]);
 
+  const stats = useMemo(() => {
+    const acc = { total: rows.length, sem_dados: 0, aguardando: 0, enviado: 0, respondeu: 0, encaminhado: 0 };
+    for (const r of rows) acc[r._status] += 1;
+    return acc;
+  }, [rows]);
+
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase();
-    if (!s) return rows;
-    return rows.filter((r) => (r.client_name ?? "").toLowerCase().includes(s));
-  }, [rows, search]);
+    return rows.filter((r) => {
+      if (statusFilter !== "all" && r._status !== statusFilter) return false;
+      if (s && !(r.client_name ?? "").toLowerCase().includes(s)) return false;
+      return true;
+    });
+  }, [rows, search, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -127,13 +232,21 @@ export default function K2CobAlvoListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl bg-slate-950 border-white/10 text-slate-100">
+      <DialogContent className="max-w-5xl bg-slate-950 border-white/10 text-slate-100">
         <DialogHeader>
           <DialogTitle className="text-slate-100">{filter?.title ?? ""}</DialogTitle>
-          {filter?.hint && (
-            <DialogDescription className="text-slate-400">{filter.hint}</DialogDescription>
-          )}
+          {filter?.hint && <DialogDescription className="text-slate-400">{filter.hint}</DialogDescription>}
         </DialogHeader>
+
+        {/* KPI cards de acompanhamento */}
+        <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-3">
+          <Kpi label="Total" value={stats.total} tone="cyan" active={statusFilter === "all"} onClick={() => { setStatusFilter("all"); setPage(1); }} />
+          <Kpi label="Sem dados" value={stats.sem_dados} tone="slate" active={statusFilter === "sem_dados"} onClick={() => { setStatusFilter("sem_dados"); setPage(1); }} />
+          <Kpi label="Aguardando" value={stats.aguardando} tone="blue" active={statusFilter === "aguardando"} onClick={() => { setStatusFilter("aguardando"); setPage(1); }} />
+          <Kpi label="Enviados" value={stats.enviado} tone="cyanSolid" active={statusFilter === "enviado"} onClick={() => { setStatusFilter("enviado"); setPage(1); }} />
+          <Kpi label="Responderam" value={stats.respondeu} tone="amber" active={statusFilter === "respondeu"} onClick={() => { setStatusFilter("respondeu"); setPage(1); }} />
+          <Kpi label="Encaminhados" value={stats.encaminhado} tone="indigo" active={statusFilter === "encaminhado"} onClick={() => { setStatusFilter("encaminhado"); setPage(1); }} />
+        </div>
 
         <div className="flex items-center gap-2 mb-2">
           <Input
@@ -168,12 +281,13 @@ export default function K2CobAlvoListDialog({
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-auto rounded-md border border-white/10">
+        <div className="max-h-[55vh] overflow-auto rounded-md border border-white/10">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-slate-900/95 text-slate-300">
               <tr>
                 <th className="text-left px-3 py-2 font-medium">Cliente</th>
                 <th className="text-left px-3 py-2 font-medium">Base</th>
+                <th className="text-left px-3 py-2 font-medium">Status</th>
                 <th className="text-right px-3 py-2 font-medium">Em aberto</th>
                 <th className="text-right px-3 py-2 font-medium">Dias atraso</th>
               </tr>
@@ -181,7 +295,7 @@ export default function K2CobAlvoListDialog({
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-8 text-center text-slate-400">
+                  <td colSpan={5} className="px-3 py-8 text-center text-slate-400">
                     <Loader2 className="inline h-4 w-4 animate-spin mr-2" />
                     Carregando contratos...
                   </td>
@@ -189,7 +303,7 @@ export default function K2CobAlvoListDialog({
               )}
               {!loading && paginated.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={5} className="px-3 py-8 text-center text-slate-500">
                     Nenhum contrato encontrado neste filtro.
                   </td>
                 </tr>
@@ -200,35 +314,43 @@ export default function K2CobAlvoListDialog({
                   const cutoff = new Date();
                   cutoff.setMonth(cutoff.getMonth() - 12);
                   const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff;
+                  const hasPhone = !!normalizePhone(r.phone);
                   return (
-                  <tr
-                    key={r.ixc_contract_id}
-                    className="border-t border-white/5 hover:bg-slate-900/50"
-                  >
-                    <td className="px-3 py-2 text-slate-100">{r.client_name ?? "—"}</td>
-                    <td className="px-3 py-2">
-                      {ativ ? (
-                        <span
-                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium border ${
-                            isFiel
-                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                              : "border-sky-500/30 bg-sky-500/10 text-sky-300"
-                          }`}
-                          title={`Ativação: ${ativ.toLocaleDateString("pt-BR")}`}
-                        >
-                          {isFiel ? "Fiel (≥12m)" : "Novo (<12m)"}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 text-[10px]">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-right text-emerald-400 font-medium">
-                      {fmtMoney(Number(r.valor_em_aberto ?? 0))}
-                    </td>
-                    <td className="px-3 py-2 text-right text-amber-300">
-                      {r.dias_atraso ?? 0}
-                    </td>
-                  </tr>
+                    <tr
+                      key={r.ixc_contract_id}
+                      className={`border-t border-white/5 hover:bg-slate-900/50 ${hasPhone ? "cursor-pointer" : ""}`}
+                      onClick={() => {
+                        if (hasPhone) setConvo({ phone: r.phone!, name: r.client_name });
+                      }}
+                      title={hasPhone ? "Ver conversa" : ""}
+                    >
+                      <td className="px-3 py-2 text-slate-100 underline-offset-2 hover:underline">{r.client_name ?? "—"}</td>
+                      <td className="px-3 py-2">
+                        {ativ ? (
+                          <span
+                            className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium border ${
+                              isFiel
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                : "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                            }`}
+                            title={`Ativação: ${ativ.toLocaleDateString("pt-BR")}`}
+                          >
+                            {isFiel ? "Fiel (≥12m)" : "Novo (<12m)"}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500 text-[10px]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge variant="outline" className={STATUS_COLOR[r._status]}>
+                          {STATUS_LABEL[r._status]}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-right text-emerald-400 font-medium">
+                        {fmtMoney(Number(r.valor_em_aberto ?? 0))}
+                      </td>
+                      <td className="px-3 py-2 text-right text-amber-300">{r.dias_atraso ?? 0}</td>
+                    </tr>
                   );
                 })}
             </tbody>
@@ -260,7 +382,51 @@ export default function K2CobAlvoListDialog({
             </div>
           </div>
         )}
+
+        <K2CobConversaModal
+          open={!!convo}
+          onOpenChange={(v) => !v && setConvo(null)}
+          phone={convo?.phone ?? null}
+          clientName={convo?.name ?? null}
+        />
       </DialogContent>
     </Dialog>
+  );
+}
+
+const toneClasses: Record<string, { ring: string; text: string; activeRing: string }> = {
+  cyan: { ring: "border-cyan-500/20", text: "text-cyan-300", activeRing: "ring-cyan-500/50" },
+  cyanSolid: { ring: "border-cyan-500/30", text: "text-cyan-300", activeRing: "ring-cyan-500/60" },
+  slate: { ring: "border-slate-500/20", text: "text-slate-300", activeRing: "ring-slate-500/50" },
+  blue: { ring: "border-blue-500/20", text: "text-blue-300", activeRing: "ring-blue-500/50" },
+  amber: { ring: "border-amber-500/20", text: "text-amber-300", activeRing: "ring-amber-500/50" },
+  indigo: { ring: "border-indigo-500/20", text: "text-indigo-300", activeRing: "ring-indigo-500/50" },
+};
+
+function Kpi({
+  label,
+  value,
+  tone,
+  active,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  tone: keyof typeof toneClasses;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const t = toneClasses[tone];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left rounded-lg border ${t.ring} bg-slate-900/60 p-2.5 hover:bg-slate-900 transition-colors ${
+        active ? `ring-2 ${t.activeRing}` : ""
+      }`}
+    >
+      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">{label}</div>
+      <div className={`text-xl font-bold leading-tight ${t.text}`}>{fmtNum(value)}</div>
+    </button>
   );
 }
