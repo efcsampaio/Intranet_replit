@@ -63,13 +63,14 @@ export function useRetencaoFinal(options?: { motivo?: RetencaoMotivo | "all"; st
       setRows(list);
 
       const { data: all } = await supabase.from("retencao_final_alvo").select("status");
-      const acc: RetencaoStats = { total: 0, pending: 0, ready: 0, sent: 0, responded: 0, recuperado: 0, perdido: 0, failed: 0 };
+      const acc: RetencaoStats = { total: 0, pending: 0, ready: 0, sent: 0, responded: 0, encaminhado: 0, recuperado: 0, perdido: 0, failed: 0 };
       for (const r of (all ?? []) as { status: string }[]) {
         acc.total += 1;
         if (r.status === "pending_enrichment") acc.pending += 1;
         else if (r.status === "ready") acc.ready += 1;
         else if (r.status === "sent") acc.sent += 1;
         else if (r.status === "responded") acc.responded += 1;
+        else if (r.status === "encaminhado") acc.encaminhado += 1;
         else if (r.status === "recuperado") acc.recuperado += 1;
         else if (r.status === "perdido") acc.perdido += 1;
         else if (r.status === "failed" || r.status === "blacklist") acc.failed += 1;
