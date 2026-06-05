@@ -1,6 +1,6 @@
-// retencao-final-import: recebe rows [{ nome, motivo }] vindas de um XLSX
-// processado no client, classifica o motivo nas 4 categorias e tenta enriquecer
-// dados a partir de clientes_ixc (mesma cidade/contrato/telefone/plano).
+// retencao-final-import: recebe rows [{ nome, motivo, telefone? }] vindas de XLSX
+// processado no client, classifica o motivo, enriquece via clientes_ixc em LOTE
+// (1 query agrupada por primeiro nome) e faz insert em lote.
 // Requer admin OU cobranca.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -76,68 +76,104 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (rows.length > 2000) {
-      return new Response(JSON.stringify({ error: "too_many_rows", max: 2000 }), {
+    if (rows.length > 5000) {
+      return new Response(JSON.stringify({ error: "too_many_rows", max: 5000 }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const batchId = crypto.randomUUID();
-    const inserted: any[] = [];
-    const skipped: any[] = [];
 
-    for (const r of rows) {
+    // Normaliza linhas, coleta primeiros nomes únicos
+    const normalized = rows.map((r) => {
       const nome = (r.nome || "").trim();
       const motivoRaw = (r.motivo || "").trim();
       const phoneOverride = digits(r.telefone);
-      if (!nome) { skipped.push({ row: r, reason: "nome_vazio" }); continue; }
+      return {
+        nome,
+        motivoRaw,
+        phoneOverride,
+        nomeNorm: normalizeName(nome),
+        firstName: normalizeName(nome).split(" ")[0] || "",
+        motivo: classifyMotivo(motivoRaw),
+      };
+    });
 
-      const motivo = classifyMotivo(motivoRaw);
-      const nomeNorm = normalizeName(nome);
+    const validRows = normalized.filter((n) => n.nome);
+    const skipped: any[] = normalized
+      .filter((n) => !n.nome)
+      .map((n) => ({ row: n, reason: "nome_vazio" }));
 
-      // Enrichment via clientes_ixc — busca exata por nome normalizado;
-      // fallback ilike. Prefere status_internet != 'C' (não cancelado de fato).
-      let ixc: any = null;
-      const { data: exact } = await admin
+    // === Enrichment em LOTE: 1 query por chunk de primeiros nomes ===
+    // Carrega candidatos do IXC cujos nomes começam com qualquer um dos primeiros nomes únicos.
+    const firstNames = Array.from(new Set(validRows.map((r) => r.firstName).filter(Boolean)));
+    const ixcByNorm = new Map<string, any>();      // match exato por nome normalizado
+    const ixcByFirst = new Map<string, any[]>();   // candidatos por primeiro nome (fuzzy)
+
+    const FETCH_CHUNK = 80;
+    for (let i = 0; i < firstNames.length; i += FETCH_CHUNK) {
+      const chunk = firstNames
+        .slice(i, i + FETCH_CHUNK)
+        .map((f) => f.replace(/[^A-Z0-9]/g, "")) // sanitiza para o regex
+        .filter(Boolean);
+      if (!chunk.length) continue;
+      // case-insensitive regex: nome começa com qualquer um dos primeiros nomes
+      const pattern = `^(${chunk.join("|")})( |$)`;
+      const { data: candidates, error: candErr } = await admin
         .from("clientes_ixc")
         .select("id_cliente, id_contrato, nome, cidade, endereco, status_internet, status_cliente")
-        .ilike("nome", nome)
-        .limit(5);
-      const exactRows = (exact ?? []).filter((x: any) => normalizeName(x.nome) === nomeNorm);
-      if (exactRows.length) {
-        ixc = exactRows.find((x: any) => x.status_internet !== "C") ?? exactRows[0];
-      } else {
-        const { data: fuzzy } = await admin
-          .from("clientes_ixc")
-          .select("id_cliente, id_contrato, nome, cidade, endereco, status_internet, status_cliente")
-          .ilike("nome", `%${nome.split(/\s+/)[0]}%`)
-          .limit(20);
-        const candidates = (fuzzy ?? []).filter((x: any) => {
-          const cand = normalizeName(x.nome);
-          // simples sobreposição de tokens: 60%+
-          const tA = new Set(nomeNorm.split(" "));
-          const tB = cand.split(" ");
-          const hits = tB.filter((t) => tA.has(t)).length;
-          return tB.length >= 2 && hits / tB.length >= 0.6;
-        });
-        ixc = candidates.find((x: any) => x.status_internet !== "C") ?? candidates[0] ?? null;
+        .filter("nome", "imatch", pattern)
+        .limit(10000);
+
+      if (candErr) {
+        console.warn("[retencao-final-import] enrichment chunk error:", candErr.message);
+        continue;
       }
 
-      // Telefone: prefere override do XLSX. Senão tenta tabela whatsapp_conversations recente.
-      let phone = phoneOverride;
-      if (!phone && ixc?.id_cliente) {
-        const { data: conv } = await admin
-          .from("whatsapp_conversations")
-          .select("phone")
-          .order("last_message_at", { ascending: false })
-          .limit(1);
-        if (conv?.[0]?.phone) phone = digits(conv[0].phone);
+      for (const c of candidates ?? []) {
+        const norm = normalizeName(c.nome);
+        const first = norm.split(" ")[0];
+        // Para match exato: prefere ativo
+        const prev = ixcByNorm.get(norm);
+        if (!prev || (prev.status_internet === "C" && c.status_internet !== "C")) {
+          ixcByNorm.set(norm, c);
+        }
+        if (first) {
+          const arr = ixcByFirst.get(first) ?? [];
+          arr.push(c);
+          ixcByFirst.set(first, arr);
+        }
+      }
+    }
+
+    // Monta payloads
+    const payloads: any[] = [];
+    for (const r of validRows) {
+      let ixc: any = ixcByNorm.get(r.nomeNorm) ?? null;
+      if (!ixc) {
+        // fuzzy: ≥60% overlap de tokens
+        const candidates = ixcByFirst.get(r.firstName) ?? [];
+        const tA = new Set(r.nomeNorm.split(" "));
+        const scored = candidates
+          .map((c) => {
+            const tB = normalizeName(c.nome).split(" ");
+            const hits = tB.filter((t) => tA.has(t)).length;
+            return { c, score: tB.length >= 2 ? hits / tB.length : 0 };
+          })
+          .filter((x) => x.score >= 0.6)
+          .sort((a, b) => b.score - a.score);
+        const preferred = scored.find((x) => x.c.status_internet !== "C") ?? scored[0];
+        ixc = preferred?.c ?? null;
       }
 
-      const payload: any = {
-        client_name: nome,
-        motivo_categoria: motivo,
-        motivo_raw: motivoRaw || null,
+      // Telefone: apenas o que veio no XLSX. clientes_ixc não tem coluna de telefone.
+      const phone = r.phoneOverride;
+
+
+      payloads.push({
+        client_name: r.nome,
+        motivo_categoria: r.motivo,
+        motivo_raw: r.motivoRaw || null,
         import_batch_id: batchId,
         imported_by: user.id,
         ixc_client_id: ixc?.id_cliente ? String(ixc.id_cliente) : null,
@@ -147,18 +183,24 @@ Deno.serve(async (req) => {
         status: phone ? "ready" : "pending_enrichment",
         scheduled_send_at: phone && autoDispatch ? new Date().toISOString() : null,
         enrichment_error: ixc ? null : "cliente_nao_encontrado_no_ixc",
-      };
+      });
+    }
 
+    // Insert em LOTE (chunks de 500)
+    const inserted: any[] = [];
+    const INSERT_CHUNK = 500;
+    for (let i = 0; i < payloads.length; i += INSERT_CHUNK) {
+      const chunk = payloads.slice(i, i + INSERT_CHUNK);
       const { data: ins, error: insErr } = await admin
         .from("retencao_final_alvo")
-        .insert(payload)
-        .select("id, client_name, status")
-        .single();
+        .insert(chunk)
+        .select("id, client_name, status");
       if (insErr) {
-        skipped.push({ row: r, reason: insErr.message });
+        console.error("[retencao-final-import] insert chunk error:", insErr.message);
+        for (const p of chunk) skipped.push({ row: { nome: p.client_name }, reason: insErr.message });
         continue;
       }
-      inserted.push(ins);
+      inserted.push(...(ins ?? []));
     }
 
     // Dispara o drain de forma fire-and-forget se houver auto_dispatch
