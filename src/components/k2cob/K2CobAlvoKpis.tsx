@@ -381,27 +381,6 @@ function SubCard({
           <span className="truncate max-w-[160px]">{template}</span>
         </div>
       )}
-      {bucketKey && !loading && count > 0 && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={dispatching || dispatchBlocked}
-          onClick={handleDispatch}
-          title={
-            dispatchBlocked
-              ? "Templates novo/fiel ainda não aprovados"
-              : "Dispara até 10 mensagens, escolhendo o template correto por cliente"
-          }
-          className="mt-2 h-7 text-[10px] gap-1.5 border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20"
-        >
-          {dispatching ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : (
-            <Send className="h-3 w-3" />
-          )}
-          Disparar 10
-        </Button>
-      )}
       {!loading && count > 0 && (
         <div className="mt-2 space-y-1.5 border-t border-white/5 pt-2">
           {bars.map((b) => {
