@@ -166,12 +166,9 @@ Deno.serve(async (req) => {
         ixc = preferred?.c ?? null;
       }
 
-      // Telefone: prefere XLSX, depois IXC (celular > primário). Sem busca em whatsapp_conversations
-      // (consulta antiga não filtrava por cliente e devolvia conversa errada).
-      let phone = r.phoneOverride;
-      if (!phone && ixc) {
-        phone = digits(ixc.telefone_celular) || digits(ixc.telefone_primario);
-      }
+      // Telefone: apenas o que veio no XLSX. clientes_ixc não tem coluna de telefone.
+      const phone = r.phoneOverride;
+
 
       payloads.push({
         client_name: r.nome,
