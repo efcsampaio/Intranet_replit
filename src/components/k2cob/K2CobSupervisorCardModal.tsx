@@ -526,35 +526,62 @@ function SupervisorConversationDetail({
               Sem mensagens.
             </div>
           ) : (
-            messages.map((m) => {
+            messages.map((m, idx) => {
               const out = m.direction === "outbound";
+              const isImported = !!(m as any).imported_from;
+              const prev = idx > 0 ? messages[idx - 1] : null;
+              const showHistDivider = isImported && !(prev as any)?.imported_from;
+              const showEndDivider = !isImported && (prev as any)?.imported_from;
               return (
-                <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
-                  <div
-                    className={cn(
-                      "max-w-[78%] rounded-lg px-2 py-1 text-[11px] whitespace-pre-wrap break-words",
-                      out
-                        ? "bg-cyan-600/80 text-white"
-                        : "bg-slate-800/80 text-slate-100 border border-slate-700/60",
-                    )}
-                  >
-                    {m.body || <em className="opacity-70">[mídia]</em>}
+                <div key={m.id}>
+                  {showHistDivider && (
+                    <div className="my-2 flex items-center gap-2 text-[9px] uppercase tracking-wider text-slate-500">
+                      <div className="flex-1 border-t border-white/10" />
+                      <span>Histórico ({(m as any).imported_from === "retencao_final" ? "Cecília" : "bot K2Cob"})</span>
+                      <div className="flex-1 border-t border-white/10" />
+                    </div>
+                  )}
+                  {showEndDivider && (
+                    <div className="my-2 flex items-center gap-2 text-[9px] uppercase tracking-wider text-cyan-400/80">
+                      <div className="flex-1 border-t border-cyan-500/30" />
+                      <span>Atendimento K2Cob</span>
+                      <div className="flex-1 border-t border-cyan-500/30" />
+                    </div>
+                  )}
+                  <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
                     <div
                       className={cn(
-                        "mt-0.5 text-[9px]",
-                        out ? "text-cyan-100/80" : "text-slate-400",
+                        "max-w-[78%] rounded-lg px-2 py-1 text-[11px] whitespace-pre-wrap break-words",
+                        out
+                          ? "bg-cyan-600/80 text-white"
+                          : "bg-slate-800/80 text-slate-100 border border-slate-700/60",
+                        isImported && "opacity-70",
                       )}
                     >
-                      {new Date(m.created_at).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {m.body || <em className="opacity-70">[mídia]</em>}
+                      <div
+                        className={cn(
+                          "mt-0.5 flex items-center gap-1 text-[9px]",
+                          out ? "text-cyan-100/80" : "text-slate-400",
+                        )}
+                      >
+                        <span>
+                          {new Date(m.created_at).toLocaleTimeString("pt-BR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                        {out && !isImported && (
+                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
               );
             })
           )}
+
         </div>
       </div>
 
