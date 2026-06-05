@@ -466,7 +466,7 @@ async function executeHandoffRetencao(opts: {
   const { error: updErr } = await admin
     .from("retencao_final_alvo")
     .update({
-      status: "recuperado",
+      status: "encaminhado",
       handoff_briefing: briefing,
       handoff_sent_at: new Date().toISOString(),
       outcome: "handoff_k2cob",
