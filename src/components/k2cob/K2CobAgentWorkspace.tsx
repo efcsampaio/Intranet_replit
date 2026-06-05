@@ -209,12 +209,19 @@ export default function K2CobAgentWorkspace() {
                           </span>
                         ) : null}
                       </div>
+                      {(c as any).origem === "retencao_final" && (
+                        <div className="mt-1 inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-400/30 rounded px-1.5 py-0.5">
+                          🛟 Retenção Final
+                        </div>
+                      )}
                       <div className="mt-0.5 text-[10px] text-muted-foreground truncate">
                         {awaitingPayment
                           ? paid
                             ? "Pagamento confirmado · encerre o atendimento"
                             : "Aguardando pagamento PIX"
-                          : "Suporte · K2 Network"}
+                          : (c as any).origem === "retencao_final"
+                            ? "Cliente vindo da campanha Retenção Final"
+                            : "Suporte · K2 Network"}
                       </div>
                       <div
                         className={cn(
