@@ -93,6 +93,7 @@ export function AdminRetencaoFinal() {
   const [enriching, setEnriching] = useState(false);
   const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
   const [deleting, setDeleting] = useState(false);
+  const [convClient, setConvClient] = useState<RetencaoFinalRow | null>(null);
 
   async function handleEnrich() {
     setEnriching(true);
