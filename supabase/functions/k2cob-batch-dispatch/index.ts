@@ -151,12 +151,6 @@ Deno.serve(async (req) => {
     }
 
 
-    const creds = getCloudCredentials();
-    if (!creds && !dryRun) {
-      return new Response(JSON.stringify({ error: "whatsapp_cloud_not_configured" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
 
     // Carrega blacklist + contratos que JÁ receberam outreach nesse bucket
     // (evita reenviar e respeita exclusões).
