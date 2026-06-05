@@ -34,6 +34,7 @@ import {
   History,
   CheckCircle2,
   Undo2,
+  LifeBuoy,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
