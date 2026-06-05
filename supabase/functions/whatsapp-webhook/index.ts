@@ -1088,7 +1088,6 @@ Deno.serve(async (req) => {
         .from("k2cob_conversations")
         .select("id, status, assigned_to, unread_count")
         .eq("phone", phone)
-        .neq("status", "encerrada")
         .order("last_message_at", { ascending: false, nullsFirst: false })
         .limit(1)
         .maybeSingle();
@@ -1101,13 +1100,22 @@ Deno.serve(async (req) => {
           wa_message_id: (messageMetadata as any)?.message_id ?? null,
           wa_status: "delivered",
         });
+        const patch: Record<string, unknown> = {
+          last_message_at: new Date().toISOString(),
+          last_inbound_at: new Date().toISOString(),
+          unread_count: (Number((kconv as any).unread_count) || 0) + 1,
+        };
+        // Cliente respondeu → reabre na fila do agente (somente se estava dormente/encerrada
+        // ou sem dono). Não mexe em conversas já em atendimento.
+        if (kconv.status === "encerrada" || (!kconv.assigned_to && kconv.status !== "aguardando")) {
+          patch.status = "aguardando";
+          patch.assigned_to = null;
+          patch.assigned_at = null;
+          patch.closed_at = null;
+        }
         await admin
           .from("k2cob_conversations")
-          .update({
-            last_message_at: new Date().toISOString(),
-            last_inbound_at: new Date().toISOString(),
-            unread_count: (Number((kconv as any).unread_count) || 0) + 1,
-          })
+          .update(patch)
           .eq("id", kconv.id);
 
         if (kconv.assigned_to && kconv.status !== "aguardando") {
