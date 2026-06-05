@@ -267,12 +267,13 @@ export function AdminRetencaoFinal() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
         <KpiCard label="Total" value={stats.total} active={status === "all"} onClick={() => { setStatus("all"); setPage(1); }} />
         <KpiCard label="Sem dados" value={stats.pending} tone="slate" active={status === "pending_enrichment"} onClick={() => { setStatus("pending_enrichment"); setPage(1); }} />
         <KpiCard label="Aguardando" value={stats.ready} tone="blue" active={status === "ready"} onClick={() => { setStatus("ready"); setPage(1); }} />
         <KpiCard label="Enviados" value={stats.sent} tone="cyan" active={status === "sent"} onClick={() => { setStatus("sent"); setPage(1); }} />
         <KpiCard label="Responderam" value={stats.responded} tone="amber" active={status === "responded"} onClick={() => { setStatus("responded"); setPage(1); }} />
+        <KpiCard label="Encaminhados" value={stats.encaminhado} tone="indigo" active={status === "encaminhado"} onClick={() => { setStatus("encaminhado"); setPage(1); }} />
         <KpiCard label="Recuperados" value={stats.recuperado} tone="emerald" active={status === "recuperado"} onClick={() => { setStatus("recuperado"); setPage(1); }} />
         <KpiCard label="Perdidos" value={stats.perdido} tone="red" active={status === "perdido"} onClick={() => { setStatus("perdido"); setPage(1); }} />
       </div>
