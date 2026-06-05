@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.k2cob_funnel_30d() TO postgres;
