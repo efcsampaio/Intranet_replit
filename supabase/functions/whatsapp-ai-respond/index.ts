@@ -397,34 +397,70 @@ async function executeHandoffRetencao(opts: {
     `🏠 Tempo de casa: ${tenureMonths ? `${tenureMonths} meses` : "—"}\n` +
     `📂 Motivo: ${retencao.motivo_categoria ?? "—"}\n\n` +
     `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
-    `_Cecília fechou a proposta. Cliente aguardando execução._`;
+    `_Cecília fechou a proposta. Cliente aguardando execução pelo time de Retenção (K2Cob)._`;
 
-  let sendOk = false;
-  let sendMode: "freeform" | "template" | "skipped" = "skipped";
-  if (retencaoNumber && cloudCreds) {
-    try {
-      const r = await sendHandoffMessage({
-        admin,
-        creds: cloudCreds,
-        phone: retencaoNumber,
-        channel: "retencao",
-        customerName: retencao.client_name,
-        briefing,
-      });
-      sendOk = r.ok;
-      sendMode = r.mode;
-      if (!r.ok) {
-        console.error("[handoff-retencao] envio falhou", { mode: r.mode, status: r.status, error: r.error });
+  // ===== Roteia para a fila do K2Cob =====
+  // Upsert da conversa K2Cob (uma conversa "aberta" por telefone — ver índice
+  // único parcial idx_k2cob_conv_open_phone WHERE status<>'encerrada').
+  let k2cobConvId: string | null = null;
+  try {
+    const { data: existingK } = await admin
+      .from("k2cob_conversations")
+      .select("id, status")
+      .eq("phone", phone)
+      .neq("status", "encerrada")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existingK?.id) {
+      k2cobConvId = existingK.id;
+      // Marca origem mesmo em conversa pré-existente
+      await admin
+        .from("k2cob_conversations")
+        .update({
+          origem: "retencao_final",
+          client_name: retencao.client_name,
+          ixc_client_id: retencao.ixc_client_id ?? null,
+          ixc_contract_id: retencao.ixc_contract_id ?? null,
+          last_message_at: new Date().toISOString(),
+        })
+        .eq("id", existingK.id);
+    } else {
+      const { data: newK, error: newKErr } = await admin
+        .from("k2cob_conversations")
+        .insert({
+          phone,
+          client_name: retencao.client_name,
+          ixc_client_id: retencao.ixc_client_id ?? null,
+          ixc_contract_id: retencao.ixc_contract_id ?? null,
+          status: "aguardando",
+          origem: "retencao_final",
+          last_message_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
+      if (newKErr) {
+        console.error("[handoff-retencao] k2cob insert error", newKErr.message);
       } else {
-        console.log("[handoff-retencao] enviado", { mode: r.mode, status: r.status });
+        k2cobConvId = newK?.id ?? null;
       }
-    } catch (err) {
-      console.error("[handoff-retencao] erro no envio", {
-        message: err instanceof Error ? err.message : String(err),
+    }
+
+    if (k2cobConvId) {
+      await admin.from("k2cob_conversation_events").insert({
+        conversation_id: k2cobConvId,
+        event_type: "origem_retencao_final",
+        note: briefing,
+        metadata: {
+          source: "retencao_final",
+          retencao_alvo_id: retencao.id,
+          motivo: retencao.motivo_categoria,
+        },
       });
     }
-  } else {
-    console.error("[handoff-retencao] retencaoNumber ou cloudCreds ausentes — briefing salvo no DB mas não enviado");
+  } catch (err) {
+    console.error("[handoff-retencao] erro ao rotear para K2Cob", err instanceof Error ? err.message : String(err));
   }
 
   const { error: updErr } = await admin
@@ -433,14 +469,14 @@ async function executeHandoffRetencao(opts: {
       status: "recuperado",
       handoff_briefing: briefing,
       handoff_sent_at: new Date().toISOString(),
-      outcome: "handoff_retencao",
+      outcome: "handoff_k2cob",
       outcome_note: args.summary ?? null,
     })
     .eq("id", retencao.id);
   if (updErr) {
     console.error("[handoff-retencao] update error", updErr.message);
   } else {
-    console.log("[handoff-retencao] retencao_final_alvo updated → recuperado", { id: retencao.id });
+    console.log("[handoff-retencao] retencao_final_alvo → recuperado; encaminhado para K2Cob", { id: retencao.id, k2cob_conv: k2cobConvId });
   }
 
   // Notifica master
