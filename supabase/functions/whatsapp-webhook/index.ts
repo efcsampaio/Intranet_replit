@@ -1088,7 +1088,7 @@ Deno.serve(async (req) => {
           conversation_id: kconv.id,
           direction: "inbound",
           body: text,
-          wa_message_id: messageId ?? null,
+          wa_message_id: (messageMetadata as any)?.message_id ?? null,
           wa_status: "delivered",
         });
         await admin
