@@ -93,6 +93,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 6,
                 title: "Em atraso · até 6 dias",
                 hint: "Antes do bloqueio",
+                bucketKey: "atr_ate_7",
               }),
           },
           {
@@ -108,6 +109,7 @@ export default function K2CobAlvoKpis() {
                 maxDias: 10,
                 title: "Em atraso · 7 a 10 dias",
                 hint: "Desbloqueio de confiança",
+                bucketKey: "atr_7_10",
               }),
           },
         ]}
