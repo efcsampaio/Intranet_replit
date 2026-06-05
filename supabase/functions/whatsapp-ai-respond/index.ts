@@ -484,7 +484,7 @@ async function executeHandoffRetencao(opts: {
     const sbUrl = Deno.env.get("SUPABASE_URL")!;
     const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const masterMsg =
-      `🚨 *Cecília passou cliente pro time de retenção*\n\n` +
+      `🚨 *Cecília encaminhou cliente para o K2Cob (Retenção Final)*\n\n` +
       `👤 ${retencao.client_name} (${phone})\n` +
       `🛟 Motivo: ${retencao.motivo_categoria ?? "—"}\n\n` +
       `📝 ${(args.summary ?? "").slice(0, 300)}`;
@@ -497,14 +497,14 @@ async function executeHandoffRetencao(opts: {
         conversation_id: retencao.conversation_id,
         phone,
         client_name: retencao.client_name,
-        meta: { event: "handoff_retencao" },
+        meta: { event: "handoff_retencao_k2cob", k2cob_conversation_id: k2cobConvId },
       }),
     }).catch((e) => console.warn("notify-master handoff retencao failed:", e));
   } catch (e) {
     console.warn("post-handoff-retencao notify error:", e);
   }
 
-  return { ok: true, reason: sendOk ? `sent_${sendMode}` : "saved_only" };
+  return { ok: true, reason: k2cobConvId ? "routed_k2cob" : "saved_only" };
 }
 
 async function executeHandoffCommercial(opts: {
