@@ -1067,10 +1067,57 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Se a conversa está em handoff humano, NÃO responde com IA
-    if (humanHandoff) {
+    // === K2Cob: espelha inbound na fila humana e suprime a IA quando operador assumiu ===
+    // Se existe uma conversa K2Cob aberta (não encerrada) para esse telefone, espelha
+    // a mensagem do cliente em k2cob_messages para o operador/supervisor verem em
+    // tempo real. Se o operador já assumiu (assigned_to != null e status != 'aguardando'),
+    // a IA (Cecília/respond) NÃO deve responder por cima — quem conduz é o humano.
+    let k2cobSuppressAI = false;
+    try {
+      const { data: kconv } = await admin
+        .from("k2cob_conversations")
+        .select("id, status, assigned_to, unread_count")
+        .eq("phone", phone)
+        .neq("status", "encerrada")
+        .order("last_message_at", { ascending: false, nullsFirst: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (kconv?.id) {
+        await admin.from("k2cob_messages").insert({
+          conversation_id: kconv.id,
+          direction: "inbound",
+          body: text,
+          wa_message_id: messageId ?? null,
+          wa_status: "delivered",
+        });
+        await admin
+          .from("k2cob_conversations")
+          .update({
+            last_message_at: new Date().toISOString(),
+            last_inbound_at: new Date().toISOString(),
+            unread_count: (Number((kconv as any).unread_count) || 0) + 1,
+          })
+          .eq("id", kconv.id);
+
+        if (kconv.assigned_to && kconv.status !== "aguardando") {
+          k2cobSuppressAI = true;
+        }
+      }
+    } catch (e) {
+      console.warn("[webhook] k2cob inbound mirror failed:", e);
+    }
+
+    // Se a conversa está em handoff humano (CRM) OU operador K2Cob já assumiu,
+    // NÃO responde com IA.
+    if (humanHandoff || k2cobSuppressAI) {
       return new Response(
-        JSON.stringify({ ok: true, handoff: true, conversation_id: conversationId }),
+        JSON.stringify({
+          ok: true,
+          handoff: humanHandoff,
+          k2cob_handoff: k2cobSuppressAI,
+          conversation_id: conversationId,
+        }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
