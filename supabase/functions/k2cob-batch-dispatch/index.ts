@@ -1,0 +1,328 @@
+// k2cob-batch-dispatch: dispara até N templates K2Cob (Isabela) de uma vez
+// para os contratos elegíveis de um bucket. Seleciona o template correto
+// por cliente quando o bucket possui mais de um template associado:
+//   - atr_ate_7: dias<=3 → k2cob_lembrete_suave_d2 · dias>=4 → k2cob_aviso_corte_d6
+//   - bloq_31_60 / bloq_mais_60: ainda não habilitado (templates novo/fiel pendentes)
+// Requer admin OU cobranca. Usa Meta WhatsApp Cloud API.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import {
+  getCloudCredentials,
+  sendTemplate,
+  renderTemplatePreview,
+  firstName,
+  formatDateBR,
+} from "../_shared/whatsapp-cloud.ts";
+import { loadBlacklist, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+type BucketKey =
+  | "atr_ate_7"
+  | "atr_7_10"
+  | "bloq_ate_10"
+  | "bloq_11_20"
+  | "bloq_21_30"
+  | "bloq_31_60"
+  | "bloq_mais_60";
+
+// Faixas espelham K2CobAlvoKpis / k2cob_bucket_key (dias_atraso já inclui +30
+// do ciclo "usa e paga" para contratos bloqueados).
+const BUCKET_RULES: Record<
+  BucketKey,
+  { status: "em_atraso" | "bloqueio_auto"; min?: number; max?: number; defaultTemplate?: string }
+> = {
+  atr_ate_7:    { status: "em_atraso",    min: 0,  max: 6 },
+  atr_7_10:     { status: "em_atraso",    min: 7,  max: 10, defaultTemplate: "k2cob_corte_d7" },
+  bloq_ate_10:  { status: "bloqueio_auto", max: 40, defaultTemplate: "k2cob_corte_d7" },
+  bloq_11_20:   { status: "bloqueio_auto", min: 41, max: 50, defaultTemplate: "k2cob_reengajamento_d11" },
+  bloq_21_30:   { status: "bloqueio_auto", min: 51, max: 60, defaultTemplate: "k2cob_retencao_d21" },
+  bloq_31_60:   { status: "bloqueio_auto", min: 61, max: 90 },
+  bloq_mais_60: { status: "bloqueio_auto", min: 91 },
+};
+
+const ALLOWED_TEMPLATES = new Set([
+  "k2cob_lembrete_suave_d2",
+  "k2cob_aviso_corte_d6",
+  "k2cob_corte_d7",
+  "k2cob_reengajamento_d11",
+  "k2cob_retencao_d21",
+]);
+
+function pickTemplate(bucket: BucketKey, dias: number): string | null {
+  if (bucket === "atr_ate_7") {
+    return dias <= 3 ? "k2cob_lembrete_suave_d2" : "k2cob_aviso_corte_d6";
+  }
+  const rule = BUCKET_RULES[bucket];
+  return rule.defaultTemplate ?? null;
+}
+
+function brl(v: number | string | null | undefined): string {
+  const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", "."));
+  if (!Number.isFinite(n)) return "0,00";
+  return n.toFixed(2).replace(".", ",");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "method_not_allowed" }), {
+      status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+    });
+    const { data: { user } } = await userClient.auth.getUser();
+    if (!user) {
+      return new Response(JSON.stringify({ error: "unauthenticated" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const { data: roles } = await admin
+      .from("user_roles").select("role").eq("user_id", user.id);
+    const allowed = (roles ?? []).some((r: any) =>
+      ["admin", "cobranca"].includes(String(r.role)),
+    );
+    if (!allowed) {
+      return new Response(JSON.stringify({ error: "forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const bucket = String(body?.bucket_key ?? "") as BucketKey;
+    const limit = Math.min(Math.max(Number(body?.limit ?? 10), 1), 10);
+    const dryRun = !!body?.dry_run;
+
+    const rule = BUCKET_RULES[bucket];
+    if (!rule) {
+      return new Response(JSON.stringify({ error: "invalid_bucket", bucket }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!rule.defaultTemplate && bucket !== "atr_ate_7") {
+      return new Response(
+        JSON.stringify({
+          error: "bucket_template_pending",
+          message: "Bucket sem template aprovado (novo/fiel). Disparo bloqueado.",
+        }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const creds = getCloudCredentials();
+    if (!creds && !dryRun) {
+      return new Response(JSON.stringify({ error: "whatsapp_cloud_not_configured" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Carrega blacklist + contratos que JÁ receberam outreach nesse bucket
+    // (evita reenviar e respeita exclusões).
+    const [bl, sentRes] = await Promise.all([
+      loadBlacklist(admin),
+      admin
+        .from("k2cob_outreach")
+        .select("ixc_contract_id")
+        .eq("bucket_key", bucket),
+    ]);
+    const alreadySent = new Set<string>(
+      ((sentRes.data ?? []) as any[]).map((r) => String(r.ixc_contract_id)),
+    );
+
+    // Busca candidatos do bucket
+    let query = admin
+      .from("k2cob_contratos_alvo")
+      .select(
+        "id, client_name, phone, valor_em_aberto, vencimento_mais_antigo, ixc_client_id, ixc_contract_id, status_label, dias_atraso",
+      )
+      .eq("status_label", rule.status)
+      .order("dias_atraso", { ascending: false })
+      .limit(limit * 5); // sobre-amostra para filtrar blacklist/já enviados
+
+    if (rule.min !== undefined) query = query.gte("dias_atraso", rule.min);
+    if (rule.max !== undefined) query = query.lte("dias_atraso", rule.max);
+
+    const { data: candidates, error: candErr } = await query;
+    if (candErr) {
+      return new Response(JSON.stringify({ error: candErr.message }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const results: any[] = [];
+    let sentCount = 0;
+    let skipped = 0;
+
+    for (const alvo of (candidates ?? []) as any[]) {
+      if (sentCount >= limit) break;
+      const contractId = String(alvo.ixc_contract_id ?? "");
+      const rawPhone = String(alvo.phone ?? "").replace(/\D/g, "");
+      const phoneE164 = normalizeBlacklistPhone(rawPhone);
+
+      if (!rawPhone) { skipped++; results.push({ contractId, skipped: "no_phone" }); continue; }
+      if (alreadySent.has(contractId)) { skipped++; results.push({ contractId, skipped: "already_sent" }); continue; }
+      if (
+        bl.has({
+          phone: phoneE164,
+          clientId: alvo.ixc_client_id,
+          contractId,
+        })
+      ) {
+        skipped++; results.push({ contractId, skipped: "blacklist" }); continue;
+      }
+
+      const templateName = pickTemplate(bucket, Number(alvo.dias_atraso ?? 0));
+      if (!templateName || !ALLOWED_TEMPLATES.has(templateName)) {
+        skipped++; results.push({ contractId, skipped: "no_template" }); continue;
+      }
+
+      const phone = phoneE164.startsWith("55") ? phoneE164 : `55${phoneE164}`;
+      const vars = [
+        firstName(alvo.client_name),
+        brl(alvo.valor_em_aberto),
+        formatDateBR(alvo.vencimento_mais_antigo as unknown as string),
+      ];
+
+      if (dryRun) {
+        results.push({ contractId, phone, template: templateName, vars, dry_run: true });
+        sentCount++;
+        continue;
+      }
+
+      const result = await sendTemplate({
+        creds: creds!,
+        phone,
+        templateName,
+        language: "pt_BR",
+        variables: vars,
+      });
+
+      if (!result.ok) {
+        results.push({ contractId, phone, template: templateName, ok: false, error: result.error });
+        continue;
+      }
+
+      sentCount++;
+      const preview = renderTemplatePreview(templateName, vars);
+
+      // Persiste conversa + mensagem + outreach (mesmo padrão do test-dispatch)
+      try {
+        let conversationId: string | null = null;
+        const { data: existing } = await admin
+          .from("k2cob_conversations")
+          .select("id")
+          .eq("phone", phone)
+          .neq("status", "encerrada")
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (existing?.id) {
+          conversationId = (existing as any).id;
+        } else {
+          const { data: created } = await admin
+            .from("k2cob_conversations")
+            .insert({
+              phone,
+              ixc_client_id: alvo.ixc_client_id ?? null,
+              ixc_contract_id: contractId,
+              client_name: alvo.client_name ?? null,
+              status: "aguardando",
+              last_message_at: new Date().toISOString(),
+              unread_count: 0,
+              origem: "disparo_template",
+            })
+            .select("id").maybeSingle();
+          conversationId = (created as any)?.id ?? null;
+          if (conversationId) {
+            await admin.rpc("k2cob_import_history", {
+              _conversation_id: conversationId,
+              _phone: phone,
+              _origin: "template_dispatch",
+              _days: 7,
+            }).then(() => {}, () => {});
+          }
+        }
+
+        let messageId: string | null = null;
+        if (conversationId) {
+          const { data: ins } = await admin
+            .from("k2cob_messages")
+            .insert({
+              conversation_id: conversationId,
+              direction: "outbound",
+              body: preview || `[template:${templateName}]`,
+              wa_message_id: result.messageId ?? null,
+              wa_status: "sent",
+            })
+            .select("id").maybeSingle();
+          messageId = (ins as any)?.id ?? null;
+
+          await admin
+            .from("k2cob_conversations")
+            .update({ last_message_at: new Date().toISOString() })
+            .eq("id", conversationId);
+        }
+
+        await admin.from("k2cob_outreach").insert({
+          ixc_contract_id: contractId,
+          ixc_client_id: String(alvo.ixc_client_id ?? ""),
+          conversation_id: conversationId,
+          message_id: messageId,
+          wa_message_id: result.messageId ?? null,
+          bucket_key: bucket,
+          status_label_at_send: alvo.status_label,
+          dias_atraso_at_send: Number(alvo.dias_atraso ?? 0),
+        }).then(() => {}, () => {});
+
+        alreadySent.add(contractId);
+
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: true })
+          .eq("phone", phone)
+          .then(() => {}, () => {});
+
+        results.push({
+          contractId, phone, template: templateName, ok: true, messageId: result.messageId,
+          conversation_id: conversationId,
+        });
+      } catch (e) {
+        console.warn("[k2cob-batch-dispatch] persist failed:", String(e));
+        results.push({ contractId, phone, template: templateName, ok: true, persist_error: String(e) });
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        bucket,
+        requested: limit,
+        sent: sentCount,
+        skipped,
+        results,
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (e) {
+    console.error("[k2cob-batch-dispatch] error:", e);
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
