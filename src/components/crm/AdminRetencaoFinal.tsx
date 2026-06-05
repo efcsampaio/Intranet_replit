@@ -15,8 +15,17 @@ import {
   PaginationNext, PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  Upload, Download, Play, LifeBuoy, Search, RefreshCcw,
+  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2,
 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus } from "@/hooks/useRetencaoFinal";
 import RetencaoFinalImportDialog from "./RetencaoFinalImportDialog";
