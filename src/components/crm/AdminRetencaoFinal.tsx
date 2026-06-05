@@ -27,8 +27,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus } from "@/hooks/useRetencaoFinal";
+import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus, RetencaoFinalRow } from "@/hooks/useRetencaoFinal";
 import RetencaoFinalImportDialog from "./RetencaoFinalImportDialog";
+import ConversaModal from "@/components/agenda/ConversaModal";
 
 const PAGE_SIZE = 10;
 
@@ -92,6 +93,7 @@ export function AdminRetencaoFinal() {
   const [enriching, setEnriching] = useState(false);
   const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
   const [deleting, setDeleting] = useState(false);
+  const [convClient, setConvClient] = useState<RetencaoFinalRow | null>(null);
 
   async function handleEnrich() {
     setEnriching(true);
@@ -330,8 +332,13 @@ export function AdminRetencaoFinal() {
                   Nenhum cliente. Importe um XLSX para começar.
                 </TableCell></TableRow>
               ) : pageRows.map((r) => (
-                <TableRow key={r.id} className="border-white/5 hover:bg-white/5">
-                  <TableCell className="font-medium text-slate-200">{r.client_name}</TableCell>
+                <TableRow
+                  key={r.id}
+                  className="border-white/5 hover:bg-white/5 cursor-pointer"
+                  onClick={() => setConvClient(r)}
+                  title="Ver conversa"
+                >
+                  <TableCell className="font-medium text-slate-200 underline-offset-2 hover:underline">{r.client_name}</TableCell>
                   <TableCell className="text-slate-400">{formatPhone(r.phone)}</TableCell>
                   <TableCell className="text-slate-400">{r.city ?? "—"}</TableCell>
                   <TableCell>
@@ -388,6 +395,13 @@ export function AdminRetencaoFinal() {
         open={importOpen}
         onOpenChange={setImportOpen}
         onImported={() => reload()}
+      />
+
+      <ConversaModal
+        open={!!convClient}
+        onOpenChange={(o) => !o && setConvClient(null)}
+        phone={convClient?.phone ?? null}
+        clientName={convClient?.client_name}
       />
     </div>
   );
