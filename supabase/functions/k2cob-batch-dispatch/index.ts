@@ -1,8 +1,10 @@
 // k2cob-batch-dispatch: dispara até N templates K2Cob (Isabela) de uma vez
 // para os contratos elegíveis de um bucket. Seleciona o template correto
 // por cliente quando o bucket possui mais de um template associado:
-//   - atr_ate_7: dias<=3 → k2cob_lembrete_suave_d2 · dias>=4 → k2cob_aviso_corte_d6
-//   - bloq_31_60 / bloq_mais_60: ainda não habilitado (templates novo/fiel pendentes)
+//   - atr_ate_7:   dias<=3 → k2cob_lembrete_suave_d2 · dias>=4 → k2cob_aviso_corte_d6
+//   - bloq_31_60:  cliente NOVO (<= 12 meses de casa) → k2cob_retencao_d31_novo
+//                  cliente FIEL (>  12 meses de casa) → k2cob_perdao_d31_fiel
+//   - bloq_mais_60: NOVO → k2cob_retencao_d61_novo · FIEL → k2cob_perdao_d61_fiel
 // Requer admin OU cobranca. Usa Meta WhatsApp Cloud API.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -52,15 +54,41 @@ const ALLOWED_TEMPLATES = new Set([
   "k2cob_corte_d7",
   "k2cob_reengajamento_d11",
   "k2cob_retencao_d21",
+  "k2cob_retencao_d31_novo",
+  "k2cob_perdao_d31_fiel",
+  "k2cob_retencao_d61_novo",
+  "k2cob_perdao_d61_fiel",
 ]);
 
-function pickTemplate(bucket: BucketKey, dias: number): string | null {
+// Cliente "novo" = ativado há <= 12 meses. "Fiel" = > 12 meses.
+const TENURE_NOVO_DIAS = 365;
+
+function isNovoCliente(dataAtivacao: string | null | undefined): boolean {
+  if (!dataAtivacao) return true; // sem info → trata como novo (mensagem mais protetora)
+  const ativ = new Date(String(dataAtivacao));
+  if (Number.isNaN(ativ.getTime())) return true;
+  const diasCasa = (Date.now() - ativ.getTime()) / (1000 * 60 * 60 * 24);
+  return diasCasa <= TENURE_NOVO_DIAS;
+}
+
+function pickTemplate(
+  bucket: BucketKey,
+  dias: number,
+  dataAtivacao: string | null | undefined,
+): string | null {
   if (bucket === "atr_ate_7") {
     return dias <= 3 ? "k2cob_lembrete_suave_d2" : "k2cob_aviso_corte_d6";
+  }
+  if (bucket === "bloq_31_60") {
+    return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d31_novo" : "k2cob_perdao_d31_fiel";
+  }
+  if (bucket === "bloq_mais_60") {
+    return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
   }
   const rule = BUCKET_RULES[bucket];
   return rule.defaultTemplate ?? null;
 }
+
 
 function brl(v: number | string | null | undefined): string {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", "."));
