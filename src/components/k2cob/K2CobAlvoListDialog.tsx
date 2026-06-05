@@ -154,13 +154,19 @@ export default function K2CobAlvoListDialog({
 
       const PAGE = 1000;
       const HARD_CAP = 10000;
+      const seen = new Set<string>();
       const baseRows: any[] = [];
       for (let from = 0; from < HARD_CAP; from += PAGE) {
         const { data, error } = await buildQuery(from, from + PAGE - 1);
         if (cancelled) return;
         if (error) break;
         const batch = (data as any[]) ?? [];
-        baseRows.push(...batch);
+        for (const r of batch) {
+          const key = String(r.ixc_contract_id);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          baseRows.push(r);
+        }
         if (batch.length < PAGE) break;
       }
       if (baseRows.length === 0) {
