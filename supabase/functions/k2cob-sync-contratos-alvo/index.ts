@@ -238,8 +238,27 @@ Deno.serve(async (req) => {
     const contratoIds = contratos.map((c) => String(c.id ?? "").trim()).filter(Boolean);
 
     // 2) enriquecimento em paralelo
+    // Pré-carrega telefones já conhecidos para pular fetch IXC (idempotência)
+    const phoneByClient: Record<string, string> = {};
+    {
+      const CHUNK = 1000;
+      for (let i = 0; i < clienteIds.length; i += CHUNK) {
+        const slice = clienteIds.slice(i, i + CHUNK);
+        const { data } = await sb
+          .from("k2cob_contratos_alvo")
+          .select("ixc_client_id,phone")
+          .in("ixc_client_id", slice)
+          .not("phone", "is", null);
+        (data ?? []).forEach((r: any) => {
+          const p = String(r.phone ?? "").replace(/\D+/g, "");
+          if (p) phoneByClient[String(r.ixc_client_id)] = p;
+        });
+      }
+    }
+    const clientesPendentes = clienteIds.filter((id) => !phoneByClient[id]);
+    console.log(`[sync-alvo] clientes já com phone: ${Object.keys(phoneByClient).length} / faltam: ${clientesPendentes.length}`);
     const [clientesMap, abertoMap, clientesLocais] = await Promise.all([
-      fetchClientesByIds(apiToken, clienteIds),
+      fetchClientesByIds(apiToken, clientesPendentes),
       fetchAbertoByContratos(apiToken, contratoIds),
       // Fallback de nomes via tabela local clientes_ixc (sempre atualizada)
       (async () => {
