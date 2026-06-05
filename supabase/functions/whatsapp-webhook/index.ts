@@ -420,10 +420,20 @@ Deno.serve(async (req) => {
     // para o card "Responderam" refletir a interação do cliente.
     try {
       const nowIso = new Date().toISOString();
+      // Telefones na retencao_final_alvo podem estar com ou sem DDI 55.
+      // Tentamos os dois formatos para casar com o phone normalizado do webhook.
+      const phoneVariants = Array.from(
+        new Set(
+          [
+            phone,
+            phone.startsWith("55") ? phone.slice(2) : `55${phone}`,
+          ].filter(Boolean),
+        ),
+      );
       const { data: alvoRet } = await admin
         .from("retencao_final_alvo")
         .select("id, status, responded_at")
-        .eq("phone", phone)
+        .in("phone", phoneVariants)
         .in("status", ["sent", "ready"])
         .order("created_at", { ascending: false })
         .limit(1)
