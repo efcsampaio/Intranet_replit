@@ -15,7 +15,7 @@ import {
   PaginationNext, PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2,
+  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2, Sparkles,
 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -89,8 +89,23 @@ export function AdminRetencaoFinal() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dispatching, setDispatching] = useState(false);
+  const [enriching, setEnriching] = useState(false);
   const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
   const [deleting, setDeleting] = useState(false);
+
+  async function handleEnrich() {
+    setEnriching(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("retencao-final-enrich", { body: { limit: 1000 } });
+      if (error) throw error;
+      toast.success(`Enriquecidos ${data?.ready ?? 0} • ${data?.still_pending ?? 0} sem telefone no IXC`);
+      reload();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enriquecer");
+    } finally {
+      setEnriching(false);
+    }
+  }
 
   const { rows, stats, loading, reload } = useRetencaoFinal({ motivo, status, search });
 
@@ -184,6 +199,11 @@ export function AdminRetencaoFinal() {
           </Button>
           <Button variant="ghost" onClick={exportXlsx} disabled={!rows.length}>
             <Download className="h-4 w-4 mr-2" /> Exportar
+          </Button>
+          <Button onClick={handleEnrich} disabled={enriching || !stats.pending}
+            className="bg-violet-500/20 border border-violet-500/40 text-violet-300 hover:bg-violet-500/30">
+            <Sparkles className={`h-4 w-4 mr-2 ${enriching ? "animate-pulse" : ""}`} />
+            Enriquecer pendentes ({stats.pending})
           </Button>
           <Button onClick={handleDispatch} disabled={dispatching || !stats.ready}
             className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30">
