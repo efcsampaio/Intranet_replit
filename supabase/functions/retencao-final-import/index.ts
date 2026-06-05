@@ -13,6 +13,42 @@ const corsHeaders = {
 
 type Motivo = "inadimplencia" | "mudanca_endereco" | "insatisfacao" | "outros";
 
+const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+
+async function ixcRequest(apiToken: string, endpoint: string, payload: Record<string, unknown>): Promise<any> {
+  const url = `${IXC_BASE_URL}/${endpoint}`;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Authorization: `Basic ${btoa(apiToken)}`,
+    ixcsoft: "listar",
+  };
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(payload)) {
+    params.append(k, typeof v === "string" ? v : JSON.stringify(v));
+  }
+  const res = await fetch(url, { method: "POST", headers, body: params.toString() });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+function onlyDigits(s?: string | null): string {
+  return (s || "").toString().replace(/\D/g, "");
+}
+
+async function fetchPhoneFromIxc(apiToken: string, clientId: string): Promise<string | null> {
+  try {
+    const r = await ixcRequest(apiToken, "cliente", {
+      qtype: "cliente.id", query: String(clientId), oper: "=", page: "1", rp: "1",
+    });
+    const rec = Array.isArray(r?.registros) ? r.registros[0] : null;
+    if (!rec) return null;
+    const p = onlyDigits(rec.telefone_celular) || onlyDigits(rec.whatsapp) || onlyDigits(rec.telefone_primario) || onlyDigits(rec.fone);
+    return p && p.length >= 10 ? p : null;
+  } catch {
+    return null;
+  }
+}
+
 function classifyMotivo(raw: string): Motivo {
   const s = (raw || "").toLowerCase();
   if (!s.trim()) return "outros";
@@ -154,12 +190,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Monta payloads
-    const payloads: any[] = [];
+    // Monta payloads (primeira passada: resolve ixc match)
+    const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+    type Pending = {
+      r: typeof validRows[number];
+      ixc: any | null;
+    };
+    const pendings: Pending[] = [];
     for (const r of validRows) {
       let ixc: any = ixcByNorm.get(r.nomeNorm) ?? null;
       if (!ixc) {
-        // fuzzy: ≥60% overlap de tokens
         const candidates = ixcByFirst.get(r.firstName) ?? [];
         const tA = new Set(r.nomeNorm.split(" "));
         const scored = candidates
@@ -173,10 +213,30 @@ Deno.serve(async (req) => {
         const preferred = scored.find((x) => x.c.status_internet !== "C") ?? scored[0];
         ixc = preferred?.c ?? null;
       }
+      pendings.push({ r, ixc });
+    }
 
-      // Telefone: apenas o que veio no XLSX. clientes_ixc não tem coluna de telefone.
-      const phone = r.phoneOverride;
+    // Enriquecimento de TELEFONE via IXC API (em paralelo, por id_cliente único)
+    const phoneByClientId = new Map<string, string | null>();
+    if (IXC_TOKEN) {
+      const uniqueIds = Array.from(new Set(
+        pendings.map((p) => p.ixc?.id_cliente ? String(p.ixc.id_cliente) : null).filter(Boolean) as string[]
+      ));
+      const CONCURRENCY = 6;
+      for (let i = 0; i < uniqueIds.length; i += CONCURRENCY) {
+        const slice = uniqueIds.slice(i, i + CONCURRENCY);
+        const results = await Promise.all(slice.map((id) => fetchPhoneFromIxc(IXC_TOKEN, id)));
+        slice.forEach((id, idx) => phoneByClientId.set(id, results[idx]));
+      }
+    } else {
+      console.warn("[retencao-final-import] DEVLEM1_API_TOKEN ausente — sem enriquecimento de telefone IXC");
+    }
 
+    const payloads: any[] = [];
+    for (const { r, ixc } of pendings) {
+      const clientIdStr = ixc?.id_cliente ? String(ixc.id_cliente) : null;
+      const ixcPhone = clientIdStr ? (phoneByClientId.get(clientIdStr) ?? null) : null;
+      const phone = r.phoneOverride || ixcPhone || "";
 
       payloads.push({
         client_name: r.nome,
@@ -184,13 +244,13 @@ Deno.serve(async (req) => {
         motivo_raw: r.motivoRaw || null,
         import_batch_id: batchId,
         imported_by: user.id,
-        ixc_client_id: ixc?.id_cliente ? String(ixc.id_cliente) : null,
+        ixc_client_id: clientIdStr,
         ixc_contract_id: ixc?.id_contrato ? String(ixc.id_contrato) : null,
         city: ixc?.cidade ?? null,
         phone: phone || null,
         status: phone ? "ready" : "pending_enrichment",
         scheduled_send_at: phone && autoDispatch ? new Date().toISOString() : null,
-        enrichment_error: ixc ? null : "cliente_nao_encontrado_no_ixc",
+        enrichment_error: ixc ? (phone ? null : "telefone_nao_encontrado_no_ixc") : "cliente_nao_encontrado_no_ixc",
       });
     }
 

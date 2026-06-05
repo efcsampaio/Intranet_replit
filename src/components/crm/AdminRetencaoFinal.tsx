@@ -215,10 +215,6 @@ export function AdminRetencaoFinal() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button onClick={() => setImportOpen(true)}
-            className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
-            <Upload className="h-4 w-4 mr-2" /> Importar XLSX
-          </Button>
         </div>
       </header>
 
