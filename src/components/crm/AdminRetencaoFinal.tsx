@@ -200,6 +200,11 @@ export function AdminRetencaoFinal() {
           <Button variant="ghost" onClick={exportXlsx} disabled={!rows.length}>
             <Download className="h-4 w-4 mr-2" /> Exportar
           </Button>
+          <Button onClick={handleEnrich} disabled={enriching || !stats.pending}
+            className="bg-violet-500/20 border border-violet-500/40 text-violet-300 hover:bg-violet-500/30">
+            <Sparkles className={`h-4 w-4 mr-2 ${enriching ? "animate-pulse" : ""}`} />
+            Enriquecer pendentes ({stats.pending})
+          </Button>
           <Button onClick={handleDispatch} disabled={dispatching || !stats.ready}
             className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30">
             <Play className="h-4 w-4 mr-2" />
