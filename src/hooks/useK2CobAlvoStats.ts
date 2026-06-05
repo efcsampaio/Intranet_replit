@@ -186,9 +186,15 @@ export function useK2CobAlvoStats() {
     };
     safeLoad();
     const t = setInterval(safeLoad, 5 * 60_000);
+    const channel = supabase
+      .channel("k2cob_alvo_stats")
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_contratos_alvo" }, safeLoad)
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_outreach" }, safeLoad)
+      .subscribe();
     return () => {
       mounted = false;
       clearInterval(t);
+      supabase.removeChannel(channel);
     };
   }, [load]);
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +53,10 @@ function normalizePhone(p?: string | null) {
   if (!p) return "";
   const d = p.replace(/\D+/g, "");
   return d.startsWith("55") ? d : "55" + d;
+}
+
+function normalizeName(name?: string | null) {
+  return (name ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 }
 
 async function chunked<T, R>(arr: T[], size: number, fn: (chunk: T[]) => Promise<R[]>): Promise<R[]> {
@@ -122,15 +126,16 @@ export default function K2CobAlvoListDialog({
   const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
 
-  useEffect(() => {
-    if (!open || !filter) return;
-    let cancelled = false;
-    (async () => {
+  const loadRows = useCallback(
+    async (cancelled: () => boolean, resetUi = false) => {
+      if (!filter) return;
       setLoading(true);
       setRows([]);
-      setPage(1);
-      setSearch("");
-      setStatusFilter("all");
+      if (resetUi) {
+        setPage(1);
+        setSearch("");
+        setStatusFilter("all");
+      }
 
       const buildQuery = (from: number, to: number) => {
         let q = supabase
@@ -158,7 +163,7 @@ export default function K2CobAlvoListDialog({
       const baseRows: any[] = [];
       for (let from = 0; from < HARD_CAP; from += PAGE) {
         const { data, error } = await buildQuery(from, from + PAGE - 1);
-        if (cancelled) return;
+        if (cancelled()) return;
         if (error) break;
         const batch = (data as any[]) ?? [];
         for (const r of batch) {
@@ -178,6 +183,9 @@ export default function K2CobAlvoListDialog({
       const contractIds = baseRows.map((r) => r.ixc_contract_id);
       const phones = Array.from(
         new Set(baseRows.map((r) => normalizePhone(r.phone)).filter(Boolean)),
+      );
+      const clientNames = Array.from(
+        new Set(baseRows.map((r) => String(r.client_name ?? "").trim()).filter(Boolean)),
       );
 
       // Latest outreach per contract
@@ -200,23 +208,35 @@ export default function K2CobAlvoListDialog({
       const convs = await chunked(phones, 200, async (chunk) => {
         const { data: c } = await supabase
           .from("k2cob_conversations" as any)
-          .select("phone,status,assigned_to")
+          .select("phone,client_name,status,assigned_to")
           .in("phone", chunk);
         return (c as any[]) ?? [];
       });
+      const convsByName = await chunked(clientNames, 200, async (chunk) => {
+        const { data: c } = await supabase
+          .from("k2cob_conversations" as any)
+          .select("phone,client_name,status,assigned_to")
+          .in("client_name", chunk);
+        return (c as any[]) ?? [];
+      });
       const convPhones = new Set<string>();
-      for (const c of convs) {
+      const convNames = new Set<string>();
+      for (const c of [...convs, ...convsByName]) {
         if (c.assigned_to || ["em_atendimento", "encerrada", "aguardando_pagamento"].includes(c.status)) {
-          convPhones.add(c.phone);
+          const cp = normalizePhone(c.phone);
+          const cn = normalizeName(c.client_name);
+          if (cp) convPhones.add(cp);
+          if (cn) convNames.add(cn);
         }
       }
 
       const computed: Row[] = baseRows.map((r) => {
         let status: RowStatus;
         const np = normalizePhone(r.phone);
+        const nn = normalizeName(r.client_name);
         const o = outMap.get(r.ixc_contract_id);
         if (!np) status = "sem_dados";
-        else if (convPhones.has(np)) status = "encaminhado";
+        else if (convPhones.has(np) || convNames.has(nn)) status = "encaminhado";
         else if (o?.replied_at) status = "respondeu";
         else if (o?.sent_at) status = "enviado";
         else status = "aguardando";
@@ -225,11 +245,33 @@ export default function K2CobAlvoListDialog({
 
       setRows(computed);
       setLoading(false);
-    })();
+    },
+    [filter],
+  );
+
+  useEffect(() => {
+    if (!open || !filter) return;
+    let cancelled = false;
+    loadRows(() => cancelled, true);
     return () => {
       cancelled = true;
     };
-  }, [open, filter]);
+  }, [open, filter, loadRows]);
+
+  useEffect(() => {
+    if (!open || !filter) return;
+    let cancelled = false;
+    const reload = () => void loadRows(() => cancelled, false);
+    const channel = supabase
+      .channel("k2cob_alvo_list")
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_outreach" }, reload)
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_conversations" }, reload)
+      .subscribe();
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [open, filter, loadRows]);
 
   const stats = useMemo(() => {
     const acc = { total: rows.length, sem_dados: 0, aguardando: 0, enviado: 0, respondeu: 0, encaminhado: 0 };

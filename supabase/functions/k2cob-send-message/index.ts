@@ -220,10 +220,10 @@ Deno.serve(async (req) => {
           const status = String((alvo as any).status_label);
           let bucket: string | null = null;
           if (status === "bloqueio_auto") {
-            bucket = dias > 60 ? "bloq_mais_60"
-              : dias >= 31 ? "bloq_31_60"
-              : dias >= 21 ? "bloq_21_30"
-              : dias >= 11 ? "bloq_11_20"
+            bucket = dias > 90 ? "bloq_mais_60"
+              : dias >= 61 ? "bloq_31_60"
+              : dias >= 51 ? "bloq_21_30"
+              : dias >= 41 ? "bloq_11_20"
               : "bloq_ate_10";
           } else if (status === "em_atraso") {
             bucket = dias >= 7 ? "atr_7_10" : "atr_ate_7";
