@@ -1112,6 +1112,15 @@ function ConversationHistory({
             </>
           ),
         };
+      case "origem_retencao_final":
+        return {
+          icon: <LifeBuoy className="h-3.5 w-3.5 text-fuchsia-400" />,
+          label: (
+            <span className="text-fuchsia-200">
+              Cliente vindo da campanha <span className="font-semibold">Retenção Final</span> — proposta aceita com a Elis
+            </span>
+          ),
+        };
       default:
         return {
           icon: <Clock className="h-3.5 w-3.5 text-slate-400" />,
