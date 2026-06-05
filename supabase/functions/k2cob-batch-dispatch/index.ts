@@ -294,11 +294,8 @@ Deno.serve(async (req) => {
 
         alreadySent.add(contractId);
 
-        await admin
-          .from("whatsapp_conversations")
-          .update({ human_handoff: true })
-          .eq("phone", phone)
-          .then(() => {}, () => {});
+        // Não marca human_handoff aqui — somente quando o cliente responder.
+
 
         results.push({
           contractId, phone, template: templateName, ok: true, messageId: result.messageId,
