@@ -25,6 +25,7 @@ export interface AlvoListFilter {
   tenure?: "novo" | "fiel";
   title: string;
   hint?: string;
+  bucketKey?: DispatchBucketKey;
 }
 
 type RowStatus = "sem_dados" | "aguardando" | "enviado" | "respondeu" | "encaminhado";
