@@ -291,6 +291,8 @@ function ChatView({ conversation }: { conversation: any }) {
   const { messages, loading } = useK2CobMessages(conversation.id);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const isMine = conversation.assigned_to === user?.id;
