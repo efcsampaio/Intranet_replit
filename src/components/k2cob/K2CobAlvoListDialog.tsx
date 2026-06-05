@@ -133,6 +133,34 @@ export default function K2CobAlvoListDialog({
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
+  const [dispatching, setDispatching] = useState(false);
+
+  const dispatchBlocked =
+    filter?.bucketKey === "bloq_31_60" || filter?.bucketKey === "bloq_mais_60";
+
+  const handleDispatch = async () => {
+    if (!filter?.bucketKey || dispatching) return;
+    if (dispatchBlocked) {
+      toast.error("Templates novo/fiel ainda não aprovados para este card.");
+      return;
+    }
+    if (!window.confirm(`Disparar até 10 mensagens para "${filter.title}"?\nO sistema escolhe o template correto por cliente e ignora quem já recebeu nesse bucket.`)) return;
+    setDispatching(true);
+    try {
+      const { data: resp, error } = await supabase.functions.invoke("k2cob-batch-dispatch", {
+        body: { bucket_key: filter.bucketKey, limit: 10 },
+      });
+      if (error) throw error;
+      const sent = (resp as any)?.sent ?? 0;
+      const skipped = (resp as any)?.skipped ?? 0;
+      if (sent > 0) toast.success(`Enviadas ${sent} mensagem(ns). Ignoradas: ${skipped}.`);
+      else toast.warning(`Nenhuma mensagem enviada (ignoradas: ${skipped}).`);
+    } catch (err: any) {
+      toast.error(`Falha no disparo: ${err?.message ?? "erro desconhecido"}`);
+    } finally {
+      setDispatching(false);
+    }
+  };
 
   const loadRows = useCallback(
     async (cancelled: () => boolean, resetUi = false) => {
