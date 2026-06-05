@@ -410,7 +410,7 @@ export function AdminRetencaoFinal() {
   );
 }
 
-function KpiCard({ label, value, tone, active, onClick }: { label: string; value: number; tone?: "slate" | "blue" | "cyan" | "amber" | "emerald" | "red"; active?: boolean; onClick?: () => void }) {
+function KpiCard({ label, value, tone, active, onClick }: { label: string; value: number; tone?: "slate" | "blue" | "cyan" | "amber" | "emerald" | "red" | "indigo"; active?: boolean; onClick?: () => void }) {
   const colors: Record<string, string> = {
     slate: "border-slate-500/30 bg-slate-500/5",
     blue: "border-blue-500/30 bg-blue-500/5",
@@ -418,6 +418,7 @@ function KpiCard({ label, value, tone, active, onClick }: { label: string; value
     amber: "border-amber-500/30 bg-amber-500/5",
     emerald: "border-emerald-500/30 bg-emerald-500/5",
     red: "border-red-500/30 bg-red-500/5",
+    indigo: "border-indigo-500/30 bg-indigo-500/5",
     default: "border-white/10 bg-slate-900/40",
   };
   const cls = colors[tone ?? "default"];
