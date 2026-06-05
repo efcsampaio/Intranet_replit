@@ -89,8 +89,23 @@ export function AdminRetencaoFinal() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dispatching, setDispatching] = useState(false);
+  const [enriching, setEnriching] = useState(false);
   const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
   const [deleting, setDeleting] = useState(false);
+
+  async function handleEnrich() {
+    setEnriching(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("retencao-final-enrich", { body: { limit: 1000 } });
+      if (error) throw error;
+      toast.success(`Enriquecidos ${data?.ready ?? 0} • ${data?.still_pending ?? 0} sem telefone no IXC`);
+      reload();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enriquecer");
+    } finally {
+      setEnriching(false);
+    }
+  }
 
   const { rows, stats, loading, reload } = useRetencaoFinal({ motivo, status, search });
 
