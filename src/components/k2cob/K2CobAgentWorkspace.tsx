@@ -325,6 +325,66 @@ function ChatView({ conversation }: { conversation: any }) {
     setDraft("");
   };
 
+  const handleAttachClick = () => {
+    if (!isMine || uploading || sending) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 16 * 1024 * 1024) {
+      toast.error("Arquivo muito grande (máx 16 MB).");
+      return;
+    }
+    setUploading(true);
+    try {
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const safeBase = file.name
+        .replace(/\.[^.]+$/, "")
+        .replace(/[^a-zA-Z0-9._-]+/g, "_")
+        .slice(0, 60) || "anexo";
+      const path = `${conversation.id}/${Date.now()}_${safeBase}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("k2cob-attachments")
+        .upload(path, file, {
+          contentType: file.type || "application/octet-stream",
+          upsert: false,
+        });
+      if (upErr) {
+        toast.error("Falha no upload do arquivo.");
+        return;
+      }
+      const caption = draft.trim();
+      const { data, error } = await supabase.functions.invoke(
+        "k2cob-send-attachment",
+        {
+          body: {
+            conversation_id: conversation.id,
+            storage_path: path,
+            mime_type: file.type || "application/octet-stream",
+            file_name: file.name,
+            caption,
+          },
+        },
+      );
+      if (error || (data as any)?.error) {
+        const code = (data as any)?.error;
+        toast.error(
+          code === "outside_24h_window"
+            ? "Fora da janela de 24h — o cliente precisa enviar uma mensagem primeiro."
+            : "Falha ao enviar anexo.",
+        );
+        return;
+      }
+      setDraft("");
+      toast.success("Anexo enviado.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <>
       <div className="px-4 py-2.5 border-b border-border/40 flex items-center justify-between gap-3">
