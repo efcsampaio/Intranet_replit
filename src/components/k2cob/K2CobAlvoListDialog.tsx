@@ -138,6 +138,7 @@ export default function K2CobAlvoListDialog({
           .select("ixc_contract_id,client_name,phone,valor_em_aberto,dias_atraso,data_ativacao")
           .eq("status_label", filter.statusLabel)
           .order("dias_atraso", { ascending: false })
+          .order("ixc_contract_id", { ascending: true })
           .range(from, to);
         if (filter.minDias != null) q = q.gte("dias_atraso", filter.minDias);
         if (filter.maxDias != null) q = q.lte("dias_atraso", filter.maxDias);
