@@ -287,7 +287,7 @@ Deno.serve(async (req) => {
       const aberto = abertoMap[idContrato] ?? { valor: 0, titulos: 0, vencMin: null };
       const statusInternet = String(c.status_internet ?? "").toUpperCase();
       const statusLabel = statusInternet === "CA" ? "bloqueio_auto" : "em_atraso";
-      const phone = onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone);
+      const phone = onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone) || phoneByClient[idCliente] || null;
       const vencMin = aberto.vencMin;
       // Modelo "usa e paga": no bloqueio automático, no dia do vencimento já há 30 dias
       // de consumo a receber. Somamos 30 ao gap só para esse grupo.
