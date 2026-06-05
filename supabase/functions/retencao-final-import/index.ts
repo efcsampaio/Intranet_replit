@@ -110,22 +110,25 @@ Deno.serve(async (req) => {
     const ixcByNorm = new Map<string, any>();      // match exato por nome normalizado
     const ixcByFirst = new Map<string, any[]>();   // candidatos por primeiro nome (fuzzy)
 
-    const FETCH_CHUNK = 40;
+    const FETCH_CHUNK = 80;
     for (let i = 0; i < firstNames.length; i += FETCH_CHUNK) {
-      const chunk = firstNames.slice(i, i + FETCH_CHUNK);
-      // OR de ilike: nome ilike '<first>%'
-      const orExpr = chunk
-        .map((f) => `nome.ilike.${f.replace(/[,()]/g, " ")}%25`)
-        .join(",");
+      const chunk = firstNames
+        .slice(i, i + FETCH_CHUNK)
+        .map((f) => f.replace(/[^A-Z0-9]/g, "")) // sanitiza para o regex
+        .filter(Boolean);
+      if (!chunk.length) continue;
+      // case-insensitive regex: nome começa com qualquer um dos primeiros nomes
+      const pattern = `^(${chunk.join("|")})( |$)`;
       const { data: candidates, error: candErr } = await admin
         .from("clientes_ixc")
         .select("id_cliente, id_contrato, nome, cidade, endereco, status_internet, status_cliente, telefone_celular, telefone_primario")
-        .or(orExpr)
-        .limit(5000);
+        .filter("nome", "imatch", pattern)
+        .limit(10000);
       if (candErr) {
         console.warn("[retencao-final-import] enrichment chunk error:", candErr.message);
         continue;
       }
+
       for (const c of candidates ?? []) {
         const norm = normalizeName(c.nome);
         const first = norm.split(" ")[0];
