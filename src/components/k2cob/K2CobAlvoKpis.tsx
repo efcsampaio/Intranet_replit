@@ -1,14 +1,20 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Ban, AlertTriangle, RefreshCw, Loader2 } from "lucide-react";
+import { Ban, AlertTriangle, RefreshCw, Loader2, Send } from "lucide-react";
 import { useK2CobAlvoStats, type BucketStats } from "@/hooks/useK2CobAlvoStats";
 import { useState } from "react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 
 const fmtMoney = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const fmtNum = (n: number) => n.toLocaleString("pt-BR");
+
+type BucketKey =
+  | "atr_ate_7" | "atr_7_10"
+  | "bloq_ate_10" | "bloq_11_20" | "bloq_21_30"
+  | "bloq_31_60" | "bloq_mais_60";
 
 export default function K2CobAlvoKpis() {
   const { stats, loading, triggerSync } = useK2CobAlvoStats();
