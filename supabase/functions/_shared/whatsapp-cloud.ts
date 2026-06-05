@@ -301,6 +301,46 @@ export function renderTemplatePreview(
         `Posso te enviar agora o PIX da 1ª parcela e já organizar o parcelamento do restante?\n` +
         `K2 Network · Mensagem automática`
       );
+    case "k2cob_retencao_d31_novo":
+      // Persona Isabela — D+31 para cliente NOVO (<=12 meses de casa).
+      // {{1}}=nome, {{2}}=valor, {{3}}=vencimento
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Sei que você está com a gente há pouco tempo e justamente por isso eu não quero te deixar partir assim. O boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) segue em aberto há mais de um mês, e antes que o contrato seja encerrado, quero muito te dar uma última chance de continuar conosco 🤝\n\n` +
+        `Liberei pra você uma *condição especial de retenção*: posso *parcelar o débito em até 4x*, com a *1ª parcela paga no ato* (e seu acesso religado imediatamente) e o restante somado aos seus próximos boletos.\n\n` +
+        `Posso te enviar o PIX da 1ª parcela agora?\n` +
+        `K2 Network · Mensagem automática`
+      );
+    case "k2cob_perdao_d31_fiel":
+      // Persona Isabela — D+31 para cliente FIEL (>12 meses de casa).
+      // {{1}}=nome, {{2}}=valor, {{3}}=vencimento
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Você é cliente de casa e a gente reconhece isso de verdade. Por todo esse tempo de parceria, vou ser bem direta: o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) está em aberto há mais de um mês e isso me preocupa, porque não quero perder você.\n\n` +
+        `Como reconhecimento da sua fidelidade, posso te oferecer uma *condição especial de perdão*: *isenção de multas e juros* e *parcelamento facilitado* do valor original, com religamento imediato após o pagamento da 1ª parcela.\n\n` +
+        `Posso preparar o PIX agora pra gente resolver isso juntos?\n` +
+        `K2 Network · Mensagem automática`
+      );
+    case "k2cob_retencao_d61_novo":
+      // Persona Isabela — D+61 para cliente NOVO (<=12 meses de casa).
+      // {{1}}=nome, {{2}}=valor, {{3}}=vencimento
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Faz mais de 2 meses que o boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) está em aberto. Como você é cliente novo, antes do contrato ir definitivamente para cancelamento e o débito ser encaminhado para protesto, quero te oferecer uma *última condição de retenção* 🙏\n\n` +
+        `Posso *parcelar o débito em até 4x*, com a *1ª parcela paga no ato*, religar sua conexão na hora e ainda manter o seu plano atual sem reajuste.\n\n` +
+        `Me confirma aqui e eu já te envio o PIX da 1ª parcela.\n` +
+        `K2 Network · Mensagem automática`
+      );
+    case "k2cob_perdao_d61_fiel":
+      // Persona Isabela — D+61 para cliente FIEL (>12 meses de casa).
+      // {{1}}=nome, {{2}}=valor, {{3}}=vencimento
+      return (
+        `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
+        `Você está com a gente há bastante tempo e essa parceria pesa muito por aqui. O boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) já passou de 2 meses em aberto e, antes do encaminhamento para protesto, quero te oferecer uma *condição de perdão exclusiva pra clientes fiéis*:\n\n` +
+        `*Isenção total de multas e juros*, *parcelamento facilitado* do valor original e *religamento imediato* após a 1ª parcela. Sem burocracia, sem perder seu histórico.\n\n` +
+        `Posso te enviar o PIX agora pra encerrarmos isso hoje?\n` +
+        `K2 Network · Mensagem automática`
+      );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
   }

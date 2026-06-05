@@ -135,15 +135,10 @@ export default function K2CobAlvoListDialog({
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
   const [dispatching, setDispatching] = useState(false);
 
-  const dispatchBlocked =
-    filter?.bucketKey === "bloq_31_60" || filter?.bucketKey === "bloq_mais_60";
+  const dispatchBlocked = false;
 
   const handleDispatch = async () => {
     if (!filter?.bucketKey || dispatching) return;
-    if (dispatchBlocked) {
-      toast.error("Templates novo/fiel ainda não aprovados para este card.");
-      return;
-    }
     if (!window.confirm(`Disparar até 10 mensagens para "${filter.title}"?\nO sistema escolhe o template correto por cliente e ignora quem já recebeu nesse bucket.`)) return;
     setDispatching(true);
     try {
@@ -431,12 +426,8 @@ export default function K2CobAlvoListDialog({
               type="button"
               size="sm"
               onClick={handleDispatch}
-              disabled={dispatching || dispatchBlocked || loading}
-              title={
-                dispatchBlocked
-                  ? "Templates novo/fiel ainda não aprovados"
-                  : "Dispara até 10 mensagens, escolhendo o template correto por cliente"
-              }
+              disabled={dispatching || loading}
+              title="Dispara até 10 mensagens, escolhendo o template correto por cliente (novo/fiel quando aplicável)"
               className="h-8 gap-1.5 border border-cyan-500/30 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 text-xs whitespace-nowrap"
             >
               {dispatching ? (
