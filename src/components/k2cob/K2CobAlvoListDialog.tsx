@@ -2,10 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, ChevronLeft, ChevronRight, FileSpreadsheet, FileDown } from "lucide-react";
+import { Loader2, ChevronLeft, ChevronRight, FileSpreadsheet, FileDown, Send } from "lucide-react";
 import * as XLSX from "xlsx";
+import { toast } from "sonner";
 import K2CobConversaModal from "./K2CobConversaModal";
+
+export type DispatchBucketKey =
+  | "atr_ate_7" | "atr_7_10"
+  | "bloq_ate_10" | "bloq_11_20" | "bloq_21_30"
+  | "bloq_31_60" | "bloq_mais_60";
 
 const fmtMoney = (n: number) =>
   Number(n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
