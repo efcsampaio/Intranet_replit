@@ -35,6 +35,7 @@ import {
   CheckCircle2,
   Undo2,
   LifeBuoy,
+  Paperclip,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
