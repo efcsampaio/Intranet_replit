@@ -1,10 +1,9 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Ban, AlertTriangle, RefreshCw, Loader2, Send } from "lucide-react";
+import { Ban, AlertTriangle, RefreshCw, Loader2 } from "lucide-react";
 import { useK2CobAlvoStats, type BucketStats } from "@/hooks/useK2CobAlvoStats";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 
 const fmtMoney = (n: number) =>
