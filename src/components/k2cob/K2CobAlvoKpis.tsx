@@ -96,18 +96,17 @@ export default function K2CobAlvoKpis() {
               }),
           },
           {
-            label: "7 a 10 dias",
+            label: "7+ dias",
             bucketKey: "atr_7_10",
             data: stats?.atr_7_10,
-            hint: "Desbloqueio de confiança",
+            hint: "Em atraso após o ciclo de bloqueio",
             template: "k2cob_corte_d7",
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
                 minDias: 7,
-                maxDias: 10,
-                title: "Em atraso · 7 a 10 dias",
-                hint: "Desbloqueio de confiança",
+                title: "Em atraso · 7+ dias",
+                hint: "Em atraso após o ciclo de bloqueio",
                 bucketKey: "atr_7_10",
               }),
           },
