@@ -396,6 +396,13 @@ export function AdminRetencaoFinal() {
         onOpenChange={setImportOpen}
         onImported={() => reload()}
       />
+
+      <ConversaModal
+        open={!!convClient}
+        onOpenChange={(o) => !o && setConvClient(null)}
+        phone={convClient?.phone ?? null}
+        clientName={convClient?.client_name}
+      />
     </div>
   );
 }
