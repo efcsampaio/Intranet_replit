@@ -18,7 +18,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const TEMPLATE_NAME = Deno.env.get("RETENCAO_FINAL_TEMPLATE") || "retencao_final_abertura";
+const TEMPLATE_NAME = Deno.env.get("RETENCAO_FINAL_TEMPLATE") || "retencao_final_ultima_chamada";
 const TEMPLATE_LANG = "pt_BR";
 
 const MOTIVO_FRIENDLY: Record<string, string> = {
@@ -108,17 +108,16 @@ Deno.serve(async (req) => {
       }
 
       const nomeStr = firstName(row.client_name) || "tudo bem";
-      const motivoStr = MOTIVO_FRIENDLY[row.motivo_categoria] || "motivos pessoais";
 
       const sent = await sendTemplate({
         creds,
         phone,
         templateName: TEMPLATE_NAME,
         language: TEMPLATE_LANG,
-        variables: [nomeStr, motivoStr],
+        variables: [nomeStr],
       });
-      const preview = renderTemplatePreview(TEMPLATE_NAME, [nomeStr, motivoStr]) ||
-        `Olá, ${nomeStr}! Aqui é a Elis, da K2 Network. Vi que você está pensando em encerrar seu plano por ${motivoStr}. Antes disso, posso te oferecer uma última conversa? Tenho certeza que conseguimos um acordo que faça sentido para você.`;
+      const preview = renderTemplatePreview(TEMPLATE_NAME, [nomeStr]) ||
+        `Oi ${nomeStr}, aqui é a Cecília da K2 Network. Vi que você solicitou o cancelamento e, antes de tudo seguir, queria uma última conversa com você. Você é um cliente importante pra gente. 🙏\n\nTenho autorização da diretoria pra chegar no melhor acordo possível — desconto, upgrade de plano, parcelamento de débito, o que for preciso pra você ficar. Tudo está na mesa.\n\nPode me dar 2 minutos?`;
 
       if (sent.ok && conversationId) {
         await admin.from("whatsapp_messages").insert({
