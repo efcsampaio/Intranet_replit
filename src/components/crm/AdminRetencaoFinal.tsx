@@ -266,13 +266,13 @@ export function AdminRetencaoFinal() {
       </AlertDialog>
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-        <KpiCard label="Total" value={stats.total} />
-        <KpiCard label="Sem dados" value={stats.pending} tone="slate" />
-        <KpiCard label="Aguardando" value={stats.ready} tone="blue" />
-        <KpiCard label="Enviados" value={stats.sent} tone="cyan" />
-        <KpiCard label="Responderam" value={stats.responded} tone="amber" />
-        <KpiCard label="Recuperados" value={stats.recuperado} tone="emerald" />
-        <KpiCard label="Perdidos" value={stats.perdido} tone="red" />
+        <KpiCard label="Total" value={stats.total} active={status === "all"} onClick={() => { setStatus("all"); setPage(1); }} />
+        <KpiCard label="Sem dados" value={stats.pending} tone="slate" active={status === "pending_enrichment"} onClick={() => { setStatus("pending_enrichment"); setPage(1); }} />
+        <KpiCard label="Aguardando" value={stats.ready} tone="blue" active={status === "ready"} onClick={() => { setStatus("ready"); setPage(1); }} />
+        <KpiCard label="Enviados" value={stats.sent} tone="cyan" active={status === "sent"} onClick={() => { setStatus("sent"); setPage(1); }} />
+        <KpiCard label="Responderam" value={stats.responded} tone="amber" active={status === "responded"} onClick={() => { setStatus("responded"); setPage(1); }} />
+        <KpiCard label="Recuperados" value={stats.recuperado} tone="emerald" active={status === "recuperado"} onClick={() => { setStatus("recuperado"); setPage(1); }} />
+        <KpiCard label="Perdidos" value={stats.perdido} tone="red" active={status === "perdido"} onClick={() => { setStatus("perdido"); setPage(1); }} />
       </div>
 
       <Card className="bg-slate-900/60 border-white/10 p-4 space-y-3">
@@ -407,7 +407,7 @@ export function AdminRetencaoFinal() {
   );
 }
 
-function KpiCard({ label, value, tone }: { label: string; value: number; tone?: "slate" | "blue" | "cyan" | "amber" | "emerald" | "red" }) {
+function KpiCard({ label, value, tone, active, onClick }: { label: string; value: number; tone?: "slate" | "blue" | "cyan" | "amber" | "emerald" | "red"; active?: boolean; onClick?: () => void }) {
   const colors: Record<string, string> = {
     slate: "border-slate-500/30 bg-slate-500/5",
     blue: "border-blue-500/30 bg-blue-500/5",
@@ -419,7 +419,11 @@ function KpiCard({ label, value, tone }: { label: string; value: number; tone?: 
   };
   const cls = colors[tone ?? "default"];
   return (
-    <Card className={`p-3 ${cls}`}>
+    <Card
+      onClick={onClick}
+      className={`p-3 ${cls} ${onClick ? "cursor-pointer hover:brightness-125 transition" : ""} ${active ? "ring-2 ring-k2-cyan/60" : ""}`}
+      title={onClick ? "Filtrar por este status" : undefined}
+    >
       <div className="text-xs text-slate-400 uppercase tracking-wide">{label}</div>
       <div className="text-2xl font-semibold text-slate-100 mt-1">{value}</div>
     </Card>

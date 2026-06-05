@@ -83,6 +83,18 @@ export function useRetencaoFinal(options?: { motivo?: RetencaoMotivo | "all"; st
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    const channel = supabase
+      .channel("retencao_final_alvo-changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "retencao_final_alvo" },
+        () => { load(); },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [load]);
+
   return { rows, stats, loading, error, reload: load };
 }
 
