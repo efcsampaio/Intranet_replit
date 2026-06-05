@@ -252,18 +252,27 @@ export function AdminRetencaoFinal() {
           <Pagination>
             <PaginationContent>
               <PaginationItem>
-                <PaginationPrevious onClick={() => setPage((p) => Math.max(1, p - 1))} />
+                <PaginationPrevious
+                  className="text-white"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                />
               </PaginationItem>
               {Array.from({ length: totalPages }).slice(0, 7).map((_, i) => {
                 const p = i + 1;
                 return (
                   <PaginationItem key={p}>
-                    <PaginationLink isActive={p === page} onClick={() => setPage(p)}>{p}</PaginationLink>
+                    <PaginationLink
+                      isActive={p === page}
+                      className="text-white"
+                      onClick={() => setPage(p)}>{p}</PaginationLink>
                   </PaginationItem>
                 );
               })}
               <PaginationItem>
-                <PaginationNext onClick={() => setPage((p) => Math.min(totalPages, p + 1))} />
+                <PaginationNext
+                  className="text-white"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                />
               </PaginationItem>
             </PaginationContent>
           </Pagination>
