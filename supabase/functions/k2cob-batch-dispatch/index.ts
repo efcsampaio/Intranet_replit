@@ -242,7 +242,9 @@ Deno.serve(async (req) => {
               ixc_client_id: alvo.ixc_client_id ?? null,
               ixc_contract_id: contractId,
               client_name: alvo.client_name ?? null,
-              status: "aguardando",
+              // Dispatched conversations stay DORMANT (encerrada) and só entram
+              // na fila do agente (status=aguardando) quando o cliente responde.
+              status: "encerrada",
               last_message_at: new Date().toISOString(),
               unread_count: 0,
               origem: "disparo_template",
@@ -292,11 +294,8 @@ Deno.serve(async (req) => {
 
         alreadySent.add(contractId);
 
-        await admin
-          .from("whatsapp_conversations")
-          .update({ human_handoff: true })
-          .eq("phone", phone)
-          .then(() => {}, () => {});
+        // Não marca human_handoff aqui — somente quando o cliente responder.
+
 
         results.push({
           contractId, phone, template: templateName, ok: true, messageId: result.messageId,
