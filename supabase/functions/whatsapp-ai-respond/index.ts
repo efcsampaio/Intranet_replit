@@ -476,7 +476,7 @@ async function executeHandoffRetencao(opts: {
   if (updErr) {
     console.error("[handoff-retencao] update error", updErr.message);
   } else {
-    console.log("[handoff-retencao] retencao_final_alvo → recuperado; encaminhado para K2Cob", { id: retencao.id, k2cob_conv: k2cobConvId });
+    console.log("[handoff-retencao] retencao_final_alvo → encaminhado; encaminhado para K2Cob", { id: retencao.id, k2cob_conv: k2cobConvId });
   }
 
   // Notifica master
