@@ -92,30 +92,42 @@ async function fetchContratosByStatus(apiToken: string, statusInternet: "CA" | "
 
 async function fetchClientesByIds(apiToken: string, ids: string[]): Promise<Record<string, any>> {
   const map: Record<string, any> = {};
-  for (let i = 0; i < ids.length; i += BATCH_ENRICH) {
-    const slice = ids.slice(i, i + BATCH_ENRICH);
-    const grid = JSON.stringify([
-      { TB: "cliente.id", OP: "in", P: slice.join(",") },
-    ]);
-    try {
-      const data = await ixcRequest(apiToken, "cliente", {
-        qtype: "cliente.id",
-        query: "",
-        oper: "=",
-        page: "1",
-        rp: String(slice.length),
-        sortname: "cliente.id",
-        sortorder: "asc",
-        grid_param: grid,
-      });
-      const reg = Array.isArray(data?.registros) ? data.registros : [];
-      for (const c of reg) {
-        map[String(c.id)] = c;
+  // IXC retorna HTML de erro quando usamos grid_param/IN no endpoint `cliente`.
+  // Padrão estável (mesmo que retencao-final-enrich): uma requisição por id,
+  // com concorrência. Logamos uma amostra para conferir nomes de campos.
+  const CONCURRENCY = 10;
+  let sampled = false;
+  let i = 0;
+  async function worker() {
+    while (i < ids.length) {
+      const idx = i++;
+      const id = ids[idx];
+      try {
+        const data = await ixcRequest(apiToken, "cliente", {
+          qtype: "cliente.id",
+          query: String(id),
+          oper: "=",
+          page: "1",
+          rp: "1",
+        });
+        const reg = Array.isArray(data?.registros) ? data.registros[0] : null;
+        if (reg) {
+          map[String(reg.id ?? id)] = reg;
+          if (!sampled) {
+            sampled = true;
+            const phoneLike = Object.keys(reg).filter((k) => /fone|telef|celular|whats|phone/i.test(k));
+            console.log("[sync-alvo] cliente phone-like sample:", JSON.stringify(
+              Object.fromEntries(phoneLike.map((k) => [k, reg[k]])),
+            ));
+          }
+        }
+      } catch (e) {
+        console.warn("[sync-alvo] cliente id err", id, (e as Error).message.slice(0, 120));
       }
-    } catch (e) {
-      console.warn("[sync-alvo] cliente batch err", (e as Error).message);
     }
   }
+  await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+  console.log(`[sync-alvo] clientes resolvidos: ${Object.keys(map).length}/${ids.length}`);
   return map;
 }
 
@@ -226,8 +238,27 @@ Deno.serve(async (req) => {
     const contratoIds = contratos.map((c) => String(c.id ?? "").trim()).filter(Boolean);
 
     // 2) enriquecimento em paralelo
+    // Pré-carrega telefones já conhecidos para pular fetch IXC (idempotência)
+    const phoneByClient: Record<string, string> = {};
+    {
+      const CHUNK = 1000;
+      for (let i = 0; i < clienteIds.length; i += CHUNK) {
+        const slice = clienteIds.slice(i, i + CHUNK);
+        const { data } = await sb
+          .from("k2cob_contratos_alvo")
+          .select("ixc_client_id,phone")
+          .in("ixc_client_id", slice)
+          .not("phone", "is", null);
+        (data ?? []).forEach((r: any) => {
+          const p = String(r.phone ?? "").replace(/\D+/g, "");
+          if (p) phoneByClient[String(r.ixc_client_id)] = p;
+        });
+      }
+    }
+    const clientesPendentes = clienteIds.filter((id) => !phoneByClient[id]);
+    console.log(`[sync-alvo] clientes já com phone: ${Object.keys(phoneByClient).length} / faltam: ${clientesPendentes.length}`);
     const [clientesMap, abertoMap, clientesLocais] = await Promise.all([
-      fetchClientesByIds(apiToken, clienteIds),
+      fetchClientesByIds(apiToken, clientesPendentes),
       fetchAbertoByContratos(apiToken, contratoIds),
       // Fallback de nomes via tabela local clientes_ixc (sempre atualizada)
       (async () => {
@@ -256,7 +287,7 @@ Deno.serve(async (req) => {
       const aberto = abertoMap[idContrato] ?? { valor: 0, titulos: 0, vencMin: null };
       const statusInternet = String(c.status_internet ?? "").toUpperCase();
       const statusLabel = statusInternet === "CA" ? "bloqueio_auto" : "em_atraso";
-      const phone = onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone);
+      const phone = onlyDigits(cli.telefone_celular) || onlyDigits(cli.whatsapp) || onlyDigits(cli.telefone_primario) || onlyDigits(cli.fone) || phoneByClient[idCliente] || null;
       const vencMin = aberto.vencMin;
       // Modelo "usa e paga": no bloqueio automático, no dia do vencimento já há 30 dias
       // de consumo a receber. Somamos 30 ao gap só para esse grupo.
