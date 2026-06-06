@@ -272,9 +272,18 @@ export default function K2CobAgentWorkspace() {
       </Card>
 
       {/* ===== Chat ===== */}
-      <Card className="col-span-12 md:col-span-6 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10">
+      <Card
+        className={cn(
+          "col-span-12 md:col-span-6 flex-col overflow-hidden bg-[#0a0f1c] border-white/10 md:flex",
+          mobilePane === "chat" ? "flex" : "hidden",
+        )}
+      >
         {openConv ? (
-          <ChatView conversation={openConv} />
+          <ChatView
+            conversation={openConv}
+            onBackMobile={() => setMobilePane("list")}
+            onOpenClientPanel={() => setClientSheetOpen(true)}
+          />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground p-8 text-center">
             <MessageSquareDashed className="h-12 w-12 mb-3" />
@@ -283,8 +292,8 @@ export default function K2CobAgentWorkspace() {
         )}
       </Card>
 
-      {/* ===== Painel do cliente ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+      {/* ===== Painel do cliente (desktop) ===== */}
+      <Card className="hidden md:flex md:col-span-3 flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
         {openConv ? (
           <ClientPanel conversation={openConv} agents={agents} />
         ) : (
@@ -293,6 +302,19 @@ export default function K2CobAgentWorkspace() {
           </div>
         )}
       </Card>
+
+      {/* ===== Painel do cliente (mobile sheet) ===== */}
+      <Sheet open={clientSheetOpen} onOpenChange={setClientSheetOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-md p-0 bg-[#0a0f1c] border-white/10 text-slate-100 overflow-y-auto md:hidden"
+        >
+          <SheetHeader className="px-4 py-3 border-b border-border/40">
+            <SheetTitle className="text-slate-100 text-sm">Dados do cliente</SheetTitle>
+          </SheetHeader>
+          {openConv && <ClientPanel conversation={openConv} agents={agents} />}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
