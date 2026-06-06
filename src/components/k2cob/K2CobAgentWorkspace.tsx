@@ -58,6 +58,8 @@ export default function K2CobAgentWorkspace() {
   const [tab, setTab] = useState<Tab>("aguardando");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState<"list" | "chat">("list");
+  const [clientSheetOpen, setClientSheetOpen] = useState(false);
 
   const aguardando = useMemo(
     () => conversations.filter((c) => c.status === "aguardando"),
