@@ -1435,7 +1435,29 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const marketingNote = `\n\n[MATERIAIS DE MARKETING]\nQuando o cliente pedir os planos, valores, preços, "uma tabela", "um folder" ou perguntar quanto custa cada plano, CHAME a tool **send_marketing_material** com kind="planos_default" — o sistema envia automaticamente o folder oficial atualizado da K2. Em paralelo, escreva uma frase CURTA acompanhando (ex.: "Olha aqui nossos planos atualizados 👇 qualquer dúvida me chama"). NUNCA recite a tabela inteira por texto — sempre prefira mandar o folder oficial.`;
 
     // Horário comercial — instrução fixa para TODAS as personas (Elis, Cecilia retencao e Cecília VerificaNet).
-    const businessHoursNote = `\n\n[HORÁRIO DE ATENDIMENTO]\nVocê atende de segunda a sábado, das 9h às 20h (horário de Brasília). Mensagens recebidas fora desse horário recebem uma resposta automática educada e são respondidas no próximo dia útil às 9h. Se o cliente perguntar o horário, informe assim, com gentileza. Se você estiver retornando um contato no dia seguinte (porque o cliente escreveu de madrugada/domingo), comece reconhecendo a espera de forma humana ("Oi, bom dia! Desculpa retornar só agora — vi que você me chamou fora do nosso horário..."). NUNCA prometa atendimento 24/7.`;
+    // Determina contexto horário ATUAL para orientar a IA com precisão.
+    const nowSP = (() => {
+      const fmt = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Sao_Paulo",
+        hour: "2-digit", hour12: false, weekday: "short",
+      });
+      const parts = fmt.formatToParts(new Date());
+      const hour = parseInt(parts.find(p => p.type === "hour")?.value ?? "0", 10) % 24;
+      const wdMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const weekday = wdMap[parts.find(p => p.type === "weekday")?.value ?? "Sun"] ?? 0;
+      const isSunday = weekday === 0;
+      const inHandoff = !isSunday && hour >= 9 && hour < 20;     // 9h-20h: handoff humano normal
+      const inLateAi = !isSunday && hour >= 20 && hour < 22;     // 20h-22h: IA conversa, avisa que humano só amanhã
+      return { hour, weekday, isSunday, inHandoff, inLateAi };
+    })();
+
+    const horarioContexto = nowSP.inLateAi
+      ? `\n\n[CONTEXTO TEMPORAL ATUAL — IMPORTANTE]\nAgora é entre 20h e 22h (horário de Brasília). Você continua conversando normalmente com o cliente, MAS o time humano de retenção/atendimento já encerrou o expediente. Se o cliente aceitar uma oferta, pedir pra falar com humano ou precisar de handoff, AVISE antes de encaminhar: "Olha, ${"${primeiro || \"tudo bem\"}"}, nossa equipe de retenção já encerrou o atendimento de hoje (vai até as 20h), então posso já deixar você na fila prioritária e amanhã pela manhã, logo às 9h, alguém retoma seu contato por aqui pra fechar tudo direitinho. Pode ser assim?" — e ainda assim chame a tool de handoff normalmente (handoff_retencao / handoff_humano / handoff_financeiro), só ajustando a mensagem de fechamento pra refletir que o retorno é no próximo dia útil às 9h. NUNCA prometa retorno na mesma noite após as 20h.`
+      : nowSP.inHandoff
+        ? `\n\n[CONTEXTO TEMPORAL ATUAL]\nAgora é dentro do horário comercial (9h às 20h, BRT). Handoff humano funciona normalmente — quando precisar, encaminhe sem ressalva de horário e diga ao cliente que alguém vai dar continuidade em instantes.`
+        : `\n\n[CONTEXTO TEMPORAL ATUAL]\nVocê está retomando um contato fora do horário (antes das 9h ou domingo). Reconheça a espera com gentileza e siga normalmente.`;
+
+    const businessHoursNote = `\n\n[HORÁRIO DE ATENDIMENTO]\nVocê (Elis/IA) conversa com clientes de segunda a sábado, das 9h às 22h (horário de Brasília). O time humano de retenção/atendimento trabalha das 9h às 20h. Entre 20h e 22h você ainda atende, mas qualquer encaminhamento humano só será retomado no próximo dia útil às 9h — avise o cliente disso de forma natural antes de encaminhar. Mensagens recebidas após as 22h ou aos domingos recebem uma resposta automática e são retomadas no próximo dia útil às 9h. Se o cliente perguntar o horário, informe assim, com gentileza. Se estiver retornando um contato no dia seguinte (cliente escreveu de madrugada/domingo/depois das 22h), comece reconhecendo a espera ("Oi, bom dia! Desculpa retornar só agora — vi que você me chamou fora do nosso horário..."). NUNCA prometa atendimento 24/7.\n\n[PROMESSAS DE RETORNO]\nSe VOCÊ se comprometer a retornar (ex.: "te aviso amanhã", "te confirmo segunda", "te dou retorno em X"), seja explícita com a data e o horário — o sistema detecta sua promessa e cria um agendamento automático de followup. Não prometa retorno em horário fora da janela 9h-22h: se cair fora, marque para o próximo dia útil às 9h. Se cliente pedir retorno "amanhã cedo", confirme "amanhã às 9h, pode ser?" antes de fechar.${horarioContexto}`;
 
     // 📅 CALENDÁRIO DETERMINÍSTICO — evita o LLM "chutar" dias da semana e datas
     // ao discutir agendamentos/reagendamentos (causa de erros graves no passado:
