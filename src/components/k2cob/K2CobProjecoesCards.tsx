@@ -127,15 +127,15 @@ function ProjecaoCard({
             {icon}
           </span>
           <div>
-            <h3 className="font-semibold text-sm leading-tight text-white">{title}</h3>
-            <p className="text-[11px] text-white/60">{subtitle}</p>
+            <h3 className="font-semibold text-base leading-tight text-white">{title}</h3>
+            <p className="text-xs text-white/60">{subtitle}</p>
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[10px] uppercase tracking-wide text-white/60">
+          <div className="text-xs uppercase tracking-wide text-white/60">
             {mode === "cancel" ? "Cancelados / projetado" : "Retidos / projetado"}
           </div>
-          <div className="text-sm font-bold text-white">
+          <div className="text-base font-bold text-white">
             <span className={tone === "rose" ? "text-rose-300" : "text-emerald-300"}>
               {totalReal}
             </span>
@@ -146,7 +146,7 @@ function ProjecaoCard({
 
       <div className="mb-3">
         <Progress value={totalPct} className="h-1.5" />
-        <div className="flex justify-between text-[10px] text-white/60 mt-1">
+        <div className="flex justify-between text-xs text-white/60 mt-1">
           <span>{totalPct}% do projetado</span>
           {totalProj > 0 && (
             <span>
@@ -219,26 +219,26 @@ function FonteRow({
             <button
               type="button"
               onClick={onOpenInadimplencia}
-              className="inline-flex items-center gap-1 text-xs font-medium truncate text-white hover:text-cyan-300 hover:underline"
+              className="inline-flex items-center gap-1 text-sm font-medium truncate text-white hover:text-cyan-300 hover:underline"
               title="Ver clientes desta projeção"
             >
               {FONTE_LABELS[row.fonte]}
-              <ExternalLink className="h-3 w-3 opacity-60" />
+              <ExternalLink className="h-3.5 w-3.5 opacity-60" />
             </button>
           ) : (
-            <span className="text-xs font-medium truncate text-white">{FONTE_LABELS[row.fonte]}</span>
+            <span className="text-sm font-medium truncate text-white">{FONTE_LABELS[row.fonte]}</span>
           )}
           {isInad && (
             <Badge
               variant="secondary"
-              className="text-[9px] px-1 py-0 h-4 bg-cyan-500/10 text-cyan-300 border-cyan-500/20"
+              className="text-[11px] px-1 py-0 h-5 bg-cyan-500/10 text-cyan-300 border-cyan-500/20"
               title="Calculado automaticamente a partir do bloqueio automático"
             >
               auto
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-1.5 text-[11px]">
+        <div className="flex items-center gap-1.5 text-sm">
           <EditableNumber
             value={real}
             disabled={!canEdit || realAuto}
