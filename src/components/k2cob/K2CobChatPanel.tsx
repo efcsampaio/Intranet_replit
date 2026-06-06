@@ -227,7 +227,11 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
                           : "bg-slate-800/80 text-slate-100 border border-slate-700/60"
                       } ${isImported ? "opacity-70" : ""}`}
                     >
-                      {m.body || <em className="opacity-70">[mídia]</em>}
+                      <K2CobMessageMedia
+                        mediaUrl={(m as any).media_url ?? null}
+                        mediaType={(m as any).media_type ?? null}
+                        body={m.body}
+                      />
                       <div
                         className={`mt-1 flex items-center gap-1 text-[10px] ${
                           out ? "text-cyan-100/80" : "text-slate-400"
