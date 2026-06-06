@@ -43,8 +43,8 @@ export default function K2CobAlvoKpis() {
     <div className="mb-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Carteira de cobrança</h2>
-          <p className="text-[11px] text-muted-foreground">
+          <h2 className="text-base font-semibold text-foreground">Carteira de cobrança</h2>
+          <p className="text-xs text-muted-foreground">
             Snapshot do IXC · atualizado {snapshot}
           </p>
         </div>
@@ -325,19 +325,19 @@ function SubCard({
       onClick={onClick}
       className="text-left rounded-md border border-white/10 bg-slate-950/60 p-3 hover:bg-slate-900/80 hover:border-white/20 transition-colors cursor-pointer flex flex-col"
     >
-      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
+      <div className="text-xs uppercase tracking-wider text-slate-400 font-medium">
         {label}
       </div>
-      {hint && <div className="text-[10px] text-slate-500 italic">{hint}</div>}
-      <div className="mt-1.5 text-lg font-bold text-slate-100 leading-tight">
+      {hint && <div className="text-xs text-slate-500 italic">{hint}</div>}
+      <div className="mt-1.5 text-xl font-bold text-slate-100 leading-tight">
         {loading ? "…" : fmtNum(count)}
       </div>
-      <div className="text-[11px] text-emerald-400 font-medium">
+      <div className="text-sm text-emerald-400 font-medium">
         {loading ? "" : fmtMoney(data?.valor ?? 0)}
       </div>
       {template && (
         <div
-          className={`mt-2 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-mono leading-tight w-fit ${
+          className={`mt-2 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-mono leading-tight w-fit ${
             isHumano
               ? "border-slate-500/30 bg-slate-500/10 text-slate-300"
               : "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
