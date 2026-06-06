@@ -91,15 +91,22 @@ export function useK2CobAlvoStats() {
         if (error || !data) break;
         for (const r of data as any[]) {
           const v = Number(r.valor_em_aberto ?? 0);
-          const d = Number(r.dias_atraso ?? 0);
+          const dRaw = r.dias_atraso;
+          // Ignora linhas sem dias_atraso definido — a query do modal usa
+          // .lte/.gte em dias_atraso, que no Postgres exclui NULLs.
+          // Manter NULLs no bucket "Até 10 dias" criava divergência entre o
+          // total do card e a lista exibida ao clicar.
+          const hasD = dRaw !== null && dRaw !== undefined && Number.isFinite(Number(dRaw));
+          const d = hasD ? Number(dRaw) : NaN;
           valor_total += v;
-          if (Number.isFinite(d) && d > 0) {
+          if (hasD && d > 0) {
             dias_sum += d;
             dias_n += 1;
           }
           if (r.status_label === "bloqueio_auto") {
             bloqueio_auto += 1;
             valor_bloqueio += v;
+            if (!hasD) continue; // sem dias_atraso, não bucketiza
             let b: BucketStats;
             // Thresholds incluem o ciclo de 30d "usa e paga" (dias_atraso já soma +30 no sync).
             if (d > 90) b = bloq_mais_60;
@@ -125,6 +132,7 @@ export function useK2CobAlvoStats() {
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
             valor_atraso += v;
+            if (!hasD) continue;
             let b: BucketStats | null;
             if (d >= 7) b = atr_7_10;
             else if (d >= 0) b = atr_ate_7;
