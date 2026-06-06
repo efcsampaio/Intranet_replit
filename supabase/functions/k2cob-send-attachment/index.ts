@@ -178,8 +178,7 @@ Deno.serve(async (req) => {
         wa_message_id: r.messageId ?? null,
         wa_status: "sent",
         media_url: signed.signedUrl,
-        media_mime: mime_type,
-        media_kind: kind,
+        media_type: kind,
       })
       .select("*")
       .single();
