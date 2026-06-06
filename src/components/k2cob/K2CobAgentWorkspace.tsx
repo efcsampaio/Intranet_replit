@@ -474,9 +474,22 @@ function ChatView({
               : conversation.status === "aguardando_pagamento"
                 ? "Aguardando pagamento"
                 : "Em atendimento"}
-        </Badge>
-
+          </Badge>
+          {onOpenClientPanel && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onOpenClientPanel}
+              className="md:hidden shrink-0 h-8 w-8 text-slate-300"
+              aria-label="Ver dados do cliente"
+            >
+              <Info className="h-5 w-5" />
+            </Button>
+          )}
+        </div>
       </div>
+
 
       <div
         ref={scrollRef}
