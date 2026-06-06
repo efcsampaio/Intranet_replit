@@ -321,7 +321,15 @@ export default function K2CobAgentWorkspace() {
 
 /* ===================== Chat ===================== */
 
-function ChatView({ conversation }: { conversation: any }) {
+function ChatView({
+  conversation,
+  onBackMobile,
+  onOpenClientPanel,
+}: {
+  conversation: any;
+  onBackMobile?: () => void;
+  onOpenClientPanel?: () => void;
+}) {
   const { user } = useAuth();
   const { messages, loading } = useK2CobMessages(conversation.id);
   const [draft, setDraft] = useState("");
