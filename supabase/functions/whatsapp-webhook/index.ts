@@ -1093,10 +1093,73 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (kconv?.id) {
+        // Tenta capturar mídia inbound (Meta Cloud) e armazenar no bucket
+        // privado k2cob-attachments para o operador conseguir visualizar.
+        let mediaUrl: string | null = null;
+        let mediaType: string | null = null;
+        try {
+          const raw = (messageMetadata as any)?.raw;
+          const msgType = (messageMetadata as any)?.message_type as string | undefined;
+          const creds = getCloudCredentials();
+          const mediaNode =
+            raw?.image || raw?.document || raw?.audio || raw?.video ||
+            raw?.voice || raw?.sticker || null;
+          if (creds && raw && mediaNode?.id) {
+            const kind =
+              raw.image ? "image" :
+              raw.sticker ? "image" :
+              raw.audio || raw.voice ? "audio" :
+              raw.video ? "video" :
+              "document";
+            // 1) Resolve URL de download via Graph API
+            const metaRes = await fetch(
+              `https://graph.facebook.com/v21.0/${mediaNode.id}`,
+              { headers: { Authorization: `Bearer ${creds.token}` } },
+            );
+            const metaJson = await metaRes.json().catch(() => ({} as any));
+            const downloadUrl = metaJson?.url as string | undefined;
+            const mime = (metaJson?.mime_type || mediaNode?.mime_type || "application/octet-stream") as string;
+            if (downloadUrl) {
+              const fileRes = await fetch(downloadUrl, {
+                headers: { Authorization: `Bearer ${creds.token}` },
+              });
+              if (fileRes.ok) {
+                const buf = new Uint8Array(await fileRes.arrayBuffer());
+                const ext =
+                  (mime.split("/")[1] || "bin").split(";")[0].replace(/[^a-z0-9]/gi, "") || "bin";
+                const path = `inbound/${kconv.id}/${mediaNode.id}.${ext}`;
+                const { error: upErr } = await admin.storage
+                  .from("k2cob-attachments")
+                  .upload(path, buf, { contentType: mime, upsert: true });
+                if (!upErr) {
+                  const { data: signed } = await admin.storage
+                    .from("k2cob-attachments")
+                    .createSignedUrl(path, 60 * 60 * 24 * 365);
+                  if (signed?.signedUrl) {
+                    mediaUrl = signed.signedUrl;
+                    mediaType = kind;
+                  }
+                } else {
+                  console.warn("[webhook] k2cob media upload failed:", upErr.message);
+                }
+              } else {
+                console.warn("[webhook] k2cob media download failed", fileRes.status);
+              }
+            }
+          } else if (msgType && msgType !== "text" && msgType !== "button" && msgType !== "interactive") {
+            // sem credenciais ou sem id — apenas marca o tipo para o operador saber
+            mediaType = msgType;
+          }
+        } catch (mErr) {
+          console.warn("[webhook] k2cob media capture error:", (mErr as any)?.message);
+        }
+
         await admin.from("k2cob_messages").insert({
           conversation_id: kconv.id,
           direction: "inbound",
           body: text,
+          media_url: mediaUrl,
+          media_type: mediaType,
           wa_message_id: (messageMetadata as any)?.message_id ?? null,
           wa_status: "delivered",
         });
@@ -1105,8 +1168,6 @@ Deno.serve(async (req) => {
           last_inbound_at: new Date().toISOString(),
           unread_count: (Number((kconv as any).unread_count) || 0) + 1,
         };
-        // Cliente respondeu → reabre na fila do agente (somente se estava dormente/encerrada
-        // ou sem dono). Não mexe em conversas já em atendimento.
         if (kconv.status === "encerrada" || (!kconv.assigned_to && kconv.status !== "aguardando")) {
           patch.status = "aguardando";
           patch.assigned_to = null;

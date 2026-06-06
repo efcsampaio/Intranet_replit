@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { X, Send, UserPlus, Loader2, MessageSquareDashed, Paperclip } from "lucide-react";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+import { K2CobMessageMedia } from "./K2CobMessageMedia";
 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -227,7 +228,11 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
                           : "bg-slate-800/80 text-slate-100 border border-slate-700/60"
                       } ${isImported ? "opacity-70" : ""}`}
                     >
-                      {m.body || <em className="opacity-70">[mídia]</em>}
+                      <K2CobMessageMedia
+                        mediaUrl={(m as any).media_url ?? null}
+                        mediaType={(m as any).media_type ?? null}
+                        body={m.body}
+                      />
                       <div
                         className={`mt-1 flex items-center gap-1 text-[10px] ${
                           out ? "text-cyan-100/80" : "text-slate-400"

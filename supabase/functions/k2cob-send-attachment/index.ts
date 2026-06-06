@@ -119,10 +119,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    // URL assinada de 1h — WhatsApp Cloud baixa o arquivo no momento do envio.
+    // URL assinada longa — WhatsApp Cloud baixa o arquivo no envio e o operador
+    // precisa conseguir reabrir o anexo posteriormente no histórico (1 ano).
     const { data: signed, error: signErr } = await admin.storage
       .from("k2cob-attachments")
-      .createSignedUrl(storage_path, 60 * 60);
+      .createSignedUrl(storage_path, 60 * 60 * 24 * 365);
     if (signErr || !signed?.signedUrl) {
       return new Response(
         JSON.stringify({ error: "sign_failed", details: signErr?.message }),
@@ -178,8 +179,7 @@ Deno.serve(async (req) => {
         wa_message_id: r.messageId ?? null,
         wa_status: "sent",
         media_url: signed.signedUrl,
-        media_mime: mime_type,
-        media_kind: kind,
+        media_type: kind,
       })
       .select("*")
       .single();
