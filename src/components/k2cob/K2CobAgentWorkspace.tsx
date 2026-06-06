@@ -540,7 +540,11 @@ function ChatView({
                       isImported && "opacity-70",
                     )}
                   >
-                    {m.body || <em className="opacity-70">[mídia]</em>}
+                    <K2CobMessageMedia
+                      mediaUrl={(m as any).media_url ?? null}
+                      mediaType={(m as any).media_type ?? null}
+                      body={m.body}
+                    />
                     <div
                       className={cn(
                         "mt-1 flex items-center gap-1 text-[10px]",
