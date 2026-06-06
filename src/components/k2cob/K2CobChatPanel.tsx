@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { X, Send, UserPlus, Loader2, MessageSquareDashed, Paperclip } from "lucide-react";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+import { K2CobMessageMedia } from "./K2CobMessageMedia";
 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
