@@ -121,9 +121,14 @@ export default function K2CobAgentWorkspace() {
   const openConv = conversations.find((c) => c.id === openId) ?? null;
 
   return (
-    <div className="grid grid-cols-12 gap-3 h-[calc(100vh-220px)] min-h-[560px]">
+    <div className="grid grid-cols-12 gap-3 h-[calc(100dvh-200px)] min-h-[520px] md:h-[calc(100vh-220px)] md:min-h-[560px]">
       {/* ===== Fila ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+      <Card
+        className={cn(
+          "col-span-12 md:col-span-3 flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100 md:flex",
+          mobilePane === "list" ? "flex" : "hidden",
+        )}
+      >
 
 
         <div className="p-3 border-b border-border/40 space-y-2">
