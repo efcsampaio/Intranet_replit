@@ -157,11 +157,11 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-slate-950/95 border border-cyan-500/20 text-slate-100 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-slate-100">
+          <DialogTitle className="flex items-center gap-2 text-slate-100 text-lg">
             <CheckCircle2 className="h-5 w-5 text-cyan-400" />
             Regras de negócio — Cadência de cobrança
           </DialogTitle>
-          <DialogDescription className="text-slate-400">
+          <DialogDescription className="text-slate-400 text-sm">
             Sequência automatizada de comunicação com clientes em atraso. Persona{" "}
             <span className="text-cyan-400 font-medium">Isabela</span> (K2Cob), tom empático e
             transparente.
@@ -177,32 +177,32 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs font-mono ${r.accent}`}
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[13px] font-mono ${r.accent}`}
                   >
                     {r.icon}
                     {r.dia}
                   </span>
-                  <h3 className="font-semibold text-sm text-slate-100">{r.titulo}</h3>
+                  <h3 className="font-semibold text-base text-slate-100">{r.titulo}</h3>
                 </div>
-                <Badge variant="outline" className={`text-[10px] ${statusMeta[r.status].cls}`}>
+                <Badge variant="outline" className={`text-[11px] ${statusMeta[r.status].cls}`}>
                   {statusMeta[r.status].label}
                 </Badge>
               </div>
 
               {r.template && (
-                <div className="text-[11px] text-slate-500 font-mono">
+                <div className="text-[12px] text-slate-500 font-mono">
                   template: <span className="text-cyan-400">{r.template}</span>
                 </div>
               )}
 
-              <p className="text-xs text-slate-400">{r.descricao}</p>
+              <p className="text-sm text-slate-300 leading-relaxed">{r.descricao}</p>
 
               {r.preview && (
-                <details className="text-xs">
-                  <summary className="cursor-pointer text-cyan-400 hover:underline select-none">
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-cyan-400 hover:underline select-none text-sm">
                     Ver preview da mensagem
                   </summary>
-                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-slate-950/60 border border-white/10 p-3 text-[11px] text-slate-300 font-sans">
+                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-slate-950/60 border border-white/10 p-3 text-[13px] text-slate-200 font-sans leading-relaxed">
                     {r.preview}
                   </pre>
                   {r.buttons && r.buttons.length > 0 && (
@@ -210,7 +210,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
                       {r.buttons.map((b) => (
                         <span
                           key={b}
-                          className="inline-flex items-center rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300"
+                          className="inline-flex items-center rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[12px] font-medium text-cyan-300"
                         >
                           {b}
                         </span>
@@ -222,6 +222,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
             </div>
           ))}
         </div>
+
 
         <div className="mt-4 rounded-md border border-cyan-500/20 bg-cyan-500/5 p-3 text-[11px] text-cyan-100/80">
           <strong className="text-cyan-300">Variáveis:</strong> todos os templates recebem{" "}
