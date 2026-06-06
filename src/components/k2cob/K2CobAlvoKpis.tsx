@@ -354,7 +354,7 @@ function SubCard({
             const p = pct(b.v);
             return (
               <div key={b.label}>
-                <div className="flex items-center justify-between text-[9px] text-slate-400">
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
                   <span>{b.label}</span>
                   <span className="tabular-nums text-slate-300">
                     {fmtNum(b.v)} <span className="text-slate-500">({p}%)</span>

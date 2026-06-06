@@ -114,9 +114,9 @@ export default function K2CobSupervisorDashboard() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-cyan-400" />
-            <h2 className="font-semibold text-sm">Status por agente</h2>
+            <h2 className="font-semibold text-base">Status por agente</h2>
           </div>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
             <span className="flex items-center gap-1">
               <Circle className="h-2 w-2 fill-current text-emerald-400" />
               {online} online
@@ -138,14 +138,14 @@ export default function K2CobSupervisorDashboard() {
             ))}
           </div>
         ) : s.agentes.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-6 text-center">
+          <p className="text-sm text-muted-foreground py-6 text-center">
             Nenhum agente com sessão registrada.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] text-muted-foreground border-b border-border/40">
+                <tr className="text-left text-xs text-muted-foreground border-b border-border/40">
                   <th className="py-2 font-medium">Agente</th>
                   <th className="py-2 font-medium">Status</th>
                   <th className="py-2 font-medium text-right">Ativas</th>
@@ -161,7 +161,7 @@ export default function K2CobSupervisorDashboard() {
                     <td className="py-2">
                       <span className="inline-flex items-center gap-1.5">
                         {statusIcon(a.status)}
-                        <span className="text-xs">{statusLabel[a.status]}</span>
+                        <span className="text-sm">{statusLabel[a.status]}</span>
                       </span>
                     </td>
                     <td className="py-2 text-right">
@@ -174,7 +174,7 @@ export default function K2CobSupervisorDashboard() {
                     <td className="py-2 text-right text-muted-foreground">
                       {a.encerradas_hoje}
                     </td>
-                    <td className="py-2 text-xs text-muted-foreground">
+                    <td className="py-2 text-sm text-muted-foreground">
                       {a.entered_at
                         ? new Date(a.entered_at).toLocaleTimeString("pt-BR", {
                             hour: "2-digit",
@@ -182,7 +182,7 @@ export default function K2CobSupervisorDashboard() {
                           })
                         : "—"}
                     </td>
-                    <td className="py-2 text-xs text-muted-foreground">
+                    <td className="py-2 text-sm text-muted-foreground">
                       {a.last_heartbeat
                         ? new Date(a.last_heartbeat).toLocaleTimeString("pt-BR", {
                             hour: "2-digit",
@@ -237,7 +237,7 @@ function KpiCard({
       }}
     >
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+        <span className="text-xs text-muted-foreground uppercase tracking-wide">
           {label}
         </span>
         <span
@@ -247,7 +247,7 @@ function KpiCard({
         </span>
       </div>
       <div className="text-2xl font-bold text-foreground">{value}</div>
-      {hint && <div className="text-[10px] text-muted-foreground mt-0.5">{hint}</div>}
+      {hint && <div className="text-xs text-muted-foreground mt-0.5">{hint}</div>}
     </Card>
   );
 }
