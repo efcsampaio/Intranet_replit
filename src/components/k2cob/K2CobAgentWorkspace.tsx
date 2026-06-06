@@ -202,7 +202,10 @@ export default function K2CobAgentWorkspace() {
                 return (
                   <li key={c.id}>
                     <button
-                      onClick={() => setOpenId(c.id)}
+                      onClick={() => {
+                        setOpenId(c.id);
+                        setMobilePane("chat");
+                      }}
                       className={cn(
                         "w-full text-left px-3 py-2.5 hover:bg-muted/30 transition-colors",
                         selected && "bg-cyan-500/10 border-l-2 border-cyan-400",
