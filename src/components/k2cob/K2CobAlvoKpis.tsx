@@ -242,7 +242,7 @@ function CategoryRow({
   return (
     <Card className={`p-4 border ${ring}`}>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
-        <div className={`flex items-center gap-2 text-sm ${color}`}>
+        <div className={`flex items-center gap-2 text-base ${color}`}>
           {icon}
           <span className="font-semibold">{label}</span>
         </div>
@@ -252,18 +252,18 @@ function CategoryRow({
           className="flex items-center gap-6 text-left rounded-md px-2 py-1 -mx-2 hover:bg-white/5 transition-colors"
         >
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">
               Contratos
             </div>
-            <div className="text-2xl font-bold text-foreground leading-none">
+            <div className="text-3xl font-bold text-foreground leading-none">
               {loading ? "…" : fmtNum(count)}
             </div>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">
               Valor em aberto
             </div>
-            <div className="text-2xl font-bold text-emerald-400 leading-none">
+            <div className="text-3xl font-bold text-emerald-400 leading-none">
               {loading ? "…" : fmtMoney(valor)}
             </div>
           </div>
