@@ -38,26 +38,31 @@ export function isWithinBusinessHours(now: Date = new Date()): boolean {
   const p = partsInTZ(now);
   if (p.weekday === 0) return false; // domingo
   if (p.hour < 9) return false;
-  if (p.hour >= 20) return false;
+  if (p.hour >= 22) return false; // IA interage até 22h
   return true;
 }
 
 /**
- * Retorna o próximo momento dentro do horário comercial.
- * - Se já estamos dentro do horário, retorna `now`.
- * - Se hoje ainda for dia útil mas antes das 9h, agenda para hoje 9h.
- * - Caso contrário, avança para o próximo dia útil às 9h (pulando domingo).
+ * Janela de handoff humano: seg-sáb, 09h às 20h (America/Sao_Paulo).
+ * Entre 20h e 22h a IA ainda interage, mas avisa que o time humano
+ * só retoma no próximo dia útil.
  */
+export function isWithinHandoffWindow(now: Date = new Date()): boolean {
+  const p = partsInTZ(now);
+  if (p.weekday === 0) return false;
+  if (p.hour < 9) return false;
+  if (p.hour >= 20) return false;
+  return true;
+}
+
 export function nextBusinessOpening(now: Date = new Date()): Date {
   if (isWithinBusinessHours(now)) return now;
 
-  // Tenta hoje às 9h primeiro (se ainda não passou e não é domingo)
   const todayParts = partsInTZ(now);
   if (todayParts.weekday !== 0 && todayParts.hour < 9) {
     return at9amSP(todayParts.year, todayParts.month, todayParts.day);
   }
 
-  // Avança 1 dia até cair em segunda-sábado
   let cursor = new Date(now.getTime());
   for (let i = 0; i < 8; i++) {
     cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
@@ -66,15 +71,9 @@ export function nextBusinessOpening(now: Date = new Date()): Date {
       return at9amSP(p.year, p.month, p.day);
     }
   }
-  // fallback (não deveria acontecer)
   return new Date(now.getTime() + 24 * 60 * 60 * 1000);
 }
 
-/**
- * Constrói um Date UTC que corresponde a 09:00 em America/Sao_Paulo
- * para o ano/mês/dia informados (no calendário SP).
- * SP é UTC-3 (sem horário de verão desde 2019).
- */
 function at9amSP(year: number, month: number, day: number): Date {
   // 09:00 SP == 12:00 UTC (offset -3)
   const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T12:00:00.000Z`;
@@ -82,14 +81,15 @@ function at9amSP(year: number, month: number, day: number): Date {
 }
 
 export const BUSINESS_HOURS_LABEL = "segunda a sábado, das 9h às 20h";
+export const AI_HOURS_LABEL = "segunda a sábado, das 9h às 22h";
 
 export function offHoursReply(firstName?: string | null): string {
   const greeting = firstName ? `${firstName}, ` : "";
   return (
     `Oi ${greeting}tudo bem? 😊\n\n` +
-    `Nosso atendimento funciona de ${BUSINESS_HOURS_LABEL}. ` +
-    `Sua mensagem chegou fora desse horário, mas já anotei aqui — ` +
-    `assim que abrirmos no próximo dia útil, retorno seu contato. ` +
+    `Nosso atendimento por aqui vai até as 22h (horário de Brasília). ` +
+    `Sua mensagem chegou um pouco depois desse horário, mas já anotei aqui — ` +
+    `retorno seu contato amanhã pela manhã, logo às 9h. ` +
     `Obrigada pela paciência! 🙏`
   );
 }
