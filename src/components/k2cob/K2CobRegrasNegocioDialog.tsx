@@ -224,7 +224,19 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
         </div>
 
 
-        <div className="mt-4 rounded-md border border-cyan-500/20 bg-cyan-500/5 p-3 text-[11px] text-cyan-100/80">
+        <div className="mt-4 rounded-md border border-indigo-500/30 bg-indigo-500/5 p-3 text-[13px] text-indigo-100/90 leading-relaxed">
+          <strong className="text-indigo-300">Horário de atendimento da IA · janela dupla:</strong>{" "}
+          A Isabela (e a Elis, no CRM) conversa com clientes <strong>de segunda a sábado, das 9h às 22h</strong>{" "}
+          (horário de Brasília). O time humano de retenção/atendimento trabalha das <strong>9h às 20h</strong>.
+          Entre <strong>20h e 22h</strong> a IA continua respondendo normalmente, mas avisa o cliente
+          que qualquer encaminhamento humano só será retomado no <em>próximo dia útil às 9h</em> e ainda
+          assim coloca o caso na fila. Após as 22h ou aos domingos, a IA responde uma mensagem
+          automática educada e enfileira o retorno para o próximo dia útil às 9h. Toda promessa de
+          retorno feita pela IA gera um agendamento automático em{" "}
+          <code className="font-mono">whatsapp_pending_followups</code> respeitando a mesma janela.
+        </div>
+
+        <div className="mt-2 rounded-md border border-cyan-500/20 bg-cyan-500/5 p-3 text-[13px] text-cyan-100/90 leading-relaxed">
           <strong className="text-cyan-300">Variáveis:</strong> todos os templates recebem{" "}
           <code className="font-mono">{"{nome}"}</code>,{" "}
           <code className="font-mono">{"{valor}"}</code> e{" "}
@@ -232,7 +244,15 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           blacklist do CRM e a janela 24h da Meta.
         </div>
 
-        <div className="mt-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
+        <div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-[13px] text-amber-100/90 leading-relaxed">
+          <strong className="text-amber-300">Disparos · 100% manuais por enquanto:</strong>{" "}
+          enquanto afinamos a ferramenta, todos os disparos (K2Cob e Retenção Final) saem sob
+          comando — pelos <em>botões de disparo</em> nos cards de cada bucket ou por pedido
+          direto. Nenhum cron automático está ativo para o <code className="font-mono">k2cob-batch-dispatch</code>{" "}
+          nem para o <code className="font-mono">retencao-final-dispatch</code>.
+        </div>
+
+        <div className="mt-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-[13px] text-emerald-100/90 leading-relaxed">
           <strong className="text-emerald-300">Botão "Quero receber o PIX" (D+2/D+6):</strong>{" "}
           no momento do disparo dos templates D+2 e D+6, o sistema chama{" "}
           <code className="font-mono">k2cob-prepare-pix</code> e salva o copia-e-cola, valor e
@@ -244,17 +264,17 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           push para os admins — nunca chuta código.
         </div>
 
-        <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] text-amber-100/80">
+        <div className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/5 p-3 text-[13px] text-amber-100/90 leading-relaxed">
           <strong className="text-amber-300">Botão "Quero o desbloqueio e o PIX" (D+7):</strong>{" "}
           o bot aciona o desbloqueio de confiança (liberação imediata por 3 dias, independente do pagamento naquele instante) e envia o PIX cacheado para o cliente regularizar dentro do prazo. Se não regularizar nesse prazo, ocorre o bloqueio definitivo.
         </div>
 
-        <div className="mt-2 rounded-md border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] text-sky-100/80">
+        <div className="mt-2 rounded-md border border-sky-500/20 bg-sky-500/5 p-3 text-[13px] text-sky-100/90 leading-relaxed">
           <strong className="text-sky-300">Botão "Vou pagar por outro meio" (D+7):</strong>{" "}
           o bot ainda assim oferece ativar o desbloqueio de confiança (3 dias de conexão liberada para o cliente se organizar) e reforça o prazo limite de 3 dias para evitar o bloqueio definitivo.
         </div>
 
-        <div className="mt-2 rounded-md border border-rose-500/20 bg-rose-500/5 p-3 text-[11px] text-rose-100/80">
+        <div className="mt-2 rounded-md border border-rose-500/20 bg-rose-500/5 p-3 text-[13px] text-rose-100/90 leading-relaxed">
           <strong className="text-rose-300">Botões do D+11 → fila humana:</strong>{" "}
           qualquer botão tocado pelo cliente no template <code className="font-mono">k2cob_reengajamento_d11</code>{" "}
           (<em>Quero regularizar com desconto</em>, <em>Já efetuei o pagamento</em> ou{" "}
@@ -263,7 +283,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           (isenção de multas/taxas + religue de 48h), conferir comprovante ou tratar a negociação caso a caso.
         </div>
 
-        <div className="mt-2 rounded-md border border-fuchsia-500/20 bg-fuchsia-500/5 p-3 text-[11px] text-fuchsia-100/80">
+        <div className="mt-2 rounded-md border border-fuchsia-500/20 bg-fuchsia-500/5 p-3 text-[13px] text-fuchsia-100/90 leading-relaxed">
           <strong className="text-fuchsia-300">Botões do D+21 → fila humana (retenção):</strong>{" "}
           qualquer botão tocado pelo cliente no template <code className="font-mono">k2cob_retencao_d21</code>{" "}
           (<em>Quero parcelar em 4x</em>, <em>Já efetuei o pagamento</em> ou{" "}
@@ -272,7 +292,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           somadas aos próximos boletos), confere comprovante ou conduz a negociação caso a caso.
         </div>
 
-        <div className="mt-2 rounded-md border border-orange-500/20 bg-orange-500/5 p-3 text-[11px] text-orange-100/80">
+        <div className="mt-2 rounded-md border border-orange-500/20 bg-orange-500/5 p-3 text-[13px] text-orange-100/90 leading-relaxed">
           <strong className="text-orange-300">Buckets 31–60 e +60 dias · diferenciação por tempo de casa:</strong>{" "}
           o app classifica cada cliente automaticamente pela coluna <code className="font-mono">data_ativacao</code>{" "}
           (origem IXC). Quem está com a K2 há <strong>menos de 12 meses</strong> recebe o template de retenção com parcelamento
@@ -285,7 +305,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           <strong>fila de retenção humana</strong> do K2Cob para formalização da condição.
         </div>
 
-        <div className="mt-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
+        <div className="mt-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-[13px] text-emerald-100/90 leading-relaxed">
           <strong className="text-emerald-300">PIX enviado pelo operador · Aguardando pagamento:</strong>{" "}
           ao enviar o código PIX (copia-e-cola) para o cliente durante um atendimento humano,
           a conversa <strong>não é encerrada automaticamente</strong>. Ela passa para o status{" "}
@@ -302,6 +322,7 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           <em>Encerrar</em> — nunca encerramos sozinhos, para garantir que o atendente confira
           o comprovante, registre observações de retenção e dê baixa manual no caso.
         </div>
+
 
       </DialogContent>
     </Dialog>
