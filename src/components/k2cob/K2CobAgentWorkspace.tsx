@@ -46,6 +46,7 @@ import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
 import { useK2CobMessages } from "@/hooks/useK2CobMessages";
 import { cn } from "@/lib/utils";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+import { K2CobMessageMedia } from "./K2CobMessageMedia";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 
