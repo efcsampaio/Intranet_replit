@@ -36,6 +36,8 @@ import {
   Undo2,
   LifeBuoy,
   Paperclip,
+  ArrowLeft,
+  Info,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -44,6 +46,7 @@ import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
 import { useK2CobMessages } from "@/hooks/useK2CobMessages";
 import { cn } from "@/lib/utils";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 
 type Tab = "aguardando" | "meus";
