@@ -430,19 +430,34 @@ function ChatView({
 
   return (
     <>
-      <div className="px-4 py-2.5 border-b border-border/40 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-semibold text-sm truncate">
-            {conversation.client_name || conversation.phone}
-          </div>
-          <div className="text-[11px] text-muted-foreground truncate">
-            {conversation.phone}
+      <div className="px-3 md:px-4 py-2.5 border-b border-border/40 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {onBackMobile && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onBackMobile}
+              className="md:hidden shrink-0 h-8 w-8 text-slate-300"
+              aria-label="Voltar para a lista"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          )}
+          <div className="min-w-0">
+            <div className="font-semibold text-sm truncate">
+              {conversation.client_name || conversation.phone}
+            </div>
+            <div className="text-[11px] text-muted-foreground truncate">
+              {conversation.phone}
+            </div>
           </div>
         </div>
-        <Badge
-          variant="secondary"
-          className={cn(
-            "text-[10px]",
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Badge
+            variant="secondary"
+            className={cn(
+              "text-[10px]",
             conversation.payment_confirmed_at
               ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/40 animate-pulse"
               : conversation.status === "aguardando"
