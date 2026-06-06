@@ -36,6 +36,8 @@ import {
   Undo2,
   LifeBuoy,
   Paperclip,
+  ArrowLeft,
+  Info,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -44,6 +46,7 @@ import { useK2CobConversations, useK2CobOnlineAgents } from "@/hooks/useK2Cob";
 import { useK2CobMessages } from "@/hooks/useK2CobMessages";
 import { cn } from "@/lib/utils";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 
 type Tab = "aguardando" | "meus";
@@ -55,6 +58,8 @@ export default function K2CobAgentWorkspace() {
   const [tab, setTab] = useState<Tab>("aguardando");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState<"list" | "chat">("list");
+  const [clientSheetOpen, setClientSheetOpen] = useState(false);
 
   const aguardando = useMemo(
     () => conversations.filter((c) => c.status === "aguardando"),
@@ -116,9 +121,14 @@ export default function K2CobAgentWorkspace() {
   const openConv = conversations.find((c) => c.id === openId) ?? null;
 
   return (
-    <div className="grid grid-cols-12 gap-3 h-[calc(100vh-220px)] min-h-[560px]">
+    <div className="grid grid-cols-12 gap-3 h-[calc(100dvh-200px)] min-h-[520px] md:h-[calc(100vh-220px)] md:min-h-[560px]">
       {/* ===== Fila ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+      <Card
+        className={cn(
+          "col-span-12 md:col-span-3 flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100 md:flex",
+          mobilePane === "list" ? "flex" : "hidden",
+        )}
+      >
 
 
         <div className="p-3 border-b border-border/40 space-y-2">
@@ -192,7 +202,10 @@ export default function K2CobAgentWorkspace() {
                 return (
                   <li key={c.id}>
                     <button
-                      onClick={() => setOpenId(c.id)}
+                      onClick={() => {
+                        setOpenId(c.id);
+                        setMobilePane("chat");
+                      }}
                       className={cn(
                         "w-full text-left px-3 py-2.5 hover:bg-muted/30 transition-colors",
                         selected && "bg-cyan-500/10 border-l-2 border-cyan-400",
@@ -259,9 +272,18 @@ export default function K2CobAgentWorkspace() {
       </Card>
 
       {/* ===== Chat ===== */}
-      <Card className="col-span-12 md:col-span-6 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10">
+      <Card
+        className={cn(
+          "col-span-12 md:col-span-6 flex-col overflow-hidden bg-[#0a0f1c] border-white/10 md:flex",
+          mobilePane === "chat" ? "flex" : "hidden",
+        )}
+      >
         {openConv ? (
-          <ChatView conversation={openConv} />
+          <ChatView
+            conversation={openConv}
+            onBackMobile={() => setMobilePane("list")}
+            onOpenClientPanel={() => setClientSheetOpen(true)}
+          />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground p-8 text-center">
             <MessageSquareDashed className="h-12 w-12 mb-3" />
@@ -270,8 +292,8 @@ export default function K2CobAgentWorkspace() {
         )}
       </Card>
 
-      {/* ===== Painel do cliente ===== */}
-      <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+      {/* ===== Painel do cliente (desktop) ===== */}
+      <Card className="hidden md:flex md:col-span-3 flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
         {openConv ? (
           <ClientPanel conversation={openConv} agents={agents} />
         ) : (
@@ -280,13 +302,34 @@ export default function K2CobAgentWorkspace() {
           </div>
         )}
       </Card>
+
+      {/* ===== Painel do cliente (mobile sheet) ===== */}
+      <Sheet open={clientSheetOpen} onOpenChange={setClientSheetOpen}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-md p-0 bg-[#0a0f1c] border-white/10 text-slate-100 overflow-y-auto md:hidden"
+        >
+          <SheetHeader className="px-4 py-3 border-b border-border/40">
+            <SheetTitle className="text-slate-100 text-sm">Dados do cliente</SheetTitle>
+          </SheetHeader>
+          {openConv && <ClientPanel conversation={openConv} agents={agents} />}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
 
 /* ===================== Chat ===================== */
 
-function ChatView({ conversation }: { conversation: any }) {
+function ChatView({
+  conversation,
+  onBackMobile,
+  onOpenClientPanel,
+}: {
+  conversation: any;
+  onBackMobile?: () => void;
+  onOpenClientPanel?: () => void;
+}) {
   const { user } = useAuth();
   const { messages, loading } = useK2CobMessages(conversation.id);
   const [draft, setDraft] = useState("");
@@ -387,19 +430,34 @@ function ChatView({ conversation }: { conversation: any }) {
 
   return (
     <>
-      <div className="px-4 py-2.5 border-b border-border/40 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-semibold text-sm truncate">
-            {conversation.client_name || conversation.phone}
-          </div>
-          <div className="text-[11px] text-muted-foreground truncate">
-            {conversation.phone}
+      <div className="px-3 md:px-4 py-2.5 border-b border-border/40 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {onBackMobile && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onBackMobile}
+              className="md:hidden shrink-0 h-8 w-8 text-slate-300"
+              aria-label="Voltar para a lista"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          )}
+          <div className="min-w-0">
+            <div className="font-semibold text-sm truncate">
+              {conversation.client_name || conversation.phone}
+            </div>
+            <div className="text-[11px] text-muted-foreground truncate">
+              {conversation.phone}
+            </div>
           </div>
         </div>
-        <Badge
-          variant="secondary"
-          className={cn(
-            "text-[10px]",
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Badge
+            variant="secondary"
+            className={cn(
+              "text-[10px]",
             conversation.payment_confirmed_at
               ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/40 animate-pulse"
               : conversation.status === "aguardando"
@@ -416,9 +474,22 @@ function ChatView({ conversation }: { conversation: any }) {
               : conversation.status === "aguardando_pagamento"
                 ? "Aguardando pagamento"
                 : "Em atendimento"}
-        </Badge>
-
+          </Badge>
+          {onOpenClientPanel && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onOpenClientPanel}
+              className="md:hidden shrink-0 h-8 w-8 text-slate-300"
+              aria-label="Ver dados do cliente"
+            >
+              <Info className="h-5 w-5" />
+            </Button>
+          )}
+        </div>
       </div>
+
 
       <div
         ref={scrollRef}
