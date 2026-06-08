@@ -2,8 +2,9 @@ import { useState } from "react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, Trophy } from "lucide-react";
+import { Users, Trophy, LayoutDashboard } from "lucide-react";
 import Gamificacao from "./Gamificacao";
+import RHDashboardMock from "@/components/RH/RHDashboardMock";
 
 const RH = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
