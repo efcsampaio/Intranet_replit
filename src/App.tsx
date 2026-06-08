@@ -59,12 +59,14 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/crm": "crm",
   "/ia-analytics": "ia-analytics",
   "/agenda-instalacoes": "agenda-instalacoes",
-  "/gamificacao": "gamificacao",
-  "/gamificacao/admin": "gamificacao",
+  "/gamificacao": "rh",
+  "/gamificacao/admin": "rh",
+  "/rh": "rh",
   "/admin/announcements": "announcements",
   "/ti": "ti",
   "/k2cob": "k2cob",
 };
+
 
 const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; routePath?: string }) => {
   const { isAuthenticated, loading, user } = useAuth();
