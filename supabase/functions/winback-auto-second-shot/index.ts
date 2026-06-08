@@ -148,6 +148,7 @@ Deno.serve(async (req) => {
         .from("churn_campaigns")
         .update({
           status_winback: "sem_interesse",
+          campaign_lifecycle: "encerrada",
           winback_note: "Não respondeu ao 2º disparo (Copa do Mundo) em 24h.",
         })
         .in("id", ids);
