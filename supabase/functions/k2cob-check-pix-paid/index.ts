@@ -189,6 +189,40 @@ Deno.serve(async (req) => {
       .update(patch)
       .eq("id", conversation_id);
 
+    // Cópia aos masters: 1ª confirmação de PIX pago
+    if (paid) {
+      try {
+        const { data: alvoInfo } = await admin
+          .from("k2cob_contratos_alvo")
+          .select("client_name, valor_em_aberto")
+          .eq("ixc_contract_id", String((conv as any).ixc_contract_id ?? ""))
+          .maybeSingle();
+        const valor = Number((alvoInfo as any)?.valor_em_aberto ?? 0);
+        const valorFmt = valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notify-master`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+          },
+          body: JSON.stringify({
+            kind: "k2cob_pix_paid",
+            message:
+              `✅ *K2Cob — PIX pago*\n\n` +
+              `Cliente: ${(alvoInfo as any)?.client_name || (conv as any).phone}\n` +
+              `Contrato: ${(conv as any).ixc_contract_id}\n` +
+              `Valor: ${valorFmt}\n` +
+              `Pago em: ${(paidAt ?? nowIso).slice(0, 19).replace("T", " ")}`,
+            phone: (conv as any).phone,
+            client_name: (alvoInfo as any)?.client_name ?? null,
+            conversation_id,
+          }),
+        }).catch((e) => console.warn("notify-master k2cob_pix_paid failed:", e));
+      } catch (e) {
+        console.warn("[check-pix-paid] notify-master block error:", e);
+      }
+    }
+
     return new Response(
       JSON.stringify({
         ok: true,
