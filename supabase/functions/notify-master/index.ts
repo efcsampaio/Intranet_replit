@@ -10,7 +10,15 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-type Kind = "client_response" | "outreach_summary" | "ai_help";
+type Kind =
+  | "client_response"
+  | "outreach_summary"
+  | "ai_help"
+  | "k2cob_client_response"
+  | "k2cob_ai_help"
+  | "k2cob_pix_paid"
+  | "k2cob_daily_summary"
+  | "financeiro_daily_sales";
 
 interface Payload {
   kind: Kind;
@@ -58,6 +66,11 @@ Deno.serve(async (req) => {
       client_response: "notify_on_client_response",
       outreach_summary: "notify_on_outreach_summary",
       ai_help: "notify_on_ai_help_request",
+      k2cob_client_response: "notify_k2cob_client_response",
+      k2cob_ai_help: "notify_k2cob_ai_help",
+      k2cob_pix_paid: "notify_k2cob_pix_paid",
+      k2cob_daily_summary: "notify_k2cob_daily_summary",
+      financeiro_daily_sales: "notify_financeiro_daily_sales",
     };
 
     let sent = 0;
