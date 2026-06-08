@@ -1252,6 +1252,38 @@ Deno.serve(async (req) => {
       }
       console.log(`[list_churn] clientes que já retornaram para a base: ${returnedClients.size}/${clientIds.length}`);
 
+      // Enriquecer cidade: o campo `cidade` no cliente é um ID; precisamos do nome.
+      const churnCidadeIds = [
+        ...new Set(
+          [...clientsMap.values()]
+            .map((c: any) => c?.cidade ?? c?.id_cidade)
+            .filter(Boolean)
+            .map(String),
+        ),
+      ];
+      const churnCidadeMap = new Map<string, string>();
+      for (let i = 0; i < churnCidadeIds.length; i += CONCURRENCY) {
+        const batch = churnCidadeIds.slice(i, i + CONCURRENCY);
+        await Promise.all(
+          batch.map(async (cid) => {
+            try {
+              const cr = await ixcRequest(API_TOKEN, "cidade", {
+                qtype: "cidade.id",
+                query: cid,
+                oper: "=",
+                page: "1",
+                rp: "1",
+              });
+              const cregs = Array.isArray(cr?.registros) ? cr.registros : [];
+              if (cregs[0]) churnCidadeMap.set(String(cregs[0].id ?? cid), cregs[0].nome ?? cregs[0].cidade ?? "");
+            } catch {
+              // ignore
+            }
+          }),
+        );
+      }
+      console.log(`[list_churn] cidades resolvidas: ${churnCidadeMap.size}/${churnCidadeIds.length}`);
+
       // Enriquecer nomes de planos. Estratégia em camadas:
       // 1) id_produto* no contrato → tabela `produtos`
       // 2) Login PPPoE (radusuarios) vinculado ao contrato → id_plano → `radgrupos`
@@ -1694,7 +1726,12 @@ Deno.serve(async (req) => {
             client_id: String(c.id_cliente),
             client_name: client.razao ?? client.fantasia ?? c.razao ?? "—",
             phone,
-            city: client.cidade ?? c.cidade ?? "",
+            city: (() => {
+              const cidadeId = client.cidade ?? client.id_cidade ?? c.cidade ?? c.id_cidade;
+              if (!cidadeId) return "";
+              const nome = churnCidadeMap.get(String(cidadeId));
+              return nome || String(cidadeId);
+            })(),
             old_plan: planName,
             old_value: normalizeIxcMonthlyValue(planValue),
             activation_date: activDate,
