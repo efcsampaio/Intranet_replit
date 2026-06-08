@@ -237,40 +237,111 @@ Seja direto, em português brasileiro, tom executivo.`;
   return JSON.parse(args);
 }
 
+const CACHE_TTL_MIN = 60;
+const CACHE_KIND = "ia_analytics_insights";
+
+async function readCache(window: number): Promise<any | null> {
+  const r = await fetch(
+    `${SUPABASE_URL}/rest/v1/dashboard_historico_cache?kind=eq.${CACHE_KIND}&period_key=eq.${window}d&select=payload,refreshed_at`,
+    { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } },
+  );
+  if (!r.ok) return null;
+  const rows = await r.json();
+  const row = rows?.[0];
+  if (!row) return null;
+  const ageMin = (Date.now() - new Date(row.refreshed_at).getTime()) / 60000;
+  return { payload: row.payload, ageMin };
+}
+
+async function writeCache(window: number, payload: any) {
+  const today = new Date().toISOString().slice(0, 10);
+  const start = new Date(Date.now() - window * 86400000).toISOString().slice(0, 10);
+  const body = [{
+    kind: CACHE_KIND,
+    period_key: `${window}d`,
+    start_date: start,
+    end_date: today,
+    payload,
+    refreshed_at: new Date().toISOString(),
+  }];
+  await fetch(`${SUPABASE_URL}/rest/v1/dashboard_historico_cache?on_conflict=kind,period_key`, {
+    method: "POST",
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: `Bearer ${SERVICE_KEY}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates",
+    },
+    body: JSON.stringify(body),
+  }).catch((e) => console.error("writeCache error:", e));
+}
+
+async function buildFresh(window: number) {
+  const ixc = await callIxc("list_churn", {
+    days_back: window,
+    exclude_inadimplencia: false,
+    limit: 1000,
+  });
+  const churn: ChurnRow[] = Array.isArray(ixc.churn) ? ixc.churn : [];
+  const stats = aggregate(churn);
+  let insights: any = null;
+  let aiError: string | null = null;
+  try {
+    insights = await analyzeWithGemini(stats, churn);
+  } catch (e) {
+    aiError = e instanceof Error ? e.message : String(e);
+    console.error("Gemini insights error:", aiError);
+  }
+  return {
+    ok: true,
+    window_days: window,
+    stats,
+    insights,
+    ai_error: aiError,
+    raw_count: churn.length,
+    generated_at: new Date().toISOString(),
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
-    const { days_back } = await req.json().catch(() => ({}));
+    const { days_back, force_refresh } = await req.json().catch(() => ({}));
     const window = Math.max(7, Math.min(Number(days_back ?? 60), 180));
 
-    const ixc = await callIxc("list_churn", {
-      days_back: window,
-      exclude_inadimplencia: false,
-      limit: 1000,
-    });
-    const churn: ChurnRow[] = Array.isArray(ixc.churn) ? ixc.churn : [];
+    const cached = await readCache(window);
 
-    const stats = aggregate(churn);
-
-    let insights: any = null;
-    let aiError: string | null = null;
-    try {
-      insights = await analyzeWithGemini(stats, churn);
-    } catch (e) {
-      aiError = e instanceof Error ? e.message : String(e);
-      console.error("Gemini insights error:", aiError);
+    // Cache fresco (< TTL): retorna direto.
+    if (cached && !force_refresh && cached.ageMin < CACHE_TTL_MIN) {
+      return new Response(
+        JSON.stringify({ ...cached.payload, cache: { hit: true, age_min: Math.round(cached.ageMin) } }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
+    // Cache stale: devolve stale e atualiza em background (evita 504).
+    if (cached && !force_refresh) {
+      const refresh = (async () => {
+        try {
+          const fresh = await buildFresh(window);
+          await writeCache(window, fresh);
+        } catch (e) {
+          console.error("background refresh error:", e);
+        }
+      })();
+      // @ts-ignore EdgeRuntime global
+      try { (globalThis as any).EdgeRuntime?.waitUntil?.(refresh); } catch {}
+      return new Response(
+        JSON.stringify({ ...cached.payload, cache: { hit: true, stale: true, age_min: Math.round(cached.ageMin), refreshing: true } }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Sem cache (ou force): roda síncrono. Pode estourar 150s — quem chamou (force) pediu.
+    const fresh = await buildFresh(window);
+    await writeCache(window, fresh);
     return new Response(
-      JSON.stringify({
-        ok: true,
-        window_days: window,
-        stats,
-        insights,
-        ai_error: aiError,
-        raw_count: churn.length,
-        generated_at: new Date().toISOString(),
-      }),
+      JSON.stringify({ ...fresh, cache: { hit: false } }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
@@ -281,3 +352,4 @@ Deno.serve(async (req) => {
     });
   }
 });
+
