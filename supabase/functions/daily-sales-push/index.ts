@@ -148,6 +148,25 @@ Deno.serve(async (req) => {
       await supabase.from("push_subscriptions").delete().in("endpoint", staleEndpoints);
     }
 
+    // Cópia aos masters inscritos no resumo diário de vendas (Financeiro)
+    if (!testMode) {
+      fetch(`${SUPABASE_URL}/functions/v1/notify-master`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+          kind: "financeiro_daily_sales",
+          message:
+            `📊 *Resumo do dia ${dataBr}*\n\n` +
+            `Vendas: *${vendas}*\n` +
+            `Instalações: *${instalacoes}*`,
+          meta: { data, vendas, instalacoes },
+        }),
+      }).catch((e) => console.warn("notify-master financeiro_daily_sales failed:", e));
+    }
+
     return new Response(
       JSON.stringify({
         sent,
