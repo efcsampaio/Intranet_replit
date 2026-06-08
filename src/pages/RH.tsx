@@ -31,7 +31,7 @@ const RH = () => {
               value="equipe"
               className="text-slate-300 data-[state=active]:bg-k2-cyan data-[state=active]:text-k2-header data-[state=active]:shadow-md data-[state=active]:font-semibold"
             >
-              <Users className="h-4 w-4 mr-2" /> Equipe
+              <LayoutDashboard className="h-4 w-4 mr-2" /> Dashboard
             </TabsTrigger>
             <TabsTrigger
               value="gamificacao"
@@ -42,9 +42,7 @@ const RH = () => {
           </TabsList>
 
           <TabsContent value="equipe">
-            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-8 text-center text-slate-400">
-              Em breve: gestão de equipe, ponto e treinamentos.
-            </div>
+            <RHDashboardMock />
           </TabsContent>
 
           <TabsContent value="gamificacao">
