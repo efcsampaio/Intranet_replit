@@ -37,6 +37,8 @@ const DevMonitorNap = lazy(() => import("./pages/DevMonitorNap"));
 const DevMapaLeve = lazy(() => import("./pages/DevMapaLeve"));
 const TI = lazy(() => import("./pages/TI"));
 const K2Cob = lazy(() => import("./pages/K2Cob"));
+const RH = lazy(() => import("./pages/RH"));
+
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
