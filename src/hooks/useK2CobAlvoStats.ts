@@ -37,6 +37,8 @@ export interface K2CobAlvoStats {
   // Buckets em atraso
   atr_ate_7: BucketStats;
   atr_7_10: BucketStats;
+  // Em atraso > 10 dias sem que o IXC tenha bloqueado (anomalia)
+  atr_longo_sem_bloq: BucketStats;
 }
 
 const empty = (): BucketStats => ({ count: 0, valor: 0 });
@@ -77,6 +79,7 @@ export function useK2CobAlvoStats() {
       const bloq_mais_60_fiel = empty();
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
+      const atr_longo_sem_bloq = empty();
 
       const PAGE = 1000;
       const total = totalRes.count ?? 0;
@@ -134,7 +137,8 @@ export function useK2CobAlvoStats() {
             valor_atraso += v;
             if (!hasD) continue;
             let b: BucketStats | null;
-            if (d >= 7) b = atr_7_10;
+            if (d > 10) b = atr_longo_sem_bloq;
+            else if (d >= 7) b = atr_7_10;
             else if (d >= 0) b = atr_ate_7;
             else b = null;
             if (b) {
@@ -182,6 +186,7 @@ export function useK2CobAlvoStats() {
         bloq_mais_60_fiel: attach("bloq_mais_60_fiel", bloq_mais_60_fiel),
         atr_ate_7: attach("atr_ate_7", atr_ate_7),
         atr_7_10: attach("atr_7_10", atr_7_10),
+        atr_longo_sem_bloq: attach("atr_longo_sem_bloq", atr_longo_sem_bloq),
       });
       setLoading(false);
   }, []);

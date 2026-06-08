@@ -110,14 +110,29 @@ export default function K2CobAlvoKpis() {
             onClick: () =>
               openFilter({
                 orFilter:
-                  "and(status_label.eq.em_atraso,dias_atraso.gte.7),and(status_label.eq.bloqueio_auto,dias_atraso.lte.40)",
+                  "and(status_label.eq.em_atraso,dias_atraso.gte.7,dias_atraso.lte.10),and(status_label.eq.bloqueio_auto,dias_atraso.lte.40)",
                 title: "Em atraso · 7 a 10 dias",
-                hint: "Em atraso 7+ dias + bloqueio automático até 10 dias",
+                hint: "Em atraso 7 a 10 dias + bloqueio automático até 10 dias",
                 bucketKey: "atr_7_10",
+              }),
+          },
+          {
+            label: "Atraso longo · sem bloqueio",
+            data: stats?.atr_longo_sem_bloq,
+            hint: "+10 dias vencidos e o IXC ainda não bloqueou — investigar",
+            template: "humano · auditoria",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                minDias: 11,
+                title: "Atraso longo · sem bloqueio do IXC",
+                hint: "Contratos em atraso com mais de 10 dias mas ainda ativos no IXC. Pode ser isenção, contrato especial ou falha de auto-bloqueio.",
               }),
           },
         ]}
       />
+
+
 
       {/* Linha 2 — Bloqueio automático */}
       <CategoryRow
