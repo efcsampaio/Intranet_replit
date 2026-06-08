@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
-import { BrainCircuit } from "lucide-react";
+import { BrainCircuit, Brain, MessageSquare } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import IaAnalyticsModule from "@/components/intranet/IaAnalyticsModule";
+import IaBusinessAnalytics from "@/components/intranet/IaBusinessAnalytics";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { glassCardClass, sectionTitleClass, cardDescClass } from "@/lib/theme";
 
@@ -27,7 +29,6 @@ export default function IaAnalytics() {
         </div>
 
         <div className="relative max-w-6xl mx-auto px-4 md:px-8 py-6 space-y-5">
-          {/* Cabeçalho no padrão Histórico */}
           <div className={glassCardClass + " animate-fade-in"}>
             <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
               <div className="flex items-center gap-2">
@@ -38,11 +39,30 @@ export default function IaAnalytics() {
               </div>
             </div>
             <p className={cardDescClass}>
-              Pergunte em linguagem natural — a IA gera relatórios e gráficos a partir dos dados do IXC.
+              Análise de BI automática + consultas em linguagem natural sobre os dados da K2.
             </p>
           </div>
 
-          <IaAnalyticsModule />
+          <Tabs defaultValue="bi" className="w-full">
+            <TabsList className="bg-slate-900/60 border border-white/10">
+              <TabsTrigger value="bi" className="data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-200 gap-1.5">
+                <Brain className="h-3.5 w-3.5" />
+                Análise de BI
+              </TabsTrigger>
+              <TabsTrigger value="tefinho" className="data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-200 gap-1.5">
+                <MessageSquare className="h-3.5 w-3.5" />
+                Perguntar ao Tefinho
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="bi" className="mt-5">
+              <IaBusinessAnalytics />
+            </TabsContent>
+
+            <TabsContent value="tefinho" className="mt-5">
+              <IaAnalyticsModule />
+            </TabsContent>
+          </Tabs>
         </div>
       </main>
     </div>
