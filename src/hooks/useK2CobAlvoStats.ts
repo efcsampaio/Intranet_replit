@@ -37,6 +37,8 @@ export interface K2CobAlvoStats {
   // Buckets em atraso
   atr_ate_7: BucketStats;
   atr_7_10: BucketStats;
+  // Em atraso > 10 dias sem que o IXC tenha bloqueado (anomalia)
+  atr_longo_sem_bloq: BucketStats;
 }
 
 const empty = (): BucketStats => ({ count: 0, valor: 0 });
