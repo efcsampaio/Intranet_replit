@@ -1202,6 +1202,39 @@ Deno.serve(async (req) => {
         if (kconv.assigned_to && kconv.status !== "aguardando") {
           k2cobSuppressAI = true;
         }
+
+        // Cópia aos masters: cliente respondeu mas não há atendente K2Cob online
+        try {
+          const cutoff = new Date(Date.now() - 90_000).toISOString();
+          const { count: onlineCount } = await admin
+            .from("k2cob_agent_presence")
+            .select("user_id", { count: "exact", head: true })
+            .eq("status", "online")
+            .gte("last_heartbeat", cutoff);
+          const isAguardando = !kconv.assigned_to || patch.status === "aguardando";
+          if (isAguardando && (onlineCount ?? 0) === 0) {
+            fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notify-master`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+              },
+              body: JSON.stringify({
+                kind: "k2cob_client_response",
+                message:
+                  `💬 *K2Cob — cliente respondeu fora do horário*\n\n` +
+                  `Cliente: ${(kconv as any).client_name || phone}\n` +
+                  `Tel: ${phone}\n\n` +
+                  `Mensagem: ${(text || "").slice(0, 280) || "(mídia)"}`,
+                phone,
+                client_name: (kconv as any).client_name ?? null,
+                conversation_id: kconv.id,
+              }),
+            }).catch((e) => console.warn("notify-master k2cob_client_response failed:", e));
+          }
+        } catch (e) {
+          console.warn("[webhook] k2cob client_response notify failed:", e);
+        }
       }
     } catch (e) {
       console.warn("[webhook] k2cob inbound mirror failed:", e);
