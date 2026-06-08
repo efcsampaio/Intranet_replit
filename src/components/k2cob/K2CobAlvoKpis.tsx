@@ -132,7 +132,7 @@ export default function K2CobAlvoKpis() {
         ]}
       />
 
-      {/* (fechamento da row movido acima) */}
+
 
       {/* Linha 2 — Bloqueio automático */}
       <CategoryRow
