@@ -198,6 +198,11 @@ const router = createBrowserRouter([
     element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2Cob /></ProtectedRoute></SuspenseWrap>,
   },
   {
+    path: "/rh",
+    element: <SuspenseWrap><ProtectedRoute routePath="/rh"><RH /></ProtectedRoute></SuspenseWrap>,
+  },
+
+  {
     path: "/privacy",
     element: <SuspenseWrap><Privacy /></SuspenseWrap>,
   },
