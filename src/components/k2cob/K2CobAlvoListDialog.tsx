@@ -19,7 +19,8 @@ const fmtMoney = (n: number) =>
 const fmtNum = (n: number) => n.toLocaleString("pt-BR");
 
 export interface AlvoListFilter {
-  statusLabel: "bloqueio_auto" | "em_atraso";
+  statusLabel?: "bloqueio_auto" | "em_atraso";
+  orFilter?: string; // expressão .or() crua quando o card combina status diferentes
   minDias?: number;
   maxDias?: number;
   tenure?: "novo" | "fiel";
@@ -27,6 +28,7 @@ export interface AlvoListFilter {
   hint?: string;
   bucketKey?: DispatchBucketKey;
 }
+
 
 type RowStatus = "sem_dados" | "aguardando" | "enviado" | "respondeu" | "encaminhado";
 
