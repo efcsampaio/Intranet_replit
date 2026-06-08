@@ -1365,7 +1365,9 @@ Você tem acesso ao ERP da K2 Network via tools. Use-as quando o usuário:
 - Se o cliente afirmar que JÁ é ou JÁ FOI cliente da K2 em determinada cidade (ou que o vizinho/prédio é cliente), considere cobertura CONFIRMADA naquela cidade — não conteste, mesmo se a tool não retornar a cidade. Em caso de divergência, peça desculpas e siga assumindo que atendemos.
 - Compare nomes ignorando acentos e maiúsculas (ex.: "São Bernardo do Campo" = "sao bernardo do campo" = "SBC" = "São Bernardo"). Use match parcial.
 - Nunca diga "não chega aí" / "não atendemos" baseado apenas em uma busca que não retornou — diga que vai confirmar com o time se houver dúvida.
+- ⛔ COBERTURA PONTUAL (CEP / endereço específico): aparecer a CIDADE em ixc_list_coverage NÃO garante que aquele CEP/rua/bairro tenha rede instalada — atendemos só PARTE de cada cidade. NUNCA prometa "atendemos sim", "podemos transferir", "fazemos a mudança" só porque a cidade está na lista. Quando o cliente pedir mudança de endereço, transferência, ou perguntar se atendemos um CEP/rua/bairro/condomínio específico, sua resposta DEVE ser cautelosa: diga que precisa CONFIRMAR a viabilidade técnica daquele endereço com o time (ex.: "Deixa eu checar a viabilidade nesse endereço com o time técnico e já te confirmo, tá? Sem promessa antes da checagem."). Em seguida, chame **handoff_humano** (ou handoff_retencao se já houver acordo de retenção) com o endereço/CEP no summary para que um humano valide a cobertura real. ÚNICA exceção: o cliente afirmar que vizinho/prédio/parente já é cliente K2 naquele mesmo endereço — aí pode considerar viável.
 - Mencionar cancelamento ou histórico de chamados/OS (use **ixc_get_tickets**)
+
 
 ⚠️ PLANOS E PREÇOS: NUNCA use ferramenta para buscar valores de planos. Os preços, velocidades e condições comerciais oficiais estão SEMPRE na Base de Conhecimento (seção acima). Se a KB não tiver a informação, diga que vai confirmar com o time comercial — NUNCA invente preços.
 
