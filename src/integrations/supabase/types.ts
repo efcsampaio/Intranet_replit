@@ -653,6 +653,11 @@ export type Database = {
           created_at: string
           id: string
           name: string | null
+          notify_financeiro_daily_sales: boolean
+          notify_k2cob_ai_help: boolean
+          notify_k2cob_client_response: boolean
+          notify_k2cob_daily_summary: boolean
+          notify_k2cob_pix_paid: boolean
           notify_on_ai_help_request: boolean
           notify_on_client_response: boolean
           notify_on_outreach_summary: boolean
@@ -664,6 +669,11 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string | null
+          notify_financeiro_daily_sales?: boolean
+          notify_k2cob_ai_help?: boolean
+          notify_k2cob_client_response?: boolean
+          notify_k2cob_daily_summary?: boolean
+          notify_k2cob_pix_paid?: boolean
           notify_on_ai_help_request?: boolean
           notify_on_client_response?: boolean
           notify_on_outreach_summary?: boolean
@@ -675,6 +685,11 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string | null
+          notify_financeiro_daily_sales?: boolean
+          notify_k2cob_ai_help?: boolean
+          notify_k2cob_client_response?: boolean
+          notify_k2cob_daily_summary?: boolean
+          notify_k2cob_pix_paid?: boolean
           notify_on_ai_help_request?: boolean
           notify_on_client_response?: boolean
           notify_on_outreach_summary?: boolean
