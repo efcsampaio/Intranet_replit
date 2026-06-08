@@ -37,6 +37,8 @@ const DevMonitorNap = lazy(() => import("./pages/DevMonitorNap"));
 const DevMapaLeve = lazy(() => import("./pages/DevMapaLeve"));
 const TI = lazy(() => import("./pages/TI"));
 const K2Cob = lazy(() => import("./pages/K2Cob"));
+const RH = lazy(() => import("./pages/RH"));
+
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center bg-background">
@@ -57,12 +59,14 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/crm": "crm",
   "/ia-analytics": "ia-analytics",
   "/agenda-instalacoes": "agenda-instalacoes",
-  "/gamificacao": "gamificacao",
-  "/gamificacao/admin": "gamificacao",
+  "/gamificacao": "rh",
+  "/gamificacao/admin": "rh",
+  "/rh": "rh",
   "/admin/announcements": "announcements",
   "/ti": "ti",
   "/k2cob": "k2cob",
 };
+
 
 const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; routePath?: string }) => {
   const { isAuthenticated, loading, user } = useAuth();
@@ -193,6 +197,11 @@ const router = createBrowserRouter([
     path: "/k2cob",
     element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2Cob /></ProtectedRoute></SuspenseWrap>,
   },
+  {
+    path: "/rh",
+    element: <SuspenseWrap><ProtectedRoute routePath="/rh"><RH /></ProtectedRoute></SuspenseWrap>,
+  },
+
   {
     path: "/privacy",
     element: <SuspenseWrap><Privacy /></SuspenseWrap>,

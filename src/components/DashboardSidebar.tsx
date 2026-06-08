@@ -2,40 +2,35 @@ import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
-  Server,
   ShoppingCart,
-  Clock,
-  GraduationCap,
   Settings,
   Users,
-  Trophy,
   DollarSign,
   MessageSquare,
   BrainCircuit,
   CalendarRange,
-  Wrench,
+  MonitorCog,
   Headset,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-type MenuId = "home" | "ixc" | "vendas" | "financeiro" | "historico" | "elearning" | "settings" | "usuarios" | "gamificacao" | "crm" | "ia-analytics" | "agenda-instalacoes" | "ti" | "k2cob";
+type MenuId = "home" | "vendas" | "financeiro" | "historico" | "settings" | "usuarios" | "rh" | "crm" | "ia-analytics" | "agenda-instalacoes" | "ti" | "k2cob";
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
-  { id: "ixc", icon: Server, label: "IXC", external: "https://sistemak2.com.br/adm.php" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },
   { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
-  { id: "ti", icon: Wrench, label: "TI", configurable: true, route: "/ti" },
+  { id: "ti", icon: MonitorCog, label: "TI", configurable: true, route: "/ti" },
   { id: "k2cob", icon: Headset, label: "K2Cob", configurable: true, route: "/k2cob" },
-  { id: "gamificacao", icon: Trophy, label: "Gamificação", configurable: true, route: "/gamificacao" },
-  { id: "elearning", icon: GraduationCap, label: "Fiberschool", external: "https://k2network.cademi.com.br/auth/login" },
+  { id: "rh", icon: Users, label: "RH", configurable: true, route: "/rh" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
 ];
+
 
 interface DashboardSidebarProps {
   mobileOpen?: boolean;

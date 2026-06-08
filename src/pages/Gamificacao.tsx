@@ -63,7 +63,7 @@ const computeLevel = (total: number) => {
   return { level, currentLevelMin, nextLevelMin, progress: Math.min(100, Math.max(0, progress)) };
 };
 
-const Gamificacao = () => {
+const Gamificacao = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -82,21 +82,11 @@ const Gamificacao = () => {
   const earnedBadgeIds = new Set((myBadges.data ?? []).map((b: any) => b.badge?.id));
   const allBadges = badges.data ?? [];
 
-  return (
-    <div className="min-h-screen bg-[#050916] text-slate-50 relative overflow-hidden">
-      {/* Background animado neon */}
-      <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-k2-cyan/8 blur-[140px] animate-pulse" />
-        <div className="absolute bottom-0 right-1/4 h-[500px] w-[500px] rounded-full bg-k2-lime/8 blur-[140px] animate-pulse" style={{ animationDelay: "2s" }} />
-        <div className="absolute top-1/2 left-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-k2-green/8 blur-[120px]" />
-      </div>
-
-      <DashboardHeader onMenuToggle={() => setMobileOpen((o) => !o)} />
-      <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
-
-      <main className="relative z-10 md:pl-20 pt-16 px-3 sm:px-4 md:px-8 pb-12 w-full max-w-[1500px] mx-auto">
-        {/* HERO */}
+  const body = (
+    <>
+      {/* HERO */}
         <div className="mb-8 relative flex items-end justify-between flex-wrap gap-4">
+
           <div>
             <div className="flex items-center gap-3 mb-2">
               <div className="relative">
@@ -435,10 +425,27 @@ const Gamificacao = () => {
             </Card>
           </TabsContent>
         </Tabs>
+    </>
+  );
+
+  if (embedded) return body;
+
+  return (
+    <div className="min-h-screen bg-[#050916] text-slate-50 relative overflow-hidden">
+      <div className="pointer-events-none fixed inset-0 z-0">
+        <div className="absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-k2-cyan/8 blur-[140px] animate-pulse" />
+        <div className="absolute bottom-0 right-1/4 h-[500px] w-[500px] rounded-full bg-k2-lime/8 blur-[140px] animate-pulse" style={{ animationDelay: "2s" }} />
+        <div className="absolute top-1/2 left-1/2 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-k2-green/8 blur-[120px]" />
+      </div>
+      <DashboardHeader onMenuToggle={() => setMobileOpen((o) => !o)} />
+      <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+      <main className="relative z-10 md:pl-20 pt-16 px-3 sm:px-4 md:px-8 pb-12 w-full max-w-[1500px] mx-auto">
+        {body}
       </main>
     </div>
   );
 };
+
 
 const KpiCard = ({
   icon: Icon, label, value, gradient, border, glow, iconColor, accent,
