@@ -656,6 +656,13 @@ Deno.serve(async (req) => {
                 convPatch.assigned_at = null;
                 convPatch.closed_at = null;
                 convPatch.last_inbound_at = new Date().toISOString();
+              } else if (result.ok && result.code) {
+                // PIX enviado automaticamente pelo bot — entra no card "Aguardando pagamento"
+                convPatch.status = "aguardando_pagamento";
+                convPatch.pix_sent_at = new Date().toISOString();
+                convPatch.pix_titulo_id = result.tituloId ?? null;
+                convPatch.payment_confirmed_at = null;
+                convPatch.payment_checked_at = null;
               }
               await admin
                 .from("k2cob_conversations")
