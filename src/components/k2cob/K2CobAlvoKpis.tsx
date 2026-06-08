@@ -96,17 +96,21 @@ export default function K2CobAlvoKpis() {
               }),
           },
           {
-            label: "7+ dias",
+            label: "7 a 10 dias",
             bucketKey: "atr_7_10",
-            data: stats?.atr_7_10,
-            hint: "Em atraso após o ciclo de bloqueio",
+            data: {
+              count: (stats?.atr_7_10.count ?? 0) + (stats?.bloq_ate_10.count ?? 0),
+              valor: (stats?.atr_7_10.valor ?? 0) + (stats?.bloq_ate_10.valor ?? 0),
+              funnel: stats?.atr_7_10.funnel,
+            },
+            hint: "Em atraso + bloqueio até 10 dias (desbloqueio de confiança)",
             template: "k2cob_corte_d7",
             onClick: () =>
               openFilter({
-                statusLabel: "em_atraso",
-                minDias: 7,
-                title: "Em atraso · 7+ dias",
-                hint: "Em atraso após o ciclo de bloqueio",
+                orFilter:
+                  "and(status_label.eq.em_atraso,dias_atraso.gte.7),and(status_label.eq.bloqueio_auto,dias_atraso.lte.40)",
+                title: "Em atraso · 7 a 10 dias",
+                hint: "Em atraso 7+ dias + bloqueio automático até 10 dias",
                 bucketKey: "atr_7_10",
               }),
           },
@@ -117,32 +121,19 @@ export default function K2CobAlvoKpis() {
       <CategoryRow
         icon={<Ban className="h-4 w-4" />}
         label="Bloqueio automático"
-        count={stats?.bloqueio_auto ?? 0}
-        valor={stats?.valor_bloqueio ?? 0}
+        count={(stats?.bloqueio_auto ?? 0) - (stats?.bloq_ate_10.count ?? 0)}
+        valor={(stats?.valor_bloqueio ?? 0) - (stats?.bloq_ate_10.valor ?? 0)}
         loading={loading}
         color="text-red-400"
         ring="border-red-500/20 bg-red-500/5"
         onOpenTotal={() =>
           openFilter({
             statusLabel: "bloqueio_auto",
-            title: "Bloqueio automático — todos os contratos",
+            minDias: 41,
+            title: "Bloqueio automático — 11 dias ou mais",
           })
         }
         buckets={[
-          {
-            label: "Até 10 dias",
-            bucketKey: "bloq_ate_10",
-            data: stats?.bloq_ate_10,
-            template: "k2cob_corte_d7",
-            hint: "Desbloqueio de confiança",
-            onClick: () =>
-              openFilter({
-                statusLabel: "bloqueio_auto",
-                maxDias: 40,
-                title: "Bloqueio automático · até 10 dias",
-                bucketKey: "bloq_ate_10",
-              }),
-          },
           {
             label: "11 a 20 dias",
             bucketKey: "bloq_11_20",
@@ -208,6 +199,7 @@ export default function K2CobAlvoKpis() {
           },
         ]}
       />
+
 
       <K2CobAlvoListDialog
         open={!!filter}
