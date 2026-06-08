@@ -10,7 +10,15 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-type Kind = "client_response" | "outreach_summary" | "ai_help";
+type Kind =
+  | "client_response"
+  | "outreach_summary"
+  | "ai_help"
+  | "k2cob_client_response"
+  | "k2cob_ai_help"
+  | "k2cob_pix_paid"
+  | "k2cob_daily_summary"
+  | "financeiro_daily_sales";
 
 interface Payload {
   kind: Kind;
