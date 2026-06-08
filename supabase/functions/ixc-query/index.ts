@@ -1726,7 +1726,12 @@ Deno.serve(async (req) => {
             client_id: String(c.id_cliente),
             client_name: client.razao ?? client.fantasia ?? c.razao ?? "—",
             phone,
-            city: client.cidade ?? c.cidade ?? "",
+            city: (() => {
+              const cidadeId = client.cidade ?? client.id_cidade ?? c.cidade ?? c.id_cidade;
+              if (!cidadeId) return "";
+              const nome = churnCidadeMap.get(String(cidadeId));
+              return nome || String(cidadeId);
+            })(),
             old_plan: planName,
             old_value: normalizeIxcMonthlyValue(planValue),
             activation_date: activDate,
