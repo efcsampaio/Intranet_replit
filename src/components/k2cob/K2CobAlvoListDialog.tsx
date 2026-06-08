@@ -174,10 +174,14 @@ export default function K2CobAlvoListDialog({
         let q = supabase
           .from("k2cob_contratos_alvo" as any)
           .select("ixc_contract_id,client_name,phone,valor_em_aberto,dias_atraso,data_ativacao")
-          .eq("status_label", filter.statusLabel)
           .order("dias_atraso", { ascending: false })
           .order("ixc_contract_id", { ascending: true })
           .range(from, to);
+        if (filter.orFilter) {
+          q = q.or(filter.orFilter);
+        } else if (filter.statusLabel) {
+          q = q.eq("status_label", filter.statusLabel);
+        }
         if (filter.minDias != null) q = q.gte("dias_atraso", filter.minDias);
         if (filter.maxDias != null) q = q.lte("dias_atraso", filter.maxDias);
         if (filter.tenure) {
@@ -189,6 +193,7 @@ export default function K2CobAlvoListDialog({
         }
         return q;
       };
+
 
       const PAGE = 1000;
       const HARD_CAP = 10000;
