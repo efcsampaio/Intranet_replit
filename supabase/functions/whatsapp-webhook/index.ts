@@ -605,7 +605,8 @@ Deno.serve(async (req) => {
               .limit(1)
               .maybeSingle();
 
-            if (!kconv?.id && handoffOnFail) {
+            if (!kconv?.id && (handoffOnFail || (result.ok && result.code))) {
+              const initialStatus = handoffOnFail ? "aguardando" : "aguardando_pagamento";
               const { data: inserted } = await admin
                 .from("k2cob_conversations")
                 .insert({
@@ -613,10 +614,12 @@ Deno.serve(async (req) => {
                   ixc_client_id: (alvo as any).ixc_client_id ?? null,
                   ixc_contract_id: String((alvo as any).ixc_contract_id ?? ""),
                   client_name: (alvo as any).client_name ?? null,
-                  status: "aguardando",
+                  status: initialStatus,
                   last_inbound_at: new Date().toISOString(),
                   last_message_at: new Date().toISOString(),
-                  unread_count: 1,
+                  unread_count: handoffOnFail ? 1 : 0,
+                  pix_sent_at: !handoffOnFail ? new Date().toISOString() : null,
+                  pix_titulo_id: !handoffOnFail ? (result.tituloId ?? null) : null,
                 })
                 .select("id, status, assigned_to")
                 .maybeSingle();
@@ -656,6 +659,13 @@ Deno.serve(async (req) => {
                 convPatch.assigned_at = null;
                 convPatch.closed_at = null;
                 convPatch.last_inbound_at = new Date().toISOString();
+              } else if (result.ok && result.code) {
+                // PIX enviado automaticamente pelo bot — entra no card "Aguardando pagamento"
+                convPatch.status = "aguardando_pagamento";
+                convPatch.pix_sent_at = new Date().toISOString();
+                convPatch.pix_titulo_id = result.tituloId ?? null;
+                convPatch.payment_confirmed_at = null;
+                convPatch.payment_checked_at = null;
               }
               await admin
                 .from("k2cob_conversations")
