@@ -51,6 +51,7 @@ interface KpiCardProps {
   icon: LucideIcon;
   tone?: Tone;
   description?: string;
+  extra?: string;
   delay?: number;
 }
 
@@ -60,6 +61,7 @@ export function KpiCard({
   icon: Icon,
   tone = "neutral",
   description,
+  extra,
   delay = 0,
 }: KpiCardProps) {
   const s = toneStyles[tone];
@@ -84,9 +86,10 @@ export function KpiCard({
           <Icon className={cn("h-4 w-4", s.iconColor)} />
         </div>
       </div>
-      <div className={cn("text-2xl md:text-3xl font-semibold leading-tight", s.valueColor)}>
+      <div className={cn("text-xl md:text-2xl font-semibold leading-tight", s.valueColor)}>
         {value}
       </div>
+      {extra && <div className="text-xs text-emerald-400 font-medium mt-0.5">{extra}</div>}
       {description && <p className="text-[11px] text-slate-500 mt-1">{description}</p>}
     </div>
   );

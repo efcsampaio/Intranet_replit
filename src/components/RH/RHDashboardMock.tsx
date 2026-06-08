@@ -128,8 +128,8 @@ export default function RHDashboardMock() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard label="H.E. (horas)" value={heMes.toLocaleString("pt-BR")} icon={Clock} tone="warning" description="total horas extras no mês" />
-        <KpiCard label="Banco de horas" value={bhMes.toLocaleString("pt-BR")} icon={Clock} tone="info" description="saldo positivo acumulado" />
+        <KpiCard label="H.E. (horas)" value={heMes.toLocaleString("pt-BR")} icon={Clock} tone="warning" description="total horas extras no mês" extra={`Est. ${fmtBRL(heMes * 38)}`} />
+        <KpiCard label="Banco de horas" value={bhMes.toLocaleString("pt-BR")} icon={Clock} tone="info" description="saldo positivo acumulado" extra={`Est. ${fmtBRL(bhMes * 38)}`} />
         <KpiCard label="Tempo médio casa" value="2,4 anos" icon={Briefcase} tone="neutral" />
         <KpiCard label="Absenteísmo" value="3,1%" icon={CalendarDays} tone="warning" />
       </div>
