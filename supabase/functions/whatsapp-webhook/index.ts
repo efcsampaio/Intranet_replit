@@ -536,6 +536,26 @@ Deno.serve(async (req) => {
               dedupeKey: `k2cob-pix-handoff:${(alvo as any).ixc_contract_id}`,
               url: "/k2cob",
             }).catch(() => {});
+            // Cópia aos masters inscritos em K2Cob (ai_help)
+            fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notify-master`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+              },
+              body: JSON.stringify({
+                kind: "k2cob_ai_help",
+                message:
+                  `🤖 *K2Cob — Isabela pediu ajuda*\n\n` +
+                  `Cliente: ${(alvo as any).client_name || phone}\n` +
+                  `Contrato: ${(alvo as any).ixc_contract_id}\n` +
+                  `Tel: ${phone}\n\n` +
+                  `Motivo: falha ao gerar PIX automático. Enviar PIX manualmente pelo K2Cob.`,
+                phone,
+                client_name: (alvo as any).client_name ?? null,
+                meta: { contract_id: (alvo as any).ixc_contract_id },
+              }),
+            }).catch((e) => console.warn("notify-master k2cob_ai_help failed:", e));
           }
 
 
