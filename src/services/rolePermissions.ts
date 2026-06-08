@@ -16,7 +16,7 @@ export const CONFIGURABLE_SIDEBAR_ITEMS = [
   { id: "ia-analytics", label: "IA Analytics" },
   { id: "agenda-instalacoes", label: "Agenda" },
   { id: "ti", label: "TI" },
-  { id: "gamificacao", label: "Gamificação" },
+  { id: "rh", label: "RH" },
   { id: "k2cob", label: "K2Cob" },
   { id: "usuarios", label: "Usuários" },
 ] as const;
@@ -26,7 +26,8 @@ export const CONFIGURABLE_DASHBOARD_CARDS = [
   { id: "kpis_financeiro", label: "KPIs Financeiro" },
 ] as const;
 
-export const GLOBAL_SIDEBAR_ITEMS = ["ixc", "elearning"];
+export const GLOBAL_SIDEBAR_ITEMS: string[] = [];
+
 
 export const rolePermissionsService = {
   async listAll(): Promise<RolePermissionRecord[]> {
