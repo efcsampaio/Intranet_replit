@@ -68,17 +68,19 @@ export default function K2CobAlvoKpis() {
       <CategoryRow
         icon={<AlertTriangle className="h-4 w-4" />}
         label="Em atraso"
-        count={stats?.em_atraso ?? 0}
-        valor={stats?.valor_atraso ?? 0}
+        count={(stats?.em_atraso ?? 0) + (stats?.bloq_ate_10.count ?? 0)}
+        valor={(stats?.valor_atraso ?? 0) + (stats?.bloq_ate_10.valor ?? 0)}
         loading={loading}
         color="text-amber-400"
         ring="border-amber-500/20 bg-amber-500/5"
         onOpenTotal={() =>
           openFilter({
-            statusLabel: "em_atraso",
+            orFilter:
+              "and(status_label.eq.em_atraso),and(status_label.eq.bloqueio_auto,dias_atraso.lte.40)",
             title: "Em atraso — todos os contratos",
           })
         }
+
         buckets={[
           {
             label: "Até 6 dias",
