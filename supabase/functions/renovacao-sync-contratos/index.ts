@@ -25,7 +25,8 @@ const corsHeaders = {
 };
 
 const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
-const TIME_BUDGET_MS = 140_000;
+const TIME_BUDGET_MS = 8_000; // CPU budget agressivo: encadeia via self-invoke
+const MAX_PAGINAS_POR_INVOKE_DEFAULT = 2;
 const FIDELIDADE_DEFAULT = 12;
 
 async function ixcRequest(apiToken: string, endpoint: string, payload: Record<string, unknown>): Promise<any> {
