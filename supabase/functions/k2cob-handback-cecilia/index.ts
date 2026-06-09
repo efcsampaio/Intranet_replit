@@ -111,7 +111,12 @@ Deno.serve(async (req) => {
         })
         .eq("phone", conv.phone);
 
-      // Volta o alvo da Retenção Final para acompanhar a Cecília
+      // Volta o alvo da Retenção Final para acompanhar a Cecília (match por telefone)
+      const digits = conv.phone.replace(/\D+/g, "");
+      const variants = Array.from(new Set([
+        digits,
+        digits.startsWith("55") ? digits.slice(2) : `55${digits}`,
+      ])).filter(Boolean);
       await admin
         .from("retencao_final_alvo")
         .update({
@@ -121,9 +126,10 @@ Deno.serve(async (req) => {
             note ? ` — ${note}` : ""
           }`,
         })
-        .eq("conversation_id", conversation_id)
+        .in("phone", variants)
         .eq("status", "encaminhado");
     }
+
 
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
