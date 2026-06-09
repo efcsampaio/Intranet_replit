@@ -483,7 +483,7 @@ export default function K2CobAlvoListDialog({
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-slate-400">
+                  <td colSpan={6} className="px-3 py-8 text-center text-slate-400">
                     <Loader2 className="inline h-4 w-4 animate-spin mr-2" />
                     Carregando contratos...
                   </td>
@@ -491,7 +491,7 @@ export default function K2CobAlvoListDialog({
               )}
               {!loading && paginated.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={6} className="px-3 py-8 text-center text-slate-500">
                     Nenhum contrato encontrado neste filtro.
                   </td>
                 </tr>
