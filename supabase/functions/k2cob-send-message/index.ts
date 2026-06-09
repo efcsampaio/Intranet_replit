@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       .select("role")
       .eq("user_id", user.id);
     const allowed = (roles ?? []).some((r: any) =>
-      ["admin", "cobranca"].includes(String(r.role)),
+      ["admin", "cobranca", "supervisor"].includes(String(r.role)),
     );
     if (!allowed) {
       return new Response(JSON.stringify({ error: "forbidden" }), {
