@@ -91,25 +91,17 @@ Deno.serve(async (req) => {
     const phone = sanitizePhone(row.cliente_telefone);
     const result = await sendText(creds, phone, text);
 
-    // Log em client_outreach_log
-    try {
-      await admin.from("client_outreach_log").insert({
-        channel: "whatsapp_cloud",
-        campaign: "renovacao_contrato",
-        ixc_client_id: row.ixc_cliente_id,
-        ixc_contract_id: row.ixc_contrato_id,
-        phone,
-        client_name: row.cliente_nome,
-        message_body: text,
-        status: result.ok ? "sent" : "failed",
-        provider_message_id: result.messageId ?? null,
-        provider_response: result.response ?? null,
-        error_message: result.error ?? null,
-        sent_by: user.id,
-      });
-    } catch (e) {
-      console.warn("[renovacao-send-whatsapp] outreach log error:", e);
-    }
+    // Log estruturado (auditoria simples, sem tabela dedicada nesta v1)
+    console.log("[renovacao-send-whatsapp]", JSON.stringify({
+      renovacao_id: row.id,
+      ixc_cliente_id: row.ixc_cliente_id,
+      ixc_contrato_id: row.ixc_contrato_id,
+      phone,
+      ok: result.ok,
+      message_id: result.messageId ?? null,
+      error: result.error ?? null,
+      by: user.id,
+    }));
 
     if (result.ok) {
       await admin
