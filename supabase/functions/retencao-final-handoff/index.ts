@@ -239,7 +239,37 @@ Deno.serve(async (req) => {
           }
         }
       }
+
+      // Registra evento(s) no histórico do K2Cob
+      if (k2cobConvId) {
+        // Origem da conversa (uma vez por conversation)
+        const { data: hasOrigin } = await admin
+          .from("k2cob_conversation_events")
+          .select("id")
+          .eq("conversation_id", k2cobConvId)
+          .eq("event_type", "origem_retencao_final")
+          .limit(1)
+          .maybeSingle();
+        if (!hasOrigin) {
+          await admin.from("k2cob_conversation_events").insert({
+            conversation_id: k2cobConvId,
+            event_type: "origem_retencao_final",
+            note: `Cliente vindo de Retenção Final (${alvo.motivo_categoria ?? "—"}).`,
+            created_by: user.id,
+          });
+        }
+        // Atendido/transferido
+        await admin.from("k2cob_conversation_events").insert({
+          conversation_id: k2cobConvId,
+          event_type: isSelfAssign(user.id, assignee_user_id) ? "atendido" : "transferido_agente",
+          from_user_id: isSelfAssign(user.id, assignee_user_id) ? null : user.id,
+          to_user_id: assignee_user_id,
+          note: null,
+          created_by: user.id,
+        });
+      }
     }
+
 
     // Atualiza alvo (status -> encaminhado + assignee)
     await admin
