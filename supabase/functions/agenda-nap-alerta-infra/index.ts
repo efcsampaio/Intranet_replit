@@ -1,5 +1,5 @@
-// Dispara alerta WhatsApp para a equipe de infraestrutura quando uma instalação
-// agendada cai em uma NAP com ocupação amarela (>=60%) ou vermelha (>=85%).
+// Dispara alerta WhatsApp para a equipe de infraestrutura SOMENTE quando uma
+// instalação agendada cai em uma NAP com ocupação >= 100% (caixa cheia).
 // Inclui histórico de cancelamentos da NAP nos últimos 12 meses.
 // Envia via Evolution API para o grupo "Suporte Avançado K2" (alertas internos
 // sempre via Evolution; Meta Cloud é reservado para comunicação com cliente).
@@ -14,8 +14,8 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // Grupo "Suporte Avançado K2" — mesmo JID do cron diário agenda-nap-100-alerta-grupo
 const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 
-const YELLOW_THRESHOLD = 60; // %
-const RED_THRESHOLD = 85;    // %
+// Disparo apenas para caixas cheias (>= 100%).
+const FULL_THRESHOLD = 100; // %
 
 function fmtData(iso: string | null): string {
   if (!iso) return "data indefinida";
@@ -28,10 +28,8 @@ function fmtData(iso: string | null): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
-function severityEmoji(pct: number): { emoji: string; label: string } {
-  if (pct >= RED_THRESHOLD) return { emoji: "🔴", label: "CRÍTICA" };
-  if (pct >= YELLOW_THRESHOLD) return { emoji: "🟡", label: "ALERTA" };
-  return { emoji: "🟢", label: "OK" };
+function severityEmoji(_pct: number): { emoji: string; label: string } {
+  return { emoji: "🔴", label: "CHEIA (100%)" };
 }
 
 Deno.serve(async (req) => {
@@ -96,8 +94,8 @@ Deno.serve(async (req) => {
     }
 
     const pct = Number(ocup.ocupacao_pct ?? 0);
-    if (!force && pct < YELLOW_THRESHOLD) {
-      return new Response(JSON.stringify({ skipped: "nap_saudavel", pct }), {
+    if (!force && pct < FULL_THRESHOLD) {
+      return new Response(JSON.stringify({ skipped: "nap_abaixo_de_100", pct }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
