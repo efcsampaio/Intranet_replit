@@ -186,17 +186,35 @@ Deno.serve(async (req) => {
         const patch: Record<string, any> = { status: stName };
         if (stName === "delivered") patch.delivered_at = tsIso;
         if (stName === "read") patch.read_at = tsIso;
+        let errorDetail: string | null = null;
         if (stName === "failed") {
           patch.failed_at = tsIso;
-          patch.error_detail = JSON.stringify(st?.errors || []).slice(0, 500);
+          const errs = (st?.errors || []) as any[];
+          patch.error_detail = JSON.stringify(errs).slice(0, 500);
+          if (errs.length) {
+            const e = errs[0] || {};
+            const parts = [
+              e.code != null ? `[${e.code}]` : null,
+              e.title || e.message || null,
+              e?.error_data?.details || null,
+            ].filter(Boolean);
+            errorDetail = parts.join(" ").slice(0, 500);
+          }
+          console.warn("[webhook] meta status failed", {
+            waId,
+            recipient: st?.recipient_id,
+            errors: errs,
+          });
         }
         const { error: upErr } = await admin
           .from("whatsapp_messages")
           .update(patch)
           .eq("wa_message_id", waId);
         if (upErr) console.warn("status update failed", waId, upErr.message);
-        // K2Cob: também propaga status para k2cob_messages e outreach
-        await admin.from("k2cob_messages").update({ wa_status: stName }).eq("wa_message_id", waId);
+        // K2Cob: também propaga status (e motivo da falha) para k2cob_messages e outreach
+        const k2patch: Record<string, any> = { wa_status: stName };
+        if (errorDetail) k2patch.error_detail = errorDetail;
+        await admin.from("k2cob_messages").update(k2patch).eq("wa_message_id", waId);
         const outreachPatch: Record<string, any> = {};
         if (stName === "delivered") outreachPatch.delivered_at = tsIso;
         if (stName === "read") outreachPatch.read_at = tsIso;
