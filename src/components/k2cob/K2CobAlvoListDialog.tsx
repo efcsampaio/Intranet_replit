@@ -347,7 +347,7 @@ export default function K2CobAlvoListDialog({
         else if (repliedAt) status = "respondeu";
         else if (sentAt) status = "enviado";
         else status = "aguardando";
-        return { ...r, _status: status } as Row;
+        return { ...r, _status: status, _last_sent_at: sentAt ?? null } as Row;
       });
 
       setRows(computed);
