@@ -48,7 +48,69 @@ function fmt(iso: string) {
   });
 }
 
-export default function ConversaModal({ open, onOpenChange, phone, clientName }: Props) {
+export default function ConversaModal({ open, onOpenChange, phone, clientName, retencaoId, onHandoff }: Props) {
+  const { user } = useAuth();
+  const canHandoff = !!retencaoId && !!user && (user.roles?.includes("supervisor") || user.roles?.includes("admin"));
+  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [attendants, setAttendants] = useState<Attendant[]>([]);
+  const [transferTo, setTransferTo] = useState<string>("");
+  const [actionBusy, setActionBusy] = useState<"assume" | "transfer" | null>(null);
+
+  useEffect(() => {
+    if (!open || !canHandoff) return;
+    let cancelled = false;
+    (async () => {
+      // Carrega atendentes elegíveis: cobranca + supervisor (via user_roles e profiles.role).
+      const [{ data: rolesRows }, { data: profileRows }] = await Promise.all([
+        supabase.from("user_roles").select("user_id, role").in("role", ["cobranca", "supervisor"]),
+        supabase.from("profiles").select("user_id, name, role").in("role", ["cobranca", "supervisor"]),
+      ]);
+      if (cancelled) return;
+      const byId = new Map<string, Attendant>();
+      (profileRows ?? []).forEach((p: any) => {
+        if (p.user_id) byId.set(p.user_id, { user_id: p.user_id, name: p.name, role: p.role });
+      });
+      (rolesRows ?? []).forEach((r: any) => {
+        if (r.user_id && !byId.has(r.user_id)) {
+          byId.set(r.user_id, { user_id: r.user_id, name: null, role: r.role });
+        }
+      });
+      // Busca nomes faltantes
+      const missing = Array.from(byId.values()).filter((a) => !a.name).map((a) => a.user_id);
+      if (missing.length) {
+        const { data: extra } = await supabase
+          .from("profiles").select("user_id, name").in("user_id", missing);
+        (extra ?? []).forEach((p: any) => {
+          const cur = byId.get(p.user_id);
+          if (cur) cur.name = p.name;
+        });
+      }
+      setAttendants(Array.from(byId.values()).sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")));
+    })();
+    return () => { cancelled = true; };
+  }, [open, canHandoff]);
+
+  async function runHandoff(assigneeId: string, mode: "assume" | "transfer") {
+    if (!retencaoId || !assigneeId) return;
+    setActionBusy(mode);
+    try {
+      const { data, error } = await supabase.functions.invoke("retencao-final-handoff", {
+        body: { retencao_id: retencaoId, assignee_user_id: assigneeId },
+      });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      toast.success(mode === "assume" ? "Conversa assumida. Bot pausado." : "Conversa transferida.");
+      onHandoff?.();
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao atribuir conversa");
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [error, setError] = useState<string | null>(null);
