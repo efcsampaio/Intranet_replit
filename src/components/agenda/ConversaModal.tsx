@@ -1,7 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Bot, User, MessageCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Loader2, Bot, User, MessageCircle, UserCheck, ArrowRightLeft } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 
 interface Msg {
   id: string;
@@ -11,11 +17,21 @@ interface Msg {
   status: string | null;
 }
 
+interface Attendant {
+  user_id: string;
+  name: string | null;
+  role: string;
+}
+
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   phone: string | null;
   clientName?: string;
+  /** Quando fornecido, habilita controles de assumir/transferir (Retenção Final). */
+  retencaoId?: string | null;
+  /** Callback após handoff bem-sucedido (ex.: recarregar lista). */
+  onHandoff?: () => void;
 }
 
 function normalize(p: string) {
