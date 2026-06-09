@@ -158,6 +158,28 @@ const K2Cob = () => {
                 Regras de negócio
               </Button>
 
+              {isSupervisorRole && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => toggleSupervisorMode(!supervisorAsAgent)}
+                  className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
+                >
+                  {supervisorAsAgent ? (
+                    <>
+                      <LayoutDashboard className="h-4 w-4 mr-2" />
+                      Voltar à supervisão
+                    </>
+                  ) : (
+                    <>
+                      <MessagesSquare className="h-4 w-4 mr-2" />
+                      Atender como agente
+                    </>
+                  )}
+                </Button>
+              )}
+
+
               {sessionActive && !isSupervisorView && (
                 <>
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
