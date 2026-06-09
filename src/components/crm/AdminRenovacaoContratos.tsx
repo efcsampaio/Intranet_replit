@@ -20,12 +20,12 @@ import { Label } from "@/components/ui/label";
 import {
   AlarmClock, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight,
   Clock3, MessageCircle, RefreshCcw, Search, Send, TimerReset, User,
-  CalendarClock, MapPin, Phone, FileSignature, Sparkles,
+  CalendarClock, MapPin, Phone, FileSignature, Sparkles, PhoneCall,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   useRenovacaoKpis, useRenovacaoList, useUpdateRenovacao,
-  triggerRenovacaoSync, sendRenovacaoWhatsApp,
+  triggerRenovacaoSync, sendRenovacaoWhatsApp, enrichRenovacaoPhone,
   type RenovacaoBucket, type RenovacaoRow, type RenovacaoStatusNegociacao,
 } from "@/hooks/useRenovacaoContratos";
 
