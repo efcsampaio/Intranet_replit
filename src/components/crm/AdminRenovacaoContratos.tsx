@@ -432,7 +432,10 @@ function RenovacaoDetailSheet({ row, onClose }: { row: RenovacaoRow | null; onCl
               </Button>
             </div>
             {!row.cliente_telefone && (
-              <div className="text-xs text-amber-400">Cliente sem telefone cadastrado — não é possível enviar.</div>
+              <div className="flex items-center justify-between gap-2 rounded-md bg-amber-500/10 border border-amber-500/30 px-3 py-2">
+                <span className="text-xs text-amber-300">Telefone não sincronizado nesta base.</span>
+                <EnrichPhoneButton renovacaoId={row.id} />
+              </div>
             )}
           </div>
 
