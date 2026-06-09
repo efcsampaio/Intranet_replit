@@ -253,6 +253,36 @@ async function readCache(window: number): Promise<any | null> {
   return { payload: row.payload, ageMin };
 }
 
+// Fallback: qualquer cache existente (qualquer janela) quando IXC está fora do ar.
+async function readAnyCache(): Promise<any | null> {
+  const r = await fetch(
+    `${SUPABASE_URL}/rest/v1/dashboard_historico_cache?kind=eq.${CACHE_KIND}&select=payload,period_key,refreshed_at&order=refreshed_at.desc&limit=1`,
+    { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } },
+  );
+  if (!r.ok) return null;
+  const rows = await r.json();
+  const row = rows?.[0];
+  if (!row) return null;
+  const ageMin = (Date.now() - new Date(row.refreshed_at).getTime()) / 60000;
+  return { payload: row.payload, ageMin, period_key: row.period_key };
+}
+
+function emptyPayload(window: number, reason: string) {
+  return {
+    ok: true,
+    window_days: window,
+    stats: {
+      totals: { total: 0, revenue_lost_monthly: 0, avg_ticket: 0, avg_tenure_days: 0 },
+      by_motivo: [], by_city: [], by_tenure: [], by_value: [],
+      by_plan: [], by_category: [], by_profile: [], by_month: [],
+    },
+    insights: null,
+    ai_error: reason,
+    raw_count: 0,
+    generated_at: new Date().toISOString(),
+  };
+}
+
 async function writeCache(window: number, payload: any) {
   const today = new Date().toISOString().slice(0, 10);
   const start = new Date(Date.now() - window * 86400000).toISOString().slice(0, 10);
@@ -337,13 +367,35 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Sem cache (ou force): roda síncrono. Pode estourar 150s — quem chamou (force) pediu.
-    const fresh = await buildFresh(window);
-    await writeCache(window, fresh);
-    return new Response(
-      JSON.stringify({ ...fresh, cache: { hit: false } }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    // Sem cache para esta janela (ou force): tenta rodar síncrono — mas nunca explode.
+    try {
+      const fresh = await buildFresh(window);
+      await writeCache(window, fresh);
+      return new Response(
+        JSON.stringify({ ...fresh, cache: { hit: false } }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    } catch (buildErr) {
+      const buildMsg = buildErr instanceof Error ? buildErr.message : String(buildErr);
+      console.error("buildFresh falhou:", buildMsg);
+      // Fallback 1: usar cache de qualquer outra janela.
+      const any = await readAnyCache();
+      if (any) {
+        return new Response(
+          JSON.stringify({
+            ...any.payload,
+            cache: { hit: true, stale: true, age_min: Math.round(any.ageMin), fallback_window: any.period_key },
+            ai_error: `Não foi possível atualizar (${buildMsg}). Exibindo último snapshot disponível (${any.period_key}).`,
+          }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      // Fallback 2: payload vazio — UI nunca quebra.
+      return new Response(
+        JSON.stringify({ ...emptyPayload(window, `IXC indisponível: ${buildMsg}`), cache: { hit: false } }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("ia-analytics-insights error:", msg);
