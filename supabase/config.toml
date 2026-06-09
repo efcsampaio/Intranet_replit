@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.k2cob-ixc-probe]
 verify_jwt = false
+
+[functions.k2cob-auto-dispatch-all]
+verify_jwt = false
