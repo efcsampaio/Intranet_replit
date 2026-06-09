@@ -168,7 +168,7 @@ export function useUpdateRenovacao() {
 
 export async function triggerRenovacaoSync(mode: "full" | "delta" | "manual" = "manual") {
   const { data, error } = await supabase.functions.invoke("renovacao-sync-contratos", {
-    body: { mode },
+    body: { mode, rp: 50, max_paginas: 1, auto_chain: false },
   });
   if (error) throw error;
   return data;
