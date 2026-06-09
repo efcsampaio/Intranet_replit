@@ -2202,6 +2202,7 @@ export type Database = {
       }
       retencao_final_alvo: {
         Row: {
+          assigned_to: string | null
           city: string | null
           client_name: string
           conversation_id: string | null
@@ -2233,6 +2234,7 @@ export type Database = {
           valor_em_aberto: number | null
         }
         Insert: {
+          assigned_to?: string | null
           city?: string | null
           client_name: string
           conversation_id?: string | null
@@ -2264,6 +2266,7 @@ export type Database = {
           valor_em_aberto?: number | null
         }
         Update: {
+          assigned_to?: string | null
           city?: string | null
           client_name?: string
           conversation_id?: string | null
@@ -2645,6 +2648,8 @@ export type Database = {
       }
       whatsapp_conversations: {
         Row: {
+          assigned_at: string | null
+          assigned_to: string | null
           created_at: string
           human_handoff: boolean
           id: string
@@ -2657,6 +2662,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          assigned_at?: string | null
+          assigned_to?: string | null
           created_at?: string
           human_handoff?: boolean
           id?: string
@@ -2669,6 +2676,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          assigned_at?: string | null
+          assigned_to?: string | null
           created_at?: string
           human_handoff?: boolean
           id?: string
