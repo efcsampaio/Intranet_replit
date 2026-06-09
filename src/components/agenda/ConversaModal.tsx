@@ -241,6 +241,61 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
               );
             })}
         </div>
+
+        {canHandoff && (
+          <div className="border-t border-white/10 pt-3 mt-2 space-y-2">
+            <div className="text-xs uppercase tracking-wide text-slate-400 flex items-center gap-2">
+              <Bot className="h-3.5 w-3.5" /> Bot Cecília — pausar e atribuir
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                disabled={!!actionBusy || !user}
+                onClick={() => user && runHandoff(user.id, "assume")}
+                className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/30"
+              >
+                {actionBusy === "assume"
+                  ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  : <UserCheck className="h-3.5 w-3.5 mr-1.5" />}
+                Assumir conversa
+              </Button>
+
+              <div className="flex items-center gap-2 ml-auto">
+                <Select value={transferTo} onValueChange={setTransferTo}>
+                  <SelectTrigger className="h-8 w-56 bg-slate-900/60 border-white/10 text-sm">
+                    <SelectValue placeholder="Transferir para…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {attendants.length === 0 && (
+                      <div className="px-2 py-1.5 text-xs text-slate-400">Nenhum atendente disponível</div>
+                    )}
+                    {attendants.map((a) => (
+                      <SelectItem key={a.user_id} value={a.user_id}>
+                        {a.name ?? a.user_id.slice(0, 8)}
+                        <span className="text-xs text-slate-400 ml-2">· {a.role}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!transferTo || !!actionBusy}
+                  onClick={() => runHandoff(transferTo, "transfer")}
+                  className="border-white/15"
+                >
+                  {actionBusy === "transfer"
+                    ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                    : <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />}
+                  Transferir
+                </Button>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Ao assumir ou transferir, o bot pausa imediatamente e o atendente recebe uma notificação.
+            </p>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
