@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
     // Busca o alvo e a conversa
     const { data: alvo, error: alvoErr } = await admin
       .from("retencao_final_alvo")
-      .select("id, client_name, phone, conversation_id, motivo_categoria")
+      .select("id, client_name, phone, conversation_id, motivo_categoria, ixc_client_id, ixc_contract_id")
       .eq("id", retencao_id)
       .maybeSingle();
     if (alvoErr || !alvo) {
@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
     const phoneNorm = normalizePhone(alvo.phone);
     const nowIso = new Date().toISOString();
 
-    // Resolve conversation_id se necessário (pelo telefone)
+    // Resolve conversation_id (whatsapp/Cecília) se necessário (pelo telefone)
     let conversationId: string | null = alvo.conversation_id ?? null;
     if (!conversationId && phoneNorm) {
       const { data: conv } = await admin
@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
       if (conv?.id) conversationId = conv.id;
     }
 
-    // Pausa o bot + atribui na conversa
+    // Pausa o bot Cecília + atribui na conversa do CRM
     if (conversationId) {
       await admin
         .from("whatsapp_conversations")
@@ -144,6 +144,101 @@ Deno.serve(async (req) => {
           assigned_at: nowIso,
         })
         .eq("id", conversationId);
+    }
+
+    // === Espelha no K2Cob para aparecer em "Meus atendimentos" do supervisor ===
+    let k2cobConvId: string | null = null;
+    if (phoneNorm) {
+      // Busca conversa aberta no K2Cob por telefone (índice parcial garante única não-encerrada)
+      const { data: existingK2 } = await admin
+        .from("k2cob_conversations")
+        .select("id")
+        .eq("phone", phoneNorm)
+        .neq("status", "encerrada")
+        .maybeSingle();
+
+      if (existingK2?.id) {
+        k2cobConvId = existingK2.id;
+        await admin
+          .from("k2cob_conversations")
+          .update({
+            status: "em_atendimento",
+            assigned_to: assignee_user_id,
+            assigned_at: nowIso,
+            client_name: alvo.client_name,
+            ixc_client_id: alvo.ixc_client_id ?? null,
+            ixc_contract_id: alvo.ixc_contract_id ?? null,
+            last_message_at: nowIso,
+          })
+          .eq("id", k2cobConvId);
+      } else {
+        const { data: created, error: createErr } = await admin
+          .from("k2cob_conversations")
+          .insert({
+            phone: phoneNorm,
+            client_name: alvo.client_name,
+            ixc_client_id: alvo.ixc_client_id ?? null,
+            ixc_contract_id: alvo.ixc_contract_id ?? null,
+            status: "em_atendimento",
+            assigned_to: assignee_user_id,
+            assigned_at: nowIso,
+            last_message_at: nowIso,
+            origem: "retencao_final",
+          })
+          .select("id")
+          .single();
+        if (createErr) {
+          console.error("[retencao-final-handoff] k2cob insert failed", createErr.message);
+        } else {
+          k2cobConvId = created?.id ?? null;
+        }
+      }
+
+      // Copia histórico do Cecília (whatsapp_messages) para k2cob_messages, idempotente
+      if (k2cobConvId && conversationId) {
+        const { data: srcMsgs } = await admin
+          .from("whatsapp_messages")
+          .select("role, content, wa_message_id, created_at, metadata")
+          .eq("conversation_id", conversationId)
+          .order("created_at", { ascending: true });
+
+        if (srcMsgs && srcMsgs.length) {
+          const { data: alreadyImported } = await admin
+            .from("k2cob_messages")
+            .select("wa_message_id")
+            .eq("conversation_id", k2cobConvId)
+            .eq("imported_from", "crm_cecilia");
+          const have = new Set(
+            (alreadyImported ?? []).map((m: any) => m.wa_message_id).filter(Boolean),
+          );
+
+          const toInsert = srcMsgs
+            .filter((m: any) => !m.wa_message_id || !have.has(m.wa_message_id))
+            .map((m: any) => {
+              const direction = m.role === "user" ? "inbound" : "outbound";
+              const mediaUrl = m.metadata?.media_url ?? null;
+              const mediaType = m.metadata?.media_type ?? null;
+              return {
+                conversation_id: k2cobConvId,
+                direction,
+                body: m.content ?? "",
+                media_url: mediaUrl,
+                media_type: mediaType,
+                wa_message_id: m.wa_message_id ?? null,
+                wa_status: null,
+                created_at: m.created_at,
+                imported_from: "crm_cecilia",
+                imported_at: nowIso,
+                original_created_at: m.created_at,
+              };
+            });
+
+          if (toInsert.length) {
+            const { error: insErr } = await admin.from("k2cob_messages").insert(toInsert);
+            if (insErr) console.error("[retencao-final-handoff] history copy failed", insErr.message);
+          }
+        }
+      }
     }
 
     // Atualiza alvo (status -> encaminhado + assignee)
@@ -164,17 +259,23 @@ Deno.serve(async (req) => {
       userIds: [assignee_user_id],
       title: isSelf ? "Conversa assumida" : "Nova conversa atribuída",
       body: isSelf
-        ? `Você assumiu ${alvo.client_name}. Bot pausado.`
-        : `${callerProfile?.name ?? "Supervisor"} atribuiu ${alvo.client_name} a você.`,
+        ? `Você assumiu ${alvo.client_name}. Disponível em "Meus atendimentos" no K2Cob.`
+        : `${callerProfile?.name ?? "Supervisor"} atribuiu ${alvo.client_name} a você no K2Cob.`,
       level: "alto",
-      url: "/crm",
+      url: "/k2cob?view=agente",
       tag: `retencao-handoff-${retencao_id}`,
     });
 
     return new Response(
-      JSON.stringify({ ok: true, conversation_id: conversationId, assigned_to: assignee_user_id }),
+      JSON.stringify({
+        ok: true,
+        conversation_id: conversationId,
+        k2cob_conversation_id: k2cobConvId,
+        assigned_to: assignee_user_id,
+      }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
+
   } catch (e: any) {
     console.error("[retencao-final-handoff] error", e?.message ?? String(e));
     return new Response(JSON.stringify({ error: e?.message ?? "internal error" }), {
