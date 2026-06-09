@@ -10,6 +10,7 @@ interface Msg {
   body: string | null;
   created_at: string;
   wa_status: string | null;
+  error_detail: string | null;
   imported_from: string | null;
 }
 
