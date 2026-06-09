@@ -197,7 +197,9 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
     const mode: string = body?.mode ?? "delta";
-    const rp: number = Math.min(Math.max(Number(body?.rp ?? 500), 50), 1000);
+    const rp: number = Math.min(Math.max(Number(body?.rp ?? 200), 50), 500);
+    const maxPaginas: number = Math.max(1, Number(body?.max_paginas ?? MAX_PAGINAS_POR_INVOKE_DEFAULT));
+    const autoChain: boolean = body?.auto_chain !== false; // default true
 
     let paginaInicial: number = Math.max(1, Number(body?.pagina_inicial ?? 1));
     let paginaFinal: number | null = body?.pagina_final ? Number(body.pagina_final) : null;
