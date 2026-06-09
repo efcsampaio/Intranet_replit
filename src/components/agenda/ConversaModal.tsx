@@ -111,9 +111,6 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
     }
   }
 
-  const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !phone) return;
