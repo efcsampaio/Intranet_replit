@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { glassCardClass, sectionTitleClass, cardLabelClass, cardDescClass, secondaryButtonClass, primaryButtonClass, tooltipStyle } from "@/lib/theme";
 import { AlertTriangle, TrendingDown, TrendingUp, Sparkles, Target, Lightbulb, RefreshCw, Loader2, Brain } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, CartesianGrid } from "recharts";
 import { toast } from "sonner";
+import iaLoadingImg from "@/assets/ia-bi-loading.jpg";
 
 interface InsightItem { title: string; detail: string; severity?: "alta" | "media" | "baixa"; }
 interface PatternItem { pattern: string; evidence: string; affected_count?: number; }
