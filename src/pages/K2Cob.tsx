@@ -44,12 +44,41 @@ const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: s
 
 const K2Cob = () => {
   const { user } = useAuth();
-  const isSupervisorView = user?.role === "supervisor" || user?.role === "admin";
+  const isSupervisorRole = user?.role === "supervisor" || user?.role === "admin";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [supervisorAsAgent, setSupervisorAsAgent] = useState(
+    () => searchParams.get("view") === "agente",
+  );
+  const isSupervisorView = isSupervisorRole && !supervisorAsAgent;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [regrasOpen, setRegrasOpen] = useState(false);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const agents = useK2CobOnlineAgents();
+
+  // Supervisor entrando como agente via deep-link (?view=agente): inicia sessão automaticamente
+  useEffect(() => {
+    if (isSupervisorRole && supervisorAsAgent && !sessionActive) {
+      setSessionActive(true);
+      setStatus("pausa").catch(() => {});
+    }
+  }, [isSupervisorRole, supervisorAsAgent, sessionActive, setStatus]);
+
+  const toggleSupervisorMode = async (asAgent: boolean) => {
+    setSupervisorAsAgent(asAgent);
+    const next = new URLSearchParams(searchParams);
+    if (asAgent) next.set("view", "agente"); else next.delete("view");
+    setSearchParams(next, { replace: true });
+    if (asAgent) {
+      if (!sessionActive) {
+        setSessionActive(true);
+        await setStatus("pausa").catch(() => {});
+      }
+    } else {
+      await setStatus("offline").catch(() => {});
+      setSessionActive(false);
+    }
+  };
 
   const [loginEmail, setLoginEmail] = useState(user?.email ?? "");
   const [loginPassword, setLoginPassword] = useState("");
