@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
       await admin
         .from("retencao_final_alvo")
         .update({
-          status: "em_negociacao",
+          status: "responded",
           assigned_to: null,
           handoff_briefing: `Devolvido à Cecília por ${prof?.name ?? "supervisor"} em ${nowIso}${
             note ? ` — ${note}` : ""
