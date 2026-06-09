@@ -78,8 +78,8 @@ export default function K2CobAutoDispatchToggle() {
           <div
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs cursor-help ${
               cfg.enabled
-                ? "border-emerald-500/40 bg-emerald-500/10"
-                : "border-slate-600/40 bg-slate-800/40"
+                ? "border-emerald-500/50 bg-emerald-950/70"
+                : "border-slate-600/50 bg-slate-900/70"
             }`}
           >
             <Zap className={`h-3.5 w-3.5 ${cfg.enabled ? "text-emerald-300" : "text-slate-400"}`} />
