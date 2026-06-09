@@ -28,10 +28,8 @@ function fmtData(iso: string | null): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
-function severityEmoji(pct: number): { emoji: string; label: string } {
-  if (pct >= RED_THRESHOLD) return { emoji: "🔴", label: "CRÍTICA" };
-  if (pct >= YELLOW_THRESHOLD) return { emoji: "🟡", label: "ALERTA" };
-  return { emoji: "🟢", label: "OK" };
+function severityEmoji(_pct: number): { emoji: string; label: string } {
+  return { emoji: "🔴", label: "CHEIA (100%)" };
 }
 
 Deno.serve(async (req) => {
