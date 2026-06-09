@@ -40,6 +40,22 @@ interface Row {
   dias_atraso: number | null;
   data_ativacao: string | null;
   _status: RowStatus;
+  _last_sent_at: string | null;
+}
+
+function fmtUltimoEnvio(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const diffMs = Date.now() - d.getTime();
+  const min = Math.floor(diffMs / 60000);
+  if (min < 1) return "agora";
+  if (min < 60) return `há ${min}min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h}h`;
+  const days = Math.floor(h / 24);
+  if (days < 7) return `há ${days}d`;
+  return d.toLocaleDateString("pt-BR");
 }
 
 const PAGE_SIZE = 10;
