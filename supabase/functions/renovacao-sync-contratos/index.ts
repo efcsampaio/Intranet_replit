@@ -2,9 +2,9 @@
 // Sincroniza contratos do IXC (cliente_contrato) para public.contratos_renovacao.
 //
 // MODOS:
-//   { "mode": "full",   "pagina_inicial": 1, "rp": 500 }
+//   { "mode": "full",   "pagina_inicial": 1, "rp": 50 }
 //     → paginação completa de contratos com status_contrato=A e status_internet=A.
-//     → roda em loop interno até completar OU bater no time budget (~140s);
+//     → processa uma página curta por execução e encadeia a próxima;
 //        se incompleto, retorna { incompleto: true, ultima_pagina_processada }.
 //
 //   { "mode": "delta", "since": "2026-06-09 10:00:00" }
@@ -25,8 +25,10 @@ const corsHeaders = {
 };
 
 const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
-const TIME_BUDGET_MS = 8_000; // CPU budget agressivo: encadeia via self-invoke
-const MAX_PAGINAS_POR_INVOKE_DEFAULT = 2;
+const TIME_BUDGET_MS = 1_500; // evita estourar o limite de CPU do worker
+const MAX_PAGINAS_POR_INVOKE_DEFAULT = 1;
+const RP_DEFAULT = 50;
+const RP_MAX = 100;
 const FIDELIDADE_DEFAULT = 12;
 
 async function ixcRequest(apiToken: string, endpoint: string, payload: Record<string, unknown>): Promise<any> {
@@ -197,8 +199,8 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
     const mode: string = body?.mode ?? "delta";
-    const rp: number = Math.min(Math.max(Number(body?.rp ?? 200), 50), 500);
-    const maxPaginas: number = Math.max(1, Number(body?.max_paginas ?? MAX_PAGINAS_POR_INVOKE_DEFAULT));
+    const rp: number = Math.min(Math.max(Number(body?.rp ?? RP_DEFAULT), 10), RP_MAX);
+    const maxPaginas: number = Math.min(Math.max(1, Number(body?.max_paginas ?? MAX_PAGINAS_POR_INVOKE_DEFAULT)), 1);
     const autoChain: boolean = body?.auto_chain !== false; // default true
 
     let paginaInicial: number = Math.max(1, Number(body?.pagina_inicial ?? 1));
@@ -246,6 +248,9 @@ Deno.serve(async (req) => {
           payload.qtype = "cliente_contrato.status";
           payload.query = "A";
           payload.oper = "=";
+          payload.grid_param = JSON.stringify([
+            { TB: "cliente_contrato.status_internet", OP: "=", P: "A" },
+          ]);
         } else {
           payload.qtype = "cliente_contrato.ultima_atualizacao";
           payload.query = since;
@@ -302,7 +307,7 @@ Deno.serve(async (req) => {
           cliente_bairro: bairro,
           cliente_endereco: endereco,
           cliente_cpf_cnpj: null,
-          raw_ixc: rec,
+          raw_ixc: null,
         };
       });
 
