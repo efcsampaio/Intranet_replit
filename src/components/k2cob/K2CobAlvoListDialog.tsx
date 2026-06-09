@@ -40,6 +40,22 @@ interface Row {
   dias_atraso: number | null;
   data_ativacao: string | null;
   _status: RowStatus;
+  _last_sent_at: string | null;
+}
+
+function fmtUltimoEnvio(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const diffMs = Date.now() - d.getTime();
+  const min = Math.floor(diffMs / 60000);
+  if (min < 1) return "agora";
+  if (min < 60) return `há ${min}min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h}h`;
+  const days = Math.floor(h / 24);
+  if (days < 7) return `há ${days}d`;
+  return d.toLocaleDateString("pt-BR");
 }
 
 const PAGE_SIZE = 10;
@@ -84,6 +100,7 @@ function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
   const data = rows.map((r) => {
     const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
     const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff;
+    const last = r._last_sent_at ? new Date(r._last_sent_at) : null;
     return {
       Cliente: r.client_name ?? "",
       Contrato: r.ixc_contract_id,
@@ -92,6 +109,9 @@ function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
       "Em aberto (R$)": Number(r.valor_em_aberto ?? 0),
       "Dias atraso": r.dias_atraso ?? 0,
       Status: STATUS_LABEL[r._status],
+      "Ultimo envio": last && !Number.isNaN(last.getTime())
+        ? last.toLocaleString("pt-BR")
+        : "",
     };
   });
   const safe = title.replace(/[^\w\-]+/g, "_").slice(0, 80);
@@ -327,7 +347,7 @@ export default function K2CobAlvoListDialog({
         else if (repliedAt) status = "respondeu";
         else if (sentAt) status = "enviado";
         else status = "aguardando";
-        return { ...r, _status: status } as Row;
+        return { ...r, _status: status, _last_sent_at: sentAt ?? null } as Row;
       });
 
       setRows(computed);
@@ -455,6 +475,7 @@ export default function K2CobAlvoListDialog({
                 <th className="text-left px-3 py-2 font-medium">Cliente</th>
                 <th className="text-left px-3 py-2 font-medium">Base</th>
                 <th className="text-left px-3 py-2 font-medium">Status</th>
+                <th className="text-left px-3 py-2 font-medium">Último envio</th>
                 <th className="text-right px-3 py-2 font-medium">Em aberto</th>
                 <th className="text-right px-3 py-2 font-medium">Dias atraso</th>
               </tr>
@@ -462,7 +483,7 @@ export default function K2CobAlvoListDialog({
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-slate-400">
+                  <td colSpan={6} className="px-3 py-8 text-center text-slate-400">
                     <Loader2 className="inline h-4 w-4 animate-spin mr-2" />
                     Carregando contratos...
                   </td>
@@ -470,7 +491,7 @@ export default function K2CobAlvoListDialog({
               )}
               {!loading && paginated.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={6} className="px-3 py-8 text-center text-slate-500">
                     Nenhum contrato encontrado neste filtro.
                   </td>
                 </tr>
@@ -512,6 +533,12 @@ export default function K2CobAlvoListDialog({
                         <Badge variant="outline" className={STATUS_COLOR[r._status]}>
                           {STATUS_LABEL[r._status]}
                         </Badge>
+                      </td>
+                      <td
+                        className="px-3 py-2 text-slate-300 whitespace-nowrap"
+                        title={r._last_sent_at ? new Date(r._last_sent_at).toLocaleString("pt-BR") : "Nunca disparado"}
+                      >
+                        {fmtUltimoEnvio(r._last_sent_at)}
                       </td>
                       <td className="px-3 py-2 text-right text-emerald-400 font-medium">
                         {fmtMoney(Number(r.valor_em_aberto ?? 0))}
