@@ -253,6 +253,36 @@ async function readCache(window: number): Promise<any | null> {
   return { payload: row.payload, ageMin };
 }
 
+// Fallback: qualquer cache existente (qualquer janela) quando IXC está fora do ar.
+async function readAnyCache(): Promise<any | null> {
+  const r = await fetch(
+    `${SUPABASE_URL}/rest/v1/dashboard_historico_cache?kind=eq.${CACHE_KIND}&select=payload,period_key,refreshed_at&order=refreshed_at.desc&limit=1`,
+    { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } },
+  );
+  if (!r.ok) return null;
+  const rows = await r.json();
+  const row = rows?.[0];
+  if (!row) return null;
+  const ageMin = (Date.now() - new Date(row.refreshed_at).getTime()) / 60000;
+  return { payload: row.payload, ageMin, period_key: row.period_key };
+}
+
+function emptyPayload(window: number, reason: string) {
+  return {
+    ok: true,
+    window_days: window,
+    stats: {
+      totals: { total: 0, revenue_lost_monthly: 0, avg_ticket: 0, avg_tenure_days: 0 },
+      by_motivo: [], by_city: [], by_tenure: [], by_value: [],
+      by_plan: [], by_category: [], by_profile: [], by_month: [],
+    },
+    insights: null,
+    ai_error: reason,
+    raw_count: 0,
+    generated_at: new Date().toISOString(),
+  };
+}
+
 async function writeCache(window: number, payload: any) {
   const today = new Date().toISOString().slice(0, 10);
   const start = new Date(Date.now() - window * 86400000).toISOString().slice(0, 10);
