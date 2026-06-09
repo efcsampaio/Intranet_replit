@@ -605,6 +605,117 @@ export type Database = {
         }
         Relationships: []
       }
+      contratos_renovacao: {
+        Row: {
+          bucket_vencimento:
+            | Database["public"]["Enums"]["renovacao_bucket"]
+            | null
+          cliente_bairro: string | null
+          cliente_cidade: string | null
+          cliente_cpf_cnpj: string | null
+          cliente_endereco: string | null
+          cliente_nome: string | null
+          cliente_telefone: string | null
+          created_at: string
+          data_assinatura: string | null
+          data_ativacao: string | null
+          data_expiracao: string | null
+          data_renovacao_efetiva: string | null
+          data_renovacao_ixc: string | null
+          dias_para_vencer: number | null
+          fidelidade_meses: number | null
+          id: string
+          id_filial: string | null
+          ixc_cliente_id: string | null
+          ixc_contrato_id: string
+          ixc_ultima_atualizacao: string | null
+          observacoes: string | null
+          plano_nome: string | null
+          raw_ixc: Json | null
+          renovacao_automatica: boolean | null
+          responsavel_user_id: string | null
+          status_contrato: string | null
+          status_internet: string | null
+          status_negociacao: Database["public"]["Enums"]["renovacao_status_negociacao"]
+          synced_at: string
+          ultimo_contato_at: string | null
+          updated_at: string
+          valor_mensal: number | null
+        }
+        Insert: {
+          bucket_vencimento?:
+            | Database["public"]["Enums"]["renovacao_bucket"]
+            | null
+          cliente_bairro?: string | null
+          cliente_cidade?: string | null
+          cliente_cpf_cnpj?: string | null
+          cliente_endereco?: string | null
+          cliente_nome?: string | null
+          cliente_telefone?: string | null
+          created_at?: string
+          data_assinatura?: string | null
+          data_ativacao?: string | null
+          data_expiracao?: string | null
+          data_renovacao_efetiva?: string | null
+          data_renovacao_ixc?: string | null
+          dias_para_vencer?: number | null
+          fidelidade_meses?: number | null
+          id?: string
+          id_filial?: string | null
+          ixc_cliente_id?: string | null
+          ixc_contrato_id: string
+          ixc_ultima_atualizacao?: string | null
+          observacoes?: string | null
+          plano_nome?: string | null
+          raw_ixc?: Json | null
+          renovacao_automatica?: boolean | null
+          responsavel_user_id?: string | null
+          status_contrato?: string | null
+          status_internet?: string | null
+          status_negociacao?: Database["public"]["Enums"]["renovacao_status_negociacao"]
+          synced_at?: string
+          ultimo_contato_at?: string | null
+          updated_at?: string
+          valor_mensal?: number | null
+        }
+        Update: {
+          bucket_vencimento?:
+            | Database["public"]["Enums"]["renovacao_bucket"]
+            | null
+          cliente_bairro?: string | null
+          cliente_cidade?: string | null
+          cliente_cpf_cnpj?: string | null
+          cliente_endereco?: string | null
+          cliente_nome?: string | null
+          cliente_telefone?: string | null
+          created_at?: string
+          data_assinatura?: string | null
+          data_ativacao?: string | null
+          data_expiracao?: string | null
+          data_renovacao_efetiva?: string | null
+          data_renovacao_ixc?: string | null
+          dias_para_vencer?: number | null
+          fidelidade_meses?: number | null
+          id?: string
+          id_filial?: string | null
+          ixc_cliente_id?: string | null
+          ixc_contrato_id?: string
+          ixc_ultima_atualizacao?: string | null
+          observacoes?: string | null
+          plano_nome?: string | null
+          raw_ixc?: Json | null
+          renovacao_automatica?: boolean | null
+          responsavel_user_id?: string | null
+          status_contrato?: string | null
+          status_internet?: string | null
+          status_negociacao?: Database["public"]["Enums"]["renovacao_status_negociacao"]
+          synced_at?: string
+          ultimo_contato_at?: string | null
+          updated_at?: string
+          valor_mensal?: number | null
+        }
+        Relationships: []
+      }
       crm_blacklist: {
         Row: {
           active: boolean
@@ -3220,6 +3331,19 @@ export type Database = {
         | "resgate"
         | "bonus_mensal"
       redemption_status: "pendente" | "aprovado" | "entregue" | "cancelado"
+      renovacao_bucket:
+        | "vencido"
+        | "vence_30d"
+        | "vence_60d"
+        | "vence_90d"
+        | "acima_90d"
+        | "sem_vencimento"
+      renovacao_status_negociacao:
+        | "pendente"
+        | "em_negociacao"
+        | "renovado"
+        | "recusou_renovar"
+        | "perdido"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -3388,6 +3512,21 @@ export const Constants = {
         "bonus_mensal",
       ],
       redemption_status: ["pendente", "aprovado", "entregue", "cancelado"],
+      renovacao_bucket: [
+        "vencido",
+        "vence_30d",
+        "vence_60d",
+        "vence_90d",
+        "acima_90d",
+        "sem_vencimento",
+      ],
+      renovacao_status_negociacao: [
+        "pendente",
+        "em_negociacao",
+        "renovado",
+        "recusou_renovar",
+        "perdido",
+      ],
     },
   },
 } as const
