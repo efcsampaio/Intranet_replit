@@ -406,6 +406,8 @@ export function AdminRetencaoFinal() {
         onOpenChange={(o) => !o && setConvClient(null)}
         phone={convClient?.phone ?? null}
         clientName={convClient?.client_name}
+        retencaoId={convClient?.id ?? null}
+        onHandoff={() => reload()}
       />
     </div>
   );
