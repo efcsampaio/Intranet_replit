@@ -1,0 +1,1 @@
+ALTER TABLE public.k2cob_messages ADD COLUMN IF NOT EXISTS error_detail TEXT;

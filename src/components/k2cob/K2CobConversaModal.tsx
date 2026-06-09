@@ -10,6 +10,7 @@ interface Msg {
   body: string | null;
   created_at: string;
   wa_status: string | null;
+  error_detail: string | null;
   imported_from: string | null;
 }
 
@@ -91,7 +92,7 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
       setMatchedPhone(convs[0]?.phone ?? null);
       const { data: msgs, error: e2 } = await supabase
         .from("k2cob_messages")
-        .select("id, direction, body, created_at, wa_status, imported_from")
+        .select("id, direction, body, created_at, wa_status, error_detail, imported_from")
         .in("conversation_id", ids)
         .order("created_at", { ascending: true })
         .limit(2000);
@@ -174,7 +175,7 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
                       <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-2">
                         <span>{fmt(m.created_at)}</span>
                         {!isUser && !isImported && (
-                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} failedReason={m.error_detail} />
                         )}
                       </div>
                     </div>

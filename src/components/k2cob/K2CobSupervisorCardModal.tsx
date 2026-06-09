@@ -402,7 +402,7 @@ function SupervisorConversationDetail({
       const [{ data: msgs }, { data: evts }] = await Promise.all([
         supabase
           .from("k2cob_messages" as any)
-          .select("id, direction, body, wa_status, created_at, imported_from")
+          .select("id, direction, body, wa_status, error_detail, created_at, imported_from")
           .eq("conversation_id", conv.id)
           .order("created_at", { ascending: false })
           .limit(20),
@@ -574,7 +574,7 @@ function SupervisorConversationDetail({
                           })}
                         </span>
                         {out && !isImported && (
-                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} failedReason={(m as any).error_detail} />
                         )}
                       </div>
                     </div>

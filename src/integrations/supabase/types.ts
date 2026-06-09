@@ -1593,6 +1593,7 @@ export type Database = {
           conversation_id: string
           created_at: string
           direction: string
+          error_detail: string | null
           id: string
           imported_at: string | null
           imported_from: string | null
@@ -1608,6 +1609,7 @@ export type Database = {
           conversation_id: string
           created_at?: string
           direction: string
+          error_detail?: string | null
           id?: string
           imported_at?: string | null
           imported_from?: string | null
@@ -1623,6 +1625,7 @@ export type Database = {
           conversation_id?: string
           created_at?: string
           direction?: string
+          error_detail?: string | null
           id?: string
           imported_at?: string | null
           imported_from?: string | null
