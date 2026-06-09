@@ -9,6 +9,7 @@ export interface K2CobMessage {
   media_type: string | null;
   media_url: string | null;
   wa_status: string | null;
+  error_detail?: string | null;
   sent_by: string | null;
   created_at: string;
   imported_from: string | null;
