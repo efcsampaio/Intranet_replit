@@ -475,6 +475,7 @@ export default function K2CobAlvoListDialog({
                 <th className="text-left px-3 py-2 font-medium">Cliente</th>
                 <th className="text-left px-3 py-2 font-medium">Base</th>
                 <th className="text-left px-3 py-2 font-medium">Status</th>
+                <th className="text-left px-3 py-2 font-medium">Último envio</th>
                 <th className="text-right px-3 py-2 font-medium">Em aberto</th>
                 <th className="text-right px-3 py-2 font-medium">Dias atraso</th>
               </tr>
