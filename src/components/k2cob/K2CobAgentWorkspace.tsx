@@ -1084,11 +1084,11 @@ function TransferDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setMode("fila")}
               className={cn(
-                "flex-1 text-sm py-2 rounded border",
+                "flex-1 min-w-[120px] text-sm py-2 rounded border",
                 mode === "fila"
                   ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
                   : "border-border/40 text-muted-foreground hover:text-foreground",
@@ -1099,7 +1099,7 @@ function TransferDialog({
             <button
               onClick={() => setMode("agente")}
               className={cn(
-                "flex-1 text-sm py-2 rounded border",
+                "flex-1 min-w-[120px] text-sm py-2 rounded border",
                 mode === "agente"
                   ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40"
                   : "border-border/40 text-muted-foreground hover:text-foreground",
@@ -1107,7 +1107,28 @@ function TransferDialog({
             >
               Transferir para agente
             </button>
+            {isFromRetencao && (
+              <button
+                onClick={() => setMode("cecilia")}
+                className={cn(
+                  "flex-1 min-w-[120px] text-sm py-2 rounded border",
+                  mode === "cecilia"
+                    ? "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/40"
+                    : "border-border/40 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Devolver para Cecília
+              </button>
+            )}
           </div>
+
+          {mode === "cecilia" && (
+            <div className="text-[11px] text-fuchsia-200/80 bg-fuchsia-500/5 border border-fuchsia-500/20 rounded px-3 py-2">
+              A conversa será encerrada no K2Cob e a Cecília (bot do CRM) volta a
+              responder o cliente automaticamente.
+            </div>
+          )}
+
 
           {mode === "agente" && (
             <div className="space-y-1.5">
