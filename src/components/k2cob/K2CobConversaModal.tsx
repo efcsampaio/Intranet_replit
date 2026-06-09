@@ -92,7 +92,7 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
       setMatchedPhone(convs[0]?.phone ?? null);
       const { data: msgs, error: e2 } = await supabase
         .from("k2cob_messages")
-        .select("id, direction, body, created_at, wa_status, imported_from")
+        .select("id, direction, body, created_at, wa_status, error_detail, imported_from")
         .in("conversation_id", ids)
         .order("created_at", { ascending: true })
         .limit(2000);
