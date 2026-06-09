@@ -163,7 +163,7 @@ const K2Cob = () => {
                   variant="outline"
                   size="sm"
                   onClick={() => toggleSupervisorMode(!supervisorAsAgent)}
-                  className="border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200"
+                  className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
                 >
                   {supervisorAsAgent ? (
                     <>
