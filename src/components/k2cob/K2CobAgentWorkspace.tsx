@@ -1346,6 +1346,17 @@ function ConversationHistory({
             </span>
           ),
         };
+      case "devolvido_cecilia":
+        return {
+          icon: <Undo2 className="h-3.5 w-3.5 text-fuchsia-400" />,
+          label: (
+            <>
+              <span className="text-slate-200 font-medium">{nameOf(e.created_by)}</span>{" "}
+              devolveu para a <span className="text-fuchsia-300 font-medium">Cecília</span> (bot reativado)
+            </>
+          ),
+        };
+
       default:
         return {
           icon: <Clock className="h-3.5 w-3.5 text-slate-400" />,
