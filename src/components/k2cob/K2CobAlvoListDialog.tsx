@@ -100,6 +100,7 @@ function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
   const data = rows.map((r) => {
     const ativ = r.data_ativacao ? new Date(r.data_ativacao) : null;
     const isFiel = ativ && !Number.isNaN(ativ.getTime()) && ativ < cutoff;
+    const last = r._last_sent_at ? new Date(r._last_sent_at) : null;
     return {
       Cliente: r.client_name ?? "",
       Contrato: r.ixc_contract_id,
@@ -108,6 +109,9 @@ function exportRows(rows: Row[], title: string, fmt: "csv" | "xlsx") {
       "Em aberto (R$)": Number(r.valor_em_aberto ?? 0),
       "Dias atraso": r.dias_atraso ?? 0,
       Status: STATUS_LABEL[r._status],
+      "Ultimo envio": last && !Number.isNaN(last.getTime())
+        ? last.toLocaleString("pt-BR")
+        : "",
     };
   });
   const safe = title.replace(/[^\w\-]+/g, "_").slice(0, 80);
