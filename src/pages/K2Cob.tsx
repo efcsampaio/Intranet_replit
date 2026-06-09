@@ -182,10 +182,10 @@ const K2Cob = () => {
 
               {sessionActive && !isSupervisorView && (
                 <>
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border/50 bg-card/50 text-xs">
-                    <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">Online:</span>
-                    <span className="font-semibold">{agents.length}</span>
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-xs">
+                    <Users className="h-3.5 w-3.5 text-emerald-300" />
+                    <span className="text-emerald-200">Online:</span>
+                    <span className="font-semibold text-emerald-100">{agents.length}</span>
                   </div>
 
                   <Select
