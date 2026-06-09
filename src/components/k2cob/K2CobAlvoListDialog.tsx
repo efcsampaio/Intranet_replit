@@ -534,6 +534,12 @@ export default function K2CobAlvoListDialog({
                           {STATUS_LABEL[r._status]}
                         </Badge>
                       </td>
+                      <td
+                        className="px-3 py-2 text-slate-300 whitespace-nowrap"
+                        title={r._last_sent_at ? new Date(r._last_sent_at).toLocaleString("pt-BR") : "Nunca disparado"}
+                      >
+                        {fmtUltimoEnvio(r._last_sent_at)}
+                      </td>
                       <td className="px-3 py-2 text-right text-emerald-400 font-medium">
                         {fmtMoney(Number(r.valor_em_aberto ?? 0))}
                       </td>
