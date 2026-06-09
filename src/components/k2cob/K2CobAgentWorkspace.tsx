@@ -1020,13 +1020,17 @@ function TransferDialog({
   onOpenChange,
   conversationId,
   agents,
+  origem,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   conversationId: string;
   agents: { user_id: string; name?: string }[];
+  origem?: string | null;
 }) {
-  const [mode, setMode] = useState<"fila" | "agente">("fila");
+  const isFromRetencao = origem === "retencao_final";
+  type Mode = "fila" | "agente" | "cecilia";
+  const [mode, setMode] = useState<Mode>("fila");
   const [agentId, setAgentId] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1045,6 +1049,16 @@ function TransferDialog({
       return;
     }
     setBusy(true);
+    if (mode === "cecilia") {
+      const { error } = await supabase.functions.invoke("k2cob-handback-cecilia", {
+        body: { conversation_id: conversationId, note: note.trim() || undefined },
+      });
+      setBusy(false);
+      if (error) return toast.error("Falha ao devolver para Cecília.");
+      toast.success("Conversa devolvida para Cecília. Bot reativado.");
+      onOpenChange(false);
+      return;
+    }
     const { error } = await supabase.rpc("k2cob_transfer" as any, {
       _conversation_id: conversationId,
       _to_user_id: mode === "agente" ? agentId : null,
@@ -1057,6 +1071,7 @@ function TransferDialog({
     );
     onOpenChange(false);
   };
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
