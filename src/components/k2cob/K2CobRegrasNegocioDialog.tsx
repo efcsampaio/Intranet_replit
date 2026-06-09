@@ -244,12 +244,28 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           blacklist do CRM e a janela 24h da Meta.
         </div>
 
-        <div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-[13px] text-amber-100/90 leading-relaxed">
-          <strong className="text-amber-300">Disparos · 100% manuais por enquanto:</strong>{" "}
-          enquanto afinamos a ferramenta, todos os disparos (K2Cob e Retenção Final) saem sob
-          comando — pelos <em>botões de disparo</em> nos cards de cada bucket ou por pedido
-          direto. Nenhum cron automático está ativo para o <code className="font-mono">k2cob-batch-dispatch</code>{" "}
-          nem para o <code className="font-mono">retencao-final-dispatch</code>.
+        <div className="mt-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-[13px] text-emerald-100/90 leading-relaxed">
+          <strong className="text-emerald-300">Auto-disparo K2Cob · estratégia conservadora (~1k/dia):</strong>{" "}
+          existe um cron (<code className="font-mono">k2cob-auto-dispatch-all</code>) que roda{" "}
+          <strong>a cada 15 minutos</strong>, de <strong>segunda a sexta, das 09h às 17h</strong>{" "}
+          (America/Sao_Paulo). A cada rodada ele percorre os buckets em ordem de urgência e dispara
+          até N templates Cloud API por bucket — priorizando quem está mais perto do corte:
+          <ul className="mt-2 ml-4 list-disc space-y-0.5">
+            <li><code className="font-mono">atr_ate_7</code> (D+2/D+6): <strong>10/rodada</strong> · ~320/dia</li>
+            <li><code className="font-mono">atr_7_10</code> + bloqueio até 10d (D+7 corte): <strong>8/rodada</strong> · ~256/dia</li>
+            <li><code className="font-mono">bloq_11_20</code> (reengajamento): <strong>5/rodada</strong> · ~160/dia</li>
+            <li><code className="font-mono">bloq_21_30</code> (retenção 4x): <strong>4/rodada</strong> · ~128/dia</li>
+            <li><code className="font-mono">bloq_31_60</code> (novo 6x / fiel perdão): <strong>3/rodada</strong> · ~96/dia</li>
+            <li><code className="font-mono">bloq_mais_60</code> (novo 12x / fiel perdão): <strong>2/rodada</strong> · ~64/dia</li>
+          </ul>
+          <div className="mt-2">
+            Total ≈ <strong>32/rodada · ~1.024/dia</strong>, bem abaixo do tier de 10k da Meta. Cada envio
+            respeita dedup por contrato (<code className="font-mono">k2cob_outreach</code>), blacklist do CRM
+            e proteção da fila de Retenção Final. O <strong>kill switch</strong> fica no toggle{" "}
+            <em>"Auto-disparo"</em> do header do K2Cob (visível apenas para admin) — desligado para
+            tudo do K2Cob, instantaneamente. Disparos manuais nos cards continuam funcionando como
+            antes. O <code className="font-mono">retencao-final-dispatch</code> segue 100% manual.
+          </div>
         </div>
 
         <div className="mt-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-[13px] text-emerald-100/90 leading-relaxed">
