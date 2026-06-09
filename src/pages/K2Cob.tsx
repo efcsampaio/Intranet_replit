@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   Loader2,
   BookOpen,
+  MessagesSquare,
+  LayoutDashboard,
 } from "lucide-react";
 import {
   Select,
