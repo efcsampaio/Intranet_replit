@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { glassCardClass, sectionTitleClass, cardLabelClass, cardDescClass, secondaryButtonClass, primaryButtonClass, tooltipStyle } from "@/lib/theme";
 import { AlertTriangle, TrendingDown, TrendingUp, Sparkles, Target, Lightbulb, RefreshCw, Loader2, Brain } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, CartesianGrid } from "recharts";
 import { toast } from "sonner";
+import iaLoadingImg from "@/assets/ia-bi-loading.jpg";
 
 interface InsightItem { title: string; detail: string; severity?: "alta" | "media" | "baixa"; }
 interface PatternItem { pattern: string; evidence: string; affected_count?: number; }
@@ -49,10 +50,44 @@ export default function IaBusinessAnalytics() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [windowDays, setWindowDays] = useState(60);
+  const [progress, setProgress] = useState(0);
+  const [loadingMsg, setLoadingMsg] = useState("Coletando cancelamentos...");
+  const progressTimer = useRef<number | null>(null);
+
+  const startProgress = () => {
+    setProgress(3);
+    const messages = [
+      { at: 0, msg: "Coletando cancelamentos do período..." },
+      { at: 15, msg: "Cruzando dados de clientes e cidades..." },
+      { at: 35, msg: "Enviando padrões para o Gemini..." },
+      { at: 60, msg: "IA analisando similaridades e tendências..." },
+      { at: 85, msg: "Montando insights e recomendações..." },
+    ];
+    setLoadingMsg(messages[0].msg);
+    if (progressTimer.current) window.clearInterval(progressTimer.current);
+    progressTimer.current = window.setInterval(() => {
+      setProgress((p) => {
+        const next = p + (p < 60 ? 2 : p < 85 ? 0.8 : 0.25);
+        const capped = Math.min(next, 92);
+        const msg = [...messages].reverse().find((m) => capped >= m.at);
+        if (msg) setLoadingMsg(msg.msg);
+        return capped;
+      });
+    }, 350);
+  };
+
+  const stopProgress = () => {
+    if (progressTimer.current) {
+      window.clearInterval(progressTimer.current);
+      progressTimer.current = null;
+    }
+    setProgress(100);
+  };
 
   const load = async (days: number) => {
     setLoading(true);
     setError(null);
+    startProgress();
     try {
       const { data: res, error: err } = await supabase.functions.invoke("ia-analytics-insights", {
         body: { days_back: days },
@@ -65,11 +100,13 @@ export default function IaBusinessAnalytics() {
       setError(e?.message || "Erro desconhecido");
       toast.error("Falha ao gerar análise", { description: e?.message });
     } finally {
+      stopProgress();
       setLoading(false);
     }
   };
 
   useEffect(() => { load(windowDays); /* eslint-disable-next-line */ }, []);
+  useEffect(() => () => { if (progressTimer.current) window.clearInterval(progressTimer.current); }, []);
 
   return (
     <div className="space-y-5">
@@ -113,10 +150,35 @@ export default function IaBusinessAnalytics() {
       )}
 
       {loading && !data && (
-        <div className={`${glassCardClass} animate-pulse`}>
-          <div className="flex items-center gap-3 text-slate-400 text-sm">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Coletando cancelamentos e enviando para análise do Gemini... pode levar 20-40s.
+        <div className={`${glassCardClass} overflow-hidden !p-0`}>
+          <div className="relative">
+            <img
+              src={iaLoadingImg}
+              alt="IA analisando dados"
+              width={1024}
+              height={768}
+              className="w-full h-56 md:h-72 object-cover opacity-80"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#02060f] via-[#02060f]/40 to-transparent" />
+            <div className="absolute inset-0 flex flex-col items-center justify-end p-5 gap-3">
+              <div className="flex items-center gap-2 text-violet-200 text-sm font-medium">
+                <Sparkles className="h-4 w-4 animate-pulse" />
+                Tefinho está pensando...
+              </div>
+              <div className="text-xs text-slate-300 text-center">{loadingMsg}</div>
+            </div>
+          </div>
+          <div className="p-5 space-y-2">
+            <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden border border-white/10">
+              <div
+                className="h-full bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-400 transition-all duration-300 shadow-[0_0_12px_rgba(167,139,250,0.6)]"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] text-slate-400">
+              <span>Analisando padrões com Gemini</span>
+              <span>{Math.round(progress)}%</span>
+            </div>
           </div>
         </div>
       )}
