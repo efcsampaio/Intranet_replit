@@ -201,7 +201,7 @@ Deno.serve(async (req) => {
     const mode: string = body?.mode ?? "delta";
     const rp: number = Math.min(Math.max(Number(body?.rp ?? RP_DEFAULT), 10), RP_MAX);
     const maxPaginas: number = Math.min(Math.max(1, Number(body?.max_paginas ?? MAX_PAGINAS_POR_INVOKE_DEFAULT)), 1);
-    const autoChain: boolean = body?.auto_chain !== false; // default true
+    const autoChain: boolean = body?.auto_chain === true; // default false: evita cadeia invisível consumindo CPU
 
     let paginaInicial: number = Math.max(1, Number(body?.pagina_inicial ?? 1));
     let paginaFinal: number | null = body?.pagina_final ? Number(body.pagina_final) : null;
