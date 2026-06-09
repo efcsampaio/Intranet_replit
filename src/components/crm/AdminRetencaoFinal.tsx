@@ -199,7 +199,7 @@ export function AdminRetencaoFinal() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"
-            className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200">
+            className="border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200">
             <Link to="/k2cob?view=agente">
               <MessagesSquare className="h-4 w-4 mr-2" />
               Atender ao vivo
