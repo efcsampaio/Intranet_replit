@@ -175,7 +175,7 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
                       <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-2">
                         <span>{fmt(m.created_at)}</span>
                         {!isUser && !isImported && (
-                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} failedReason={m.error_detail} />
                         )}
                       </div>
                     </div>
