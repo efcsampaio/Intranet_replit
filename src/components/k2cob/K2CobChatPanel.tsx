@@ -245,7 +245,7 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
                           })}
                         </span>
                         {out && !isImported && (
-                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} />
+                          <WhatsAppStatusTicks status={m.wa_status} sentAt={m.created_at} failedReason={(m as any).error_detail} />
                         )}
                       </div>
                     </div>
