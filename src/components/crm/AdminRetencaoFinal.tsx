@@ -15,8 +15,9 @@ import {
   PaginationNext, PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2, Sparkles,
+  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2, Sparkles, MessagesSquare,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
