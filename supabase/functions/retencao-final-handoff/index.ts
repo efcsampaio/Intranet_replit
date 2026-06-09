@@ -285,6 +285,7 @@ Deno.serve(async (req) => {
 
     // Notifica o atendente via push
     const isSelf = assignee_user_id === user.id;
+
     await notifyUsersPush({
       userIds: [assignee_user_id],
       title: isSelf ? "Conversa assumida" : "Nova conversa atribuída",
