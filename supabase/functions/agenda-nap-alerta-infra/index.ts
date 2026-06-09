@@ -94,8 +94,8 @@ Deno.serve(async (req) => {
     }
 
     const pct = Number(ocup.ocupacao_pct ?? 0);
-    if (!force && pct < YELLOW_THRESHOLD) {
-      return new Response(JSON.stringify({ skipped: "nap_saudavel", pct }), {
+    if (!force && pct < FULL_THRESHOLD) {
+      return new Response(JSON.stringify({ skipped: "nap_abaixo_de_100", pct }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
