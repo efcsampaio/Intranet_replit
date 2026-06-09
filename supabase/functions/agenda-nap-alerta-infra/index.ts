@@ -130,29 +130,29 @@ Deno.serve(async (req) => {
       `➡️ *Ação sugerida:* validar disponibilidade de porta, considerar reaproveitamento de cancelados ou expansão antes da visita técnica.`,
     ].join("\n");
 
-    const creds = getCloudCredentials();
-    if (!creds) {
-      return new Response(JSON.stringify({ error: "WhatsApp Cloud não configurado" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
+    const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
+    const evoHint = Deno.env.get("EVOLUTION_INSTANCE") || "";
+
+    let enviado = false;
+    let resp: any = null;
+    try {
+      const { instance } = await resolveEvolutionInstance({ url: evoUrl, apiKey: evoKey, hint: evoHint });
+      const r = await sendEvolutionText({ url: evoUrl, apiKey: evoKey, instance, phone: INFRA_GROUP_JID, text: texto });
+      resp = { ok: r.ok, status: r.status, response: r.response };
+      enviado = r.ok;
+    } catch (e) {
+      console.error("[nap-alerta-infra] evolution fail", e);
+      resp = { error: String((e as any)?.message ?? e) };
     }
 
-    const results: Array<Record<string, unknown>> = [];
-    for (const dest of INFRA_NUMBERS) {
-      const r = await sendText({ creds, phone: sanitizePhone(dest), text: texto });
-      results.push({
-        to: dest,
-        ok: r.ok,
-        status: r.status,
-        message_id: r.messageId,
-        error: r.error,
+    if (!enviado) {
+      await notifyAdminsPush({
+        title: `⚠️ NAP ${prefixo} ${pct.toFixed(0)}% com instalação`,
+        body: `Falha no envio Evolution ao grupo infra. OS #${contact.os_id ?? "—"} — ${contact.client_name ?? "Sem nome"}.`,
+        dedupeKey: `nap-alerta-infra-${prefixo}-${installationId}`,
       });
-      console.log("[nap-alerta] sent to", dest, "ok=", r.ok, "status=", r.status);
-    }
-
-    const anyOk = results.some((r) => r.ok);
-    if (anyOk) {
+    } else {
       await admin
         .from("installation_contacts")
         .update({
@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ ok: true, prefixo, pct, cancelados, results, texto }),
+      JSON.stringify({ ok: true, enviado, grupo: INFRA_GROUP_JID, prefixo, pct, cancelados, resp, texto }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
