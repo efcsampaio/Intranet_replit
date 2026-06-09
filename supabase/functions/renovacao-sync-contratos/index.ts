@@ -142,10 +142,11 @@ async function enrichWithClienteData(admin: any, clienteIds: string[]) {
     const slice = clienteIds.slice(i, i + CHUNK);
     const { data } = await admin
       .from("clientes_ixc")
-      .select("id_cliente, nome, telefone_celular, cidade, bairro, endereco, cnpj_cpf")
+      .select("id_cliente, nome, cidade, bairro, endereco")
       .in("id_cliente", slice);
     for (const c of data ?? []) {
-      map.set(String(c.id_cliente), c);
+      // se houver múltiplos contratos por cliente, mantém o primeiro
+      if (!map.has(String(c.id_cliente))) map.set(String(c.id_cliente), c);
     }
   }
   return map;
