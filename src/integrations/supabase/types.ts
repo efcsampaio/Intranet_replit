@@ -1357,6 +1357,45 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_auto_dispatch_config: {
+        Row: {
+          enabled: boolean
+          hour_end: number
+          hour_start: number
+          id: string
+          last_run_at: string | null
+          last_run_summary: Json | null
+          per_round: Json
+          updated_at: string
+          updated_by: string | null
+          weekdays: number[]
+        }
+        Insert: {
+          enabled?: boolean
+          hour_end?: number
+          hour_start?: number
+          id?: string
+          last_run_at?: string | null
+          last_run_summary?: Json | null
+          per_round?: Json
+          updated_at?: string
+          updated_by?: string | null
+          weekdays?: number[]
+        }
+        Update: {
+          enabled?: boolean
+          hour_end?: number
+          hour_start?: number
+          id?: string
+          last_run_at?: string | null
+          last_run_summary?: Json | null
+          per_round?: Json
+          updated_at?: string
+          updated_by?: string | null
+          weekdays?: number[]
+        }
+        Relationships: []
+      }
       k2cob_carteira_snapshots: {
         Row: {
           bucket_key: string

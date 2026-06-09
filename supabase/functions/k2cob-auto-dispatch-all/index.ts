@@ -1,0 +1,304 @@
+// k2cob-auto-dispatch-all: cron de auto-disparo K2Cob.
+// Roda a cada 15min; respeita config em k2cob_auto_dispatch_config
+// (enabled + janela horária + caps por bucket). Itera os buckets na ordem de
+// urgência e dispara N templates Cloud API por bucket usando a mesma lógica
+// de k2cob-batch-dispatch (dedup, blacklist, retenção final, persistência).
+
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import {
+  getCloudCredentials,
+  sendTemplate,
+  renderTemplatePreview,
+  firstName,
+  formatDateBR,
+} from "../_shared/whatsapp-cloud.ts";
+import {
+  loadBlacklist,
+  loadRetencaoFinalProtegidos,
+  normalizeBlacklistPhone,
+} from "../_shared/blacklist.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+type BucketKey =
+  | "atr_ate_7"
+  | "atr_7_10"
+  | "bloq_11_20"
+  | "bloq_21_30"
+  | "bloq_31_60"
+  | "bloq_mais_60";
+
+const BUCKET_ORDER: BucketKey[] = [
+  "atr_ate_7",
+  "atr_7_10",
+  "bloq_11_20",
+  "bloq_21_30",
+  "bloq_31_60",
+  "bloq_mais_60",
+];
+
+const BUCKET_RULES: Record<
+  BucketKey,
+  { status: "em_atraso" | "bloqueio_auto"; min?: number; max?: number; defaultTemplate?: string }
+> = {
+  atr_ate_7:    { status: "em_atraso",     min: 0,  max: 6 },
+  atr_7_10:     { status: "em_atraso",     min: 7,  max: 10, defaultTemplate: "k2cob_corte_d7" },
+  bloq_11_20:   { status: "bloqueio_auto", min: 41, max: 50, defaultTemplate: "k2cob_reengajamento_d11" },
+  bloq_21_30:   { status: "bloqueio_auto", min: 51, max: 60, defaultTemplate: "k2cob_retencao_d21" },
+  bloq_31_60:   { status: "bloqueio_auto", min: 61, max: 90 },
+  bloq_mais_60: { status: "bloqueio_auto", min: 91 },
+};
+
+const ALLOWED_TEMPLATES = new Set([
+  "k2cob_lembrete_suave_d2",
+  "k2cob_aviso_corte_d6",
+  "k2cob_corte_d7",
+  "k2cob_reengajamento_d11",
+  "k2cob_retencao_d21",
+  "k2cob_retencao_d31_novo",
+  "k2cob_perdao_d31_fiel",
+  "k2cob_retencao_d61_novo",
+  "k2cob_perdao_d61_fiel",
+]);
+
+const TENURE_NOVO_DIAS = 365;
+
+function isNovoCliente(dataAtivacao: string | null | undefined): boolean {
+  if (!dataAtivacao) return true;
+  const ativ = new Date(String(dataAtivacao));
+  if (Number.isNaN(ativ.getTime())) return true;
+  const diasCasa = (Date.now() - ativ.getTime()) / (1000 * 60 * 60 * 24);
+  return diasCasa <= TENURE_NOVO_DIAS;
+}
+
+function pickTemplate(bucket: BucketKey, dias: number, dataAtivacao: string | null | undefined): string | null {
+  if (bucket === "atr_ate_7") return dias <= 3 ? "k2cob_lembrete_suave_d2" : "k2cob_aviso_corte_d6";
+  if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d31_novo" : "k2cob_perdao_d31_fiel";
+  if (bucket === "bloq_mais_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
+  return BUCKET_RULES[bucket].defaultTemplate ?? null;
+}
+
+function brl(v: number | string | null | undefined): string {
+  const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", "."));
+  if (!Number.isFinite(n)) return "0,00";
+  return n.toFixed(2).replace(".", ",");
+}
+
+// Janela BR: usa Intl com TZ America/Sao_Paulo. weekday: 1=Mon..7=Sun.
+function nowInSaoPaulo(): { hour: number; weekday: number } {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    hour: "numeric", hour12: false, weekday: "short",
+  });
+  const parts = fmt.formatToParts(new Date());
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
+  const wd = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
+  const map: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+  return { hour, weekday: map[wd] ?? 1 };
+}
+
+async function dispatchBucket(
+  admin: SupabaseClient,
+  creds: ReturnType<typeof getCloudCredentials>,
+  bucket: BucketKey,
+  limit: number,
+): Promise<{ sent: number; skipped: number; errors: number }> {
+  if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0 };
+  const rule = BUCKET_RULES[bucket];
+
+  const [bl, rf, sentRes] = await Promise.all([
+    loadBlacklist(admin),
+    loadRetencaoFinalProtegidos(admin),
+    admin.from("k2cob_outreach").select("ixc_contract_id").eq("bucket_key", bucket),
+  ]);
+  const alreadySent = new Set<string>(((sentRes.data ?? []) as any[]).map((r) => String(r.ixc_contract_id)));
+
+  let query = admin
+    .from("k2cob_contratos_alvo")
+    .select("id, client_name, phone, valor_em_aberto, vencimento_mais_antigo, ixc_client_id, ixc_contract_id, status_label, dias_atraso, data_ativacao")
+    .eq("status_label", rule.status)
+    .order("dias_atraso", { ascending: false })
+    .limit(limit * 5);
+  if (rule.min !== undefined) query = query.gte("dias_atraso", rule.min);
+  if (rule.max !== undefined) query = query.lte("dias_atraso", rule.max);
+
+  const { data: candidates, error } = await query;
+  if (error) {
+    console.error(`[auto-dispatch][${bucket}] query error:`, error.message);
+    return { sent: 0, skipped: 0, errors: 1 };
+  }
+
+  let sent = 0, skipped = 0, errors = 0;
+
+  for (const alvo of (candidates ?? []) as any[]) {
+    if (sent >= limit) break;
+    const contractId = String(alvo.ixc_contract_id ?? "");
+    const rawPhone = String(alvo.phone ?? "").replace(/\D/g, "");
+    const phoneE164 = normalizeBlacklistPhone(rawPhone);
+    if (!rawPhone) { skipped++; continue; }
+    if (alreadySent.has(contractId)) { skipped++; continue; }
+    if (bl.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId })) { skipped++; continue; }
+    if (rf.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId })) { skipped++; continue; }
+
+    const templateName = pickTemplate(bucket, Number(alvo.dias_atraso ?? 0), alvo.data_ativacao);
+    if (!templateName || !ALLOWED_TEMPLATES.has(templateName)) { skipped++; continue; }
+
+    const phone = phoneE164.startsWith("55") ? phoneE164 : `55${phoneE164}`;
+    const vars = [
+      firstName(alvo.client_name),
+      brl(alvo.valor_em_aberto),
+      formatDateBR(alvo.vencimento_mais_antigo as unknown as string),
+    ];
+
+    const result = await sendTemplate({
+      creds, phone, templateName, language: "pt_BR", variables: vars,
+    });
+    if (!result.ok) {
+      errors++;
+      console.warn(`[auto-dispatch][${bucket}] send failed:`, result.error);
+      continue;
+    }
+    sent++;
+    const preview = renderTemplatePreview(templateName, vars);
+
+    try {
+      let conversationId: string | null = null;
+      const { data: existing } = await admin
+        .from("k2cob_conversations")
+        .select("id").eq("phone", phone).neq("status", "encerrada")
+        .order("last_message_at", { ascending: false, nullsFirst: false })
+        .limit(1).maybeSingle();
+      if (existing?.id) conversationId = (existing as any).id;
+      else {
+        const { data: created } = await admin
+          .from("k2cob_conversations")
+          .insert({
+            phone, ixc_client_id: alvo.ixc_client_id ?? null, ixc_contract_id: contractId,
+            client_name: alvo.client_name ?? null,
+            status: "encerrada",
+            last_message_at: new Date().toISOString(),
+            unread_count: 0,
+            origem: "disparo_template_auto",
+          })
+          .select("id").maybeSingle();
+        conversationId = (created as any)?.id ?? null;
+        if (conversationId) {
+          await admin.rpc("k2cob_import_history", {
+            _conversation_id: conversationId, _phone: phone,
+            _origin: "template_dispatch", _days: 7,
+          }).then(() => {}, () => {});
+        }
+      }
+
+      let messageId: string | null = null;
+      if (conversationId) {
+        const { data: ins } = await admin.from("k2cob_messages").insert({
+          conversation_id: conversationId,
+          direction: "outbound",
+          body: preview || `[template:${templateName}]`,
+          wa_message_id: result.messageId ?? null,
+          wa_status: "sent",
+        }).select("id").maybeSingle();
+        messageId = (ins as any)?.id ?? null;
+        await admin.from("k2cob_conversations")
+          .update({ last_message_at: new Date().toISOString() })
+          .eq("id", conversationId);
+      }
+
+      await admin.from("k2cob_outreach").insert({
+        ixc_contract_id: contractId,
+        ixc_client_id: String(alvo.ixc_client_id ?? ""),
+        conversation_id: conversationId,
+        message_id: messageId,
+        wa_message_id: result.messageId ?? null,
+        bucket_key: bucket,
+        status_label_at_send: alvo.status_label,
+        dias_atraso_at_send: Number(alvo.dias_atraso ?? 0),
+      }).then(() => {}, () => {});
+
+      alreadySent.add(contractId);
+    } catch (e) {
+      console.warn(`[auto-dispatch][${bucket}] persist failed:`, String(e));
+    }
+  }
+
+  return { sent, skipped, errors };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+    const body = await req.json().catch(() => ({} as any));
+    const force = Boolean(body?.force);
+
+    const { data: cfg } = await admin
+      .from("k2cob_auto_dispatch_config")
+      .select("*").limit(1).maybeSingle();
+
+    if (!cfg) {
+      return new Response(JSON.stringify({ ok: false, error: "no_config" }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!cfg.enabled && !force) {
+      return new Response(JSON.stringify({ ok: true, skipped: "disabled" }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!force) {
+      const { hour, weekday } = nowInSaoPaulo();
+      const weekdays: number[] = cfg.weekdays ?? [1, 2, 3, 4, 5];
+      const hs = Number(cfg.hour_start ?? 9);
+      const he = Number(cfg.hour_end ?? 17);
+      if (!weekdays.includes(weekday) || hour < hs || hour >= he) {
+        return new Response(JSON.stringify({ ok: true, skipped: "outside_window", hour, weekday }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(JSON.stringify({ ok: false, error: "whatsapp_cloud_not_configured" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const perRound: Record<string, number> = cfg.per_round ?? {};
+    const summary: Record<string, any> = {};
+    let totalSent = 0, totalSkipped = 0, totalErrors = 0;
+
+    for (const bucket of BUCKET_ORDER) {
+      const limit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
+      if (limit === 0) { summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 }; continue; }
+      const r = await dispatchBucket(admin, creds, bucket, limit);
+      summary[bucket] = { ...r, limit };
+      totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
+    }
+
+    await admin.from("k2cob_auto_dispatch_config").update({
+      last_run_at: new Date().toISOString(),
+      last_run_summary: { totalSent, totalSkipped, totalErrors, buckets: summary, at: new Date().toISOString() },
+    }).eq("id", cfg.id);
+
+    return new Response(JSON.stringify({
+      ok: true, totalSent, totalSkipped, totalErrors, buckets: summary,
+    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e) {
+    console.error("[k2cob-auto-dispatch-all] error:", e);
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

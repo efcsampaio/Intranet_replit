@@ -35,6 +35,7 @@ import { useK2CobOnlineAgents } from "@/hooks/useK2Cob";
 import K2CobAgentWorkspace from "@/components/k2cob/K2CobAgentWorkspace";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
+import K2CobAutoDispatchToggle from "@/components/k2cob/K2CobAutoDispatchToggle";
 
 const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: string }> = {
   online: { label: "Online", dot: "bg-emerald-500", text: "text-emerald-400" },
@@ -147,6 +148,8 @@ const K2Cob = () => {
             </div>
 
             <div className="flex items-center gap-3 flex-wrap">
+              {user?.role === "admin" && <K2CobAutoDispatchToggle />}
+
               <Button
                 variant="outline"
                 size="sm"
