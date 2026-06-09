@@ -360,12 +360,47 @@ Deno.serve(async (req) => {
     }
 
     // Persiste mensagem do usuário
+    const waMsgId = (messageMetadata as any)?.wa_message_id ?? null;
     await admin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
       role: "user",
       content: text,
       metadata: { ...messageMetadata, push_name: pushName, audio_transcribed: audioTranscribed },
+      wa_message_id: waMsgId,
     });
+
+    // Mirror para K2Cob se houver conversa aberta nesse telefone (supervisor assumiu via Retenção Final)
+    try {
+      const { data: kconv } = await admin
+        .from("k2cob_conversations")
+        .select("id")
+        .eq("phone", phone)
+        .neq("status", "encerrada")
+        .maybeSingle();
+      if (kconv?.id) {
+        await admin.from("k2cob_messages").insert({
+          conversation_id: kconv.id,
+          direction: "inbound",
+          body: text ?? "",
+          media_url: (messageMetadata as any)?.media_url ?? null,
+          media_type: (messageMetadata as any)?.media_type ?? null,
+          wa_message_id: waMsgId,
+          imported_from: "crm_cecilia_live",
+          imported_at: new Date().toISOString(),
+        });
+        await admin
+          .from("k2cob_conversations")
+          .update({
+            last_message_at: new Date().toISOString(),
+            last_inbound_at: new Date().toISOString(),
+            unread_count: 1,
+          })
+          .eq("id", kconv.id);
+      }
+    } catch (e) {
+      console.warn("[webhook] mirror inbound -> k2cob falhou:", (e as any)?.message ?? e);
+    }
+
 
     // Atualiza imediatamente o card da campanha de winback (se houver) p/ refletir
     // que o cliente está interagindo — sem esperar handoff/sweep da IA.
