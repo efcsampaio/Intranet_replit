@@ -1,5 +1,5 @@
-// Dispara alerta WhatsApp para a equipe de infraestrutura quando uma instalação
-// agendada cai em uma NAP com ocupação amarela (>=60%) ou vermelha (>=85%).
+// Dispara alerta WhatsApp para a equipe de infraestrutura SOMENTE quando uma
+// instalação agendada cai em uma NAP com ocupação >= 100% (caixa cheia).
 // Inclui histórico de cancelamentos da NAP nos últimos 12 meses.
 // Envia via Evolution API para o grupo "Suporte Avançado K2" (alertas internos
 // sempre via Evolution; Meta Cloud é reservado para comunicação com cliente).
@@ -14,8 +14,8 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // Grupo "Suporte Avançado K2" — mesmo JID do cron diário agenda-nap-100-alerta-grupo
 const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 
-const YELLOW_THRESHOLD = 60; // %
-const RED_THRESHOLD = 85;    // %
+// Disparo apenas para caixas cheias (>= 100%).
+const FULL_THRESHOLD = 100; // %
 
 function fmtData(iso: string | null): string {
   if (!iso) return "data indefinida";
