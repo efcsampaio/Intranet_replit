@@ -279,10 +279,9 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
                 </Select>
                 <Button
                   size="sm"
-                  variant="outline"
                   disabled={!transferTo || !!actionBusy}
                   onClick={() => runHandoff(transferTo, "transfer")}
-                  className="border-white/15"
+                  className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30 disabled:opacity-50"
                 >
                   {actionBusy === "transfer"
                     ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
