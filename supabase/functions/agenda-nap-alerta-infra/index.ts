@@ -1,16 +1,18 @@
 // Dispara alerta WhatsApp para a equipe de infraestrutura quando uma instalação
 // agendada cai em uma NAP com ocupação amarela (>=60%) ou vermelha (>=85%).
 // Inclui histórico de cancelamentos da NAP nos últimos 12 meses.
-// Envia via WhatsApp Cloud API (Meta) — texto livre (precisa janela 24h aberta).
+// Envia via Evolution API para o grupo "Suporte Avançado K2" (alertas internos
+// sempre via Evolution; Meta Cloud é reservado para comunicação com cliente).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// Destinatários do alerta de infraestrutura (E.164 sem '+')
-const INFRA_NUMBERS = ["5511981969605", "5511978787813"];
+// Grupo "Suporte Avançado K2" — mesmo JID do cron diário agenda-nap-100-alerta-grupo
+const INFRA_GROUP_JID = Deno.env.get("INFRA_GROUP_JID") || "5511981969605-1610736123@g.us";
 
 const YELLOW_THRESHOLD = 60; // %
 const RED_THRESHOLD = 85;    // %
