@@ -12,6 +12,27 @@ export function useK2CobPresence(active: boolean) {
   const [loading, setLoading] = useState(false);
   const beatRef = useRef<number | null>(null);
 
+  // Quando a sessão ativa, carrega o status atual do agente do banco
+  // para não sobrescrever um "online" preexistente ao reabrir a tela.
+  useEffect(() => {
+    if (!active || !user) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("k2cob_agent_presence" as any)
+        .select("status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelled) return;
+      const persisted = (data as any)?.status as AgentStatus | undefined;
+      if (persisted && persisted !== "offline") {
+        setStatusState(persisted);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [active, user]);
+
+
   // heartbeat enquanto sessão ativa (online ou pausa)
   useEffect(() => {
     if (!active || !user || status === "offline") return;
