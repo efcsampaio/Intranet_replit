@@ -267,8 +267,13 @@ Deno.serve(async (req) => {
     let stopped = false;
     let incompleto = false;
 
+    let paginasNesteInvoke = 0;
     while (true) {
       if (Date.now() - startedAt > TIME_BUDGET_MS) {
+        incompleto = true;
+        break;
+      }
+      if (paginasNesteInvoke >= maxPaginas) {
         incompleto = true;
         break;
       }
@@ -286,14 +291,13 @@ Deno.serve(async (req) => {
       const payloads = registros.map((rec) => {
         const base = mapContrato(rec);
         const cli = base.ixc_cliente_id ? clientesMap.get(base.ixc_cliente_id) : null;
-        // endereço: prefere o do contrato; cai para o do cliente
         const endereco = cleanText(rec.endereco) ?? cli?.endereco ?? null;
         const cidade = cleanText(rec.cidade) ?? cli?.cidade ?? null;
         const bairro = cleanText(rec.bairro) ?? cli?.bairro ?? null;
         return {
           ...base,
           cliente_nome: cli?.nome ?? null,
-          cliente_telefone: null, // enriquecimento de telefone via IXC API fica para v2
+          cliente_telefone: null,
           cliente_cidade: cidade,
           cliente_bairro: bairro,
           cliente_endereco: endereco,
@@ -302,7 +306,6 @@ Deno.serve(async (req) => {
         };
       });
 
-      // Upsert em chunks
       const CHUNK = 200;
       for (let i = 0; i < payloads.length; i += CHUNK) {
         const slice = payloads.slice(i, i + CHUNK);
@@ -317,13 +320,48 @@ Deno.serve(async (req) => {
       }
       processed += registros.length;
       lastPageDone = pagina;
+      paginasNesteInvoke += 1;
 
-      // Critério de parada
       if (registros.length < rp) { stopped = true; break; }
       if (paginaFinal && pagina >= paginaFinal) { stopped = true; break; }
       if (total != null && processed >= total) { stopped = true; break; }
 
       pagina += 1;
+    }
+
+    // Auto-chain: dispara próximo invoke em background se ainda há trabalho
+    let chained = false;
+    if (incompleto && autoChain && !stopped) {
+      try {
+        const nextBody = {
+          ...body,
+          mode,
+          pagina_inicial: lastPageDone + 1,
+          rp,
+          max_paginas: maxPaginas,
+          auto_chain: true,
+          since,
+        };
+        const url = `${SUPABASE_URL}/functions/v1/renovacao-sync-contratos`;
+        // fire-and-forget
+        const p = fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${SERVICE_ROLE}`,
+            apikey: SERVICE_ROLE,
+          },
+          body: JSON.stringify(nextBody),
+        }).then((r) => r.text()).catch((e) => console.error("[renovacao-sync] chain fail:", e));
+        // @ts-ignore EdgeRuntime global
+        if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) {
+          // @ts-ignore
+          EdgeRuntime.waitUntil(p);
+        }
+        chained = true;
+      } catch (e) {
+        console.error("[renovacao-sync] chain error:", e);
+      }
     }
 
     return new Response(JSON.stringify({
@@ -333,9 +371,11 @@ Deno.serve(async (req) => {
       processed,
       upserted,
       ultima_pagina_processada: lastPageDone,
+      proxima_pagina: incompleto ? lastPageDone + 1 : null,
       total_ixc: total,
       incompleto,
       stopped,
+      chained,
       elapsed_ms: Date.now() - startedAt,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
