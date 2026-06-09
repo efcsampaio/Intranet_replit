@@ -31,6 +31,10 @@ function normalizePhone(p?: string | null) {
   return d.startsWith("55") ? d : `55${d}`;
 }
 
+function isSelfAssign(callerId: string, assigneeId: string) {
+  return callerId === assigneeId;
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
