@@ -150,10 +150,35 @@ export default function IaBusinessAnalytics() {
       )}
 
       {loading && !data && (
-        <div className={`${glassCardClass} animate-pulse`}>
-          <div className="flex items-center gap-3 text-slate-400 text-sm">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Coletando cancelamentos e enviando para análise do Gemini... pode levar 20-40s.
+        <div className={`${glassCardClass} overflow-hidden !p-0`}>
+          <div className="relative">
+            <img
+              src={iaLoadingImg}
+              alt="IA analisando dados"
+              width={1024}
+              height={768}
+              className="w-full h-56 md:h-72 object-cover opacity-80"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#02060f] via-[#02060f]/40 to-transparent" />
+            <div className="absolute inset-0 flex flex-col items-center justify-end p-5 gap-3">
+              <div className="flex items-center gap-2 text-violet-200 text-sm font-medium">
+                <Sparkles className="h-4 w-4 animate-pulse" />
+                Tefinho está pensando...
+              </div>
+              <div className="text-xs text-slate-300 text-center">{loadingMsg}</div>
+            </div>
+          </div>
+          <div className="p-5 space-y-2">
+            <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden border border-white/10">
+              <div
+                className="h-full bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-400 transition-all duration-300 shadow-[0_0_12px_rgba(167,139,250,0.6)]"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] text-slate-400">
+              <span>Analisando padrões com Gemini</span>
+              <span>{Math.round(progress)}%</span>
+            </div>
           </div>
         </div>
       )}
