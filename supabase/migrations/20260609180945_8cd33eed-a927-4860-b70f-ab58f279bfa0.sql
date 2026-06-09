@@ -1,0 +1,1 @@
+CREATE POLICY "k2cob attachments update" ON storage.objects FOR UPDATE TO authenticated USING (bucket_id = 'k2cob-attachments' AND (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'cobranca'))) WITH CHECK (bucket_id = 'k2cob-attachments' AND (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'cobranca')));
