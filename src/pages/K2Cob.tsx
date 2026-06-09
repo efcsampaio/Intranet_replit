@@ -56,13 +56,13 @@ const K2Cob = () => {
   const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const agents = useK2CobOnlineAgents();
 
-  // Supervisor entrando como agente via deep-link (?view=agente): inicia sessão automaticamente
+  // Supervisor entrando como agente via deep-link (?view=agente): apenas ativa a sessão;
+  // o status persistido (online/pausa) é restaurado pelo próprio hook useK2CobPresence.
   useEffect(() => {
     if (isSupervisorRole && supervisorAsAgent && !sessionActive) {
       setSessionActive(true);
-      setStatus("pausa").catch(() => {});
     }
-  }, [isSupervisorRole, supervisorAsAgent, sessionActive, setStatus]);
+  }, [isSupervisorRole, supervisorAsAgent, sessionActive]);
 
   const toggleSupervisorMode = async (asAgent: boolean) => {
     setSupervisorAsAgent(asAgent);
@@ -70,15 +70,14 @@ const K2Cob = () => {
     if (asAgent) next.set("view", "agente"); else next.delete("view");
     setSearchParams(next, { replace: true });
     if (asAgent) {
-      if (!sessionActive) {
-        setSessionActive(true);
-        await setStatus("pausa").catch(() => {});
-      }
+      if (!sessionActive) setSessionActive(true);
+      // Não força "pausa": se já existe presença online no banco, ela é mantida.
     } else {
       await setStatus("offline").catch(() => {});
       setSessionActive(false);
     }
   };
+
 
   const [loginEmail, setLoginEmail] = useState(user?.email ?? "");
   const [loginPassword, setLoginPassword] = useState("");
