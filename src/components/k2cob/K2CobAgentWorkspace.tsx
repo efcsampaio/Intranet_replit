@@ -756,7 +756,9 @@ function ClientPanel({
         onOpenChange={setTransferOpen}
         conversationId={conversation.id}
         agents={agents.filter((a) => a.user_id !== user?.id)}
+        origem={conversation.origem ?? null}
       />
+
     </>
   );
 }
