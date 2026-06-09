@@ -181,3 +181,11 @@ export async function sendRenovacaoWhatsApp(input: { renovacao_id: string; text:
   if (error) throw error;
   return data;
 }
+
+export async function enrichRenovacaoPhone(renovacao_id: string) {
+  const { data, error } = await supabase.functions.invoke("renovacao-enrich-phone", {
+    body: { renovacao_id },
+  });
+  if (error) throw error;
+  return data as { ok: boolean; phone: string | null; cpf_cnpj: string | null; found_in_ixc: boolean };
+}
