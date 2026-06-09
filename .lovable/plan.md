@@ -1,70 +1,80 @@
-## Aba "Retenção Final" no CRM
+## Módulo Renovação de Contratos
 
-Nova aba entre **Winback** e **Configurações**, focada em recuperar clientes que já solicitaram cancelamento e aguardam encerramento. Persona Elis, ofertas agressivas, 4 motivos.
+Espelhar localmente os ~23.920 contratos ativos do IXC, classificá-los por proximidade de renovação (12m de fidelidade) e operar campanhas de WhatsApp para reduzir cancelamentos.
 
-### 1. Banco de dados
+### Fase 1 — Banco local (espelho)
 
-Nova tabela `retencao_final_alvo`:
-- Identificação: `client_name`, `ixc_client_id`, `ixc_contract_id`, `phone`, `city`
-- Motivo: `motivo_categoria` (`inadimplencia` | `mudanca_endereco` | `insatisfacao` | `outros`), `motivo_raw` (texto livre vindo do XLSX)
-- Contrato: `plano`, `plano_valor`, `data_ativacao`, `tenure_days`, `valor_em_aberto`
-- Pipeline: `status` (`pending_enrichment` | `ready` | `sent` | `responded` | `recuperado` | `perdido` | `cancelled`), `conversation_id`, `sent_at`, `responded_at`, `outcome`, `outcome_note`
-- Disparo: `scheduled_send_at`, `last_message_at`, `total_tentativas`
-- Auditoria: `import_batch_id`, `imported_by`, `created_at`, `updated_at`
+Tabela `contratos_renovacao` com upsert por `ixc_contrato_id`:
 
-RLS: admin gerencia tudo; admin/cobranca/supervisor leem. GRANTs autenticated.
+- Identificação: `ixc_contrato_id`, `ixc_cliente_id`, `id_filial`
+- Cliente: `cliente_nome`, `cliente_telefone`, `cliente_cidade`, `cliente_bairro`, `cliente_endereco`, `cliente_cpf_cnpj` (vem do JOIN com `clientes_ixc` que já temos)
+- Contrato: `plano_nome` (campo `contrato`), `valor_mensal`, `data_assinatura`, `data_ativacao`, `data_expiracao`, `data_renovacao_ixc`, `fidelidade_meses`, `renovacao_automatica`, `status_contrato`, `status_internet`
+- **Derivados** (gerados na sync, indexados): `data_renovacao_efetiva` = `data_renovacao_ixc` se válida, senão `data_ativacao + fidelidade`; `dias_para_vencer`; `bucket_vencimento` (vencido / vence_30d / vence_60d / vence_90d / acima_90d / sem_vencimento)
+- Operação: `ultimo_contato_at`, `status_negociacao` (pendente, em_negociacao, renovado, recusou_renovar, perdido), `responsavel_user_id`, `observacoes`
+- Auditoria: `ixc_ultima_atualizacao`, `synced_at`, `created_at`, `updated_at`
 
-Trigger `updated_at`. Nova entrada em `outreach_type` enum: `retencao_final`.
+Índices: `data_renovacao_efetiva`, `bucket_vencimento`, `status_negociacao`, `cliente_telefone`, `ixc_ultima_atualizacao`.
 
-### 2. Edge functions
+RLS: leitura para admin/cobranca/comercial; escrita (status_negociacao, observacoes) para admin/cobranca/comercial.
 
-**`retencao-final-import`** — recebe `[{ nome, motivo }]`, classifica `motivo` no enum (heurística por palavras-chave), busca no `clientes_ixc` por nome (fuzzy/trigram) para preencher `ixc_client_id`, `ixc_contract_id`, `phone`, `city`, `plano`, `data_ativacao`. Para títulos em aberto chama `ixc-query`. Cria registros com `status=ready` quando achou contato; `pending_enrichment` quando não.
+### Fase 2 — Sync via Edge Function
 
-**`retencao-final-dispatch`** — drena alvos `ready` com `scheduled_send_at <= now()` (ou todos se import marcar imediato). Aplica blacklist (`_shared/blacklist.ts`), valida horário comercial, envia template Cloud API genérico de abertura (`retencao_final_abertura`, 2 variáveis: nome + motivo amigável), abre `whatsapp_conversations`, marca `sent`.
-
-Trigger `pg_cron` a cada 5 min (horário comercial) chamando o dispatch.
-
-**Bot IA — persona Elis "Retenção Final"** em `whatsapp-ai-respond`: detectar quando a conversation é vinculada a um alvo de retenção final (via `retencao_final_alvo.conversation_id`) e injetar `systemPrompt` específico com:
-- Persona Elis (consultora de relacionamento K2)
-- Importância do cliente, tempo de casa, agradecimento
-- Ofertas escalonadas: desconto por insatisfação, aumento de banda, monitoria 30 dias da equipe de qualidade, parcelamento de débitos, perdão parcial de dívida
-- Regra mudança de endereço: NÃO insistir em consulta de viabilidade; mencionar de forma sutil que somos o maior provedor da região e que ainda podemos chegar a um acordo
-- Tom: humano, empático, agressivo na retenção mas nunca rude
-- Encaminhar para humano em sinais de fechamento
-
-### 3. UI
-
-**Aba "Retenção Final"** (entre Winback e Configurações), ícone `LifeBuoy`. Componente `AdminRetencaoFinal`:
-- KPI cards: total na fila, enviados hoje, respondidos, recuperados, perdidos
-- Botão **"Importar XLSX"** → modal:
-  - Drag-drop ou file input
-  - Parse client-side com `xlsx` (já provavelmente disponível; checar)
-  - Preview das primeiras linhas + mapeamento de colunas
-  - Botão "Importar e disparar"
-- Tabela paginada (10/pg): nome, motivo (badge colorido por categoria), telefone, status, último contato, ações
-- Filtros: motivo, status, busca por nome
-- Click numa linha abre `WinbackClientInteractionModal` reutilizado (ou novo modal similar) com histórico de mensagens
-- Botão exportar CSV/XLSX da lista filtrada
-
-### 4. Template Meta
-
-Documentar texto sugerido para o cadastro manual no Meta:
-- `retencao_final_abertura` (pt_BR): "Olá, {{1}}! Aqui é a Elis, da K2 Network. Vi que você está pensando em encerrar seu plano por {{2}}. Antes disso, posso te oferecer uma última conversa? Tenho certeza que conseguimos um acordo que faça sentido para você."
-
-### Arquivos
+**`renovacao-sync-contratos`** com dois modos:
 
 ```text
-supabase/migrations/<ts>_retencao_final.sql
-supabase/functions/retencao-final-import/index.ts
-supabase/functions/retencao-final-dispatch/index.ts
-supabase/functions/whatsapp-ai-respond/persona.ts        (adicionar persona Elis Retenção Final)
-supabase/functions/whatsapp-ai-respond/index.ts          (detectar contexto retenção)
-src/components/crm/AdminRetencaoFinal.tsx                (UI + import + tabela)
-src/components/crm/RetencaoFinalImportDialog.tsx
-src/hooks/useRetencaoFinal.ts
-src/pages/CRM.tsx                                        (nova aba)
+mode=full     → paginação completa cliente_contrato (rp=500),
+                upsert em chunks de 500. Roda 1x/dia (cron 04:00).
+mode=delta    → qtype=cliente_contrato.ultima_atualizacao,
+                oper=>, query=<último synced_at>. Roda a cada 15min.
+mode=manual   → botão "Sincronizar agora" na UI (somente admin).
 ```
 
-### Fora de escopo agora
-- Cadastro do template no Meta (manual, instruções no PR)
-- Realtime na lista (polling de 30s)
+Cron via `pg_cron` + `pg_net` (mesmo padrão usado em outras funções K2Cob).
+
+### Fase 3 — UI no CRM (`/crm` → nova aba "Renovações")
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│ KPIs:  Vencidos │ Vence 30d │ Vence 60d │ Vence 90d │ Total │
+├─────────────────────────────────────────────────────────────┤
+│ Filtros: cidade ▼  plano ▼  bucket ▼  status ▼  busca 🔍   │
+├─────────────────────────────────────────────────────────────┤
+│ Tabela paginada (50/pág)                                    │
+│ Cliente │ Plano │ Ativação │ Vence em │ Dias │ Status │ ⋮  │
+│                                                              │
+│ Linha clicável → Drawer lateral com detalhes + histórico    │
+│ Ações: 📱 Enviar WhatsApp │ ✏️ Marcar status │ 📝 Nota     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+Componentes:
+- `AdminRenovacaoContratos.tsx` (container, aba CRM)
+- `RenovacaoKpis.tsx` (4 cards com contagens por bucket)
+- `RenovacaoTable.tsx` (TanStack table virtualizada + paginação server-side)
+- `RenovacaoFilters.tsx`
+- `RenovacaoDetailDrawer.tsx` (detalhe + ações)
+- `RenovacaoWhatsAppDialog.tsx` (envio individual via Meta Cloud, persona Elis — alinhada ao CRM)
+
+### Fase 4 — Envio WhatsApp
+
+Edge function `renovacao-send-whatsapp` (segue o padrão de `k2cob-send-message`):
+- Filtra `crm_blacklist` (regra obrigatória do projeto)
+- Envia template "renovacao_proximidade" (template novo — registrar no Meta antes de ativar em produção; por ora envio livre via janela 24h)
+- Loga em `client_outreach_log`
+- Persona: Elis (CRM)
+- Atualiza `ultimo_contato_at` e `status_negociacao = em_negociacao`
+
+### O que NÃO entra nesta v1
+
+- Campanhas em massa automáticas (cron de disparo) — fica para v2 após validar conteúdo
+- Escrita de volta no IXC (renovação efetivada será detectada pela sync quando `data_renovacao` mudar)
+- Dashboard de funil/conversão — v2
+
+### Ordem de entrega
+
+1. Migration (tabela + índices + RLS + GRANTs)
+2. Edge function `renovacao-sync-contratos` (modos full/delta/manual) + cron
+3. Hook `useRenovacaoContratos` + serviço
+4. UI: KPIs + Tabela + Filtros + Drawer
+5. Edge function `renovacao-send-whatsapp` + dialog de envio
+6. Primeira sync `full` rodada manualmente para validar volume e timing
