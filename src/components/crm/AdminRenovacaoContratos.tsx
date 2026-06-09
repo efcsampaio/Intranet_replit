@@ -485,4 +485,35 @@ function InfoCell({ icon: Icon, label, value, valueClass }: { icon: any; label: 
   );
 }
 
+function EnrichPhoneButton({ renovacaoId }: { renovacaoId: string }) {
+  const [loading, setLoading] = useState(false);
+  const update = useUpdateRenovacao();
+
+  async function handle() {
+    setLoading(true);
+    try {
+      const res = await enrichRenovacaoPhone(renovacaoId);
+      if (res?.phone) {
+        toast.success("Telefone localizado no IXC");
+        // força re-fetch sem fechar drawer: invalida queries via mutate noop
+        update.mutate({ id: renovacaoId });
+      } else {
+        toast.warning("Telefone não encontrado no IXC");
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao buscar telefone");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Button size="sm" variant="outline" onClick={handle} disabled={loading} className="gap-1 h-7 text-xs border-amber-500/40">
+      <PhoneCall className="h-3 w-3" />
+      {loading ? "Buscando…" : "Buscar no IXC"}
+    </Button>
+  );
+}
+
 export default AdminRenovacaoContratos;
+
