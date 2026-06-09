@@ -756,7 +756,9 @@ function ClientPanel({
         onOpenChange={setTransferOpen}
         conversationId={conversation.id}
         agents={agents.filter((a) => a.user_id !== user?.id)}
+        origem={conversation.origem ?? null}
       />
+
     </>
   );
 }
@@ -1018,13 +1020,17 @@ function TransferDialog({
   onOpenChange,
   conversationId,
   agents,
+  origem,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   conversationId: string;
   agents: { user_id: string; name?: string }[];
+  origem?: string | null;
 }) {
-  const [mode, setMode] = useState<"fila" | "agente">("fila");
+  const isFromRetencao = origem === "retencao_final";
+  type Mode = "fila" | "agente" | "cecilia";
+  const [mode, setMode] = useState<Mode>("fila");
   const [agentId, setAgentId] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1043,6 +1049,16 @@ function TransferDialog({
       return;
     }
     setBusy(true);
+    if (mode === "cecilia") {
+      const { error } = await supabase.functions.invoke("k2cob-handback-cecilia", {
+        body: { conversation_id: conversationId, note: note.trim() || undefined },
+      });
+      setBusy(false);
+      if (error) return toast.error("Falha ao devolver para Cecília.");
+      toast.success("Conversa devolvida para Cecília. Bot reativado.");
+      onOpenChange(false);
+      return;
+    }
     const { error } = await supabase.rpc("k2cob_transfer" as any, {
       _conversation_id: conversationId,
       _to_user_id: mode === "agente" ? agentId : null,
@@ -1056,6 +1072,7 @@ function TransferDialog({
     onOpenChange(false);
   };
 
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
@@ -1067,11 +1084,11 @@ function TransferDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setMode("fila")}
               className={cn(
-                "flex-1 text-sm py-2 rounded border",
+                "flex-1 min-w-[120px] text-sm py-2 rounded border",
                 mode === "fila"
                   ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
                   : "border-border/40 text-muted-foreground hover:text-foreground",
@@ -1082,7 +1099,7 @@ function TransferDialog({
             <button
               onClick={() => setMode("agente")}
               className={cn(
-                "flex-1 text-sm py-2 rounded border",
+                "flex-1 min-w-[120px] text-sm py-2 rounded border",
                 mode === "agente"
                   ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40"
                   : "border-border/40 text-muted-foreground hover:text-foreground",
@@ -1090,7 +1107,28 @@ function TransferDialog({
             >
               Transferir para agente
             </button>
+            {isFromRetencao && (
+              <button
+                onClick={() => setMode("cecilia")}
+                className={cn(
+                  "flex-1 min-w-[120px] text-sm py-2 rounded border",
+                  mode === "cecilia"
+                    ? "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/40"
+                    : "border-border/40 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Devolver para Cecília
+              </button>
+            )}
           </div>
+
+          {mode === "cecilia" && (
+            <div className="text-[11px] text-fuchsia-200/80 bg-fuchsia-500/5 border border-fuchsia-500/20 rounded px-3 py-2">
+              A conversa será encerrada no K2Cob e a Cecília (bot do CRM) volta a
+              responder o cliente automaticamente.
+            </div>
+          )}
+
 
           {mode === "agente" && (
             <div className="space-y-1.5">
@@ -1308,6 +1346,17 @@ function ConversationHistory({
             </span>
           ),
         };
+      case "devolvido_cecilia":
+        return {
+          icon: <Undo2 className="h-3.5 w-3.5 text-fuchsia-400" />,
+          label: (
+            <>
+              <span className="text-slate-200 font-medium">{nameOf(e.created_by)}</span>{" "}
+              devolveu para a <span className="text-fuchsia-300 font-medium">Cecília</span> (bot reativado)
+            </>
+          ),
+        };
+
       default:
         return {
           icon: <Clock className="h-3.5 w-3.5 text-slate-400" />,
