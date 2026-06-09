@@ -283,14 +283,18 @@ Deno.serve(async (req) => {
       const payloads = registros.map((rec) => {
         const base = mapContrato(rec);
         const cli = base.ixc_cliente_id ? clientesMap.get(base.ixc_cliente_id) : null;
+        // endereço: prefere o do contrato; cai para o do cliente
+        const endereco = cleanText(rec.endereco) ?? cli?.endereco ?? null;
+        const cidade = cleanText(rec.cidade) ?? cli?.cidade ?? null;
+        const bairro = cleanText(rec.bairro) ?? cli?.bairro ?? null;
         return {
           ...base,
           cliente_nome: cli?.nome ?? null,
-          cliente_telefone: cli?.telefone_celular ? onlyDigits(cli.telefone_celular) : null,
-          cliente_cidade: cli?.cidade ?? null,
-          cliente_bairro: cli?.bairro ?? null,
-          cliente_endereco: cli?.endereco ?? null,
-          cliente_cpf_cnpj: cli?.cnpj_cpf ?? null,
+          cliente_telefone: null, // enriquecimento de telefone via IXC API fica para v2
+          cliente_cidade: cidade,
+          cliente_bairro: bairro,
+          cliente_endereco: endereco,
+          cliente_cpf_cnpj: null,
           raw_ixc: rec,
         };
       });
