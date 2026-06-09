@@ -50,10 +50,44 @@ export default function IaBusinessAnalytics() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [windowDays, setWindowDays] = useState(60);
+  const [progress, setProgress] = useState(0);
+  const [loadingMsg, setLoadingMsg] = useState("Coletando cancelamentos...");
+  const progressTimer = useRef<number | null>(null);
+
+  const startProgress = () => {
+    setProgress(3);
+    const messages = [
+      { at: 0, msg: "Coletando cancelamentos do período..." },
+      { at: 15, msg: "Cruzando dados de clientes e cidades..." },
+      { at: 35, msg: "Enviando padrões para o Gemini..." },
+      { at: 60, msg: "IA analisando similaridades e tendências..." },
+      { at: 85, msg: "Montando insights e recomendações..." },
+    ];
+    setLoadingMsg(messages[0].msg);
+    if (progressTimer.current) window.clearInterval(progressTimer.current);
+    progressTimer.current = window.setInterval(() => {
+      setProgress((p) => {
+        const next = p + (p < 60 ? 2 : p < 85 ? 0.8 : 0.25);
+        const capped = Math.min(next, 92);
+        const msg = [...messages].reverse().find((m) => capped >= m.at);
+        if (msg) setLoadingMsg(msg.msg);
+        return capped;
+      });
+    }, 350);
+  };
+
+  const stopProgress = () => {
+    if (progressTimer.current) {
+      window.clearInterval(progressTimer.current);
+      progressTimer.current = null;
+    }
+    setProgress(100);
+  };
 
   const load = async (days: number) => {
     setLoading(true);
     setError(null);
+    startProgress();
     try {
       const { data: res, error: err } = await supabase.functions.invoke("ia-analytics-insights", {
         body: { days_back: days },
@@ -66,11 +100,13 @@ export default function IaBusinessAnalytics() {
       setError(e?.message || "Erro desconhecido");
       toast.error("Falha ao gerar análise", { description: e?.message });
     } finally {
+      stopProgress();
       setLoading(false);
     }
   };
 
   useEffect(() => { load(windowDays); /* eslint-disable-next-line */ }, []);
+  useEffect(() => () => { if (progressTimer.current) window.clearInterval(progressTimer.current); }, []);
 
   return (
     <div className="space-y-5">
