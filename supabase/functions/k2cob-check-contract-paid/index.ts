@@ -8,6 +8,7 @@
 // Body: { conversation_ids: string[] }
 // Resposta: { ok, paid: [{ conversation_id, ixc_contract_id, valor_aberto, paid_at }] }
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -172,6 +173,14 @@ Deno.serve(async (req) => {
               valor_aberto: aberto.valor,
               paid_at: nowIso,
             });
+            // Notifica admins via push (fire-and-forget, com throttle por contrato)
+            notifyAdminsPush({
+              title: "K2Cob • Boleto pago",
+              body: `${c.client_name || c.phone || "Cliente"} quitou a dívida no IXC. Encerrar atendimento.`,
+              level: "alto",
+              url: "/k2cob",
+              dedupeKey: `k2cob-paid:${c.ixc_contract_id}`,
+            }).catch(() => {});
           } else {
             await admin
               .from("k2cob_conversations")
