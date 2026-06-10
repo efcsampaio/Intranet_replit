@@ -165,18 +165,20 @@ const K2Talks = () => {
             </p>
           </div>
 
-          <Tabs defaultValue="filas" className="w-full">
+          <Tabs defaultValue={user?.role === "admin" ? "dashboard" : "filas"} className="w-full">
             <TabsList className="mb-4">
+              {user?.role === "admin" && (
+                <TabsTrigger value="dashboard" className="gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Dashboard
+                </TabsTrigger>
+              )}
               <TabsTrigger value="filas" className="gap-2">
                 <LayoutGrid className="h-4 w-4" />
                 Filas
               </TabsTrigger>
               {user?.role === "admin" && (
                 <>
-                  <TabsTrigger value="dashboard" className="gap-2">
-                    <BarChart3 className="h-4 w-4" />
-                    Dashboard
-                  </TabsTrigger>
                   <TabsTrigger value="personas" className="gap-2">
                     <Sparkles className="h-4 w-4" />
                     Personas
@@ -187,7 +189,6 @@ const K2Talks = () => {
                   </TabsTrigger>
                 </>
               )}
-
             </TabsList>
 
             <TabsContent value="filas">
@@ -206,6 +207,9 @@ const K2Talks = () => {
                     const Icon = (q.icon && ICONS[q.icon]) || MessagesSquare;
                     const color = q.color || "#06b6d4";
                     const route = `/k2talks/${q.key}`;
+                    const agents = agentsByQueue[q.key] ?? [];
+                    const onlineCount = agents.filter((a) => a.online).length;
+                    const shown = agents.slice(0, 5);
                     return (
                       <Link key={q.key} to={route} className="group">
                         <Card
@@ -232,6 +236,44 @@ const K2Talks = () => {
                           <p className="text-xs text-muted-foreground mt-1 line-clamp-2 min-h-[2rem]">
                             {q.description}
                           </p>
+
+                          {agents.length > 0 && (
+                            <div className="mt-3 pt-3 border-t border-slate-800">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                  <Users className="h-3 w-3" />
+                                  Agentes
+                                </span>
+                                <span className="text-[11px] text-muted-foreground">
+                                  <span className="text-emerald-400 font-medium">{onlineCount}</span>
+                                  {" "}online · {agents.length} total
+                                </span>
+                              </div>
+                              <div className="flex items-center -space-x-2">
+                                {shown.map((a) => (
+                                  <div key={a.user_id} className="relative" title={a.full_name || a.user_id}>
+                                    <Avatar className="h-7 w-7 border-2 border-slate-900">
+                                      {a.avatar_url && <AvatarImage src={a.avatar_url} />}
+                                      <AvatarFallback className="text-[10px] bg-slate-800">
+                                        {initials(a.full_name, a.user_id)}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <span
+                                      className={`absolute bottom-0 right-0 h-2 w-2 rounded-full ring-1 ring-slate-900 ${
+                                        a.online ? "bg-emerald-400" : "bg-slate-500"
+                                      }`}
+                                    />
+                                  </div>
+                                ))}
+                                {agents.length > shown.length && (
+                                  <div className="h-7 w-7 rounded-full bg-slate-800 border-2 border-slate-900 flex items-center justify-center text-[10px] text-slate-300">
+                                    +{agents.length - shown.length}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
                           <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-muted-foreground">
                             <span>
                               Persona:{" "}
