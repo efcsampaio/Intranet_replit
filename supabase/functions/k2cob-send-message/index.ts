@@ -203,6 +203,15 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Log para throttle global do guard
+    await logOutbound(admin, {
+      phone: conv.phone,
+      queueKey: "k2cob",
+      functionName: "k2cob-send-message",
+    });
+
+
+
     // Detecta PIX (EMV copia-e-cola: começa com 000201 e é longo).
     // Quando o operador envia o PIX, a conversa passa para "aguardando_pagamento"
     // e NÃO é encerrada automaticamente — fica na fila do operador até ele
