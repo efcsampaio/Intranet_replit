@@ -77,7 +77,7 @@ export async function checkOutbound(
     console.warn("outbound-guard optout check failed:", e);
   }
 
-  // 3) Throttle por número
+  // 3) Throttle por número (conta apenas envios bem-sucedidos)
   const maxPerHour = input.maxPerHour ?? DEFAULT_MAX_PER_HOUR;
   if (maxPerHour > 0) {
     try {
@@ -86,6 +86,7 @@ export async function checkOutbound(
         .from("crm_outbound_log")
         .select("id", { count: "exact", head: true })
         .eq("phone", phoneNorm)
+        .eq("status", "sent")
         .gte("sent_at", sinceIso);
       if ((count ?? 0) >= maxPerHour) {
         return {
@@ -105,7 +106,13 @@ export async function checkOutbound(
 
 export async function logOutbound(
   admin: ReturnType<typeof createClient>,
-  input: { phone: string; queueKey?: string; functionName?: string },
+  input: {
+    phone: string;
+    queueKey?: string;
+    functionName?: string;
+    status?: "sent" | "blocked" | "failed";
+    reason?: string | null;
+  },
 ): Promise<void> {
   const phoneNorm = normalizeBlacklistPhone(input.phone);
   if (!phoneNorm) return;
@@ -114,11 +121,32 @@ export async function logOutbound(
       phone: phoneNorm,
       queue_key: input.queueKey ?? null,
       function_name: input.functionName ?? null,
+      status: input.status ?? "sent",
+      reason: input.reason ?? null,
     });
   } catch (e) {
     console.warn("outbound-guard logOutbound failed:", e);
   }
 }
+
+// Atalho: roda checkOutbound e já loga automaticamente o bloqueio se houver.
+export async function checkOutboundAndLog(
+  admin: ReturnType<typeof createClient>,
+  input: GuardInput & { functionName?: string },
+): Promise<GuardResult> {
+  const res = await checkOutbound(admin, input);
+  if (!res.allowed && res.reason !== "invalid_phone") {
+    await logOutbound(admin, {
+      phone: input.phone,
+      queueKey: input.queueKey,
+      functionName: input.functionName,
+      status: "blocked",
+      reason: res.reason ?? null,
+    });
+  }
+  return res;
+}
+
 
 // Detecta intenção de opt-out em mensagens inbound.
 // Use no webhook ao receber mensagens do cliente.
