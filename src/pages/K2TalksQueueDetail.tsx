@@ -274,15 +274,36 @@ const K2TalksQueueDetail = () => {
           .eq("queue_key", q.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
+        const rows: any[] = (data as any) ?? [];
+
+        // Buscar nomes em installation_contacts (telefone sem DDI '55')
+        const phones = rows.map((r) => r.phone).filter(Boolean) as string[];
+        const localPhones = Array.from(
+          new Set(phones.map((p) => (p.startsWith("55") ? p.slice(2) : p))),
+        );
+        const nameByPhone = new Map<string, string>();
+        if (localPhones.length > 0) {
+          const { data: contacts } = await (supabase as any)
+            .from("installation_contacts")
+            .select("phone,client_name")
+            .in("phone", localPhones);
+          ((contacts as any) ?? []).forEach((c: any) => {
+            if (c.phone && c.client_name) nameByPhone.set(c.phone, c.client_name);
+          });
+        }
+
         setConversations(
-          ((data as any) ?? []).map((r: any) => ({
-            id: r.id,
-            client_name: r.leads?.name ?? null,
-            phone: r.phone,
-            status: r.human_handoff ? "handoff" : r.status,
-            last_message_at: r.last_message_at,
-            assigned_to: r.assigned_to,
-          })),
+          rows.map((r: any) => {
+            const local = r.phone?.startsWith("55") ? r.phone.slice(2) : r.phone;
+            return {
+              id: r.id,
+              client_name: r.leads?.name ?? nameByPhone.get(local) ?? null,
+              phone: r.phone,
+              status: r.human_handoff ? "handoff" : r.status,
+              last_message_at: r.last_message_at,
+              assigned_to: r.assigned_to,
+            };
+          }),
         );
       } else {
         setConversations([]);
