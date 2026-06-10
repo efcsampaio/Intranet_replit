@@ -274,15 +274,36 @@ const K2TalksQueueDetail = () => {
           .eq("queue_key", q.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
+        const rows: any[] = (data as any) ?? [];
+
+        // Buscar nomes em installation_contacts (telefone sem DDI '55')
+        const phones = rows.map((r) => r.phone).filter(Boolean) as string[];
+        const localPhones = Array.from(
+          new Set(phones.map((p) => (p.startsWith("55") ? p.slice(2) : p))),
+        );
+        const nameByPhone = new Map<string, string>();
+        if (localPhones.length > 0) {
+          const { data: contacts } = await (supabase as any)
+            .from("installation_contacts")
+            .select("phone,client_name")
+            .in("phone", localPhones);
+          ((contacts as any) ?? []).forEach((c: any) => {
+            if (c.phone && c.client_name) nameByPhone.set(c.phone, c.client_name);
+          });
+        }
+
         setConversations(
-          ((data as any) ?? []).map((r: any) => ({
-            id: r.id,
-            client_name: r.leads?.name ?? null,
-            phone: r.phone,
-            status: r.human_handoff ? "handoff" : r.status,
-            last_message_at: r.last_message_at,
-            assigned_to: r.assigned_to,
-          })),
+          rows.map((r: any) => {
+            const local = r.phone?.startsWith("55") ? r.phone.slice(2) : r.phone;
+            return {
+              id: r.id,
+              client_name: r.leads?.name ?? nameByPhone.get(local) ?? null,
+              phone: r.phone,
+              status: r.human_handoff ? "handoff" : r.status,
+              last_message_at: r.last_message_at,
+              assigned_to: r.assigned_to,
+            };
+          }),
         );
       } else {
         setConversations([]);
@@ -665,47 +686,48 @@ const K2TalksQueueDetail = () => {
                                 </li>
                               ))}
                               {totalPages > 1 && (
-                                <li className="pt-2">
-                                  <Pagination>
-                                    <PaginationContent>
-                                      <PaginationItem>
-                                        <PaginationPrevious
-                                          href="#"
-                                          onClick={(e) => {
-                                            e.preventDefault();
-                                            setPage((p) => Math.max(1, p - 1));
-                                          }}
-                                          className={page <= 1 ? "pointer-events-none opacity-50" : ""}
-                                        />
-                                      </PaginationItem>
-                                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                                        <PaginationItem key={p}>
-                                          <PaginationLink
-                                            href="#"
-                                            onClick={(e) => {
-                                              e.preventDefault();
-                                              setPage(p);
-                                            }}
-                                            isActive={p === (page <= totalPages ? page : totalPages)}
-                                          >
-                                            {p}
-                                          </PaginationLink>
-                                        </PaginationItem>
-                                      ))}
-                                      <PaginationItem>
-                                        <PaginationNext
-                                          href="#"
-                                          onClick={(e) => {
-                                            e.preventDefault();
-                                            setPage((p) => Math.min(totalPages, p + 1));
-                                          }}
+                                <li className="pt-3">
+                                  <div className="flex items-center justify-center gap-2 flex-wrap">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="default"
+                                      disabled={page <= 1}
+                                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                    >
+                                      ← Anterior
+                                    </Button>
+                                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
+                                      const active = p === (page <= totalPages ? page : totalPages);
+                                      return (
+                                        <Button
+                                          key={p}
+                                          type="button"
+                                          size="sm"
+                                          variant={active ? "default" : "outline"}
                                           className={
-                                            page >= totalPages ? "pointer-events-none opacity-50" : ""
+                                            active
+                                              ? ""
+                                              : "border-primary/40 text-primary hover:bg-primary/10"
                                           }
-                                        />
-                                      </PaginationItem>
-                                    </PaginationContent>
-                                  </Pagination>
+                                          onClick={() => setPage(p)}
+                                        >
+                                          {p}
+                                        </Button>
+                                      );
+                                    })}
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="default"
+                                      disabled={page >= totalPages}
+                                      onClick={() =>
+                                        setPage((p) => Math.min(totalPages, p + 1))
+                                      }
+                                    >
+                                      Próxima →
+                                    </Button>
+                                  </div>
                                 </li>
                               )}
                             </>
