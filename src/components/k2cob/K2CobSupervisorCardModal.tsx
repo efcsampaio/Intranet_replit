@@ -295,29 +295,6 @@ export default function K2CobSupervisorCardModal({
 
         {!selected ? (
           <>
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nome, telefone ou contrato…"
-                className="pl-8 h-8 text-xs bg-slate-900 border-white/10"
-              />
-            </div>
-
-            <div className="max-h-[55vh] overflow-y-auto rounded border border-white/10">
-              {loading ? (
-                <div className="p-3 space-y-2">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />
-                  ))}
-                </div>
-              ) : filtered.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted-foreground">
-                  Nenhum cliente encontrado.
-                </div>
-        {!selected ? (
-          <>
             {outcomeStats && outcomeStats.total > 0 && (
               <div className="rounded-lg border border-white/10 bg-slate-900/60 p-3 space-y-2">
                 <div className="flex items-center justify-between">
