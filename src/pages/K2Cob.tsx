@@ -147,7 +147,7 @@ const K2Cob = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
               {user?.role === "admin" && <K2CobAutoDispatchToggle />}
 
               <Button
