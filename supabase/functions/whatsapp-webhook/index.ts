@@ -284,15 +284,24 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Se não tem texto, tenta tratar como áudio
+    // Detecta mídia inbound do Meta Cloud (image/document/video/audio/sticker/voice)
+    // — quando não há caption, text fica vazio, mas precisamos continuar
+    // processando para espelhar o anexo na fila do operador K2Cob.
+    const cloudRaw = (messageMetadata as any)?.raw;
+    const cloudMsgType = (messageMetadata as any)?.message_type as string | undefined;
+    const hasCloudMedia = !!cloudRaw && !!(
+      cloudRaw.image || cloudRaw.document || cloudRaw.video ||
+      cloudRaw.audio || cloudRaw.voice || cloudRaw.sticker
+    );
+
+    // Se não tem texto, tenta tratar como áudio (Evolution) ou continua com
+    // placeholder se for mídia Meta Cloud (capturada no mirror K2Cob mais abaixo).
     if (!text.trim()) {
       const audio = extractAudio(data.message);
       if (audio.hasAudio) {
         const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
         const EVO_URL = Deno.env.get("EVOLUTION_API_URL");
         const EVO_KEY = Deno.env.get("EVOLUTION_API_KEY");
-        // Prefere o nome de instância vindo do próprio webhook (ex: "Bot_Vendas_k1").
-        // Se nada válido, faz auto-discovery via fetchInstances.
         let EVO_INSTANCE: string | undefined =
           (typeof payload.instance === "string" && payload.instance) ||
           (typeof data.instance === "string" && data.instance) ||
@@ -328,6 +337,17 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+      } else if (hasCloudMedia) {
+        // Anexo Meta Cloud sem caption — usa marcador para que o registro/mirror
+        // sigam adiante. O download/upload do arquivo ocorre no bloco K2Cob.
+        const kindLabel =
+          cloudRaw.image ? "imagem" :
+          cloudRaw.sticker ? "figurinha" :
+          cloudRaw.audio || cloudRaw.voice ? "áudio" :
+          cloudRaw.video ? "vídeo" :
+          cloudRaw.document ? "documento" : (cloudMsgType ?? "anexo");
+        text = `[${kindLabel}]`;
+        console.log("cloud media inbound sem caption:", kindLabel);
       } else {
         return new Response(JSON.stringify({ ignored: "empty" }), {
           status: 200,
