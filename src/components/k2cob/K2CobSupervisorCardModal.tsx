@@ -93,6 +93,8 @@ export default function K2CobSupervisorCardModal({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [agents, setAgents] = useState<{ user_id: string; name: string }[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const canAct =
     bucket === "fila" ||
