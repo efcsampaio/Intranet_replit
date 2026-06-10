@@ -41,6 +41,91 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
 
   return (
     <div className="relative w-full overflow-hidden rounded-3xl border border-white/10">
+      {/* ===================== Versão MOBILE (sem foguete) ===================== */}
+      <div className="md:hidden bg-gradient-to-b from-[#0a1832] via-[#040c20] to-[#02060f] p-4 space-y-4">
+        <div>
+          <h2 className="font-display text-xl text-white leading-tight">
+            Impulsione cada contrato.
+          </h2>
+          <h2 className="font-display text-xl text-emerald-300 leading-tight">
+            Alcance a renovação.
+          </h2>
+          <p className="text-[11px] text-slate-400 mt-1">
+            Toque numa fase para filtrar.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {COMPARTMENTS.map(({ bucket, label, sub, textClass, labelClass }) => {
+            const count = kpis?.[bucket] ?? 0;
+            const isActive = activeBucket === bucket;
+            return (
+              <button
+                key={bucket}
+                onClick={() => onSelectBucket(bucket)}
+                className={`flex flex-col items-start rounded-xl border px-3 py-2.5 transition-all text-left ${
+                  isActive
+                    ? "border-white/40 bg-white/10 ring-1 ring-white/30"
+                    : "border-white/10 bg-white/5 hover:bg-white/10"
+                }`}
+              >
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${labelClass}`}>
+                  {label}
+                </span>
+                <span className={`font-display font-extrabold tabular-nums text-2xl leading-tight ${textClass}`}>
+                  {loading ? "…" : fmt(count)}
+                </span>
+                <span className={`text-[10px] opacity-80 ${labelClass}`}>{sub}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-black/40 p-3 space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="rounded-lg bg-emerald-500/15 p-1.5 ring-1 ring-emerald-500/30">
+              <Target className="h-4 w-4 text-emerald-400" />
+            </div>
+            <div className="text-[11px] text-slate-300">
+              Levar contratos em <span className="text-red-300">risco</span> para a{" "}
+              <span className="text-emerald-300">renovação</span>.
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex flex-col items-end">
+              <span className="text-[9px] uppercase tracking-wide text-slate-500">Risco</span>
+              <span className="font-display text-base font-bold text-red-300 tabular-nums leading-none">
+                {loading ? "…" : fmt(emRisco)}
+              </span>
+            </div>
+            <div className="relative flex-1 h-2 rounded-full bg-white/5 overflow-hidden ring-1 ring-white/10">
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 shadow-[0_0_12px_rgba(74,222,128,0.6)]"
+                style={{ width: `${progresso}%` }}
+              />
+            </div>
+            <div className="flex flex-col items-start">
+              <span className="text-[9px] uppercase tracking-wide text-slate-500">Renovar</span>
+              <span className="font-display text-base font-bold text-emerald-300 tabular-nums leading-none">
+                {loading ? "…" : fmt(aRenovar)}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between border-t border-white/5 pt-2">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-sky-400" />
+              <span className="text-[10px] uppercase tracking-wide text-slate-500">Total ativo</span>
+            </div>
+            <span className="font-display text-base font-bold text-slate-100 tabular-nums">
+              {loading ? "…" : fmt(total)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================== Versão DESKTOP (com foguete) ===================== */}
+      <div className="hidden md:block relative w-full">
+
       {/* Imagem do espaço como fundo completo, uniforme */}
       <img
         src={rocketAsset.url}
