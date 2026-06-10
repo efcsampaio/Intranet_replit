@@ -5,11 +5,12 @@ import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2, LayoutGrid, BarChart3, Sparkles } from "lucide-react";
+import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2, LayoutGrid, BarChart3, Sparkles, Settings2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { K2TalksDashboard } from "@/components/k2talks/K2TalksDashboard";
 import { K2TalksPersonas } from "@/components/k2talks/K2TalksPersonas";
+import { K2TalksQueuesAdmin } from "@/components/k2talks/K2TalksQueuesAdmin";
 
 
 
@@ -99,6 +100,10 @@ const K2Talks = () => {
                     <Sparkles className="h-4 w-4" />
                     Personas
                   </TabsTrigger>
+                  <TabsTrigger value="admin" className="gap-2">
+                    <Settings2 className="h-4 w-4" />
+                    Admin
+                  </TabsTrigger>
                 </>
               )}
 
@@ -172,6 +177,9 @@ const K2Talks = () => {
                 </TabsContent>
                 <TabsContent value="personas">
                   <K2TalksPersonas />
+                </TabsContent>
+                <TabsContent value="admin">
+                  <K2TalksQueuesAdmin />
                 </TabsContent>
               </>
             )}
