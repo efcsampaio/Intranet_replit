@@ -145,30 +145,60 @@ const K2TalksQueueDetail = () => {
       .eq("active", true)
       .order("created_at");
 
-    const userIds = ((agRows as any[]) ?? []).map((a) => a.user_id);
+    const explicitIds = new Set(((agRows as any[]) ?? []).map((a) => a.user_id));
+
+    // Detect queues that use k2cob_agent_presence as source of truth (k2cob, retencao_final, ...)
+    const usesK2cobPresence =
+      q.key === "k2cob" ||
+      q.key === "retencao_final" ||
+      (q.conversations_table ?? "").startsWith("k2cob_");
+
+    // Collect presence-only users (active heartbeat) to surface them as "presença"
+    let presenceOnlyIds: string[] = [];
+    if (usesK2cobPresence) {
+      const cutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { data: presAll } = await supabase
+        .from("k2cob_agent_presence")
+        .select("user_id,status,last_heartbeat")
+        .gte("last_heartbeat", cutoff);
+      presenceOnlyIds = ((presAll as any[]) ?? [])
+        .map((p) => p.user_id)
+        .filter((uid) => !explicitIds.has(uid));
+    }
+
+    const allUserIds = Array.from(new Set([...explicitIds, ...presenceOnlyIds]));
     let profileMap = new Map<string, any>();
     let presenceMap = new Map<string, any>();
-    if (userIds.length > 0) {
+    if (allUserIds.length > 0) {
       const { data: profs } = await supabase
         .from("profiles")
         .select("user_id,name,email,role,avatar_url")
-        .in("user_id", userIds);
+        .in("user_id", allUserIds);
       (profs ?? []).forEach((p: any) => profileMap.set(p.user_id, p));
 
       const { data: pres } = await supabase
         .from("k2cob_agent_presence")
         .select("user_id,status,last_heartbeat")
-        .in("user_id", userIds);
+        .in("user_id", allUserIds);
       (pres ?? []).forEach((p: any) => presenceMap.set(p.user_id, p));
     }
 
-    setAgents(
-      ((agRows as any[]) ?? []).map((a) => ({
-        ...a,
-        profile: profileMap.get(a.user_id),
-        presence: presenceMap.get(a.user_id) || null,
-      })),
-    );
+    const explicitAgents: AgentRow[] = ((agRows as any[]) ?? []).map((a) => ({
+      ...a,
+      profile: profileMap.get(a.user_id),
+      presence: presenceMap.get(a.user_id) || null,
+    }));
+
+    const presenceAgents: AgentRow[] = presenceOnlyIds.map((uid) => ({
+      id: `presence:${uid}`,
+      user_id: uid,
+      role_in_queue: "presença",
+      active: true,
+      profile: profileMap.get(uid),
+      presence: presenceMap.get(uid) || null,
+    }));
+
+    setAgents([...explicitAgents, ...presenceAgents]);
 
     // conversations: load from conversations_table (known shapes)
     await loadConversations(q);
@@ -329,31 +359,46 @@ const K2TalksQueueDetail = () => {
           ) : (
             <>
               <Card
-                className="p-5 border-slate-800 bg-slate-900/40 mb-5"
-                style={{ borderTopColor: color, borderTopWidth: 3 }}
+                className="relative p-5 border border-slate-700/60 bg-slate-900/70 mb-5 overflow-hidden"
+                style={{
+                  borderTopColor: color,
+                  borderTopWidth: 4,
+                  boxShadow: `0 1px 0 0 ${color}22 inset`,
+                }}
               >
-                <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div
+                  className="absolute inset-x-0 top-0 h-28 opacity-40 pointer-events-none"
+                  style={{ background: `radial-gradient(120% 80% at 0% 0%, ${color}33, transparent 60%)` }}
+                />
+                <div className="relative flex items-start justify-between gap-4 flex-wrap">
                   <div className="flex items-start gap-3 min-w-0">
                     <div
-                      className="h-12 w-12 rounded-lg flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: `${color}1a` }}
+                      className="h-12 w-12 rounded-xl flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: `${color}26`,
+                        color: color,
+                        boxShadow: `inset 0 0 0 1px ${color}55`,
+                      }}
                     >
                       <Icon className="h-6 w-6" />
                     </div>
                     <div className="min-w-0">
-                      <h1 className="text-xl font-bold flex items-center gap-2 flex-wrap">
+                      <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2 flex-wrap">
                         {queue.name}
                         {persona && (
-                          <Badge variant="outline" className="gap-1 text-[10px]">
+                          <Badge
+                            className="gap-1 text-[10px] border-0 font-semibold"
+                            style={{ backgroundColor: `${color}33`, color: color }}
+                          >
                             <Bot className="h-3 w-3" />
                             {persona.name}
                           </Badge>
                         )}
                       </h1>
-                      <p className="text-xs text-muted-foreground mt-1">{queue.description}</p>
-                      <div className="flex flex-wrap gap-1.5 mt-2">
+                      <p className="text-sm text-slate-300 mt-1.5">{queue.description}</p>
+                      <div className="flex flex-wrap gap-1.5 mt-2.5">
                         {queue.allowed_roles.map((r) => (
-                          <Badge key={r} variant="secondary" className="text-[9px]">
+                          <Badge key={r} className="text-[10px] bg-slate-700/70 text-slate-100 border-0">
                             {r}
                           </Badge>
                         ))}
@@ -361,7 +406,7 @@ const K2TalksQueueDetail = () => {
                     </div>
                   </div>
                   {queue.route_path && (
-                    <Button asChild variant="default" size="sm" className="gap-2">
+                    <Button asChild variant="default" size="sm" className="gap-2 relative">
                       <Link to={queue.route_path}>
                         Abrir workspace
                         <ExternalLink className="h-4 w-4" />
@@ -372,37 +417,38 @@ const K2TalksQueueDetail = () => {
               </Card>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Agentes online</div>
-                  <div className="text-2xl font-bold text-emerald-400 mt-1">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
+                  <div className="text-3xl font-bold text-emerald-400 mt-1">
                     {stats.online}
-                    <span className="text-sm text-muted-foreground font-normal">
-                      /{stats.total}
-                    </span>
+                    <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
                   </div>
                 </Card>
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Aguardando</div>
-                  <div className="text-2xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
+                  <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
                 </Card>
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Em atendimento</div>
-                  <div className="text-2xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
+                  <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
                 </Card>
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Persona modelo</div>
-                  <div className="text-sm font-medium mt-1 truncate">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
+                  <div className="text-sm font-semibold text-white mt-2 truncate">
                     {persona ? persona.model.split("/")[1] || persona.model : "—"}
                   </div>
                 </Card>
               </div>
 
               <div className="grid gap-4 lg:grid-cols-5">
-                <Card className="p-4 bg-slate-900/40 border-slate-800 lg:col-span-2">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-2">
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold flex items-center gap-2">
-                      <Users className="h-4 w-4 text-cyan-400" />
+                    <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Users className="h-4 w-4" style={{ color }} />
                       Agentes da fila
+                      <Badge className="bg-slate-700/70 text-slate-100 border-0 text-[10px]">
+                        {agents.length}
+                      </Badge>
                     </h3>
                     {isAdmin && (
                       <Button size="sm" variant="outline" onClick={openAddAgent} className="gap-1.5 h-7 text-xs">
@@ -413,10 +459,10 @@ const K2TalksQueueDetail = () => {
                   </div>
 
                   {agents.length === 0 ? (
-                    <div className="text-xs text-muted-foreground py-8 text-center">
+                    <div className="text-sm text-slate-400 py-8 text-center">
                       Nenhum agente associado.{" "}
                       {isAdmin && (
-                        <button onClick={openAddAgent} className="text-cyan-400 hover:underline">
+                        <button onClick={openAddAgent} className="text-cyan-400 hover:underline font-medium">
                           Adicionar agora
                         </button>
                       )}
@@ -428,38 +474,44 @@ const K2TalksQueueDetail = () => {
                           a.presence &&
                           a.presence.status === "online" &&
                           now - new Date(a.presence.last_heartbeat).getTime() < ONLINE_WINDOW_MS;
+                        const isPresenceOnly = a.id.startsWith("presence:");
                         return (
                           <li
                             key={a.id}
-                            className="flex items-center gap-3 p-2 rounded-lg border border-slate-800 bg-slate-950/40"
+                            className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:bg-slate-900/80 transition-colors"
                           >
                             <div className="relative">
-                              <Avatar className="h-9 w-9">
+                              <Avatar className="h-10 w-10 ring-1 ring-slate-700">
                                 <AvatarImage src={a.profile?.avatar_url ?? undefined} />
-                                <AvatarFallback className="text-xs">
+                                <AvatarFallback className="text-xs font-semibold bg-slate-700 text-slate-100">
                                   {(a.profile?.name || "?").slice(0, 2).toUpperCase()}
                                 </AvatarFallback>
                               </Avatar>
-                              <Circle
-                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ${
-                                  isOnline
-                                    ? "fill-emerald-400 text-emerald-400"
-                                    : "fill-slate-600 text-slate-600"
+                              <span
+                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-slate-950 ${
+                                  isOnline ? "bg-emerald-400" : "bg-slate-500"
                                 }`}
                               />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium truncate">
+                              <div className="text-sm font-semibold text-white truncate">
                                 {a.profile?.name || "Sem nome"}
                               </div>
-                              <div className="text-[10px] text-muted-foreground flex items-center gap-2">
+                              <div className="text-[11px] text-slate-400 flex items-center gap-2">
                                 <span className="truncate">{a.profile?.email}</span>
-                                <Badge variant="outline" className="text-[9px] py-0">
+                                <Badge
+                                  className="text-[9px] py-0 border-0"
+                                  style={
+                                    isPresenceOnly
+                                      ? { backgroundColor: "#334155", color: "#cbd5e1" }
+                                      : { backgroundColor: `${color}33`, color: color }
+                                  }
+                                >
                                   {a.role_in_queue}
                                 </Badge>
                               </div>
                               {a.presence?.last_heartbeat && (
-                                <div className="text-[10px] text-muted-foreground mt-0.5">
+                                <div className="text-[10px] text-slate-500 mt-0.5">
                                   {isOnline
                                     ? "online agora"
                                     : `visto há ${formatDistanceToNow(
@@ -469,7 +521,7 @@ const K2TalksQueueDetail = () => {
                                 </div>
                               )}
                             </div>
-                            {isAdmin && (
+                            {isAdmin && !isPresenceOnly && (
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -486,19 +538,19 @@ const K2TalksQueueDetail = () => {
                   )}
                 </Card>
 
-                <Card className="p-4 bg-slate-900/40 border-slate-800 lg:col-span-3">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-3">
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold flex items-center gap-2">
-                      <MessagesSquare className="h-4 w-4 text-cyan-400" />
+                    <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <MessagesSquare className="h-4 w-4" style={{ color }} />
                       Fila atual de clientes
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge className="bg-slate-700/70 text-slate-100 border-0 text-[10px]">
                         {conversations.length}
                       </Badge>
                     </h3>
                   </div>
 
                   {conversations.length === 0 ? (
-                    <div className="text-xs text-muted-foreground py-8 text-center">
+                    <div className="text-sm text-slate-400 py-8 text-center">
                       Sem conversas em aberto nesta fila.
                     </div>
                   ) : (
@@ -507,13 +559,13 @@ const K2TalksQueueDetail = () => {
                         {conversations.map((c) => (
                           <li
                             key={c.id}
-                            className="flex items-center justify-between gap-3 p-2 rounded-lg border border-slate-800 bg-slate-950/40 hover:border-cyan-500/30 transition-colors"
+                            className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 transition-colors"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="text-sm font-medium truncate">
+                              <div className="text-sm font-semibold text-white truncate">
                                 {c.client_name || c.phone}
                               </div>
-                              <div className="text-[10px] text-muted-foreground">
+                              <div className="text-[11px] text-slate-400">
                                 {c.phone}
                                 {c.last_message_at && (
                                   <>
@@ -533,8 +585,12 @@ const K2TalksQueueDetail = () => {
                                 </Badge>
                               )}
                               <Badge
-                                variant={c.assigned_to ? "outline" : "secondary"}
-                                className="text-[9px]"
+                                className="text-[10px] border-0 font-medium"
+                                style={
+                                  c.assigned_to
+                                    ? { backgroundColor: `${color}33`, color: color }
+                                    : { backgroundColor: "#78350f", color: "#fcd34d" }
+                                }
                               >
                                 {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
                               </Badge>
