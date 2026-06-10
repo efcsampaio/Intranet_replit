@@ -118,6 +118,8 @@ const K2TalksQueueDetail = () => {
   const [newAgentId, setNewAgentId] = useState<string>("");
   const [newAgentRole, setNewAgentRole] = useState("operador");
   const [openedConv, setOpenedConv] = useState<{ phone: string | null; clientName: string | null } | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const isAdmin = user?.role === "admin";
 
