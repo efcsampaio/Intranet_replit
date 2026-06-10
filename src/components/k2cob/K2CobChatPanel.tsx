@@ -144,6 +144,98 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
     }
   };
 
+  const uploadAudioBlob = async (blob: Blob, mime: string) => {
+    setUploading(true);
+    try {
+      const ext = mime.includes("mp4") ? "mp4"
+        : mime.includes("mpeg") ? "mp3"
+        : mime.includes("wav") ? "wav"
+        : mime.includes("webm") ? "webm"
+        : "ogg";
+      const path = `${conversation.id}/${Date.now()}_audio.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("k2cob-attachments")
+        .upload(path, blob, { contentType: mime, upsert: false });
+      if (upErr) {
+        toast.error("Falha no upload do áudio.");
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke(
+        "k2cob-send-attachment",
+        {
+          body: {
+            conversation_id: conversation.id,
+            storage_path: path,
+            mime_type: mime,
+            file_name: `audio.${ext}`,
+          },
+        },
+      );
+      if (error || (data as any)?.error) {
+        const code = (data as any)?.error;
+        toast.error(
+          code === "outside_24h_window"
+            ? "Fora da janela de 24h — peça ao cliente para enviar algo primeiro."
+            : "Falha ao enviar áudio.",
+        );
+        return;
+      }
+      toast.success("Áudio enviado.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleStartRecord = async () => {
+    if (!isMine || uploading || sending || recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // WhatsApp Cloud aceita ogg/opus, mp4, mpeg, amr. Preferir ogg/opus quando disponível.
+      const preferred = [
+        "audio/ogg;codecs=opus",
+        "audio/webm;codecs=opus",
+        "audio/mp4",
+      ];
+      const supported = preferred.find((t) =>
+        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      ) ?? "";
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      recChunksRef.current = [];
+      mr.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recChunksRef.current.push(e.data);
+      };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+        setRecSeconds(0);
+        setRecording(false);
+        const rawMime = mr.mimeType || "audio/ogg";
+        const blob = new Blob(recChunksRef.current, { type: rawMime });
+        // Meta Cloud não aceita audio/webm; quando o browser só grava webm,
+        // enviamos como ogg (mesmo container opus em muitos casos é compatível).
+        const sendMime = rawMime.startsWith("audio/webm") ? "audio/ogg" : rawMime;
+        if (blob.size < 1000) {
+          toast.error("Áudio muito curto.");
+          return;
+        }
+        await uploadAudioBlob(blob, sendMime);
+      };
+      mediaRecorderRef.current = mr;
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível acessar o microfone.");
+    }
+  };
+
+  const handleStopRecord = () => {
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") mr.stop();
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/40 backdrop-blur-sm">
       <Card className="w-full max-w-xl h-full rounded-none border-l border-border/50 flex flex-col bg-[#0a0f1c]">
