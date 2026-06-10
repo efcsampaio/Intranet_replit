@@ -359,31 +359,46 @@ const K2TalksQueueDetail = () => {
           ) : (
             <>
               <Card
-                className="p-5 border-slate-800 bg-slate-900/40 mb-5"
-                style={{ borderTopColor: color, borderTopWidth: 3 }}
+                className="relative p-5 border border-slate-700/60 bg-slate-900/70 mb-5 overflow-hidden"
+                style={{
+                  borderTopColor: color,
+                  borderTopWidth: 4,
+                  boxShadow: `0 1px 0 0 ${color}22 inset`,
+                }}
               >
-                <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div
+                  className="absolute inset-x-0 top-0 h-28 opacity-40 pointer-events-none"
+                  style={{ background: `radial-gradient(120% 80% at 0% 0%, ${color}33, transparent 60%)` }}
+                />
+                <div className="relative flex items-start justify-between gap-4 flex-wrap">
                   <div className="flex items-start gap-3 min-w-0">
                     <div
-                      className="h-12 w-12 rounded-lg flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: `${color}1a` }}
+                      className="h-12 w-12 rounded-xl flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: `${color}26`,
+                        color: color,
+                        boxShadow: `inset 0 0 0 1px ${color}55`,
+                      }}
                     >
                       <Icon className="h-6 w-6" />
                     </div>
                     <div className="min-w-0">
-                      <h1 className="text-xl font-bold flex items-center gap-2 flex-wrap">
+                      <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2 flex-wrap">
                         {queue.name}
                         {persona && (
-                          <Badge variant="outline" className="gap-1 text-[10px]">
+                          <Badge
+                            className="gap-1 text-[10px] border-0 font-semibold"
+                            style={{ backgroundColor: `${color}33`, color: color }}
+                          >
                             <Bot className="h-3 w-3" />
                             {persona.name}
                           </Badge>
                         )}
                       </h1>
-                      <p className="text-xs text-muted-foreground mt-1">{queue.description}</p>
-                      <div className="flex flex-wrap gap-1.5 mt-2">
+                      <p className="text-sm text-slate-300 mt-1.5">{queue.description}</p>
+                      <div className="flex flex-wrap gap-1.5 mt-2.5">
                         {queue.allowed_roles.map((r) => (
-                          <Badge key={r} variant="secondary" className="text-[9px]">
+                          <Badge key={r} className="text-[10px] bg-slate-700/70 text-slate-100 border-0">
                             {r}
                           </Badge>
                         ))}
@@ -391,7 +406,7 @@ const K2TalksQueueDetail = () => {
                     </div>
                   </div>
                   {queue.route_path && (
-                    <Button asChild variant="default" size="sm" className="gap-2">
+                    <Button asChild variant="default" size="sm" className="gap-2 relative">
                       <Link to={queue.route_path}>
                         Abrir workspace
                         <ExternalLink className="h-4 w-4" />
@@ -402,26 +417,24 @@ const K2TalksQueueDetail = () => {
               </Card>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Agentes online</div>
-                  <div className="text-2xl font-bold text-emerald-400 mt-1">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
+                  <div className="text-3xl font-bold text-emerald-400 mt-1">
                     {stats.online}
-                    <span className="text-sm text-muted-foreground font-normal">
-                      /{stats.total}
-                    </span>
+                    <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
                   </div>
                 </Card>
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Aguardando</div>
-                  <div className="text-2xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
+                  <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
                 </Card>
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Em atendimento</div>
-                  <div className="text-2xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
+                  <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
                 </Card>
-                <Card className="p-3 bg-slate-900/40 border-slate-800">
-                  <div className="text-[10px] uppercase text-muted-foreground">Persona modelo</div>
-                  <div className="text-sm font-medium mt-1 truncate">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
+                  <div className="text-sm font-semibold text-white mt-2 truncate">
                     {persona ? persona.model.split("/")[1] || persona.model : "—"}
                   </div>
                 </Card>
