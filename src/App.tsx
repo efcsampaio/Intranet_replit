@@ -38,6 +38,8 @@ const DevMapaLeve = lazy(() => import("./pages/DevMapaLeve"));
 const TI = lazy(() => import("./pages/TI"));
 const K2Cob = lazy(() => import("./pages/K2Cob"));
 const K2Talks = lazy(() => import("./pages/K2Talks"));
+const K2TalksQueueDetail = lazy(() => import("./pages/K2TalksQueueDetail"));
+
 const RH = lazy(() => import("./pages/RH"));
 
 
