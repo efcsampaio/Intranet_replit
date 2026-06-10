@@ -93,6 +93,8 @@ export default function K2CobSupervisorCardModal({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [agents, setAgents] = useState<{ user_id: string; name: string }[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const canAct =
     bucket === "fila" ||
@@ -213,6 +215,29 @@ export default function K2CobSupervisorCardModal({
     return base;
   }, [rows, search, paidIds, bucket]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [bucket, search, rows.length]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paged = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page],
+  );
+
+  const outcomeStats = useMemo(() => {
+    if (bucket !== "encerradas_periodo") return null;
+    let sucesso = 0;
+    let semSucesso = 0;
+    let outros = 0;
+    rows.forEach((r) => {
+      if (r.outcome === "sucesso") sucesso++;
+      else if (r.outcome === "sem_sucesso") semSucesso++;
+      else outros++;
+    });
+    return { sucesso, semSucesso, outros, total: rows.length };
+  }, [rows, bucket]);
+
   const selected = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
     [rows, selectedId],
@@ -270,6 +295,64 @@ export default function K2CobSupervisorCardModal({
 
         {!selected ? (
           <>
+            {outcomeStats && outcomeStats.total > 0 && (
+              <div className="rounded-lg border border-white/10 bg-slate-900/60 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-semibold text-slate-200 uppercase tracking-wide">
+                    Resultado das negociações
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {outcomeStats.total} encerrada{outcomeStats.total === 1 ? "" : "s"}
+                  </div>
+                </div>
+                <div className="flex h-3 w-full overflow-hidden rounded bg-slate-800">
+                  {outcomeStats.sucesso > 0 && (
+                    <div
+                      className="bg-emerald-500 transition-all"
+                      style={{ width: `${(outcomeStats.sucesso / outcomeStats.total) * 100}%` }}
+                      title={`Sucesso: ${outcomeStats.sucesso}`}
+                    />
+                  )}
+                  {outcomeStats.semSucesso > 0 && (
+                    <div
+                      className="bg-rose-500 transition-all"
+                      style={{ width: `${(outcomeStats.semSucesso / outcomeStats.total) * 100}%` }}
+                      title={`Sem sucesso: ${outcomeStats.semSucesso}`}
+                    />
+                  )}
+                  {outcomeStats.outros > 0 && (
+                    <div
+                      className="bg-amber-500 transition-all"
+                      style={{ width: `${(outcomeStats.outros / outcomeStats.total) * 100}%` }}
+                      title={`Outros: ${outcomeStats.outros}`}
+                    />
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-3 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                    <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Sucesso{" "}
+                    <strong>{outcomeStats.sucesso}</strong>
+                    <span className="text-muted-foreground">
+                      ({outcomeStats.total ? Math.round((outcomeStats.sucesso / outcomeStats.total) * 100) : 0}%)
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-rose-300">
+                    <span className="h-2 w-2 rounded-sm bg-rose-500" /> Sem sucesso{" "}
+                    <strong>{outcomeStats.semSucesso}</strong>
+                    <span className="text-muted-foreground">
+                      ({outcomeStats.total ? Math.round((outcomeStats.semSucesso / outcomeStats.total) * 100) : 0}%)
+                    </span>
+                  </span>
+                  {outcomeStats.outros > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-amber-300">
+                      <span className="h-2 w-2 rounded-sm bg-amber-500" /> Outros{" "}
+                      <strong>{outcomeStats.outros}</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="relative">
               <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -293,7 +376,7 @@ export default function K2CobSupervisorCardModal({
                 </div>
               ) : (
                 <ul className="divide-y divide-white/5">
-                  {filtered.map((c) => {
+                  {paged.map((c) => {
                     const isPaid = !!paidIds?.has(c.id);
                     return (
                     <li key={c.id}>
@@ -374,6 +457,54 @@ export default function K2CobSupervisorCardModal({
                 </ul>
               )}
             </div>
+
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="text-[11px] text-muted-foreground">
+                  Página {page} de {totalPages} · {filtered.length} cliente{filtered.length === 1 ? "" : "s"}
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs border-primary/40 text-primary hover:bg-primary/10"
+                    disabled={page === 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Anterior
+                  </Button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter((n) => n === 1 || n === totalPages || Math.abs(n - page) <= 1)
+                    .map((n, idx, arr) => (
+                      <span key={n} className="inline-flex items-center">
+                        {idx > 0 && n - arr[idx - 1] > 1 && (
+                          <span className="px-1 text-xs text-muted-foreground">…</span>
+                        )}
+                        <Button
+                          size="sm"
+                          variant={n === page ? "default" : "outline"}
+                          className={cn(
+                            "h-7 w-7 p-0 text-xs",
+                            n !== page && "border-primary/40 text-primary hover:bg-primary/10",
+                          )}
+                          onClick={() => setPage(n)}
+                        >
+                          {n}
+                        </Button>
+                      </span>
+                    ))}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs border-primary/40 text-primary hover:bg-primary/10"
+                    disabled={page === totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Próxima
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <SupervisorConversationDetail
