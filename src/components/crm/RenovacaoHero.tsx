@@ -72,12 +72,16 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
               key={bucket}
               onClick={() => onSelectBucket(bucket)}
               aria-label={`Filtrar por ${label}`}
-              className={`absolute -translate-x-1/2 flex flex-col items-center justify-center px-2 py-1 rounded-lg transition-all duration-300 ${
+              className={`absolute flex flex-col items-center justify-center px-2 py-1 rounded-lg transition-all duration-300 ${
                 isActive
-                  ? "ring-2 ring-white/60 scale-110 bg-black/15 backdrop-blur-[1px]"
-                  : "hover:scale-110 hover:bg-black/10"
+                  ? "ring-2 ring-white/60 bg-black/15 backdrop-blur-[1px]"
+                  : "hover:bg-black/10"
               }`}
-              style={{ left: `${x}%`, top: "50%", transform: `translate(-50%, -50%) ${isActive ? "scale(1.1)" : ""}` }}
+              style={{
+                left: `${x}%`,
+                top: "52%",
+                transform: `translate(-50%, -50%) scale(${isActive ? 1.1 : 1})`,
+              }}
             >
               <span
                 className={`font-display font-extrabold tabular-nums leading-none ${textClass} drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]`}
