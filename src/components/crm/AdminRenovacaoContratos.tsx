@@ -129,6 +129,14 @@ export function AdminRenovacaoContratos() {
 
   return (
     <div className="space-y-6">
+      {/* Hero foguete com KPIs reais sobrepostos */}
+      <RenovacaoHero
+        kpis={kpis}
+        loading={kpisLoading}
+        activeBucket={bucket}
+        onSelectBucket={(b) => { setBucket(bucket === b ? "todos" : b); setPage(0); }}
+      />
+
       {/* Header com ações */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
@@ -138,6 +146,9 @@ export function AdminRenovacaoContratos() {
           </h2>
           <p className="text-sm text-slate-400 mt-1">
             Antecipe a renovação e reduza cancelamentos. Base sincronizada do IXC.
+            {kpis && (
+              <> · Total <strong className="text-slate-200">{kpis.total.toLocaleString("pt-BR")}</strong> · Críticos <strong className="text-red-300">{(kpis.vencido + kpis.vence_30d).toLocaleString("pt-BR")}</strong></>
+            )}
           </p>
         </div>
         <div className="flex gap-2">
@@ -149,43 +160,14 @@ export function AdminRenovacaoContratos() {
             <RefreshCcw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             Sync completo
           </Button>
+          {bucket !== "todos" && (
+            <Button variant="ghost" size="sm" onClick={() => { setBucket("todos"); setPage(0); }}>
+              Limpar filtro de etapa
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* KPIs por bucket */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {(Object.keys(BUCKET_META) as RenovacaoBucket[]).map((b) => {
-          const meta = BUCKET_META[b];
-          const Icon = meta.icon;
-          const count = kpis?.[b] ?? 0;
-          const isActive = bucket === b;
-          return (
-            <button
-              key={b}
-              onClick={() => { setBucket(isActive ? "todos" : b); setPage(0); }}
-              className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br ${meta.color} p-4 text-left transition-all hover:scale-[1.02] hover:shadow-lg ${isActive ? "ring-2 ring-k2-cyan/60 shadow-[0_0_24px_rgba(0,217,163,0.25)]" : ""}`}
-            >
-              <div className="flex items-start justify-between mb-2">
-                <Icon className="h-5 w-5 opacity-90" />
-                <span className="text-2xl font-bold tabular-nums">
-                  {kpisLoading ? "…" : count.toLocaleString("pt-BR")}
-                </span>
-              </div>
-              <div className="text-xs font-medium uppercase tracking-wide opacity-90">{meta.label}</div>
-              <div className="text-[10px] opacity-70 mt-0.5">{meta.description}</div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Totais agregados */}
-      {kpis && (
-        <div className="text-xs text-slate-400 flex items-center gap-4">
-          <span>Total: <strong className="text-slate-200">{kpis.total.toLocaleString("pt-BR")}</strong></span>
-          <span>•</span>
-          <span>Críticos (vencidos + 30d): <strong className="text-red-300">{(kpis.vencido + kpis.vence_30d).toLocaleString("pt-BR")}</strong></span>
-        </div>
-      )}
 
       {/* Filtros */}
       <Card className="bg-slate-900/60 border-white/10 p-4">
