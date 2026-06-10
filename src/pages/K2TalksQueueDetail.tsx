@@ -204,10 +204,7 @@ const K2TalksQueueDetail = () => {
           })),
         );
 
-            status: r.status_renovacao,
-            last_message_at: r.updated_at,
-          })),
-        );
+
       } else {
         setConversations([]);
       }
