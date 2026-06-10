@@ -9,20 +9,23 @@ interface Props {
   onSelectBucket: (b: RenovacaoBucket) => void;
 }
 
-// Centros horizontais (%) de cada compartimento na imagem 1584x672 (rocket-v2)
+// Centros (x, y em % da imagem 1584x672) de cada compartimento — seguem a
+// inclinação real do foguete (~ -3°, subindo da esquerda para a direita).
+const ROCKET_TILT_DEG = -3.2;
 const COMPARTMENTS: Array<{
   bucket: RenovacaoBucket;
   label: string;
   sub: string;
   x: number;
+  y: number;
   textClass: string;
   labelClass: string;
 }> = [
-  { bucket: "vencido",   x: 27.0, label: "VENCIDOS",  sub: "Já venceram",        textClass: "text-white",  labelClass: "text-red-100" },
-  { bucket: "vence_30d", x: 37.0, label: "30 DIAS",   sub: "Urgência alta",      textClass: "text-white",  labelClass: "text-orange-100" },
-  { bucket: "vence_60d", x: 46.0, label: "60 DIAS",   sub: "Janela ideal",       textClass: "text-slate-900", labelClass: "text-yellow-900" },
-  { bucket: "vence_90d", x: 55.5, label: "90 DIAS",   sub: "Preparar abordagem", textClass: "text-white",  labelClass: "text-sky-50" },
-  { bucket: "acima_90d", x: 65.0, label: "+ 90 DIAS", sub: "Sem urgência",       textClass: "text-white",  labelClass: "text-emerald-50" },
+  { bucket: "vencido",   x: 26.5, y: 40.5, label: "VENCIDOS",  sub: "Já venceram",        textClass: "text-white",     labelClass: "text-red-50" },
+  { bucket: "vence_30d", x: 35.7, y: 39.0, label: "30 DIAS",   sub: "Urgência alta",      textClass: "text-white",     labelClass: "text-orange-50" },
+  { bucket: "vence_60d", x: 45.5, y: 37.5, label: "60 DIAS",   sub: "Janela ideal",       textClass: "text-slate-900", labelClass: "text-yellow-900" },
+  { bucket: "vence_90d", x: 54.9, y: 36.0, label: "90 DIAS",   sub: "Preparar abordagem", textClass: "text-white",     labelClass: "text-sky-50" },
+  { bucket: "acima_90d", x: 64.4, y: 34.5, label: "+ 90 DIAS", sub: "Sem urgência",       textClass: "text-white",     labelClass: "text-emerald-50" },
 ];
 
 function fmt(n?: number): string {
