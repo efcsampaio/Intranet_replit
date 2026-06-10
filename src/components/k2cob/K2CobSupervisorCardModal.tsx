@@ -465,6 +465,16 @@ function SupervisorConversationDetail({
 
   return (
     <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+      {paid && (
+        <div className="p-3 rounded border-2 border-emerald-400/70 bg-emerald-500/15 animate-pulse">
+          <div className="text-sm font-bold text-emerald-200 flex items-center gap-2">
+            ✓ Cliente quitou a dívida no IXC
+          </div>
+          <div className="text-[11px] text-emerald-300/90 mt-0.5">
+            Os títulos em atraso deste contrato sumiram. Encerre o atendimento como sucesso.
+          </div>
+        </div>
+      )}
       {/* Cabeçalho cliente */}
       <div className="flex items-start gap-3 p-3 rounded border border-white/10 bg-slate-900/60">
         <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center shrink-0">
