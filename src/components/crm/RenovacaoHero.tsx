@@ -1,5 +1,6 @@
-import rocketAsset from "@/assets/renovacao-rocket.jpeg.asset.json";
+import rocketAsset from "@/assets/rocket-clean.png.asset.json";
 import type { RenovacaoBucket, RenovacaoKpis } from "@/hooks/useRenovacaoContratos";
+import { Target, TrendingUp, ShieldAlert } from "lucide-react";
 
 interface Props {
   kpis?: RenovacaoKpis;
@@ -8,29 +9,20 @@ interface Props {
   onSelectBucket: (b: RenovacaoBucket) => void;
 }
 
-// Posições (em % da imagem 1536x1023) onde os números originais estão.
-// Sobrepomos nossos números reais por cima — mantendo o visual do foguete.
+// Posições (% sobre a imagem 1584x672) dos centros de cada compartimento.
 const COMPARTMENTS: Array<{
   bucket: RenovacaoBucket;
-  x: number; // % horizontal (centro)
-  y: number; // % vertical  (centro do número grande)
-  glow: string;
+  label: string;
+  sub: string;
+  x: number;
+  textClass: string;
 }> = [
-  { bucket: "vencido",   x: 25.0, y: 43.5, glow: "shadow-[0_0_30px_rgba(248,113,113,0.55)]" },
-  { bucket: "vence_30d", x: 34.2, y: 43.5, glow: "shadow-[0_0_30px_rgba(251,146,60,0.55)]" },
-  { bucket: "vence_60d", x: 42.4, y: 43.5, glow: "shadow-[0_0_30px_rgba(250,204,21,0.45)]" },
-  { bucket: "vence_90d", x: 51.5, y: 43.5, glow: "shadow-[0_0_30px_rgba(56,189,248,0.55)]" },
-  { bucket: "acima_90d", x: 60.2, y: 43.5, glow: "shadow-[0_0_30px_rgba(74,222,128,0.55)]" },
+  { bucket: "vencido",   x: 25.4, label: "Vencidos",   sub: "Já venceram",         textClass: "text-red-300" },
+  { bucket: "vence_30d", x: 36.2, label: "30 dias",    sub: "Urgência alta",       textClass: "text-orange-300" },
+  { bucket: "vence_60d", x: 45.6, label: "60 dias",    sub: "Janela ideal",        textClass: "text-yellow-200" },
+  { bucket: "vence_90d", x: 54.5, label: "90 dias",    sub: "Preparar abordagem",  textClass: "text-sky-300" },
+  { bucket: "acima_90d", x: 63.0, label: "+ 90 dias",  sub: "Sem urgência",        textClass: "text-emerald-300" },
 ];
-
-const COMPARTMENT_COLORS: Record<RenovacaoBucket, string> = {
-  vencido: "text-red-300",
-  vence_30d: "text-orange-300",
-  vence_60d: "text-yellow-200",
-  vence_90d: "text-sky-300",
-  acima_90d: "text-emerald-300",
-  sem_vencimento: "text-slate-300",
-};
 
 function fmt(n?: number): string {
   if (n == null) return "—";
@@ -38,89 +30,152 @@ function fmt(n?: number): string {
 }
 
 export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: Props) {
-  const emRisco = (kpis?.vencido ?? 0) + (kpis?.vence_30d ?? 0);
-  const aRenovar = kpis?.acima_90d ?? 0;
   const total = kpis?.total ?? 0;
-  const progresso = total > 0 ? Math.min(100, Math.round(((total - emRisco) / total) * 100)) : 0;
+  const emRisco = (kpis?.vencido ?? 0) + (kpis?.vence_30d ?? 0);
+  const aRenovar = (kpis?.vence_60d ?? 0) + (kpis?.vence_90d ?? 0) + (kpis?.acima_90d ?? 0);
+  const progresso = total > 0 ? Math.round((aRenovar / total) * 100) : 0;
 
   return (
-    <div
-      className="relative w-full overflow-hidden rounded-3xl border border-white/10 bg-[#06070d]"
-      style={{ aspectRatio: "1536 / 1023" }}
-    >
-      {/* Imagem base do foguete */}
-      <img
-        src={rocketAsset.url}
-        alt="Jornada da renovação"
-        className="absolute inset-0 h-full w-full object-cover select-none pointer-events-none"
-        draggable={false}
-      />
-
-      {/* Cobre a tag "Sync increment" do canto superior direito da imagem (visual) */}
-      <div className="absolute top-[5.5%] right-[3%] h-[5%] w-[14%] rounded-xl bg-[#06070d]" aria-hidden />
-
-      {/* Overlays clicáveis nos 5 compartimentos */}
-      {COMPARTMENTS.map(({ bucket, x, y, glow }) => {
-        const count = kpis?.[bucket] ?? 0;
-        const isActive = activeBucket === bucket;
-        return (
-          <button
-            key={bucket}
-            onClick={() => onSelectBucket(bucket)}
-            aria-label={`Filtrar por ${bucket}`}
-            className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center
-              rounded-xl px-3 py-2 transition-all duration-300
-              ${isActive ? "ring-2 ring-k2-cyan/70 bg-black/40 backdrop-blur-sm scale-105" : "hover:scale-110 hover:bg-black/30 hover:backdrop-blur-sm"}
-            `}
-            style={{ left: `${x}%`, top: `${y}%`, minWidth: "8.5%" }}
-          >
-            <span
-              className={`font-display font-bold tabular-nums leading-none ${COMPARTMENT_COLORS[bucket]} ${glow} drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]`}
-              style={{ fontSize: "clamp(14px, 2.2vw, 38px)" }}
-            >
-              {loading ? "…" : fmt(count)}
-            </span>
-          </button>
-        );
-      })}
-
-      {/* Cobre os números originais da barra inferior */}
-      {/* "Em risco" valor */}
+    <div className="relative w-full overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#070a14] via-[#080612] to-[#04060c]">
+      {/* Fundo estelar sutil */}
       <div
-        className="absolute -translate-x-1/2 -translate-y-1/2 flex items-baseline justify-center rounded-md bg-[#0c1419] px-2"
-        style={{ left: "49.8%", top: "87.2%", minWidth: "9%" }}
-      >
-        <span
-          className="font-display font-bold tabular-nums text-red-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
-          style={{ fontSize: "clamp(14px, 1.9vw, 30px)" }}
-        >
-          {loading ? "…" : fmt(emRisco)}
-        </span>
-      </div>
-
-      {/* "A renovar" valor */}
-      <div
-        className="absolute -translate-x-1/2 -translate-y-1/2 flex items-baseline justify-center rounded-md bg-[#0c1419] px-2"
-        style={{ left: "84.6%", top: "87.2%", minWidth: "5%" }}
-      >
-        <span
-          className="font-display font-bold tabular-nums text-emerald-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
-          style={{ fontSize: "clamp(14px, 1.9vw, 30px)" }}
-        >
-          {loading ? "…" : fmt(total - emRisco)}
-        </span>
-      </div>
-
-      {/* Barra de progresso por cima da barra estática (mostra avanço real) */}
-      <div
-        className="absolute h-[1%] rounded-full bg-emerald-400/80 shadow-[0_0_12px_rgba(74,222,128,0.7)] transition-all duration-700"
+        className="pointer-events-none absolute inset-0 opacity-60"
         style={{
-          left: "55%",
-          top: "88.3%",
-          width: `${Math.max(2, (progresso / 100) * 24)}%`,
+          backgroundImage:
+            "radial-gradient(circle at 20% 30%, rgba(99,102,241,0.08), transparent 40%), radial-gradient(circle at 80% 70%, rgba(16,185,129,0.08), transparent 40%)",
         }}
-        aria-hidden
       />
+
+      <div className="relative px-6 pt-7 md:px-10 md:pt-9">
+        {/* Título */}
+        <div className="max-w-xl">
+          <h2 className="font-display text-2xl md:text-3xl text-slate-100 leading-tight">
+            Impulsione cada contrato.
+          </h2>
+          <h2 className="font-display text-2xl md:text-3xl text-emerald-300 leading-tight">
+            Alcance a renovação.
+          </h2>
+          <p className="text-sm text-slate-400 mt-2">
+            A jornada da renovação em etapas — clique em uma fase para filtrar.
+          </p>
+        </div>
+      </div>
+
+      {/* Foguete (tamanho contido, centralizado) */}
+      <div className="relative mx-auto mt-2 w-full max-w-5xl px-4">
+        <div className="relative w-full" style={{ aspectRatio: "1584 / 672" }}>
+          <img
+            src={rocketAsset.url}
+            alt="Foguete da renovação"
+            className="absolute inset-0 h-full w-full object-contain select-none pointer-events-none"
+            draggable={false}
+          />
+
+          {/* Números sobre cada compartimento */}
+          {COMPARTMENTS.map(({ bucket, x, textClass }) => {
+            const count = kpis?.[bucket] ?? 0;
+            const isActive = activeBucket === bucket;
+            return (
+              <button
+                key={bucket}
+                onClick={() => onSelectBucket(bucket)}
+                aria-label={`Filtrar por ${bucket}`}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center px-2 py-1 rounded-lg transition-all duration-300 ${
+                  isActive
+                    ? "ring-2 ring-white/40 bg-black/30 backdrop-blur-[2px] scale-110"
+                    : "hover:scale-110 hover:bg-black/20"
+                }`}
+                style={{ left: `${x}%`, top: "58%" }}
+              >
+                <span
+                  className={`font-display font-bold tabular-nums leading-none ${textClass} drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]`}
+                  style={{ fontSize: "clamp(14px, 1.8vw, 28px)" }}
+                >
+                  {loading ? "…" : fmt(count)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Legendas das fases (linha abaixo do foguete, alinhadas aos compartimentos) */}
+      <div className="relative mx-auto w-full max-w-5xl px-4 pb-1">
+        <div className="relative h-14">
+          {COMPARTMENTS.map(({ bucket, x, label, sub, textClass }) => {
+            const isActive = activeBucket === bucket;
+            return (
+              <button
+                key={bucket}
+                onClick={() => onSelectBucket(bucket)}
+                className={`absolute -translate-x-1/2 text-center transition-opacity ${
+                  isActive ? "opacity-100" : "opacity-80 hover:opacity-100"
+                }`}
+                style={{ left: `${x}%`, top: 0 }}
+              >
+                <div className={`text-[11px] md:text-xs font-semibold uppercase tracking-wide ${textClass}`}>
+                  {label}
+                </div>
+                <div className="text-[10px] text-slate-500">{sub}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Barra de stats inferior (fora da imagem, harmônica) */}
+      <div className="relative mx-4 mb-5 md:mx-8 md:mb-7 rounded-2xl border border-white/10 bg-black/40 backdrop-blur-sm">
+        <div className="grid grid-cols-1 md:grid-cols-[1.2fr_2fr_1fr] gap-4 md:gap-6 p-4 md:p-5 items-center">
+          {/* Objetivo */}
+          <div className="flex items-start gap-3">
+            <div className="rounded-lg bg-emerald-500/10 p-2 ring-1 ring-emerald-500/20">
+              <Target className="h-5 w-5 text-emerald-400" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-emerald-300">Nosso objetivo</div>
+              <div className="text-xs text-slate-400 leading-relaxed">
+                Levar o máximo de contratos em <span className="text-red-300">risco</span> para o caminho da{" "}
+                <span className="text-emerald-300">renovação</span>.
+              </div>
+            </div>
+          </div>
+
+          {/* Progresso */}
+          <div className="flex items-center gap-3">
+            <div className="flex flex-col items-end">
+              <span className="text-[10px] uppercase tracking-wide text-slate-500">Em risco</span>
+              <span className="font-display text-xl md:text-2xl font-bold text-red-300 tabular-nums leading-none">
+                {loading ? "…" : fmt(emRisco)}
+              </span>
+            </div>
+            <div className="relative flex-1 h-2.5 rounded-full bg-white/5 overflow-hidden ring-1 ring-white/10">
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-300 shadow-[0_0_18px_rgba(74,222,128,0.6)] transition-all duration-700"
+                style={{ width: `${progresso}%` }}
+              />
+            </div>
+            <div className="flex flex-col items-start">
+              <span className="text-[10px] uppercase tracking-wide text-slate-500">A renovar</span>
+              <span className="font-display text-xl md:text-2xl font-bold text-emerald-300 tabular-nums leading-none">
+                {loading ? "…" : fmt(aRenovar)}
+              </span>
+            </div>
+          </div>
+
+          {/* Total */}
+          <div className="flex items-center justify-center md:justify-end gap-3">
+            <div className="rounded-lg bg-sky-500/10 p-2 ring-1 ring-sky-500/20">
+              <TrendingUp className="h-5 w-5 text-sky-400" />
+            </div>
+            <div className="text-right">
+              <div className="text-[10px] uppercase tracking-wide text-slate-500">Total ativo</div>
+              <div className="font-display text-xl md:text-2xl font-bold text-slate-100 tabular-nums leading-none">
+                {loading ? "…" : fmt(total)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
