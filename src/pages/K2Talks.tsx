@@ -146,6 +146,17 @@ const K2Talks = () => {
   const initials = (name: string | null, uid: string) =>
     (name || uid).split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
+  // Agente associado a exatamente uma fila (e não-admin) → vai direto pro workspace dela.
+  useEffect(() => {
+    if (loading || !user?.id || user.role === "admin") return;
+    const assigned = Object.entries(agentsByQueue)
+      .filter(([, list]) => list.some((a) => a.user_id === user.id))
+      .map(([key]) => key);
+    if (assigned.length === 1) {
+      navigate(`/k2talks/${assigned[0]}`, { replace: true });
+    }
+  }, [loading, agentsByQueue, user?.id, user?.role, navigate]);
+
   return (
     <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
       <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
