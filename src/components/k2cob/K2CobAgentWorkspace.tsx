@@ -710,6 +710,17 @@ function ChatView({
             }}
           />
           <Button
+            type="button"
+            variant={recording ? "destructive" : "ghost"}
+            size="icon"
+            onClick={recording ? handleStopRecord : handleStartRecord}
+            disabled={!isMine || uploading || sending}
+            title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+            className="shrink-0 text-primary hover:bg-primary hover:text-primary-foreground"
+          >
+            {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+          </Button>
+          <Button
             onClick={handleSend}
             disabled={!isMine || sending || !draft.trim()}
             className="bg-cyan-500 hover:bg-cyan-600 text-white"
@@ -718,7 +729,9 @@ function ChatView({
           </Button>
         </div>
         <p className="text-[10px] text-muted-foreground mt-1.5">
-          Enter envia. Use o clipe 📎 para anexar boleto/imagem (vai como legenda se houver texto).
+          {recording
+            ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+            : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
         </p>
       </div>
     </>
