@@ -8,6 +8,7 @@ import {
 } from "../_shared/whatsapp-cloud.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { loadRetencaoFinalProtegidos } from "../_shared/blacklist.ts";
+import { checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -117,6 +118,27 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Guarda global de compliance (Meta spam alert): blacklist + opt-out + throttle.
+    const guard = await checkOutbound(admin, {
+      phone: conv.phone,
+      clientId: conv.ixc_client_id,
+      contractId: conv.ixc_contract_id,
+      queueKey: "k2cob",
+    });
+    if (!guard.allowed) {
+      return new Response(
+        JSON.stringify({
+          error: `blocked_${guard.reason}`,
+          message: guard.message,
+          meta: guard.meta,
+        }),
+        {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+
     const creds = getCloudCredentials();
     if (!creds) {
       return new Response(
@@ -180,6 +202,15 @@ Deno.serve(async (req) => {
         },
       );
     }
+
+    // Log para throttle global do guard
+    await logOutbound(admin, {
+      phone: conv.phone,
+      queueKey: "k2cob",
+      functionName: "k2cob-send-message",
+    });
+
+
 
     // Detecta PIX (EMV copia-e-cola: começa com 000201 e é longo).
     // Quando o operador envia o PIX, a conversa passa para "aguardando_pagamento"

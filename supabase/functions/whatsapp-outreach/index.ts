@@ -7,6 +7,7 @@ import {
   firstName,
   renderTemplatePreview,
 } from "../_shared/whatsapp-cloud.ts";
+import { checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -92,6 +93,29 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Guarda global (Meta spam alert): blacklist + opt-out + throttle.
+    const guard = await checkOutbound(admin, {
+      phone,
+      queueKey: "outreach",
+    });
+    if (!guard.allowed) {
+      await admin.from("whatsapp_outreach").insert({
+        lead_id: lead?.id ?? body.lead_id ?? null,
+        phone,
+        message: "[blocked]",
+        mode,
+        status: "skipped",
+        error: `${guard.reason}: ${guard.message ?? ""}`.trim(),
+      });
+      return new Response(
+        JSON.stringify({ skipped: guard.reason, message: guard.message }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+
     const nome = firstName(lead?.name ?? body.variables?.nome ?? "");
     const provedor = String(lead?.provider ?? body.variables?.provedor ?? "").trim();
     const download = String(lead?.download ?? body.variables?.download ?? "").trim();
@@ -116,6 +140,14 @@ Deno.serve(async (req) => {
     });
 
     const message = renderTemplatePreview(templateName, variables);
+
+    if (sent.ok) {
+      await logOutbound(admin, {
+        phone,
+        queueKey: "outreach",
+        functionName: "whatsapp-outreach",
+      });
+    }
 
     await admin.from("whatsapp_outreach").insert({
       lead_id: lead?.id ?? body.lead_id ?? null,

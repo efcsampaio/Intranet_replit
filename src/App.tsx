@@ -37,6 +37,7 @@ const DevMonitorNap = lazy(() => import("./pages/DevMonitorNap"));
 const DevMapaLeve = lazy(() => import("./pages/DevMapaLeve"));
 const TI = lazy(() => import("./pages/TI"));
 const K2Cob = lazy(() => import("./pages/K2Cob"));
+const K2Talks = lazy(() => import("./pages/K2Talks"));
 const RH = lazy(() => import("./pages/RH"));
 
 
@@ -196,6 +197,10 @@ const router = createBrowserRouter([
   {
     path: "/k2cob",
     element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2Cob /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/k2talks",
+    element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2Talks /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/rh",

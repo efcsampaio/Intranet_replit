@@ -1,0 +1,154 @@
+// Guarda global para envios outbound de WhatsApp.
+// Atende ao alerta de spam da Meta aplicando três checagens centralizadas:
+//   1) blacklist (crm_blacklist)
+//   2) opt-out explícito do cliente (crm_optout)
+//   3) throttle por número (máx N envios/hora)
+//
+// Uso típico em qualquer função outbound:
+//   const guard = await checkOutbound(admin, { phone, queueKey: 'k2cob' });
+//   if (!guard.allowed) return Response com 409 { error: guard.reason }
+//   ... envia mensagem ...
+//   await logOutbound(admin, { phone, queueKey: 'k2cob', functionName: 'k2cob-send-message' });
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { loadBlacklist, normalizeBlacklistPhone } from "./blacklist.ts";
+
+export interface GuardInput {
+  phone: string;
+  clientId?: string | null;
+  contractId?: string | null;
+  queueKey?: string;
+  // Throttle: padrão 6 envios/hora por número. 0 desativa.
+  maxPerHour?: number;
+}
+
+export interface GuardResult {
+  allowed: boolean;
+  reason?: "blacklist" | "optout" | "throttle" | "invalid_phone";
+  message?: string;
+  meta?: Record<string, unknown>;
+}
+
+const DEFAULT_MAX_PER_HOUR = 6;
+
+export async function checkOutbound(
+  admin: ReturnType<typeof createClient>,
+  input: GuardInput,
+): Promise<GuardResult> {
+  const phoneNorm = normalizeBlacklistPhone(input.phone);
+  if (!phoneNorm) {
+    return { allowed: false, reason: "invalid_phone", message: "Telefone inválido." };
+  }
+
+  // 1) Blacklist (cliente nunca mais)
+  try {
+    const bl = await loadBlacklist(admin);
+    if (
+      bl.has({
+        phone: phoneNorm,
+        clientId: input.clientId ?? null,
+        contractId: input.contractId ?? null,
+      })
+    ) {
+      return {
+        allowed: false,
+        reason: "blacklist",
+        message: "Telefone na blacklist do CRM.",
+      };
+    }
+  } catch (e) {
+    console.warn("outbound-guard blacklist check failed:", e);
+  }
+
+  // 2) Opt-out explícito (cliente respondeu SAIR/PARAR/CANCELAR)
+  try {
+    const { data: opt } = await admin
+      .from("crm_optout")
+      .select("id")
+      .eq("phone", phoneNorm)
+      .maybeSingle();
+    if (opt) {
+      return {
+        allowed: false,
+        reason: "optout",
+        message: "Cliente solicitou opt-out (não receber mais mensagens).",
+      };
+    }
+  } catch (e) {
+    console.warn("outbound-guard optout check failed:", e);
+  }
+
+  // 3) Throttle por número
+  const maxPerHour = input.maxPerHour ?? DEFAULT_MAX_PER_HOUR;
+  if (maxPerHour > 0) {
+    try {
+      const sinceIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const { count } = await admin
+        .from("crm_outbound_log")
+        .select("id", { count: "exact", head: true })
+        .eq("phone", phoneNorm)
+        .gte("sent_at", sinceIso);
+      if ((count ?? 0) >= maxPerHour) {
+        return {
+          allowed: false,
+          reason: "throttle",
+          message: `Limite de ${maxPerHour} envios/hora atingido para este número.`,
+          meta: { count, maxPerHour },
+        };
+      }
+    } catch (e) {
+      console.warn("outbound-guard throttle check failed:", e);
+    }
+  }
+
+  return { allowed: true };
+}
+
+export async function logOutbound(
+  admin: ReturnType<typeof createClient>,
+  input: { phone: string; queueKey?: string; functionName?: string },
+): Promise<void> {
+  const phoneNorm = normalizeBlacklistPhone(input.phone);
+  if (!phoneNorm) return;
+  try {
+    await admin.from("crm_outbound_log").insert({
+      phone: phoneNorm,
+      queue_key: input.queueKey ?? null,
+      function_name: input.functionName ?? null,
+    });
+  } catch (e) {
+    console.warn("outbound-guard logOutbound failed:", e);
+  }
+}
+
+// Detecta intenção de opt-out em mensagens inbound.
+// Use no webhook ao receber mensagens do cliente.
+export function isOptOutMessage(text: string): boolean {
+  const t = (text || "").trim().toLowerCase();
+  if (!t) return false;
+  // Match palavras isoladas ou no início da mensagem.
+  return /^(sair|parar|cancelar|cancela|descadastrar|remover|stop|unsubscribe|nao quero mais|não quero mais)\b/i.test(
+    t,
+  );
+}
+
+export async function registerOptOut(
+  admin: ReturnType<typeof createClient>,
+  args: { phone: string; reason?: string; source?: string },
+): Promise<void> {
+  const phoneNorm = normalizeBlacklistPhone(args.phone);
+  if (!phoneNorm) return;
+  try {
+    await admin
+      .from("crm_optout")
+      .upsert(
+        {
+          phone: phoneNorm,
+          reason: args.reason ?? null,
+          source: args.source ?? null,
+        },
+        { onConflict: "phone", ignoreDuplicates: true },
+      );
+  } catch (e) {
+    console.warn("registerOptOut failed:", e);
+  }
+}

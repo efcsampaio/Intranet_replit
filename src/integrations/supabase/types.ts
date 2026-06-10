@@ -845,6 +845,54 @@ export type Database = {
         }
         Relationships: []
       }
+      crm_optout: {
+        Row: {
+          created_at: string
+          id: string
+          phone: string
+          reason: string | null
+          source: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          phone: string
+          reason?: string | null
+          source?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          phone?: string
+          reason?: string | null
+          source?: string | null
+        }
+        Relationships: []
+      }
+      crm_outbound_log: {
+        Row: {
+          function_name: string | null
+          id: number
+          phone: string
+          queue_key: string | null
+          sent_at: string
+        }
+        Insert: {
+          function_name?: string | null
+          id?: number
+          phone: string
+          queue_key?: string | null
+          sent_at?: string
+        }
+        Update: {
+          function_name?: string | null
+          id?: number
+          phone?: string
+          queue_key?: string | null
+          sent_at?: string
+        }
+        Relationships: []
+      }
       dashboard_historico_cache: {
         Row: {
           end_date: string
@@ -1937,6 +1985,63 @@ export type Database = {
           ok?: boolean | null
           removidos?: number | null
           total_alvos?: number | null
+        }
+        Relationships: []
+      }
+      k2talks_queues: {
+        Row: {
+          active: boolean
+          allowed_roles: string[]
+          color: string | null
+          conversations_table: string
+          created_at: string
+          description: string | null
+          icon: string | null
+          is_default: boolean
+          key: string
+          messages_table: string
+          name: string
+          persona_name: string
+          persona_role: string | null
+          route_path: string | null
+          send_function: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          allowed_roles?: string[]
+          color?: string | null
+          conversations_table: string
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          is_default?: boolean
+          key: string
+          messages_table: string
+          name: string
+          persona_name: string
+          persona_role?: string | null
+          route_path?: string | null
+          send_function: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          allowed_roles?: string[]
+          color?: string | null
+          conversations_table?: string
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          is_default?: boolean
+          key?: string
+          messages_table?: string
+          name?: string
+          persona_name?: string
+          persona_role?: string | null
+          route_path?: string | null
+          send_function?: string
+          updated_at?: string
         }
         Relationships: []
       }
