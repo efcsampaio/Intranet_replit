@@ -28,6 +28,7 @@ import {
   triggerRenovacaoSync, sendRenovacaoWhatsApp, enrichRenovacaoPhone,
   type RenovacaoBucket, type RenovacaoRow, type RenovacaoStatusNegociacao,
 } from "@/hooks/useRenovacaoContratos";
+import { RenovacaoHero } from "./RenovacaoHero";
 
 const PAGE_SIZE = 25;
 
