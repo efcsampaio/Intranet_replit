@@ -266,7 +266,7 @@ Use a tool fornecida para retornar o resultado.`;
 
         const { data: curr } = await admin
           .from("churn_campaigns")
-          .select("status_winback")
+          .select("status, status_winback, handoff_sent_at, handoff_briefing")
           .eq("id", campaign.id)
           .maybeSingle();
         if (curr && curr.status_winback !== "recuperado" && newStatus) {
@@ -277,6 +277,40 @@ Use a tool fornecida para retornar o resultado.`;
           if (report.provider_disclosed && report.current_provider) {
             updatePayload.current_provider = report.current_provider;
           }
+
+          // Se a IA classificou como "interesse"/"em_negociacao" e ainda não há
+          // handoff comercial, promove automaticamente para "Prontos para o
+          // comercial" — caso contrário leads quentes ficam invisíveis até o
+          // bot decidir chamar a tool handoff_comercial.
+          const isHotLead = newStatus === "interesse" || newStatus === "em_negociacao";
+          if (isHotLead && !curr.handoff_sent_at && curr.status !== "ready_for_sales") {
+            const briefing =
+              `🎯 *LEAD WIN-BACK — pronto para o comercial*\n\n` +
+              `👤 *${campaign.client_name ?? "—"}*\n` +
+              `📱 wa.me/${(campaign.phone ?? "").replace(/\D/g, "")}\n` +
+              `*Plano antigo:* ${campaign.old_plan_name ?? "—"}\n` +
+              `*Cancelou em:* ${campaign.cancellation_date ?? "—"}\n` +
+              `*Engajamento:* ${report.engagement_level ?? "—"}\n` +
+              `*Sentimento:* ${report.sentiment_with_k2 ?? "—"}\n` +
+              `*Prob. retorno:* ${report.return_probability ?? "—"}% (${report.return_window ?? "—"})\n` +
+              `*Provedor atual:* ${report.current_provider ?? "não informado"}\n\n` +
+              `📝 *Resumo:*\n${report.summary ?? "—"}\n\n` +
+              `_Gerado automaticamente pela análise da conversa._`;
+            updatePayload.status = "ready_for_sales";
+            updatePayload.handoff_sent_at = new Date().toISOString();
+            updatePayload.handoff_briefing = briefing;
+            if (!campaign.handoff_sent_at) {
+              updatePayload.responded_at =
+                lastClient?.created_at ?? new Date().toISOString();
+            }
+            console.log("[outreach-log-generate] promoting to ready_for_sales", {
+              campaignId: campaign.id,
+              newStatus,
+              engagement: report.engagement_level,
+              prob: report.return_probability,
+            });
+          }
+
           await admin
             .from("churn_campaigns")
             .update(updatePayload)
@@ -287,6 +321,7 @@ Use a tool fornecida para retornar o resultado.`;
             .update({ current_provider: report.current_provider })
             .eq("id", campaign.id);
         }
+
       } catch (e) {
         console.warn("[outreach-log-generate] update status_winback failed:", e);
       }
