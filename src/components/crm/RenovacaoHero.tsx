@@ -9,20 +9,23 @@ interface Props {
   onSelectBucket: (b: RenovacaoBucket) => void;
 }
 
-// Centros horizontais (%) de cada compartimento na imagem 1584x672 (rocket-v2)
+// Centros (x, y em % da imagem 1584x672) de cada compartimento — seguem a
+// inclinação real do foguete (~ -3°, subindo da esquerda para a direita).
+const ROCKET_TILT_DEG = -3.2;
 const COMPARTMENTS: Array<{
   bucket: RenovacaoBucket;
   label: string;
   sub: string;
   x: number;
+  y: number;
   textClass: string;
   labelClass: string;
 }> = [
-  { bucket: "vencido",   x: 27.0, label: "VENCIDOS",  sub: "Já venceram",        textClass: "text-white",  labelClass: "text-red-100" },
-  { bucket: "vence_30d", x: 37.0, label: "30 DIAS",   sub: "Urgência alta",      textClass: "text-white",  labelClass: "text-orange-100" },
-  { bucket: "vence_60d", x: 46.0, label: "60 DIAS",   sub: "Janela ideal",       textClass: "text-slate-900", labelClass: "text-yellow-900" },
-  { bucket: "vence_90d", x: 55.5, label: "90 DIAS",   sub: "Preparar abordagem", textClass: "text-white",  labelClass: "text-sky-50" },
-  { bucket: "acima_90d", x: 65.0, label: "+ 90 DIAS", sub: "Sem urgência",       textClass: "text-white",  labelClass: "text-emerald-50" },
+  { bucket: "vencido",   x: 26.5, y: 40.5, label: "VENCIDOS",  sub: "Já venceram",        textClass: "text-white",     labelClass: "text-red-50" },
+  { bucket: "vence_30d", x: 35.7, y: 39.0, label: "30 DIAS",   sub: "Urgência alta",      textClass: "text-white",     labelClass: "text-orange-50" },
+  { bucket: "vence_60d", x: 45.5, y: 37.5, label: "60 DIAS",   sub: "Janela ideal",       textClass: "text-slate-900", labelClass: "text-yellow-900" },
+  { bucket: "vence_90d", x: 54.9, y: 36.0, label: "90 DIAS",   sub: "Preparar abordagem", textClass: "text-white",     labelClass: "text-sky-50" },
+  { bucket: "acima_90d", x: 64.4, y: 34.5, label: "+ 90 DIAS", sub: "Sem urgência",       textClass: "text-white",     labelClass: "text-emerald-50" },
 ];
 
 function fmt(n?: number): string {
@@ -63,8 +66,8 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
           </p>
         </div>
 
-        {/* Números + legendas dentro de cada compartimento */}
-        {COMPARTMENTS.map(({ bucket, x, label, sub, textClass, labelClass }) => {
+        {/* Números + legendas dentro de cada compartimento — inclinados como o foguete */}
+        {COMPARTMENTS.map(({ bucket, x, y, label, sub, textClass, labelClass }) => {
           const count = kpis?.[bucket] ?? 0;
           const isActive = activeBucket === bucket;
           return (
@@ -79,25 +82,26 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
               }`}
               style={{
                 left: `${x}%`,
-                top: "52%",
-                transform: `translate(-50%, -50%) scale(${isActive ? 1.1 : 1})`,
+                top: `${y}%`,
+                transform: `translate(-50%, -50%) rotate(${ROCKET_TILT_DEG}deg) scale(${isActive ? 1.1 : 1})`,
+                transformOrigin: "center",
               }}
             >
               <span
                 className={`font-display font-extrabold tabular-nums leading-none ${textClass} drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]`}
-                style={{ fontSize: "clamp(14px, 2vw, 32px)" }}
+                style={{ fontSize: "clamp(16px, 2.1vw, 34px)" }}
               >
                 {loading ? "…" : fmt(count)}
               </span>
               <span
-                className={`mt-1 font-semibold uppercase tracking-wider ${labelClass} drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]`}
-                style={{ fontSize: "clamp(7px, 0.7vw, 11px)" }}
+                className={`mt-1 font-bold uppercase tracking-wider ${labelClass} drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]`}
+                style={{ fontSize: "clamp(10px, 1.0vw, 15px)" }}
               >
                 {label}
               </span>
               <span
-                className={`${labelClass} opacity-80`}
-                style={{ fontSize: "clamp(6px, 0.55vw, 9px)" }}
+                className={`${labelClass} opacity-85 font-medium`}
+                style={{ fontSize: "clamp(8px, 0.72vw, 11px)" }}
               >
                 {sub}
               </span>
