@@ -66,8 +66,8 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
           </p>
         </div>
 
-        {/* Números + legendas dentro de cada compartimento */}
-        {COMPARTMENTS.map(({ bucket, x, label, sub, textClass, labelClass }) => {
+        {/* Números + legendas dentro de cada compartimento — inclinados como o foguete */}
+        {COMPARTMENTS.map(({ bucket, x, y, label, sub, textClass, labelClass }) => {
           const count = kpis?.[bucket] ?? 0;
           const isActive = activeBucket === bucket;
           return (
@@ -82,25 +82,26 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
               }`}
               style={{
                 left: `${x}%`,
-                top: "52%",
-                transform: `translate(-50%, -50%) scale(${isActive ? 1.1 : 1})`,
+                top: `${y}%`,
+                transform: `translate(-50%, -50%) rotate(${ROCKET_TILT_DEG}deg) scale(${isActive ? 1.1 : 1})`,
+                transformOrigin: "center",
               }}
             >
               <span
                 className={`font-display font-extrabold tabular-nums leading-none ${textClass} drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]`}
-                style={{ fontSize: "clamp(14px, 2vw, 32px)" }}
+                style={{ fontSize: "clamp(16px, 2.1vw, 34px)" }}
               >
                 {loading ? "…" : fmt(count)}
               </span>
               <span
-                className={`mt-1 font-semibold uppercase tracking-wider ${labelClass} drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]`}
-                style={{ fontSize: "clamp(7px, 0.7vw, 11px)" }}
+                className={`mt-1 font-bold uppercase tracking-wider ${labelClass} drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]`}
+                style={{ fontSize: "clamp(10px, 1.0vw, 15px)" }}
               >
                 {label}
               </span>
               <span
-                className={`${labelClass} opacity-80`}
-                style={{ fontSize: "clamp(6px, 0.55vw, 9px)" }}
+                className={`${labelClass} opacity-85 font-medium`}
+                style={{ fontSize: "clamp(8px, 0.72vw, 11px)" }}
               >
                 {sub}
               </span>
