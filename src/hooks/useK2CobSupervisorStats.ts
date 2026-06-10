@@ -40,6 +40,7 @@ function startOfMonthSP(): Date {
 export function useK2CobSupervisorStats(): SupervisorStats {
   const [fila, setFila] = useState(0);
   const [emAtendimento, setEmAtendimento] = useState(0);
+  const [emAtendimentoIds, setEmAtendimentoIds] = useState<string[]>([]);
   const [aguardandoPagamento, setAguardandoPagamento] = useState(0);
   const [encerradasPeriodo, setEncerradasPeriodo] = useState(0);
   const [tempoMedio, setTempoMedio] = useState<number | null>(null);
