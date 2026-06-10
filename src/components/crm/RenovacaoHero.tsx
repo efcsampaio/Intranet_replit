@@ -248,6 +248,8 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
           </div>
         </div>
       </div>
+      </div>
     </div>
+
   );
 }
