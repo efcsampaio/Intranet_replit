@@ -21,11 +21,11 @@ const COMPARTMENTS: Array<{
   textClass: string;
   labelClass: string;
 }> = [
-  { bucket: "vencido",   x: 26.5, y: 53.0, label: "VENCIDOS",  sub: "Já venceram",        textClass: "text-white",     labelClass: "text-red-50" },
-  { bucket: "vence_30d", x: 35.7, y: 51.5, label: "30 DIAS",   sub: "Urgência alta",      textClass: "text-white",     labelClass: "text-orange-50" },
-  { bucket: "vence_60d", x: 45.5, y: 50.0, label: "60 DIAS",   sub: "Janela ideal",       textClass: "text-slate-900", labelClass: "text-yellow-900" },
-  { bucket: "vence_90d", x: 54.9, y: 48.5, label: "90 DIAS",   sub: "Preparar abordagem", textClass: "text-white",     labelClass: "text-sky-50" },
-  { bucket: "acima_90d", x: 64.4, y: 47.0, label: "+ 90 DIAS", sub: "Sem urgência",       textClass: "text-white",     labelClass: "text-emerald-50" },
+  { bucket: "vencido",   x: 26.8, y: 53.0, label: "VENCIDOS",  sub: "Já venceram",        textClass: "text-white", labelClass: "text-red-50" },
+  { bucket: "vence_30d", x: 37.1, y: 51.5, label: "30 DIAS",   sub: "Urgência alta",      textClass: "text-white", labelClass: "text-orange-50" },
+  { bucket: "vence_60d", x: 47.0, y: 50.0, label: "60 DIAS",   sub: "Janela ideal",       textClass: "text-white", labelClass: "text-yellow-50" },
+  { bucket: "vence_90d", x: 56.4, y: 48.5, label: "90 DIAS",   sub: "Preparar abordagem", textClass: "text-white", labelClass: "text-sky-50" },
+  { bucket: "acima_90d", x: 65.8, y: 47.0, label: "+ 90 DIAS", sub: "Sem urgência",       textClass: "text-white", labelClass: "text-emerald-50" },
 ];
 
 function fmt(n?: number): string {
