@@ -215,6 +215,29 @@ export default function K2CobSupervisorCardModal({
     return base;
   }, [rows, search, paidIds, bucket]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [bucket, search, rows.length]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paged = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page],
+  );
+
+  const outcomeStats = useMemo(() => {
+    if (bucket !== "encerradas_periodo") return null;
+    let sucesso = 0;
+    let semSucesso = 0;
+    let outros = 0;
+    rows.forEach((r) => {
+      if (r.outcome === "sucesso") sucesso++;
+      else if (r.outcome === "sem_sucesso") semSucesso++;
+      else outros++;
+    });
+    return { sucesso, semSucesso, outros, total: rows.length };
+  }, [rows, bucket]);
+
   const selected = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
     [rows, selectedId],
