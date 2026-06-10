@@ -683,6 +683,13 @@ const K2TalksQueueDetail = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <K2CobConversaModal
+        open={!!openedConv}
+        onOpenChange={(v) => !v && setOpenedConv(null)}
+        phone={openedConv?.phone ?? null}
+        clientName={openedConv?.clientName ?? null}
+      />
     </div>
   );
 };
