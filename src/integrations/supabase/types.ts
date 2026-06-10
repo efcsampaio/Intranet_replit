@@ -2033,6 +2033,44 @@ export type Database = {
         }
         Relationships: []
       }
+      k2talks_queue_agents: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          queue_key: string
+          role_in_queue: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          queue_key: string
+          role_in_queue?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          queue_key?: string
+          role_in_queue?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "k2talks_queue_agents_queue_key_fkey"
+            columns: ["queue_key"]
+            isOneToOne: false
+            referencedRelation: "k2talks_queues"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       k2talks_queues: {
         Row: {
           active: boolean
