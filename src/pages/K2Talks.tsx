@@ -90,11 +90,18 @@ const K2Talks = () => {
                 Filas
               </TabsTrigger>
               {user?.role === "admin" && (
-                <TabsTrigger value="dashboard" className="gap-2">
-                  <BarChart3 className="h-4 w-4" />
-                  Dashboard
-                </TabsTrigger>
+                <>
+                  <TabsTrigger value="dashboard" className="gap-2">
+                    <BarChart3 className="h-4 w-4" />
+                    Dashboard
+                  </TabsTrigger>
+                  <TabsTrigger value="personas" className="gap-2">
+                    <Sparkles className="h-4 w-4" />
+                    Personas
+                  </TabsTrigger>
+                </>
               )}
+
             </TabsList>
 
             <TabsContent value="filas">
