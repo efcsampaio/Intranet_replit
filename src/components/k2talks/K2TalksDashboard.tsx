@@ -1,0 +1,354 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Send,
+  ShieldAlert,
+  Ban,
+  Gauge,
+  XCircle,
+  UserMinus,
+  Loader2,
+  TrendingUp,
+} from "lucide-react";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  BarChart,
+  Bar,
+  Legend,
+} from "recharts";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { KpiCard } from "@/components/crm/KpiCard";
+import { supabase } from "@/integrations/supabase/client";
+
+type Row = {
+  id: number;
+  phone: string;
+  queue_key: string | null;
+  function_name: string | null;
+  status: string;
+  reason: string | null;
+  sent_at: string;
+};
+
+const RANGES = [
+  { value: "24h", label: "Últimas 24h", hours: 24 },
+  { value: "7d", label: "Últimos 7 dias", hours: 24 * 7 },
+  { value: "30d", label: "Últimos 30 dias", hours: 24 * 30 },
+];
+
+const REASON_LABEL: Record<string, string> = {
+  blacklist: "Blacklist",
+  optout: "Opt-out",
+  throttle: "Throttle",
+  invalid_phone: "Telefone inválido",
+};
+
+const REASON_COLOR: Record<string, string> = {
+  blacklist: "#ef4444",
+  optout: "#f59e0b",
+  throttle: "#06b6d4",
+  invalid_phone: "#a855f7",
+};
+
+export function K2TalksDashboard() {
+  const [range, setRange] = useState("7d");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [optouts, setOptouts] = useState<{ created_at: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      setLoading(true);
+      const r = RANGES.find((x) => x.value === range)!;
+      const since = new Date(Date.now() - r.hours * 3600 * 1000).toISOString();
+      const [logRes, optRes] = await Promise.all([
+        supabase
+          .from("crm_outbound_log" as any)
+          .select("id,phone,queue_key,function_name,status,reason,sent_at")
+          .gte("sent_at", since)
+          .order("sent_at", { ascending: false })
+          .limit(10000),
+        supabase
+          .from("crm_optout" as any)
+          .select("created_at")
+          .gte("created_at", since),
+      ]);
+      if (cancel) return;
+      setRows(((logRes.data as any) ?? []) as Row[]);
+      setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
+      setLoading(false);
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, [range]);
+
+  const stats = useMemo(() => {
+    const sent = rows.filter((r) => r.status === "sent").length;
+    const blocked = rows.filter((r) => r.status === "blocked").length;
+    const failed = rows.filter((r) => r.status === "failed").length;
+    const total = rows.length;
+    const blacklist = rows.filter((r) => r.reason === "blacklist").length;
+    const optoutBlock = rows.filter((r) => r.reason === "optout").length;
+    const throttle = rows.filter((r) => r.reason === "throttle").length;
+    const uniquePhones = new Set(rows.map((r) => r.phone)).size;
+    const successRate = total > 0 ? Math.round((sent / total) * 100) : 100;
+    return {
+      sent,
+      blocked,
+      failed,
+      total,
+      blacklist,
+      optoutBlock,
+      throttle,
+      uniquePhones,
+      successRate,
+      newOptouts: optouts.length,
+    };
+  }, [rows, optouts]);
+
+  const series = useMemo(() => {
+    const r = RANGES.find((x) => x.value === range)!;
+    const bucketHours = r.hours <= 24 ? 1 : 24;
+    const buckets = new Map<string, { t: string; enviadas: number; bloqueadas: number; falhas: number }>();
+    const fmt = (d: Date) =>
+      bucketHours === 1
+        ? d.toISOString().slice(0, 13) + ":00"
+        : d.toISOString().slice(0, 10);
+    const now = Date.now();
+    for (let i = r.hours / bucketHours - 1; i >= 0; i--) {
+      const d = new Date(now - i * bucketHours * 3600 * 1000);
+      const k = fmt(d);
+      buckets.set(k, { t: k, enviadas: 0, bloqueadas: 0, falhas: 0 });
+    }
+    for (const row of rows) {
+      const k = fmt(new Date(row.sent_at));
+      const b = buckets.get(k);
+      if (!b) continue;
+      if (row.status === "sent") b.enviadas++;
+      else if (row.status === "blocked") b.bloqueadas++;
+      else if (row.status === "failed") b.falhas++;
+    }
+    return Array.from(buckets.values()).map((b) => ({
+      ...b,
+      label:
+        bucketHours === 1
+          ? b.t.slice(11, 13) + "h"
+          : b.t.slice(5).replace("-", "/"),
+    }));
+  }, [rows, range]);
+
+  const byQueue = useMemo(() => {
+    const map = new Map<string, { queue: string; enviadas: number; bloqueadas: number; falhas: number }>();
+    for (const r of rows) {
+      const k = r.queue_key || "—";
+      const cur = map.get(k) || { queue: k, enviadas: 0, bloqueadas: 0, falhas: 0 };
+      if (r.status === "sent") cur.enviadas++;
+      else if (r.status === "blocked") cur.bloqueadas++;
+      else if (r.status === "failed") cur.falhas++;
+      map.set(k, cur);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.enviadas + b.bloqueadas + b.falhas - (a.enviadas + a.bloqueadas + a.falhas),
+    );
+  }, [rows]);
+
+  const reasonsBreakdown = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of rows) {
+      if (!r.reason) continue;
+      map.set(r.reason, (map.get(r.reason) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([reason, count]) => ({ reason, count, label: REASON_LABEL[reason] || reason }))
+      .sort((a, b) => b.count - a.count);
+  }, [rows]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin mr-2" />
+        Carregando métricas...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-cyan-400" />
+            Visão geral — disparos e compliance
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Métricas consolidadas de todas as filas (K2Cob, Retenção, Renovação...).
+          </p>
+        </div>
+        <Select value={range} onValueChange={setRange}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {RANGES.map((r) => (
+              <SelectItem key={r.value} value={r.value}>
+                {r.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <KpiCard label="Enviadas" value={stats.sent} icon={Send} tone="success" />
+        <KpiCard
+          label="Taxa de sucesso"
+          value={`${stats.successRate}%`}
+          icon={Gauge}
+          tone={stats.successRate >= 90 ? "success" : stats.successRate >= 70 ? "warning" : "danger"}
+        />
+        <KpiCard label="Bloqueadas" value={stats.blocked} icon={ShieldAlert} tone="warning" />
+        <KpiCard label="Falhas Meta" value={stats.failed} icon={XCircle} tone="danger" />
+        <KpiCard label="Números únicos" value={stats.uniquePhones} icon={Send} tone="info" />
+        <KpiCard
+          label="Novos opt-outs"
+          value={stats.newOptouts}
+          icon={UserMinus}
+          tone={stats.newOptouts > 0 ? "warning" : "neutral"}
+        />
+      </div>
+
+      <Card className="p-4 bg-slate-900/40 border-slate-800">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold">Disparos ao longo do tempo</h3>
+          <Badge variant="outline" className="text-[10px]">
+            {range === "24h" ? "Por hora" : "Por dia"}
+          </Badge>
+        </div>
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={series} margin={{ top: 5, right: 8, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="gSent" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10b981" stopOpacity={0.5} />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="gBlocked" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.4} />
+                  <stop offset="100%" stopColor="#f59e0b" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="gFailed" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#ef4444" stopOpacity={0.4} />
+                  <stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
+              <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
+              <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
+              <Tooltip
+                contentStyle={{
+                  background: "#0f172a",
+                  border: "1px solid #334155",
+                  borderRadius: 8,
+                  fontSize: 12,
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Area type="monotone" dataKey="enviadas" stroke="#10b981" fill="url(#gSent)" />
+              <Area type="monotone" dataKey="bloqueadas" stroke="#f59e0b" fill="url(#gBlocked)" />
+              <Area type="monotone" dataKey="falhas" stroke="#ef4444" fill="url(#gFailed)" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-4 bg-slate-900/40 border-slate-800">
+          <h3 className="text-sm font-semibold mb-3">Por fila</h3>
+          {byQueue.length === 0 ? (
+            <div className="text-xs text-muted-foreground py-8 text-center">Sem dados no período.</div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={byQueue}>
+                  <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
+                  <XAxis dataKey="queue" stroke="#64748b" fontSize={11} />
+                  <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#0f172a",
+                      border: "1px solid #334155",
+                      borderRadius: 8,
+                      fontSize: 12,
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="enviadas" stackId="a" fill="#10b981" />
+                  <Bar dataKey="bloqueadas" stackId="a" fill="#f59e0b" />
+                  <Bar dataKey="falhas" stackId="a" fill="#ef4444" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-4 bg-slate-900/40 border-slate-800">
+          <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+            <Ban className="h-4 w-4 text-amber-400" />
+            Motivos de bloqueio
+          </h3>
+          {reasonsBreakdown.length === 0 ? (
+            <div className="text-xs text-muted-foreground py-8 text-center">
+              Nenhum bloqueio no período — compliance limpo.
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {reasonsBreakdown.map((r) => {
+                const pct = stats.blocked > 0 ? Math.round((r.count / stats.blocked) * 100) : 0;
+                return (
+                  <li key={r.reason} className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ background: REASON_COLOR[r.reason] || "#64748b" }}
+                      />
+                      <span className="text-sm truncate">{r.label}</span>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full"
+                          style={{
+                            width: `${pct}%`,
+                            background: REASON_COLOR[r.reason] || "#64748b",
+                          }}
+                        />
+                      </div>
+                      <span className="text-xs font-medium tabular-nums w-12 text-right">
+                        {r.count}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
