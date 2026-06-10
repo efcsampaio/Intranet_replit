@@ -32,6 +32,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import K2CobConversaModal from "@/components/k2cob/K2CobConversaModal";
 import AgendaConversaModal from "@/components/agenda/ConversaModal";
@@ -109,6 +118,8 @@ const K2TalksQueueDetail = () => {
   const [newAgentId, setNewAgentId] = useState<string>("");
   const [newAgentRole, setNewAgentRole] = useState("operador");
   const [openedConv, setOpenedConv] = useState<{ phone: string | null; clientName: string | null } | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const isAdmin = user?.role === "admin";
 
@@ -259,14 +270,14 @@ const K2TalksQueueDetail = () => {
         // Fila baseada em whatsapp_conversations (ex.: Agenda) — filtra por queue_key
         const { data } = await (supabase as any)
           .from("whatsapp_conversations")
-          .select("id,phone,status,last_message_at,assigned_to,queue_key,human_handoff")
+          .select("id,phone,status,last_message_at,assigned_to,queue_key,human_handoff,leads(name)")
           .eq("queue_key", q.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
         setConversations(
           ((data as any) ?? []).map((r: any) => ({
             id: r.id,
-            client_name: null,
+            client_name: r.leads?.name ?? null,
             phone: r.phone,
             status: r.human_handoff ? "handoff" : r.status,
             last_message_at: r.last_message_at,
@@ -291,6 +302,11 @@ const K2TalksQueueDetail = () => {
     const t = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(t);
   }, []);
+
+  // reset page when conversations change
+  useEffect(() => {
+    setPage(1);
+  }, [conversations.length]);
 
   // realtime: agentes da fila
   useEffect(() => {
@@ -599,48 +615,102 @@ const K2TalksQueueDetail = () => {
                   ) : (
                     <div className="max-h-[480px] overflow-y-auto -mx-1 px-1">
                       <ul className="space-y-1.5">
-                        {conversations.map((c) => (
-                          <li
-                            key={c.id}
-                            onClick={() => setOpenedConv({ phone: c.phone, clientName: c.client_name })}
-                            className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 hover:bg-slate-900/80 cursor-pointer transition-colors"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="text-sm font-semibold text-white truncate">
-                                {c.client_name || c.phone}
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                {c.phone}
-                                {c.last_message_at && (
-                                  <>
-                                    {" · "}
-                                    {formatDistanceToNow(new Date(c.last_message_at), {
-                                      locale: ptBR,
-                                      addSuffix: true,
-                                    })}
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {!!c.unread_count && c.unread_count > 0 && (
-                                <Badge className="bg-emerald-500 text-white text-[10px] h-5">
-                                  {c.unread_count}
-                                </Badge>
+                        {(() => {
+                          const totalPages = Math.ceil(conversations.length / pageSize);
+                          const safePage = Math.min(page, totalPages || 1);
+                          const start = (safePage - 1) * pageSize;
+                          const paginated = conversations.slice(start, start + pageSize);
+                          return (
+                            <>
+                              {paginated.map((c) => (
+                                <li
+                                  key={c.id}
+                                  onClick={() => setOpenedConv({ phone: c.phone, clientName: c.client_name })}
+                                  className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 hover:bg-slate-900/80 cursor-pointer transition-colors"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-sm font-semibold text-white truncate">
+                                      {c.client_name || c.phone}
+                                    </div>
+                                    <div className="text-[11px] text-slate-400">
+                                      {c.phone}
+                                      {c.last_message_at && (
+                                        <>
+                                          {" · "}
+                                          {formatDistanceToNow(new Date(c.last_message_at), {
+                                            locale: ptBR,
+                                            addSuffix: true,
+                                          })}
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {!!c.unread_count && c.unread_count > 0 && (
+                                      <Badge className="bg-emerald-500 text-white text-[10px] h-5">
+                                        {c.unread_count}
+                                      </Badge>
+                                    )}
+                                    <Badge
+                                      className="text-[10px] border-0 font-medium"
+                                      style={
+                                        c.assigned_to
+                                          ? { backgroundColor: `${color}33`, color: color }
+                                          : { backgroundColor: "#78350f", color: "#fcd34d" }
+                                      }
+                                    >
+                                      {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
+                                    </Badge>
+                                  </div>
+                                </li>
+                              ))}
+                              {totalPages > 1 && (
+                                <li className="pt-2">
+                                  <Pagination>
+                                    <PaginationContent>
+                                      <PaginationItem>
+                                        <PaginationPrevious
+                                          href="#"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            setPage((p) => Math.max(1, p - 1));
+                                          }}
+                                          className={page <= 1 ? "pointer-events-none opacity-50" : ""}
+                                        />
+                                      </PaginationItem>
+                                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                                        <PaginationItem key={p}>
+                                          <PaginationLink
+                                            href="#"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              setPage(p);
+                                            }}
+                                            isActive={p === (page <= totalPages ? page : totalPages)}
+                                          >
+                                            {p}
+                                          </PaginationLink>
+                                        </PaginationItem>
+                                      ))}
+                                      <PaginationItem>
+                                        <PaginationNext
+                                          href="#"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            setPage((p) => Math.min(totalPages, p + 1));
+                                          }}
+                                          className={
+                                            page >= totalPages ? "pointer-events-none opacity-50" : ""
+                                          }
+                                        />
+                                      </PaginationItem>
+                                    </PaginationContent>
+                                  </Pagination>
+                                </li>
                               )}
-                              <Badge
-                                className="text-[10px] border-0 font-medium"
-                                style={
-                                  c.assigned_to
-                                    ? { backgroundColor: `${color}33`, color: color }
-                                    : { backgroundColor: "#78350f", color: "#fcd34d" }
-                                }
-                              >
-                                {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
-                              </Badge>
-                            </div>
-                          </li>
-                        ))}
+                            </>
+                          );
+                        })()}
                       </ul>
                     </div>
                   )}
