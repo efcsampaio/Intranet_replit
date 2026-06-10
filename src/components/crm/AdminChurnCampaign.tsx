@@ -756,7 +756,14 @@ export function AdminChurnCampaign() {
   const readyForSales = useMemo(
     () => campaigns.filter(
       (c) =>
-        c.status === "ready_for_sales"
+        (
+          c.status === "ready_for_sales"
+          // Fallback: lead foi classificado como interesse/em_negociacao pela IA
+          // mas o status legado ainda está "sent". Trazemos pro funil mesmo
+          // assim para o comercial não perder oportunidades quentes.
+          || c.status_winback === "interesse"
+          || c.status_winback === "em_negociacao"
+        )
         && c.status_winback !== "pendencia_financeira"
         && c.status_winback !== "resolvido_financeiro"
         && c.status_winback !== "atendimento"
@@ -766,6 +773,7 @@ export function AdminChurnCampaign() {
     ),
     [campaigns],
   );
+
 
   const financePending = useMemo(
     () => campaigns.filter(
