@@ -69,6 +69,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
 
     setFila(aguardando.length);
     setEmAtendimento(ativas.length);
+    setEmAtendimentoIds(ativas.map((c: any) => c.id));
     setAguardandoPagamento(aguardandoPag.length);
     setEncerradasPeriodo(encerradasMes.length);
 
