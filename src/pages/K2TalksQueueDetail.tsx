@@ -1,0 +1,605 @@
+import { useEffect, useMemo, useState } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  ExternalLink,
+  Users,
+  UserPlus,
+  Loader2,
+  Circle,
+  MessagesSquare,
+  Headset,
+  ShieldCheck,
+  Trash2,
+  Bot,
+} from "lucide-react";
+import DashboardSidebar from "@/components/DashboardSidebar";
+import DashboardHeader from "@/components/DashboardHeader";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+import { formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+interface Queue {
+  key: string;
+  name: string;
+  description: string | null;
+  persona_name: string;
+  persona_role: string | null;
+  allowed_roles: string[];
+  conversations_table: string;
+  route_path: string | null;
+  icon: string | null;
+  color: string | null;
+  persona_id: string | null;
+}
+
+interface AgentRow {
+  id: string;
+  user_id: string;
+  role_in_queue: string;
+  active: boolean;
+  profile?: { name: string; email: string; role: string; avatar_url: string | null };
+  presence?: { status: string; last_heartbeat: string } | null;
+}
+
+interface ConvRow {
+  id: string;
+  client_name: string | null;
+  phone: string;
+  status: string | null;
+  last_message_at: string | null;
+  unread_count?: number | null;
+  assigned_to?: string | null;
+}
+
+interface Persona {
+  id: string;
+  name: string;
+  tone: string | null;
+  model: string;
+}
+
+const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  Headset,
+  ShieldCheck,
+  MessagesSquare,
+};
+
+const ONLINE_WINDOW_MS = 90_000;
+
+const K2TalksQueueDetail = () => {
+  const { queueKey } = useParams<{ queueKey: string }>();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const [queue, setQueue] = useState<Queue | null>(null);
+  const [persona, setPersona] = useState<Persona | null>(null);
+  const [agents, setAgents] = useState<AgentRow[]>([]);
+  const [conversations, setConversations] = useState<ConvRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(Date.now());
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [availableProfiles, setAvailableProfiles] = useState<
+    { user_id: string; name: string; email: string }[]
+  >([]);
+  const [newAgentId, setNewAgentId] = useState<string>("");
+  const [newAgentRole, setNewAgentRole] = useState("operador");
+
+  const isAdmin = user?.role === "admin";
+
+  const load = async () => {
+    if (!queueKey) return;
+    setLoading(true);
+    const { data: qData } = await supabase
+      .from("k2talks_queues" as any)
+      .select("*")
+      .eq("key", queueKey)
+      .maybeSingle();
+    const q = qData as Queue | null;
+    setQueue(q);
+    if (!q) {
+      setLoading(false);
+      return;
+    }
+
+    // persona
+    if (q.persona_id) {
+      const { data: pData } = await supabase
+        .from("k2talks_personas" as any)
+        .select("id,name,tone,model")
+        .eq("id", q.persona_id)
+        .maybeSingle();
+      setPersona((pData as Persona) || null);
+    } else {
+      setPersona(null);
+    }
+
+    // agents + profiles
+    const { data: agRows } = await supabase
+      .from("k2talks_queue_agents" as any)
+      .select("id,user_id,role_in_queue,active")
+      .eq("queue_key", queueKey)
+      .eq("active", true)
+      .order("created_at");
+
+    const userIds = ((agRows as any[]) ?? []).map((a) => a.user_id);
+    let profileMap = new Map<string, any>();
+    let presenceMap = new Map<string, any>();
+    if (userIds.length > 0) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("user_id,name,email,role,avatar_url")
+        .in("user_id", userIds);
+      (profs ?? []).forEach((p: any) => profileMap.set(p.user_id, p));
+
+      const { data: pres } = await supabase
+        .from("k2cob_agent_presence")
+        .select("user_id,status,last_heartbeat")
+        .in("user_id", userIds);
+      (pres ?? []).forEach((p: any) => presenceMap.set(p.user_id, p));
+    }
+
+    setAgents(
+      ((agRows as any[]) ?? []).map((a) => ({
+        ...a,
+        profile: profileMap.get(a.user_id),
+        presence: presenceMap.get(a.user_id) || null,
+      })),
+    );
+
+    // conversations: load from conversations_table (known shapes)
+    await loadConversations(q);
+
+    setLoading(false);
+  };
+
+  const loadConversations = async (q: Queue) => {
+    try {
+      if (q.conversations_table === "k2cob_conversations") {
+        const { data } = await supabase
+          .from("k2cob_conversations")
+          .select("id,client_name,phone,status,last_message_at,unread_count,assigned_to")
+          .in("status", ["open", "pending", "waiting"])
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(50);
+        setConversations(((data as any) ?? []) as ConvRow[]);
+      } else if (q.conversations_table === "contratos_renovacao") {
+        const { data } = await supabase
+          .from("contratos_renovacao")
+          .select("id,nome_cliente,telefone,status_renovacao,updated_at")
+          .in("status_renovacao", ["em_negociacao", "pendente", "iniciado"])
+          .order("updated_at", { ascending: false, nullsFirst: false })
+          .limit(50);
+        setConversations(
+          ((data as any) ?? []).map((r: any) => ({
+            id: r.id,
+            client_name: r.nome_cliente,
+            phone: r.telefone,
+            status: r.status_renovacao,
+            last_message_at: r.updated_at,
+          })),
+        );
+      } else {
+        setConversations([]);
+      }
+    } catch (e) {
+      console.warn("loadConversations failed", e);
+      setConversations([]);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, [queueKey]);
+
+  // tick para "tempo desde"
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // realtime: agentes da fila
+  useEffect(() => {
+    if (!queueKey) return;
+    const ch = supabase
+      .channel(`k2talks_agents_${queueKey}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "k2talks_queue_agents", filter: `queue_key=eq.${queueKey}` },
+        () => load(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "k2cob_agent_presence" },
+        () => load(),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [queueKey]);
+
+  const openAddAgent = async () => {
+    const { data } = await supabase
+      .from("profiles")
+      .select("user_id,name,email")
+      .order("name");
+    const assigned = new Set(agents.map((a) => a.user_id));
+    setAvailableProfiles(
+      ((data as any[]) ?? []).filter((p) => !assigned.has(p.user_id)),
+    );
+    setNewAgentId("");
+    setNewAgentRole("operador");
+    setAddOpen(true);
+  };
+
+  const addAgent = async () => {
+    if (!newAgentId || !queueKey) return;
+    const { error } = await supabase.from("k2talks_queue_agents" as any).insert({
+      queue_key: queueKey,
+      user_id: newAgentId,
+      role_in_queue: newAgentRole,
+    });
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Agente adicionado.");
+    setAddOpen(false);
+    load();
+  };
+
+  const removeAgent = async (a: AgentRow) => {
+    if (!confirm(`Remover ${a.profile?.name || "agente"} da fila?`)) return;
+    const { error } = await supabase
+      .from("k2talks_queue_agents" as any)
+      .delete()
+      .eq("id", a.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Agente removido.");
+    load();
+  };
+
+  const stats = useMemo(() => {
+    const online = agents.filter((a) => {
+      if (!a.presence) return false;
+      const last = new Date(a.presence.last_heartbeat).getTime();
+      return now - last < ONLINE_WINDOW_MS && a.presence.status === "online";
+    }).length;
+    const waiting = conversations.filter((c) => !c.assigned_to).length;
+    const inProgress = conversations.filter((c) => !!c.assigned_to).length;
+    return { online, total: agents.length, waiting, inProgress };
+  }, [agents, conversations, now]);
+
+  const Icon = (queue?.icon && ICONS[queue.icon]) || MessagesSquare;
+  const color = queue?.color || "#06b6d4";
+
+  return (
+    <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
+      <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
+      <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+
+      <main className="md:pl-16 pt-14">
+        <div className="max-w-[1400px] mx-auto p-3 md:p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/k2talks")} className="gap-2">
+              <ArrowLeft className="h-4 w-4" />
+              K2Talks
+            </Button>
+            <span className="text-muted-foreground">/</span>
+            <span className="text-sm font-medium">{queue?.name || queueKey}</span>
+          </div>
+
+          {loading ? (
+            <div className="flex items-center justify-center py-16 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin mr-2" />
+              Carregando fila...
+            </div>
+          ) : !queue ? (
+            <Card className="p-8 text-center text-muted-foreground">Fila não encontrada.</Card>
+          ) : (
+            <>
+              <Card
+                className="p-5 border-slate-800 bg-slate-900/40 mb-5"
+                style={{ borderTopColor: color, borderTopWidth: 3 }}
+              >
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className="h-12 w-12 rounded-lg flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: `${color}1a` }}
+                    >
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <h1 className="text-xl font-bold flex items-center gap-2 flex-wrap">
+                        {queue.name}
+                        {persona && (
+                          <Badge variant="outline" className="gap-1 text-[10px]">
+                            <Bot className="h-3 w-3" />
+                            {persona.name}
+                          </Badge>
+                        )}
+                      </h1>
+                      <p className="text-xs text-muted-foreground mt-1">{queue.description}</p>
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {queue.allowed_roles.map((r) => (
+                          <Badge key={r} variant="secondary" className="text-[9px]">
+                            {r}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  {queue.route_path && (
+                    <Button asChild variant="default" size="sm" className="gap-2">
+                      <Link to={queue.route_path}>
+                        Abrir workspace
+                        <ExternalLink className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </Card>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                <Card className="p-3 bg-slate-900/40 border-slate-800">
+                  <div className="text-[10px] uppercase text-muted-foreground">Agentes online</div>
+                  <div className="text-2xl font-bold text-emerald-400 mt-1">
+                    {stats.online}
+                    <span className="text-sm text-muted-foreground font-normal">
+                      /{stats.total}
+                    </span>
+                  </div>
+                </Card>
+                <Card className="p-3 bg-slate-900/40 border-slate-800">
+                  <div className="text-[10px] uppercase text-muted-foreground">Aguardando</div>
+                  <div className="text-2xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
+                </Card>
+                <Card className="p-3 bg-slate-900/40 border-slate-800">
+                  <div className="text-[10px] uppercase text-muted-foreground">Em atendimento</div>
+                  <div className="text-2xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
+                </Card>
+                <Card className="p-3 bg-slate-900/40 border-slate-800">
+                  <div className="text-[10px] uppercase text-muted-foreground">Persona modelo</div>
+                  <div className="text-sm font-medium mt-1 truncate">
+                    {persona ? persona.model.split("/")[1] || persona.model : "—"}
+                  </div>
+                </Card>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-5">
+                <Card className="p-4 bg-slate-900/40 border-slate-800 lg:col-span-2">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Users className="h-4 w-4 text-cyan-400" />
+                      Agentes da fila
+                    </h3>
+                    {isAdmin && (
+                      <Button size="sm" variant="outline" onClick={openAddAgent} className="gap-1.5 h-7 text-xs">
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Adicionar
+                      </Button>
+                    )}
+                  </div>
+
+                  {agents.length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-8 text-center">
+                      Nenhum agente associado.{" "}
+                      {isAdmin && (
+                        <button onClick={openAddAgent} className="text-cyan-400 hover:underline">
+                          Adicionar agora
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <ul className="space-y-2">
+                      {agents.map((a) => {
+                        const isOnline =
+                          a.presence &&
+                          a.presence.status === "online" &&
+                          now - new Date(a.presence.last_heartbeat).getTime() < ONLINE_WINDOW_MS;
+                        return (
+                          <li
+                            key={a.id}
+                            className="flex items-center gap-3 p-2 rounded-lg border border-slate-800 bg-slate-950/40"
+                          >
+                            <div className="relative">
+                              <Avatar className="h-9 w-9">
+                                <AvatarImage src={a.profile?.avatar_url ?? undefined} />
+                                <AvatarFallback className="text-xs">
+                                  {(a.profile?.name || "?").slice(0, 2).toUpperCase()}
+                                </AvatarFallback>
+                              </Avatar>
+                              <Circle
+                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ${
+                                  isOnline
+                                    ? "fill-emerald-400 text-emerald-400"
+                                    : "fill-slate-600 text-slate-600"
+                                }`}
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium truncate">
+                                {a.profile?.name || "Sem nome"}
+                              </div>
+                              <div className="text-[10px] text-muted-foreground flex items-center gap-2">
+                                <span className="truncate">{a.profile?.email}</span>
+                                <Badge variant="outline" className="text-[9px] py-0">
+                                  {a.role_in_queue}
+                                </Badge>
+                              </div>
+                              {a.presence?.last_heartbeat && (
+                                <div className="text-[10px] text-muted-foreground mt-0.5">
+                                  {isOnline
+                                    ? "online agora"
+                                    : `visto há ${formatDistanceToNow(
+                                        new Date(a.presence.last_heartbeat),
+                                        { locale: ptBR },
+                                      )}`}
+                                </div>
+                              )}
+                            </div>
+                            {isAdmin && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => removeAgent(a)}
+                                className="text-destructive hover:text-destructive h-7 w-7"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </Card>
+
+                <Card className="p-4 bg-slate-900/40 border-slate-800 lg:col-span-3">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <MessagesSquare className="h-4 w-4 text-cyan-400" />
+                      Fila atual de clientes
+                      <Badge variant="secondary" className="text-[10px]">
+                        {conversations.length}
+                      </Badge>
+                    </h3>
+                  </div>
+
+                  {conversations.length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-8 text-center">
+                      Sem conversas em aberto nesta fila.
+                    </div>
+                  ) : (
+                    <div className="max-h-[480px] overflow-y-auto -mx-1 px-1">
+                      <ul className="space-y-1.5">
+                        {conversations.map((c) => (
+                          <li
+                            key={c.id}
+                            className="flex items-center justify-between gap-3 p-2 rounded-lg border border-slate-800 bg-slate-950/40 hover:border-cyan-500/30 transition-colors"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-medium truncate">
+                                {c.client_name || c.phone}
+                              </div>
+                              <div className="text-[10px] text-muted-foreground">
+                                {c.phone}
+                                {c.last_message_at && (
+                                  <>
+                                    {" · "}
+                                    {formatDistanceToNow(new Date(c.last_message_at), {
+                                      locale: ptBR,
+                                      addSuffix: true,
+                                    })}
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {!!c.unread_count && c.unread_count > 0 && (
+                                <Badge className="bg-emerald-500 text-white text-[10px] h-5">
+                                  {c.unread_count}
+                                </Badge>
+                              )}
+                              <Badge
+                                variant={c.assigned_to ? "outline" : "secondary"}
+                                className="text-[9px]"
+                              >
+                                {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
+                              </Badge>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </Card>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Adicionar agente à fila</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-xs text-muted-foreground">Usuário</label>
+              <Select value={newAgentId} onValueChange={setNewAgentId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um usuário..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableProfiles.length === 0 ? (
+                    <div className="text-xs text-muted-foreground p-2">
+                      Todos os usuários já estão na fila.
+                    </div>
+                  ) : (
+                    availableProfiles.map((p) => (
+                      <SelectItem key={p.user_id} value={p.user_id}>
+                        {p.name} — {p.email}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Função na fila</label>
+              <Select value={newAgentRole} onValueChange={setNewAgentRole}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="operador">Operador</SelectItem>
+                  <SelectItem value="supervisor">Supervisor</SelectItem>
+                  <SelectItem value="backup">Backup</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAddOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={addAgent} disabled={!newAgentId}>
+              Adicionar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default K2TalksQueueDetail;
