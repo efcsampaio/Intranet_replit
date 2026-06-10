@@ -8,6 +8,7 @@
 // Body: { conversation_ids: string[] }
 // Resposta: { ok, paid: [{ conversation_id, ixc_contract_id, valor_aberto, paid_at }] }
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
