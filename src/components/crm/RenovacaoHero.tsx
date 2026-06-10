@@ -1,6 +1,6 @@
-import rocketAsset from "@/assets/rocket-clean.png.asset.json";
+import rocketAsset from "@/assets/rocket-v2.png.asset.json";
 import type { RenovacaoBucket, RenovacaoKpis } from "@/hooks/useRenovacaoContratos";
-import { Target, TrendingUp, ShieldAlert } from "lucide-react";
+import { Target, TrendingUp } from "lucide-react";
 
 interface Props {
   kpis?: RenovacaoKpis;
@@ -9,19 +9,20 @@ interface Props {
   onSelectBucket: (b: RenovacaoBucket) => void;
 }
 
-// Posições (% sobre a imagem 1584x672) dos centros de cada compartimento.
+// Centros horizontais (%) de cada compartimento na imagem 1584x672 (rocket-v2)
 const COMPARTMENTS: Array<{
   bucket: RenovacaoBucket;
   label: string;
   sub: string;
   x: number;
   textClass: string;
+  labelClass: string;
 }> = [
-  { bucket: "vencido",   x: 25.4, label: "Vencidos",   sub: "Já venceram",         textClass: "text-red-300" },
-  { bucket: "vence_30d", x: 36.2, label: "30 dias",    sub: "Urgência alta",       textClass: "text-orange-300" },
-  { bucket: "vence_60d", x: 45.6, label: "60 dias",    sub: "Janela ideal",        textClass: "text-yellow-200" },
-  { bucket: "vence_90d", x: 54.5, label: "90 dias",    sub: "Preparar abordagem",  textClass: "text-sky-300" },
-  { bucket: "acima_90d", x: 63.0, label: "+ 90 dias",  sub: "Sem urgência",        textClass: "text-emerald-300" },
+  { bucket: "vencido",   x: 27.0, label: "VENCIDOS",  sub: "Já venceram",        textClass: "text-white",  labelClass: "text-red-100" },
+  { bucket: "vence_30d", x: 37.0, label: "30 DIAS",   sub: "Urgência alta",      textClass: "text-white",  labelClass: "text-orange-100" },
+  { bucket: "vence_60d", x: 46.0, label: "60 DIAS",   sub: "Janela ideal",       textClass: "text-slate-900", labelClass: "text-yellow-900" },
+  { bucket: "vence_90d", x: 55.5, label: "90 DIAS",   sub: "Preparar abordagem", textClass: "text-white",  labelClass: "text-sky-50" },
+  { bucket: "acima_90d", x: 65.0, label: "+ 90 DIAS", sub: "Sem urgência",       textClass: "text-white",  labelClass: "text-emerald-50" },
 ];
 
 function fmt(n?: number): string {
@@ -36,105 +37,87 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
   const progresso = total > 0 ? Math.round((aRenovar / total) * 100) : 0;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#070a14] via-[#080612] to-[#04060c]">
-      {/* Fundo estelar sutil */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-60"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 20% 30%, rgba(99,102,241,0.08), transparent 40%), radial-gradient(circle at 80% 70%, rgba(16,185,129,0.08), transparent 40%)",
-        }}
+    <div className="relative w-full overflow-hidden rounded-3xl border border-white/10">
+      {/* Imagem do espaço como fundo completo, uniforme */}
+      <img
+        src={rocketAsset.url}
+        alt="Foguete da renovação"
+        className="absolute inset-0 h-full w-full object-cover select-none pointer-events-none"
+        draggable={false}
+        style={{ aspectRatio: "1584 / 672" }}
       />
 
-      <div className="relative px-6 pt-7 md:px-10 md:pt-9">
-        {/* Título */}
-        <div className="max-w-xl">
-          <h2 className="font-display text-2xl md:text-3xl text-slate-100 leading-tight">
+      {/* Container responsivo com a MESMA proporção da imagem — garante que os
+          números fiquem nas posições corretas em qualquer largura */}
+      <div className="relative w-full" style={{ aspectRatio: "1584 / 672" }}>
+        {/* Título sobre o canto superior esquerdo (fora dos compartimentos) */}
+        <div className="absolute top-[4%] left-[3%] right-auto max-w-[42%]">
+          <h2 className="font-display text-lg md:text-2xl lg:text-3xl text-white leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
             Impulsione cada contrato.
           </h2>
-          <h2 className="font-display text-2xl md:text-3xl text-emerald-300 leading-tight">
+          <h2 className="font-display text-lg md:text-2xl lg:text-3xl text-emerald-300 leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
             Alcance a renovação.
           </h2>
-          <p className="text-sm text-slate-400 mt-2">
-            A jornada da renovação em etapas — clique em uma fase para filtrar.
+          <p className="text-[11px] md:text-xs text-slate-300/90 mt-1 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+            A jornada em etapas — clique numa fase para filtrar.
           </p>
         </div>
-      </div>
 
-      {/* Foguete (tamanho contido, centralizado) */}
-      <div className="relative mx-auto mt-2 w-full max-w-5xl px-4">
-        <div className="relative w-full" style={{ aspectRatio: "1584 / 672" }}>
-          <img
-            src={rocketAsset.url}
-            alt="Foguete da renovação"
-            className="absolute inset-0 h-full w-full object-contain select-none pointer-events-none"
-            draggable={false}
-          />
-
-          {/* Números sobre cada compartimento */}
-          {COMPARTMENTS.map(({ bucket, x, textClass }) => {
-            const count = kpis?.[bucket] ?? 0;
-            const isActive = activeBucket === bucket;
-            return (
-              <button
-                key={bucket}
-                onClick={() => onSelectBucket(bucket)}
-                aria-label={`Filtrar por ${bucket}`}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center px-2 py-1 rounded-lg transition-all duration-300 ${
-                  isActive
-                    ? "ring-2 ring-white/40 bg-black/30 backdrop-blur-[2px] scale-110"
-                    : "hover:scale-110 hover:bg-black/20"
-                }`}
-                style={{ left: `${x}%`, top: "58%" }}
+        {/* Números + legendas dentro de cada compartimento */}
+        {COMPARTMENTS.map(({ bucket, x, label, sub, textClass, labelClass }) => {
+          const count = kpis?.[bucket] ?? 0;
+          const isActive = activeBucket === bucket;
+          return (
+            <button
+              key={bucket}
+              onClick={() => onSelectBucket(bucket)}
+              aria-label={`Filtrar por ${label}`}
+              className={`absolute flex flex-col items-center justify-center px-2 py-1 rounded-lg transition-all duration-300 ${
+                isActive
+                  ? "ring-2 ring-white/60 bg-black/15 backdrop-blur-[1px]"
+                  : "hover:bg-black/10"
+              }`}
+              style={{
+                left: `${x}%`,
+                top: "52%",
+                transform: `translate(-50%, -50%) scale(${isActive ? 1.1 : 1})`,
+              }}
+            >
+              <span
+                className={`font-display font-extrabold tabular-nums leading-none ${textClass} drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]`}
+                style={{ fontSize: "clamp(14px, 2vw, 32px)" }}
               >
-                <span
-                  className={`font-display font-bold tabular-nums leading-none ${textClass} drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]`}
-                  style={{ fontSize: "clamp(14px, 1.8vw, 28px)" }}
-                >
-                  {loading ? "…" : fmt(count)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Legendas das fases (linha abaixo do foguete, alinhadas aos compartimentos) */}
-      <div className="relative mx-auto w-full max-w-5xl px-4 pb-1">
-        <div className="relative h-14">
-          {COMPARTMENTS.map(({ bucket, x, label, sub, textClass }) => {
-            const isActive = activeBucket === bucket;
-            return (
-              <button
-                key={bucket}
-                onClick={() => onSelectBucket(bucket)}
-                className={`absolute -translate-x-1/2 text-center transition-opacity ${
-                  isActive ? "opacity-100" : "opacity-80 hover:opacity-100"
-                }`}
-                style={{ left: `${x}%`, top: 0 }}
+                {loading ? "…" : fmt(count)}
+              </span>
+              <span
+                className={`mt-1 font-semibold uppercase tracking-wider ${labelClass} drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]`}
+                style={{ fontSize: "clamp(7px, 0.7vw, 11px)" }}
               >
-                <div className={`text-[11px] md:text-xs font-semibold uppercase tracking-wide ${textClass}`}>
-                  {label}
-                </div>
-                <div className="text-[10px] text-slate-500">{sub}</div>
-              </button>
-            );
-          })}
-        </div>
+                {label}
+              </span>
+              <span
+                className={`${labelClass} opacity-80`}
+                style={{ fontSize: "clamp(6px, 0.55vw, 9px)" }}
+              >
+                {sub}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Barra de stats inferior (fora da imagem, harmônica) */}
-      <div className="relative mx-4 mb-5 md:mx-8 md:mb-7 rounded-2xl border border-white/10 bg-black/40 backdrop-blur-sm">
-        <div className="grid grid-cols-1 md:grid-cols-[1.2fr_2fr_1fr] gap-4 md:gap-6 p-4 md:p-5 items-center">
+      {/* Barra inferior — fixada na parte de baixo do card, sobre o espaço */}
+      <div className="absolute left-3 right-3 bottom-3 md:left-5 md:right-5 md:bottom-5 rounded-2xl border border-white/10 bg-black/55 backdrop-blur-md">
+        <div className="grid grid-cols-1 md:grid-cols-[1.1fr_2fr_1fr] gap-3 md:gap-6 p-3 md:p-4 items-center">
           {/* Objetivo */}
           <div className="flex items-start gap-3">
-            <div className="rounded-lg bg-emerald-500/10 p-2 ring-1 ring-emerald-500/20">
+            <div className="rounded-lg bg-emerald-500/15 p-2 ring-1 ring-emerald-500/30">
               <Target className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
               <div className="text-sm font-semibold text-emerald-300">Nosso objetivo</div>
-              <div className="text-xs text-slate-400 leading-relaxed">
-                Levar o máximo de contratos em <span className="text-red-300">risco</span> para o caminho da{" "}
+              <div className="text-[11px] text-slate-400 leading-relaxed">
+                Levar contratos em <span className="text-red-300">risco</span> para a{" "}
                 <span className="text-emerald-300">renovação</span>.
               </div>
             </div>
@@ -144,19 +127,19 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
           <div className="flex items-center gap-3">
             <div className="flex flex-col items-end">
               <span className="text-[10px] uppercase tracking-wide text-slate-500">Em risco</span>
-              <span className="font-display text-xl md:text-2xl font-bold text-red-300 tabular-nums leading-none">
+              <span className="font-display text-lg md:text-xl font-bold text-red-300 tabular-nums leading-none">
                 {loading ? "…" : fmt(emRisco)}
               </span>
             </div>
-            <div className="relative flex-1 h-2.5 rounded-full bg-white/5 overflow-hidden ring-1 ring-white/10">
+            <div className="relative flex-1 h-2 rounded-full bg-white/5 overflow-hidden ring-1 ring-white/10">
               <div
-                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-300 shadow-[0_0_18px_rgba(74,222,128,0.6)] transition-all duration-700"
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-300 shadow-[0_0_18px_rgba(74,222,128,0.7)] transition-all duration-700"
                 style={{ width: `${progresso}%` }}
               />
             </div>
             <div className="flex flex-col items-start">
               <span className="text-[10px] uppercase tracking-wide text-slate-500">A renovar</span>
-              <span className="font-display text-xl md:text-2xl font-bold text-emerald-300 tabular-nums leading-none">
+              <span className="font-display text-lg md:text-xl font-bold text-emerald-300 tabular-nums leading-none">
                 {loading ? "…" : fmt(aRenovar)}
               </span>
             </div>
@@ -164,12 +147,12 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
 
           {/* Total */}
           <div className="flex items-center justify-center md:justify-end gap-3">
-            <div className="rounded-lg bg-sky-500/10 p-2 ring-1 ring-sky-500/20">
+            <div className="rounded-lg bg-sky-500/15 p-2 ring-1 ring-sky-500/30">
               <TrendingUp className="h-5 w-5 text-sky-400" />
             </div>
             <div className="text-right">
               <div className="text-[10px] uppercase tracking-wide text-slate-500">Total ativo</div>
-              <div className="font-display text-xl md:text-2xl font-bold text-slate-100 tabular-nums leading-none">
+              <div className="font-display text-lg md:text-xl font-bold text-slate-100 tabular-nums leading-none">
                 {loading ? "…" : fmt(total)}
               </div>
             </div>
