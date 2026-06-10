@@ -179,6 +179,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
   return {
     fila,
     em_atendimento: emAtendimento,
+    em_atendimento_ids: emAtendimentoIds,
     aguardando_pagamento: aguardandoPagamento,
     encerradas_periodo: encerradasPeriodo,
     tempo_medio_min: tempoMedio,
