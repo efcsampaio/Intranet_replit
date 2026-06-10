@@ -13,6 +13,7 @@ import {
   Headset,
 } from "lucide-react";
 import { useK2CobSupervisorStats, type AgentBreakdown } from "@/hooks/useK2CobSupervisorStats";
+import { useK2CobPaidWatcher } from "@/hooks/useK2CobPaidWatcher";
 import K2CobAlvoKpis from "./K2CobAlvoKpis";
 import K2CobProjecoesCards from "./K2CobProjecoesCards";
 import K2CobSupervisorCardModal, {
