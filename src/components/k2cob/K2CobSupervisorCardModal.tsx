@@ -414,6 +414,7 @@ function SupervisorConversationDetail({
   canAct,
   agents,
   onActed,
+  paid,
 }: {
   conv: ConvRow;
   agentName?: string;
@@ -421,6 +422,7 @@ function SupervisorConversationDetail({
   canAct: boolean;
   agents: { user_id: string; name: string }[];
   onActed: () => void;
+  paid?: boolean;
 }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(true);
