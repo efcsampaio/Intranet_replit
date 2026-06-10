@@ -137,19 +137,16 @@ export function AdminRenovacaoContratos() {
         onSelectBucket={(b) => { setBucket(bucket === b ? "todos" : b); setPage(0); }}
       />
 
-      {/* Header com ações */}
+      {/* Ações de sync */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl md:text-2xl text-slate-100 flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-k2-cyan" />
-            Renovação de Contratos
-          </h2>
-          <p className="text-sm text-slate-400 mt-1">
-            Antecipe a renovação e reduza cancelamentos. Base sincronizada do IXC.
-            {kpis && (
-              <> · Total <strong className="text-slate-200">{kpis.total.toLocaleString("pt-BR")}</strong> · Críticos <strong className="text-red-300">{(kpis.vencido + kpis.vence_30d).toLocaleString("pt-BR")}</strong></>
-            )}
-          </p>
+        <div className="flex items-center gap-2 text-sm text-slate-400">
+          <Sparkles className="h-4 w-4 text-k2-cyan" />
+          Base sincronizada do IXC. Clique em uma fase do foguete para filtrar a tabela abaixo.
+          {bucket !== "todos" && (
+            <Button variant="link" size="sm" className="h-auto p-0 ml-2 text-k2-cyan" onClick={() => { setBucket("todos"); setPage(0); }}>
+              Limpar filtro
+            </Button>
+          )}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => handleSync("delta")} disabled={syncing} className="gap-2">
@@ -160,11 +157,6 @@ export function AdminRenovacaoContratos() {
             <RefreshCcw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             Sync completo
           </Button>
-          {bucket !== "todos" && (
-            <Button variant="ghost" size="sm" onClick={() => { setBucket("todos"); setPage(0); }}>
-              Limpar filtro de etapa
-            </Button>
-          )}
         </div>
       </div>
 
