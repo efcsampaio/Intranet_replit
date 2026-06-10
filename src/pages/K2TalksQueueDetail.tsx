@@ -235,6 +235,23 @@ const K2TalksQueueDetail = () => {
         );
 
 
+      } else if (q.conversations_table === "retencao_final_alvo") {
+        const { data } = await (supabase as any)
+          .from("retencao_final_alvo")
+          .select("id,client_name,phone,status,last_message_at,sent_at,scheduled_send_at,assigned_to")
+          .in("status", ["ready", "sent", "responded", "encaminhado"])
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(50);
+        setConversations(
+          ((data as any) ?? []).map((r: any) => ({
+            id: r.id,
+            client_name: r.client_name,
+            phone: r.phone ?? "—",
+            status: r.status,
+            last_message_at: r.last_message_at || r.sent_at || r.scheduled_send_at,
+            assigned_to: r.assigned_to,
+          })),
+        );
       } else {
         setConversations([]);
       }
