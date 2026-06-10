@@ -78,10 +78,14 @@ export default function K2CobSupervisorCardModal({
   open,
   onOpenChange,
   bucket,
+  paidIds,
+  onPaidActed,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   bucket: SupervisorBucket | null;
+  paidIds?: Set<string>;
+  onPaidActed?: (id: string) => void;
 }) {
   const [rows, setRows] = useState<ConvRow[]>([]);
   const [loading, setLoading] = useState(false);
