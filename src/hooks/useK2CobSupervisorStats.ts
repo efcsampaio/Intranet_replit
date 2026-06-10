@@ -14,6 +14,7 @@ export interface AgentBreakdown {
 export interface SupervisorStats {
   fila: number;
   em_atendimento: number;
+  em_atendimento_ids: string[];
   aguardando_pagamento: number;
   encerradas_periodo: number;
   tempo_medio_min: number | null; // minutos
