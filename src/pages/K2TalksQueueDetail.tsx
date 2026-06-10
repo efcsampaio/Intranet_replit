@@ -212,7 +212,7 @@ const K2TalksQueueDetail = () => {
         const { data } = await supabase
           .from("k2cob_conversations")
           .select("id,client_name,phone,status,last_message_at,unread_count,assigned_to")
-          .in("status", ["open", "pending", "waiting"])
+          .in("status", ["em_atendimento", "open", "pending", "waiting", "aguardando"])
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
         setConversations(((data as any) ?? []) as ConvRow[]);
