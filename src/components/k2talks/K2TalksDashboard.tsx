@@ -54,6 +54,7 @@ const REASON_LABEL: Record<string, string> = {
   optout: "Opt-out",
   throttle: "Throttle",
   invalid_phone: "Telefone inválido",
+  meta_error: "Erro Meta/WhatsApp",
 };
 
 const REASON_COLOR: Record<string, string> = {
@@ -61,6 +62,7 @@ const REASON_COLOR: Record<string, string> = {
   optout: "#f59e0b",
   throttle: "#06b6d4",
   invalid_phone: "#a855f7",
+  meta_error: "#ef4444",
 };
 
 export function K2TalksDashboard() {
