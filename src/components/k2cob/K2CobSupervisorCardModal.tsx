@@ -78,10 +78,14 @@ export default function K2CobSupervisorCardModal({
   open,
   onOpenChange,
   bucket,
+  paidIds,
+  onPaidActed,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   bucket: SupervisorBucket | null;
+  paidIds?: Set<string>;
+  onPaidActed?: (id: string) => void;
 }) {
   const [rows, setRows] = useState<ConvRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -187,15 +191,27 @@ export default function K2CobSupervisorCardModal({
   }, [open, bucket]);
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return rows;
-    const s = search.toLowerCase();
-    return rows.filter(
-      (r) =>
-        (r.client_name || "").toLowerCase().includes(s) ||
-        (r.phone || "").toLowerCase().includes(s) ||
-        (r.ixc_contract_id || "").toLowerCase().includes(s),
-    );
-  }, [rows, search]);
+    const base = !search.trim()
+      ? rows
+      : (() => {
+          const s = search.toLowerCase();
+          return rows.filter(
+            (r) =>
+              (r.client_name || "").toLowerCase().includes(s) ||
+              (r.phone || "").toLowerCase().includes(s) ||
+              (r.ixc_contract_id || "").toLowerCase().includes(s),
+          );
+        })();
+    if (paidIds && paidIds.size && bucket === "em_atendimento") {
+      // conversas pagas primeiro
+      return [...base].sort((a, b) => {
+        const pa = paidIds.has(a.id) ? 0 : 1;
+        const pb = paidIds.has(b.id) ? 0 : 1;
+        return pa - pb;
+      });
+    }
+    return base;
+  }, [rows, search, paidIds, bucket]);
 
   const selected = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
@@ -277,15 +293,27 @@ export default function K2CobSupervisorCardModal({
                 </div>
               ) : (
                 <ul className="divide-y divide-white/5">
-                  {filtered.map((c) => (
+                  {filtered.map((c) => {
+                    const isPaid = !!paidIds?.has(c.id);
+                    return (
                     <li key={c.id}>
                       <button
                         onClick={() => setSelectedId(c.id)}
-                        className="w-full text-left px-3 py-2 hover:bg-white/5 transition-colors"
+                        className={cn(
+                          "w-full text-left px-3 py-2 transition-colors",
+                          isPaid
+                            ? "bg-emerald-500/15 hover:bg-emerald-500/25 ring-1 ring-emerald-400/60 animate-pulse"
+                            : "hover:bg-white/5",
+                        )}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold uppercase truncate">
+                            <div className={cn("text-xs font-semibold uppercase truncate flex items-center gap-1.5", isPaid && "text-emerald-200")}>
+                              {isPaid && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-400/50">
+                                  ✓ PAGO
+                                </span>
+                              )}
                               {c.client_name || c.phone}
                             </div>
                             <div className="text-[10px] text-muted-foreground truncate">
@@ -297,6 +325,9 @@ export default function K2CobSupervisorCardModal({
                                     {names[c.assigned_to] || c.assigned_to.slice(0, 8)}
                                   </span>
                                 </>
+                              )}
+                              {isPaid && (
+                                <span className="text-emerald-300 ml-1">· clique para encerrar</span>
                               )}
                             </div>
                           </div>
@@ -338,7 +369,8 @@ export default function K2CobSupervisorCardModal({
                         </div>
                       </button>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -350,7 +382,9 @@ export default function K2CobSupervisorCardModal({
             closedByName={selected.closed_by ? names[selected.closed_by] : undefined}
             canAct={canAct}
             agents={agents}
+            paid={!!paidIds?.has(selected.id)}
             onActed={async () => {
+              if (selected && onPaidActed) onPaidActed(selected.id);
               await refresh();
               setSelectedId(null);
             }}
@@ -380,6 +414,7 @@ function SupervisorConversationDetail({
   canAct,
   agents,
   onActed,
+  paid,
 }: {
   conv: ConvRow;
   agentName?: string;
@@ -387,6 +422,7 @@ function SupervisorConversationDetail({
   canAct: boolean;
   agents: { user_id: string; name: string }[];
   onActed: () => void;
+  paid?: boolean;
 }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(true);
@@ -429,6 +465,16 @@ function SupervisorConversationDetail({
 
   return (
     <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+      {paid && (
+        <div className="p-3 rounded border-2 border-emerald-400/70 bg-emerald-500/15 animate-pulse">
+          <div className="text-sm font-bold text-emerald-200 flex items-center gap-2">
+            ✓ Cliente quitou a dívida no IXC
+          </div>
+          <div className="text-[11px] text-emerald-300/90 mt-0.5">
+            Os títulos em atraso deste contrato sumiram. Encerre o atendimento como sucesso.
+          </div>
+        </div>
+      )}
       {/* Cabeçalho cliente */}
       <div className="flex items-start gap-3 p-3 rounded border border-white/10 bg-slate-900/60">
         <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center shrink-0">

@@ -14,6 +14,7 @@ export interface AgentBreakdown {
 export interface SupervisorStats {
   fila: number;
   em_atendimento: number;
+  em_atendimento_ids: string[];
   aguardando_pagamento: number;
   encerradas_periodo: number;
   tempo_medio_min: number | null; // minutos
@@ -39,6 +40,7 @@ function startOfMonthSP(): Date {
 export function useK2CobSupervisorStats(): SupervisorStats {
   const [fila, setFila] = useState(0);
   const [emAtendimento, setEmAtendimento] = useState(0);
+  const [emAtendimentoIds, setEmAtendimentoIds] = useState<string[]>([]);
   const [aguardandoPagamento, setAguardandoPagamento] = useState(0);
   const [encerradasPeriodo, setEncerradasPeriodo] = useState(0);
   const [tempoMedio, setTempoMedio] = useState<number | null>(null);
@@ -67,6 +69,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
 
     setFila(aguardando.length);
     setEmAtendimento(ativas.length);
+    setEmAtendimentoIds(ativas.map((c: any) => c.id));
     setAguardandoPagamento(aguardandoPag.length);
     setEncerradasPeriodo(encerradasMes.length);
 
@@ -176,6 +179,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
   return {
     fila,
     em_atendimento: emAtendimento,
+    em_atendimento_ids: emAtendimentoIds,
     aguardando_pagamento: aguardandoPagamento,
     encerradas_periodo: encerradasPeriodo,
     tempo_medio_min: tempoMedio,
