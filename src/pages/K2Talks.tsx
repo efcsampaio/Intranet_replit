@@ -166,11 +166,17 @@ const K2Talks = () => {
             </TabsContent>
 
             {user?.role === "admin" && (
-              <TabsContent value="dashboard">
-                <K2TalksDashboard />
-              </TabsContent>
+              <>
+                <TabsContent value="dashboard">
+                  <K2TalksDashboard />
+                </TabsContent>
+                <TabsContent value="personas">
+                  <K2TalksPersonas />
+                </TabsContent>
+              </>
             )}
           </Tabs>
+
 
 
           <Card className="mt-6 p-4 border-cyan-500/20 bg-cyan-500/5">
