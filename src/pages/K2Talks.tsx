@@ -213,60 +213,84 @@ const K2Talks = () => {
                     return (
                       <Link key={q.key} to={route} className="group">
                         <Card
-                          className="p-5 h-full border-slate-800 bg-slate-900/40 hover:border-cyan-500/40 hover:bg-slate-900/60 transition-all"
-                          style={{ borderTopColor: color, borderTopWidth: 3 }}
+                          className="relative p-5 h-full bg-slate-900/70 border border-slate-700/60 hover:bg-slate-900 transition-all overflow-hidden"
+                          style={{
+                            borderTopColor: color,
+                            borderTopWidth: 4,
+                            boxShadow: `0 1px 0 0 ${color}22 inset`,
+                          }}
                         >
-                          <div className="flex items-start justify-between mb-3">
+                          <div
+                            className="absolute inset-x-0 top-0 h-24 opacity-40 pointer-events-none"
+                            style={{
+                              background: `radial-gradient(120% 80% at 0% 0%, ${color}33, transparent 60%)`,
+                            }}
+                          />
+
+                          <div className="relative flex items-start justify-between mb-3">
                             <div
-                              className="h-11 w-11 rounded-lg flex items-center justify-center"
-                              style={{ backgroundColor: `${color}1a` }}
+                              className="h-12 w-12 rounded-xl flex items-center justify-center ring-1"
+                              style={{
+                                backgroundColor: `${color}26`,
+                                color: color,
+                                boxShadow: `inset 0 0 0 1px ${color}55`,
+                              }}
                             >
                               <Icon className="h-6 w-6" />
                             </div>
-                            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+                            <ArrowRight
+                              className="h-4 w-4 text-slate-500 group-hover:translate-x-1 transition-all"
+                              style={{ color: undefined }}
+                            />
                           </div>
-                          <h3 className="text-base font-semibold flex items-center gap-2">
+
+                          <h3 className="relative text-lg font-bold tracking-tight text-white flex items-center gap-2">
                             {q.name}
                             {q.is_default && (
-                              <Badge variant="outline" className="text-[9px] uppercase">
+                              <Badge
+                                className="text-[9px] uppercase font-semibold border-0"
+                                style={{ backgroundColor: `${color}33`, color: color }}
+                              >
                                 Default
                               </Badge>
                             )}
                           </h3>
-                          <p className="text-xs text-muted-foreground mt-1 line-clamp-2 min-h-[2rem]">
+                          <p className="relative text-sm text-slate-300 mt-1.5 line-clamp-2 min-h-[2.5rem] leading-snug">
                             {q.description}
                           </p>
 
                           {agents.length > 0 && (
-                            <div className="mt-3 pt-3 border-t border-slate-800">
+                            <div className="relative mt-4 pt-3 border-t border-slate-700/60">
                               <div className="flex items-center justify-between mb-2">
-                                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                                  <Users className="h-3 w-3" />
+                                <span className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                                  <Users className="h-3.5 w-3.5" />
                                   Agentes
                                 </span>
-                                <span className="text-[11px] text-muted-foreground">
-                                  <span className="text-emerald-400 font-medium">{onlineCount}</span>
-                                  {" "}online · {agents.length} total
+                                <span className="text-xs text-slate-400">
+                                  <span className="text-emerald-400 font-bold">{onlineCount}</span>
+                                  <span className="text-slate-500"> online · </span>
+                                  <span className="text-slate-300 font-medium">{agents.length}</span>
+                                  <span className="text-slate-500"> total</span>
                                 </span>
                               </div>
                               <div className="flex items-center -space-x-2">
                                 {shown.map((a) => (
                                   <div key={a.user_id} className="relative" title={a.full_name || a.user_id}>
-                                    <Avatar className="h-7 w-7 border-2 border-slate-900">
+                                    <Avatar className="h-8 w-8 border-2 border-slate-900 ring-1 ring-slate-700">
                                       {a.avatar_url && <AvatarImage src={a.avatar_url} />}
-                                      <AvatarFallback className="text-[10px] bg-slate-800">
+                                      <AvatarFallback className="text-[11px] font-semibold bg-slate-700 text-slate-100">
                                         {initials(a.full_name, a.user_id)}
                                       </AvatarFallback>
                                     </Avatar>
                                     <span
-                                      className={`absolute bottom-0 right-0 h-2 w-2 rounded-full ring-1 ring-slate-900 ${
+                                      className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-slate-900 ${
                                         a.online ? "bg-emerald-400" : "bg-slate-500"
                                       }`}
                                     />
                                   </div>
                                 ))}
                                 {agents.length > shown.length && (
-                                  <div className="h-7 w-7 rounded-full bg-slate-800 border-2 border-slate-900 flex items-center justify-center text-[10px] text-slate-300">
+                                  <div className="h-8 w-8 rounded-full bg-slate-700 border-2 border-slate-900 flex items-center justify-center text-[11px] font-semibold text-slate-100">
                                     +{agents.length - shown.length}
                                   </div>
                                 )}
@@ -274,13 +298,16 @@ const K2Talks = () => {
                             </div>
                           )}
 
-                          <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-muted-foreground">
-                            <span>
+                          <div className="relative mt-4 pt-3 border-t border-slate-700/60 flex items-center justify-between text-xs">
+                            <span className="text-slate-400">
                               Persona:{" "}
-                              <span className="text-slate-300 font-medium">{q.persona_name}</span>
+                              <span className="text-white font-semibold">{q.persona_name}</span>
                             </span>
                             {q.persona_role && (
-                              <Badge variant="secondary" className="text-[9px]">
+                              <Badge
+                                className="text-[10px] font-semibold border-0"
+                                style={{ backgroundColor: `${color}26`, color: color }}
+                              >
                                 {q.persona_role}
                               </Badge>
                             )}
