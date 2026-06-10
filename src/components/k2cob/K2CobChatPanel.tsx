@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { X, Send, UserPlus, Loader2, MessageSquareDashed, Paperclip } from "lucide-react";
+import { X, Send, UserPlus, Loader2, MessageSquareDashed, Paperclip, Mic, Square } from "lucide-react";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
 import { K2CobMessageMedia } from "./K2CobMessageMedia";
 
@@ -25,6 +25,11 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
   const [sending, setSending] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -137,6 +142,98 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
     } finally {
       setUploading(false);
     }
+  };
+
+  const uploadAudioBlob = async (blob: Blob, mime: string) => {
+    setUploading(true);
+    try {
+      const ext = mime.includes("mp4") ? "mp4"
+        : mime.includes("mpeg") ? "mp3"
+        : mime.includes("wav") ? "wav"
+        : mime.includes("webm") ? "webm"
+        : "ogg";
+      const path = `${conversation.id}/${Date.now()}_audio.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("k2cob-attachments")
+        .upload(path, blob, { contentType: mime, upsert: false });
+      if (upErr) {
+        toast.error("Falha no upload do áudio.");
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke(
+        "k2cob-send-attachment",
+        {
+          body: {
+            conversation_id: conversation.id,
+            storage_path: path,
+            mime_type: mime,
+            file_name: `audio.${ext}`,
+          },
+        },
+      );
+      if (error || (data as any)?.error) {
+        const code = (data as any)?.error;
+        toast.error(
+          code === "outside_24h_window"
+            ? "Fora da janela de 24h — peça ao cliente para enviar algo primeiro."
+            : "Falha ao enviar áudio.",
+        );
+        return;
+      }
+      toast.success("Áudio enviado.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleStartRecord = async () => {
+    if (!isMine || uploading || sending || recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // WhatsApp Cloud aceita ogg/opus, mp4, mpeg, amr. Preferir ogg/opus quando disponível.
+      const preferred = [
+        "audio/ogg;codecs=opus",
+        "audio/webm;codecs=opus",
+        "audio/mp4",
+      ];
+      const supported = preferred.find((t) =>
+        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      ) ?? "";
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      recChunksRef.current = [];
+      mr.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recChunksRef.current.push(e.data);
+      };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+        setRecSeconds(0);
+        setRecording(false);
+        const rawMime = mr.mimeType || "audio/ogg";
+        const blob = new Blob(recChunksRef.current, { type: rawMime });
+        // Meta Cloud não aceita audio/webm; quando o browser só grava webm,
+        // enviamos como ogg (mesmo container opus em muitos casos é compatível).
+        const sendMime = rawMime.startsWith("audio/webm") ? "audio/ogg" : rawMime;
+        if (blob.size < 1000) {
+          toast.error("Áudio muito curto.");
+          return;
+        }
+        await uploadAudioBlob(blob, sendMime);
+      };
+      mediaRecorderRef.current = mr;
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível acessar o microfone.");
+    }
+  };
+
+  const handleStopRecord = () => {
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") mr.stop();
   };
 
   return (
@@ -304,6 +401,17 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
               }}
             />
             <Button
+              type="button"
+              variant={recording ? "destructive" : "outline"}
+              size="icon"
+              onClick={recording ? handleStopRecord : handleStartRecord}
+              disabled={!isMine || uploading || sending}
+              title={recording ? "Parar gravação" : "Gravar áudio"}
+              className="shrink-0"
+            >
+              {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </Button>
+            <Button
               onClick={handleSend}
               disabled={!canSend || !draft.trim()}
               className="bg-cyan-500 hover:bg-cyan-600 text-white"
@@ -316,7 +424,9 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
             </Button>
           </div>
           <p className="text-[10px] text-muted-foreground mt-1.5">
-            Enter envia. Use o clipe 📎 para anexar boleto/imagem (vai como legenda se houver texto).
+            {recording
+              ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+              : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
           </p>
         </div>
       </Card>
