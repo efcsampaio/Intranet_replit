@@ -8,6 +8,7 @@ import {
 } from "../_shared/whatsapp-cloud.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { loadRetencaoFinalProtegidos } from "../_shared/blacklist.ts";
+import { checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -109,6 +110,27 @@ Deno.serve(async (req) => {
           error: "blocked_retencao_final",
           message:
             "Este cliente está na esteira de Retenção Final e não pode ser contatado pelo K2Cob.",
+        }),
+        {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // Guarda global de compliance (Meta spam alert): blacklist + opt-out + throttle.
+    const guard = await checkOutbound(admin, {
+      phone: conv.phone,
+      clientId: conv.ixc_client_id,
+      contractId: conv.ixc_contract_id,
+      queueKey: "k2cob",
+    });
+    if (!guard.allowed) {
+      return new Response(
+        JSON.stringify({
+          error: `blocked_${guard.reason}`,
+          message: guard.message,
+          meta: guard.meta,
         }),
         {
           status: 409,
