@@ -293,15 +293,27 @@ export default function K2CobSupervisorCardModal({
                 </div>
               ) : (
                 <ul className="divide-y divide-white/5">
-                  {filtered.map((c) => (
+                  {filtered.map((c) => {
+                    const isPaid = !!paidIds?.has(c.id);
+                    return (
                     <li key={c.id}>
                       <button
                         onClick={() => setSelectedId(c.id)}
-                        className="w-full text-left px-3 py-2 hover:bg-white/5 transition-colors"
+                        className={cn(
+                          "w-full text-left px-3 py-2 transition-colors",
+                          isPaid
+                            ? "bg-emerald-500/15 hover:bg-emerald-500/25 ring-1 ring-emerald-400/60 animate-pulse"
+                            : "hover:bg-white/5",
+                        )}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold uppercase truncate">
+                            <div className={cn("text-xs font-semibold uppercase truncate flex items-center gap-1.5", isPaid && "text-emerald-200")}>
+                              {isPaid && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-400/50">
+                                  ✓ PAGO
+                                </span>
+                              )}
                               {c.client_name || c.phone}
                             </div>
                             <div className="text-[10px] text-muted-foreground truncate">
@@ -313,6 +325,9 @@ export default function K2CobSupervisorCardModal({
                                     {names[c.assigned_to] || c.assigned_to.slice(0, 8)}
                                   </span>
                                 </>
+                              )}
+                              {isPaid && (
+                                <span className="text-emerald-300 ml-1">· clique para encerrar</span>
                               )}
                             </div>
                           </div>
@@ -354,7 +369,8 @@ export default function K2CobSupervisorCardModal({
                         </div>
                       </button>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>
