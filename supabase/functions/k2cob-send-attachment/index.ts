@@ -16,11 +16,12 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-function detectKind(mime: string): "image" | "document" | "video" | null {
+function detectKind(mime: string): "image" | "document" | "video" | "audio" | null {
   if (!mime) return null;
   if (mime.startsWith("image/")) return "image";
   if (mime.startsWith("video/")) return "video";
-  // Tudo o que não for imagem/vídeo (pdf, xlsx, docx, txt…) cai como documento.
+  if (mime.startsWith("audio/")) return "audio";
+  // Tudo o que não for imagem/vídeo/áudio (pdf, xlsx, docx, txt…) cai como documento.
   return "document";
 }
 
