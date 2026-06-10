@@ -2,7 +2,7 @@
 // (mesmas credenciais do CRM, persona Elis). Respeita crm_blacklist.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
-import { loadBlacklist } from "../_shared/blacklist.ts";
+import { checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,12 +73,18 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Blacklist
-    const bl = await loadBlacklist(admin);
-    if (bl.has({ phone: row.cliente_telefone, clientId: row.ixc_cliente_id, contractId: row.ixc_contrato_id })) {
-      return new Response(JSON.stringify({ error: "blacklisted" }), {
-        status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    // Blacklist + opt-out + throttle (Meta spam compliance)
+    const guard = await checkOutbound(admin, {
+      phone: row.cliente_telefone,
+      clientId: row.ixc_cliente_id,
+      contractId: row.ixc_contrato_id,
+      queueKey: "renovacao",
+    });
+    if (!guard.allowed) {
+      return new Response(
+        JSON.stringify({ error: `blocked_${guard.reason}`, message: guard.message }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     const creds = getCloudCredentials();
@@ -104,6 +110,11 @@ Deno.serve(async (req) => {
     }));
 
     if (result.ok) {
+      await logOutbound(admin, {
+        phone,
+        queueKey: "renovacao",
+        functionName: "renovacao-send-whatsapp",
+      });
       await admin
         .from("contratos_renovacao")
         .update({

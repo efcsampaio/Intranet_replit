@@ -6,6 +6,7 @@ import { resolveEvolutionInstance } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
 import { fetchPixForContract } from "../_shared/ixc-pix.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
+import { isOptOutMessage, registerOptOut } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -386,6 +387,19 @@ Deno.serve(async (req) => {
       metadata: { ...messageMetadata, push_name: pushName, audio_transcribed: audioTranscribed },
       wa_message_id: waMsgId,
     });
+
+    // Opt-out: cliente respondeu SAIR/PARAR/CANCELAR. Registra para bloquear todos
+    // os envios outbound futuros (Meta spam compliance).
+    if (isOptOutMessage(text)) {
+      await registerOptOut(admin, {
+        phone,
+        reason: text.slice(0, 120),
+        source: "whatsapp_webhook",
+      });
+      console.log("[webhook] opt-out registered for", phone);
+    }
+
+
 
     // Mirror para K2Cob se houver conversa aberta nesse telefone (supervisor assumiu via Retenção Final)
     try {
