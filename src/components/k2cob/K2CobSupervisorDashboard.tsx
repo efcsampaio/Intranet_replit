@@ -215,6 +215,8 @@ function KpiCard({
   tone,
   hint,
   onClick,
+  pulse,
+  badge,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -222,6 +224,8 @@ function KpiCard({
   tone: "amber" | "cyan" | "emerald" | "violet" | "sky";
   hint?: string;
   onClick?: () => void;
+  pulse?: boolean;
+  badge?: string;
 }) {
   const toneCls: Record<string, string> = {
     amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
@@ -232,7 +236,7 @@ function KpiCard({
   };
   return (
     <Card
-      className={`p-3 ${onClick ? "cursor-pointer hover:border-cyan-500/40 hover:bg-cyan-500/5 transition-colors" : ""}`}
+      className={`p-3 relative ${onClick ? "cursor-pointer hover:border-cyan-500/40 hover:bg-cyan-500/5 transition-colors" : ""} ${pulse ? "border-emerald-400/80 ring-2 ring-emerald-400/60 shadow-[0_0_24px_rgb(52_211_153_/_0.55)] animate-pulse bg-emerald-500/10" : ""}`}
       onClick={onClick}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -248,13 +252,19 @@ function KpiCard({
           {label}
         </span>
         <span
-          className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneCls[tone]}`}
+          className={`h-7 w-7 rounded-md border flex items-center justify-center ${pulse ? "text-emerald-300 bg-emerald-500/20 border-emerald-400/60" : toneCls[tone]}`}
         >
           {icon}
         </span>
       </div>
-      <div className="text-2xl font-bold text-foreground">{value}</div>
-      {hint && <div className="text-xs text-muted-foreground mt-0.5">{hint}</div>}
+      <div className={`text-2xl font-bold ${pulse ? "text-emerald-300" : "text-foreground"}`}>{value}</div>
+      {badge ? (
+        <div className="text-[10px] mt-0.5 font-semibold text-emerald-300 uppercase tracking-wide">
+          ✓ {badge}
+        </div>
+      ) : hint ? (
+        <div className="text-xs text-muted-foreground mt-0.5">{hint}</div>
+      ) : null}
     </Card>
   );
 }
