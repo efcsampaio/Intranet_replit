@@ -117,7 +117,7 @@ const K2TalksQueueDetail = () => {
       .select("*")
       .eq("key", queueKey)
       .maybeSingle();
-    const q = qData as Queue | null;
+    const q = (qData as unknown as Queue | null) ?? null;
     setQueue(q);
     if (!q) {
       setLoading(false);
@@ -131,10 +131,11 @@ const K2TalksQueueDetail = () => {
         .select("id,name,tone,model")
         .eq("id", q.persona_id)
         .maybeSingle();
-      setPersona((pData as Persona) || null);
+      setPersona((pData as unknown as Persona) || null);
     } else {
       setPersona(null);
     }
+
 
     // agents + profiles
     const { data: agRows } = await supabase
