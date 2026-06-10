@@ -1,80 +1,127 @@
-## Módulo Renovação de Contratos
+## K2Talks — Hub unificado de WhatsApp na intranet
 
-Espelhar localmente os ~23.920 contratos ativos do IXC, classificá-los por proximidade de renovação (12m de fidelidade) e operar campanhas de WhatsApp para reduzir cancelamentos.
+Objetivo: transformar o workspace do K2Cob em uma **plataforma multi-fila** (K2Talks), onde cada módulo (K2Cob, Retenção Final, Comercial, Renovação, Agenda, …) tem sua própria fila, mas todos compartilham o mesmo shell de atendimento, presença de agentes, motor de mensagens (Meta Cloud API) e regras de compliance (blacklist, opt-out, throttle).
 
-### Fase 1 — Banco local (espelho)
+### Sobre o impacto nas filas que já rodam
 
-Tabela `contratos_renovacao` com upsert por `ixc_contrato_id`:
+**Não há impacto operacional se seguirmos a abordagem incremental abaixo.** A estratégia é:
 
-- Identificação: `ixc_contrato_id`, `ixc_cliente_id`, `id_filial`
-- Cliente: `cliente_nome`, `cliente_telefone`, `cliente_cidade`, `cliente_bairro`, `cliente_endereco`, `cliente_cpf_cnpj` (vem do JOIN com `clientes_ixc` que já temos)
-- Contrato: `plano_nome` (campo `contrato`), `valor_mensal`, `data_assinatura`, `data_ativacao`, `data_expiracao`, `data_renovacao_ixc`, `fidelidade_meses`, `renovacao_automatica`, `status_contrato`, `status_internet`
-- **Derivados** (gerados na sync, indexados): `data_renovacao_efetiva` = `data_renovacao_ixc` se válida, senão `data_ativacao + fidelidade`; `dias_para_vencer`; `bucket_vencimento` (vencido / vence_30d / vence_60d / vence_90d / acima_90d / sem_vencimento)
-- Operação: `ultimo_contato_at`, `status_negociacao` (pendente, em_negociacao, renovado, recusou_renovar, perdido), `responsavel_user_id`, `observacoes`
-- Auditoria: `ixc_ultima_atualizacao`, `synced_at`, `created_at`, `updated_at`
+- **Não renomeamos tabelas existentes** (`k2cob_conversations`, `k2cob_messages`, `k2cob_agent_presence`, `k2cob_outreach`, `retencao_final_alvo`, etc). Elas continuam funcionando exatamente como hoje.
+- Criamos uma camada nova `k2talks_*` que **referencia** as filas existentes via um identificador de fila (`queue_key`). As filas atuais (`k2cob` e `retencao_final`) são registradas como linhas na nova tabela `k2talks_queues`, mantendo seu backend próprio.
+- O refactor de UI é puramente visual/organizacional: o componente `K2CobAgentWorkspace` vira `K2TalksWorkspace` recebendo `queue_key` como prop. A rota `/k2cob` continua existindo e renderiza o workspace com `queue_key="k2cob"` — comportamento idêntico.
+- Webhooks Meta, bot IA, presença, envio de mensagem, polling de PIX: **nenhuma alteração de assinatura**. Continuam apontando para os mesmos endpoints.
 
-Índices: `data_renovacao_efetiva`, `bucket_vencimento`, `status_negociacao`, `cliente_telefone`, `ixc_ultima_atualizacao`.
+Filas novas (Comercial, Renovação, Agenda) entram em tabelas próprias (`comercial_conversations`, `renovacao_conversations`, …) seguindo o **mesmo formato** das tabelas K2Cob, e o workspace as lê de forma genérica via um adapter por fila.
 
-RLS: leitura para admin/cobranca/comercial; escrita (status_negociacao, observacoes) para admin/cobranca/comercial.
+---
 
-### Fase 2 — Sync via Edge Function
-
-**`renovacao-sync-contratos`** com dois modos:
+### Arquitetura
 
 ```text
-mode=full     → paginação completa cliente_contrato (rp=500),
-                upsert em chunks de 500. Roda 1x/dia (cron 04:00).
-mode=delta    → qtype=cliente_contrato.ultima_atualizacao,
-                oper=>, query=<último synced_at>. Roda a cada 15min.
-mode=manual   → botão "Sincronizar agora" na UI (somente admin).
+┌──────────────────────── K2Talks (UI shell único) ─────────────────────────┐
+│                                                                            │
+│  Sidebar de filas   │   Lista de conversas      │   Chat + perfil          │
+│  ─────────────────  │  ──────────────────────   │  ─────────────────────   │
+│  • K2Cob            │  (renderizada via         │  (mesmo painel, mesma    │
+│  • Retenção Final   │   adapter da fila ativa)  │   composição de         │
+│  • Comercial        │                           │   mensagens, mesma       │
+│  • Renovação        │                           │   presença)              │
+│  • Agenda           │                           │                          │
+└────────────────────────────────────────────────────────────────────────────┘
+            │                       │                        │
+            ▼                       ▼                        ▼
+   k2talks_queues          adapter por fila          Meta Cloud API
+   (config + persona)      (k2cob, retencao,         (token/numero único
+                            comercial, …)             — sem mudança)
 ```
 
-Cron via `pg_cron` + `pg_net` (mesmo padrão usado em outras funções K2Cob).
+### Estrutura de tabelas (nova camada — não substitui as existentes)
 
-### Fase 3 — UI no CRM (`/crm` → nova aba "Renovações")
-
-```text
-┌─────────────────────────────────────────────────────────────┐
-│ KPIs:  Vencidos │ Vence 30d │ Vence 60d │ Vence 90d │ Total │
-├─────────────────────────────────────────────────────────────┤
-│ Filtros: cidade ▼  plano ▼  bucket ▼  status ▼  busca 🔍   │
-├─────────────────────────────────────────────────────────────┤
-│ Tabela paginada (50/pág)                                    │
-│ Cliente │ Plano │ Ativação │ Vence em │ Dias │ Status │ ⋮  │
-│                                                              │
-│ Linha clicável → Drawer lateral com detalhes + histórico    │
-│ Ações: 📱 Enviar WhatsApp │ ✏️ Marcar status │ 📝 Nota     │
-└─────────────────────────────────────────────────────────────┘
+```sql
+-- Catálogo central de filas
+create table public.k2talks_queues (
+  key            text primary key,        -- 'k2cob' | 'retencao_final' | 'comercial' | ...
+  name           text not null,
+  description    text,
+  persona_name   text not null,           -- 'Isabela', 'Elis', ...
+  persona_role   text,                    -- 'cobranca', 'retencao', ...
+  allowed_roles  text[] not null,         -- roles que podem operar a fila
+  conversations_table text not null,      -- ex: 'k2cob_conversations'
+  messages_table      text not null,      -- ex: 'k2cob_messages'
+  send_function       text not null,      -- ex: 'k2cob-send-message'
+  active         boolean not null default true,
+  created_at     timestamptz default now()
+);
 ```
 
-Componentes:
-- `AdminRenovacaoContratos.tsx` (container, aba CRM)
-- `RenovacaoKpis.tsx` (4 cards com contagens por bucket)
-- `RenovacaoTable.tsx` (TanStack table virtualizada + paginação server-side)
-- `RenovacaoFilters.tsx`
-- `RenovacaoDetailDrawer.tsx` (detalhe + ações)
-- `RenovacaoWhatsAppDialog.tsx` (envio individual via Meta Cloud, persona Elis — alinhada ao CRM)
+Sementes iniciais: `k2cob` (reaproveita tabelas atuais), `retencao_final` (idem). Novas filas vão sendo adicionadas conforme criadas.
 
-### Fase 4 — Envio WhatsApp
+### Componentes a criar / renomear (fase frontend)
 
-Edge function `renovacao-send-whatsapp` (segue o padrão de `k2cob-send-message`):
-- Filtra `crm_blacklist` (regra obrigatória do projeto)
-- Envia template "renovacao_proximidade" (template novo — registrar no Meta antes de ativar em produção; por ora envio livre via janela 24h)
-- Loga em `client_outreach_log`
-- Persona: Elis (CRM)
-- Atualiza `ultimo_contato_at` e `status_negociacao = em_negociacao`
+- `src/components/k2talks/K2TalksLayout.tsx` — shell com sidebar de filas
+- `src/components/k2talks/K2TalksQueueSidebar.tsx`
+- `src/components/k2talks/K2TalksWorkspace.tsx` — genérico, recebe `queueKey`
+- `src/components/k2talks/adapters/` — um adapter por fila expondo: `useConversations`, `useMessages(convId)`, `sendMessage(...)`, permissões. K2Cob e Retenção Final viram adapters finos sobre os hooks já existentes (`useK2CobConversations`, `useRetencaoFinal`).
+- Rota nova `/k2talks` (default na primeira fila permitida ao usuário).
+- Rota antiga `/k2cob` continua, agora redirecionando para `/k2talks/k2cob` (sem regredir UX).
 
-### O que NÃO entra nesta v1
+### Edge functions
 
-- Campanhas em massa automáticas (cron de disparo) — fica para v2 após validar conteúdo
-- Escrita de volta no IXC (renovação efetivada será detectada pela sync quando `data_renovacao` mudar)
-- Dashboard de funil/conversão — v2
+- **Mantemos** `k2cob-send-message`, `k2cob-webhook`, `whatsapp-ai-respond`, etc — sem refactor agora.
+- Para cada fila nova: criamos `<fila>-send-message` reaproveitando o helper compartilhado `_shared/whatsapp-cloud.ts` e a blacklist (`_shared/blacklist.ts`). Padrão idêntico ao K2Cob.
+- Compliance global (em resposta ao alerta da Meta): centralizamos em `_shared/outbound-guard.ts` três regras aplicadas por TODA função outbound:
+  1. `crm_blacklist` (já obrigatório no projeto)
+  2. opt-out: se o telefone tem `optout_at`, bloqueia
+  3. throttle por número: máximo N envios/hora por destinatário
+  Isso protege K2Cob e Retenção Final que já rodam — apenas adicionamos a checagem, sem mudar interface.
 
-### Ordem de entrega
+### Roadmap incremental (entrega por fases, cada fase é deployável e reversível)
 
-1. Migration (tabela + índices + RLS + GRANTs)
-2. Edge function `renovacao-sync-contratos` (modos full/delta/manual) + cron
-3. Hook `useRenovacaoContratos` + serviço
-4. UI: KPIs + Tabela + Filtros + Drawer
-5. Edge function `renovacao-send-whatsapp` + dialog de envio
-6. Primeira sync `full` rodada manualmente para validar volume e timing
+**Fase 0 — Compliance shared (zero risco para filas atuais)**
+- Criar `_shared/outbound-guard.ts` e `crm_optout` (tabela).
+- Aplicar guard em `k2cob-send-message`, `whatsapp-outreach`, `retencao-*` envios existentes.
+
+**Fase 1 — Catálogo de filas + rota K2Talks (sem mexer no K2Cob atual)**
+- Migration `k2talks_queues` + seeds (`k2cob`, `retencao_final`).
+- Nova rota `/k2talks` renderizando o shell, com adapters K2Cob e Retenção Final.
+- `/k2cob` redireciona para `/k2talks/k2cob`. Funcionalidade idêntica.
+
+**Fase 2 — Fila Renovação (primeira fila nova de verdade)**
+- Tabelas `renovacao_conversations`, `renovacao_messages` (mesmo schema do K2Cob).
+- Edge function `renovacao-send-message` + entrada no webhook Meta para rotear mensagens da renovação à fila certa (chave: telefone + contexto/template).
+- Adapter `renovacao` no K2Talks. Persona definida com você antes de codar.
+
+**Fase 3 — Filas Comercial e Agenda**
+- Mesmo padrão da Fase 2.
+- Roteamento de inbound: o webhook Meta consulta `k2talks_queues` + última conversa ativa do telefone para decidir destino (evita "mensagem caiu na fila errada").
+
+**Fase 4 — Dashboard de saúde Meta**
+- Quality rating, taxa de bloqueio, taxa de resposta, throttle hit — por fila.
+
+### Roteamento de inbound (ponto crítico — explicado)
+
+Hoje toda mensagem que chega no número Meta cai no K2Cob (porque é o único consumidor). Quando passar a ter múltiplas filas, o webhook precisa decidir o destino. Regra:
+
+1. Se o telefone tem **conversa ativa** em alguma fila (status != encerrada) nos últimos 7 dias → mantém naquela fila.
+2. Senão, se chegou via **resposta a um template** específico → fila do template.
+3. Senão → fila default configurada em `k2talks_queues` (provavelmente K2Cob).
+
+Isso preserva 100% do comportamento atual enquanto não houver outras filas ativas (sempre cai na regra 3 → K2Cob).
+
+### O que NÃO entra agora
+
+- Unificar `k2cob_messages` + `retencao_messages` em uma única tabela `k2talks_messages` (custoso e arriscado; fica para V2 depois das filas estabilizadas).
+- Personas dinâmicas por fila no bot IA — primeiro estabilizamos roteamento e UI.
+- Transferência de conversa entre filas (V2).
+
+### Resumo do impacto
+
+| Área | Impacto agora |
+|---|---|
+| K2Cob em produção | Nenhum (rota mantida, tabelas mantidas, funções mantidas) |
+| Retenção Final | Nenhum (vira adapter; backend igual) |
+| Webhook Meta | Nenhum até Fase 2; depois ganha roteador com fallback default = K2Cob |
+| Bot IA / PIX / Cobrança | Nenhum |
+| Compliance Meta (alerta de spam) | Melhora imediata na Fase 0 (opt-out + throttle aplicados a tudo) |
+
+Se aprovar, começo pela **Fase 0** (que já endereça o alerta da Meta) e na sequência a **Fase 1** (catálogo + shell K2Talks com K2Cob e Retenção Final como adapters).
