@@ -148,7 +148,7 @@ export async function sendText(opts: {
 export async function sendMedia(opts: {
   creds: CloudCredentials;
   phone: string;
-  kind: "image" | "document" | "video";
+  kind: "image" | "document" | "video" | "audio";
   mediaUrl: string;
   caption?: string;
   fileName?: string;
@@ -157,7 +157,10 @@ export async function sendMedia(opts: {
   if (!phone) return { ok: false, status: 0, response: {}, error: "phone vazio" };
 
   const mediaPayload: Record<string, unknown> = { link: opts.mediaUrl };
-  if (opts.caption && opts.kind !== "document") mediaPayload.caption = opts.caption;
+  // audio não aceita caption nem filename no Cloud API
+  if (opts.caption && opts.kind !== "document" && opts.kind !== "audio") {
+    mediaPayload.caption = opts.caption;
+  }
   if (opts.fileName && opts.kind === "document") mediaPayload.filename = opts.fileName;
 
   const body: Record<string, unknown> = {
