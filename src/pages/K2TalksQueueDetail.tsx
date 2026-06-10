@@ -270,14 +270,14 @@ const K2TalksQueueDetail = () => {
         // Fila baseada em whatsapp_conversations (ex.: Agenda) — filtra por queue_key
         const { data } = await (supabase as any)
           .from("whatsapp_conversations")
-          .select("id,phone,status,last_message_at,assigned_to,queue_key,human_handoff")
+          .select("id,phone,status,last_message_at,assigned_to,queue_key,human_handoff,leads(name)")
           .eq("queue_key", q.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
         setConversations(
           ((data as any) ?? []).map((r: any) => ({
             id: r.id,
-            client_name: null,
+            client_name: r.leads?.name ?? null,
             phone: r.phone,
             status: r.human_handoff ? "handoff" : r.status,
             last_message_at: r.last_message_at,
