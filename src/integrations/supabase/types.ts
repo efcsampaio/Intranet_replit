@@ -3009,6 +3009,7 @@ export type Database = {
           last_message_at: string
           lead_id: string | null
           phone: string
+          queue_key: string | null
           status: string
           summary: string | null
           updated_at: string
@@ -3023,6 +3024,7 @@ export type Database = {
           last_message_at?: string
           lead_id?: string | null
           phone: string
+          queue_key?: string | null
           status?: string
           summary?: string | null
           updated_at?: string
@@ -3037,6 +3039,7 @@ export type Database = {
           last_message_at?: string
           lead_id?: string | null
           phone?: string
+          queue_key?: string | null
           status?: string
           summary?: string | null
           updated_at?: string
