@@ -191,15 +191,27 @@ export default function K2CobSupervisorCardModal({
   }, [open, bucket]);
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return rows;
-    const s = search.toLowerCase();
-    return rows.filter(
-      (r) =>
-        (r.client_name || "").toLowerCase().includes(s) ||
-        (r.phone || "").toLowerCase().includes(s) ||
-        (r.ixc_contract_id || "").toLowerCase().includes(s),
-    );
-  }, [rows, search]);
+    const base = !search.trim()
+      ? rows
+      : (() => {
+          const s = search.toLowerCase();
+          return rows.filter(
+            (r) =>
+              (r.client_name || "").toLowerCase().includes(s) ||
+              (r.phone || "").toLowerCase().includes(s) ||
+              (r.ixc_contract_id || "").toLowerCase().includes(s),
+          );
+        })();
+    if (paidIds && paidIds.size && bucket === "em_atendimento") {
+      // conversas pagas primeiro
+      return [...base].sort((a, b) => {
+        const pa = paidIds.has(a.id) ? 0 : 1;
+        const pb = paidIds.has(b.id) ? 0 : 1;
+        return pa - pb;
+      });
+    }
+    return base;
+  }, [rows, search, paidIds, bucket]);
 
   const selected = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
