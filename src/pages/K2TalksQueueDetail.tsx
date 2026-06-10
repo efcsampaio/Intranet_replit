@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import K2CobConversaModal from "@/components/k2cob/K2CobConversaModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -106,6 +107,7 @@ const K2TalksQueueDetail = () => {
   >([]);
   const [newAgentId, setNewAgentId] = useState<string>("");
   const [newAgentRole, setNewAgentRole] = useState("operador");
+  const [openedConv, setOpenedConv] = useState<{ phone: string | null; clientName: string | null } | null>(null);
 
   const isAdmin = user?.role === "admin";
 
@@ -581,7 +583,8 @@ const K2TalksQueueDetail = () => {
                         {conversations.map((c) => (
                           <li
                             key={c.id}
-                            className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 transition-colors"
+                            onClick={() => setOpenedConv({ phone: c.phone, clientName: c.client_name })}
+                            className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 hover:bg-slate-900/80 cursor-pointer transition-colors"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="text-sm font-semibold text-white truncate">
@@ -680,6 +683,13 @@ const K2TalksQueueDetail = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <K2CobConversaModal
+        open={!!openedConv}
+        onOpenChange={(v) => !v && setOpenedConv(null)}
+        phone={openedConv?.phone ?? null}
+        clientName={openedConv?.clientName ?? null}
+      />
     </div>
   );
 };
