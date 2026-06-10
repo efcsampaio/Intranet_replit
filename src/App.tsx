@@ -205,6 +205,11 @@ const router = createBrowserRouter([
     element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2Talks /></ProtectedRoute></SuspenseWrap>,
   },
   {
+    path: "/k2talks/:queueKey",
+    element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2TalksQueueDetail /></ProtectedRoute></SuspenseWrap>,
+  },
+
+  {
     path: "/rh",
     element: <SuspenseWrap><ProtectedRoute routePath="/rh"><RH /></ProtectedRoute></SuspenseWrap>,
   },
