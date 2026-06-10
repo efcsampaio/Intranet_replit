@@ -1994,6 +1994,45 @@ export type Database = {
         }
         Relationships: []
       }
+      k2talks_personas: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          id: string
+          instructions: string
+          model: string
+          name: string
+          temperature: number
+          tone: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          instructions: string
+          model?: string
+          name: string
+          temperature?: number
+          tone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          instructions?: string
+          model?: string
+          name?: string
+          temperature?: number
+          tone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       k2talks_queues: {
         Row: {
           active: boolean
@@ -2007,6 +2046,7 @@ export type Database = {
           key: string
           messages_table: string
           name: string
+          persona_id: string | null
           persona_name: string
           persona_role: string | null
           route_path: string | null
@@ -2025,6 +2065,7 @@ export type Database = {
           key: string
           messages_table: string
           name: string
+          persona_id?: string | null
           persona_name: string
           persona_role?: string | null
           route_path?: string | null
@@ -2043,13 +2084,22 @@ export type Database = {
           key?: string
           messages_table?: string
           name?: string
+          persona_id?: string | null
           persona_name?: string
           persona_role?: string | null
           route_path?: string | null
           send_function?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "k2talks_queues_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "k2talks_personas"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       leads: {
         Row: {
