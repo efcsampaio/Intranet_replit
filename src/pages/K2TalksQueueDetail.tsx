@@ -468,7 +468,12 @@ const K2TalksQueueDetail = () => {
                       </Badge>
                     </h3>
                     {isAdmin && (
-                      <Button size="sm" variant="outline" onClick={openAddAgent} className="gap-1.5 h-7 text-xs">
+                      <Button
+                        size="sm"
+                        onClick={openAddAgent}
+                        className="gap-1.5 h-7 text-xs font-semibold border-0 text-white hover:opacity-90"
+                        style={{ backgroundColor: color }}
+                      >
                         <UserPlus className="h-3.5 w-3.5" />
                         Adicionar
                       </Button>
