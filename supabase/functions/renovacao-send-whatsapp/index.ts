@@ -2,7 +2,6 @@
 // (mesmas credenciais do CRM, persona Elis). Respeita crm_blacklist.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
-import { loadBlacklist } from "../_shared/blacklist.ts";
 import { checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
