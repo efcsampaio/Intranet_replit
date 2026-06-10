@@ -54,6 +54,7 @@ const REASON_LABEL: Record<string, string> = {
   optout: "Opt-out",
   throttle: "Throttle",
   invalid_phone: "Telefone inválido",
+  meta_error: "Erro Meta/WhatsApp",
 };
 
 const REASON_COLOR: Record<string, string> = {
@@ -61,6 +62,7 @@ const REASON_COLOR: Record<string, string> = {
   optout: "#f59e0b",
   throttle: "#06b6d4",
   invalid_phone: "#a855f7",
+  meta_error: "#ef4444",
 };
 
 export function K2TalksDashboard() {
@@ -75,7 +77,9 @@ export function K2TalksDashboard() {
       setLoading(true);
       const r = RANGES.find((x) => x.value === range)!;
       const since = new Date(Date.now() - r.hours * 3600 * 1000).toISOString();
-      const [logRes, optRes] = await Promise.all([
+
+      const [logRes, optRes, k2cobMsgsRes, waMsgsRes] = await Promise.all([
+        // Compliance log (motivos de bloqueio)
         supabase
           .from("crm_outbound_log" as any)
           .select("id,phone,queue_key,function_name,status,reason,sent_at")
@@ -86,9 +90,77 @@ export function K2TalksDashboard() {
           .from("crm_optout" as any)
           .select("created_at")
           .gte("created_at", since),
+        // K2Cob outbound real
+        supabase
+          .from("k2cob_messages" as any)
+          .select("id, wa_status, created_at, conversation:k2cob_conversations(phone)")
+          .eq("direction", "outbound")
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(20000),
+        // CRM/Retenção/Bot outbound real
+        supabase
+          .from("whatsapp_messages" as any)
+          .select("id, status, created_at, conversation:whatsapp_conversations(phone, queue_key)")
+          .in("role", ["assistant", "bot", "system"])
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(20000),
       ]);
+
       if (cancel) return;
-      setRows(((logRes.data as any) ?? []) as Row[]);
+
+      const merged: Row[] = [];
+      let seq = 1;
+
+      // crm_outbound_log (mantém para motivos/bloqueios)
+      ((logRes.data as any[]) ?? []).forEach((r: any) => {
+        merged.push({
+          id: r.id ?? seq++,
+          phone: r.phone,
+          queue_key: r.queue_key,
+          function_name: r.function_name,
+          status: r.status,
+          reason: r.reason,
+          sent_at: r.sent_at,
+        });
+      });
+
+      // K2Cob
+      ((k2cobMsgsRes.data as any[]) ?? []).forEach((m: any) => {
+        const wa = (m.wa_status || "").toLowerCase();
+        let status: string = "sent";
+        if (wa === "failed") status = "failed";
+        else if (wa === "sent" || wa === "delivered" || wa === "read" || wa === "") status = "sent";
+        merged.push({
+          id: seq++,
+          phone: m.conversation?.phone ?? "",
+          queue_key: "k2cob",
+          function_name: "k2cob-send",
+          status,
+          reason: status === "failed" ? "meta_error" : null,
+          sent_at: m.created_at,
+        });
+      });
+
+      // CRM / Retenção / Bot (whatsapp_messages)
+      ((waMsgsRes.data as any[]) ?? []).forEach((m: any) => {
+        const s = (m.status || "").toLowerCase();
+        let status: string = "sent";
+        if (s === "failed") status = "failed";
+        else if (s === "sent" || s === "delivered" || s === "read" || s === "") status = "sent";
+        merged.push({
+          id: seq++,
+          phone: m.conversation?.phone ?? "",
+          queue_key: m.conversation?.queue_key ?? "crm",
+          function_name: "whatsapp-send",
+          status,
+          reason: status === "failed" ? "meta_error" : null,
+          sent_at: m.created_at,
+        });
+      });
+
+      setRows(merged);
       setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
       setLoading(false);
     })();
