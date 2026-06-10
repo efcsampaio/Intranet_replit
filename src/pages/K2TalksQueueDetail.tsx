@@ -303,6 +303,11 @@ const K2TalksQueueDetail = () => {
     return () => clearInterval(t);
   }, []);
 
+  // reset page when conversations change
+  useEffect(() => {
+    setPage(1);
+  }, [conversations.length]);
+
   // realtime: agentes da fila
   useEffect(() => {
     if (!queueKey) return;
