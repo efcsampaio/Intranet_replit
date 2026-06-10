@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
@@ -43,6 +43,7 @@ interface AgentInfo {
 
 const K2Talks = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
@@ -144,6 +145,17 @@ const K2Talks = () => {
   const visible = queues.filter(canAccess);
   const initials = (name: string | null, uid: string) =>
     (name || uid).split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+
+  // Agente associado a exatamente uma fila (e não-admin) → vai direto pro workspace dela.
+  useEffect(() => {
+    if (loading || !user?.id || user.role === "admin") return;
+    const assigned = Object.entries(agentsByQueue)
+      .filter(([, list]) => list.some((a) => a.user_id === user.id))
+      .map(([key]) => key);
+    if (assigned.length === 1) {
+      navigate(`/k2talks/${assigned[0]}`, { replace: true });
+    }
+  }, [loading, agentsByQueue, user?.id, user?.role, navigate]);
 
   return (
     <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">

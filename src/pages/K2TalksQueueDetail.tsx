@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import K2CobConversaModal from "@/components/k2cob/K2CobConversaModal";
+import AgendaConversaModal from "@/components/agenda/ConversaModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -251,6 +252,24 @@ const K2TalksQueueDetail = () => {
             phone: r.phone ?? "—",
             status: r.status,
             last_message_at: r.last_message_at || r.sent_at || r.scheduled_send_at,
+            assigned_to: r.assigned_to,
+          })),
+        );
+      } else if (q.conversations_table === "whatsapp_conversations") {
+        // Fila baseada em whatsapp_conversations (ex.: Agenda) — filtra por queue_key
+        const { data } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .select("id,phone,status,last_message_at,assigned_to,queue_key,human_handoff")
+          .eq("queue_key", q.key)
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(50);
+        setConversations(
+          ((data as any) ?? []).map((r: any) => ({
+            id: r.id,
+            client_name: null,
+            phone: r.phone,
+            status: r.human_handoff ? "handoff" : r.status,
+            last_message_at: r.last_message_at,
             assigned_to: r.assigned_to,
           })),
         );
@@ -684,12 +703,21 @@ const K2TalksQueueDetail = () => {
         </DialogContent>
       </Dialog>
 
-      <K2CobConversaModal
-        open={!!openedConv}
-        onOpenChange={(v) => !v && setOpenedConv(null)}
-        phone={openedConv?.phone ?? null}
-        clientName={openedConv?.clientName ?? null}
-      />
+      {queue?.conversations_table === "whatsapp_conversations" ? (
+        <AgendaConversaModal
+          open={!!openedConv}
+          onOpenChange={(v) => !v && setOpenedConv(null)}
+          phone={openedConv?.phone ?? null}
+          clientName={openedConv?.clientName ?? undefined}
+        />
+      ) : (
+        <K2CobConversaModal
+          open={!!openedConv}
+          onOpenChange={(v) => !v && setOpenedConv(null)}
+          phone={openedConv?.phone ?? null}
+          clientName={openedConv?.clientName ?? null}
+        />
+      )}
     </div>
   );
 };

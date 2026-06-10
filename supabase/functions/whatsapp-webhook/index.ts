@@ -1016,9 +1016,16 @@ Deno.serve(async (req) => {
           if (isAtendente || isReagendar) {
             await admin
               .from("whatsapp_conversations")
-              .update({ human_handoff: true })
+              .update({ human_handoff: true, queue_key: "agenda" })
               .eq("id", conversationId);
             humanHandoff = true;
+          } else {
+            // Mesmo no "Confirmar" marcamos a conversa como pertencente à fila Agenda
+            // para que o time tenha visibilidade do histórico daquele cliente.
+            await admin
+              .from("whatsapp_conversations")
+              .update({ queue_key: "agenda" })
+              .eq("id", conversationId);
           }
 
           // Envia confirmação automática (texto livre — janela 24h aberta pela resposta do cliente)
@@ -1115,7 +1122,7 @@ Deno.serve(async (req) => {
         if (!isSimpleAck) {
           await admin
             .from("whatsapp_conversations")
-            .update({ human_handoff: true, status: "open", last_message_at: new Date().toISOString() })
+            .update({ human_handoff: true, status: "open", queue_key: "agenda", last_message_at: new Date().toISOString() })
             .eq("id", conversationId);
 
           // Dispara notificação para os responsáveis (template handoff_humano_atendimento)
