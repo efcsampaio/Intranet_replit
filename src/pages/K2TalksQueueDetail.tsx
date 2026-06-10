@@ -145,30 +145,60 @@ const K2TalksQueueDetail = () => {
       .eq("active", true)
       .order("created_at");
 
-    const userIds = ((agRows as any[]) ?? []).map((a) => a.user_id);
+    const explicitIds = new Set(((agRows as any[]) ?? []).map((a) => a.user_id));
+
+    // Detect queues that use k2cob_agent_presence as source of truth (k2cob, retencao_final, ...)
+    const usesK2cobPresence =
+      q.key === "k2cob" ||
+      q.key === "retencao_final" ||
+      (q.conversations_table ?? "").startsWith("k2cob_");
+
+    // Collect presence-only users (active heartbeat) to surface them as "presença"
+    let presenceOnlyIds: string[] = [];
+    if (usesK2cobPresence) {
+      const cutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { data: presAll } = await supabase
+        .from("k2cob_agent_presence")
+        .select("user_id,status,last_heartbeat")
+        .gte("last_heartbeat", cutoff);
+      presenceOnlyIds = ((presAll as any[]) ?? [])
+        .map((p) => p.user_id)
+        .filter((uid) => !explicitIds.has(uid));
+    }
+
+    const allUserIds = Array.from(new Set([...explicitIds, ...presenceOnlyIds]));
     let profileMap = new Map<string, any>();
     let presenceMap = new Map<string, any>();
-    if (userIds.length > 0) {
+    if (allUserIds.length > 0) {
       const { data: profs } = await supabase
         .from("profiles")
         .select("user_id,name,email,role,avatar_url")
-        .in("user_id", userIds);
+        .in("user_id", allUserIds);
       (profs ?? []).forEach((p: any) => profileMap.set(p.user_id, p));
 
       const { data: pres } = await supabase
         .from("k2cob_agent_presence")
         .select("user_id,status,last_heartbeat")
-        .in("user_id", userIds);
+        .in("user_id", allUserIds);
       (pres ?? []).forEach((p: any) => presenceMap.set(p.user_id, p));
     }
 
-    setAgents(
-      ((agRows as any[]) ?? []).map((a) => ({
-        ...a,
-        profile: profileMap.get(a.user_id),
-        presence: presenceMap.get(a.user_id) || null,
-      })),
-    );
+    const explicitAgents: AgentRow[] = ((agRows as any[]) ?? []).map((a) => ({
+      ...a,
+      profile: profileMap.get(a.user_id),
+      presence: presenceMap.get(a.user_id) || null,
+    }));
+
+    const presenceAgents: AgentRow[] = presenceOnlyIds.map((uid) => ({
+      id: `presence:${uid}`,
+      user_id: uid,
+      role_in_queue: "presença",
+      active: true,
+      profile: profileMap.get(uid),
+      presence: presenceMap.get(uid) || null,
+    }));
+
+    setAgents([...explicitAgents, ...presenceAgents]);
 
     // conversations: load from conversations_table (known shapes)
     await loadConversations(q);
