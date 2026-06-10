@@ -441,11 +441,14 @@ const K2TalksQueueDetail = () => {
               </div>
 
               <div className="grid gap-4 lg:grid-cols-5">
-                <Card className="p-4 bg-slate-900/40 border-slate-800 lg:col-span-2">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-2">
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold flex items-center gap-2">
-                      <Users className="h-4 w-4 text-cyan-400" />
+                    <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Users className="h-4 w-4" style={{ color }} />
                       Agentes da fila
+                      <Badge className="bg-slate-700/70 text-slate-100 border-0 text-[10px]">
+                        {agents.length}
+                      </Badge>
                     </h3>
                     {isAdmin && (
                       <Button size="sm" variant="outline" onClick={openAddAgent} className="gap-1.5 h-7 text-xs">
@@ -456,10 +459,10 @@ const K2TalksQueueDetail = () => {
                   </div>
 
                   {agents.length === 0 ? (
-                    <div className="text-xs text-muted-foreground py-8 text-center">
+                    <div className="text-sm text-slate-400 py-8 text-center">
                       Nenhum agente associado.{" "}
                       {isAdmin && (
-                        <button onClick={openAddAgent} className="text-cyan-400 hover:underline">
+                        <button onClick={openAddAgent} className="text-cyan-400 hover:underline font-medium">
                           Adicionar agora
                         </button>
                       )}
@@ -471,38 +474,44 @@ const K2TalksQueueDetail = () => {
                           a.presence &&
                           a.presence.status === "online" &&
                           now - new Date(a.presence.last_heartbeat).getTime() < ONLINE_WINDOW_MS;
+                        const isPresenceOnly = a.id.startsWith("presence:");
                         return (
                           <li
                             key={a.id}
-                            className="flex items-center gap-3 p-2 rounded-lg border border-slate-800 bg-slate-950/40"
+                            className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:bg-slate-900/80 transition-colors"
                           >
                             <div className="relative">
-                              <Avatar className="h-9 w-9">
+                              <Avatar className="h-10 w-10 ring-1 ring-slate-700">
                                 <AvatarImage src={a.profile?.avatar_url ?? undefined} />
-                                <AvatarFallback className="text-xs">
+                                <AvatarFallback className="text-xs font-semibold bg-slate-700 text-slate-100">
                                   {(a.profile?.name || "?").slice(0, 2).toUpperCase()}
                                 </AvatarFallback>
                               </Avatar>
-                              <Circle
-                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ${
-                                  isOnline
-                                    ? "fill-emerald-400 text-emerald-400"
-                                    : "fill-slate-600 text-slate-600"
+                              <span
+                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-slate-950 ${
+                                  isOnline ? "bg-emerald-400" : "bg-slate-500"
                                 }`}
                               />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium truncate">
+                              <div className="text-sm font-semibold text-white truncate">
                                 {a.profile?.name || "Sem nome"}
                               </div>
-                              <div className="text-[10px] text-muted-foreground flex items-center gap-2">
+                              <div className="text-[11px] text-slate-400 flex items-center gap-2">
                                 <span className="truncate">{a.profile?.email}</span>
-                                <Badge variant="outline" className="text-[9px] py-0">
+                                <Badge
+                                  className="text-[9px] py-0 border-0"
+                                  style={
+                                    isPresenceOnly
+                                      ? { backgroundColor: "#334155", color: "#cbd5e1" }
+                                      : { backgroundColor: `${color}33`, color: color }
+                                  }
+                                >
                                   {a.role_in_queue}
                                 </Badge>
                               </div>
                               {a.presence?.last_heartbeat && (
-                                <div className="text-[10px] text-muted-foreground mt-0.5">
+                                <div className="text-[10px] text-slate-500 mt-0.5">
                                   {isOnline
                                     ? "online agora"
                                     : `visto há ${formatDistanceToNow(
@@ -512,7 +521,7 @@ const K2TalksQueueDetail = () => {
                                 </div>
                               )}
                             </div>
-                            {isAdmin && (
+                            {isAdmin && !isPresenceOnly && (
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -529,19 +538,19 @@ const K2TalksQueueDetail = () => {
                   )}
                 </Card>
 
-                <Card className="p-4 bg-slate-900/40 border-slate-800 lg:col-span-3">
+                <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-3">
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold flex items-center gap-2">
-                      <MessagesSquare className="h-4 w-4 text-cyan-400" />
+                    <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <MessagesSquare className="h-4 w-4" style={{ color }} />
                       Fila atual de clientes
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge className="bg-slate-700/70 text-slate-100 border-0 text-[10px]">
                         {conversations.length}
                       </Badge>
                     </h3>
                   </div>
 
                   {conversations.length === 0 ? (
-                    <div className="text-xs text-muted-foreground py-8 text-center">
+                    <div className="text-sm text-slate-400 py-8 text-center">
                       Sem conversas em aberto nesta fila.
                     </div>
                   ) : (
@@ -550,13 +559,13 @@ const K2TalksQueueDetail = () => {
                         {conversations.map((c) => (
                           <li
                             key={c.id}
-                            className="flex items-center justify-between gap-3 p-2 rounded-lg border border-slate-800 bg-slate-950/40 hover:border-cyan-500/30 transition-colors"
+                            className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 transition-colors"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="text-sm font-medium truncate">
+                              <div className="text-sm font-semibold text-white truncate">
                                 {c.client_name || c.phone}
                               </div>
-                              <div className="text-[10px] text-muted-foreground">
+                              <div className="text-[11px] text-slate-400">
                                 {c.phone}
                                 {c.last_message_at && (
                                   <>
@@ -576,8 +585,12 @@ const K2TalksQueueDetail = () => {
                                 </Badge>
                               )}
                               <Badge
-                                variant={c.assigned_to ? "outline" : "secondary"}
-                                className="text-[9px]"
+                                className="text-[10px] border-0 font-medium"
+                                style={
+                                  c.assigned_to
+                                    ? { backgroundColor: `${color}33`, color: color }
+                                    : { backgroundColor: "#78350f", color: "#fcd34d" }
+                                }
                               >
                                 {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
                               </Badge>
