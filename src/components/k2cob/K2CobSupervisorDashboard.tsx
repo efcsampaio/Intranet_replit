@@ -44,6 +44,8 @@ const statusLabel: Record<AgentBreakdown["status"], string> = {
 export default function K2CobSupervisorDashboard() {
   const s = useK2CobSupervisorStats();
   const [bucket, setBucket] = useState<SupervisorBucket | null>(null);
+  const { paidIds, clearPaid } = useK2CobPaidWatcher(s.em_atendimento_ids);
+  const hasPaid = paidIds.size > 0;
 
   const online = s.agentes.filter((a) => a.status === "online").length;
   const pausa = s.agentes.filter((a) => a.status === "pausa").length;
