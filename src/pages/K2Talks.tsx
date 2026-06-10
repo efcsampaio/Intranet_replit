@@ -4,9 +4,12 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2 } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2, LayoutGrid, BarChart3 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { K2TalksDashboard } from "@/components/k2talks/K2TalksDashboard";
+
 
 interface Queue {
   key: string;
@@ -78,64 +81,88 @@ const K2Talks = () => {
             </p>
           </div>
 
-          {loading ? (
-            <div className="flex items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin mr-2" />
-              Carregando filas...
-            </div>
-          ) : visible.length === 0 ? (
-            <Card className="p-8 text-center text-muted-foreground">
-              Nenhuma fila disponível para o seu perfil.
-            </Card>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {visible.map((q) => {
-                const Icon = (q.icon && ICONS[q.icon]) || MessagesSquare;
-                const color = q.color || "#06b6d4";
-                const route = q.route_path || `/k2talks/${q.key}`;
-                return (
-                  <Link key={q.key} to={route} className="group">
-                    <Card
-                      className="p-5 h-full border-slate-800 bg-slate-900/40 hover:border-cyan-500/40 hover:bg-slate-900/60 transition-all"
-                      style={{ borderTopColor: color, borderTopWidth: 3 }}
-                    >
-                      <div className="flex items-start justify-between mb-3">
-                        <div
-                          className="h-11 w-11 rounded-lg flex items-center justify-center"
-                          style={{ backgroundColor: `${color}1a` }}
+          <Tabs defaultValue="filas" className="w-full">
+            <TabsList className="mb-4">
+              <TabsTrigger value="filas" className="gap-2">
+                <LayoutGrid className="h-4 w-4" />
+                Filas
+              </TabsTrigger>
+              {user?.role === "admin" && (
+                <TabsTrigger value="dashboard" className="gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Dashboard
+                </TabsTrigger>
+              )}
+            </TabsList>
+
+            <TabsContent value="filas">
+              {loading ? (
+                <div className="flex items-center justify-center py-16 text-muted-foreground">
+                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                  Carregando filas...
+                </div>
+              ) : visible.length === 0 ? (
+                <Card className="p-8 text-center text-muted-foreground">
+                  Nenhuma fila disponível para o seu perfil.
+                </Card>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {visible.map((q) => {
+                    const Icon = (q.icon && ICONS[q.icon]) || MessagesSquare;
+                    const color = q.color || "#06b6d4";
+                    const route = q.route_path || `/k2talks/${q.key}`;
+                    return (
+                      <Link key={q.key} to={route} className="group">
+                        <Card
+                          className="p-5 h-full border-slate-800 bg-slate-900/40 hover:border-cyan-500/40 hover:bg-slate-900/60 transition-all"
+                          style={{ borderTopColor: color, borderTopWidth: 3 }}
                         >
-                          <Icon className="h-6 w-6" />
-                        </div>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
-                      </div>
-                      <h3 className="text-base font-semibold flex items-center gap-2">
-                        {q.name}
-                        {q.is_default && (
-                          <Badge variant="outline" className="text-[9px] uppercase">
-                            Default
-                          </Badge>
-                        )}
-                      </h3>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2 min-h-[2rem]">
-                        {q.description}
-                      </p>
-                      <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-muted-foreground">
-                        <span>
-                          Persona:{" "}
-                          <span className="text-slate-300 font-medium">{q.persona_name}</span>
-                        </span>
-                        {q.persona_role && (
-                          <Badge variant="secondary" className="text-[9px]">
-                            {q.persona_role}
-                          </Badge>
-                        )}
-                      </div>
-                    </Card>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
+                          <div className="flex items-start justify-between mb-3">
+                            <div
+                              className="h-11 w-11 rounded-lg flex items-center justify-center"
+                              style={{ backgroundColor: `${color}1a` }}
+                            >
+                              <Icon className="h-6 w-6" />
+                            </div>
+                            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+                          </div>
+                          <h3 className="text-base font-semibold flex items-center gap-2">
+                            {q.name}
+                            {q.is_default && (
+                              <Badge variant="outline" className="text-[9px] uppercase">
+                                Default
+                              </Badge>
+                            )}
+                          </h3>
+                          <p className="text-xs text-muted-foreground mt-1 line-clamp-2 min-h-[2rem]">
+                            {q.description}
+                          </p>
+                          <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-muted-foreground">
+                            <span>
+                              Persona:{" "}
+                              <span className="text-slate-300 font-medium">{q.persona_name}</span>
+                            </span>
+                            {q.persona_role && (
+                              <Badge variant="secondary" className="text-[9px]">
+                                {q.persona_role}
+                              </Badge>
+                            )}
+                          </div>
+                        </Card>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
+            {user?.role === "admin" && (
+              <TabsContent value="dashboard">
+                <K2TalksDashboard />
+              </TabsContent>
+            )}
+          </Tabs>
+
 
           <Card className="mt-6 p-4 border-cyan-500/20 bg-cyan-500/5">
             <h3 className="text-sm font-semibold text-cyan-200 mb-1">Sobre o K2Talks</h3>

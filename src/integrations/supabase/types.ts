@@ -875,21 +875,27 @@ export type Database = {
           id: number
           phone: string
           queue_key: string | null
+          reason: string | null
           sent_at: string
+          status: string
         }
         Insert: {
           function_name?: string | null
           id?: number
           phone: string
           queue_key?: string | null
+          reason?: string | null
           sent_at?: string
+          status?: string
         }
         Update: {
           function_name?: string | null
           id?: number
           phone?: string
           queue_key?: string | null
+          reason?: string | null
           sent_at?: string
+          status?: string
         }
         Relationships: []
       }

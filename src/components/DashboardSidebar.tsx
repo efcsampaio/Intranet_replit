@@ -11,12 +11,13 @@ import {
   CalendarRange,
   MonitorCog,
   Headset,
+  MessagesSquare,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-type MenuId = "home" | "vendas" | "financeiro" | "historico" | "settings" | "usuarios" | "rh" | "crm" | "ia-analytics" | "agenda-instalacoes" | "ti" | "k2cob";
+type MenuId = "home" | "vendas" | "financeiro" | "historico" | "settings" | "usuarios" | "rh" | "crm" | "ia-analytics" | "agenda-instalacoes" | "ti" | "k2cob" | "k2talks";
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
@@ -27,9 +28,11 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
   { id: "ti", icon: MonitorCog, label: "TI", configurable: true, route: "/ti" },
   { id: "k2cob", icon: Headset, label: "K2Cob", configurable: true, route: "/k2cob" },
+  { id: "k2talks", icon: MessagesSquare, label: "K2Talks", configurable: true, route: "/k2talks" },
   { id: "rh", icon: Users, label: "RH", configurable: true, route: "/rh" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
 ];
+
 
 
 interface DashboardSidebarProps {
