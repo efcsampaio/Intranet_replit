@@ -195,7 +195,7 @@ const K2Cob = () => {
                     onValueChange={(v) => handleStatusChange(v as AgentStatus)}
                     disabled={loading}
                   >
-                    <SelectTrigger className="w-[180px]">
+                    <SelectTrigger className="w-[150px] md:w-[180px]">
                       <span className="flex items-center gap-2">
                         <Circle
                           className={`h-2.5 w-2.5 fill-current ${agentStatusMeta[status].text}`}
