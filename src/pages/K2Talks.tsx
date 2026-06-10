@@ -119,7 +119,7 @@ const K2Talks = () => {
                   {visible.map((q) => {
                     const Icon = (q.icon && ICONS[q.icon]) || MessagesSquare;
                     const color = q.color || "#06b6d4";
-                    const route = q.route_path || `/k2talks/${q.key}`;
+                    const route = `/k2talks/${q.key}`;
                     return (
                       <Link key={q.key} to={route} className="group">
                         <Card
