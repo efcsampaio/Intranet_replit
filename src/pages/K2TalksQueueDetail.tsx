@@ -187,17 +187,23 @@ const K2TalksQueueDetail = () => {
           .limit(50);
         setConversations(((data as any) ?? []) as ConvRow[]);
       } else if (q.conversations_table === "contratos_renovacao") {
-        const { data } = await supabase
+        const { data } = await (supabase as any)
           .from("contratos_renovacao")
-          .select("id,nome_cliente,telefone,status_renovacao,updated_at")
-          .in("status_renovacao", ["em_negociacao", "pendente", "iniciado"])
-          .order("updated_at", { ascending: false, nullsFirst: false })
+          .select("id,cliente_nome,cliente_telefone,status_negociacao,ultimo_contato_at,responsavel_user_id")
+          .in("status_negociacao", ["em_negociacao", "pendente", "iniciado"])
+          .order("ultimo_contato_at", { ascending: false, nullsFirst: false })
           .limit(50);
         setConversations(
           ((data as any) ?? []).map((r: any) => ({
             id: r.id,
-            client_name: r.nome_cliente,
-            phone: r.telefone,
+            client_name: r.cliente_nome,
+            phone: r.cliente_telefone,
+            status: r.status_negociacao,
+            last_message_at: r.ultimo_contato_at,
+            assigned_to: r.responsavel_user_id,
+          })),
+        );
+
             status: r.status_renovacao,
             last_message_at: r.updated_at,
           })),
