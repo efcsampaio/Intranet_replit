@@ -16,8 +16,8 @@ import { AdminRenovacaoContratos } from "@/components/crm/AdminRenovacaoContrato
 
 const TOP_TABS = [
   { value: "winback", label: "Winback", icon: UserMinus },
-  { value: "renovacao", label: "Renovação", icon: RefreshCw },
   { value: "retencao-final", label: "Retenção Final", icon: LifeBuoy },
+  { value: "renovacao", label: "Renovação", icon: RefreshCw },
   { value: "configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
