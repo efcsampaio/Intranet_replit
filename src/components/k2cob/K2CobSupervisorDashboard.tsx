@@ -112,6 +112,8 @@ export default function K2CobSupervisorDashboard() {
         open={bucket !== null}
         onOpenChange={(o) => !o && setBucket(null)}
         bucket={bucket}
+        paidIds={paidIds}
+        onPaidActed={clearPaid}
       />
 
       {/* Status por agente */}
