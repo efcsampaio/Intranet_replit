@@ -147,7 +147,7 @@ const K2Cob = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
               {user?.role === "admin" && <K2CobAutoDispatchToggle />}
 
               <Button
@@ -195,7 +195,7 @@ const K2Cob = () => {
                     onValueChange={(v) => handleStatusChange(v as AgentStatus)}
                     disabled={loading}
                   >
-                    <SelectTrigger className="w-[180px]">
+                    <SelectTrigger className="w-[150px] md:w-[180px]">
                       <span className="flex items-center gap-2">
                         <Circle
                           className={`h-2.5 w-2.5 fill-current ${agentStatusMeta[status].text}`}
