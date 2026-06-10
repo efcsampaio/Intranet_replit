@@ -615,48 +615,102 @@ const K2TalksQueueDetail = () => {
                   ) : (
                     <div className="max-h-[480px] overflow-y-auto -mx-1 px-1">
                       <ul className="space-y-1.5">
-                        {conversations.map((c) => (
-                          <li
-                            key={c.id}
-                            onClick={() => setOpenedConv({ phone: c.phone, clientName: c.client_name })}
-                            className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 hover:bg-slate-900/80 cursor-pointer transition-colors"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="text-sm font-semibold text-white truncate">
-                                {c.client_name || c.phone}
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                {c.phone}
-                                {c.last_message_at && (
-                                  <>
-                                    {" · "}
-                                    {formatDistanceToNow(new Date(c.last_message_at), {
-                                      locale: ptBR,
-                                      addSuffix: true,
-                                    })}
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {!!c.unread_count && c.unread_count > 0 && (
-                                <Badge className="bg-emerald-500 text-white text-[10px] h-5">
-                                  {c.unread_count}
-                                </Badge>
+                        {(() => {
+                          const totalPages = Math.ceil(conversations.length / pageSize);
+                          const safePage = Math.min(page, totalPages || 1);
+                          const start = (safePage - 1) * pageSize;
+                          const paginated = conversations.slice(start, start + pageSize);
+                          return (
+                            <>
+                              {paginated.map((c) => (
+                                <li
+                                  key={c.id}
+                                  onClick={() => setOpenedConv({ phone: c.phone, clientName: c.client_name })}
+                                  className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 hover:bg-slate-900/80 cursor-pointer transition-colors"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-sm font-semibold text-white truncate">
+                                      {c.client_name || c.phone}
+                                    </div>
+                                    <div className="text-[11px] text-slate-400">
+                                      {c.phone}
+                                      {c.last_message_at && (
+                                        <>
+                                          {" · "}
+                                          {formatDistanceToNow(new Date(c.last_message_at), {
+                                            locale: ptBR,
+                                            addSuffix: true,
+                                          })}
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {!!c.unread_count && c.unread_count > 0 && (
+                                      <Badge className="bg-emerald-500 text-white text-[10px] h-5">
+                                        {c.unread_count}
+                                      </Badge>
+                                    )}
+                                    <Badge
+                                      className="text-[10px] border-0 font-medium"
+                                      style={
+                                        c.assigned_to
+                                          ? { backgroundColor: `${color}33`, color: color }
+                                          : { backgroundColor: "#78350f", color: "#fcd34d" }
+                                      }
+                                    >
+                                      {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
+                                    </Badge>
+                                  </div>
+                                </li>
+                              ))}
+                              {totalPages > 1 && (
+                                <li className="pt-2">
+                                  <Pagination>
+                                    <PaginationContent>
+                                      <PaginationItem>
+                                        <PaginationPrevious
+                                          href="#"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            setPage((p) => Math.max(1, p - 1));
+                                          }}
+                                          className={page <= 1 ? "pointer-events-none opacity-50" : ""}
+                                        />
+                                      </PaginationItem>
+                                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                                        <PaginationItem key={p}>
+                                          <PaginationLink
+                                            href="#"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              setPage(p);
+                                            }}
+                                            isActive={p === (page <= totalPages ? page : totalPages)}
+                                          >
+                                            {p}
+                                          </PaginationLink>
+                                        </PaginationItem>
+                                      ))}
+                                      <PaginationItem>
+                                        <PaginationNext
+                                          href="#"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            setPage((p) => Math.min(totalPages, p + 1));
+                                          }}
+                                          className={
+                                            page >= totalPages ? "pointer-events-none opacity-50" : ""
+                                          }
+                                        />
+                                      </PaginationItem>
+                                    </PaginationContent>
+                                  </Pagination>
+                                </li>
                               )}
-                              <Badge
-                                className="text-[10px] border-0 font-medium"
-                                style={
-                                  c.assigned_to
-                                    ? { backgroundColor: `${color}33`, color: color }
-                                    : { backgroundColor: "#78350f", color: "#fcd34d" }
-                                }
-                              >
-                                {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
-                              </Badge>
-                            </div>
-                          </li>
-                        ))}
+                            </>
+                          );
+                        })()}
                       </ul>
                     </div>
                   )}
