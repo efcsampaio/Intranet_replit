@@ -382,7 +382,9 @@ export default function K2CobSupervisorCardModal({
             closedByName={selected.closed_by ? names[selected.closed_by] : undefined}
             canAct={canAct}
             agents={agents}
+            paid={!!paidIds?.has(selected.id)}
             onActed={async () => {
+              if (selected && onPaidActed) onPaidActed(selected.id);
               await refresh();
               setSelectedId(null);
             }}
