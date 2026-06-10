@@ -100,8 +100,8 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
                 {label}
               </span>
               <span
-                className={`${labelClass} opacity-85 font-medium`}
-                style={{ fontSize: "clamp(8px, 0.72vw, 11px)" }}
+                className={`${labelClass} opacity-90 font-semibold`}
+                style={{ fontSize: "clamp(10px, 0.9vw, 13px)" }}
               >
                 {sub}
               </span>
