@@ -73,6 +73,8 @@ export default function K2CobSupervisorDashboard() {
           value={s.em_atendimento}
           tone="cyan"
           onClick={() => setBucket("em_atendimento")}
+          pulse={hasPaid}
+          badge={hasPaid ? `${paidIds.size} pago${paidIds.size > 1 ? "s" : ""} · encerrar` : undefined}
         />
         <KpiCard
           icon={<Clock className="h-4 w-4" />}
