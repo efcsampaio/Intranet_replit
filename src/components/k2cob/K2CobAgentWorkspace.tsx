@@ -38,6 +38,8 @@ import {
   Paperclip,
   ArrowLeft,
   Info,
+  Mic,
+  Square,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -336,6 +338,11 @@ function ChatView({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -427,6 +434,95 @@ function ChatView({
     } finally {
       setUploading(false);
     }
+  };
+
+  const uploadAudioBlob = async (blob: Blob, mime: string) => {
+    setUploading(true);
+    try {
+      const ext = mime.includes("mp4") ? "mp4"
+        : mime.includes("mpeg") ? "mp3"
+        : mime.includes("wav") ? "wav"
+        : mime.includes("webm") ? "webm"
+        : "ogg";
+      const path = `${conversation.id}/${Date.now()}_audio.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("k2cob-attachments")
+        .upload(path, blob, { contentType: mime, upsert: false });
+      if (upErr) {
+        toast.error("Falha no upload do áudio.");
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke(
+        "k2cob-send-attachment",
+        {
+          body: {
+            conversation_id: conversation.id,
+            storage_path: path,
+            mime_type: mime,
+            file_name: `audio.${ext}`,
+          },
+        },
+      );
+      if (error || (data as any)?.error) {
+        const code = (data as any)?.error;
+        toast.error(
+          code === "outside_24h_window"
+            ? "Fora da janela de 24h — peça ao cliente para enviar algo primeiro."
+            : "Falha ao enviar áudio.",
+        );
+        return;
+      }
+      toast.success("Áudio enviado.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleStartRecord = async () => {
+    if (!isMine || uploading || sending || recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferred = [
+        "audio/ogg;codecs=opus",
+        "audio/webm;codecs=opus",
+        "audio/mp4",
+      ];
+      const supported = preferred.find((t) =>
+        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      ) ?? "";
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      recChunksRef.current = [];
+      mr.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recChunksRef.current.push(e.data);
+      };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+        setRecSeconds(0);
+        setRecording(false);
+        const rawMime = mr.mimeType || "audio/ogg";
+        const blob = new Blob(recChunksRef.current, { type: rawMime });
+        const sendMime = rawMime.startsWith("audio/webm") ? "audio/ogg" : rawMime;
+        if (blob.size < 1000) {
+          toast.error("Áudio muito curto.");
+          return;
+        }
+        await uploadAudioBlob(blob, sendMime);
+      };
+      mediaRecorderRef.current = mr;
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível acessar o microfone.");
+    }
+  };
+
+  const handleStopRecord = () => {
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") mr.stop();
   };
 
   return (
@@ -614,6 +710,17 @@ function ChatView({
             }}
           />
           <Button
+            type="button"
+            variant={recording ? "destructive" : "ghost"}
+            size="icon"
+            onClick={recording ? handleStopRecord : handleStartRecord}
+            disabled={!isMine || uploading || sending}
+            title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+            className="shrink-0 text-primary hover:bg-primary hover:text-primary-foreground"
+          >
+            {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+          </Button>
+          <Button
             onClick={handleSend}
             disabled={!isMine || sending || !draft.trim()}
             className="bg-cyan-500 hover:bg-cyan-600 text-white"
@@ -622,7 +729,9 @@ function ChatView({
           </Button>
         </div>
         <p className="text-[10px] text-muted-foreground mt-1.5">
-          Enter envia. Use o clipe 📎 para anexar boleto/imagem (vai como legenda se houver texto).
+          {recording
+            ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+            : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
         </p>
       </div>
     </>
