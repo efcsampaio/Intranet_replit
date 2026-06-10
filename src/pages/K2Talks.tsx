@@ -5,10 +5,12 @@ import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2, LayoutGrid, BarChart3 } from "lucide-react";
+import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2, LayoutGrid, BarChart3, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { K2TalksDashboard } from "@/components/k2talks/K2TalksDashboard";
+import { K2TalksPersonas } from "@/components/k2talks/K2TalksPersonas";
+
 
 
 interface Queue {
@@ -88,11 +90,18 @@ const K2Talks = () => {
                 Filas
               </TabsTrigger>
               {user?.role === "admin" && (
-                <TabsTrigger value="dashboard" className="gap-2">
-                  <BarChart3 className="h-4 w-4" />
-                  Dashboard
-                </TabsTrigger>
+                <>
+                  <TabsTrigger value="dashboard" className="gap-2">
+                    <BarChart3 className="h-4 w-4" />
+                    Dashboard
+                  </TabsTrigger>
+                  <TabsTrigger value="personas" className="gap-2">
+                    <Sparkles className="h-4 w-4" />
+                    Personas
+                  </TabsTrigger>
+                </>
               )}
+
             </TabsList>
 
             <TabsContent value="filas">
@@ -157,11 +166,17 @@ const K2Talks = () => {
             </TabsContent>
 
             {user?.role === "admin" && (
-              <TabsContent value="dashboard">
-                <K2TalksDashboard />
-              </TabsContent>
+              <>
+                <TabsContent value="dashboard">
+                  <K2TalksDashboard />
+                </TabsContent>
+                <TabsContent value="personas">
+                  <K2TalksPersonas />
+                </TabsContent>
+              </>
             )}
           </Tabs>
+
 
 
           <Card className="mt-6 p-4 border-cyan-500/20 bg-cyan-500/5">
