@@ -12,7 +12,9 @@ import {
   ShieldCheck,
   Trash2,
   Bot,
+  ArrowRightLeft,
 } from "lucide-react";
+import { useIsK2TalksQueueSupervisor } from "@/hooks/useIsK2TalksAgent";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
