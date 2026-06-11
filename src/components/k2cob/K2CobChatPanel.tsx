@@ -165,8 +165,8 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
   const uploadAudioBlob = async (blob: Blob, mime: string) => {
     setUploading(true);
     try {
-      const ext = mime.includes("mp4") ? "mp4"
-        : mime.includes("mpeg") ? "mp3"
+      const ext = mime.includes("mpeg") || mime.includes("mp3") ? "mp3"
+        : mime.includes("mp4") ? "mp4"
         : mime.includes("wav") ? "wav"
         : mime.includes("webm") ? "webm"
         : "ogg";
