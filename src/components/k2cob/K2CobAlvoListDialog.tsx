@@ -223,18 +223,38 @@ export default function K2CobAlvoListDialog({
       const HARD_CAP = 10000;
       const seen = new Set<string>();
       const baseRows: any[] = [];
-      for (let from = 0; from < HARD_CAP; from += PAGE) {
-        const { data, error } = await buildQuery(from, from + PAGE - 1);
+
+      // Quando a projeção está ativa e o usuário selecionou Cancelados/Retidos,
+      // carrega via RPC dedicada (a alvo não cobre contratos cancelados).
+      if (filter.projecao && projView !== "projetados") {
+        const { data, error } = await supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao.ano,
+          p_mes: filter.projecao.mes,
+          p_kind: projView,
+        });
         if (cancelled()) return;
-        if (error) break;
-        const batch = (data as any[]) ?? [];
-        for (const r of batch) {
-          const key = String(r.ixc_contract_id);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          baseRows.push(r);
+        if (!error) {
+          for (const r of ((data as any[]) ?? [])) {
+            const key = String(r.ixc_contract_id);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            baseRows.push(r);
+          }
         }
-        if (batch.length < PAGE) break;
+      } else {
+        for (let from = 0; from < HARD_CAP; from += PAGE) {
+          const { data, error } = await buildQuery(from, from + PAGE - 1);
+          if (cancelled()) return;
+          if (error) break;
+          const batch = (data as any[]) ?? [];
+          for (const r of batch) {
+            const key = String(r.ixc_contract_id);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            baseRows.push(r);
+          }
+          if (batch.length < PAGE) break;
+        }
       }
       if (baseRows.length === 0) {
         setRows([]);
