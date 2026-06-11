@@ -33,6 +33,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+import { useAuth } from "@/contexts/AuthContext";
+import { Headset } from "lucide-react";
 
 
 export type SupervisorBucket =
