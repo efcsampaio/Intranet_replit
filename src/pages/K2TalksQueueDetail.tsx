@@ -337,6 +337,15 @@ const K2TalksQueueDetail = () => {
     setPage(1);
   }, [conversations.length]);
 
+  // mantém openedConv em sincronia com a lista recarregada (assigned_to, status…)
+  useEffect(() => {
+    if (!openedConv) return;
+    const fresh = conversations.find((c) => c.id === openedConv.id);
+    if (fresh && fresh !== openedConv) setOpenedConv(fresh);
+  }, [conversations, openedConv]);
+
+
+
   // realtime: agentes da fila
   useEffect(() => {
     if (!queueKey) return;
