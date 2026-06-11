@@ -48,7 +48,7 @@ const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: s
 
 const K2Cob = () => {
   const { user } = useAuth();
-  const isK2TalksAgent = useIsK2TalksAgent();
+  const isK2TalksAgent = useIsK2TalksQueueSupervisor("k2cob");
   // Supervisores/admins globais OU agentes de qualquer fila do K2Talks recebem
   // o mesmo nível de permissão (atender, transferir, ver supervisão, etc.).
   const isSupervisorRole =
