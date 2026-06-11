@@ -3534,6 +3534,7 @@ export type Database = {
         | "noc"
         | "supervisor"
         | "cobranca"
+        | "pap"
       badge_tier: "bronze" | "prata" | "ouro" | "platina" | "diamante"
       outreach_engagement_level: "frio" | "morno" | "quente" | "muito_quente"
       outreach_next_status:
@@ -3711,6 +3712,7 @@ export const Constants = {
         "noc",
         "supervisor",
         "cobranca",
+        "pap",
       ],
       badge_tier: ["bronze", "prata", "ouro", "platina", "diamante"],
       outreach_engagement_level: ["frio", "morno", "quente", "muito_quente"],
