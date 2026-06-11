@@ -355,6 +355,18 @@ function ChatView({
     setDraft("");
   }, [conversation.id]);
 
+  // Zera o badge de não lidas assim que o agente abre a conversa atribuída a ele.
+  useEffect(() => {
+    if (!conversation?.id || !user?.id) return;
+    if (conversation.assigned_to !== user.id) return;
+    if (!conversation.unread_count || conversation.unread_count <= 0) return;
+    supabase
+      .from("k2cob_conversations" as any)
+      .update({ unread_count: 0 })
+      .eq("id", conversation.id)
+      .then(() => {});
+  }, [conversation?.id, conversation?.unread_count, conversation?.assigned_to, user?.id]);
+
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
