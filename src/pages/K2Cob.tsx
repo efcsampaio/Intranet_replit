@@ -153,6 +153,18 @@ const K2Cob = () => {
             <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
               {user?.role === "admin" && <K2CobAutoDispatchToggle />}
 
+              {(user?.role === "admin" || user?.role === "supervisor" || user?.role === "cobranca") && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFluxoOpen(true)}
+                  className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
+                >
+                  <Activity className="h-4 w-4 mr-2" />
+                  Fluxo de disparos
+                </Button>
+              )}
+
               <Button
                 variant="outline"
                 size="sm"
