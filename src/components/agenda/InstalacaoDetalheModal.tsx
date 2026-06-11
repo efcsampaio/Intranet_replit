@@ -651,8 +651,27 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
                   />
                   <button
                     type="button"
+                    onClick={recording ? handleStopRecord : handleStartRecord}
+                    disabled={enviandoWa || sendingAudio}
+                    title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+                    className={`inline-flex items-center justify-center h-10 w-10 rounded-lg border disabled:opacity-40 disabled:cursor-not-allowed ${
+                      recording
+                        ? "bg-rose-500/20 border-rose-400/50 text-rose-300 hover:bg-rose-500/30"
+                        : "bg-cyan-500/20 border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
+                    }`}
+                  >
+                    {sendingAudio ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : recording ? (
+                      <Square className="h-4 w-4" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={enviarWhatsapp}
-                    disabled={!waText.trim() || enviandoWa}
+                    disabled={!waText.trim() || enviandoWa || recording || sendingAudio}
                     title="Enviar (Enter)"
                     className="inline-flex items-center justify-center h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
@@ -664,7 +683,9 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
                   </button>
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1.5 px-1">
-                  Texto livre só funciona dentro da janela de 24h após a última mensagem do cliente.
+                  {recording
+                    ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+                    : "Texto livre só funciona dentro da janela de 24h após a última mensagem do cliente."}
                 </p>
               </div>
             )}
