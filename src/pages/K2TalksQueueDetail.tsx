@@ -12,7 +12,9 @@ import {
   ShieldCheck,
   Trash2,
   Bot,
+  ArrowRightLeft,
 } from "lucide-react";
+import { useIsK2TalksQueueSupervisor } from "@/hooks/useIsK2TalksAgent";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
@@ -120,8 +122,14 @@ const K2TalksQueueDetail = () => {
   const [openedConv, setOpenedConv] = useState<{ phone: string | null; clientName: string | null } | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 10;
+  const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
+  const [transferToUserId, setTransferToUserId] = useState<string>("");
+  const [actingId, setActingId] = useState<string | null>(null);
 
   const isAdmin = user?.role === "admin";
+  const isGlobalSupervisor = (user?.role as string) === "supervisor";
+  const isQueueSupervisor = useIsK2TalksQueueSupervisor(queueKey || "");
+  const canManage = isAdmin || isGlobalSupervisor || isQueueSupervisor;
 
   const load = async () => {
     if (!queueKey) return;
@@ -392,6 +400,85 @@ const K2TalksQueueDetail = () => {
     }
     toast.success("Agente removido.");
     load();
+  };
+
+  const handleClaim = async (c: ConvRow) => {
+    if (!user?.id || !queue) return;
+    setActingId(c.id);
+    try {
+      const table = queue.conversations_table;
+      if (table === "k2cob_conversations") {
+        if (!c.assigned_to) {
+          const { error } = await supabase.rpc("k2cob_claim" as any, { _conversation_id: c.id });
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.rpc("k2cob_transfer" as any, {
+            _conversation_id: c.id,
+            _to_user_id: user.id,
+            _note: "Supervisor assumiu o atendimento.",
+          });
+          if (error) throw error;
+        }
+      } else if (table === "contratos_renovacao") {
+        const { error } = await (supabase as any)
+          .from("contratos_renovacao")
+          .update({ responsavel_user_id: user.id })
+          .eq("id", c.id);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from(table)
+          .update({ assigned_to: user.id })
+          .eq("id", c.id);
+        if (error) throw error;
+      }
+      toast.success(c.assigned_to ? "Você assumiu este atendimento." : "Atendimento assumido.");
+      await loadConversations(queue);
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao atender.");
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const openTransfer = (c: ConvRow) => {
+    setTransferTarget(c);
+    setTransferToUserId("");
+  };
+
+  const submitTransfer = async () => {
+    if (!queue || !transferTarget || !transferToUserId) return;
+    setActingId(transferTarget.id);
+    try {
+      const table = queue.conversations_table;
+      if (table === "k2cob_conversations") {
+        const { error } = await supabase.rpc("k2cob_transfer" as any, {
+          _conversation_id: transferTarget.id,
+          _to_user_id: transferToUserId,
+          _note: "Transferência via fila K2Talks.",
+        });
+        if (error) throw error;
+      } else if (table === "contratos_renovacao") {
+        const { error } = await (supabase as any)
+          .from("contratos_renovacao")
+          .update({ responsavel_user_id: transferToUserId })
+          .eq("id", transferTarget.id);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from(table)
+          .update({ assigned_to: transferToUserId })
+          .eq("id", transferTarget.id);
+        if (error) throw error;
+      }
+      toast.success("Conversa transferida.");
+      setTransferTarget(null);
+      await loadConversations(queue);
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao transferir.");
+    } finally {
+      setActingId(null);
+    }
   };
 
   const stats = useMemo(() => {
@@ -666,7 +753,7 @@ const K2TalksQueueDetail = () => {
                                       )}
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                                     {!!c.unread_count && c.unread_count > 0 && (
                                       <Badge className="bg-emerald-500 text-white text-[10px] h-5">
                                         {c.unread_count}
@@ -682,7 +769,41 @@ const K2TalksQueueDetail = () => {
                                     >
                                       {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
                                     </Badge>
+                                    {canManage && c.assigned_to !== user?.id && (
+                                      <Button
+                                        size="sm"
+                                        className="h-7 px-2 text-[11px] bg-emerald-500 hover:bg-emerald-600 text-white"
+                                        disabled={actingId === c.id}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleClaim(c);
+                                        }}
+                                      >
+                                        {actingId === c.id ? (
+                                          <Loader2 className="h-3 w-3 animate-spin" />
+                                        ) : (
+                                          <Headset className="h-3 w-3 mr-1" />
+                                        )}
+                                        {c.assigned_to ? "Assumir" : "Atender"}
+                                      </Button>
+                                    )}
+                                    {canManage && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-7 px-2 text-[11px] border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
+                                        disabled={actingId === c.id}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openTransfer(c);
+                                        }}
+                                      >
+                                        <ArrowRightLeft className="h-3 w-3 mr-1" />
+                                        Transferir
+                                      </Button>
+                                    )}
                                   </div>
+
                                 </li>
                               ))}
                               {totalPages > 1 && (
@@ -794,6 +915,45 @@ const K2TalksQueueDetail = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!transferTarget} onOpenChange={(v) => !v && setTransferTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Transferir conversa</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="text-sm text-muted-foreground">
+              Cliente: <span className="font-medium text-foreground">{transferTarget?.client_name || transferTarget?.phone}</span>
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Transferir para</label>
+              <Select value={transferToUserId} onValueChange={setTransferToUserId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um agente..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {agents
+                    .filter((a) => a.user_id !== transferTarget?.assigned_to)
+                    .map((a) => (
+                      <SelectItem key={a.user_id} value={a.user_id}>
+                        {a.profile?.name || a.profile?.email || a.user_id}
+                        {a.role_in_queue ? ` — ${a.role_in_queue}` : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTransferTarget(null)}>Cancelar</Button>
+            <Button onClick={submitTransfer} disabled={!transferToUserId || actingId === transferTarget?.id}>
+              {actingId === transferTarget?.id ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Transferir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
       {queue?.conversations_table === "whatsapp_conversations" ? (
         <AgendaConversaModal
