@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, AlertTriangle, Send } from "lucide-react";
+import { Loader2, AlertTriangle, Send, Mic, Square } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -57,6 +57,77 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   const [waText, setWaText] = useState("");
   const [enviandoWa, setEnviandoWa] = useState(false);
   const [marcandoCaminho, setMarcandoCaminho] = useState(false);
+
+  // Gravação de áudio
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [sendingAudio, setSendingAudio] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<number | null>(null);
+
+  async function uploadAndSendAudio(blob: Blob) {
+    if (!row) return;
+    try {
+      setSendingAudio(true);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sessão expirada");
+      const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("webm") ? "webm" : "bin";
+      const path = `${user.id}/${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("whatsapp-attachments")
+        .upload(path, blob, { contentType: blob.type, upsert: false });
+      if (upErr) throw upErr;
+      const { data, error: fnErr } = await supabase.functions.invoke(
+        "whatsapp-operator-send-audio",
+        { body: { phone: row.phone, storage_path: path, mime_type: blob.type, client_name: (row as any)?.cliente_nome ?? null } },
+      );
+      if (fnErr) throw fnErr;
+      if ((data as any)?.error) throw new Error((data as any)?.message || (data as any)?.error);
+      toast.success("Áudio enviado");
+      await reloadLogs();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar áudio");
+    } finally {
+      setSendingAudio(false);
+    }
+  }
+
+  async function handleStartRecord() {
+    if (recording || sendingAudio) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+      const supported = types.find(
+        (t) => typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      );
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      recChunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data?.size) recChunksRef.current.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = supported || "audio/webm";
+        const blob = new Blob(recChunksRef.current, { type });
+        recChunksRef.current = [];
+        if (blob.size > 0) await uploadAndSendAudio(blob);
+      };
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Microfone bloqueado");
+    }
+  }
+
+  function handleStopRecord() {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    try { mediaRecorderRef.current?.stop(); } catch { /* ignore */ }
+  }
+
 
   // Notas internas (cliente sem resposta etc.)
   const [novaNota, setNovaNota] = useState("");
@@ -580,8 +651,27 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
                   />
                   <button
                     type="button"
+                    onClick={recording ? handleStopRecord : handleStartRecord}
+                    disabled={enviandoWa || sendingAudio}
+                    title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+                    className={`inline-flex items-center justify-center h-10 w-10 rounded-lg border disabled:opacity-40 disabled:cursor-not-allowed ${
+                      recording
+                        ? "bg-rose-500/20 border-rose-400/50 text-rose-300 hover:bg-rose-500/30"
+                        : "bg-cyan-500/20 border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
+                    }`}
+                  >
+                    {sendingAudio ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : recording ? (
+                      <Square className="h-4 w-4" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={enviarWhatsapp}
-                    disabled={!waText.trim() || enviandoWa}
+                    disabled={!waText.trim() || enviandoWa || recording || sendingAudio}
                     title="Enviar (Enter)"
                     className="inline-flex items-center justify-center h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
@@ -593,7 +683,9 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
                   </button>
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1.5 px-1">
-                  Texto livre só funciona dentro da janela de 24h após a última mensagem do cliente.
+                  {recording
+                    ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+                    : "Texto livre só funciona dentro da janela de 24h após a última mensagem do cliente."}
                 </p>
               </div>
             )}

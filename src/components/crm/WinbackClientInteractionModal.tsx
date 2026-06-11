@@ -12,8 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, Send, Bot, User, Headset, AlertCircle, ShieldOff } from "lucide-react";
+import { Loader2, Send, Bot, User, Headset, AlertCircle, ShieldOff, Mic, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { WhatsAppAudioPlayer } from "./WhatsAppAudioPlayer";
 
 interface Props {
   open: boolean;
@@ -72,6 +73,12 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [blacklisting, setBlacklisting] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [sendingAudio, setSendingAudio] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<number | null>(null);
 
   const phoneSan = useMemo(
     () => (client?.phone ? sanitizePhone(client.phone) : ""),
@@ -204,6 +211,72 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
     }
   };
 
+  const uploadAndSendAudio = async (blob: Blob) => {
+    if (!client?.phone) return;
+    setSendingAudio(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sessão expirada");
+      const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("webm") ? "webm" : "bin";
+      const path = `${user.id}/${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("whatsapp-attachments")
+        .upload(path, blob, { contentType: blob.type, upsert: false });
+      if (upErr) throw upErr;
+      const { data, error: fnErr } = await supabase.functions.invoke(
+        "whatsapp-operator-send-audio",
+        { body: { phone: client.phone, storage_path: path, mime_type: blob.type, client_name: client.client_name } },
+      );
+      if (fnErr) throw fnErr;
+      if ((data as any)?.error) throw new Error((data as any)?.message || (data as any)?.error);
+      toast({ title: "Áudio enviado" });
+      if ((data as any)?.message) {
+        setMessages((prev) => [...prev, (data as any).message as Msg]);
+      } else {
+        loadHistory();
+      }
+    } catch (e: any) {
+      toast({ title: "Falha ao enviar áudio", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setSendingAudio(false);
+    }
+  };
+
+  const handleStartRecord = async () => {
+    if (recording || sendingAudio) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+      const supported = types.find(
+        (t) => typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      );
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      recChunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data?.size) recChunksRef.current.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = supported || "audio/webm";
+        const blob = new Blob(recChunksRef.current, { type });
+        recChunksRef.current = [];
+        if (blob.size > 0) await uploadAndSendAudio(blob);
+      };
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (e: any) {
+      toast({ title: "Microfone bloqueado", description: e?.message ?? "Permita o acesso ao microfone.", variant: "destructive" });
+    }
+  };
+
+  const handleStopRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    try { mediaRecorderRef.current?.stop(); } catch { /* ignore */ }
+  };
+
   const renderSenderLabel = (m: Msg) => {
     if (m.role === "user") return client?.client_name || "Cliente";
     if (m.role === "assistant") return "IA";
@@ -328,14 +401,21 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
                           <span className="text-destructive">· falhou</span>
                         )}
                       </div>
-                      <div className="whitespace-pre-wrap break-words">
-                        {isOperator ? (
-                          <span>
-                            <span className="opacity-70">(Acao:)</span> {m.content}
-                          </span>
-                        ) : (
-                          m.content
-                        )}
+                      <div className="whitespace-pre-wrap break-words space-y-1">
+                        {(() => {
+                          const mediaId = m.metadata?.raw?.audio?.id;
+                          const isAudio = m.metadata?.message_type === "audio" || !!mediaId;
+                          if (isAudio && mediaId) {
+                            return <WhatsAppAudioPlayer mediaId={mediaId} />;
+                          }
+                          if (m.metadata?.media_type === "audio" && m.metadata?.media_url) {
+                            return <audio controls src={m.metadata.media_url} className="max-w-full" style={{ height: 32 }} />;
+                          }
+                          if (isOperator) {
+                            return <span><span className="opacity-70">(Acao:)</span> {m.content}</span>;
+                          }
+                          return m.content;
+                        })()}
                       </div>
                     </div>
                     {isAssistant && (
@@ -355,7 +435,6 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
           ))}
         </div>
 
-        {/* Input */}
         <div className="border-t border-white/10 p-3 bg-slate-900/60">
           <div className="flex items-end gap-2">
             <Textarea
@@ -369,11 +448,27 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
               }}
               placeholder="Digitar mensagem para enviar via Meta API..."
               className="min-h-[60px] max-h-[160px] bg-slate-950 border-white/10 text-slate-100 resize-none"
-              disabled={sending}
+              disabled={sending || recording || sendingAudio}
             />
             <Button
+              type="button"
+              variant={recording ? "destructive" : "outline"}
+              onClick={recording ? handleStopRecord : handleStartRecord}
+              disabled={sending || sendingAudio}
+              title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+              className="h-[60px] w-12 shrink-0"
+            >
+              {sendingAudio ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : recording ? (
+                <Square className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </Button>
+            <Button
               onClick={handleSend}
-              disabled={sending || !input.trim()}
+              disabled={sending || !input.trim() || recording || sendingAudio}
               className="h-[60px] bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium"
             >
               {sending ? (
@@ -386,7 +481,9 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
             </Button>
           </div>
           <p className="text-[10px] text-slate-500 mt-1.5">
-            Mensagens livres só são entregues dentro da janela de 24h da última resposta do cliente (regra Meta).
+            {recording
+              ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+              : "Mensagens livres só são entregues dentro da janela de 24h da última resposta do cliente (regra Meta)."}
           </p>
         </div>
       </SheetContent>
