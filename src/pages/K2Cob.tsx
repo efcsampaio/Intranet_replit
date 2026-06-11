@@ -56,6 +56,7 @@ const K2Cob = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [regrasOpen, setRegrasOpen] = useState(false);
+  const [fluxoOpen, setFluxoOpen] = useState(false);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const agents = useK2CobOnlineAgents();
 
