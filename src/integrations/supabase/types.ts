@@ -3442,6 +3442,10 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_k2talks_queue_member: { Args: { _user_id: string }; Returns: boolean }
+      is_k2talks_queue_supervisor: {
+        Args: { _queue_key: string; _user_id: string }
+        Returns: boolean
+      }
       is_leader_of: {
         Args: { _leader_id: string; _target_user_id: string }
         Returns: boolean
