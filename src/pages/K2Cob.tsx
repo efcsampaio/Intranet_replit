@@ -33,7 +33,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
 import { useK2CobOnlineAgents } from "@/hooks/useK2Cob";
-import { useIsK2TalksAgent } from "@/hooks/useIsK2TalksAgent";
+import { useIsK2TalksQueueSupervisor } from "@/hooks/useIsK2TalksAgent";
 import K2CobAgentWorkspace from "@/components/k2cob/K2CobAgentWorkspace";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
@@ -48,7 +48,7 @@ const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: s
 
 const K2Cob = () => {
   const { user } = useAuth();
-  const isK2TalksAgent = useIsK2TalksAgent();
+  const isK2TalksAgent = useIsK2TalksQueueSupervisor("k2cob");
   // Supervisores/admins globais OU agentes de qualquer fila do K2Talks recebem
   // o mesmo nível de permissão (atender, transferir, ver supervisão, etc.).
   const isSupervisorRole =
