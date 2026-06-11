@@ -32,6 +32,8 @@ interface Props {
   retencaoId?: string | null;
   /** Callback após handoff bem-sucedido (ex.: recarregar lista). */
   onHandoff?: () => void;
+  /** Ações de supervisor renderizadas abaixo do header (ex.: Atender/Transferir vindo do K2Talks). */
+  headerActions?: React.ReactNode;
 }
 
 function normalize(p: string) {
