@@ -416,7 +416,7 @@ const K2TalksQueueDetail = () => {
       <main className="md:pl-16 pt-14">
         <div className="max-w-[1400px] mx-auto p-3 md:p-6">
           <div className="flex items-center gap-3 mb-4">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/k2talks")} className="gap-2">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/k2talks?tab=filas")} className="gap-2">
               <ArrowLeft className="h-4 w-4" />
               K2Talks
             </Button>

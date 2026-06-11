@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useK2CobPresence, AgentStatus } from "@/hooks/useK2CobPresence";
 import { useK2CobOnlineAgents } from "@/hooks/useK2Cob";
+import { useIsK2TalksAgent } from "@/hooks/useIsK2TalksAgent";
 import K2CobAgentWorkspace from "@/components/k2cob/K2CobAgentWorkspace";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
@@ -47,12 +48,17 @@ const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: s
 
 const K2Cob = () => {
   const { user } = useAuth();
-  const isSupervisorRole = user?.role === "supervisor" || user?.role === "admin";
+  const isK2TalksAgent = useIsK2TalksAgent();
+  // Supervisores/admins globais OU agentes de qualquer fila do K2Talks recebem
+  // o mesmo nível de permissão (atender, transferir, ver supervisão, etc.).
+  const isSupervisorRole =
+    user?.role === "supervisor" || user?.role === "admin" || isK2TalksAgent;
   const [searchParams, setSearchParams] = useSearchParams();
   const [supervisorAsAgent, setSupervisorAsAgent] = useState(
     () => searchParams.get("view") === "agente",
   );
   const isSupervisorView = isSupervisorRole && !supervisorAsAgent;
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [regrasOpen, setRegrasOpen] = useState(false);
@@ -153,7 +159,7 @@ const K2Cob = () => {
             <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
               {user?.role === "admin" && <K2CobAutoDispatchToggle />}
 
-              {(user?.role === "admin" || user?.role === "supervisor" || user?.role === "cobranca") && (
+              {(user?.role === "admin" || user?.role === "supervisor" || user?.role === "cobranca" || isK2TalksAgent) && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -164,6 +170,7 @@ const K2Cob = () => {
                   Fluxo de disparos
                 </Button>
               )}
+
 
               <Button
                 variant="outline"

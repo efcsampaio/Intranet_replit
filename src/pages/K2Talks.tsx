@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
@@ -44,10 +45,19 @@ interface AgentInfo {
 const K2Talks = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const defaultTab = user?.role === "admin" ? "dashboard" : "filas";
+  const activeTab = searchParams.get("tab") || defaultTab;
+  const onTabChange = (v: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", v);
+    setSearchParams(next, { replace: true });
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
   const [agentsByQueue, setAgentsByQueue] = useState<Record<string, AgentInfo[]>>({});
+
 
   useEffect(() => {
     let mounted = true;
@@ -147,15 +157,19 @@ const K2Talks = () => {
     (name || uid).split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
   // Agente associado a exatamente uma fila (e não-admin) → vai direto pro workspace dela.
+  // Mas só na primeira entrada (sem ?tab na URL); se o usuário voltou explicitamente para
+  // /k2talks?tab=filas, respeita a escolha e não força o redirect.
   useEffect(() => {
     if (loading || !user?.id || user.role === "admin") return;
+    if (searchParams.has("tab")) return;
     const assigned = Object.entries(agentsByQueue)
       .filter(([, list]) => list.some((a) => a.user_id === user.id))
       .map(([key]) => key);
     if (assigned.length === 1) {
       navigate(`/k2talks/${assigned[0]}`, { replace: true });
     }
-  }, [loading, agentsByQueue, user?.id, user?.role, navigate]);
+  }, [loading, agentsByQueue, user?.id, user?.role, navigate, searchParams]);
+
 
   return (
     <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
@@ -177,7 +191,7 @@ const K2Talks = () => {
             </p>
           </div>
 
-          <Tabs defaultValue={user?.role === "admin" ? "dashboard" : "filas"} className="w-full">
+          <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
             <TabsList className="mb-4">
               {user?.role === "admin" && (
                 <TabsTrigger value="dashboard" className="gap-2">
