@@ -35,6 +35,13 @@ const CONFIG_SUBTABS = [
 ] as const;
 
 export default function CRM() {
+export default function CRM() {
+  const { user } = useAuth();
+  const winbackOnly = !!user?.permissions?.includes("crm_winback_only");
+  const visibleTopTabs = useMemo(
+    () => (winbackOnly ? TOP_TABS.filter((t) => t.value === "winback") : [...TOP_TABS]),
+    [winbackOnly]
+  );
   const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>("winback");
   const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("campanha");
   const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>("whatsapp");
