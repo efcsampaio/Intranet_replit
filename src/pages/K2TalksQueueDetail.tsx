@@ -83,7 +83,9 @@ interface ConvRow {
   last_message_at: string | null;
   unread_count?: number | null;
   assigned_to?: string | null;
+  assigned_name?: string | null;
 }
+
 
 interface Persona {
   id: string;
