@@ -396,13 +396,18 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
             accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
             onChange={handleFileSelected}
           />
+          {recording && (
+            <div className="mb-2">
+              <RecordingWaveform stream={recStream} seconds={recSeconds} />
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <Button
               type="button"
               variant="outline"
               size="icon"
               onClick={handleAttachClick}
-              disabled={!isMine || uploading || sending}
+              disabled={!isMine || uploading || sending || recording}
               title="Anexar arquivo (boleto PDF, imagem...)"
               className="shrink-0"
             >
@@ -416,13 +421,15 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={
-                isMine
-                  ? "Escreva uma mensagem… (ou anexe um arquivo)"
-                  : isWaiting
-                    ? "Pegue a conversa para responder"
-                    : "Somente leitura"
+                recording
+                  ? "Gravando áudio…"
+                  : isMine
+                    ? "Escreva uma mensagem… (ou anexe um arquivo)"
+                    : isWaiting
+                      ? "Pegue a conversa para responder"
+                      : "Somente leitura"
               }
-              disabled={!isMine}
+              disabled={!isMine || recording}
               maxLength={4000}
               rows={2}
               className="resize-none bg-background/40"
@@ -433,20 +440,32 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
                 }
               }}
             />
+            {recording && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={handleCancelRecord}
+                title="Cancelar gravação"
+                className="shrink-0 text-muted-foreground"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
             <Button
               type="button"
-              variant={recording ? "destructive" : "outline"}
+              variant={recording ? "default" : "outline"}
               size="icon"
               onClick={recording ? handleStopRecord : handleStartRecord}
               disabled={!isMine || uploading || sending}
-              title={recording ? "Parar gravação" : "Gravar áudio"}
-              className="shrink-0"
+              title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+              className={`shrink-0 ${recording ? "bg-green-500 hover:bg-green-600 text-white" : ""}`}
             >
-              {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              {recording ? <Send className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
             <Button
               onClick={handleSend}
-              disabled={!canSend || !draft.trim()}
+              disabled={!canSend || !draft.trim() || recording}
               className="bg-cyan-500 hover:bg-cyan-600 text-white"
             >
               {sending ? (
@@ -458,7 +477,7 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
           </div>
           <p className="text-[10px] text-muted-foreground mt-1.5">
             {recording
-              ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+              ? "Gravando em MP3 — toque no botão verde para enviar, ou ✕ para cancelar."
               : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
           </p>
         </div>
