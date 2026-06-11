@@ -381,7 +381,72 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
             })}
         </div>
 
+        {canCompose && phone && (
+          <div className="border-t border-white/10 pt-3 mt-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              onChange={handleFile}
+            />
+            {recording && (
+              <div className="mb-2 text-xs text-rose-300 flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+                Gravando… {String(Math.floor(recSeconds / 60)).padStart(2, "0")}:{String(recSeconds % 60).padStart(2, "0")}
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <Button type="button" variant="outline" size="icon"
+                onClick={handleAttach}
+                disabled={uploading || sending || recording}
+                title="Anexar arquivo"
+                className="shrink-0">
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+              </Button>
+              <Textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={recording ? "Gravando áudio…" : "Escreva uma mensagem… (Enter envia)"}
+                disabled={recording}
+                maxLength={4000}
+                rows={2}
+                className="resize-none bg-slate-900/60 border-white/10"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!sending && draft.trim()) handleSendText();
+                  }
+                }}
+              />
+              {recording && (
+                <Button type="button" variant="ghost" size="icon" onClick={cancelRecord}
+                  className="shrink-0 text-slate-400" title="Cancelar gravação">
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+              <Button type="button" variant={recording ? "default" : "outline"} size="icon"
+                onClick={recording ? stopRecord : startRecord}
+                disabled={uploading || sending}
+                title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+                className={`shrink-0 ${recording ? "bg-green-500 hover:bg-green-600 text-white" : ""}`}>
+                {recording ? <Send className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </Button>
+              <Button onClick={handleSendText} disabled={sending || !draft.trim() || recording}
+                className="bg-k2-cyan hover:bg-k2-cyan/90 text-white">
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+        )}
+        {!canCompose && headerActions && (
+          <div className="text-[11px] text-slate-500 pt-2 border-t border-white/5">
+            Atenda o cliente (botão verde acima) para liberar a caixa de mensagem.
+          </div>
+        )}
+
         {canHandoff && (
+
           <div className="border-t border-white/10 pt-3 mt-2 space-y-2">
             <div className="text-xs uppercase tracking-wide text-slate-400 flex items-center gap-2">
               <Bot className="h-3.5 w-3.5" /> Bot Cecília — pausar e atribuir
