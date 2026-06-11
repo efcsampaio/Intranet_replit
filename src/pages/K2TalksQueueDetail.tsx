@@ -733,7 +733,7 @@ const K2TalksQueueDetail = () => {
                               {paginated.map((c) => (
                                 <li
                                   key={c.id}
-                                  onClick={() => setOpenedConv({ phone: c.phone, clientName: c.client_name })}
+                                  onClick={() => setOpenedConv(c)}
                                   className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 hover:bg-slate-900/80 cursor-pointer transition-colors"
                                 >
                                   <div className="min-w-0 flex-1">
