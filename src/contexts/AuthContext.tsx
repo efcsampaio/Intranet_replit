@@ -55,10 +55,15 @@ function buildUser(
   const initials = parts.length >= 2
     ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
     : name.slice(0, 2).toUpperCase();
-  const sidebarItems = Array.from(new Set(rolePerms.flatMap((perm) => perm.sidebar_items ?? [])));
+  const extraSidebar: string[] = Array.isArray(profile.extra_sidebar_items) ? profile.extra_sidebar_items : [];
+  const extraPermissions: string[] = Array.isArray(profile.extra_permissions) ? profile.extra_permissions : [];
+  const sidebarItems = Array.from(new Set([...rolePerms.flatMap((perm) => perm.sidebar_items ?? []), ...extraSidebar]));
   const dashboardCards = Array.from(new Set(rolePerms.flatMap((perm) => perm.dashboard_cards ?? [])));
   const permissions = Array.from(
-    new Set(effectiveRoles.flatMap((effectiveRole) => ROLE_PERMISSIONS[effectiveRole] || []))
+    new Set([
+      ...effectiveRoles.flatMap((effectiveRole) => ROLE_PERMISSIONS[effectiveRole] || []),
+      ...extraPermissions,
+    ])
   );
 
   return {
