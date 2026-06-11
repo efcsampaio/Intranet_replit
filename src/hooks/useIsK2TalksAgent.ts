@@ -3,18 +3,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
 /**
- * Retorna true se o usuário logado for agente ativo em pelo menos uma fila
- * do K2Talks. Usado para conceder permissões equivalentes às de
- * supervisor/admin nas telas do K2Cob e Retenção Final.
+ * Retorna true se o usuário logado for **supervisor ou admin** de uma fila
+ * específica do K2Talks (role_in_queue in ('supervisor','admin') e ativo).
+ * Esses usuários recebem permissão equivalente à de supervisor/admin global
+ * para atender e transferir clientes daquela fila.
+ *
+ * Operadores comuns (role_in_queue = 'operador') NÃO retornam true aqui —
+ * eles continuam apenas atendendo seus próprios chats.
  */
-export function useIsK2TalksAgent(): boolean {
+export function useIsK2TalksQueueSupervisor(queueKey: string): boolean {
   const { user } = useAuth();
-  const [isAgent, setIsAgent] = useState(false);
+  const [isSup, setIsSup] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    if (!user?.id) {
-      setIsAgent(false);
+    if (!user?.id || !queueKey) {
+      setIsSup(false);
       return;
     }
     (async () => {
@@ -22,15 +26,22 @@ export function useIsK2TalksAgent(): boolean {
         .from("k2talks_queue_agents" as any)
         .select("id")
         .eq("user_id", user.id)
+        .eq("queue_key", queueKey)
         .eq("active", true)
+        .in("role_in_queue", ["supervisor", "admin"])
         .limit(1)
         .maybeSingle();
-      if (mounted) setIsAgent(Boolean(data));
+      if (mounted) setIsSup(Boolean(data));
     })();
     return () => {
       mounted = false;
     };
-  }, [user?.id]);
+  }, [user?.id, queueKey]);
 
-  return isAgent;
+  return isSup;
+}
+
+/** @deprecated use useIsK2TalksQueueSupervisor(queueKey) */
+export function useIsK2TalksAgent(): boolean {
+  return useIsK2TalksQueueSupervisor("k2cob");
 }
