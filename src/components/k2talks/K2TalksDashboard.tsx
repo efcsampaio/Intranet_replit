@@ -68,7 +68,7 @@ const REASON_COLOR: Record<string, string> = {
 };
 
 export function K2TalksDashboard() {
-  const [range, setRange] = useState("7d");
+  const [range, setRange] = useState("today");
   const [rows, setRows] = useState<Row[]>([]);
   const [optouts, setOptouts] = useState<{ created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
