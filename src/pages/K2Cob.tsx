@@ -38,7 +38,6 @@ import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboar
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
 import K2CobAutoDispatchToggle from "@/components/k2cob/K2CobAutoDispatchToggle";
 import K2CobDispatchFlowModal from "@/components/k2cob/K2CobDispatchFlowModal";
-import { Activity } from "lucide-react";
 
 const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: string }> = {
   online: { label: "Online", dot: "bg-emerald-500", text: "text-emerald-400" },
