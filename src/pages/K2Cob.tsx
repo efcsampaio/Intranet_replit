@@ -321,6 +321,7 @@ const K2Cob = () => {
       </main>
 
       <K2CobRegrasNegocioDialog open={regrasOpen} onOpenChange={setRegrasOpen} />
+      <K2CobDispatchFlowModal open={fluxoOpen} onClose={() => setFluxoOpen(false)} />
     </div>
   );
 };
