@@ -27,7 +27,11 @@ export interface AlvoListFilter {
   title: string;
   hint?: string;
   bucketKey?: DispatchBucketKey;
+  /** Quando preenchido, exibe os subcards Projetados/Cancelados/Retidos da projeção de inadimplência. */
+  projecao?: { ano: number; mes: number };
 }
+
+export type ProjView = "projetados" | "cancelados" | "retidos";
 
 
 type RowStatus = "sem_dados" | "aguardando" | "enviado" | "respondeu" | "encaminhado";
@@ -156,8 +160,8 @@ export default function K2CobAlvoListDialog({
   const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
   const [dispatching, setDispatching] = useState(false);
-
-  const dispatchBlocked = false;
+  const [projView, setProjView] = useState<ProjView>("projetados");
+  const [projCounts, setProjCounts] = useState<{ cancelados: number; retidos: number }>({ cancelados: 0, retidos: 0 });
 
   const handleDispatch = async () => {
     if (!filter?.bucketKey || dispatching) return;
@@ -219,18 +223,38 @@ export default function K2CobAlvoListDialog({
       const HARD_CAP = 10000;
       const seen = new Set<string>();
       const baseRows: any[] = [];
-      for (let from = 0; from < HARD_CAP; from += PAGE) {
-        const { data, error } = await buildQuery(from, from + PAGE - 1);
+
+      // Quando a projeção está ativa e o usuário selecionou Cancelados/Retidos,
+      // carrega via RPC dedicada (a alvo não cobre contratos cancelados).
+      if (filter.projecao && projView !== "projetados") {
+        const { data, error } = await supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao.ano,
+          p_mes: filter.projecao.mes,
+          p_kind: projView,
+        });
         if (cancelled()) return;
-        if (error) break;
-        const batch = (data as any[]) ?? [];
-        for (const r of batch) {
-          const key = String(r.ixc_contract_id);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          baseRows.push(r);
+        if (!error) {
+          for (const r of ((data as any[]) ?? [])) {
+            const key = String(r.ixc_contract_id);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            baseRows.push(r);
+          }
         }
-        if (batch.length < PAGE) break;
+      } else {
+        for (let from = 0; from < HARD_CAP; from += PAGE) {
+          const { data, error } = await buildQuery(from, from + PAGE - 1);
+          if (cancelled()) return;
+          if (error) break;
+          const batch = (data as any[]) ?? [];
+          for (const r of batch) {
+            const key = String(r.ixc_contract_id);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            baseRows.push(r);
+          }
+          if (batch.length < PAGE) break;
+        }
       }
       if (baseRows.length === 0) {
         setRows([]);
@@ -353,8 +377,44 @@ export default function K2CobAlvoListDialog({
       setRows(computed);
       setLoading(false);
     },
-    [filter],
+    [filter, projView],
   );
+
+  // Reset view mode when filter changes
+  useEffect(() => {
+    setProjView("projetados");
+  }, [filter]);
+
+  // Fetch counts for the projection subcards
+  useEffect(() => {
+    if (!open || !filter?.projecao) {
+      setProjCounts({ cancelados: 0, retidos: 0 });
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const [c, r] = await Promise.all([
+        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao!.ano,
+          p_mes: filter.projecao!.mes,
+          p_kind: "cancelados",
+        }),
+        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao!.ano,
+          p_mes: filter.projecao!.mes,
+          p_kind: "retidos",
+        }),
+      ]);
+      if (cancelled) return;
+      setProjCounts({
+        cancelados: ((c.data as any[]) ?? []).length,
+        retidos: ((r.data as any[]) ?? []).length,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, filter]);
 
   useEffect(() => {
     if (!open || !filter) return;
@@ -363,7 +423,7 @@ export default function K2CobAlvoListDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, filter, loadRows]);
+  }, [open, filter, projView, loadRows]);
 
   useEffect(() => {
     if (!open || !filter) return;
@@ -406,6 +466,35 @@ export default function K2CobAlvoListDialog({
           <DialogTitle className="text-slate-100">{filter?.title ?? ""}</DialogTitle>
           {filter?.hint && <DialogDescription className="text-slate-400">{filter.hint}</DialogDescription>}
         </DialogHeader>
+
+        {filter?.projecao && (
+          <div className="grid grid-cols-3 gap-2 mb-3">
+            <ProjToggle
+              label="Projetados"
+              value={stats.total}
+              hint="Base congelada do mês"
+              tone="cyan"
+              active={projView === "projetados"}
+              onClick={() => setProjView("projetados")}
+            />
+            <ProjToggle
+              label="Cancelados"
+              value={projCounts.cancelados}
+              hint="Já cancelados no mês"
+              tone="rose"
+              active={projView === "cancelados"}
+              onClick={() => setProjView("cancelados")}
+            />
+            <ProjToggle
+              label="Retidos"
+              value={projCounts.retidos}
+              hint="Voltaram a ficar ativos"
+              tone="emerald"
+              active={projView === "retidos"}
+              onClick={() => setProjView("retidos")}
+            />
+          </div>
+        )}
 
         {/* KPI cards de acompanhamento */}
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-3">
@@ -595,7 +684,41 @@ const toneClasses: Record<string, { ring: string; text: string; activeRing: stri
   blue: { ring: "border-blue-500/20", text: "text-blue-300", activeRing: "ring-blue-500/50" },
   amber: { ring: "border-amber-500/20", text: "text-amber-300", activeRing: "ring-amber-500/50" },
   indigo: { ring: "border-indigo-500/20", text: "text-indigo-300", activeRing: "ring-indigo-500/50" },
+  rose: { ring: "border-rose-500/30", text: "text-rose-300", activeRing: "ring-rose-500/60" },
+  emerald: { ring: "border-emerald-500/30", text: "text-emerald-300", activeRing: "ring-emerald-500/60" },
 };
+
+function ProjToggle({
+  label,
+  value,
+  hint,
+  tone,
+  active,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+  tone: keyof typeof toneClasses;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const t = toneClasses[tone];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left rounded-lg border ${t.ring} bg-slate-900/60 p-3 hover:bg-slate-900 transition-colors ${
+        active ? `ring-2 ${t.activeRing}` : ""
+      }`}
+    >
+      <div className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">{label}</div>
+      <div className={`text-2xl font-bold leading-tight ${t.text}`}>{fmtNum(value)}</div>
+      {hint && <div className="text-[10px] text-slate-500 mt-0.5">{hint}</div>}
+    </button>
+  );
+}
+
 
 function Kpi({
   label,

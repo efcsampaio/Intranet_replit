@@ -33,6 +33,7 @@ export default function K2CobProjecoesCards() {
         minDias: inadimplenciaMinDias,
         title: `Projeção de cancelamentos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
         hint: `Contratos em bloqueio automático que completarão ≥ 90 dias de atraso até o fim do mês.`,
+        projecao: { ano, mes },
       });
     } else {
       setFilter({
@@ -41,6 +42,7 @@ export default function K2CobProjecoesCards() {
         maxDias: 89,
         title: `Retidos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
         hint: `Contratos em "em atraso" que cruzariam o limiar de 90 dias neste mês, mas ainda não bloquearam (ex.: acordo/parcelamento que evitou o bloqueio).`,
+        projecao: { ano, mes },
       });
     }
   };
