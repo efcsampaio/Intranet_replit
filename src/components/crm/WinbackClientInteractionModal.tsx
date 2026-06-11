@@ -211,6 +211,72 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
     }
   };
 
+  const uploadAndSendAudio = async (blob: Blob) => {
+    if (!client?.phone) return;
+    setSendingAudio(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sessão expirada");
+      const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("webm") ? "webm" : "bin";
+      const path = `${user.id}/${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("whatsapp-attachments")
+        .upload(path, blob, { contentType: blob.type, upsert: false });
+      if (upErr) throw upErr;
+      const { data, error: fnErr } = await supabase.functions.invoke(
+        "whatsapp-operator-send-audio",
+        { body: { phone: client.phone, storage_path: path, mime_type: blob.type, client_name: client.client_name } },
+      );
+      if (fnErr) throw fnErr;
+      if ((data as any)?.error) throw new Error((data as any)?.message || (data as any)?.error);
+      toast({ title: "Áudio enviado" });
+      if ((data as any)?.message) {
+        setMessages((prev) => [...prev, (data as any).message as Msg]);
+      } else {
+        loadHistory();
+      }
+    } catch (e: any) {
+      toast({ title: "Falha ao enviar áudio", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setSendingAudio(false);
+    }
+  };
+
+  const handleStartRecord = async () => {
+    if (recording || sendingAudio) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+      const supported = types.find(
+        (t) => typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      );
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      recChunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data?.size) recChunksRef.current.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = supported || "audio/webm";
+        const blob = new Blob(recChunksRef.current, { type });
+        recChunksRef.current = [];
+        if (blob.size > 0) await uploadAndSendAudio(blob);
+      };
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (e: any) {
+      toast({ title: "Microfone bloqueado", description: e?.message ?? "Permita o acesso ao microfone.", variant: "destructive" });
+    }
+  };
+
+  const handleStopRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    try { mediaRecorderRef.current?.stop(); } catch { /* ignore */ }
+  };
+
   const renderSenderLabel = (m: Msg) => {
     if (m.role === "user") return client?.client_name || "Cliente";
     if (m.role === "assistant") return "IA";
