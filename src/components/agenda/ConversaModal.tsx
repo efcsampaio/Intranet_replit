@@ -36,7 +36,10 @@ interface Props {
   onHandoff?: () => void;
   /** Ações de supervisor renderizadas abaixo do header (ex.: Atender/Transferir vindo do K2Talks). */
   headerActions?: React.ReactNode;
+  /** Habilita composer (texto + anexo + áudio) quando o usuário é o responsável. */
+  canCompose?: boolean;
 }
+
 
 function normalize(p: string) {
   const d = (p ?? "").replace(/\D+/g, "");
