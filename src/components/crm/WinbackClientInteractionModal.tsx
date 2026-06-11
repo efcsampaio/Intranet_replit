@@ -73,6 +73,12 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [blacklisting, setBlacklisting] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [sendingAudio, setSendingAudio] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<number | null>(null);
 
   const phoneSan = useMemo(
     () => (client?.phone ? sanitizePhone(client.phone) : ""),
