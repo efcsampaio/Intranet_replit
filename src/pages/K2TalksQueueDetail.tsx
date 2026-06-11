@@ -122,8 +122,14 @@ const K2TalksQueueDetail = () => {
   const [openedConv, setOpenedConv] = useState<{ phone: string | null; clientName: string | null } | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 10;
+  const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
+  const [transferToUserId, setTransferToUserId] = useState<string>("");
+  const [actingId, setActingId] = useState<string | null>(null);
 
   const isAdmin = user?.role === "admin";
+  const isGlobalSupervisor = user?.role === "supervisor" || user?.role === "supervisor_geral";
+  const isQueueSupervisor = useIsK2TalksQueueSupervisor(queueKey || "");
+  const canManage = isAdmin || isGlobalSupervisor || isQueueSupervisor;
 
   const load = async () => {
     if (!queueKey) return;
