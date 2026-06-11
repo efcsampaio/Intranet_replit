@@ -1524,6 +1524,7 @@ export type Database = {
       }
       k2cob_auto_dispatch_config: {
         Row: {
+          cooldown_days: number
           enabled: boolean
           hour_end: number
           hour_start: number
@@ -1536,6 +1537,7 @@ export type Database = {
           weekdays: number[]
         }
         Insert: {
+          cooldown_days?: number
           enabled?: boolean
           hour_end?: number
           hour_start?: number
@@ -1548,6 +1550,7 @@ export type Database = {
           weekdays?: number[]
         }
         Update: {
+          cooldown_days?: number
           enabled?: boolean
           hour_end?: number
           hour_start?: number
