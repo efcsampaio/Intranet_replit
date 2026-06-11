@@ -37,6 +37,8 @@ const loadLame = async () => {
       script.async = true;
       script.dataset.k2Lame = "true";
       document.head.appendChild(script);
+    } else {
+      window.setTimeout(done, 0);
     }
   });
 
@@ -125,7 +127,7 @@ export class BrowserMp3Recorder {
     const blobParts = mp3Chunks.map((chunk) => {
       const copy = new Uint8Array(chunk.length);
       copy.set(chunk);
-      return copy.buffer;
+      return copy.buffer.slice(0);
     });
 
     return new Blob(blobParts, { type: "audio/mpeg" });
