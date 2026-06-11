@@ -485,34 +485,44 @@ export default function K2CobAlvoListDialog({
           {filter?.hint && <DialogDescription className="text-slate-400">{filter.hint}</DialogDescription>}
         </DialogHeader>
 
-        {filter?.projecao && (
-          <div className="grid grid-cols-3 gap-2 mb-3">
-            <ProjToggle
-              label="Projetados"
-              value={stats.total}
-              hint="Base congelada do mês"
-              tone="cyan"
-              active={projView === "projetados"}
-              onClick={() => setProjView("projetados")}
-            />
-            <ProjToggle
-              label="Cancelados"
-              value={projCounts.cancelados}
-              hint="Já cancelados no mês"
-              tone="rose"
-              active={projView === "cancelados"}
-              onClick={() => setProjView("cancelados")}
-            />
-            <ProjToggle
-              label="Retidos"
-              value={projCounts.retidos}
-              hint="Voltaram a ficar ativos"
-              tone="emerald"
-              active={projView === "retidos"}
-              onClick={() => setProjView("retidos")}
-            />
-          </div>
-        )}
+        {filter?.projecao && (() => {
+          const views = filter.projViews ?? (["projetados", "cancelados", "retidos"] as ProjView[]);
+          const cols = views.length === 1 ? "grid-cols-1" : views.length === 2 ? "grid-cols-2" : "grid-cols-3";
+          return (
+            <div className={`grid ${cols} gap-2 mb-3`}>
+              {views.includes("projetados") && (
+                <ProjToggle
+                  label="Projetados"
+                  value={projCounts.projetados || stats.total}
+                  hint="Base congelada do mês"
+                  tone="cyan"
+                  active={projView === "projetados"}
+                  onClick={() => setProjView("projetados")}
+                />
+              )}
+              {views.includes("cancelados") && (
+                <ProjToggle
+                  label="Cancelados"
+                  value={projCounts.cancelados}
+                  hint="Já cancelados no mês"
+                  tone="rose"
+                  active={projView === "cancelados"}
+                  onClick={() => setProjView("cancelados")}
+                />
+              )}
+              {views.includes("retidos") && (
+                <ProjToggle
+                  label="Retidos"
+                  value={projCounts.retidos}
+                  hint="Voltaram a ficar ativos"
+                  tone="emerald"
+                  active={projView === "retidos"}
+                  onClick={() => setProjView("retidos")}
+                />
+              )}
+            </div>
+          );
+        })()}
 
         {/* KPI cards de acompanhamento */}
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-3">
