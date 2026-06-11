@@ -44,10 +44,12 @@ type Row = {
 };
 
 const RANGES = [
+  { value: "today", label: "Hoje", hours: 24 },
   { value: "24h", label: "Últimas 24h", hours: 24 },
   { value: "7d", label: "Últimos 7 dias", hours: 24 * 7 },
   { value: "30d", label: "Últimos 30 dias", hours: 24 * 30 },
 ];
+
 
 const REASON_LABEL: Record<string, string> = {
   blacklist: "Blacklist",

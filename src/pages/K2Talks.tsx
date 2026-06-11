@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
@@ -44,10 +45,19 @@ interface AgentInfo {
 const K2Talks = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const defaultTab = user?.role === "admin" ? "dashboard" : "filas";
+  const activeTab = searchParams.get("tab") || defaultTab;
+  const onTabChange = (v: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", v);
+    setSearchParams(next, { replace: true });
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
   const [agentsByQueue, setAgentsByQueue] = useState<Record<string, AgentInfo[]>>({});
+
 
   useEffect(() => {
     let mounted = true;
@@ -177,7 +187,7 @@ const K2Talks = () => {
             </p>
           </div>
 
-          <Tabs defaultValue={user?.role === "admin" ? "dashboard" : "filas"} className="w-full">
+          <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
             <TabsList className="mb-4">
               {user?.role === "admin" && (
                 <TabsTrigger value="dashboard" className="gap-2">
