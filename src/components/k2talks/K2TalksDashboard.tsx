@@ -204,18 +204,33 @@ export function K2TalksDashboard() {
     const r = RANGES.find((x) => x.value === range)!;
     const bucketHours = r.hours <= 24 ? 1 : 24;
     const buckets = new Map<string, { t: string; enviadas: number; bloqueadas: number; falhas: number }>();
-    const fmt = (d: Date) =>
-      bucketHours === 1
-        ? d.toISOString().slice(0, 13) + ":00"
-        : d.toISOString().slice(0, 10);
+    // Bucketiza no fuso America/Sao_Paulo (UTC-3, sem DST) para o gráfico
+    // refletir o horário local de Brasília em vez de UTC.
+    const TZ = "America/Sao_Paulo";
+    const fmtKey = (d: Date) => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: TZ,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hour12: false,
+      }).formatToParts(d);
+      const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+      const y = get("year");
+      const mo = get("month");
+      const da = get("day");
+      const h = (get("hour") === "24" ? "00" : get("hour")).padStart(2, "0");
+      return bucketHours === 1 ? `${y}-${mo}-${da} ${h}` : `${y}-${mo}-${da}`;
+    };
     const now = Date.now();
     for (let i = r.hours / bucketHours - 1; i >= 0; i--) {
       const d = new Date(now - i * bucketHours * 3600 * 1000);
-      const k = fmt(d);
+      const k = fmtKey(d);
       buckets.set(k, { t: k, enviadas: 0, bloqueadas: 0, falhas: 0 });
     }
     for (const row of rows) {
-      const k = fmt(new Date(row.sent_at));
+      const k = fmtKey(new Date(row.sent_at));
       const b = buckets.get(k);
       if (!b) continue;
       if (row.status === "sent") b.enviadas++;
