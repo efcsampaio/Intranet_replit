@@ -39,7 +39,7 @@ import {
   ArrowLeft,
   Info,
   Mic,
-  Square,
+  X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -49,7 +49,10 @@ import { useK2CobMessages } from "@/hooks/useK2CobMessages";
 import { cn } from "@/lib/utils";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
 import { K2CobMessageMedia } from "./K2CobMessageMedia";
+import RecordingWaveform from "./RecordingWaveform";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+// @ts-ignore - sem types oficiais
+import MicRecorder from "mic-recorder-to-mp3";
 
 
 type Tab = "aguardando" | "meus";
@@ -340,8 +343,9 @@ function ChatView({
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recChunksRef = useRef<Blob[]>([]);
+  const [recStream, setRecStream] = useState<MediaStream | null>(null);
+  const micRecorderRef = useRef<any>(null);
+  const recStreamRef = useRef<MediaStream | null>(null);
   const recTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -478,51 +482,64 @@ function ChatView({
     }
   };
 
+  const cleanupRecording = () => {
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    if (recStreamRef.current) {
+      recStreamRef.current.getTracks().forEach((t) => t.stop());
+      recStreamRef.current = null;
+    }
+    setRecStream(null);
+    setRecSeconds(0);
+    setRecording(false);
+  };
+
   const handleStartRecord = async () => {
     if (!isMine || uploading || sending || recording) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferred = [
-        "audio/ogg;codecs=opus",
-        "audio/webm;codecs=opus",
-        "audio/mp4",
-      ];
-      const supported = preferred.find((t) =>
-        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
-      ) ?? "";
-      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
-      recChunksRef.current = [];
-      mr.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) recChunksRef.current.push(e.data);
-      };
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
-        setRecSeconds(0);
-        setRecording(false);
-        const rawMime = mr.mimeType || "audio/ogg";
-        const blob = new Blob(recChunksRef.current, { type: rawMime });
-        const sendMime = rawMime.startsWith("audio/webm") ? "audio/ogg" : rawMime;
-        if (blob.size < 1000) {
-          toast.error("Áudio muito curto.");
-          return;
-        }
-        await uploadAudioBlob(blob, sendMime);
-      };
-      mediaRecorderRef.current = mr;
-      mr.start();
+      const visStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recStreamRef.current = visStream;
+      setRecStream(visStream);
       setRecording(true);
       setRecSeconds(0);
       recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+
+      const rec = new MicRecorder({ bitRate: 96 });
+      await rec.start();
+      micRecorderRef.current = rec;
     } catch (err) {
       console.error(err);
+      cleanupRecording();
       toast.error("Não foi possível acessar o microfone.");
     }
   };
 
-  const handleStopRecord = () => {
-    const mr = mediaRecorderRef.current;
-    if (mr && mr.state !== "inactive") mr.stop();
+  const handleStopRecord = async () => {
+    const rec = micRecorderRef.current;
+    if (!rec) return;
+    try {
+      const [, blob] = await rec.stop().getMp3();
+      micRecorderRef.current = null;
+      cleanupRecording();
+      const audioBlob = blob instanceof Blob
+        ? blob
+        : new Blob([blob], { type: "audio/mpeg" });
+      if (audioBlob.size < 1500) {
+        toast.error("Áudio muito curto.");
+        return;
+      }
+      await uploadAudioBlob(audioBlob, "audio/mpeg");
+    } catch (err) {
+      console.error(err);
+      cleanupRecording();
+      toast.error("Falha ao finalizar gravação.");
+    }
+  };
+
+  const handleCancelRecord = async () => {
+    const rec = micRecorderRef.current;
+    if (rec) { try { await rec.stop().getMp3(); } catch {} }
+    micRecorderRef.current = null;
+    cleanupRecording();
   };
 
   return (
@@ -674,13 +691,18 @@ function ChatView({
           accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
           onChange={handleFileSelected}
         />
+        {recording && (
+          <div className="mb-2">
+            <RecordingWaveform stream={recStream} seconds={recSeconds} />
+          </div>
+        )}
         <div className="flex items-end gap-2">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             onClick={handleAttachClick}
-            disabled={!isMine || uploading || sending}
+            disabled={!isMine || uploading || sending || recording}
             title="Anexar arquivo (boleto PDF, imagem...)"
             className="shrink-0 text-primary hover:bg-primary hover:text-primary-foreground"
           >
@@ -694,11 +716,13 @@ function ChatView({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={
-              isMine
-                ? "Escreva uma mensagem… (ou anexe um arquivo 📎)"
+              recording
+                ? "Gravando áudio…"
+                : isMine
+                  ? "Escreva uma mensagem… (ou anexe um arquivo 📎)"
                 : "Clique em Atender para responder este cliente"
             }
-            disabled={!isMine || sending}
+            disabled={!isMine || sending || recording}
             maxLength={4000}
             rows={2}
             className="resize-none bg-background/40"
@@ -709,20 +733,35 @@ function ChatView({
               }
             }}
           />
+          {recording && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={handleCancelRecord}
+              title="Cancelar gravação"
+              className="shrink-0 text-muted-foreground"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          )}
           <Button
             type="button"
-            variant={recording ? "destructive" : "ghost"}
+            variant={recording ? "default" : "ghost"}
             size="icon"
             onClick={recording ? handleStopRecord : handleStartRecord}
             disabled={!isMine || uploading || sending}
             title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
-            className="shrink-0 text-primary hover:bg-primary hover:text-primary-foreground"
+            className={cn(
+              "shrink-0 text-primary hover:bg-primary hover:text-primary-foreground",
+              recording && "bg-green-500 text-white hover:bg-green-600 hover:text-white",
+            )}
           >
-            {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+            {recording ? <Send className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
           </Button>
           <Button
             onClick={handleSend}
-            disabled={!isMine || sending || !draft.trim()}
+            disabled={!isMine || sending || recording || !draft.trim()}
             className="bg-cyan-500 hover:bg-cyan-600 text-white"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -730,7 +769,7 @@ function ChatView({
         </div>
         <p className="text-[10px] text-muted-foreground mt-1.5">
           {recording
-            ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+            ? "Gravando em MP3 — toque no botão verde para enviar, ou ✕ para cancelar."
             : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
         </p>
       </div>

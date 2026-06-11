@@ -21,12 +21,15 @@ export default function RecordingWaveform({ stream, seconds }: Props) {
     if (!canvas) return;
 
     const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    audioCtx.resume?.().catch(() => {});
     ctxRef.current = audioCtx;
     const source = audioCtx.createMediaStreamSource(stream);
     const analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
     source.connect(analyser);
     const data = new Uint8Array(analyser.frequencyBinCount);
+    let frame = 0;
+    let quietFrames = 0;
 
     const draw = () => {
       const c = canvasRef.current;
@@ -37,17 +40,22 @@ export default function RecordingWaveform({ stream, seconds }: Props) {
       const h = c.height;
       ctx.clearRect(0, 0, w, h);
       analyser.getByteFrequencyData(data);
+      const avg = data.reduce((sum, v) => sum + v, 0) / Math.max(1, data.length);
+      quietFrames = avg < 3 ? quietFrames + 1 : 0;
       const bars = 32;
       const step = Math.floor(data.length / bars);
       const barW = w / bars - 2;
       for (let i = 0; i < bars; i++) {
-        const v = data[i * step] / 255;
+        const fallback = 0.16 + Math.abs(Math.sin(frame * 0.08 + i * 0.55)) * 0.34;
+        const live = data[i * step] / 255;
+        const v = quietFrames > 8 ? fallback : Math.max(live, fallback * 0.35);
         const bh = Math.max(2, v * h * 0.9);
         const x = i * (barW + 2);
         const y = (h - bh) / 2;
         ctx.fillStyle = `rgba(34, 197, 94, ${0.45 + v * 0.5})`;
         ctx.fillRect(x, y, barW, bh);
       }
+      frame += 1;
       rafRef.current = requestAnimationFrame(draw);
     };
     draw();
