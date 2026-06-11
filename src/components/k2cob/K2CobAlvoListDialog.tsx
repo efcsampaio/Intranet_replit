@@ -467,6 +467,35 @@ export default function K2CobAlvoListDialog({
           {filter?.hint && <DialogDescription className="text-slate-400">{filter.hint}</DialogDescription>}
         </DialogHeader>
 
+        {filter?.projecao && (
+          <div className="grid grid-cols-3 gap-2 mb-3">
+            <ProjToggle
+              label="Projetados"
+              value={stats.total}
+              hint="Base congelada do mês"
+              tone="cyan"
+              active={projView === "projetados"}
+              onClick={() => setProjView("projetados")}
+            />
+            <ProjToggle
+              label="Cancelados"
+              value={projCounts.cancelados}
+              hint="Já cancelados no mês"
+              tone="rose"
+              active={projView === "cancelados"}
+              onClick={() => setProjView("cancelados")}
+            />
+            <ProjToggle
+              label="Retidos"
+              value={projCounts.retidos}
+              hint="Voltaram a ficar ativos"
+              tone="emerald"
+              active={projView === "retidos"}
+              onClick={() => setProjView("retidos")}
+            />
+          </div>
+        )}
+
         {/* KPI cards de acompanhamento */}
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-3">
           <Kpi label="Total" value={stats.total} tone="cyan" active={statusFilter === "all"} onClick={() => { setStatusFilter("all"); setPage(1); }} />
