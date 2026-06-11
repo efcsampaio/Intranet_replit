@@ -196,38 +196,99 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
         })}
       </div>
 
-      {/* Timeline pontilhada com informativos das fases */}
-      <div className="px-6 lg:px-10 pt-2 pb-4">
+      {/* Timeline pontilhada (arco ascendente) com informativos das fases */}
+      <div className="px-6 lg:px-10 -mt-2 pb-4">
         <div className="relative">
-          {/* Linha pontilhada horizontal */}
-          <div
-            className="absolute left-[10%] right-[10%] top-2 border-t-2 border-dashed border-white/15"
-            aria-hidden
-          />
-          <div className="relative grid grid-cols-5 gap-3">
-            {COMPARTMENTS.map(({ bucket, stageTitle, stageDesc, dotClass, titleClass }) => {
-              const isActive = activeBucket === bucket;
-              return (
-                <button
-                  key={bucket}
-                  onClick={() => onSelectBucket(bucket)}
-                  className={`group flex flex-col items-center text-center transition-all ${
-                    isActive ? "opacity-100" : "opacity-90 hover:opacity-100"
-                  }`}
+          {/* Posições normalizadas (0-100) acompanhando a inclinação do foguete:
+              y diminui (sobe) da esquerda para a direita. */}
+          {(() => {
+            const points = [
+              { x: 11, y: 78 },
+              { x: 28, y: 58 },
+              { x: 47, y: 46 },
+              { x: 65, y: 32 },
+              { x: 82, y: 18 },
+            ];
+            const path = `M ${points[0].x} ${points[0].y} ` +
+              points.slice(1).map((p, i) => {
+                const prev = points[i];
+                const cx = (prev.x + p.x) / 2;
+                return `Q ${cx} ${prev.y} ${p.x} ${p.y}`;
+              }).join(" ");
+
+            return (
+              <>
+                {/* SVG da curva pontilhada — overlay; svg em si não captura clique */}
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  className="absolute inset-x-0 top-0 w-full h-[110px] pointer-events-none"
+                  aria-hidden
                 >
-                  <span className={`mt-1 h-3 w-3 rounded-full ring-2 ring-black/40 ${dotClass}`} />
-                  <span className={`mt-2 text-[12px] font-bold ${titleClass}`}>
-                    {stageTitle}
-                  </span>
-                  <span className="mt-1 text-[10.5px] leading-snug text-slate-400 max-w-[18ch]">
-                    {stageDesc}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.28)"
+                    strokeWidth="0.5"
+                    strokeDasharray="1.2 1.6"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+
+                {/* Dots posicionados sobre a curva */}
+                <div className="relative h-[110px]">
+                  {COMPARTMENTS.map(({ bucket, dotClass }, i) => {
+                    const isActive = activeBucket === bucket;
+                    const p = points[i];
+                    return (
+                      <button
+                        key={`dot-${bucket}`}
+                        onClick={() => onSelectBucket(bucket)}
+                        aria-label={bucket}
+                        className="absolute -translate-x-1/2 -translate-y-1/2"
+                        style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                      >
+                        <span
+                          className={`block rounded-full ring-2 ring-black/40 transition-transform ${dotClass} ${
+                            isActive ? "h-3.5 w-3.5 scale-110" : "h-3 w-3 hover:scale-110"
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Textos abaixo, alinhados com cada dot */}
+                <div className="relative h-[88px]">
+                  {COMPARTMENTS.map(({ bucket, stageTitle, stageDesc, titleClass }, i) => {
+                    const isActive = activeBucket === bucket;
+                    const p = points[i];
+                    return (
+                      <button
+                        key={`label-${bucket}`}
+                        onClick={() => onSelectBucket(bucket)}
+                        className={`absolute -translate-x-1/2 top-0 max-w-[18ch] text-left transition-opacity ${
+                          isActive ? "opacity-100" : "opacity-90 hover:opacity-100"
+                        }`}
+                        style={{ left: `${p.x}%` }}
+                      >
+                        <div className={`text-[12px] font-bold ${titleClass}`}>
+                          {stageTitle}
+                        </div>
+                        <div className="mt-1 text-[10.5px] leading-snug text-slate-400">
+                          {stageDesc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
+
 
       {/* Barra inferior */}
       <div className="mx-3 mb-3 md:mx-5 md:mb-5 rounded-2xl border border-white/10 bg-black/55 backdrop-blur-md">
