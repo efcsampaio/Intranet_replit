@@ -232,6 +232,7 @@ const K2TalksQueueDetail = () => {
 
   const loadConversations = async (q: Queue) => {
     try {
+      let rows: ConvRow[] = [];
       if (q.conversations_table === "k2cob_conversations") {
         const { data } = await supabase
           .from("k2cob_conversations")
@@ -239,7 +240,7 @@ const K2TalksQueueDetail = () => {
           .in("status", ["em_atendimento", "open", "pending", "waiting", "aguardando"])
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
-        setConversations(((data as any) ?? []) as ConvRow[]);
+        rows = ((data as any) ?? []) as ConvRow[];
       } else if (q.conversations_table === "contratos_renovacao") {
         const { data } = await (supabase as any)
           .from("contratos_renovacao")
@@ -247,18 +248,14 @@ const K2TalksQueueDetail = () => {
           .in("status_negociacao", ["em_negociacao", "pendente", "iniciado"])
           .order("ultimo_contato_at", { ascending: false, nullsFirst: false })
           .limit(50);
-        setConversations(
-          ((data as any) ?? []).map((r: any) => ({
-            id: r.id,
-            client_name: r.cliente_nome,
-            phone: r.cliente_telefone,
-            status: r.status_negociacao,
-            last_message_at: r.ultimo_contato_at,
-            assigned_to: r.responsavel_user_id,
-          })),
-        );
-
-
+        rows = ((data as any) ?? []).map((r: any) => ({
+          id: r.id,
+          client_name: r.cliente_nome,
+          phone: r.cliente_telefone,
+          status: r.status_negociacao,
+          last_message_at: r.ultimo_contato_at,
+          assigned_to: r.responsavel_user_id,
+        }));
       } else if (q.conversations_table === "retencao_final_alvo") {
         const { data } = await (supabase as any)
           .from("retencao_final_alvo")
@@ -266,28 +263,24 @@ const K2TalksQueueDetail = () => {
           .in("status", ["ready", "sent", "responded", "encaminhado"])
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
-        setConversations(
-          ((data as any) ?? []).map((r: any) => ({
-            id: r.id,
-            client_name: r.client_name,
-            phone: r.phone ?? "—",
-            status: r.status,
-            last_message_at: r.last_message_at || r.sent_at || r.scheduled_send_at,
-            assigned_to: r.assigned_to,
-          })),
-        );
+        rows = ((data as any) ?? []).map((r: any) => ({
+          id: r.id,
+          client_name: r.client_name,
+          phone: r.phone ?? "—",
+          status: r.status,
+          last_message_at: r.last_message_at || r.sent_at || r.scheduled_send_at,
+          assigned_to: r.assigned_to,
+        }));
       } else if (q.conversations_table === "whatsapp_conversations") {
-        // Fila baseada em whatsapp_conversations (ex.: Agenda) — filtra por queue_key
         const { data } = await (supabase as any)
           .from("whatsapp_conversations")
           .select("id,phone,status,last_message_at,assigned_to,queue_key,human_handoff,leads(name)")
           .eq("queue_key", q.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(50);
-        const rows: any[] = (data as any) ?? [];
+        const wcRows: any[] = (data as any) ?? [];
 
-        // Buscar nomes em installation_contacts (telefone sem DDI '55')
-        const phones = rows.map((r) => r.phone).filter(Boolean) as string[];
+        const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
         const localPhones = Array.from(
           new Set(phones.map((p) => (p.startsWith("55") ? p.slice(2) : p))),
         );
@@ -302,27 +295,77 @@ const K2TalksQueueDetail = () => {
           });
         }
 
-        setConversations(
-          rows.map((r: any) => {
-            const local = r.phone?.startsWith("55") ? r.phone.slice(2) : r.phone;
-            return {
-              id: r.id,
-              client_name: r.leads?.name ?? nameByPhone.get(local) ?? null,
-              phone: r.phone,
-              status: r.human_handoff ? "handoff" : r.status,
-              last_message_at: r.last_message_at,
-              assigned_to: r.assigned_to,
-            };
-          }),
-        );
+        // Fallback: nomes em churn_campaigns por conversation_id (fila comercial vem daí)
+        const convIds = wcRows.map((r) => r.id);
+        const nameByConvId = new Map<string, string>();
+        if (convIds.length > 0) {
+          const { data: churn } = await (supabase as any)
+            .from("churn_campaigns")
+            .select("conversation_id,client_name")
+            .in("conversation_id", convIds);
+          ((churn as any) ?? []).forEach((c: any) => {
+            if (c.conversation_id && c.client_name) nameByConvId.set(c.conversation_id, c.client_name);
+          });
+        }
+        // Fallback adicional: nome em churn_campaigns por telefone normalizado
+        const nameByPhoneFull = new Map<string, string>();
+        if (phones.length > 0) {
+          const { data: churn2 } = await (supabase as any)
+            .from("churn_campaigns")
+            .select("phone,client_name")
+            .in("phone", phones);
+          ((churn2 as any) ?? []).forEach((c: any) => {
+            if (c.phone && c.client_name && !nameByPhoneFull.has(c.phone))
+              nameByPhoneFull.set(c.phone, c.client_name);
+          });
+        }
+
+        rows = wcRows.map((r: any) => {
+          const local = r.phone?.startsWith("55") ? r.phone.slice(2) : r.phone;
+          return {
+            id: r.id,
+            client_name:
+              r.leads?.name ??
+              nameByConvId.get(r.id) ??
+              nameByPhone.get(local) ??
+              nameByPhoneFull.get(r.phone) ??
+              null,
+            phone: r.phone,
+            status: r.human_handoff ? "handoff" : r.status,
+            last_message_at: r.last_message_at,
+            assigned_to: r.assigned_to,
+          };
+        });
       } else {
-        setConversations([]);
+        rows = [];
       }
+
+      // Resolve nomes dos atendentes responsáveis
+      const assigneeIds = Array.from(
+        new Set(rows.map((r) => r.assigned_to).filter(Boolean) as string[]),
+      );
+      if (assigneeIds.length > 0) {
+        const { data: profs } = await supabase
+          .from("profiles")
+          .select("user_id,name,email")
+          .in("user_id", assigneeIds);
+        const nameByUser = new Map<string, string>();
+        ((profs as any[]) ?? []).forEach((p) => {
+          nameByUser.set(p.user_id, p.name || p.email || p.user_id.slice(0, 8));
+        });
+        rows = rows.map((r) => ({
+          ...r,
+          assigned_name: r.assigned_to ? nameByUser.get(r.assigned_to) ?? null : null,
+        }));
+      }
+
+      setConversations(rows);
     } catch (e) {
       console.warn("loadConversations failed", e);
       setConversations([]);
     }
   };
+
 
   useEffect(() => {
     load();
