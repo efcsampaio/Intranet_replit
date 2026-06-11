@@ -20,6 +20,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   phone: string | null;
   clientName?: string | null;
+  headerActions?: React.ReactNode;
 }
 
 function normalize(p: string) {
