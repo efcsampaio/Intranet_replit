@@ -29,6 +29,10 @@ export interface AlvoListFilter {
   bucketKey?: DispatchBucketKey;
   /** Quando preenchido, exibe os subcards Projetados/Cancelados/Retidos da projeção de inadimplência. */
   projecao?: { ano: number; mes: number };
+  /** Restringe os subcards exibidos quando em modo projeção. Default: mostra todos. */
+  projViews?: ProjView[];
+  /** Subcard selecionado ao abrir o diálogo. */
+  defaultProjView?: ProjView;
 }
 
 export type ProjView = "projetados" | "cancelados" | "retidos";
@@ -160,8 +164,8 @@ export default function K2CobAlvoListDialog({
   const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
   const [dispatching, setDispatching] = useState(false);
-  const [projView, setProjView] = useState<ProjView>("projetados");
-  const [projCounts, setProjCounts] = useState<{ cancelados: number; retidos: number }>({ cancelados: 0, retidos: 0 });
+  const [projView, setProjView] = useState<ProjView>(filter?.defaultProjView ?? "projetados");
+  const [projCounts, setProjCounts] = useState<{ projetados: number; cancelados: number; retidos: number }>({ projetados: 0, cancelados: 0, retidos: 0 });
 
   const handleDispatch = async () => {
     if (!filter?.bucketKey || dispatching) return;
@@ -186,9 +190,9 @@ export default function K2CobAlvoListDialog({
   const loadRows = useCallback(
     async (cancelled: () => boolean, resetUi = false) => {
       if (!filter) return;
-      setLoading(true);
-      setRows([]);
       if (resetUi) {
+        setLoading(true);
+        setRows([]);
         setPage(1);
         setSearch("");
         setStatusFilter("all");
@@ -382,18 +386,23 @@ export default function K2CobAlvoListDialog({
 
   // Reset view mode when filter changes
   useEffect(() => {
-    setProjView("projetados");
+    setProjView(filter?.defaultProjView ?? "projetados");
   }, [filter]);
 
   // Fetch counts for the projection subcards
   useEffect(() => {
     if (!open || !filter?.projecao) {
-      setProjCounts({ cancelados: 0, retidos: 0 });
+      setProjCounts({ projetados: 0, cancelados: 0, retidos: 0 });
       return;
     }
     let cancelled = false;
     (async () => {
-      const [c, r] = await Promise.all([
+      const [p, c, r] = await Promise.all([
+        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao!.ano,
+          p_mes: filter.projecao!.mes,
+          p_kind: "projetados",
+        }),
         supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
           p_ano: filter.projecao!.ano,
           p_mes: filter.projecao!.mes,
@@ -407,6 +416,7 @@ export default function K2CobAlvoListDialog({
       ]);
       if (cancelled) return;
       setProjCounts({
+        projetados: ((p.data as any[]) ?? []).length,
         cancelados: ((c.data as any[]) ?? []).length,
         retidos: ((r.data as any[]) ?? []).length,
       });
@@ -428,7 +438,14 @@ export default function K2CobAlvoListDialog({
   useEffect(() => {
     if (!open || !filter) return;
     let cancelled = false;
-    const reload = () => void loadRows(() => cancelled, false);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const reload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        void loadRows(() => cancelled, false);
+      }, 2000);
+    };
     const channel = supabase
       .channel("k2cob_alvo_list")
       .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_outreach" }, reload)
@@ -436,6 +453,7 @@ export default function K2CobAlvoListDialog({
       .subscribe();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
   }, [open, filter, loadRows]);
@@ -467,34 +485,44 @@ export default function K2CobAlvoListDialog({
           {filter?.hint && <DialogDescription className="text-slate-400">{filter.hint}</DialogDescription>}
         </DialogHeader>
 
-        {filter?.projecao && (
-          <div className="grid grid-cols-3 gap-2 mb-3">
-            <ProjToggle
-              label="Projetados"
-              value={stats.total}
-              hint="Base congelada do mês"
-              tone="cyan"
-              active={projView === "projetados"}
-              onClick={() => setProjView("projetados")}
-            />
-            <ProjToggle
-              label="Cancelados"
-              value={projCounts.cancelados}
-              hint="Já cancelados no mês"
-              tone="rose"
-              active={projView === "cancelados"}
-              onClick={() => setProjView("cancelados")}
-            />
-            <ProjToggle
-              label="Retidos"
-              value={projCounts.retidos}
-              hint="Voltaram a ficar ativos"
-              tone="emerald"
-              active={projView === "retidos"}
-              onClick={() => setProjView("retidos")}
-            />
-          </div>
-        )}
+        {filter?.projecao && (() => {
+          const views = filter.projViews ?? (["projetados", "cancelados", "retidos"] as ProjView[]);
+          const cols = views.length === 1 ? "grid-cols-1" : views.length === 2 ? "grid-cols-2" : "grid-cols-3";
+          return (
+            <div className={`grid ${cols} gap-2 mb-3`}>
+              {views.includes("projetados") && (
+                <ProjToggle
+                  label="Projetados"
+                  value={projCounts.projetados || stats.total}
+                  hint="Base congelada do mês"
+                  tone="cyan"
+                  active={projView === "projetados"}
+                  onClick={() => setProjView("projetados")}
+                />
+              )}
+              {views.includes("cancelados") && (
+                <ProjToggle
+                  label="Cancelados"
+                  value={projCounts.cancelados}
+                  hint="Já cancelados no mês"
+                  tone="rose"
+                  active={projView === "cancelados"}
+                  onClick={() => setProjView("cancelados")}
+                />
+              )}
+              {views.includes("retidos") && (
+                <ProjToggle
+                  label="Retidos"
+                  value={projCounts.retidos}
+                  hint="Voltaram a ficar ativos"
+                  tone="emerald"
+                  active={projView === "retidos"}
+                  onClick={() => setProjView("retidos")}
+                />
+              )}
+            </div>
+          );
+        })()}
 
         {/* KPI cards de acompanhamento */}
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-3">
