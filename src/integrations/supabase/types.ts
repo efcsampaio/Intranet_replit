@@ -1913,6 +1913,30 @@ export type Database = {
           },
         ]
       }
+      k2cob_projecao_inadimplencia_base: {
+        Row: {
+          ano: number
+          dias_atraso_snapshot: number | null
+          ixc_contract_id: string
+          mes: number
+          snapshot_em: string
+        }
+        Insert: {
+          ano: number
+          dias_atraso_snapshot?: number | null
+          ixc_contract_id: string
+          mes: number
+          snapshot_em?: string
+        }
+        Update: {
+          ano?: number
+          dias_atraso_snapshot?: number | null
+          ixc_contract_id?: string
+          mes?: number
+          snapshot_em?: string
+        }
+        Relationships: []
+      }
       k2cob_projecoes_mensais: {
         Row: {
           ano: number
@@ -3456,6 +3480,7 @@ export type Database = {
         Returns: {
           proj_cancel: number
           real_cancel: number
+          real_retido: number
         }[]
       }
       k2cob_transfer:
