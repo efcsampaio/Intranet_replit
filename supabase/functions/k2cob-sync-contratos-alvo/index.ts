@@ -63,8 +63,13 @@ async function fetchContratosByStatus(apiToken: string, statusInternet: "CA" | "
   let total = Number.POSITIVE_INFINITY;
   let acc = 0;
   while (acc < total && page <= 200) {
+    // Filtra também por status do contrato = 'A' (Ativo). O IXC dashboard
+    // "Contratos por status" só conta contratos ATIVOS — contratos cancelados/
+    // inativos/desativados podem ainda ter status_internet='CA' no IXC mas
+    // não aparecem no widget, inflando nossa base em ~5 linhas.
     const grid = JSON.stringify([
       { TB: "cliente_contrato.status_internet", OP: "=", P: statusInternet },
+      { TB: "cliente_contrato.status", OP: "=", P: "A" },
     ]);
     const data = await ixcRequest(apiToken, "cliente_contrato", {
       qtype: "cliente_contrato.id",
@@ -80,6 +85,7 @@ async function fetchContratosByStatus(apiToken: string, statusInternet: "CA" | "
     if (page === 1) {
       const t = parseInt(String(data?.total ?? reg.length), 10);
       total = Number.isFinite(t) && t > 0 ? t : reg.length;
+      console.log(`[sync-alvo] ${statusInternet} total=${total} (apenas status=A)`);
     }
     if (reg.length === 0) break;
     out.push(...reg);
