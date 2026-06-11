@@ -29,6 +29,10 @@ export interface AlvoListFilter {
   bucketKey?: DispatchBucketKey;
   /** Quando preenchido, exibe os subcards Projetados/Cancelados/Retidos da projeção de inadimplência. */
   projecao?: { ano: number; mes: number };
+  /** Restringe os subcards exibidos quando em modo projeção. Default: mostra todos. */
+  projViews?: ProjView[];
+  /** Subcard selecionado ao abrir o diálogo. */
+  defaultProjView?: ProjView;
 }
 
 export type ProjView = "projetados" | "cancelados" | "retidos";
