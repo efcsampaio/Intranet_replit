@@ -74,33 +74,25 @@ export function useK2CobProjecoes(): UseK2CobProjecoesResult {
     const minDias = Math.max(0, 90 - diasRestantes);
     setInadimplenciaMinDias(minDias);
 
-    const [storedRes, autoRes, retidoRes] = await Promise.all([
+    const [storedRes, autoRes] = await Promise.all([
       supabase
         .from("k2cob_projecoes_mensais" as any)
         .select("fonte, projetado_cancel, projetado_retido, real_cancel, real_retido")
         .eq("ano", ano)
         .eq("mes", mes),
+      // RPC retorna a projeção congelada do mês (base imutável) + cancelados reais
+      // e retidos reais comparados contra essa MESMA base.
       supabase.rpc("k2cob_projecao_inadimplencia" as any, { p_ano: ano, p_mes: mes }),
-      // Retidos automáticos: contratos que cruzariam o limiar de 90 dias neste mês
-      // mas ainda estão em "em_atraso" (não bloquearam). Excluímos casos com
-      // dias_atraso >= 90, que normalmente indicam acordo/parcelamento e não
-      // representam retenção deste mês.
-      supabase
-        .from("k2cob_contratos_alvo" as any)
-        .select("ixc_contract_id", { count: "exact", head: true })
-        .eq("status_label", "em_atraso")
-        .gte("dias_atraso", minDias)
-        .lt("dias_atraso", 90),
     ]);
 
     const stored = new Map<string, any>();
     for (const r of ((storedRes.data as any[]) ?? [])) {
       stored.set(r.fonte, r);
     }
-    const auto = ((autoRes.data as any[]) ?? [])[0] ?? { proj_cancel: 0, real_cancel: 0 };
+    const auto = ((autoRes.data as any[]) ?? [])[0] ?? { proj_cancel: 0, real_cancel: 0, real_retido: 0 };
     const autoProjCancel = Number(auto.proj_cancel ?? 0);
     const autoRealCancel = Number(auto.real_cancel ?? 0);
-    const autoRealRetido = Number(retidoRes.count ?? 0);
+    const autoRealRetido = Number(auto.real_retido ?? 0);
 
     const newRows: ProjecaoRow[] = FONTES_ORDER.map((fonte) => {
       const s = stored.get(fonte) ?? {};
