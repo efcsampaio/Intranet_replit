@@ -128,20 +128,17 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
       </div>
 
       {/* ===================== Versão DESKTOP (com foguete) ===================== */}
-      <div className="hidden md:block relative w-full">
+      <div className="hidden md:block relative w-full bg-gradient-to-b from-[#0a1832] via-[#040c20] to-[#02060f]">
 
-      {/* Imagem do espaço como fundo completo, uniforme */}
-      <img
-        src={rocketAsset.url}
-        alt="Foguete da renovação"
-        className="absolute inset-0 h-full w-full object-cover select-none pointer-events-none"
-        draggable={false}
-        style={{ aspectRatio: "1584 / 672" }}
-      />
+      {/* Rocket area — reduzido proporcionalmente para dar espaço à timeline abaixo */}
+      <div className="relative mx-auto w-[94%]" style={{ aspectRatio: "1584 / 672" }}>
+        <img
+          src={rocketAsset.url}
+          alt="Foguete da renovação"
+          className="absolute inset-0 h-full w-full object-contain select-none pointer-events-none"
+          draggable={false}
+        />
 
-      {/* Container responsivo com a MESMA proporção da imagem — garante que os
-          números fiquem nas posições corretas em qualquer largura */}
-      <div className="relative w-full" style={{ aspectRatio: "1584 / 672" }}>
         {/* Título sobre o canto superior esquerdo (fora dos compartimentos) */}
         <div className="absolute top-[4%] left-[3%] right-auto max-w-[42%]">
           <h2 className="font-display text-lg md:text-2xl lg:text-3xl text-white leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
@@ -178,19 +175,19 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
             >
               <span
                 className={`font-display font-extrabold tabular-nums leading-none ${textClass} drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]`}
-                style={{ fontSize: "clamp(16px, 2.1vw, 34px)" }}
+                style={{ fontSize: "clamp(14px, 1.9vw, 30px)" }}
               >
                 {loading ? "…" : fmt(count)}
               </span>
               <span
                 className={`mt-1 font-bold uppercase tracking-wider ${labelClass} drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]`}
-                style={{ fontSize: "clamp(10px, 1.0vw, 15px)" }}
+                style={{ fontSize: "clamp(9px, 0.9vw, 13px)" }}
               >
                 {label}
               </span>
               <span
                 className={`${labelClass} opacity-90 font-semibold`}
-                style={{ fontSize: "clamp(10px, 0.9vw, 13px)" }}
+                style={{ fontSize: "clamp(9px, 0.8vw, 12px)" }}
               >
                 {sub}
               </span>
@@ -199,8 +196,41 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
         })}
       </div>
 
-      {/* Barra inferior — fixada na parte de baixo do card, sobre o espaço */}
-      <div className="absolute left-3 right-3 bottom-3 md:left-5 md:right-5 md:bottom-5 rounded-2xl border border-white/10 bg-black/55 backdrop-blur-md">
+      {/* Timeline pontilhada com informativos das fases */}
+      <div className="px-6 lg:px-10 pt-2 pb-4">
+        <div className="relative">
+          {/* Linha pontilhada horizontal */}
+          <div
+            className="absolute left-[10%] right-[10%] top-2 border-t-2 border-dashed border-white/15"
+            aria-hidden
+          />
+          <div className="relative grid grid-cols-5 gap-3">
+            {COMPARTMENTS.map(({ bucket, stageTitle, stageDesc, dotClass, titleClass }) => {
+              const isActive = activeBucket === bucket;
+              return (
+                <button
+                  key={bucket}
+                  onClick={() => onSelectBucket(bucket)}
+                  className={`group flex flex-col items-center text-center transition-all ${
+                    isActive ? "opacity-100" : "opacity-90 hover:opacity-100"
+                  }`}
+                >
+                  <span className={`mt-1 h-3 w-3 rounded-full ring-2 ring-black/40 ${dotClass}`} />
+                  <span className={`mt-2 text-[12px] font-bold ${titleClass}`}>
+                    {stageTitle}
+                  </span>
+                  <span className="mt-1 text-[10.5px] leading-snug text-slate-400 max-w-[18ch]">
+                    {stageDesc}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Barra inferior */}
+      <div className="mx-3 mb-3 md:mx-5 md:mb-5 rounded-2xl border border-white/10 bg-black/55 backdrop-blur-md">
         <div className="grid grid-cols-1 md:grid-cols-[1.1fr_2fr_1fr] gap-3 md:gap-6 p-3 md:p-4 items-center">
           {/* Objetivo */}
           <div className="flex items-start gap-3">
@@ -217,22 +247,35 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
           </div>
 
           {/* Progresso */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <div className="flex flex-col items-end">
-              <span className="text-[10px] uppercase tracking-wide text-slate-500">Em risco</span>
-              <span className="font-display text-lg md:text-xl font-bold text-red-300 tabular-nums leading-none">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-red-300/90 [text-shadow:_0_0_8px_rgb(248_113_113_/_0.6)]">
+                Em risco
+              </span>
+              <span className="font-display text-2xl md:text-3xl font-extrabold text-red-300 tabular-nums leading-none [text-shadow:_0_0_14px_rgb(248_113_113_/_0.75)]">
                 {loading ? "…" : fmt(emRisco)}
               </span>
             </div>
-            <div className="relative flex-1 h-2 rounded-full bg-white/5 overflow-hidden ring-1 ring-white/10">
+            <div className="relative flex-1 h-2.5 rounded-full bg-white/5 overflow-visible ring-1 ring-white/10">
               <div
                 className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-300 shadow-[0_0_18px_rgba(74,222,128,0.7)] transition-all duration-700"
                 style={{ width: `${progresso}%` }}
               />
+              {/* Pequeno foguete cavalgando a barra */}
+              <div
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 transition-all duration-700"
+                style={{ left: `${progresso}%` }}
+              >
+                <div className="rounded-full bg-emerald-400/15 p-1 ring-1 ring-emerald-300/60 shadow-[0_0_14px_rgba(74,222,128,0.85)]">
+                  <Rocket className="h-4 w-4 text-emerald-200 rotate-45" />
+                </div>
+              </div>
             </div>
             <div className="flex flex-col items-start">
-              <span className="text-[10px] uppercase tracking-wide text-slate-500">A renovar</span>
-              <span className="font-display text-lg md:text-xl font-bold text-emerald-300 tabular-nums leading-none">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300/90 [text-shadow:_0_0_8px_rgb(110_231_183_/_0.6)]">
+                Renovados
+              </span>
+              <span className="font-display text-2xl md:text-3xl font-extrabold text-emerald-300 tabular-nums leading-none [text-shadow:_0_0_14px_rgb(110_231_183_/_0.75)]">
                 {loading ? "…" : fmt(aRenovar)}
               </span>
             </div>
@@ -250,6 +293,10 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
               </div>
             </div>
           </div>
+        </div>
+      </div>
+      </div>
+    </div>
         </div>
       </div>
       </div>
