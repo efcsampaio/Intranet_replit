@@ -1,9 +1,10 @@
 // src/pages/CRM.tsx — Hub CRM (Winback + Configurações)
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff, Settings, LifeBuoy, RefreshCw } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
+import { useAuth } from "@/contexts/AuthContext";
 
 import { AdminWhatsApp } from "@/components/crm/AdminWhatsApp";
 import { AdminBotIA } from "@/components/crm/AdminBotIA";
@@ -34,6 +35,12 @@ const CONFIG_SUBTABS = [
 ] as const;
 
 export default function CRM() {
+  const { user } = useAuth();
+  const winbackOnly = !!user?.permissions?.includes("crm_winback_only");
+  const visibleTopTabs = useMemo(
+    () => (winbackOnly ? TOP_TABS.filter((t) => t.value === "winback") : [...TOP_TABS]),
+    [winbackOnly]
+  );
   const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>("winback");
   const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("campanha");
   const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>("whatsapp");
@@ -76,7 +83,7 @@ export default function CRM() {
               className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
               style={{ animationDelay: "0.05s" }}
             >
-              {TOP_TABS.map(({ value, label, icon: Icon }) => (
+              {visibleTopTabs.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className={subTabsTriggerClass}>
                   <Icon className="h-4 w-4" />
                   <span className="hidden sm:inline text-sm font-medium">{label}</span>
