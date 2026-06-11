@@ -817,6 +817,90 @@ function SupervisorConversationDetail({
 
 /* ============ Diálogos de ação ============ */
 
+function SupervisorActionButtons({
+  conv,
+  onTransfer,
+  onClose,
+  onActed,
+}: {
+  conv: ConvRow;
+  onTransfer: () => void;
+  onClose: () => void;
+  onActed: () => void;
+}) {
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+
+  const isMine = !!user?.id && conv.assigned_to === user.id;
+  const isUnassigned = !conv.assigned_to || conv.status === "aguardando";
+
+  async function claim() {
+    if (!user?.id) return;
+    setBusy(true);
+    try {
+      if (isUnassigned) {
+        const { data, error } = await supabase.rpc("k2cob_claim" as any, {
+          _conversation_id: conv.id,
+        });
+        if (error || !data) {
+          toast.error("Falha ao atender.");
+          return;
+        }
+      } else {
+        // Já está atribuída a outro agente — reatribui para mim (supervisor assume).
+        const { error } = await supabase.rpc("k2cob_transfer" as any, {
+          _conversation_id: conv.id,
+          _to_user_id: user.id,
+          _note: "Supervisor assumiu o atendimento.",
+        });
+        if (error) {
+          toast.error("Falha ao assumir.");
+          return;
+        }
+      }
+      toast.success(isUnassigned ? "Atendimento assumido." : "Você assumiu este atendimento.");
+      onActed();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2 pt-1">
+      {!isMine && (
+        <Button
+          onClick={claim}
+          disabled={busy}
+          className="flex-1 min-w-[120px] bg-emerald-500 hover:bg-emerald-600 text-white"
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Headset className="h-4 w-4 mr-2" />
+          )}
+          {isUnassigned ? "Atender" : "Assumir"}
+        </Button>
+      )}
+      <Button
+        onClick={onTransfer}
+        variant="outline"
+        className="flex-1 min-w-[120px] bg-slate-900 border-white/10 hover:bg-slate-800 text-slate-100"
+      >
+        <ArrowRightLeft className="h-4 w-4 mr-2" />
+        Transferir
+      </Button>
+      <Button
+        onClick={onClose}
+        className="flex-1 min-w-[120px] bg-rose-500 hover:bg-rose-600 text-white"
+      >
+        <XCircle className="h-4 w-4 mr-2" />
+        Encerrar
+      </Button>
+    </div>
+  );
+}
+
+
 function SupervisorCloseDialog({
   open,
   onOpenChange,
