@@ -37,7 +37,7 @@ function fmt(iso: string) {
   });
 }
 
-export default function K2CobConversaModal({ open, onOpenChange, phone, clientName }: Props) {
+export default function K2CobConversaModal({ open, onOpenChange, phone, clientName, headerActions }: Props) {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [error, setError] = useState<string | null>(null);
