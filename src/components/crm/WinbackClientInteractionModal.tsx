@@ -401,14 +401,21 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
                           <span className="text-destructive">· falhou</span>
                         )}
                       </div>
-                      <div className="whitespace-pre-wrap break-words">
-                        {isOperator ? (
-                          <span>
-                            <span className="opacity-70">(Acao:)</span> {m.content}
-                          </span>
-                        ) : (
-                          m.content
-                        )}
+                      <div className="whitespace-pre-wrap break-words space-y-1">
+                        {(() => {
+                          const mediaId = m.metadata?.raw?.audio?.id;
+                          const isAudio = m.metadata?.message_type === "audio" || !!mediaId;
+                          if (isAudio && mediaId) {
+                            return <WhatsAppAudioPlayer mediaId={mediaId} />;
+                          }
+                          if (m.metadata?.media_type === "audio" && m.metadata?.media_url) {
+                            return <audio controls src={m.metadata.media_url} className="max-w-full" style={{ height: 32 }} />;
+                          }
+                          if (isOperator) {
+                            return <span><span className="opacity-70">(Acao:)</span> {m.content}</span>;
+                          }
+                          return m.content;
+                        })()}
                       </div>
                     </div>
                     {isAssistant && (
