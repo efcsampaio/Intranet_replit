@@ -12,8 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, Send, Bot, User, Headset, AlertCircle, ShieldOff } from "lucide-react";
+import { Loader2, Send, Bot, User, Headset, AlertCircle, ShieldOff, Mic, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { WhatsAppAudioPlayer } from "./WhatsAppAudioPlayer";
 
 interface Props {
   open: boolean;
