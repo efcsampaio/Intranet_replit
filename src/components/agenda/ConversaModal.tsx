@@ -313,7 +313,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
     return () => {
       cancelled = true;
     };
-  }, [open, phone]);
+  }, [open, phone, reloadKey]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
