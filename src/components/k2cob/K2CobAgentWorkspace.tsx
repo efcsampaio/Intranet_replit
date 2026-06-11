@@ -51,8 +51,7 @@ import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
 import { K2CobMessageMedia } from "./K2CobMessageMedia";
 import RecordingWaveform from "./RecordingWaveform";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-// @ts-ignore - sem types oficiais
-import MicRecorder from "mic-recorder-to-mp3";
+import { BrowserMp3Recorder } from "@/lib/audio/mp3Recorder";
 
 
 type Tab = "aguardando" | "meus";
@@ -344,7 +343,7 @@ function ChatView({
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
   const [recStream, setRecStream] = useState<MediaStream | null>(null);
-  const micRecorderRef = useRef<any>(null);
+  const micRecorderRef = useRef<BrowserMp3Recorder | null>(null);
   const recStreamRef = useRef<MediaStream | null>(null);
   const recTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -503,8 +502,8 @@ function ChatView({
       setRecSeconds(0);
       recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
 
-      const rec = new MicRecorder({ bitRate: 96 });
-      await rec.start();
+      const rec = new BrowserMp3Recorder({ bitRate: 96 });
+      await rec.start(visStream);
       micRecorderRef.current = rec;
     } catch (err) {
       console.error(err);
@@ -517,12 +516,9 @@ function ChatView({
     const rec = micRecorderRef.current;
     if (!rec) return;
     try {
-      const [, blob] = await rec.stop().getMp3();
+      const audioBlob = await rec.stop();
       micRecorderRef.current = null;
       cleanupRecording();
-      const audioBlob = blob instanceof Blob
-        ? blob
-        : new Blob([blob], { type: "audio/mpeg" });
       if (audioBlob.size < 1500) {
         toast.error("Áudio muito curto.");
         return;
@@ -537,7 +533,7 @@ function ChatView({
 
   const handleCancelRecord = async () => {
     const rec = micRecorderRef.current;
-    if (rec) { try { await rec.stop().getMp3(); } catch {} }
+    if (rec) { try { rec.cancel(); } catch {} }
     micRecorderRef.current = null;
     cleanupRecording();
   };

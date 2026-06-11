@@ -7,8 +7,7 @@ import { X, Send, UserPlus, Loader2, MessageSquareDashed, Paperclip, Mic } from 
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
 import { K2CobMessageMedia } from "./K2CobMessageMedia";
 import RecordingWaveform from "./RecordingWaveform";
-// @ts-ignore - sem types oficiais
-import MicRecorder from "mic-recorder-to-mp3";
+import { BrowserMp3Recorder } from "@/lib/audio/mp3Recorder";
 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -31,7 +30,7 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
   const [recStream, setRecStream] = useState<MediaStream | null>(null);
-  const micRecorderRef = useRef<any>(null);
+  const micRecorderRef = useRef<BrowserMp3Recorder | null>(null);
   const recStreamRef = useRef<MediaStream | null>(null);
   const recTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -218,17 +217,12 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
   const handleStartRecord = async () => {
     if (!isMine || uploading || sending || recording) return;
     try {
-      // Stream próprio só para visualização (waveform). O MicRecorder
-      // abre seu próprio stream internamente — como a permissão já foi concedida
-      // o browser não pergunta de novo.
       const visStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       recStreamRef.current = visStream;
       setRecStream(visStream);
 
-      // MP3 (audio/mpeg) é aceito pelo Meta Cloud — evita o erro 131053
-      // "Unsupported Audio mime type audio/webm" que o MediaRecorder do Chrome causa.
-      const rec = new MicRecorder({ bitRate: 96 });
-      await rec.start();
+      const rec = new BrowserMp3Recorder({ bitRate: 96 });
+      await rec.start(visStream);
       micRecorderRef.current = rec;
       setRecording(true);
       setRecSeconds(0);
@@ -244,12 +238,9 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
     const rec = micRecorderRef.current;
     if (!rec) return;
     try {
-      const [, blob] = await rec.stop().getMp3();
+      const audioBlob = await rec.stop();
       cleanupRecording();
       micRecorderRef.current = null;
-      const audioBlob = blob instanceof Blob
-        ? blob
-        : new Blob([blob], { type: "audio/mpeg" });
       if (audioBlob.size < 1500) {
         toast.error("Áudio muito curto.");
         return;
@@ -264,7 +255,7 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
 
   const handleCancelRecord = async () => {
     const rec = micRecorderRef.current;
-    if (rec) { try { await rec.stop().getMp3(); } catch {} }
+    if (rec) { try { rec.cancel(); } catch {} }
     micRecorderRef.current = null;
     cleanupRecording();
   };
