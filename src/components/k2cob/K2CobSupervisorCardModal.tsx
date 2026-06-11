@@ -790,23 +790,12 @@ function SupervisorConversationDetail({
 
       {/* Ações */}
       {canAct && (
-        <div className="flex gap-2 pt-1">
-          <Button
-            onClick={() => setTransferOpen(true)}
-            variant="outline"
-            className="flex-1 bg-slate-900 border-white/10 hover:bg-slate-800 text-slate-100"
-          >
-            <ArrowRightLeft className="h-4 w-4 mr-2" />
-            Transferir
-          </Button>
-          <Button
-            onClick={() => setCloseOpen(true)}
-            className="flex-1 bg-rose-500 hover:bg-rose-600 text-white"
-          >
-            <XCircle className="h-4 w-4 mr-2" />
-            Encerrar
-          </Button>
-        </div>
+        <SupervisorActionButtons
+          conv={conv}
+          onTransfer={() => setTransferOpen(true)}
+          onClose={() => setCloseOpen(true)}
+          onActed={onActed}
+        />
       )}
 
       <SupervisorCloseDialog
