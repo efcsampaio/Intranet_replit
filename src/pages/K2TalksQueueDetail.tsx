@@ -127,7 +127,7 @@ const K2TalksQueueDetail = () => {
   const [actingId, setActingId] = useState<string | null>(null);
 
   const isAdmin = user?.role === "admin";
-  const isGlobalSupervisor = user?.role === "supervisor" || user?.role === "supervisor_geral";
+  const isGlobalSupervisor = (user?.role as string) === "supervisor";
   const isQueueSupervisor = useIsK2TalksQueueSupervisor(queueKey || "");
   const canManage = isAdmin || isGlobalSupervisor || isQueueSupervisor;
 
