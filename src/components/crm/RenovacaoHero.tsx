@@ -1,6 +1,6 @@
 import rocketAsset from "@/assets/rocket-v2.png.asset.json";
 import type { RenovacaoBucket, RenovacaoKpis } from "@/hooks/useRenovacaoContratos";
-import { Target, TrendingUp } from "lucide-react";
+import { Target, TrendingUp, Rocket } from "lucide-react";
 
 interface Props {
   kpis?: RenovacaoKpis;
