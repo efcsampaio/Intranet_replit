@@ -1018,6 +1018,8 @@ const K2TalksQueueDetail = () => {
           </>
         ) : null;
 
+        const canCompose = !!user?.id && c.assigned_to === user.id;
+
         return queue?.conversations_table === "whatsapp_conversations" ? (
           <AgendaConversaModal
             open={true}
@@ -1025,6 +1027,7 @@ const K2TalksQueueDetail = () => {
             phone={c.phone ?? null}
             clientName={c.client_name ?? undefined}
             headerActions={headerActions}
+            canCompose={canCompose}
           />
         ) : (
           <K2CobConversaModal
@@ -1033,8 +1036,11 @@ const K2TalksQueueDetail = () => {
             phone={c.phone ?? null}
             clientName={c.client_name ?? null}
             headerActions={headerActions}
+            conversationId={c.id}
+            canCompose={canCompose}
           />
         );
+
       })()}
     </div>
   );
