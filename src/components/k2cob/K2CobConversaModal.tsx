@@ -20,6 +20,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   phone: string | null;
   clientName?: string | null;
+  headerActions?: React.ReactNode;
 }
 
 function normalize(p: string) {
@@ -36,7 +37,7 @@ function fmt(iso: string) {
   });
 }
 
-export default function K2CobConversaModal({ open, onOpenChange, phone, clientName }: Props) {
+export default function K2CobConversaModal({ open, onOpenChange, phone, clientName, headerActions }: Props) {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +123,11 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
             )}
           </DialogTitle>
         </DialogHeader>
+
+        {headerActions && (
+          <div className="flex flex-wrap gap-2 -mt-1 pb-1 border-b border-white/5 mb-1">{headerActions}</div>
+        )}
+
 
         <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
           {loading && (

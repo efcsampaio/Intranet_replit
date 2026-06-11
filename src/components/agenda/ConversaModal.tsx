@@ -32,6 +32,8 @@ interface Props {
   retencaoId?: string | null;
   /** Callback após handoff bem-sucedido (ex.: recarregar lista). */
   onHandoff?: () => void;
+  /** Ações de supervisor renderizadas abaixo do header (ex.: Atender/Transferir vindo do K2Talks). */
+  headerActions?: React.ReactNode;
 }
 
 function normalize(p: string) {
@@ -48,7 +50,7 @@ function fmt(iso: string) {
   });
 }
 
-export default function ConversaModal({ open, onOpenChange, phone, clientName, retencaoId, onHandoff }: Props) {
+export default function ConversaModal({ open, onOpenChange, phone, clientName, retencaoId, onHandoff, headerActions }: Props) {
   const { user } = useAuth();
   const canHandoff = !!retencaoId && !!user && (user.roles?.includes("supervisor") || user.roles?.includes("admin"));
   const [loading, setLoading] = useState(false);
@@ -191,6 +193,11 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
             {phone && <span className="text-xs font-mono text-slate-400 ml-2">{phone}</span>}
           </DialogTitle>
         </DialogHeader>
+
+        {headerActions && (
+          <div className="flex flex-wrap gap-2 -mt-1 pb-1 border-b border-white/5 mb-1">{headerActions}</div>
+        )}
+
 
         <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
           {loading && (

@@ -119,7 +119,7 @@ const K2TalksQueueDetail = () => {
   >([]);
   const [newAgentId, setNewAgentId] = useState<string>("");
   const [newAgentRole, setNewAgentRole] = useState("operador");
-  const [openedConv, setOpenedConv] = useState<{ phone: string | null; clientName: string | null } | null>(null);
+  const [openedConv, setOpenedConv] = useState<ConvRow | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
@@ -336,6 +336,15 @@ const K2TalksQueueDetail = () => {
   useEffect(() => {
     setPage(1);
   }, [conversations.length]);
+
+  // mantém openedConv em sincronia com a lista recarregada (assigned_to, status…)
+  useEffect(() => {
+    if (!openedConv) return;
+    const fresh = conversations.find((c) => c.id === openedConv.id);
+    if (fresh && fresh !== openedConv) setOpenedConv(fresh);
+  }, [conversations, openedConv]);
+
+
 
   // realtime: agentes da fila
   useEffect(() => {
@@ -733,7 +742,7 @@ const K2TalksQueueDetail = () => {
                               {paginated.map((c) => (
                                 <li
                                   key={c.id}
-                                  onClick={() => setOpenedConv({ phone: c.phone, clientName: c.client_name })}
+                                  onClick={() => setOpenedConv(c)}
                                   className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-700/60 bg-slate-950/60 hover:border-cyan-500/40 hover:bg-slate-900/80 cursor-pointer transition-colors"
                                 >
                                   <div className="min-w-0 flex-1">
@@ -753,7 +762,7 @@ const K2TalksQueueDetail = () => {
                                       )}
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center gap-1.5 shrink-0">
                                     {!!c.unread_count && c.unread_count > 0 && (
                                       <Badge className="bg-emerald-500 text-white text-[10px] h-5">
                                         {c.unread_count}
@@ -769,39 +778,6 @@ const K2TalksQueueDetail = () => {
                                     >
                                       {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
                                     </Badge>
-                                    {canManage && c.assigned_to !== user?.id && (
-                                      <Button
-                                        size="sm"
-                                        className="h-7 px-2 text-[11px] bg-emerald-500 hover:bg-emerald-600 text-white"
-                                        disabled={actingId === c.id}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleClaim(c);
-                                        }}
-                                      >
-                                        {actingId === c.id ? (
-                                          <Loader2 className="h-3 w-3 animate-spin" />
-                                        ) : (
-                                          <Headset className="h-3 w-3 mr-1" />
-                                        )}
-                                        {c.assigned_to ? "Assumir" : "Atender"}
-                                      </Button>
-                                    )}
-                                    {canManage && (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-7 px-2 text-[11px] border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
-                                        disabled={actingId === c.id}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openTransfer(c);
-                                        }}
-                                      >
-                                        <ArrowRightLeft className="h-3 w-3 mr-1" />
-                                        Transferir
-                                      </Button>
-                                    )}
                                   </div>
 
                                 </li>
@@ -955,21 +931,63 @@ const K2TalksQueueDetail = () => {
       </Dialog>
 
 
-      {queue?.conversations_table === "whatsapp_conversations" ? (
-        <AgendaConversaModal
-          open={!!openedConv}
-          onOpenChange={(v) => !v && setOpenedConv(null)}
-          phone={openedConv?.phone ?? null}
-          clientName={openedConv?.clientName ?? undefined}
-        />
-      ) : (
-        <K2CobConversaModal
-          open={!!openedConv}
-          onOpenChange={(v) => !v && setOpenedConv(null)}
-          phone={openedConv?.phone ?? null}
-          clientName={openedConv?.clientName ?? null}
-        />
-      )}
+      {(() => {
+        if (!openedConv) {
+          return queue?.conversations_table === "whatsapp_conversations" ? (
+            <AgendaConversaModal open={false} onOpenChange={() => {}} phone={null} />
+          ) : (
+            <K2CobConversaModal open={false} onOpenChange={() => {}} phone={null} />
+          );
+        }
+        const c = openedConv;
+        const headerActions = canManage ? (
+          <>
+            {c.assigned_to !== user?.id && (
+              <Button
+                size="sm"
+                className="h-8 px-3 text-xs bg-emerald-500 hover:bg-emerald-600 text-white"
+                disabled={actingId === c.id}
+                onClick={() => handleClaim(c)}
+              >
+                {actingId === c.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                ) : (
+                  <Headset className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                {c.assigned_to ? "Assumir" : "Atender"}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 px-3 text-xs border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
+              disabled={actingId === c.id}
+              onClick={() => openTransfer(c)}
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
+              Transferir
+            </Button>
+          </>
+        ) : null;
+
+        return queue?.conversations_table === "whatsapp_conversations" ? (
+          <AgendaConversaModal
+            open={true}
+            onOpenChange={(v) => !v && setOpenedConv(null)}
+            phone={c.phone ?? null}
+            clientName={c.client_name ?? undefined}
+            headerActions={headerActions}
+          />
+        ) : (
+          <K2CobConversaModal
+            open={true}
+            onOpenChange={(v) => !v && setOpenedConv(null)}
+            phone={c.phone ?? null}
+            clientName={c.client_name ?? null}
+            headerActions={headerActions}
+          />
+        );
+      })()}
     </div>
   );
 };
