@@ -753,7 +753,7 @@ const K2TalksQueueDetail = () => {
                                       )}
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center gap-1.5 shrink-0">
                                     {!!c.unread_count && c.unread_count > 0 && (
                                       <Badge className="bg-emerald-500 text-white text-[10px] h-5">
                                         {c.unread_count}
@@ -769,39 +769,6 @@ const K2TalksQueueDetail = () => {
                                     >
                                       {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
                                     </Badge>
-                                    {canManage && c.assigned_to !== user?.id && (
-                                      <Button
-                                        size="sm"
-                                        className="h-7 px-2 text-[11px] bg-emerald-500 hover:bg-emerald-600 text-white"
-                                        disabled={actingId === c.id}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleClaim(c);
-                                        }}
-                                      >
-                                        {actingId === c.id ? (
-                                          <Loader2 className="h-3 w-3 animate-spin" />
-                                        ) : (
-                                          <Headset className="h-3 w-3 mr-1" />
-                                        )}
-                                        {c.assigned_to ? "Assumir" : "Atender"}
-                                      </Button>
-                                    )}
-                                    {canManage && (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-7 px-2 text-[11px] border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
-                                        disabled={actingId === c.id}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openTransfer(c);
-                                        }}
-                                      >
-                                        <ArrowRightLeft className="h-3 w-3 mr-1" />
-                                        Transferir
-                                      </Button>
-                                    )}
                                   </div>
 
                                 </li>
