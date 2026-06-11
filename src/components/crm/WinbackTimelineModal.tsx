@@ -15,6 +15,7 @@ import {
   Check, CheckCheck, AlertTriangle,
 } from "lucide-react";
 import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
+import { WhatsAppAudioPlayer } from "./WhatsAppAudioPlayer";
 
 interface CampaignLite {
   id: string;
@@ -80,6 +81,7 @@ const PLANOS_FOLDER_URL = "https://qzzhdsrerqvbgrenptyo.supabase.co/storage/v1/o
 function extractAttachment(m: WhatsappMsg): { url: string; label: string } | null {
   const md = m.metadata;
   if (!md) return null;
+  if (md.message_type === "audio" || md.media_type === "audio" || md.raw?.type === "audio") return null;
   // Mensagem de mídia recebida do cliente
   if (md.media_url) return { url: md.media_url, label: "Mídia" };
   // Tool call de envio de material de marketing pela Elis
@@ -91,6 +93,20 @@ function extractAttachment(m: WhatsappMsg): { url: string; label: string } | nul
     return { url, label: title };
   }
   return null;
+}
+
+function extractAudio(m: WhatsappMsg): { mediaId?: string; mediaUrl?: string; isAudio: boolean } {
+  const md = m.metadata ?? {};
+  const mediaId = md.raw?.audio?.id ?? md.raw?.voice?.id ?? md.audio?.id ?? md.voice?.id ?? md.media_id;
+  const mediaUrl = md.media_type === "audio" ? md.media_url : undefined;
+  const isAudio =
+    md.message_type === "audio" ||
+    md.media_type === "audio" ||
+    md.raw?.type === "audio" ||
+    !!mediaId ||
+    String(m.content ?? "").trim().toLowerCase() === "[áudio]" ||
+    String(m.content ?? "").trim().toLowerCase() === "[audio]";
+  return { mediaId, mediaUrl, isAudio };
 }
 
 export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, ixcClientId, onBack }: Props) {
@@ -338,6 +354,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
               {messages.map((m) => {
                 const isClient = m.role === "user";
                 const attach = extractAttachment(m);
+                const audio = extractAudio(m);
                 return (
                   <div key={m.id} className={cn("flex", isClient ? "justify-start" : "justify-end")}>
                     <div className={cn(
@@ -363,7 +380,17 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                           })()}
                         </span>
                       </div>
-                      {m.content}
+                      {audio.isAudio ? (
+                        audio.mediaId ? (
+                          <WhatsAppAudioPlayer mediaId={audio.mediaId} />
+                        ) : audio.mediaUrl ? (
+                          <audio controls src={audio.mediaUrl} className="max-w-full" style={{ height: 32 }} />
+                        ) : (
+                          <span className="text-slate-300">Áudio indisponível</span>
+                        )
+                      ) : (
+                        m.content
+                      )}
                       {attach && (
                         <a href={attach.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-lg overflow-hidden border border-white/10 bg-slate-950/40 hover:border-k2-cyan/40 transition">
                           <img src={attach.url} alt={attach.label} className="w-full max-h-60 object-cover" loading="lazy" />
