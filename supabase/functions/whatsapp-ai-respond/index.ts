@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext, buildRetencaoFinalContext } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
 import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText, sendHandoffMessage } from "../_shared/whatsapp-cloud.ts";
+import { routeConversationToComercialQueue } from "../_shared/route-to-comercial-queue.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -579,33 +580,34 @@ async function executeHandoffCommercial(opts: {
     `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
     `_Continue o atendimento direto com o cliente._`;
 
+  // Roteamento interno: em vez de enviar o briefing para o WhatsApp do
+  // vendedor externo (COMMERCIAL_HANDOFF_NUMBER), marcamos a própria
+  // conversa do cliente com queue_key='comercial' + human_handoff. Assim
+  // ela aparece no workspace K2Talks > Comercial para a equipe assumir.
   let sendOk = false;
-  let sendMode: "freeform" | "template" | "skipped" = "skipped";
-  if (commercialNumber && cloudCreds) {
-    try {
-      const r = await sendHandoffMessage({
-        admin,
-        creds: cloudCreds,
-        phone: commercialNumber,
-        channel: "comercial",
-        customerName: campaign.client_name,
-        briefing,
-      });
-      sendOk = r.ok;
-      sendMode = r.mode;
-      if (!r.ok) {
-        console.error("[handoff-comercial] envio falhou", { mode: r.mode, status: r.status, error: r.error });
-      } else {
-        console.log("[handoff-comercial] enviado", { mode: r.mode, status: r.status });
-      }
-    } catch (err) {
-      console.error("[handoff-comercial] erro no envio", {
-        message: err instanceof Error ? err.message : String(err),
-      });
+  let sendMode: "freeform" | "template" | "skipped" | "queue" = "skipped";
+  try {
+    const routed = await routeConversationToComercialQueue({
+      admin,
+      conversationId: campaign.conversation_id ?? null,
+      phone,
+      leadId: null,
+    });
+    sendOk = routed.ok;
+    sendMode = "queue";
+    if (!routed.ok) {
+      console.error("[handoff-comercial] roteamento p/ fila K2Talks falhou", { error: routed.error });
+    } else {
+      console.log("[handoff-comercial] roteado p/ fila K2Talks comercial", { conv: routed.conversation_id });
     }
-  } else {
-    console.error("[handoff-comercial] commercialNumber ou cloudCreds ausentes — briefing salvo no DB mas não enviado");
+  } catch (err) {
+    console.error("[handoff-comercial] erro no roteamento", {
+      message: err instanceof Error ? err.message : String(err),
+    });
   }
+  // commercialNumber e cloudCreds permanecem disponíveis para futuro fallback,
+  // mas não são mais usados aqui — o handoff vai 100% para a fila K2Talks.
+  void commercialNumber; void cloudCreds;
 
   const { error: updErr } = await admin
     .from("churn_campaigns")
