@@ -402,6 +402,85 @@ const K2TalksQueueDetail = () => {
     load();
   };
 
+  const handleClaim = async (c: ConvRow) => {
+    if (!user?.id || !queue) return;
+    setActingId(c.id);
+    try {
+      const table = queue.conversations_table;
+      if (table === "k2cob_conversations") {
+        if (!c.assigned_to) {
+          const { error } = await supabase.rpc("k2cob_claim" as any, { _conversation_id: c.id });
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.rpc("k2cob_transfer" as any, {
+            _conversation_id: c.id,
+            _to_user_id: user.id,
+            _note: "Supervisor assumiu o atendimento.",
+          });
+          if (error) throw error;
+        }
+      } else if (table === "contratos_renovacao") {
+        const { error } = await (supabase as any)
+          .from("contratos_renovacao")
+          .update({ responsavel_user_id: user.id })
+          .eq("id", c.id);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from(table)
+          .update({ assigned_to: user.id })
+          .eq("id", c.id);
+        if (error) throw error;
+      }
+      toast.success(c.assigned_to ? "Você assumiu este atendimento." : "Atendimento assumido.");
+      await loadConversations(queue);
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao atender.");
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const openTransfer = (c: ConvRow) => {
+    setTransferTarget(c);
+    setTransferToUserId("");
+  };
+
+  const submitTransfer = async () => {
+    if (!queue || !transferTarget || !transferToUserId) return;
+    setActingId(transferTarget.id);
+    try {
+      const table = queue.conversations_table;
+      if (table === "k2cob_conversations") {
+        const { error } = await supabase.rpc("k2cob_transfer" as any, {
+          _conversation_id: transferTarget.id,
+          _to_user_id: transferToUserId,
+          _note: "Transferência via fila K2Talks.",
+        });
+        if (error) throw error;
+      } else if (table === "contratos_renovacao") {
+        const { error } = await (supabase as any)
+          .from("contratos_renovacao")
+          .update({ responsavel_user_id: transferToUserId })
+          .eq("id", transferTarget.id);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from(table)
+          .update({ assigned_to: transferToUserId })
+          .eq("id", transferTarget.id);
+        if (error) throw error;
+      }
+      toast.success("Conversa transferida.");
+      setTransferTarget(null);
+      await loadConversations(queue);
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao transferir.");
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const stats = useMemo(() => {
     const online = agents.filter((a) => {
       if (!a.presence) return false;
