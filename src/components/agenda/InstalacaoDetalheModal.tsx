@@ -58,6 +58,77 @@ export default function InstalacaoDetalheModal({ open, onOpenChange, row }: Prop
   const [enviandoWa, setEnviandoWa] = useState(false);
   const [marcandoCaminho, setMarcandoCaminho] = useState(false);
 
+  // Gravação de áudio
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [sendingAudio, setSendingAudio] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<number | null>(null);
+
+  async function uploadAndSendAudio(blob: Blob) {
+    if (!row) return;
+    try {
+      setSendingAudio(true);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sessão expirada");
+      const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("webm") ? "webm" : "bin";
+      const path = `${user.id}/${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("whatsapp-attachments")
+        .upload(path, blob, { contentType: blob.type, upsert: false });
+      if (upErr) throw upErr;
+      const { data, error: fnErr } = await supabase.functions.invoke(
+        "whatsapp-operator-send-audio",
+        { body: { phone: row.phone, storage_path: path, mime_type: blob.type, client_name: (row as any)?.cliente_nome ?? null } },
+      );
+      if (fnErr) throw fnErr;
+      if ((data as any)?.error) throw new Error((data as any)?.message || (data as any)?.error);
+      toast.success("Áudio enviado");
+      await reloadLogs();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar áudio");
+    } finally {
+      setSendingAudio(false);
+    }
+  }
+
+  async function handleStartRecord() {
+    if (recording || sendingAudio) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+      const supported = types.find(
+        (t) => typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      );
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      recChunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data?.size) recChunksRef.current.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = supported || "audio/webm";
+        const blob = new Blob(recChunksRef.current, { type });
+        recChunksRef.current = [];
+        if (blob.size > 0) await uploadAndSendAudio(blob);
+      };
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Microfone bloqueado");
+    }
+  }
+
+  function handleStopRecord() {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    try { mediaRecorderRef.current?.stop(); } catch { /* ignore */ }
+  }
+
+
   // Notas internas (cliente sem resposta etc.)
   const [novaNota, setNovaNota] = useState("");
   const [salvandoNota, setSalvandoNota] = useState(false);
