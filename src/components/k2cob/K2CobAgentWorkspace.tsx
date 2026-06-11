@@ -39,7 +39,7 @@ import {
   ArrowLeft,
   Info,
   Mic,
-  Square,
+  X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -49,7 +49,10 @@ import { useK2CobMessages } from "@/hooks/useK2CobMessages";
 import { cn } from "@/lib/utils";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
 import { K2CobMessageMedia } from "./K2CobMessageMedia";
+import RecordingWaveform from "./RecordingWaveform";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+// @ts-ignore - sem types oficiais
+import MicRecorder from "mic-recorder-to-mp3";
 
 
 type Tab = "aguardando" | "meus";
