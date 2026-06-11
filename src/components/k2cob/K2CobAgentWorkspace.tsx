@@ -482,51 +482,64 @@ function ChatView({
     }
   };
 
+  const cleanupRecording = () => {
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    if (recStreamRef.current) {
+      recStreamRef.current.getTracks().forEach((t) => t.stop());
+      recStreamRef.current = null;
+    }
+    setRecStream(null);
+    setRecSeconds(0);
+    setRecording(false);
+  };
+
   const handleStartRecord = async () => {
     if (!isMine || uploading || sending || recording) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferred = [
-        "audio/ogg;codecs=opus",
-        "audio/webm;codecs=opus",
-        "audio/mp4",
-      ];
-      const supported = preferred.find((t) =>
-        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
-      ) ?? "";
-      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
-      recChunksRef.current = [];
-      mr.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) recChunksRef.current.push(e.data);
-      };
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
-        setRecSeconds(0);
-        setRecording(false);
-        const rawMime = mr.mimeType || "audio/ogg";
-        const blob = new Blob(recChunksRef.current, { type: rawMime });
-        const sendMime = rawMime.startsWith("audio/webm") ? "audio/ogg" : rawMime;
-        if (blob.size < 1000) {
-          toast.error("Áudio muito curto.");
-          return;
-        }
-        await uploadAudioBlob(blob, sendMime);
-      };
-      mediaRecorderRef.current = mr;
-      mr.start();
+      const visStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recStreamRef.current = visStream;
+      setRecStream(visStream);
       setRecording(true);
       setRecSeconds(0);
       recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+
+      const rec = new MicRecorder({ bitRate: 96 });
+      await rec.start();
+      micRecorderRef.current = rec;
     } catch (err) {
       console.error(err);
+      cleanupRecording();
       toast.error("Não foi possível acessar o microfone.");
     }
   };
 
-  const handleStopRecord = () => {
-    const mr = mediaRecorderRef.current;
-    if (mr && mr.state !== "inactive") mr.stop();
+  const handleStopRecord = async () => {
+    const rec = micRecorderRef.current;
+    if (!rec) return;
+    try {
+      const [, blob] = await rec.stop().getMp3();
+      micRecorderRef.current = null;
+      cleanupRecording();
+      const audioBlob = blob instanceof Blob
+        ? blob
+        : new Blob([blob], { type: "audio/mpeg" });
+      if (audioBlob.size < 1500) {
+        toast.error("Áudio muito curto.");
+        return;
+      }
+      await uploadAudioBlob(audioBlob, "audio/mpeg");
+    } catch (err) {
+      console.error(err);
+      cleanupRecording();
+      toast.error("Falha ao finalizar gravação.");
+    }
+  };
+
+  const handleCancelRecord = async () => {
+    const rec = micRecorderRef.current;
+    if (rec) { try { await rec.stop().getMp3(); } catch {} }
+    micRecorderRef.current = null;
+    cleanupRecording();
   };
 
   return (
