@@ -505,3 +505,12 @@
   from { transform: translate(-50%, -56px) scale(1);    filter: brightness(1); }
   to   { transform: translate(-50%, -60px) scale(1.06); filter: brightness(1.25); }
 }
+
+/* K2Cob/K2Talks: pisca amarelo discreto quando conversa tem mensagem não lida e não está aberta */
+@keyframes k2BlinkUnread {
+  0%, 100% { background-color: rgba(245, 158, 11, 0.18); }
+  50%      { background-color: rgba(245, 158, 11, 0.05); }
+}
+.k2-blink-unread {
+  animation: k2BlinkUnread 1.4s ease-in-out infinite;
+}
