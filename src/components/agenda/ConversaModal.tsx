@@ -65,6 +65,133 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
   const [transferTo, setTransferTo] = useState<string>("");
   const [actionBusy, setActionBusy] = useState<"assume" | "transfer" | null>(null);
 
+  // Composer (texto + anexo + áudio) — usado pela fila do K2Talks quando o atendente assumiu o chat.
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<BlobPart[]>([]);
+  const recTimerRef = useRef<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const handleSendText = async () => {
+    const text = draft.trim();
+    if (!text || !phone) return;
+    setSending(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("whatsapp-operator-send", {
+        body: { phone, text, client_name: clientName },
+      });
+      if (error || (data as any)?.error) {
+        toast.error((data as any)?.message || (data as any)?.error || "Falha ao enviar.");
+        return;
+      }
+      setDraft("");
+      setReloadKey((k) => k + 1);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleAttach = () => fileInputRef.current?.click();
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !phone) return;
+    if (file.size > 16 * 1024 * 1024) { toast.error("Arquivo muito grande (máx 16 MB)."); return; }
+    setUploading(true);
+    try {
+      const { data: { user: u } } = await supabase.auth.getUser();
+      if (!u) { toast.error("Sessão expirada."); return; }
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const safe = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 60) || "anexo";
+      const path = `${u.id}/${Date.now()}_${safe}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("whatsapp-attachments")
+        .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+      if (upErr) { toast.error("Falha no upload."); return; }
+      // Reaproveita o envio de áudio para qualquer mídia (a função aceita storage_path + mime).
+      const { data, error } = await supabase.functions.invoke("whatsapp-operator-send-audio", {
+        body: { phone, storage_path: path, mime_type: file.type || "application/octet-stream", client_name: clientName },
+      });
+      if (error || (data as any)?.error) {
+        toast.error((data as any)?.message || (data as any)?.error || "Falha ao enviar anexo.");
+        return;
+      }
+      toast.success("Anexo enviado.");
+      setReloadKey((k) => k + 1);
+    } finally { setUploading(false); }
+  };
+
+  const startRecord = async () => {
+    if (recording || uploading) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+      const supported = types.find((t) =>
+        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      );
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      recChunksRef.current = [];
+      mr.ondataavailable = (ev) => { if (ev.data?.size) recChunksRef.current.push(ev.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = supported || "audio/webm";
+        const blob = new Blob(recChunksRef.current, { type });
+        recChunksRef.current = [];
+        if (blob.size < 1500 || !phone) return;
+        setUploading(true);
+        try {
+          const { data: { user: u } } = await supabase.auth.getUser();
+          if (!u) return;
+          const ext = type.includes("ogg") ? "ogg" : "webm";
+          const path = `${u.id}/${Date.now()}_audio.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from("whatsapp-attachments")
+            .upload(path, blob, { contentType: type, upsert: false });
+          if (upErr) { toast.error("Falha no upload do áudio."); return; }
+          const { data, error } = await supabase.functions.invoke("whatsapp-operator-send-audio", {
+            body: { phone, storage_path: path, mime_type: type, client_name: clientName },
+          });
+          if (error || (data as any)?.error) {
+            toast.error((data as any)?.message || (data as any)?.error || "Falha ao enviar áudio.");
+            return;
+          }
+          toast.success("Áudio enviado.");
+          setReloadKey((k) => k + 1);
+        } finally { setUploading(false); }
+      };
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch {
+      toast.error("Microfone bloqueado.");
+    }
+  };
+
+  const stopRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    try { mediaRecorderRef.current?.stop(); } catch {}
+  };
+
+  const cancelRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    recChunksRef.current = [];
+    try { mediaRecorderRef.current?.stop(); } catch {}
+  };
+
+
+
   useEffect(() => {
     if (!open || !canHandoff) return;
     let cancelled = false;
