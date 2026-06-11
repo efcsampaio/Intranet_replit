@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Bot, User, MessageCircle, UserCheck, ArrowRightLeft } from "lucide-react";
+import { Loader2, Bot, User, MessageCircle, UserCheck, ArrowRightLeft, Send, Paperclip, Mic, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+
 
 interface Msg {
   id: string;
@@ -34,7 +36,10 @@ interface Props {
   onHandoff?: () => void;
   /** Ações de supervisor renderizadas abaixo do header (ex.: Atender/Transferir vindo do K2Talks). */
   headerActions?: React.ReactNode;
+  /** Habilita composer (texto + anexo + áudio) quando o usuário é o responsável. */
+  canCompose?: boolean;
 }
+
 
 function normalize(p: string) {
   const d = (p ?? "").replace(/\D+/g, "");
@@ -50,7 +55,7 @@ function fmt(iso: string) {
   });
 }
 
-export default function ConversaModal({ open, onOpenChange, phone, clientName, retencaoId, onHandoff, headerActions }: Props) {
+export default function ConversaModal({ open, onOpenChange, phone, clientName, retencaoId, onHandoff, headerActions, canCompose }: Props) {
   const { user } = useAuth();
   const canHandoff = !!retencaoId && !!user && (user.roles?.includes("supervisor") || user.roles?.includes("admin"));
   const [loading, setLoading] = useState(false);
@@ -59,6 +64,133 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
   const [attendants, setAttendants] = useState<Attendant[]>([]);
   const [transferTo, setTransferTo] = useState<string>("");
   const [actionBusy, setActionBusy] = useState<"assume" | "transfer" | null>(null);
+
+  // Composer (texto + anexo + áudio) — usado pela fila do K2Talks quando o atendente assumiu o chat.
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<BlobPart[]>([]);
+  const recTimerRef = useRef<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const handleSendText = async () => {
+    const text = draft.trim();
+    if (!text || !phone) return;
+    setSending(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("whatsapp-operator-send", {
+        body: { phone, text, client_name: clientName },
+      });
+      if (error || (data as any)?.error) {
+        toast.error((data as any)?.message || (data as any)?.error || "Falha ao enviar.");
+        return;
+      }
+      setDraft("");
+      setReloadKey((k) => k + 1);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleAttach = () => fileInputRef.current?.click();
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !phone) return;
+    if (file.size > 16 * 1024 * 1024) { toast.error("Arquivo muito grande (máx 16 MB)."); return; }
+    setUploading(true);
+    try {
+      const { data: { user: u } } = await supabase.auth.getUser();
+      if (!u) { toast.error("Sessão expirada."); return; }
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const safe = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 60) || "anexo";
+      const path = `${u.id}/${Date.now()}_${safe}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("whatsapp-attachments")
+        .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+      if (upErr) { toast.error("Falha no upload."); return; }
+      // Reaproveita o envio de áudio para qualquer mídia (a função aceita storage_path + mime).
+      const { data, error } = await supabase.functions.invoke("whatsapp-operator-send-audio", {
+        body: { phone, storage_path: path, mime_type: file.type || "application/octet-stream", client_name: clientName },
+      });
+      if (error || (data as any)?.error) {
+        toast.error((data as any)?.message || (data as any)?.error || "Falha ao enviar anexo.");
+        return;
+      }
+      toast.success("Anexo enviado.");
+      setReloadKey((k) => k + 1);
+    } finally { setUploading(false); }
+  };
+
+  const startRecord = async () => {
+    if (recording || uploading) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+      const supported = types.find((t) =>
+        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      );
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      recChunksRef.current = [];
+      mr.ondataavailable = (ev) => { if (ev.data?.size) recChunksRef.current.push(ev.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = supported || "audio/webm";
+        const blob = new Blob(recChunksRef.current, { type });
+        recChunksRef.current = [];
+        if (blob.size < 1500 || !phone) return;
+        setUploading(true);
+        try {
+          const { data: { user: u } } = await supabase.auth.getUser();
+          if (!u) return;
+          const ext = type.includes("ogg") ? "ogg" : "webm";
+          const path = `${u.id}/${Date.now()}_audio.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from("whatsapp-attachments")
+            .upload(path, blob, { contentType: type, upsert: false });
+          if (upErr) { toast.error("Falha no upload do áudio."); return; }
+          const { data, error } = await supabase.functions.invoke("whatsapp-operator-send-audio", {
+            body: { phone, storage_path: path, mime_type: type, client_name: clientName },
+          });
+          if (error || (data as any)?.error) {
+            toast.error((data as any)?.message || (data as any)?.error || "Falha ao enviar áudio.");
+            return;
+          }
+          toast.success("Áudio enviado.");
+          setReloadKey((k) => k + 1);
+        } finally { setUploading(false); }
+      };
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch {
+      toast.error("Microfone bloqueado.");
+    }
+  };
+
+  const stopRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    try { mediaRecorderRef.current?.stop(); } catch {}
+  };
+
+  const cancelRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    recChunksRef.current = [];
+    try { mediaRecorderRef.current?.stop(); } catch {}
+  };
+
+
 
   useEffect(() => {
     if (!open || !canHandoff) return;
@@ -181,7 +313,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
     return () => {
       cancelled = true;
     };
-  }, [open, phone]);
+  }, [open, phone, reloadKey]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -249,7 +381,72 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
             })}
         </div>
 
+        {canCompose && phone && (
+          <div className="border-t border-white/10 pt-3 mt-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              onChange={handleFile}
+            />
+            {recording && (
+              <div className="mb-2 text-xs text-rose-300 flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+                Gravando… {String(Math.floor(recSeconds / 60)).padStart(2, "0")}:{String(recSeconds % 60).padStart(2, "0")}
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <Button type="button" variant="outline" size="icon"
+                onClick={handleAttach}
+                disabled={uploading || sending || recording}
+                title="Anexar arquivo"
+                className="shrink-0">
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+              </Button>
+              <Textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={recording ? "Gravando áudio…" : "Escreva uma mensagem… (Enter envia)"}
+                disabled={recording}
+                maxLength={4000}
+                rows={2}
+                className="resize-none bg-slate-900/60 border-white/10"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!sending && draft.trim()) handleSendText();
+                  }
+                }}
+              />
+              {recording && (
+                <Button type="button" variant="ghost" size="icon" onClick={cancelRecord}
+                  className="shrink-0 text-slate-400" title="Cancelar gravação">
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+              <Button type="button" variant={recording ? "default" : "outline"} size="icon"
+                onClick={recording ? stopRecord : startRecord}
+                disabled={uploading || sending}
+                title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+                className={`shrink-0 ${recording ? "bg-green-500 hover:bg-green-600 text-white" : ""}`}>
+                {recording ? <Send className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </Button>
+              <Button onClick={handleSendText} disabled={sending || !draft.trim() || recording}
+                className="bg-k2-cyan hover:bg-k2-cyan/90 text-white">
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+        )}
+        {!canCompose && headerActions && (
+          <div className="text-[11px] text-slate-500 pt-2 border-t border-white/5">
+            Atenda o cliente (botão verde acima) para liberar a caixa de mensagem.
+          </div>
+        )}
+
         {canHandoff && (
+
           <div className="border-t border-white/10 pt-3 mt-2 space-y-2">
             <div className="text-xs uppercase tracking-wide text-slate-400 flex items-center gap-2">
               <Bot className="h-3.5 w-3.5" /> Bot Cecília — pausar e atribuir
