@@ -377,8 +377,44 @@ export default function K2CobAlvoListDialog({
       setRows(computed);
       setLoading(false);
     },
-    [filter],
+    [filter, projView],
   );
+
+  // Reset view mode when filter changes
+  useEffect(() => {
+    setProjView("projetados");
+  }, [filter]);
+
+  // Fetch counts for the projection subcards
+  useEffect(() => {
+    if (!open || !filter?.projecao) {
+      setProjCounts({ cancelados: 0, retidos: 0 });
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const [c, r] = await Promise.all([
+        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao!.ano,
+          p_mes: filter.projecao!.mes,
+          p_kind: "cancelados",
+        }),
+        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao!.ano,
+          p_mes: filter.projecao!.mes,
+          p_kind: "retidos",
+        }),
+      ]);
+      if (cancelled) return;
+      setProjCounts({
+        cancelados: ((c.data as any[]) ?? []).length,
+        retidos: ((r.data as any[]) ?? []).length,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, filter]);
 
   useEffect(() => {
     if (!open || !filter) return;
@@ -387,7 +423,7 @@ export default function K2CobAlvoListDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, filter, loadRows]);
+  }, [open, filter, projView, loadRows]);
 
   useEffect(() => {
     if (!open || !filter) return;
