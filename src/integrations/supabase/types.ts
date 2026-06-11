@@ -3501,6 +3501,17 @@ export type Database = {
           real_retido: number
         }[]
       }
+      k2cob_projecao_inadimplencia_lista: {
+        Args: { p_ano: number; p_kind: string; p_mes: number }
+        Returns: {
+          client_name: string
+          data_ativacao: string
+          dias_atraso: number
+          ixc_contract_id: string
+          phone: string
+          valor_em_aberto: number
+        }[]
+      }
       k2cob_transfer:
         | {
             Args: { _conversation_id: string; _to_user_id?: string }
