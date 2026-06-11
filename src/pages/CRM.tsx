@@ -35,7 +35,6 @@ const CONFIG_SUBTABS = [
 ] as const;
 
 export default function CRM() {
-export default function CRM() {
   const { user } = useAuth();
   const winbackOnly = !!user?.permissions?.includes("crm_winback_only");
   const visibleTopTabs = useMemo(
