@@ -691,13 +691,18 @@ function ChatView({
           accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
           onChange={handleFileSelected}
         />
+        {recording && (
+          <div className="mb-2">
+            <RecordingWaveform stream={recStream} seconds={recSeconds} />
+          </div>
+        )}
         <div className="flex items-end gap-2">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             onClick={handleAttachClick}
-            disabled={!isMine || uploading || sending}
+            disabled={!isMine || uploading || sending || recording}
             title="Anexar arquivo (boleto PDF, imagem...)"
             className="shrink-0 text-primary hover:bg-primary hover:text-primary-foreground"
           >
@@ -711,11 +716,13 @@ function ChatView({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={
-              isMine
-                ? "Escreva uma mensagem… (ou anexe um arquivo 📎)"
+              recording
+                ? "Gravando áudio…"
+                : isMine
+                  ? "Escreva uma mensagem… (ou anexe um arquivo 📎)"
                 : "Clique em Atender para responder este cliente"
             }
-            disabled={!isMine || sending}
+            disabled={!isMine || sending || recording}
             maxLength={4000}
             rows={2}
             className="resize-none bg-background/40"
@@ -726,20 +733,35 @@ function ChatView({
               }
             }}
           />
+          {recording && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={handleCancelRecord}
+              title="Cancelar gravação"
+              className="shrink-0 text-muted-foreground"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          )}
           <Button
             type="button"
-            variant={recording ? "destructive" : "ghost"}
+            variant={recording ? "default" : "ghost"}
             size="icon"
             onClick={recording ? handleStopRecord : handleStartRecord}
             disabled={!isMine || uploading || sending}
             title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
-            className="shrink-0 text-primary hover:bg-primary hover:text-primary-foreground"
+            className={cn(
+              "shrink-0 text-primary hover:bg-primary hover:text-primary-foreground",
+              recording && "bg-green-500 text-white hover:bg-green-600 hover:text-white",
+            )}
           >
-            {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+            {recording ? <Send className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
           </Button>
           <Button
             onClick={handleSend}
-            disabled={!isMine || sending || !draft.trim()}
+            disabled={!isMine || sending || recording || !draft.trim()}
             className="bg-cyan-500 hover:bg-cyan-600 text-white"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -747,7 +769,7 @@ function ChatView({
         </div>
         <p className="text-[10px] text-muted-foreground mt-1.5">
           {recording
-            ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+            ? "Gravando em MP3 — toque no botão verde para enviar, ou ✕ para cancelar."
             : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
         </p>
       </div>
