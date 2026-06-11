@@ -2493,6 +2493,8 @@ export type Database = {
           created_at: string
           department: string | null
           email: string | null
+          extra_permissions: string[]
+          extra_sidebar_items: string[]
           id: string
           is_leader: boolean
           ixc_funcionario_id: string | null
@@ -2508,6 +2510,8 @@ export type Database = {
           created_at?: string
           department?: string | null
           email?: string | null
+          extra_permissions?: string[]
+          extra_sidebar_items?: string[]
           id?: string
           is_leader?: boolean
           ixc_funcionario_id?: string | null
@@ -2523,6 +2527,8 @@ export type Database = {
           created_at?: string
           department?: string | null
           email?: string | null
+          extra_permissions?: string[]
+          extra_sidebar_items?: string[]
           id?: string
           is_leader?: boolean
           ixc_funcionario_id?: string | null
