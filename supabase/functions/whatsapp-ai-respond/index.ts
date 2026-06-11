@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext, buildRetencaoFinalContext } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
 import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText, sendHandoffMessage } from "../_shared/whatsapp-cloud.ts";
+import { routeConversationToComercialQueue } from "../_shared/route-to-comercial-queue.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
