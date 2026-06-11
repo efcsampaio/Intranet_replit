@@ -83,7 +83,7 @@ export default function CRM() {
               className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
               style={{ animationDelay: "0.05s" }}
             >
-              {TOP_TABS.map(({ value, label, icon: Icon }) => (
+              {visibleTopTabs.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className={subTabsTriggerClass}>
                   <Icon className="h-4 w-4" />
                   <span className="hidden sm:inline text-sm font-medium">{label}</span>
