@@ -10,6 +10,7 @@ import ModalCloseButton from "@/components/ModalCloseButton";
 const ROLES: { value: UserRole; label: string }[] = [
   { value: "admin", label: "Admin" },
   { value: "comercial", label: "Comercial" },
+  { value: "pap", label: "PAP" },
   { value: "suporte", label: "Suporte" },
   { value: "financeiro", label: "Financeiro" },
   { value: "rh", label: "RH" },

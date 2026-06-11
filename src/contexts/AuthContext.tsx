@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { supabase } from "@/integrations/supabase/client";
 import type { User as SupabaseUser, Session } from "@supabase/supabase-js";
 
-export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh" | "noc" | "supervisor" | "cobranca";
+export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh" | "noc" | "supervisor" | "cobranca" | "pap";
 
 interface User {
   id: string;
@@ -33,7 +33,8 @@ const AuthContext = createContext<AuthContextType | null>(null);
 // "ponto" está reservado para um futuro módulo de controle de ponto na intranet
 const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   admin: ["home", "ixc", "ponto", "elearning", "vendas", "historico", "settings", "announcements"],
-  comercial: ["home", "ixc", "vendas", "elearning"],
+  comercial: ["home", "ixc", "vendas", "elearning", "historico"],
+  pap: ["home", "vendas"],
   suporte: ["home", "ixc", "ponto", "elearning", "historico"],
   financeiro: ["home", "ixc", "historico"],
   rh: ["home", "ponto", "elearning", "historico"],
