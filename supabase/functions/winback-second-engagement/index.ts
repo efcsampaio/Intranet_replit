@@ -14,6 +14,7 @@ import {
   sendHandoffMessage,
 } from "../_shared/whatsapp-cloud.ts";
 import { loadBlacklist } from "../_shared/blacklist.ts";
+import { routeConversationToComercialQueue } from "../_shared/route-to-comercial-queue.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
