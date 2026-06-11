@@ -190,9 +190,9 @@ export default function K2CobAlvoListDialog({
   const loadRows = useCallback(
     async (cancelled: () => boolean, resetUi = false) => {
       if (!filter) return;
-      setLoading(true);
-      setRows([]);
       if (resetUi) {
+        setLoading(true);
+        setRows([]);
         setPage(1);
         setSearch("");
         setStatusFilter("all");
