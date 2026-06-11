@@ -916,6 +916,45 @@ const K2TalksQueueDetail = () => {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={!!transferTarget} onOpenChange={(v) => !v && setTransferTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Transferir conversa</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="text-sm text-muted-foreground">
+              Cliente: <span className="font-medium text-foreground">{transferTarget?.client_name || transferTarget?.phone}</span>
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Transferir para</label>
+              <Select value={transferToUserId} onValueChange={setTransferToUserId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um agente..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {agents
+                    .filter((a) => a.user_id !== transferTarget?.assigned_to)
+                    .map((a) => (
+                      <SelectItem key={a.user_id} value={a.user_id}>
+                        {a.profile?.name || a.profile?.email || a.user_id}
+                        {a.role_in_queue ? ` — ${a.role_in_queue}` : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTransferTarget(null)}>Cancelar</Button>
+            <Button onClick={submitTransfer} disabled={!transferToUserId || actingId === transferTarget?.id}>
+              {actingId === transferTarget?.id ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Transferir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
       {queue?.conversations_table === "whatsapp_conversations" ? (
         <AgendaConversaModal
           open={!!openedConv}
