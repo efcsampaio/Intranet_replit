@@ -19,6 +19,7 @@ import {
   BookOpen,
   MessagesSquare,
   LayoutDashboard,
+  Activity,
 } from "lucide-react";
 import {
   Select,
