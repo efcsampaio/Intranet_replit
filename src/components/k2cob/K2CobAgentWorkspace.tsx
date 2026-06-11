@@ -204,6 +204,8 @@ export default function K2CobAgentWorkspace() {
                   : null;
                 const paid = !!c.payment_confirmed_at;
                 const awaitingPayment = c.status === "aguardando_pagamento";
+                const hasUnread = (c.unread_count ?? 0) > 0;
+                const blinkUnread = hasUnread && !selected && !paid;
                 return (
                   <li key={c.id}>
                     <button
@@ -215,6 +217,7 @@ export default function K2CobAgentWorkspace() {
                         "w-full text-left px-3 py-2.5 hover:bg-muted/30 transition-colors",
                         selected && "bg-cyan-500/10 border-l-2 border-cyan-400",
                         paid && "animate-pulse bg-emerald-500/20 border-l-2 border-emerald-400",
+                        blinkUnread && "k2-blink-unread border-l-2 border-amber-400",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -225,8 +228,11 @@ export default function K2CobAgentWorkspace() {
                           <span className="shrink-0 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.5 font-bold">
                             ✓ PAGO
                           </span>
-                        ) : c.unread_count > 0 ? (
-                          <span className="shrink-0 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.5">
+                        ) : hasUnread ? (
+                          <span className={cn(
+                            "shrink-0 text-[10px] text-white rounded-full px-1.5 py-0.5",
+                            selected ? "bg-slate-500" : "bg-amber-500",
+                          )}>
                             {c.unread_count}
                           </span>
                         ) : null}
@@ -354,6 +360,18 @@ function ChatView({
   useEffect(() => {
     setDraft("");
   }, [conversation.id]);
+
+  // Zera o badge de não lidas assim que o agente abre a conversa atribuída a ele.
+  useEffect(() => {
+    if (!conversation?.id || !user?.id) return;
+    if (conversation.assigned_to !== user.id) return;
+    if (!conversation.unread_count || conversation.unread_count <= 0) return;
+    supabase
+      .from("k2cob_conversations" as any)
+      .update({ unread_count: 0 })
+      .eq("id", conversation.id)
+      .then(() => {});
+  }, [conversation?.id, conversation?.unread_count, conversation?.assigned_to, user?.id]);
 
   useEffect(() => {
     const el = scrollRef.current;
