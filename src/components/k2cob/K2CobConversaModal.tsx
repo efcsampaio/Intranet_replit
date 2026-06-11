@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Bot, User, MessageCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Loader2, Bot, User, MessageCircle, Send, Paperclip, Mic, X } from "lucide-react";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
+import { toast } from "sonner";
 
 interface Msg {
   id: string;
@@ -21,6 +24,10 @@ interface Props {
   phone: string | null;
   clientName?: string | null;
   headerActions?: React.ReactNode;
+  /** Id da conversa K2Cob — necessário para enviar mensagens/anexos. */
+  conversationId?: string | null;
+  /** Habilita composer (texto + anexo + áudio) — geralmente quando o usuário é o assigned_to. */
+  canCompose?: boolean;
 }
 
 function normalize(p: string) {
@@ -37,79 +44,219 @@ function fmt(iso: string) {
   });
 }
 
-export default function K2CobConversaModal({ open, onOpenChange, phone, clientName, headerActions }: Props) {
+export default function K2CobConversaModal({
+  open, onOpenChange, phone, clientName, headerActions, conversationId, canCompose,
+}: Props) {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [matchedPhone, setMatchedPhone] = useState<string | null>(null);
+  const [resolvedConvId, setResolvedConvId] = useState<string | null>(conversationId ?? null);
+
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<BlobPart[]>([]);
+  const recTimerRef = useRef<number | null>(null);
+
+  const reload = async () => {
+    if (!open || (!phone && !clientName)) return;
+    setLoading(true);
+    setError(null);
+    setMessages([]);
+    setMatchedPhone(null);
+    const normalized = phone ? normalize(phone) : "";
+    let convs: { id: string; phone: string | null }[] = [];
+
+    if (normalized) {
+      const { data, error: e1 } = await supabase
+        .from("k2cob_conversations")
+        .select("id, phone")
+        .eq("phone", normalized)
+        .order("last_message_at", { ascending: false });
+      if (e1) { setError(e1.message); setLoading(false); return; }
+      convs = (data ?? []) as { id: string; phone: string | null }[];
+    }
+
+    if (convs.length === 0 && clientName?.trim()) {
+      const { data, error: e1 } = await supabase
+        .from("k2cob_conversations")
+        .select("id, phone")
+        .ilike("client_name", clientName.trim())
+        .order("last_message_at", { ascending: false });
+      if (e1) { setError(e1.message); setLoading(false); return; }
+      convs = (data ?? []) as { id: string; phone: string | null }[];
+    }
+    const ids = (convs ?? []).map((c) => c.id);
+    if (ids.length === 0) {
+      setMessages([]); setLoading(false); return;
+    }
+    setMatchedPhone(convs[0]?.phone ?? null);
+    setResolvedConvId(conversationId ?? convs[0]?.id ?? null);
+    const { data: msgs, error: e2 } = await supabase
+      .from("k2cob_messages")
+      .select("id, direction, body, created_at, wa_status, error_detail, imported_from")
+      .in("conversation_id", ids)
+      .order("created_at", { ascending: true })
+      .limit(2000);
+    if (e2) { setError(e2.message); setLoading(false); return; }
+    setMessages((msgs ?? []) as Msg[]);
+    setLoading(false);
+  };
 
   useEffect(() => {
-    if (!open || (!phone && !clientName)) return;
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setError(null);
-      setMessages([]);
-      setMatchedPhone(null);
-      const normalized = phone ? normalize(phone) : "";
-      let convs: { id: string; phone: string | null }[] = [];
-
-      if (normalized) {
-        const { data, error: e1 } = await supabase
-          .from("k2cob_conversations")
-          .select("id, phone")
-          .eq("phone", normalized)
-          .order("last_message_at", { ascending: false });
-        if (cancelled) return;
-        if (e1) {
-          setError(e1.message);
-          setLoading(false);
-          return;
-        }
-        convs = (data ?? []) as { id: string; phone: string | null }[];
-      }
-
-      if (convs.length === 0 && clientName?.trim()) {
-        const { data, error: e1 } = await supabase
-          .from("k2cob_conversations")
-          .select("id, phone")
-          .ilike("client_name", clientName.trim())
-          .order("last_message_at", { ascending: false });
-        if (cancelled) return;
-        if (e1) {
-          setError(e1.message);
-          setLoading(false);
-          return;
-        }
-        convs = (data ?? []) as { id: string; phone: string | null }[];
-      }
       if (cancelled) return;
-      const ids = (convs ?? []).map((c) => c.id);
-      if (ids.length === 0) {
-        setMessages([]);
-        setLoading(false);
-        return;
-      }
-      setMatchedPhone(convs[0]?.phone ?? null);
-      const { data: msgs, error: e2 } = await supabase
-        .from("k2cob_messages")
-        .select("id, direction, body, created_at, wa_status, error_detail, imported_from")
-        .in("conversation_id", ids)
-        .order("created_at", { ascending: true })
-        .limit(2000);
-      if (cancelled) return;
-      if (e2) {
-        setError(e2.message);
-        setLoading(false);
-        return;
-      }
-      setMessages((msgs ?? []) as Msg[]);
-      setLoading(false);
+      await reload();
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, phone, clientName]);
+
+  useEffect(() => {
+    if (conversationId) setResolvedConvId(conversationId);
+  }, [conversationId]);
+
+  const activeConvId = resolvedConvId || conversationId || null;
+
+  const handleSend = async () => {
+    const body = draft.trim();
+    if (!body || !activeConvId) return;
+    setSending(true);
+    const { data, error } = await supabase.functions.invoke("k2cob-send-message", {
+      body: { conversation_id: activeConvId, body },
+    });
+    setSending(false);
+    if (error || (data as any)?.error) {
+      toast.error(
+        (data as any)?.error === "evolution_failed"
+          ? "WhatsApp recusou o envio."
+          : "Falha ao enviar mensagem.",
+      );
+      return;
+    }
+    setDraft("");
+    reload();
+  };
+
+  const handleAttach = () => {
+    if (!canCompose || !activeConvId) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !activeConvId) return;
+    if (file.size > 16 * 1024 * 1024) {
+      toast.error("Arquivo muito grande (máx 16 MB).");
+      return;
+    }
+    setUploading(true);
+    try {
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const safe = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 60) || "anexo";
+      const path = `${activeConvId}/${Date.now()}_${safe}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("k2cob-attachments")
+        .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+      if (upErr) { toast.error("Falha no upload."); return; }
+      const { data, error } = await supabase.functions.invoke("k2cob-send-attachment", {
+        body: {
+          conversation_id: activeConvId,
+          storage_path: path,
+          mime_type: file.type || "application/octet-stream",
+          file_name: file.name,
+          caption: draft.trim(),
+        },
+      });
+      if (error || (data as any)?.error) {
+        const code = (data as any)?.error;
+        toast.error(code === "outside_24h_window"
+          ? "Fora da janela de 24h."
+          : "Falha ao enviar anexo.");
+        return;
+      }
+      setDraft("");
+      toast.success("Anexo enviado.");
+      reload();
+    } finally { setUploading(false); }
+  };
+
+  const startRecord = async () => {
+    if (!canCompose || recording || uploading) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+      const supported = types.find((t) =>
+        typeof MediaRecorder !== "undefined" && (MediaRecorder as any).isTypeSupported?.(t),
+      );
+      const mr = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = mr;
+      recChunksRef.current = [];
+      mr.ondataavailable = (ev) => { if (ev.data?.size) recChunksRef.current.push(ev.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = supported || "audio/webm";
+        const blob = new Blob(recChunksRef.current, { type });
+        recChunksRef.current = [];
+        if (blob.size > 1500 && activeConvId) await uploadAudio(blob, type);
+      };
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch {
+      toast.error("Microfone bloqueado.");
+    }
+  };
+
+  const stopRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    try { mediaRecorderRef.current?.stop(); } catch {}
+  };
+
+  const cancelRecord = () => {
+    if (!recording) return;
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecording(false);
+    recChunksRef.current = [];
+    try { mediaRecorderRef.current?.stop(); } catch {}
+  };
+
+  const uploadAudio = async (blob: Blob, mime: string) => {
+    if (!activeConvId) return;
+    setUploading(true);
+    try {
+      const ext = mime.includes("ogg") ? "ogg" : mime.includes("webm") ? "webm" : "bin";
+      const path = `${activeConvId}/${Date.now()}_audio.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("k2cob-attachments")
+        .upload(path, blob, { contentType: mime, upsert: false });
+      if (upErr) { toast.error("Falha no upload do áudio."); return; }
+      const { data, error } = await supabase.functions.invoke("k2cob-send-attachment", {
+        body: {
+          conversation_id: activeConvId,
+          storage_path: path,
+          mime_type: mime,
+          file_name: `audio.${ext}`,
+        },
+      });
+      if (error || (data as any)?.error) {
+        toast.error("Falha ao enviar áudio.");
+        return;
+      }
+      toast.success("Áudio enviado.");
+      reload();
+    } finally { setUploading(false); }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -128,8 +275,7 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
           <div className="flex flex-wrap gap-2 -mt-1 pb-1 border-b border-white/5 mb-1">{headerActions}</div>
         )}
 
-
-        <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
+        <div className="max-h-[55vh] overflow-y-auto space-y-3 pr-2">
           {loading && (
             <div className="flex items-center justify-center py-12 text-slate-400">
               <Loader2 className="h-5 w-5 animate-spin mr-2" /> Carregando conversa…
@@ -194,8 +340,71 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
                 </div>
               );
             })}
-
         </div>
+
+        {canCompose && activeConvId && (
+          <div className="border-t border-white/10 pt-3 mt-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              onChange={handleFile}
+            />
+            {recording && (
+              <div className="mb-2 text-xs text-rose-300 flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+                Gravando… {String(Math.floor(recSeconds / 60)).padStart(2, "0")}:{String(recSeconds % 60).padStart(2, "0")}
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <Button type="button" variant="outline" size="icon"
+                onClick={handleAttach}
+                disabled={uploading || sending || recording}
+                title="Anexar arquivo"
+                className="shrink-0">
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+              </Button>
+              <Textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={recording ? "Gravando áudio…" : "Escreva uma mensagem… (Enter envia)"}
+                disabled={recording}
+                maxLength={4000}
+                rows={2}
+                className="resize-none bg-slate-900/60 border-white/10"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!sending && draft.trim()) handleSend();
+                  }
+                }}
+              />
+              {recording && (
+                <Button type="button" variant="ghost" size="icon" onClick={cancelRecord}
+                  className="shrink-0 text-slate-400" title="Cancelar gravação">
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+              <Button type="button" variant={recording ? "default" : "outline"} size="icon"
+                onClick={recording ? stopRecord : startRecord}
+                disabled={uploading || sending}
+                title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+                className={`shrink-0 ${recording ? "bg-green-500 hover:bg-green-600 text-white" : ""}`}>
+                {recording ? <Send className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </Button>
+              <Button onClick={handleSend} disabled={sending || !draft.trim() || recording}
+                className="bg-cyan-500 hover:bg-cyan-600 text-white">
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+        )}
+        {!canCompose && headerActions && (
+          <div className="text-[11px] text-slate-500 pt-2 border-t border-white/5">
+            Atenda o cliente (botão verde acima) para liberar a caixa de mensagem.
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
