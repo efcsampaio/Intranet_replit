@@ -922,21 +922,63 @@ const K2TalksQueueDetail = () => {
       </Dialog>
 
 
-      {queue?.conversations_table === "whatsapp_conversations" ? (
-        <AgendaConversaModal
-          open={!!openedConv}
-          onOpenChange={(v) => !v && setOpenedConv(null)}
-          phone={openedConv?.phone ?? null}
-          clientName={openedConv?.clientName ?? undefined}
-        />
-      ) : (
-        <K2CobConversaModal
-          open={!!openedConv}
-          onOpenChange={(v) => !v && setOpenedConv(null)}
-          phone={openedConv?.phone ?? null}
-          clientName={openedConv?.clientName ?? null}
-        />
-      )}
+      {(() => {
+        if (!openedConv) {
+          return queue?.conversations_table === "whatsapp_conversations" ? (
+            <AgendaConversaModal open={false} onOpenChange={() => {}} phone={null} />
+          ) : (
+            <K2CobConversaModal open={false} onOpenChange={() => {}} phone={null} />
+          );
+        }
+        const c = openedConv;
+        const headerActions = canManage ? (
+          <>
+            {c.assigned_to !== user?.id && (
+              <Button
+                size="sm"
+                className="h-8 px-3 text-xs bg-emerald-500 hover:bg-emerald-600 text-white"
+                disabled={actingId === c.id}
+                onClick={() => handleClaim(c)}
+              >
+                {actingId === c.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                ) : (
+                  <Headset className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                {c.assigned_to ? "Assumir" : "Atender"}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 px-3 text-xs border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
+              disabled={actingId === c.id}
+              onClick={() => openTransfer(c)}
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
+              Transferir
+            </Button>
+          </>
+        ) : null;
+
+        return queue?.conversations_table === "whatsapp_conversations" ? (
+          <AgendaConversaModal
+            open={true}
+            onOpenChange={(v) => !v && setOpenedConv(null)}
+            phone={c.phone ?? null}
+            clientName={c.client_name ?? undefined}
+            headerActions={headerActions}
+          />
+        ) : (
+          <K2CobConversaModal
+            open={true}
+            onOpenChange={(v) => !v && setOpenedConv(null)}
+            phone={c.phone ?? null}
+            clientName={c.client_name ?? null}
+            headerActions={headerActions}
+          />
+        );
+      })()}
     </div>
   );
 };
