@@ -78,7 +78,12 @@ export function K2TalksDashboard() {
     (async () => {
       setLoading(true);
       const r = RANGES.find((x) => x.value === range)!;
-      const since = new Date(Date.now() - r.hours * 3600 * 1000).toISOString();
+      // "Hoje" = desde 00:00 do dia atual (local). Demais ranges = janela rolante.
+      const since =
+        range === "today"
+          ? new Date(new Date().setHours(0, 0, 0, 0)).toISOString()
+          : new Date(Date.now() - r.hours * 3600 * 1000).toISOString();
+
 
       const [logRes, optRes, k2cobMsgsRes, waMsgsRes] = await Promise.all([
         // Compliance log (motivos de bloqueio)
