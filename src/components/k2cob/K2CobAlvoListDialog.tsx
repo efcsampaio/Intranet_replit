@@ -386,18 +386,23 @@ export default function K2CobAlvoListDialog({
 
   // Reset view mode when filter changes
   useEffect(() => {
-    setProjView("projetados");
+    setProjView(filter?.defaultProjView ?? "projetados");
   }, [filter]);
 
   // Fetch counts for the projection subcards
   useEffect(() => {
     if (!open || !filter?.projecao) {
-      setProjCounts({ cancelados: 0, retidos: 0 });
+      setProjCounts({ projetados: 0, cancelados: 0, retidos: 0 });
       return;
     }
     let cancelled = false;
     (async () => {
-      const [c, r] = await Promise.all([
+      const [p, c, r] = await Promise.all([
+        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+          p_ano: filter.projecao!.ano,
+          p_mes: filter.projecao!.mes,
+          p_kind: "projetados",
+        }),
         supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
           p_ano: filter.projecao!.ano,
           p_mes: filter.projecao!.mes,
@@ -411,6 +416,7 @@ export default function K2CobAlvoListDialog({
       ]);
       if (cancelled) return;
       setProjCounts({
+        projetados: ((p.data as any[]) ?? []).length,
         cancelados: ((c.data as any[]) ?? []).length,
         retidos: ((r.data as any[]) ?? []).length,
       });
@@ -432,7 +438,14 @@ export default function K2CobAlvoListDialog({
   useEffect(() => {
     if (!open || !filter) return;
     let cancelled = false;
-    const reload = () => void loadRows(() => cancelled, false);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const reload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        void loadRows(() => cancelled, false);
+      }, 2000);
+    };
     const channel = supabase
       .channel("k2cob_alvo_list")
       .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_outreach" }, reload)
@@ -440,6 +453,7 @@ export default function K2CobAlvoListDialog({
       .subscribe();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
   }, [open, filter, loadRows]);
