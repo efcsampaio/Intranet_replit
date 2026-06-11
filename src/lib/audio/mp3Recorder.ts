@@ -122,7 +122,13 @@ export class BrowserMp3Recorder {
     const end = encoder.flush();
     if (end.length > 0) mp3Chunks.push(end);
 
-    return new Blob(mp3Chunks, { type: "audio/mpeg" });
+    const blobParts = mp3Chunks.map((chunk) => {
+      const copy = new Uint8Array(chunk.length);
+      copy.set(chunk);
+      return copy.buffer;
+    });
+
+    return new Blob(blobParts, { type: "audio/mpeg" });
   }
 
   cancel() {
