@@ -160,8 +160,8 @@ export default function K2CobAlvoListDialog({
   const [statusFilter, setStatusFilter] = useState<RowStatus | "all">("all");
   const [convo, setConvo] = useState<{ phone: string; name: string | null } | null>(null);
   const [dispatching, setDispatching] = useState(false);
-
-  const dispatchBlocked = false;
+  const [projView, setProjView] = useState<ProjView>("projetados");
+  const [projCounts, setProjCounts] = useState<{ cancelados: number; retidos: number }>({ cancelados: 0, retidos: 0 });
 
   const handleDispatch = async () => {
     if (!filter?.bucketKey || dispatching) return;
