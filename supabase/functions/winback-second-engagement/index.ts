@@ -272,26 +272,21 @@ Deno.serve(async (req) => {
       }
 
       const briefing = buildHumanHandoffBriefing(c, phone);
+      // Roteia para a fila K2Talks > Comercial em vez de enviar para o vendedor externo.
       let okSend = false;
-      if (HANDOFF_NUMBER) {
-        try {
-          const r = await sendHandoffMessage({
-            admin,
-            creds,
-            phone: HANDOFF_NUMBER,
-            channel: "comercial",
-            customerName: c.client_name,
-            briefing,
-          });
-          okSend = r.ok;
-          if (!r.ok) {
-            console.error("[winback-2nd] handoff send fail", { id: c.id, error: r.error });
-          }
-        } catch (e) {
-          console.error("[winback-2nd] handoff send exception", e);
+      try {
+        const routed = await routeConversationToComercialQueue({
+          admin,
+          conversationId: c.conversation_id ?? null,
+          phone,
+          leadId: null,
+        });
+        okSend = routed.ok;
+        if (!routed.ok) {
+          console.error("[winback-2nd] roteamento p/ fila comercial falhou", { id: c.id, error: routed.error });
         }
-      } else {
-        console.warn("[winback-2nd] COMMERCIAL_HANDOFF_NUMBER ausente — só registra");
+      } catch (e) {
+        console.error("[winback-2nd] roteamento p/ fila comercial exception", e);
       }
 
       await admin
