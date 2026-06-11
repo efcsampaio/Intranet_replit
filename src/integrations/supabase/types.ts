@@ -3475,6 +3475,10 @@ export type Database = {
         }
         Returns: number
       }
+      k2cob_mark_read: {
+        Args: { _conversation_id: string }
+        Returns: undefined
+      }
       k2cob_projecao_inadimplencia: {
         Args: { p_ano: number; p_mes: number }
         Returns: {
