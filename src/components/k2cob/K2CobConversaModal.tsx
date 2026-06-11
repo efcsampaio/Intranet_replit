@@ -124,6 +124,11 @@ export default function K2CobConversaModal({ open, onOpenChange, phone, clientNa
           </DialogTitle>
         </DialogHeader>
 
+        {headerActions && (
+          <div className="flex flex-wrap gap-2 -mt-1 pb-1 border-b border-white/5 mb-1">{headerActions}</div>
+        )}
+
+
         <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
           {loading && (
             <div className="flex items-center justify-center py-12 text-slate-400">
