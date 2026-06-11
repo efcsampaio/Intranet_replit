@@ -447,13 +447,41 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
                   handleSend();
                 }
               }}
+        {/* Input */}
+        <div className="border-t border-white/10 p-3 bg-slate-900/60">
+          <div className="flex items-end gap-2">
+            <Textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
               placeholder="Digitar mensagem para enviar via Meta API..."
               className="min-h-[60px] max-h-[160px] bg-slate-950 border-white/10 text-slate-100 resize-none"
-              disabled={sending}
+              disabled={sending || recording || sendingAudio}
             />
             <Button
+              type="button"
+              variant={recording ? "destructive" : "outline"}
+              onClick={recording ? handleStopRecord : handleStartRecord}
+              disabled={sending || sendingAudio}
+              title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+              className="h-[60px] w-12 shrink-0"
+            >
+              {sendingAudio ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : recording ? (
+                <Square className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </Button>
+            <Button
               onClick={handleSend}
-              disabled={sending || !input.trim()}
+              disabled={sending || !input.trim() || recording || sendingAudio}
               className="h-[60px] bg-gradient-to-r from-k2-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-900 font-medium"
             >
               {sending ? (
@@ -466,7 +494,9 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
             </Button>
           </div>
           <p className="text-[10px] text-slate-500 mt-1.5">
-            Mensagens livres só são entregues dentro da janela de 24h da última resposta do cliente (regra Meta).
+            {recording
+              ? `Gravando áudio… ${String(Math.floor(recSeconds / 60)).padStart(2, "0")}:${String(recSeconds % 60).padStart(2, "0")} — toque no quadrado para enviar.`
+              : "Mensagens livres só são entregues dentro da janela de 24h da última resposta do cliente (regra Meta)."}
           </p>
         </div>
       </SheetContent>
