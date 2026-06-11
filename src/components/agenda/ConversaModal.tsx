@@ -55,7 +55,7 @@ function fmt(iso: string) {
   });
 }
 
-export default function ConversaModal({ open, onOpenChange, phone, clientName, retencaoId, onHandoff, headerActions }: Props) {
+export default function ConversaModal({ open, onOpenChange, phone, clientName, retencaoId, onHandoff, headerActions, canCompose }: Props) {
   const { user } = useAuth();
   const canHandoff = !!retencaoId && !!user && (user.roles?.includes("supervisor") || user.roles?.includes("admin"));
   const [loading, setLoading] = useState(false);
