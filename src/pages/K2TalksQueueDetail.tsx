@@ -821,8 +821,11 @@ const K2TalksQueueDetail = () => {
                                           : { backgroundColor: "#78350f", color: "#fcd34d" }
                                       }
                                     >
-                                      {c.assigned_to ? "em atendimento" : c.status || "aguardando"}
+                                      {c.assigned_to
+                                        ? `em atendimento · ${c.assigned_name || "responsável"}`
+                                        : c.status || "aguardando"}
                                     </Badge>
+
                                   </div>
 
                                 </li>
