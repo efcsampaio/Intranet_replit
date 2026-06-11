@@ -19,6 +19,7 @@ import {
   BookOpen,
   MessagesSquare,
   LayoutDashboard,
+  Activity,
 } from "lucide-react";
 import {
   Select,
@@ -36,6 +37,7 @@ import K2CobAgentWorkspace from "@/components/k2cob/K2CobAgentWorkspace";
 import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboard";
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
 import K2CobAutoDispatchToggle from "@/components/k2cob/K2CobAutoDispatchToggle";
+import K2CobDispatchFlowModal from "@/components/k2cob/K2CobDispatchFlowModal";
 
 const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: string }> = {
   online: { label: "Online", dot: "bg-emerald-500", text: "text-emerald-400" },
@@ -54,6 +56,7 @@ const K2Cob = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [regrasOpen, setRegrasOpen] = useState(false);
+  const [fluxoOpen, setFluxoOpen] = useState(false);
   const { status, loading, setStatus } = useK2CobPresence(sessionActive && !isSupervisorView);
   const agents = useK2CobOnlineAgents();
 
@@ -149,6 +152,18 @@ const K2Cob = () => {
 
             <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
               {user?.role === "admin" && <K2CobAutoDispatchToggle />}
+
+              {(user?.role === "admin" || user?.role === "supervisor" || user?.role === "cobranca") && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFluxoOpen(true)}
+                  className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
+                >
+                  <Activity className="h-4 w-4 mr-2" />
+                  Fluxo de disparos
+                </Button>
+              )}
 
               <Button
                 variant="outline"
@@ -306,6 +321,7 @@ const K2Cob = () => {
       </main>
 
       <K2CobRegrasNegocioDialog open={regrasOpen} onOpenChange={setRegrasOpen} />
+      <K2CobDispatchFlowModal open={fluxoOpen} onClose={() => setFluxoOpen(false)} />
     </div>
   );
 };
