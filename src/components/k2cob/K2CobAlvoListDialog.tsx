@@ -684,7 +684,41 @@ const toneClasses: Record<string, { ring: string; text: string; activeRing: stri
   blue: { ring: "border-blue-500/20", text: "text-blue-300", activeRing: "ring-blue-500/50" },
   amber: { ring: "border-amber-500/20", text: "text-amber-300", activeRing: "ring-amber-500/50" },
   indigo: { ring: "border-indigo-500/20", text: "text-indigo-300", activeRing: "ring-indigo-500/50" },
+  rose: { ring: "border-rose-500/30", text: "text-rose-300", activeRing: "ring-rose-500/60" },
+  emerald: { ring: "border-emerald-500/30", text: "text-emerald-300", activeRing: "ring-emerald-500/60" },
 };
+
+function ProjToggle({
+  label,
+  value,
+  hint,
+  tone,
+  active,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+  tone: keyof typeof toneClasses;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const t = toneClasses[tone];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left rounded-lg border ${t.ring} bg-slate-900/60 p-3 hover:bg-slate-900 transition-colors ${
+        active ? `ring-2 ${t.activeRing}` : ""
+      }`}
+    >
+      <div className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">{label}</div>
+      <div className={`text-2xl font-bold leading-tight ${t.text}`}>{fmtNum(value)}</div>
+      {hint && <div className="text-[10px] text-slate-500 mt-0.5">{hint}</div>}
+    </button>
+  );
+}
+
 
 function Kpi({
   label,
