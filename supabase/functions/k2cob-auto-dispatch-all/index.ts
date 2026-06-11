@@ -293,16 +293,18 @@ Deno.serve(async (req) => {
     }
 
     const perRound: Record<string, number> = cfg.per_round ?? {};
+    const cooldownDays = Math.max(0, Number(cfg.cooldown_days ?? 3));
     const summary: Record<string, any> = {};
     let totalSent = 0, totalSkipped = 0, totalErrors = 0;
 
     for (const bucket of BUCKET_ORDER) {
       const limit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
       if (limit === 0) { summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 }; continue; }
-      const r = await dispatchBucket(admin, creds, bucket, limit);
+      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays);
       summary[bucket] = { ...r, limit };
       totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
     }
+
 
     await admin.from("k2cob_auto_dispatch_config").update({
       last_run_at: new Date().toISOString(),
