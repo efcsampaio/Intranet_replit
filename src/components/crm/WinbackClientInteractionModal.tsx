@@ -435,19 +435,6 @@ export function WinbackClientInteractionModal({ open, onClose, client }: Props) 
           ))}
         </div>
 
-        {/* Input */}
-        <div className="border-t border-white/10 p-3 bg-slate-900/60">
-          <div className="flex items-end gap-2">
-            <Textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-        {/* Input */}
         <div className="border-t border-white/10 p-3 bg-slate-900/60">
           <div className="flex items-end gap-2">
             <Textarea
