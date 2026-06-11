@@ -362,14 +362,14 @@ function ChatView({
   }, [conversation.id]);
 
   // Zera o badge de não lidas assim que o agente abre a conversa atribuída a ele.
+  // Usa RPC SECURITY DEFINER para funcionar mesmo para agentes com role
+  // comercial/noc (a RLS de UPDATE direto restringe a admin/cobranca/supervisor).
   useEffect(() => {
     if (!conversation?.id || !user?.id) return;
     if (conversation.assigned_to !== user.id) return;
     if (!conversation.unread_count || conversation.unread_count <= 0) return;
     supabase
-      .from("k2cob_conversations" as any)
-      .update({ unread_count: 0 })
-      .eq("id", conversation.id)
+      .rpc("k2cob_mark_read" as any, { _conversation_id: conversation.id })
       .then(() => {});
   }, [conversation?.id, conversation?.unread_count, conversation?.assigned_to, user?.id]);
 
