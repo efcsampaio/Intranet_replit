@@ -68,6 +68,7 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/admin/announcements": "announcements",
   "/ti": "ti",
   "/k2cob": "k2cob",
+  "/k2talks": "k2talks",
 };
 
 
@@ -202,11 +203,11 @@ const router = createBrowserRouter([
   },
   {
     path: "/k2talks",
-    element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2Talks /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/k2talks"><K2Talks /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/k2talks/:queueKey",
-    element: <SuspenseWrap><ProtectedRoute routePath="/k2cob"><K2TalksQueueDetail /></ProtectedRoute></SuspenseWrap>,
+    element: <SuspenseWrap><ProtectedRoute routePath="/k2talks"><K2TalksQueueDetail /></ProtectedRoute></SuspenseWrap>,
   },
 
   {
