@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight, Circle, Paperclip, Mic, X } from "lucide-react";
+import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight, Circle, Paperclip, Mic, X, Undo2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -857,6 +857,28 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  const handleReturnToQueue = async () => {
+    if (!openConv) return;
+    if (!confirm("Devolver este atendimento para a fila? O cliente voltará a aguardar atendimento.")) return;
+    setActing(true);
+    try {
+      const table = openConv.source === "k2cob" ? "k2cob_conversations" : "whatsapp_conversations";
+      const patch: any = { assigned_to: null, assigned_at: null, status: "aguardando" };
+      if (openConv.source === "whatsapp") {
+        patch.human_handoff = false;
+      }
+      const { error } = await (supabase as any).from(table).update(patch).eq("id", openConv.id);
+      if (error) throw error;
+      toast.success("Atendimento devolvido para a fila.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao devolver para a fila.");
+    } finally {
+      setActing(false);
+    }
+  };
+
   const openQueueTransfer = () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = queues.find((q) => q.key === transferQueueKey);
@@ -1289,6 +1311,12 @@ export default function K2TalksAgentWorkspace({
                       </Button>
                     </div>
                   </div>
+                  {openConv.assigned_to && (
+                    <Button size="sm" variant="outline" disabled={acting} onClick={handleReturnToQueue} className="w-full h-8 text-xs border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200">
+                      {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5 mr-1.5" />}
+                      Devolver para a fila
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" disabled={acting} onClick={handleClose} className="w-full h-8 text-xs border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200">
                     {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />}
                     Encerrar atendimento
