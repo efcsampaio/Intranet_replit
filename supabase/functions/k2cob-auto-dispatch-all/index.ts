@@ -246,8 +246,19 @@ async function dispatchBucket(
 }
 
 
+// MUTE temporário — Meta Cloud instável. Pausa disparos automáticos até 15:00 UTC (12:00 BRT) de 12/06/2026.
+const DISPATCH_MUTED_UNTIL = Date.parse("2026-06-12T15:00:00Z");
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  if (Date.now() < DISPATCH_MUTED_UNTIL) {
+    console.warn("[k2cob-auto-dispatch-all] MUTED until", new Date(DISPATCH_MUTED_UNTIL).toISOString());
+    return new Response(JSON.stringify({
+      ok: true, skipped: "meta_cloud_muted_temporariamente",
+      muted_until: new Date(DISPATCH_MUTED_UNTIL).toISOString(),
+    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
 
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
