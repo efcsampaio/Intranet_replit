@@ -48,7 +48,7 @@ const K2Talks = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const canManageQueues = user?.role === "admin" || user?.role === "supervisor";
   const isAdmin = user?.role === "admin";
-  const defaultTab = isAdmin ? "dashboard" : canManageQueues ? "atendimento" : "filas";
+  const defaultTab = canManageQueues ? "dashboard" : "filas";
   const activeTab = searchParams.get("tab") || defaultTab;
   const onTabChange = (v: string) => {
     const next = new URLSearchParams(searchParams);
