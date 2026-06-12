@@ -719,12 +719,28 @@ export default function K2TalksAgentWorkspace({
                           <SelectValue placeholder="Selecionar agente" />
                         </SelectTrigger>
                         <SelectContent>
-                          {(agentsByQueue[openConv.queue_key] ?? []).filter((a) => a.user_id !== openConv.assigned_to).map((a) => (
-                            <SelectItem key={a.user_id} value={a.user_id}>{a.name}</SelectItem>
-                          ))}
-                          {(agentsByQueue[openConv.queue_key] ?? []).length === 0 && (
-                            <SelectItem value="__none" disabled>Nenhum agente na fila</SelectItem>
-                          )}
+                          {(() => {
+                            const list = isManager
+                              ? onlineAgents
+                              : (agentsByQueue[openConv.queue_key] ?? []);
+                            const filtered = list.filter((a) => a.user_id !== openConv.assigned_to && a.user_id !== user?.id);
+                            if (filtered.length === 0) {
+                              return <SelectItem value="__none" disabled>Nenhum agente online {isManager ? "" : "na fila"}</SelectItem>;
+                            }
+                            return filtered.map((a) => {
+                              const tags = "queue_keys" in a ? (a as any).queue_keys as string[] : [];
+                              const queueNames = tags.map((k) => queues.find((q) => q.key === k)?.name).filter(Boolean).join(", ");
+                              return (
+                                <SelectItem key={a.user_id} value={a.user_id}>
+                                  <span className="inline-flex items-center gap-2">
+                                    <Circle className="h-2 w-2 fill-current text-emerald-400" />
+                                    {a.name}
+                                    {isManager && queueNames && <span className="text-[10px] text-muted-foreground">· {queueNames}</span>}
+                                  </span>
+                                </SelectItem>
+                              );
+                            });
+                          })()}
                         </SelectContent>
                       </Select>
                       <Button size="sm" variant="outline" disabled={!transferAgentId || acting} onClick={handleTransferAgent} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
