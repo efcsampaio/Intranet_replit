@@ -3,7 +3,7 @@
 // começa a falhar.
 //
 // TEMPORÁRIO (Evolution API instável): também envia o alerta como mensagem
-// WhatsApp via Meta Cloud para Felipe, Danilo e Cleyton. Janela de 24h
+// WhatsApp via Meta Cloud para Edson, Danilo e Cleyton. Janela de 24h
 // precisa estar aberta (cada um manda um "bom dia" para o número da Meta).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import webpush from "npm:web-push@3.6.7";
@@ -17,7 +17,7 @@ const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@k2network.c
 
 // Destinos do fallback Meta Cloud enquanto a Evolution está instável.
 const META_FALLBACK_PHONES = [
-  "5511981969605", // Felipe
+  "5511981969605", // Edson
   "5511953571064", // Danilo
   "5511992497924", // Cleyton
 ];
