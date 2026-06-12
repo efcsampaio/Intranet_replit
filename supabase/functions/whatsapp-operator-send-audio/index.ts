@@ -53,10 +53,23 @@ Deno.serve(async (req) => {
   const storage_path = String(body?.storage_path || "").trim();
   const clientName = body?.client_name ? String(body.client_name) : null;
   const mime = String(body?.mime_type || "audio/ogg").trim();
+  const fileName = body?.file_name ? String(body.file_name) : null;
+  const caption = body?.caption ? String(body.caption) : null;
   if (!phoneRaw || !storage_path) return json(400, { error: "phone_and_storage_path_required" });
 
   const phone = sanitizePhone(phoneRaw);
   if (!phone) return json(400, { error: "invalid_phone" });
+
+  // Detecta o tipo do anexo pelo mime — antes a função enviava SEMPRE como áudio
+  // e a Meta rejeitava imagens/documentos com "Unsupported Audio mime type".
+  const detectKind = (m: string): "image" | "audio" | "video" | "document" => {
+    const t = (m || "").toLowerCase();
+    if (t.startsWith("image/")) return "image";
+    if (t.startsWith("video/")) return "video";
+    if (t.startsWith("audio/")) return "audio";
+    return "document";
+  };
+  const kind = detectKind(mime);
 
   const creds = getCloudCredentials();
   if (!creds) return json(500, { error: "whatsapp_credentials_missing" });
@@ -94,20 +107,31 @@ Deno.serve(async (req) => {
   }
 
   const sendRes = await sendMedia({
-    creds, phone, kind: "audio", mediaUrl: signed.signedUrl,
+    creds, phone, kind, mediaUrl: signed.signedUrl,
+    caption: caption || undefined,
+    fileName: kind === "document" ? (fileName || "arquivo") : undefined,
   });
+
+  const displayContent = kind === "audio"
+    ? "[áudio]"
+    : kind === "image"
+    ? (caption ? `📷 ${caption}` : "[imagem]")
+    : kind === "video"
+    ? (caption ? `🎬 ${caption}` : "[vídeo]")
+    : `📎 ${fileName || "arquivo"}${caption ? `\n${caption}` : ""}`;
 
   if (!sendRes.ok) {
     await admin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
       role: "operator",
-      content: "[áudio]",
+      content: displayContent,
       status: "failed",
       error_detail: sendRes.error,
       metadata: {
         operator_id: operatorId, operator_login: operatorLogin,
         operator_name: operatorName, operator_email: operatorEmail,
-        client_name: clientName, media_type: "audio", media_url: signed.signedUrl,
+        client_name: clientName, media_type: kind, media_url: signed.signedUrl,
+        mime_type: mime, file_name: fileName,
       },
     });
     return json(502, { error: "meta_send_failed", detail: sendRes.error });
@@ -117,14 +141,15 @@ Deno.serve(async (req) => {
     .from("whatsapp_messages").insert({
       conversation_id: conversationId,
       role: "operator",
-      content: "[áudio]",
+      content: displayContent,
       wa_message_id: sendRes.messageId ?? null,
       status: "sent",
       metadata: {
         operator_id: operatorId, operator_login: operatorLogin,
         operator_name: operatorName, operator_email: operatorEmail,
         client_name: clientName,
-        media_type: "audio", media_url: signed.signedUrl, mime_type: mime,
+        media_type: kind, media_url: signed.signedUrl, mime_type: mime,
+        file_name: fileName, caption,
       },
     }).select("*").single();
   if (insErr) return json(500, { error: "log_failed", detail: insErr.message });

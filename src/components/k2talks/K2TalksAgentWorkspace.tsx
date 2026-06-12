@@ -627,7 +627,7 @@ export default function K2TalksAgentWorkspace({
       return { ok: !error && !(data as any)?.error, code: (data as any)?.error as string | undefined, message: (data as any)?.message as string | undefined };
     }
     const { data, error } = await supabase.functions.invoke("whatsapp-operator-send-audio", {
-      body: { phone: openConv.phone, storage_path, mime_type, client_name: openConv.client_name },
+      body: { phone: openConv.phone, storage_path, mime_type, file_name, caption: caption ?? "", client_name: openConv.client_name },
     });
     return { ok: !error && !(data as any)?.error, code: (data as any)?.error as string | undefined, message: (data as any)?.message as string | undefined };
   };
