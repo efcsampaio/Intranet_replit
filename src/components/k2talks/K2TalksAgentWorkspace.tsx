@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound } from "lucide-react";
+import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -96,6 +96,12 @@ export default function K2TalksAgentWorkspace({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [claiming, setClaiming] = useState(false);
+  const [agentsByQueue, setAgentsByQueue] = useState<Record<string, { user_id: string; name: string }[]>>({});
+  const [transferAgentId, setTransferAgentId] = useState<string>("");
+  const [transferQueueKey, setTransferQueueKey] = useState<string>("");
+  const [acting, setActing] = useState(false);
+
+  const isManager = allowQueueFilter;
 
   useEffect(() => {
     setSelectedQueue(initialQueueKey || "all");
@@ -349,9 +355,34 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  useEffect(() => {
+    if (!isManager || queues.length === 0) return;
+    (async () => {
+      const keys = queues.map((q) => q.key);
+      const { data: members } = await supabase
+        .from("k2talks_queue_agents" as any)
+        .select("queue_key,user_id")
+        .in("queue_key", keys)
+        .eq("active", true);
+      const userIds = Array.from(new Set(((members as any[]) ?? []).map((m) => m.user_id)));
+      if (userIds.length === 0) { setAgentsByQueue({}); return; }
+      const { data: profs } = await supabase
+        .from("profiles" as any)
+        .select("id,full_name,email")
+        .in("id", userIds);
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.id, p.full_name || p.email || p.id]));
+      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      ((members as any[]) ?? []).forEach((m) => {
+        (byQueue[m.queue_key] ||= []).push({ user_id: m.user_id, name: profMap.get(m.user_id) || m.user_id });
+      });
+      setAgentsByQueue(byQueue);
+    })();
+  }, [isManager, queues.map((q) => q.key).join(",")]);
+
   const handleSend = async () => {
     const body = draft.trim();
-    if (!body || !openConv || openConv.assigned_to !== user?.id) return;
+    if (!body || !openConv) return;
+    if (!isManager && openConv.assigned_to !== user?.id) return;
     setSending(true);
     try {
       const result = openConv.source === "k2cob"
@@ -368,8 +399,93 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
-  const canSend = !!openConv && openConv.assigned_to === user?.id;
-  const canClaim = !!openConv && (!openConv.assigned_to || allowQueueFilter || openConv.assigned_to === user?.id);
+  const handleClose = async () => {
+    if (!openConv) return;
+    setActing(true);
+    try {
+      if (openConv.source === "k2cob") {
+        const { error } = await supabase.rpc("k2cob_close" as any, { _conversation_id: openConv.id, _note: "Encerrado pelo supervisor." });
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({ status: "encerrada", human_handoff: false, assigned_to: null })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      }
+      toast.success("Atendimento encerrado.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao encerrar.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleTransferAgent = async () => {
+    if (!openConv || !transferAgentId) return;
+    setActing(true);
+    try {
+      if (openConv.source === "k2cob") {
+        const { error } = await supabase.rpc("k2cob_transfer" as any, {
+          _conversation_id: openConv.id,
+          _to_user_id: transferAgentId,
+          _note: "Transferido pelo supervisor.",
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({ assigned_to: transferAgentId, assigned_at: new Date().toISOString(), human_handoff: true, status: "handoff" })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      }
+      toast.success("Atendimento transferido.");
+      setTransferAgentId("");
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao transferir.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleTransferQueue = async () => {
+    if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
+    const targetQueue = queues.find((q) => q.key === transferQueueKey);
+    if (!targetQueue) return;
+    setActing(true);
+    try {
+      if (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") {
+        const { error } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({ queue_key: transferQueueKey, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      } else if (openConv.source === "k2cob" && (targetQueue.conversations_table === "k2cob_conversations" || targetQueue.conversations_table === "retencao_final_alvo")) {
+        const newOrigem = transferQueueKey === "retencao_final" ? "retencao_final" : "k2cob";
+        const { error } = await (supabase as any)
+          .from("k2cob_conversations")
+          .update({ origem: newOrigem, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      } else {
+        toast.error("Transferência entre filas de tipos diferentes não é suportada.");
+        return;
+      }
+      toast.success(`Movido para ${targetQueue.name}.`);
+      setTransferQueueKey("");
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao mover de fila.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const canSend = !!openConv && (openConv.assigned_to === user?.id || isManager);
+  const canClaim = !!openConv && (!openConv.assigned_to || isManager || openConv.assigned_to === user?.id);
 
   return (
     <div className="space-y-3">
@@ -482,6 +598,54 @@ export default function K2TalksAgentWorkspace({
               </div>
               {openConv.assigned_to !== user?.id && canClaim && (
                 <div className="p-4"><Button onClick={handleClaim} disabled={claiming} className="w-full bg-cyan-500 hover:bg-cyan-600 text-white">{claiming ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <UserPlus className="h-4 w-4 mr-2" />}Atender</Button></div>
+              )}
+              {isManager && (
+                <div className="px-4 pb-3 space-y-2 border-b border-border/40">
+                  <div className="text-[10px] uppercase tracking-wide text-slate-400">Ações do supervisor</div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] text-slate-400">Transferir para agente</label>
+                    <div className="flex gap-1.5">
+                      <Select value={transferAgentId} onValueChange={setTransferAgentId}>
+                        <SelectTrigger className="h-8 text-xs bg-slate-950/70 border-white/10 flex-1">
+                          <SelectValue placeholder="Selecionar agente" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(agentsByQueue[openConv.queue_key] ?? []).filter((a) => a.user_id !== openConv.assigned_to).map((a) => (
+                            <SelectItem key={a.user_id} value={a.user_id}>{a.name}</SelectItem>
+                          ))}
+                          {(agentsByQueue[openConv.queue_key] ?? []).length === 0 && (
+                            <SelectItem value="__none" disabled>Nenhum agente na fila</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Button size="sm" variant="outline" disabled={!transferAgentId || acting} onClick={handleTransferAgent} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] text-slate-400">Mover para outra fila</label>
+                    <div className="flex gap-1.5">
+                      <Select value={transferQueueKey} onValueChange={setTransferQueueKey}>
+                        <SelectTrigger className="h-8 text-xs bg-slate-950/70 border-white/10 flex-1">
+                          <SelectValue placeholder="Selecionar fila" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {queues.filter((q) => q.key !== openConv.queue_key).map((q) => (
+                            <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button size="sm" variant="outline" disabled={!transferQueueKey || acting} onClick={handleTransferQueue} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
+                        <MoveRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" disabled={acting} onClick={handleClose} className="w-full h-8 text-xs border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200">
+                    {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />}
+                    Encerrar atendimento
+                  </Button>
+                </div>
               )}
               <div className="px-4 pb-4 text-xs text-muted-foreground space-y-1.5 border-t border-border/40 pt-3 mt-1">
                 <div className="flex items-center gap-2"><Clock className="h-3.5 w-3.5" /><span>{openConv.assigned_to ? "Em atendimento" : "Aguardando atendimento"}</span></div>
