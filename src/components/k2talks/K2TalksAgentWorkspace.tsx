@@ -567,31 +567,60 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
-  const handleTransferQueue = async () => {
+  const openQueueTransfer = () => {
+    if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
+    const targetQueue = queues.find((q) => q.key === transferQueueKey);
+    if (!targetQueue) return;
+    // Validação de compatibilidade entre tipos de tabela
+    const sameTable =
+      (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") ||
+      (openConv.source === "k2cob" && (targetQueue.conversations_table === "k2cob_conversations" || targetQueue.conversations_table === "retencao_final_alvo"));
+    if (!sameTable) {
+      toast.error("Transferência entre filas de tipos diferentes não é suportada.");
+      return;
+    }
+    setQueueTransferAgentId("");
+    setQueueTransferOpen(true);
+  };
+
+  const handleConfirmQueueTransfer = async () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = queues.find((q) => q.key === transferQueueKey);
     if (!targetQueue) return;
     setActing(true);
     try {
+      const toAgent = queueTransferAgentId || null;
+      const baseAssign = toAgent
+        ? { assigned_to: toAgent, assigned_at: new Date().toISOString(), status: "em_atendimento" as const }
+        : { assigned_to: null, assigned_at: null, status: "aguardando" as const };
       if (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") {
+        const patch: any = {
+          queue_key: transferQueueKey,
+          ...baseAssign,
+          human_handoff: !!toAgent,
+        };
+        if (toAgent) patch.status = "handoff";
         const { error } = await (supabase as any)
           .from("whatsapp_conversations")
-          .update({ queue_key: transferQueueKey, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .update(patch)
           .eq("id", openConv.id);
         if (error) throw error;
-      } else if (openConv.source === "k2cob" && (targetQueue.conversations_table === "k2cob_conversations" || targetQueue.conversations_table === "retencao_final_alvo")) {
+      } else if (openConv.source === "k2cob") {
         const newOrigem = transferQueueKey === "retencao_final" ? "retencao_final" : "k2cob";
         const { error } = await (supabase as any)
           .from("k2cob_conversations")
-          .update({ origem: newOrigem, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .update({ origem: newOrigem, ...baseAssign })
           .eq("id", openConv.id);
         if (error) throw error;
-      } else {
-        toast.error("Transferência entre filas de tipos diferentes não é suportada.");
-        return;
       }
-      toast.success(`Movido para ${targetQueue.name}.`);
+      toast.success(
+        toAgent
+          ? `Movido para ${targetQueue.name} e atribuído ao agente.`
+          : `Movido para ${targetQueue.name}.`,
+      );
       setTransferQueueKey("");
+      setQueueTransferAgentId("");
+      setQueueTransferOpen(false);
       await loadConversations();
     } catch (e: any) {
       toast.error(e?.message || "Falha ao mover de fila.");
@@ -599,6 +628,8 @@ export default function K2TalksAgentWorkspace({
       setActing(false);
     }
   };
+
+
 
   const canSend = !!openConv && (openConv.assigned_to === user?.id || isManager);
   const canClaim = !!openConv && (!openConv.assigned_to || isManager || openConv.assigned_to === user?.id);
