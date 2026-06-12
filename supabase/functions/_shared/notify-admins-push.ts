@@ -1,14 +1,26 @@
 // Envia notificação push para todos os admins. Fire-and-forget.
 // Usado para alertar quando a Evolution API (ou outro serviço crítico)
 // começa a falhar.
+//
+// TEMPORÁRIO (Evolution API instável): também envia o alerta como mensagem
+// WhatsApp via Meta Cloud para Felipe, Danilo e Cleyton. Janela de 24h
+// precisa estar aberta (cada um manda um "bom dia" para o número da Meta).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import webpush from "npm:web-push@3.6.7";
+import { getCloudCredentials, sendText } from "./whatsapp-cloud.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
 const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@k2network.com.br";
+
+// Destinos do fallback Meta Cloud enquanto a Evolution está instável.
+const META_FALLBACK_PHONES = [
+  "5511981969605", // Felipe
+  "5511953571064", // Danilo
+  "5511992497924", // Cleyton
+];
 
 let vapidReady = false;
 function ensureVapid() {
@@ -22,6 +34,24 @@ function ensureVapid() {
 // Throttle: no máx 1 push por chave a cada 5 min (em memória do worker)
 const lastSent = new Map<string, number>();
 const THROTTLE_MS = 5 * 60 * 1000;
+
+async function sendMetaFallback(title: string, body: string) {
+  try {
+    const creds = getCloudCredentials();
+    if (!creds) return;
+    const text = `🔔 ${title}\n\n${body}`;
+    await Promise.all(
+      META_FALLBACK_PHONES.map((phone) =>
+        sendText({ creds, phone, text }).catch((e) =>
+          console.error("[notifyAdminsPush] meta fallback fail", phone, e instanceof Error ? e.message : String(e)),
+        ),
+      ),
+    );
+  } catch (e) {
+    console.error("[notifyAdminsPush] meta fallback error", e instanceof Error ? e.message : String(e));
+  }
+}
+
 
 export async function notifyAdminsPush(opts: {
   title: string;
