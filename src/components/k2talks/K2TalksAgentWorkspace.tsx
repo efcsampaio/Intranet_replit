@@ -496,6 +496,38 @@ export default function K2TalksAgentWorkspace({
     return () => { cancelled = true; clearInterval(t); };
   }, [user?.id, queues.map((q) => q.key).join(",")]);
 
+  // Lista de TODOS os agentes ativos por fila (online ou não) — usada no modal
+  // "Transferir para outra fila" para permitir atribuir mesmo agentes offline.
+  useEffect(() => {
+    if (queues.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const queueKeys = queues.map((q) => q.key);
+      const { data: members } = await supabase
+        .from("k2talks_queue_agents" as any)
+        .select("queue_key,user_id")
+        .in("queue_key", queueKeys)
+        .eq("active", true);
+      const userIds = Array.from(new Set(((members as any[]) ?? []).map((m) => m.user_id)));
+      if (userIds.length === 0) {
+        if (!cancelled) setAllMembersByQueue({});
+        return;
+      }
+      const { data: profs } = await supabase
+        .from("profiles" as any)
+        .select("user_id,name,email")
+        .in("user_id", userIds);
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
+      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      ((members as any[]) ?? []).forEach((m) => {
+        (byQueue[m.queue_key] ||= []).push({ user_id: m.user_id, name: (profMap.get(m.user_id) as string) || m.user_id });
+      });
+      Object.values(byQueue).forEach((arr) => arr.sort((a, b) => a.name.localeCompare(b.name)));
+      if (!cancelled) setAllMembersByQueue(byQueue);
+    })();
+    return () => { cancelled = true; };
+  }, [queues.map((q) => q.key).join(",")]);
+
   const handleSend = async () => {
     const body = draft.trim();
     if (!body || !openConv) return;
