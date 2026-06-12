@@ -1038,7 +1038,21 @@ export default function K2TalksAgentWorkspace({
                   <div className="font-semibold text-sm truncate uppercase">{openConv.client_name || openConv.phone}</div>
                   <div className="text-[11px] text-muted-foreground truncate">{openConv.phone}</div>
                 </div>
-                <Badge className={cn("text-[10px]", openConv.assigned_to ? "bg-cyan-500/15 text-cyan-200 border-cyan-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30")}>{openConv.assigned_to ? "Em atendimento" : "Aguardando"}</Badge>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge className={cn("text-[10px]", openConv.assigned_to ? "bg-cyan-500/15 text-cyan-200 border-cyan-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30")}>{openConv.assigned_to ? "Em atendimento" : "Aguardando"}</Badge>
+                  {openConv.assigned_to && (() => {
+                    const isMe = openConv.assigned_to === user?.id;
+                    const fromOnline = onlineAgents.find((a) => a.user_id === openConv.assigned_to)?.name;
+                    const fromMembers = Object.values(allMembersByQueue).flat().find((a) => a.user_id === openConv.assigned_to)?.name;
+                    const name = isMe ? (user?.name || "Você") : (fromOnline || fromMembers || "Atendente");
+                    return (
+                      <Badge className="text-[10px] bg-emerald-500/15 text-emerald-200 border-emerald-500/30 uppercase tracking-wide font-semibold">
+                        <User className="h-3 w-3 mr-1" />
+                        {name}
+                      </Badge>
+                    );
+                  })()}
+                </div>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-[#02060f]">
                 {loadingMessages ? (
