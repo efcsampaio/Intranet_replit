@@ -43,6 +43,10 @@ const lastSent = new Map<string, number>();
 const THROTTLE_MS = 5 * 60 * 1000;
 
 async function sendMetaFallback(title: string, body: string) {
+  if (metaMuted()) {
+    console.warn("[notifyAdminsPush] meta fallback MUTED until", new Date(META_MUTED_UNTIL).toISOString());
+    return;
+  }
   try {
     const creds = getCloudCredentials();
     if (!creds) return;
