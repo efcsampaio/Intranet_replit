@@ -1029,7 +1029,9 @@ export default function K2TalksAgentWorkspace({
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setQueueTransferOpen(false)} disabled={acting}>Cancelar</Button>
+            <Button variant="outline" onClick={() => setQueueTransferOpen(false)} disabled={acting} className="border-white/10 bg-slate-800/80 text-slate-100 hover:bg-slate-700 hover:text-white">
+              Cancelar
+            </Button>
             <Button onClick={handleConfirmQueueTransfer} disabled={acting} className="bg-cyan-500 hover:bg-cyan-600 text-white">
               {acting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <MoveRight className="h-4 w-4 mr-2" />}
               Confirmar
