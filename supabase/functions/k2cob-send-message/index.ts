@@ -10,6 +10,10 @@ import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { loadRetencaoFinalProtegidos } from "../_shared/blacklist.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
+// KILL SWITCH K2Cob — Meta/Evolution instáveis (12/06/2026).
+// Bloqueia envio manual de mensagens até 17:00 UTC (14:00 BRT) para não consumir limite diário.
+const K2COB_SEND_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -43,6 +47,18 @@ Deno.serve(async (req) => {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (Date.now() < K2COB_SEND_MUTED_UNTIL) {
+      console.warn("[k2cob-send-message] MUTED until", new Date(K2COB_SEND_MUTED_UNTIL).toISOString());
+      return new Response(
+        JSON.stringify({
+          error: "k2cob_whatsapp_muted",
+          message: "Envios K2Cob pausados temporariamente por instabilidade no WhatsApp.",
+          muted_until: new Date(K2COB_SEND_MUTED_UNTIL).toISOString(),
+        }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     const body = await req.json().catch(() => ({}));
@@ -155,6 +171,12 @@ Deno.serve(async (req) => {
     const r = await sendText({ creds, phone: conv.phone, text });
 
     if (!r.ok) {
+      if (r.response?.muted) {
+        return new Response(
+          JSON.stringify({ error: "k2cob_whatsapp_muted", details: r.response }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
       const outsideWindow =
         r.response?.error?.code === 131047 ||
         r.response?.error?.code === 131051;
