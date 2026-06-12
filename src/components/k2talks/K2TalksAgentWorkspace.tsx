@@ -1047,7 +1047,7 @@ export default function K2TalksAgentWorkspace({
                     const name = isMe ? (user?.name || "Você") : (fromOnline || fromMembers || "Atendente");
                     return (
                       <Badge className="text-[10px] bg-emerald-500/15 text-emerald-200 border-emerald-500/30 uppercase tracking-wide font-semibold">
-                        <UserIcon className="h-3 w-3 mr-1" />
+                        <User className="h-3 w-3 mr-1" />
                         {name}
                       </Badge>
                     );
