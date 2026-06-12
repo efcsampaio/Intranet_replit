@@ -206,7 +206,7 @@ const K2Talks = () => {
 
           <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
             <TabsList className="mb-4">
-              {isAdmin && (
+              {canManageQueues && (
                 <TabsTrigger value="dashboard" className="gap-2">
                   <BarChart3 className="h-4 w-4" />
                   Dashboard
