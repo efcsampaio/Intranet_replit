@@ -645,29 +645,44 @@ const K2TalksQueueDetail = () => {
                 </div>
               </Card>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
-                  <div className="text-3xl font-bold text-emerald-400 mt-1">
-                    {stats.online}
-                    <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
-                  </div>
-                </Card>
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
-                  <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
-                </Card>
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
-                  <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
-                </Card>
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
-                  <div className="text-sm font-semibold text-white mt-2 truncate">
-                    {persona ? persona.model.split("/")[1] || persona.model : "—"}
-                  </div>
-                </Card>
-              </div>
+              {!isQueueOperator && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
+                    <div className="text-3xl font-bold text-emerald-400 mt-1">
+                      {stats.online}
+                      <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
+                    </div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
+                    <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
+                    <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
+                    <div className="text-sm font-semibold text-white mt-2 truncate">
+                      {persona ? persona.model.split("/")[1] || persona.model : "—"}
+                    </div>
+                  </Card>
+                </div>
+              )}
+
+              {isQueueOperator && (
+                <div className="grid grid-cols-2 gap-3 mb-5">
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Minhas conversas</div>
+                    <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Disponíveis para atender</div>
+                    <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
+                  </Card>
+                </div>
+              )}
 
               <div className="grid gap-4 lg:grid-cols-5">
                 <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-2">
