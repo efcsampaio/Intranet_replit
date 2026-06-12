@@ -1,9 +1,8 @@
 // notify-master: notificações ao(s) master(s) via WhatsApp Cloud API.
-// Como notificações internas geralmente caem fora da janela de 24h, tentamos
-// `sendText` primeiro (rápido) e, se falhar com fora-de-janela, registramos
-// como skipped — futuro: usar template `notificacao_handoff_master` quando aprovado na Meta.
+// TEMPORÁRIO (Evolution instável): handoffs internos para masters saem direto
+// pela Meta Cloud, dentro da janela de 24h aberta pelo admin.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { sendHandoffText, evolutionConfigured } from "../_shared/handoff-sender.ts";
+import { getCloudCredentials, type SendResult, sendText } from "../_shared/whatsapp-cloud.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -32,6 +31,37 @@ interface Payload {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+const META_TEXT_LIMIT = 3800;
+
+function splitForMeta(text: string): string[] {
+  if (text.length <= META_TEXT_LIMIT) return [text];
+  const chunks: string[] = [];
+  let rest = text;
+  while (rest.length > META_TEXT_LIMIT) {
+    const slice = rest.slice(0, META_TEXT_LIMIT);
+    const cut = Math.max(slice.lastIndexOf("\n\n"), slice.lastIndexOf("\n"), slice.lastIndexOf(". "));
+    const end = cut > 1200 ? cut + (slice[cut] === "." ? 1 : 0) : META_TEXT_LIMIT;
+    chunks.push(rest.slice(0, end).trim());
+    rest = rest.slice(end).trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
+}
+
+async function sendMasterMetaText(phone: string, message: string): Promise<SendResult> {
+  const creds = getCloudCredentials();
+  if (!creds) return { ok: false, status: 0, response: {}, error: "Meta Cloud não configurada" };
+
+  let last: SendResult = { ok: true, status: 200, response: {} };
+  const parts = splitForMeta(message);
+  for (let i = 0; i < parts.length; i++) {
+    const prefix = parts.length > 1 ? `Parte ${i + 1}/${parts.length}\n\n` : "";
+    last = await sendText({ creds, phone, text: `${prefix}${parts[i]}` });
+    if (!last.ok) return last;
+  }
+  return last;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -43,8 +73,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (!evolutionConfigured()) {
-      return new Response(JSON.stringify({ ok: false, error: "Evolution API not configured" }), {
+    const creds = getCloudCredentials();
+    if (!creds) {
+      return new Response(JSON.stringify({ ok: false, error: "Meta Cloud not configured" }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -76,7 +107,7 @@ Deno.serve(async (req) => {
     let sent = 0;
     for (const c of contacts) {
       if (!c[flagByKind[body.kind]]) continue;
-      const result = await sendHandoffText({ phone: c.phone, text: body.message });
+      const result = await sendMasterMetaText(c.phone, body.message);
       await supabase.from("crm_master_notifications").insert({
         kind: body.kind,
         conversation_id: body.conversation_id ?? null,
