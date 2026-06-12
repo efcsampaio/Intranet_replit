@@ -92,11 +92,15 @@ async function postGraph(
         : `HTTP ${res.status}: ${JSON.stringify(json).slice(0, 400)}`,
     };
   } catch (e) {
+    clearTimeout(timeoutId);
+    const aborted = (e as any)?.name === "AbortError";
     return {
       ok: false,
       status: 0,
-      response: {},
-      error: e instanceof Error ? e.message : String(e),
+      response: aborted ? { timeout: true } : {},
+      error: aborted
+        ? "meta_graph_timeout_20s"
+        : e instanceof Error ? e.message : String(e),
     };
   }
 }
