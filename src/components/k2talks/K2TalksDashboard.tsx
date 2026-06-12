@@ -75,7 +75,10 @@ export function K2TalksDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const fetchData = useCallback(async (cancelRef: { current: boolean }) => {
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      setLoading(true);
       const r = RANGES.find((x) => x.value === range)!;
       // "Hoje" = desde 00:00 do dia atual (local). Demais ranges = janela rolante.
       const since =
@@ -173,7 +176,7 @@ export function K2TalksDashboard() {
     return () => {
       cancel = true;
     };
-  }, [range]);
+  }, [range, refreshKey]);
 
   const stats = useMemo(() => {
     const sent = rows.filter((r) => r.status === "sent").length;
