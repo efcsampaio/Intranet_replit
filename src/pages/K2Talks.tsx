@@ -48,7 +48,7 @@ const K2Talks = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const canManageQueues = user?.role === "admin" || user?.role === "supervisor";
   const isAdmin = user?.role === "admin";
-  const defaultTab = isAdmin ? "dashboard" : canManageQueues ? "atendimento" : "filas";
+  const defaultTab = canManageQueues ? "dashboard" : "filas";
   const activeTab = searchParams.get("tab") || defaultTab;
   const onTabChange = (v: string) => {
     const next = new URLSearchParams(searchParams);
@@ -206,7 +206,7 @@ const K2Talks = () => {
 
           <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
             <TabsList className="mb-4">
-              {isAdmin && (
+              {canManageQueues && (
                 <TabsTrigger value="dashboard" className="gap-2">
                   <BarChart3 className="h-4 w-4" />
                   Dashboard
@@ -371,11 +371,15 @@ const K2Talks = () => {
               )}
             </TabsContent>
 
-            {user?.role === "admin" && (
+            {canManageQueues && (
               <>
                 <TabsContent value="dashboard">
                   <K2TalksDashboard />
                 </TabsContent>
+              </>
+            )}
+            {user?.role === "admin" && (
+              <>
                 <TabsContent value="personas">
                   <K2TalksPersonas />
                 </TabsContent>
