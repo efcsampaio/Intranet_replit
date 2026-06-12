@@ -16,6 +16,7 @@ import { K2CobMessageMedia } from "@/components/k2cob/K2CobMessageMedia";
 import { WhatsAppStatusTicks } from "@/components/k2cob/WhatsAppStatusTicks";
 import RecordingWaveform from "@/components/k2cob/RecordingWaveform";
 import { BrowserMp3Recorder } from "@/lib/audio/mp3Recorder";
+import { useK2CobPaidWatcher } from "@/hooks/useK2CobPaidWatcher";
 
 type AgentStatus = "online" | "pausa" | "ausente";
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
@@ -122,6 +123,9 @@ export default function K2TalksAgentWorkspace({
   const [queueTransferAgentId, setQueueTransferAgentId] = useState<string>("");
 
   const [acting, setActing] = useState(false);
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [closeOutcome, setCloseOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso">("sucesso");
+  const [closeNote, setCloseNote] = useState("");
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
@@ -338,6 +342,16 @@ export default function K2TalksAgentWorkspace({
   }, [visible, openId]);
 
   const openConv = conversations.find((c) => c.id === openId) ?? null;
+
+  // Watcher: detecta pagamentos via IXC para conversas k2cob/retenção em atendimento
+  // do agente atual; faz piscar em verde no card da fila.
+  const watchedK2CobIds = useMemo(
+    () => conversations
+      .filter((c) => c.source === "k2cob" && c.assigned_to === user?.id && c.status !== "encerrada")
+      .map((c) => c.id),
+    [conversations, user?.id],
+  );
+  const { paidIds, clearPaid } = useK2CobPaidWatcher(watchedK2CobIds);
 
   const loadMessages = useCallback(async (conv: typeof openConv) => {
     if (!conv) {
@@ -762,18 +776,22 @@ export default function K2TalksAgentWorkspace({
 
   const handleClose = async () => {
     if (!openConv) return;
+    // Para filas k2cob/retenção_final, abrimos modal com seleção de resultado
+    if (openConv.source === "k2cob") {
+      const pixPending = !!openConv.pix_sent_at && !openConv.payment_confirmed_at;
+      const isPaid = paidIds.has(openConv.id) || !!openConv.payment_confirmed_at;
+      setCloseOutcome(isPaid ? "sucesso" : pixPending ? "aguardando_pagamento" : "sucesso");
+      setCloseNote("");
+      setCloseDialogOpen(true);
+      return;
+    }
     setActing(true);
     try {
-      if (openConv.source === "k2cob") {
-        const { error } = await supabase.rpc("k2cob_close" as any, { _conversation_id: openConv.id, _note: "Encerrado pelo supervisor." });
-        if (error) throw error;
-      } else {
-        const { error } = await (supabase as any)
-          .from("whatsapp_conversations")
-          .update({ status: "encerrada", human_handoff: false, assigned_to: null })
-          .eq("id", openConv.id);
-        if (error) throw error;
-      }
+      const { error } = await (supabase as any)
+        .from("whatsapp_conversations")
+        .update({ status: "encerrada", human_handoff: false, assigned_to: null })
+        .eq("id", openConv.id);
+      if (error) throw error;
       toast.success("Atendimento encerrado.");
       setOpenId(null);
       await loadConversations();
@@ -783,6 +801,33 @@ export default function K2TalksAgentWorkspace({
       setActing(false);
     }
   };
+
+  const submitCloseK2Cob = async () => {
+    if (!openConv) return;
+    setActing(true);
+    try {
+      const { error } = await supabase.rpc("k2cob_close" as any, {
+        _conversation_id: openConv.id,
+        _note: closeNote.trim() || null,
+        _outcome: closeOutcome,
+      });
+      if (error) throw error;
+      toast.success(
+        closeOutcome === "aguardando_pagamento"
+          ? "Atendimento marcado como aguardando pagamento."
+          : "Atendimento encerrado.",
+      );
+      clearPaid(openConv.id);
+      setCloseDialogOpen(false);
+      if (closeOutcome !== "aguardando_pagamento") setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao encerrar.");
+    } finally {
+      setActing(false);
+    }
+  };
+
 
   const handleTransferAgent = async () => {
     if (!openConv || !transferAgentId) return;
@@ -1023,15 +1068,17 @@ export default function K2TalksAgentWorkspace({
                 {visible.map((c) => {
                   const selected = c.id === openId;
                   const hasUnread = c.unread_count > 0;
+                  const isPaid = paidIds.has(c.id) || !!c.payment_confirmed_at;
                   return (
                     <li key={`${c.source}:${c.id}`}>
-                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10")}>
+                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10", isPaid && "border-l-2 border-emerald-400 bg-emerald-500/10 animate-pulse")}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold uppercase truncate text-foreground">{c.client_name || c.phone}</span>
-                          {hasUnread && <span className="shrink-0 text-[10px] text-white rounded-full px-1.5 py-0.5 bg-amber-500">{c.unread_count}</span>}
+                          {isPaid && <span className="shrink-0 text-[9px] text-emerald-100 rounded-full px-1.5 py-0.5 bg-emerald-600 uppercase tracking-wide">Pago</span>}
+                          {hasUnread && !isPaid && <span className="shrink-0 text-[10px] text-white rounded-full px-1.5 py-0.5 bg-amber-500">{c.unread_count}</span>}
                         </div>
                         <div className="mt-0.5 text-[10px] text-muted-foreground truncate">{c.queue_name} · {normalizePhone(c.phone)}</div>
-                        <div className="mt-1 text-[10px] text-amber-300/80">{timeLabel(c.last_inbound_at || c.last_message_at)}</div>
+                        <div className={cn("mt-1 text-[10px]", isPaid ? "text-emerald-300" : "text-amber-300/80")}>{isPaid ? "Pagamento confirmado — encerrar atendimento" : timeLabel(c.last_inbound_at || c.last_message_at)}</div>
                       </button>
                     </li>
                   );
@@ -1318,6 +1365,80 @@ export default function K2TalksAgentWorkspace({
             <Button onClick={handleConfirmQueueTransfer} disabled={acting} className="bg-cyan-500 hover:bg-cyan-600 text-white">
               {acting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <MoveRight className="h-4 w-4 mr-2" />}
               Confirmar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={closeDialogOpen} onOpenChange={(o) => { if (!acting) setCloseDialogOpen(o); }}>
+        <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
+          <DialogHeader>
+            <DialogTitle>Encerrar atendimento</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Selecione o resultado e adicione uma observação opcional.
+            </DialogDescription>
+          </DialogHeader>
+
+          {openConv && !!openConv.pix_sent_at && !openConv.payment_confirmed_at && !paidIds.has(openConv.id) && (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+              PIX enviado e pagamento ainda não confirmado — recomendamos manter como <strong>aguardando pagamento</strong>.
+            </div>
+          )}
+          {openConv && (paidIds.has(openConv.id) || !!openConv.payment_confirmed_at) && (
+            <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+              Pagamento confirmado no IXC — encerre como <strong>finalizado com sucesso</strong>.
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs text-slate-300">Resultado do atendimento</label>
+            <Select value={closeOutcome} onValueChange={(v) => setCloseOutcome(v as any)}>
+              <SelectTrigger className="bg-slate-900 border-white/10 text-slate-100">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+                <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
+                <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
+                <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+              </SelectContent>
+            </Select>
+            {closeOutcome === "aguardando_pagamento" && (
+              <p className="text-[11px] text-slate-400">
+                A conversa continua na sua lista com status "aguardando pagamento" para você acompanhar a confirmação e encerrar em definitivo depois.
+              </p>
+            )}
+          </div>
+
+          <Textarea
+            value={closeNote}
+            onChange={(e) => setCloseNote(e.target.value)}
+            placeholder="Observação (opcional)"
+            rows={4}
+            maxLength={500}
+            className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
+          />
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCloseDialogOpen(false)}
+              disabled={acting}
+              className="bg-slate-900 border-white/10 text-slate-100 hover:bg-slate-800 hover:text-white"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={submitCloseK2Cob}
+              disabled={acting}
+              className={cn(
+                "text-white",
+                closeOutcome === "aguardando_pagamento" ? "bg-amber-500 hover:bg-amber-600" :
+                closeOutcome === "sucesso" ? "bg-emerald-500 hover:bg-emerald-600" :
+                "bg-rose-500 hover:bg-rose-600",
+              )}
+            >
+              {acting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {closeOutcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
             </Button>
           </DialogFooter>
         </DialogContent>
