@@ -1982,6 +1982,48 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_resend_queue: {
+        Row: {
+          attempts: number
+          body: string
+          conversation_id: string | null
+          created_at: string
+          error: string | null
+          id: string
+          original_message_id: string | null
+          phone: string
+          sent_at: string | null
+          status: string
+          wa_message_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          body: string
+          conversation_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          original_message_id?: string | null
+          phone: string
+          sent_at?: string | null
+          status?: string
+          wa_message_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          conversation_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          original_message_id?: string | null
+          phone?: string
+          sent_at?: string | null
+          status?: string
+          wa_message_id?: string | null
+        }
+        Relationships: []
+      }
       k2cob_sync_runs: {
         Row: {
           atualizados: number | null
