@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -272,7 +272,7 @@ export default function K2CobSupervisorCardModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-slate-950 border-white/10 text-slate-100 max-w-3xl">
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100 max-w-3xl w-[95vw] max-h-[92vh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {selected && (
@@ -560,6 +560,13 @@ function SupervisorConversationDetail({
   const [messages, setMessages] = useState<any[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(true);
   const [events, setEvents] = useState<any[]>([]);
+  const msgsEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!loadingMsgs && messages.length > 0) {
+      msgsEndRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [loadingMsgs, messages]);
 
   const [closeOpen, setCloseOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -574,7 +581,7 @@ function SupervisorConversationDetail({
           .select("id, direction, body, wa_status, error_detail, created_at, imported_from")
           .eq("conversation_id", conv.id)
           .order("created_at", { ascending: false })
-          .limit(20),
+          .limit(50),
         supabase
           .from("k2cob_conversation_events" as any)
           .select("id, event_type, note, created_at, from_user_id, to_user_id")
@@ -597,7 +604,7 @@ function SupervisorConversationDetail({
     : null;
 
   return (
-    <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+    <div className="space-y-3">
       {paid && (
         <div className="p-3 rounded border-2 border-emerald-400/70 bg-emerald-500/15 animate-pulse">
           <div className="text-sm font-bold text-emerald-200 flex items-center gap-2">
@@ -699,7 +706,7 @@ function SupervisorConversationDetail({
         <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 flex items-center gap-1">
           <MessageSquare className="h-3 w-3" /> Últimas mensagens
         </div>
-        <div className="rounded border border-white/10 bg-[#02060f] p-2 space-y-1.5 max-h-48 overflow-y-auto">
+        <div className="rounded border border-white/10 bg-[#02060f] p-2 space-y-1.5 max-h-72 md:max-h-96 overflow-y-auto">
           {loadingMsgs ? (
             <div className="h-16 rounded bg-muted/30 animate-pulse" />
           ) : messages.length === 0 ? (
@@ -762,7 +769,7 @@ function SupervisorConversationDetail({
               );
             })
           )}
-
+          <div ref={msgsEndRef} />
         </div>
       </div>
 
