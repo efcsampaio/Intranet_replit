@@ -820,7 +820,7 @@ export default function K2TalksAgentWorkspace({
                           ))}
                         </SelectContent>
                       </Select>
-                      <Button size="sm" variant="outline" disabled={!transferQueueKey || acting} onClick={handleTransferQueue} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
+                      <Button size="sm" variant="outline" disabled={!transferQueueKey || acting} onClick={openQueueTransfer} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
                         <MoveRight className="h-3.5 w-3.5" />
                       </Button>
                     </div>
