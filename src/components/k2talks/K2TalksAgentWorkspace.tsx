@@ -368,7 +368,6 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
-  useEffect(() => {
   // Presence: ao logar, inicializa em "pausa" (preserva status existente se já houver) e mantém heartbeat
   useEffect(() => {
     if (!user?.id) return;
