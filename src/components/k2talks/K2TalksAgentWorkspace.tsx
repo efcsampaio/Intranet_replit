@@ -369,28 +369,104 @@ export default function K2TalksAgentWorkspace({
   };
 
   useEffect(() => {
-    if (!isManager || queues.length === 0) return;
+  // Presence: ao logar, inicializa em "pausa" (preserva status existente se já houver) e mantém heartbeat
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
     (async () => {
-      const keys = queues.map((q) => q.key);
+      const { data: existing } = await supabase
+        .from("k2cob_agent_presence" as any)
+        .select("status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      const initial: AgentStatus = ((existing as any)?.status as AgentStatus) || "pausa";
+      if (cancelled) return;
+      setMyStatus(initial);
+      myStatusRef.current = initial;
+      await (supabase as any)
+        .from("k2cob_agent_presence")
+        .upsert(
+          { user_id: user.id, status: initial, last_heartbeat: new Date().toISOString(), entered_at: new Date().toISOString() },
+          { onConflict: "user_id" },
+        );
+    })();
+    const tick = setInterval(async () => {
+      await (supabase as any)
+        .from("k2cob_agent_presence")
+        .update({ status: myStatusRef.current, last_heartbeat: new Date().toISOString() })
+        .eq("user_id", user.id);
+    }, HEARTBEAT_MS);
+    return () => { cancelled = true; clearInterval(tick); };
+  }, [user?.id]);
+
+  const updateMyStatus = async (next: AgentStatus) => {
+    if (!user?.id) return;
+    setMyStatus(next);
+    myStatusRef.current = next;
+    const { error } = await (supabase as any)
+      .from("k2cob_agent_presence")
+      .upsert(
+        { user_id: user.id, status: next, last_heartbeat: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+    if (error) toast.error("Falha ao atualizar status.");
+  };
+
+  // Lista de agentes ONLINE para transferência (filtra por janela de heartbeat)
+  useEffect(() => {
+    if (!user?.id || queues.length === 0) return;
+    let cancelled = false;
+    const load = async () => {
+      const sinceIso = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
+      // 1) presença online recente
+      const { data: presence } = await supabase
+        .from("k2cob_agent_presence" as any)
+        .select("user_id,status,last_heartbeat")
+        .eq("status", "online")
+        .gte("last_heartbeat", sinceIso);
+      const onlineIds = ((presence as any[]) ?? []).map((p) => p.user_id);
+      if (onlineIds.length === 0) {
+        if (!cancelled) { setOnlineAgents([]); setAgentsByQueue({}); }
+        return;
+      }
+      // 2) memberships de fila para esses agentes
+      const queueKeys = queues.map((q) => q.key);
       const { data: members } = await supabase
         .from("k2talks_queue_agents" as any)
         .select("queue_key,user_id")
-        .in("queue_key", keys)
+        .in("user_id", onlineIds)
+        .in("queue_key", queueKeys)
         .eq("active", true);
-      const userIds = Array.from(new Set(((members as any[]) ?? []).map((m) => m.user_id)));
-      if (userIds.length === 0) { setAgentsByQueue({}); return; }
+      // 3) profiles
       const { data: profs } = await supabase
         .from("profiles" as any)
         .select("id,full_name,email")
-        .in("id", userIds);
+        .in("id", onlineIds);
       const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.id, p.full_name || p.email || p.id]));
-      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      const queuesByUser: Record<string, string[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
-        (byQueue[m.queue_key] ||= []).push({ user_id: m.user_id, name: profMap.get(m.user_id) || m.user_id });
+        (queuesByUser[m.user_id] ||= []).push(m.queue_key);
       });
-      setAgentsByQueue(byQueue);
-    })();
-  }, [isManager, queues.map((q) => q.key).join(",")]);
+      const list = onlineIds.map((uid) => ({
+        user_id: uid,
+        name: (profMap.get(uid) as string) || uid,
+        queue_keys: queuesByUser[uid] || [],
+      }));
+      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      list.forEach((a) => {
+        a.queue_keys.forEach((qk) => {
+          (byQueue[qk] ||= []).push({ user_id: a.user_id, name: a.name });
+        });
+      });
+      if (!cancelled) {
+        setOnlineAgents(list);
+        setAgentsByQueue(byQueue);
+      }
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [user?.id, queues.map((q) => q.key).join(",")]);
 
   const handleSend = async () => {
     const body = draft.trim();
