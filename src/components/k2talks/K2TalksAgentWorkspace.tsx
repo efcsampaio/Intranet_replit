@@ -122,6 +122,14 @@ export default function K2TalksAgentWorkspace({
   const [queueTransferAgentId, setQueueTransferAgentId] = useState<string>("");
 
   const [acting, setActing] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [recStream, setRecStream] = useState<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const micRecorderRef = useRef<BrowserMp3Recorder | null>(null);
+  const recStreamRef = useRef<MediaStream | null>(null);
+  const recTimerRef = useRef<number | null>(null);
   const [myStatus, setMyStatus] = useState<AgentStatus>("pausa");
   const myStatusRef = useRef<AgentStatus>("pausa");
   useEffect(() => { myStatusRef.current = myStatus; }, [myStatus]);
