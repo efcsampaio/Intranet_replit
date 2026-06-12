@@ -295,21 +295,31 @@ export default function K2TalksAgentWorkspace({
     rows.sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
     setConversations(rows);
     setLoading(false);
+    didInitialLoadRef.current = true;
   };
 
   useEffect(() => {
+    didInitialLoadRef.current = false;
     loadConversations();
   }, [user?.id, selectedQueue, queues.length]);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleReload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadConversations({ silent: true }), 800);
+    };
     const channel = supabase
       .channel(`k2talks_workspace_${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_conversations" }, () => loadConversations())
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_conversations" }, () => loadConversations())
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_messages" }, () => loadConversations())
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_messages" }, () => loadConversations())
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_conversations" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_conversations" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "k2cob_messages" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "whatsapp_messages" }, scheduleReload)
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
   }, [user?.id, selectedQueue, queues.length]);
 
   const aguardando = useMemo(() => conversations.filter((c) => !c.assigned_to || c.status === "aguardando"), [conversations]);
