@@ -123,6 +123,9 @@ export default function K2TalksAgentWorkspace({
   const [queueTransferAgentId, setQueueTransferAgentId] = useState<string>("");
 
   const [acting, setActing] = useState(false);
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [closeOutcome, setCloseOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso">("sucesso");
+  const [closeNote, setCloseNote] = useState("");
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
