@@ -33,6 +33,7 @@ function normalizePhone(p?: string | null) {
 
 function isSelfAssign(callerId: string, assigneeId: string) {
   return callerId === assigneeId;
+}
 
 
 Deno.serve(async (req) => {
