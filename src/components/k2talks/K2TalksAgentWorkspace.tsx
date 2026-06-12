@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight, Circle } from "lucide-react";
+import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight, Circle, Paperclip, Mic, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { K2CobMessageMedia } from "@/components/k2cob/K2CobMessageMedia";
 import { WhatsAppStatusTicks } from "@/components/k2cob/WhatsAppStatusTicks";
+import RecordingWaveform from "@/components/k2cob/RecordingWaveform";
+import { BrowserMp3Recorder } from "@/lib/audio/mp3Recorder";
 
 type AgentStatus = "online" | "pausa" | "ausente";
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
@@ -120,6 +122,14 @@ export default function K2TalksAgentWorkspace({
   const [queueTransferAgentId, setQueueTransferAgentId] = useState<string>("");
 
   const [acting, setActing] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [recStream, setRecStream] = useState<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const micRecorderRef = useRef<BrowserMp3Recorder | null>(null);
+  const recStreamRef = useRef<MediaStream | null>(null);
+  const recTimerRef = useRef<number | null>(null);
   const [myStatus, setMyStatus] = useState<AgentStatus>("pausa");
   const myStatusRef = useRef<AgentStatus>("pausa");
   useEffect(() => { myStatusRef.current = myStatus; }, [myStatus]);
@@ -566,6 +576,143 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  // ============================================================
+  // Anexos e áudio (replica K2Cob para todas as filas do K2Talks)
+  // ============================================================
+  const isK2Cob = openConv?.source === "k2cob";
+  const attachmentsBucket = isK2Cob ? "k2cob-attachments" : "whatsapp-attachments";
+
+  const sendMediaViaEdge = async (storage_path: string, mime_type: string, file_name: string, caption?: string) => {
+    if (!openConv) return { ok: false as const, code: "no_conv" };
+    if (isK2Cob) {
+      const { data, error } = await supabase.functions.invoke("k2cob-send-attachment", {
+        body: { conversation_id: openConv.id, storage_path, mime_type, file_name, caption: caption ?? "" },
+      });
+      return { ok: !error && !(data as any)?.error, code: (data as any)?.error as string | undefined, message: (data as any)?.message as string | undefined };
+    }
+    const { data, error } = await supabase.functions.invoke("whatsapp-operator-send-audio", {
+      body: { phone: openConv.phone, storage_path, mime_type, client_name: openConv.client_name },
+    });
+    return { ok: !error && !(data as any)?.error, code: (data as any)?.error as string | undefined, message: (data as any)?.message as string | undefined };
+  };
+
+  const handleAttachClick = () => {
+    if (!canSend || uploading || sending || recording) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !openConv) return;
+    if (file.size > 16 * 1024 * 1024) { toast.error("Arquivo muito grande (máx 16 MB)."); return; }
+    setUploading(true);
+    try {
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const safeBase = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 60) || "anexo";
+      const prefix = isK2Cob ? openConv.id : (user?.id ?? openConv.id);
+      const path = `${prefix}/${Date.now()}_${safeBase}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from(attachmentsBucket)
+        .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+      if (upErr) { toast.error("Falha no upload do arquivo."); return; }
+      const r = await sendMediaViaEdge(path, file.type || "application/octet-stream", file.name, draft.trim());
+      if (!r.ok) {
+        toast.error(
+          r.code === "outside_24h_window"
+            ? "Fora da janela de 24h — o cliente precisa enviar uma mensagem primeiro."
+            : r.message || "Falha ao enviar anexo.",
+        );
+        return;
+      }
+      setDraft("");
+      toast.success("Anexo enviado.");
+    } finally { setUploading(false); }
+  };
+
+  const uploadAudioBlob = async (blob: Blob, mime: string) => {
+    if (!openConv) return;
+    setUploading(true);
+    try {
+      const ext = mime.includes("mp4") ? "mp4"
+        : mime.includes("mpeg") ? "mp3"
+        : mime.includes("wav") ? "wav"
+        : mime.includes("webm") ? "webm"
+        : "ogg";
+      const prefix = isK2Cob ? openConv.id : (user?.id ?? openConv.id);
+      const path = `${prefix}/${Date.now()}_audio.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from(attachmentsBucket)
+        .upload(path, blob, { contentType: mime, upsert: false });
+      if (upErr) { toast.error("Falha no upload do áudio."); return; }
+      const r = await sendMediaViaEdge(path, mime, `audio.${ext}`);
+      if (!r.ok) {
+        toast.error(
+          r.code === "outside_24h_window"
+            ? "Fora da janela de 24h — peça ao cliente para enviar algo primeiro."
+            : r.message || "Falha ao enviar áudio.",
+        );
+        return;
+      }
+      toast.success("Áudio enviado.");
+    } finally { setUploading(false); }
+  };
+
+  const cleanupRecording = () => {
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    if (recStreamRef.current) {
+      recStreamRef.current.getTracks().forEach((t) => t.stop());
+      recStreamRef.current = null;
+    }
+    setRecStream(null);
+    setRecSeconds(0);
+    setRecording(false);
+  };
+
+  const handleStartRecord = async () => {
+    if (!canSend || uploading || sending || recording) return;
+    try {
+      const visStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recStreamRef.current = visStream;
+      setRecStream(visStream);
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
+      const rec = new BrowserMp3Recorder({ bitRate: 96 });
+      await rec.start(visStream);
+      micRecorderRef.current = rec;
+    } catch (err) {
+      console.error(err);
+      cleanupRecording();
+      toast.error("Não foi possível acessar o microfone.");
+    }
+  };
+
+  const handleStopRecord = async () => {
+    const rec = micRecorderRef.current;
+    if (!rec) return;
+    try {
+      const audioBlob = await rec.stop();
+      micRecorderRef.current = null;
+      cleanupRecording();
+      if (audioBlob.size < 1500) { toast.error("Áudio muito curto."); return; }
+      await uploadAudioBlob(audioBlob, "audio/mpeg");
+    } catch (err) {
+      console.error(err);
+      cleanupRecording();
+      toast.error("Falha ao finalizar gravação.");
+    }
+  };
+
+  const handleCancelRecord = () => {
+    const rec = micRecorderRef.current;
+    if (rec) { try { rec.cancel(); } catch {} }
+    micRecorderRef.current = null;
+    cleanupRecording();
+  };
+
+
+
   const handleClose = async () => {
     if (!openConv) return;
     setActing(true);
@@ -878,11 +1025,77 @@ export default function K2TalksAgentWorkspace({
                 })}
               </div>
               <div className="border-t border-border/40 p-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,audio/*,video/mp4"
+                  onChange={handleFileSelected}
+                />
+                {recording && (
+                  <div className="mb-2">
+                    <RecordingWaveform stream={recStream} seconds={recSeconds} />
+                  </div>
+                )}
                 <div className="flex items-end gap-2">
-                  <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={canSend ? "Escreva uma mensagem…" : "Clique em Atender para responder este cliente"} disabled={!canSend || sending} maxLength={4000} rows={2} className="resize-none bg-background/40" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (draft.trim()) handleSend(); } }} />
-                  <Button onClick={handleSend} disabled={!canSend || sending || !draft.trim()} className="bg-cyan-500 hover:bg-cyan-600 text-white">{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleAttachClick}
+                    disabled={!canSend || uploading || sending || recording}
+                    title="Anexar arquivo (PDF, imagem, áudio...)"
+                    className="shrink-0 text-cyan-300 hover:bg-cyan-500 hover:text-white"
+                  >
+                    {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
+                  </Button>
+                  <Textarea
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder={recording ? "Gravando áudio…" : canSend ? "Escreva uma mensagem… (ou anexe 📎 / grave 🎤)" : "Clique em Atender para responder este cliente"}
+                    disabled={!canSend || sending || recording}
+                    maxLength={4000}
+                    rows={2}
+                    className="resize-none bg-background/40"
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (canSend && draft.trim()) handleSend(); } }}
+                  />
+                  {recording && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleCancelRecord}
+                      title="Cancelar gravação"
+                      className="shrink-0 text-muted-foreground"
+                    >
+                      <X className="h-5 w-5" />
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant={recording ? "default" : "ghost"}
+                    size="icon"
+                    onClick={recording ? handleStopRecord : handleStartRecord}
+                    disabled={!canSend || uploading || sending}
+                    title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+                    className={cn(
+                      "shrink-0 text-cyan-300 hover:bg-cyan-500 hover:text-white",
+                      recording && "bg-green-500 text-white hover:bg-green-600 hover:text-white",
+                    )}
+                  >
+                    {recording ? <Send className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  </Button>
+                  <Button onClick={handleSend} disabled={!canSend || sending || recording || !draft.trim()} className="bg-cyan-500 hover:bg-cyan-600 text-white">
+                    {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </Button>
                 </div>
+                <p className="text-[10px] text-muted-foreground mt-1.5">
+                  {recording
+                    ? "Gravando em MP3 — toque no botão verde para enviar, ou ✕ para cancelar."
+                    : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
+                </p>
               </div>
+
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground p-8 text-center"><MessageSquareDashed className="h-12 w-12 mb-3" /><p className="text-sm">Selecione um atendimento para visualizar a conversa.</p></div>
