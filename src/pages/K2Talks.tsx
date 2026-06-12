@@ -173,7 +173,7 @@ const K2Talks = () => {
         <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
         <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
         <main className="md:pl-16 pt-14">
-          <div className="max-w-[1400px] mx-auto p-3 md:p-6">
+          <div className="max-w-[1800px] mx-auto p-3 md:p-6">
             <K2TalksAgentWorkspace
               initialQueueKey={assignedQueueKeys[0]}
             />
@@ -190,7 +190,7 @@ const K2Talks = () => {
       <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
       <main className="md:pl-16 pt-14">
-        <div className="max-w-[1400px] mx-auto p-3 md:p-6">
+        <div className="max-w-[1800px] mx-auto p-3 md:p-6">
           <div className="mb-6">
             <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-3">
               <MessagesSquare className="h-7 w-7 text-cyan-400" />
@@ -237,8 +237,10 @@ const K2Talks = () => {
             </TabsList>
 
             {canManageQueues && (
-              <TabsContent value="atendimento">
-                <K2TalksAgentWorkspace allowQueueFilter />
+              <TabsContent value="atendimento" className="-mx-3 md:-mx-6">
+                <div className="px-3 md:px-4">
+                  <K2TalksAgentWorkspace allowQueueFilter />
+                </div>
               </TabsContent>
             )}
 

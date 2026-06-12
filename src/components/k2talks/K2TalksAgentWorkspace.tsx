@@ -172,13 +172,14 @@ export default function K2TalksAgentWorkspace({
     return queues.filter((q) => q.key === selectedQueue);
   }, [queues, selectedQueue]);
 
-  const loadConversations = async () => {
+  const didInitialLoadRef = useRef(false);
+  const loadConversations = async (opts?: { silent?: boolean }) => {
     if (!user?.id || selectedQueues.length === 0) {
       setConversations([]);
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!opts?.silent && !didInitialLoadRef.current) setLoading(true);
     const queueByKey = new Map(queues.map((q) => [q.key, q]));
     const enabledKeys = new Set(selectedQueues.map((q) => q.key));
     const rows: TalkConversation[] = [];
@@ -294,21 +295,31 @@ export default function K2TalksAgentWorkspace({
     rows.sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
     setConversations(rows);
     setLoading(false);
+    didInitialLoadRef.current = true;
   };
 
   useEffect(() => {
+    didInitialLoadRef.current = false;
     loadConversations();
   }, [user?.id, selectedQueue, queues.length]);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleReload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadConversations({ silent: true }), 800);
+    };
     const channel = supabase
       .channel(`k2talks_workspace_${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_conversations" }, () => loadConversations())
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_conversations" }, () => loadConversations())
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_messages" }, () => loadConversations())
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_messages" }, () => loadConversations())
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_conversations" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_conversations" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "k2cob_messages" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "whatsapp_messages" }, scheduleReload)
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
   }, [user?.id, selectedQueue, queues.length]);
 
   const aguardando = useMemo(() => conversations.filter((c) => !c.assigned_to || c.status === "aguardando"), [conversations]);
@@ -1318,7 +1329,19 @@ export default function K2TalksAgentWorkspace({
 
 function QueueTab({ active, tone, onClick, label, count }: { active: boolean; tone: "amber" | "cyan" | "slate"; onClick: () => void; label: string; count: number }) {
   const activeClass = tone === "amber" ? "bg-amber-500/15 text-amber-300 border-amber-500/40" : tone === "cyan" ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40" : "bg-slate-500/15 text-slate-200 border-slate-500/40";
-  return <button onClick={onClick} className={cn("text-[10px] uppercase tracking-wide font-medium py-1.5 rounded border", active ? activeClass : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground")}>{label}<span className="ml-1 text-[10px] opacity-80">({count})</span></button>;
+  return (
+    <button
+      onClick={onClick}
+      title={`${label} (${count})`}
+      className={cn(
+        "min-w-0 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded border text-[10px] font-semibold tracking-tight",
+        active ? activeClass : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground",
+      )}
+    >
+      <span className="truncate">{label}</span>
+      <span className="shrink-0 opacity-80 tabular-nums">{count}</span>
+    </button>
+  );
 }
 
 function QueueInfo({ conversation }: { conversation: TalkConversation }) {
