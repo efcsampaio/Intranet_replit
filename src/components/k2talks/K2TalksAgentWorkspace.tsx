@@ -909,16 +909,25 @@ export default function K2TalksAgentWorkspace({
                               : (agentsByQueue[openConv.queue_key] ?? []);
                             const filtered = list.filter((a) => a.user_id !== openConv.assigned_to && a.user_id !== user?.id);
                             if (filtered.length === 0) {
-                              return <SelectItem value="__none" disabled>Nenhum agente online {isManager ? "" : "na fila"}</SelectItem>;
+                              return <SelectItem value="__none" disabled>Nenhum agente disponível {isManager ? "" : "na fila"}</SelectItem>;
                             }
-                            return filtered.map((a) => {
+                            // online primeiro, pausa depois
+                            const sorted = [...filtered].sort((a, b) => {
+                              const sa = (a as any).status === "online" ? 0 : 1;
+                              const sb = (b as any).status === "online" ? 0 : 1;
+                              return sa - sb;
+                            });
+                            return sorted.map((a) => {
                               const tags = "queue_keys" in a ? (a as any).queue_keys as string[] : [];
                               const queueNames = tags.map((k) => queues.find((q) => q.key === k)?.name).filter(Boolean).join(", ");
+                              const status = (a as any).status as "online" | "pausa" | undefined;
+                              const isPausa = status === "pausa";
                               return (
-                                <SelectItem key={a.user_id} value={a.user_id}>
+                                <SelectItem key={a.user_id} value={a.user_id} disabled={isPausa}>
                                   <span className="inline-flex items-center gap-2">
-                                    <Circle className="h-2 w-2 fill-current text-emerald-400" />
+                                    <Circle className={cn("h-2 w-2 fill-current", isPausa ? "text-amber-400" : "text-emerald-400")} />
                                     {a.name}
+                                    {isPausa && <span className="text-[10px] text-amber-300/80 ml-1">(em pausa)</span>}
                                     {isManager && queueNames && <span className="text-[10px] text-muted-foreground">· {queueNames}</span>}
                                   </span>
                                 </SelectItem>
