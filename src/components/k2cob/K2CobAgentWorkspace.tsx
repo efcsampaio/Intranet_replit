@@ -823,8 +823,11 @@ function ClientPanel({
 }) {
   const { user } = useAuth();
   const isMine = conversation.assigned_to === user?.id;
+  const canManage = !!user?.roles?.some((r) => r === "admin" || r === "supervisor" || r === "cobranca");
   const isWaiting =
     conversation.status === "aguardando" || !conversation.assigned_to;
+  const canAssumeFromOther =
+    !isMine && !!conversation.assigned_to && conversation.status !== "encerrada" && canManage;
   const [busy, setBusy] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -845,6 +848,20 @@ function ClientPanel({
     if (!data) return toast.error("Conversa já atribuída a outro agente.");
     toast.success("Atendimento atribuído a você.");
   };
+
+  const handleAssume = async () => {
+    if (!user?.id) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("k2cob_transfer" as any, {
+      _conversation_id: conversation.id,
+      _to_user_id: user.id,
+      _note: "Assumido por admin/supervisor",
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message || "Falha ao assumir conversa.");
+    toast.success("Conversa assumida.");
+  };
+
 
   return (
     <>
