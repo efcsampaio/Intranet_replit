@@ -33,6 +33,10 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const META_TEXT_LIMIT = 3800;
 
+// MUTE temporário — Meta Cloud reportada como instável às 13:50 UTC de 12/06/2026.
+// Após este horário os envios voltam a operar normalmente sem novo deploy.
+const META_MUTED_UNTIL = Date.parse("2026-06-12T14:50:00Z");
+
 function splitForMeta(text: string): string[] {
   if (text.length <= META_TEXT_LIMIT) return [text];
   const chunks: string[] = [];
