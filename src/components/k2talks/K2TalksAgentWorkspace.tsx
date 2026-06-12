@@ -353,20 +353,35 @@ export default function K2TalksAgentWorkspace({
     } else {
       const { data } = await (supabase as any)
         .from("whatsapp_messages")
-        .select("id,role,content,created_at,status,error_detail")
+        .select("id,role,content,created_at,status,error_detail,metadata")
         .eq("conversation_id", conv.id)
         .order("created_at", { ascending: true })
         .limit(1000);
-      setMessages(((data as any[]) ?? []).map((m) => ({
-        id: m.id,
-        direction: m.role === "user" || m.role === "client" ? "inbound" : "outbound",
-        body: m.content,
-        created_at: m.created_at,
-        status: m.status,
-        error_detail: m.error_detail,
-      })));
+      setMessages(((data as any[]) ?? []).map((m) => {
+        const meta = (m.metadata ?? {}) as any;
+        const raw = meta?.raw ?? {};
+        // Tipo: tenta media_type explícito, depois infere do payload bruto da Meta
+        let mtype: string | null = meta?.media_type ?? null;
+        if (!mtype) {
+          if (raw.image || raw.sticker) mtype = "image";
+          else if (raw.audio || raw.voice) mtype = "audio";
+          else if (raw.video) mtype = "video";
+          else if (raw.document) mtype = "document";
+        }
+        return {
+          id: m.id,
+          direction: m.role === "user" || m.role === "client" ? "inbound" : "outbound",
+          body: m.content,
+          created_at: m.created_at,
+          status: m.status,
+          error_detail: m.error_detail,
+          media_url: meta?.media_url ?? null,
+          media_type: mtype,
+        };
+      }));
     }
   }, []);
+
 
   useEffect(() => {
     let mounted = true;

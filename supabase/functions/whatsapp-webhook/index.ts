@@ -415,15 +415,79 @@ Deno.serve(async (req) => {
         .eq("id", conversationId);
     }
 
+    // Captura mídia inbound (Meta Cloud) ANTES de inserir a mensagem, para que
+    // a operação humana (K2Talks/K2Cob) consiga abrir/ouvir o anexo direto do
+    // bucket privado k2cob-attachments. O `messageMetadata` recebe media_url e
+    // media_type, que o frontend lê para renderizar imagem/áudio/vídeo/doc.
+    let inboundMediaUrl: string | null = null;
+    let inboundMediaType: string | null = null;
+    try {
+      const raw = (messageMetadata as any)?.raw;
+      const mediaNode =
+        raw?.image || raw?.document || raw?.audio || raw?.video ||
+        raw?.voice || raw?.sticker || null;
+      const creds = getCloudCredentials();
+      if (creds && raw && mediaNode?.id) {
+        const kind =
+          raw.image ? "image" :
+          raw.sticker ? "image" :
+          raw.audio || raw.voice ? "audio" :
+          raw.video ? "video" :
+          "document";
+        const metaRes = await fetch(
+          `https://graph.facebook.com/v21.0/${mediaNode.id}`,
+          { headers: { Authorization: `Bearer ${creds.token}` } },
+        );
+        const metaJson = await metaRes.json().catch(() => ({} as any));
+        const downloadUrl = metaJson?.url as string | undefined;
+        const mime = (metaJson?.mime_type || mediaNode?.mime_type || "application/octet-stream") as string;
+        if (downloadUrl) {
+          const fileRes = await fetch(downloadUrl, {
+            headers: { Authorization: `Bearer ${creds.token}` },
+          });
+          if (fileRes.ok) {
+            const buf = new Uint8Array(await fileRes.arrayBuffer());
+            const ext = (mime.split("/")[1] || "bin").split(";")[0].replace(/[^a-z0-9]/gi, "") || "bin";
+            const path = `inbound/${conversationId}/${mediaNode.id}.${ext}`;
+            const { error: upErr } = await admin.storage
+              .from("k2cob-attachments")
+              .upload(path, buf, { contentType: mime, upsert: true });
+            if (!upErr) {
+              const { data: signed } = await admin.storage
+                .from("k2cob-attachments")
+                .createSignedUrl(path, 60 * 60 * 24 * 365);
+              if (signed?.signedUrl) {
+                inboundMediaUrl = signed.signedUrl;
+                inboundMediaType = kind;
+              }
+            } else {
+              console.warn("[webhook] inbound media upload failed:", upErr.message);
+            }
+          } else {
+            console.warn("[webhook] inbound media download failed", fileRes.status);
+          }
+        }
+      }
+    } catch (mErr) {
+      console.warn("[webhook] inbound media capture error:", (mErr as any)?.message);
+    }
+
     // Persiste mensagem do usuário
     const waMsgId = (messageMetadata as any)?.wa_message_id ?? null;
     await admin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
       role: "user",
       content: text,
-      metadata: { ...messageMetadata, push_name: pushName, audio_transcribed: audioTranscribed },
+      metadata: {
+        ...messageMetadata,
+        push_name: pushName,
+        audio_transcribed: audioTranscribed,
+        media_url: inboundMediaUrl,
+        media_type: inboundMediaType,
+      },
       wa_message_id: waMsgId,
     });
+
 
     // Opt-out: cliente respondeu SAIR/PARAR/CANCELAR. Registra para bloquear todos
     // os envios outbound futuros (Meta spam compliance).
@@ -1207,66 +1271,68 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (kconv?.id) {
-        // Tenta capturar mídia inbound (Meta Cloud) e armazenar no bucket
-        // privado k2cob-attachments para o operador conseguir visualizar.
-        let mediaUrl: string | null = null;
-        let mediaType: string | null = null;
-        try {
-          const raw = (messageMetadata as any)?.raw;
-          const msgType = (messageMetadata as any)?.message_type as string | undefined;
-          const creds = getCloudCredentials();
-          const mediaNode =
-            raw?.image || raw?.document || raw?.audio || raw?.video ||
-            raw?.voice || raw?.sticker || null;
-          if (creds && raw && mediaNode?.id) {
-            const kind =
-              raw.image ? "image" :
-              raw.sticker ? "image" :
-              raw.audio || raw.voice ? "audio" :
-              raw.video ? "video" :
-              "document";
-            // 1) Resolve URL de download via Graph API
-            const metaRes = await fetch(
-              `https://graph.facebook.com/v21.0/${mediaNode.id}`,
-              { headers: { Authorization: `Bearer ${creds.token}` } },
-            );
-            const metaJson = await metaRes.json().catch(() => ({} as any));
-            const downloadUrl = metaJson?.url as string | undefined;
-            const mime = (metaJson?.mime_type || mediaNode?.mime_type || "application/octet-stream") as string;
-            if (downloadUrl) {
-              const fileRes = await fetch(downloadUrl, {
-                headers: { Authorization: `Bearer ${creds.token}` },
-              });
-              if (fileRes.ok) {
-                const buf = new Uint8Array(await fileRes.arrayBuffer());
-                const ext =
-                  (mime.split("/")[1] || "bin").split(";")[0].replace(/[^a-z0-9]/gi, "") || "bin";
-                const path = `inbound/${kconv.id}/${mediaNode.id}.${ext}`;
-                const { error: upErr } = await admin.storage
-                  .from("k2cob-attachments")
-                  .upload(path, buf, { contentType: mime, upsert: true });
-                if (!upErr) {
-                  const { data: signed } = await admin.storage
+        // Reaproveita a mídia já baixada no insert de whatsapp_messages acima
+        // (evita baixar duas vezes do Graph). Se a captura principal falhou,
+        // tenta novamente aqui (fallback) para não deixar o operador K2Cob no escuro.
+        let mediaUrl: string | null = inboundMediaUrl;
+        let mediaType: string | null = inboundMediaType;
+        if (!mediaUrl) {
+          try {
+            const raw = (messageMetadata as any)?.raw;
+            const msgType = (messageMetadata as any)?.message_type as string | undefined;
+            const creds = getCloudCredentials();
+            const mediaNode =
+              raw?.image || raw?.document || raw?.audio || raw?.video ||
+              raw?.voice || raw?.sticker || null;
+            if (creds && raw && mediaNode?.id) {
+              const kind =
+                raw.image ? "image" :
+                raw.sticker ? "image" :
+                raw.audio || raw.voice ? "audio" :
+                raw.video ? "video" :
+                "document";
+              const metaRes = await fetch(
+                `https://graph.facebook.com/v21.0/${mediaNode.id}`,
+                { headers: { Authorization: `Bearer ${creds.token}` } },
+              );
+              const metaJson = await metaRes.json().catch(() => ({} as any));
+              const downloadUrl = metaJson?.url as string | undefined;
+              const mime = (metaJson?.mime_type || mediaNode?.mime_type || "application/octet-stream") as string;
+              if (downloadUrl) {
+                const fileRes = await fetch(downloadUrl, {
+                  headers: { Authorization: `Bearer ${creds.token}` },
+                });
+                if (fileRes.ok) {
+                  const buf = new Uint8Array(await fileRes.arrayBuffer());
+                  const ext =
+                    (mime.split("/")[1] || "bin").split(";")[0].replace(/[^a-z0-9]/gi, "") || "bin";
+                  const path = `inbound/${kconv.id}/${mediaNode.id}.${ext}`;
+                  const { error: upErr } = await admin.storage
                     .from("k2cob-attachments")
-                    .createSignedUrl(path, 60 * 60 * 24 * 365);
-                  if (signed?.signedUrl) {
-                    mediaUrl = signed.signedUrl;
-                    mediaType = kind;
+                    .upload(path, buf, { contentType: mime, upsert: true });
+                  if (!upErr) {
+                    const { data: signed } = await admin.storage
+                      .from("k2cob-attachments")
+                      .createSignedUrl(path, 60 * 60 * 24 * 365);
+                    if (signed?.signedUrl) {
+                      mediaUrl = signed.signedUrl;
+                      mediaType = kind;
+                    }
+                  } else {
+                    console.warn("[webhook] k2cob media upload failed:", upErr.message);
                   }
                 } else {
-                  console.warn("[webhook] k2cob media upload failed:", upErr.message);
+                  console.warn("[webhook] k2cob media download failed", fileRes.status);
                 }
-              } else {
-                console.warn("[webhook] k2cob media download failed", fileRes.status);
               }
+            } else if (msgType && msgType !== "text" && msgType !== "button" && msgType !== "interactive") {
+              mediaType = msgType;
             }
-          } else if (msgType && msgType !== "text" && msgType !== "button" && msgType !== "interactive") {
-            // sem credenciais ou sem id — apenas marca o tipo para o operador saber
-            mediaType = msgType;
+          } catch (mErr) {
+            console.warn("[webhook] k2cob media capture error:", (mErr as any)?.message);
           }
-        } catch (mErr) {
-          console.warn("[webhook] k2cob media capture error:", (mErr as any)?.message);
         }
+
 
         await admin.from("k2cob_messages").insert({
           conversation_id: kconv.id,
