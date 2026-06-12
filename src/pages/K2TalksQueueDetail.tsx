@@ -131,7 +131,12 @@ const K2TalksQueueDetail = () => {
   const isAdmin = user?.role === "admin";
   const isGlobalSupervisor = (user?.role as string) === "supervisor";
   const isQueueSupervisor = useIsK2TalksQueueSupervisor(queueKey || "");
+  const { role: queueRole } = useK2TalksQueueRole(queueKey || "");
   const canManage = isAdmin || isGlobalSupervisor || isQueueSupervisor;
+  // Operador da fila (sem privilégio de supervisão): vê apenas a UI de atendimento,
+  // filtrada às conversas atribuídas a ele + disponíveis para assumir.
+  const isQueueOperator = !canManage && !!queueRole;
+  const canAttend = canManage || isQueueOperator;
 
   const load = async () => {
     if (!queueKey) return;
