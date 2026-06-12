@@ -1135,7 +1135,7 @@ export default function K2TalksAgentWorkspace({
               {openConv.assigned_to !== user?.id && canClaim && (
                 <div className="p-4"><Button onClick={handleClaim} disabled={claiming} className="w-full bg-cyan-500 hover:bg-cyan-600 text-white">{claiming ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <UserPlus className="h-4 w-4 mr-2" />}Atender</Button></div>
               )}
-              {isManager && (
+              {(isManager || openConv.assigned_to === user?.id) && (
                 <div className="px-4 pb-3 space-y-2 border-b border-border/40">
                   <div className="text-[10px] uppercase tracking-wide text-slate-400">Ações do supervisor</div>
                   <div className="space-y-1.5">
