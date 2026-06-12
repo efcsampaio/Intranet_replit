@@ -560,6 +560,13 @@ function SupervisorConversationDetail({
   const [messages, setMessages] = useState<any[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(true);
   const [events, setEvents] = useState<any[]>([]);
+  const msgsEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!loadingMsgs && messages.length > 0) {
+      msgsEndRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [loadingMsgs, messages]);
 
   const [closeOpen, setCloseOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
