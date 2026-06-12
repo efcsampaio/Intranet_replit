@@ -14,7 +14,7 @@ import {
   Bot,
   ArrowRightLeft,
 } from "lucide-react";
-import { useIsK2TalksQueueSupervisor } from "@/hooks/useIsK2TalksAgent";
+import { useIsK2TalksQueueSupervisor, useK2TalksQueueRole } from "@/hooks/useIsK2TalksAgent";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
