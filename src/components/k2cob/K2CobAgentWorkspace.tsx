@@ -710,7 +710,15 @@ function ChatView({
 
       </div>
 
+      {!isMine && conversation.assigned_to && conversation.status !== "encerrada" && (
+        <div className="mx-3 mt-2 mb-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 flex items-center gap-2">
+          <Info className="h-3.5 w-3.5 shrink-0" />
+          <span>Conversa atribuída a outro agente. Você não pode responder — peça transferência ou (se admin/supervisor) assuma pelo painel ao lado.</span>
+        </div>
+      )}
+
       <div className="border-t border-border/40 p-3">
+
         <input
           ref={fileInputRef}
           type="file"
