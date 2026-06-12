@@ -769,7 +769,7 @@ function SupervisorConversationDetail({
               );
             })
           )}
-
+          <div ref={msgsEndRef} />
         </div>
       </div>
 
