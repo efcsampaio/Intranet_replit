@@ -378,7 +378,8 @@ export default function K2TalksAgentWorkspace({
         .select("status")
         .eq("user_id", user.id)
         .maybeSingle();
-      const initial: AgentStatus = ((existing as any)?.status as AgentStatus) || "pausa";
+      const rawStatus = ((existing as any)?.status as string) || "";
+      const initial: AgentStatus = (rawStatus in STATUS_META ? rawStatus : "pausa") as AgentStatus;
       if (cancelled) return;
       setMyStatus(initial);
       myStatusRef.current = initial;
@@ -578,8 +579,8 @@ export default function K2TalksAgentWorkspace({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 flex-wrap justify-end">
-        <Badge variant="outline" className={cn("text-[10px] gap-1.5", STATUS_META[myStatus].chip)}>
-          <Circle className={cn("h-2 w-2 fill-current", STATUS_META[myStatus].dot)} />
+        <Badge variant="outline" className={cn("text-[10px] gap-1.5", STATUS_META[myStatus]?.chip)}>
+          <Circle className={cn("h-2 w-2 fill-current", STATUS_META[myStatus]?.dot)} />
           Meu status
         </Badge>
         <Select value={myStatus} onValueChange={(v) => updateMyStatus(v as AgentStatus)}>
@@ -590,8 +591,8 @@ export default function K2TalksAgentWorkspace({
             {(Object.keys(STATUS_META) as AgentStatus[]).map((s) => (
               <SelectItem key={s} value={s}>
                 <span className="inline-flex items-center gap-2">
-                  <Circle className={cn("h-2 w-2 fill-current", STATUS_META[s].dot)} />
-                  {STATUS_META[s].label}
+                  <Circle className={cn("h-2 w-2 fill-current", STATUS_META[s]?.dot)} />
+                  {STATUS_META[s]?.label}
                 </span>
               </SelectItem>
             ))}
