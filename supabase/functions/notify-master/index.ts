@@ -77,6 +77,14 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (Date.now() < META_MUTED_UNTIL) {
+      console.warn("[notify-master] MUTED until", new Date(META_MUTED_UNTIL).toISOString(), "kind=", body.kind);
+      return new Response(JSON.stringify({
+        ok: true, sent: 0, muted_until: new Date(META_MUTED_UNTIL).toISOString(),
+        reason: "meta_cloud_muted_temporariamente",
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const creds = getCloudCredentials();
     if (!creds) {
       return new Response(JSON.stringify({ ok: false, error: "Meta Cloud not configured" }), {
