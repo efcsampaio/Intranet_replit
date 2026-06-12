@@ -72,6 +72,12 @@ export async function notifyAdminsPush(opts: {
   dedupeKey?: string;
 }): Promise<void> {
   try {
+    // MUTE temporário (Meta instável) — também silencia o push web para admins,
+    // evitando flood de alarmes de "Evolution API com falha" / "Meta Cloud".
+    if (metaMuted()) {
+      console.warn("[notifyAdminsPush] MUTED until", new Date(META_MUTED_UNTIL).toISOString(), "title=", opts.title);
+      return;
+    }
     const key = opts.dedupeKey || opts.title;
     const now = Date.now();
     const last = lastSent.get(key) ?? 0;
