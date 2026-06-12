@@ -1025,11 +1025,77 @@ export default function K2TalksAgentWorkspace({
                 })}
               </div>
               <div className="border-t border-border/40 p-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  accept="application/pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,audio/*,video/mp4"
+                  onChange={handleFileSelected}
+                />
+                {recording && (
+                  <div className="mb-2">
+                    <RecordingWaveform stream={recStream} seconds={recSeconds} />
+                  </div>
+                )}
                 <div className="flex items-end gap-2">
-                  <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={canSend ? "Escreva uma mensagem…" : "Clique em Atender para responder este cliente"} disabled={!canSend || sending} maxLength={4000} rows={2} className="resize-none bg-background/40" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (draft.trim()) handleSend(); } }} />
-                  <Button onClick={handleSend} disabled={!canSend || sending || !draft.trim()} className="bg-cyan-500 hover:bg-cyan-600 text-white">{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleAttachClick}
+                    disabled={!canSend || uploading || sending || recording}
+                    title="Anexar arquivo (PDF, imagem, áudio...)"
+                    className="shrink-0 text-cyan-300 hover:bg-cyan-500 hover:text-white"
+                  >
+                    {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
+                  </Button>
+                  <Textarea
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder={recording ? "Gravando áudio…" : canSend ? "Escreva uma mensagem… (ou anexe 📎 / grave 🎤)" : "Clique em Atender para responder este cliente"}
+                    disabled={!canSend || sending || recording}
+                    maxLength={4000}
+                    rows={2}
+                    className="resize-none bg-background/40"
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (canSend && draft.trim()) handleSend(); } }}
+                  />
+                  {recording && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleCancelRecord}
+                      title="Cancelar gravação"
+                      className="shrink-0 text-muted-foreground"
+                    >
+                      <X className="h-5 w-5" />
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant={recording ? "default" : "ghost"}
+                    size="icon"
+                    onClick={recording ? handleStopRecord : handleStartRecord}
+                    disabled={!canSend || uploading || sending}
+                    title={recording ? "Parar e enviar áudio" : "Gravar áudio"}
+                    className={cn(
+                      "shrink-0 text-cyan-300 hover:bg-cyan-500 hover:text-white",
+                      recording && "bg-green-500 text-white hover:bg-green-600 hover:text-white",
+                    )}
+                  >
+                    {recording ? <Send className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  </Button>
+                  <Button onClick={handleSend} disabled={!canSend || sending || recording || !draft.trim()} className="bg-cyan-500 hover:bg-cyan-600 text-white">
+                    {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </Button>
                 </div>
+                <p className="text-[10px] text-muted-foreground mt-1.5">
+                  {recording
+                    ? "Gravando em MP3 — toque no botão verde para enviar, ou ✕ para cancelar."
+                    : "Enter envia. 📎 anexo · 🎤 áudio (vai direto, sem texto)."}
+                </p>
               </div>
+
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground p-8 text-center"><MessageSquareDashed className="h-12 w-12 mb-3" /><p className="text-sm">Selecione um atendimento para visualizar a conversa.</p></div>
