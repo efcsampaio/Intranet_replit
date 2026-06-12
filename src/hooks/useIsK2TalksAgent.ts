@@ -45,3 +45,45 @@ export function useIsK2TalksQueueSupervisor(queueKey: string): boolean {
 export function useIsK2TalksAgent(): boolean {
   return useIsK2TalksQueueSupervisor("k2cob");
 }
+
+/**
+ * Retorna o papel do usuário logado dentro da fila K2Talks informada
+ * (operador, supervisor, admin, backup, …) ou null se ele não estiver
+ * cadastrado como agente ativo da fila.
+ */
+export function useK2TalksQueueRole(queueKey: string): {
+  loading: boolean;
+  role: string | null;
+} {
+  const { user } = useAuth();
+  const [state, setState] = useState<{ loading: boolean; role: string | null }>({
+    loading: true,
+    role: null,
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    if (!user?.id || !queueKey) {
+      setState({ loading: false, role: null });
+      return;
+    }
+    setState((s) => ({ ...s, loading: true }));
+    (async () => {
+      const { data } = await supabase
+        .from("k2talks_queue_agents" as any)
+        .select("role_in_queue")
+        .eq("user_id", user.id)
+        .eq("queue_key", queueKey)
+        .eq("active", true)
+        .limit(1)
+        .maybeSingle();
+      if (!mounted) return;
+      setState({ loading: false, role: ((data as any)?.role_in_queue as string) ?? null });
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id, queueKey]);
+
+  return state;
+}

@@ -14,7 +14,7 @@ import {
   Bot,
   ArrowRightLeft,
 } from "lucide-react";
-import { useIsK2TalksQueueSupervisor } from "@/hooks/useIsK2TalksAgent";
+import { useIsK2TalksQueueSupervisor, useK2TalksQueueRole } from "@/hooks/useIsK2TalksAgent";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { Card } from "@/components/ui/card";
@@ -131,7 +131,12 @@ const K2TalksQueueDetail = () => {
   const isAdmin = user?.role === "admin";
   const isGlobalSupervisor = (user?.role as string) === "supervisor";
   const isQueueSupervisor = useIsK2TalksQueueSupervisor(queueKey || "");
+  const { role: queueRole } = useK2TalksQueueRole(queueKey || "");
   const canManage = isAdmin || isGlobalSupervisor || isQueueSupervisor;
+  // Operador da fila (sem privilégio de supervisão): vê apenas a UI de atendimento,
+  // filtrada às conversas atribuídas a ele + disponíveis para assumir.
+  const isQueueOperator = !canManage && !!queueRole;
+  const canAttend = canManage || isQueueOperator;
 
   const load = async () => {
     if (!queueKey) return;
@@ -535,16 +540,24 @@ const K2TalksQueueDetail = () => {
     }
   };
 
+  const visibleConversations = useMemo(() => {
+    if (!isQueueOperator) return conversations;
+    // Operador vê: as conversas dele + as ainda sem responsável (disponíveis para assumir).
+    return conversations.filter(
+      (c) => !c.assigned_to || c.assigned_to === user?.id,
+    );
+  }, [conversations, isQueueOperator, user?.id]);
+
   const stats = useMemo(() => {
     const online = agents.filter((a) => {
       if (!a.presence) return false;
       const last = new Date(a.presence.last_heartbeat).getTime();
       return now - last < ONLINE_WINDOW_MS && a.presence.status === "online";
     }).length;
-    const waiting = conversations.filter((c) => !c.assigned_to).length;
-    const inProgress = conversations.filter((c) => !!c.assigned_to).length;
+    const waiting = visibleConversations.filter((c) => !c.assigned_to).length;
+    const inProgress = visibleConversations.filter((c) => !!c.assigned_to).length;
     return { online, total: agents.length, waiting, inProgress };
-  }, [agents, conversations, now]);
+  }, [agents, visibleConversations, now]);
 
   const Icon = (queue?.icon && ICONS[queue.icon]) || MessagesSquare;
   const color = queue?.color || "#06b6d4";
@@ -632,31 +645,47 @@ const K2TalksQueueDetail = () => {
                 </div>
               </Card>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
-                  <div className="text-3xl font-bold text-emerald-400 mt-1">
-                    {stats.online}
-                    <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
-                  </div>
-                </Card>
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
-                  <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
-                </Card>
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
-                  <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
-                </Card>
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
-                  <div className="text-sm font-semibold text-white mt-2 truncate">
-                    {persona ? persona.model.split("/")[1] || persona.model : "—"}
-                  </div>
-                </Card>
-              </div>
+              {!isQueueOperator && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
+                    <div className="text-3xl font-bold text-emerald-400 mt-1">
+                      {stats.online}
+                      <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
+                    </div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
+                    <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
+                    <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
+                    <div className="text-sm font-semibold text-white mt-2 truncate">
+                      {persona ? persona.model.split("/")[1] || persona.model : "—"}
+                    </div>
+                  </Card>
+                </div>
+              )}
 
-              <div className="grid gap-4 lg:grid-cols-5">
+              {isQueueOperator && (
+                <div className="grid grid-cols-2 gap-3 mb-5">
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Minhas conversas</div>
+                    <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
+                  </Card>
+                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Disponíveis para atender</div>
+                    <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
+                  </Card>
+                </div>
+              )}
+
+              <div className={`grid gap-4 ${isQueueOperator ? "" : "lg:grid-cols-5"}`}>
+                {!isQueueOperator && (
                 <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-2">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-white flex items-center gap-2">
@@ -758,30 +787,33 @@ const K2TalksQueueDetail = () => {
                     </ul>
                   )}
                 </Card>
+                )}
 
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-3">
+                <Card className={`p-4 bg-slate-900/70 border border-slate-700/60 ${isQueueOperator ? "" : "lg:col-span-3"}`}>
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                       <MessagesSquare className="h-4 w-4" style={{ color }} />
-                      Fila atual de clientes
+                      {isQueueOperator ? "Meus atendimentos e disponíveis" : "Fila atual de clientes"}
                       <Badge className="bg-slate-700/70 text-slate-100 border-0 text-[10px]">
-                        {conversations.length}
+                        {visibleConversations.length}
                       </Badge>
                     </h3>
                   </div>
 
-                  {conversations.length === 0 ? (
+                  {visibleConversations.length === 0 ? (
                     <div className="text-sm text-slate-400 py-8 text-center">
-                      Sem conversas em aberto nesta fila.
+                      {isQueueOperator
+                        ? "Nenhuma conversa atribuída a você nem disponível para atendimento agora."
+                        : "Sem conversas em aberto nesta fila."}
                     </div>
                   ) : (
                     <div className="max-h-[480px] overflow-y-auto -mx-1 px-1">
                       <ul className="space-y-1.5">
                         {(() => {
-                          const totalPages = Math.ceil(conversations.length / pageSize);
+                          const totalPages = Math.ceil(visibleConversations.length / pageSize);
                           const safePage = Math.min(page, totalPages || 1);
                           const start = (safePage - 1) * pageSize;
-                          const paginated = conversations.slice(start, start + pageSize);
+                          const paginated = visibleConversations.slice(start, start + pageSize);
                           return (
                             <>
                               {paginated.map((c) => (
@@ -988,13 +1020,13 @@ const K2TalksQueueDetail = () => {
           );
         }
         const c = openedConv;
-        const headerActions = canManage ? (
+        const headerActions = canAttend ? (
           <>
             {c.assigned_to !== user?.id && (
               <Button
                 size="sm"
                 className="h-8 px-3 text-xs bg-emerald-500 hover:bg-emerald-600 text-white"
-                disabled={actingId === c.id}
+                disabled={actingId === c.id || (isQueueOperator && !!c.assigned_to)}
                 onClick={() => handleClaim(c)}
               >
                 {actingId === c.id ? (
@@ -1005,16 +1037,18 @@ const K2TalksQueueDetail = () => {
                 {c.assigned_to ? "Assumir" : "Atender"}
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 px-3 text-xs border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
-              disabled={actingId === c.id}
-              onClick={() => openTransfer(c)}
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
-              Transferir
-            </Button>
+            {canManage && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 px-3 text-xs border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
+                disabled={actingId === c.id}
+                onClick={() => openTransfer(c)}
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
+                Transferir
+              </Button>
+            )}
           </>
         ) : null;
 
