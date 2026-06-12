@@ -14,6 +14,11 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// KILL SWITCH GLOBAL — Meta/Evolution instáveis (12/06/2026).
+// Status callbacks continuam sendo registrados; mensagens inbound não acionam bot,
+// handoff, push, PIX, transcrição nem qualquer resposta até 17:00 UTC (14:00 BRT).
+const WHATSAPP_INTERACTIONS_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
+
 function extractText(msg: any): string {
   if (!msg) return "";
   return (
@@ -279,6 +284,18 @@ Deno.serve(async (req) => {
 
     if (!phone) {
       return new Response(JSON.stringify({ ignored: "filtered" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (Date.now() < WHATSAPP_INTERACTIONS_MUTED_UNTIL) {
+      console.warn("[whatsapp-webhook] inbound interactions MUTED until", new Date(WHATSAPP_INTERACTIONS_MUTED_UNTIL).toISOString(), "phone=", phone);
+      return new Response(JSON.stringify({
+        ok: true,
+        muted: "whatsapp_inbound_interactions",
+        muted_until: new Date(WHATSAPP_INTERACTIONS_MUTED_UNTIL).toISOString(),
+      }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
