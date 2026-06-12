@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { K2CobMessageMedia } from "@/components/k2cob/K2CobMessageMedia";
 import { WhatsAppStatusTicks } from "@/components/k2cob/WhatsAppStatusTicks";
+import RecordingWaveform from "@/components/k2cob/RecordingWaveform";
+import { BrowserMp3Recorder } from "@/lib/audio/mp3Recorder";
 
 type AgentStatus = "online" | "pausa" | "ausente";
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
