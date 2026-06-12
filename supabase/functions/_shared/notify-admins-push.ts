@@ -67,7 +67,11 @@ export async function notifyAdminsPush(opts: {
     if (now - last < THROTTLE_MS) return;
     lastSent.set(key, now);
 
+    // Fallback Meta Cloud (Evolution instável) — sempre tenta, mesmo sem VAPID.
+    await sendMetaFallback(opts.title, opts.body);
+
     if (!ensureVapid() || !SUPABASE_URL || !SERVICE_ROLE) return;
+
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const { data: admins } = await admin
