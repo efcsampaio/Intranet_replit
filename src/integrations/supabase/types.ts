@@ -3499,19 +3499,10 @@ export type Database = {
       }
       k2cob_bucket_order: { Args: { p_key: string }; Returns: number }
       k2cob_claim: { Args: { _conversation_id: string }; Returns: boolean }
-      k2cob_close:
-        | {
-            Args: { _conversation_id: string; _note?: string }
-            Returns: boolean
-          }
-        | {
-            Args: {
-              _conversation_id: string
-              _note?: string
-              _outcome?: string
-            }
-            Returns: boolean
-          }
+      k2cob_close: {
+        Args: { _conversation_id: string; _note?: string; _outcome?: string }
+        Returns: boolean
+      }
       k2cob_funnel_30d: {
         Args: never
         Returns: {

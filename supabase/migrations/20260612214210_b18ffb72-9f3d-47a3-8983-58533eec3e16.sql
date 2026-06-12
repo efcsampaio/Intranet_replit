@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.k2cob_close(uuid, text);
