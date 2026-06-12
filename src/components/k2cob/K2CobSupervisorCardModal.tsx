@@ -604,7 +604,7 @@ function SupervisorConversationDetail({
     : null;
 
   return (
-    <div className="space-y-3 flex-1 min-h-0 overflow-y-auto pr-1">
+    <div className="space-y-3">
       {paid && (
         <div className="p-3 rounded border-2 border-emerald-400/70 bg-emerald-500/15 animate-pulse">
           <div className="text-sm font-bold text-emerald-200 flex items-center gap-2">
