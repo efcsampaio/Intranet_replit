@@ -787,8 +787,9 @@ const K2TalksQueueDetail = () => {
                     </ul>
                   )}
                 </Card>
+                )}
 
-                <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-3">
+                <Card className={`p-4 bg-slate-900/70 border border-slate-700/60 ${isQueueOperator ? "" : "lg:col-span-3"}`}>
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                       <MessagesSquare className="h-4 w-4" style={{ color }} />
