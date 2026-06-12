@@ -50,6 +50,10 @@ export async function resolveEvolutionInstance(opts: {
   return { instance: chosen.name, source: "fetchInstances", instances };
 }
 
+// KILL SWITCH GLOBAL — Evolution+Meta instáveis (12/06/2026). Bloqueia envios
+// até 17:00 UTC (14:00 BRT). Após esse horário volta automático sem deploy.
+const EVO_GLOBAL_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
+
 export async function sendEvolutionText(opts: {
   url: string;
   apiKey: string;
@@ -57,6 +61,14 @@ export async function sendEvolutionText(opts: {
   phone: string;
   text: string;
 }): Promise<{ ok: boolean; status: number; response: any }> {
+  if (Date.now() < EVO_GLOBAL_MUTED_UNTIL) {
+    console.warn("[evolution] GLOBAL MUTE até", new Date(EVO_GLOBAL_MUTED_UNTIL).toISOString(), "phone=", opts.phone);
+    return {
+      ok: false,
+      status: 0,
+      response: { muted: true, muted_until: new Date(EVO_GLOBAL_MUTED_UNTIL).toISOString(), reason: "evolution_globally_muted" },
+    };
+  }
   const base = evoBaseUrl(opts.url);
   const res = await fetch(`${base}/message/sendText/${opts.instance}`, {
     method: "POST",
