@@ -38,7 +38,11 @@ export async function sendHandoffText(opts: {
   const { url, apiKey, hint } = getEvoEnv();
   if (!url || !apiKey) {
     const error = "EVOLUTION_API_URL/EVOLUTION_API_KEY ausentes";
-    // Alarme de falha Evolution desativado (push admins) — pedido do usuário.
+    notifyAdminsPush({
+      title: "⚠ Evolution API",
+      body: "Secrets EVOLUTION_API_URL/API_KEY ausentes — envios suspensos.",
+      dedupeKey: "evo-missing-secrets",
+    });
     return { ok: false, status: 0, response: {}, error };
   }
 
@@ -48,7 +52,11 @@ export async function sendHandoffText(opts: {
     const messageId = r.response?.key?.id ?? r.response?.messageId ?? undefined;
     if (!r.ok) {
       console.error("[handoff-evolution] failed", { status: r.status, response: r.response });
-      // Alarme de falha Evolution desativado (push admins).
+      notifyAdminsPush({
+        title: "⚠ Evolution API com falha",
+        body: `HTTP ${r.status} ao enviar para ${phone}. Verifique a instância.`,
+        dedupeKey: `evo-http-${r.status}`,
+      });
     }
     return {
       ok: r.ok,
@@ -60,7 +68,11 @@ export async function sendHandoffText(opts: {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[handoff-evolution] exception", msg);
-    // Alarme de falha Evolution desativado (push admins).
+    notifyAdminsPush({
+      title: "⚠ Evolution API indisponível",
+      body: `Exceção ao enviar mensagem: ${msg.slice(0, 120)}`,
+      dedupeKey: "evo-exception",
+    });
     return { ok: false, status: 0, response: {}, error: msg };
   }
 }
