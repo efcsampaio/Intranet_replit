@@ -581,7 +581,7 @@ function SupervisorConversationDetail({
           .select("id, direction, body, wa_status, error_detail, created_at, imported_from")
           .eq("conversation_id", conv.id)
           .order("created_at", { ascending: false })
-          .limit(20),
+          .limit(50),
         supabase
           .from("k2cob_conversation_events" as any)
           .select("id, event_type, note, created_at, from_user_id, to_user_id")
