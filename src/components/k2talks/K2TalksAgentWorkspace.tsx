@@ -443,21 +443,24 @@ export default function K2TalksAgentWorkspace({
     if (error) toast.error("Falha ao atualizar status.");
   };
 
-  // Lista de agentes ONLINE para transferência (filtra por janela de heartbeat)
+  // Lista de agentes ONLINE/EM PAUSA para transferência (filtra por janela de heartbeat)
   useEffect(() => {
     if (!user?.id || queues.length === 0) return;
     let cancelled = false;
     const load = async () => {
       const sinceIso = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
-      // 1) presença online recente
+      // 1) presença recente (online ou pausa)
       const { data: presence } = await supabase
         .from("k2cob_agent_presence" as any)
         .select("user_id,status,last_heartbeat")
-        .eq("status", "online")
+        .in("status", ["online", "pausa"])
         .gte("last_heartbeat", sinceIso);
-      const onlineIds = ((presence as any[]) ?? []).map((p) => p.user_id);
-      if (onlineIds.length === 0) {
-        if (!cancelled) { setOnlineAgents([]); setAgentsByQueue({}); }
+      const presenceRows = ((presence as any[]) ?? []) as { user_id: string; status: "online" | "pausa" }[];
+      const statusById: Record<string, "online" | "pausa"> = {};
+      presenceRows.forEach((p) => { statusById[p.user_id] = p.status; });
+      const activeIds = Object.keys(statusById);
+      if (activeIds.length === 0) {
+        if (!cancelled) { setOnlineAgents([]); setAgentsByQueue({}); setPresenceStatusById({}); }
         return;
       }
       // 2) memberships de fila para esses agentes
@@ -465,34 +468,36 @@ export default function K2TalksAgentWorkspace({
       const { data: members } = await supabase
         .from("k2talks_queue_agents" as any)
         .select("queue_key,user_id")
-        .in("user_id", onlineIds)
+        .in("user_id", activeIds)
         .in("queue_key", queueKeys)
         .eq("active", true);
       // 3) profiles
       const { data: profs } = await supabase
         .from("profiles" as any)
         .select("user_id,name,email")
-        .in("user_id", onlineIds);
+        .in("user_id", activeIds);
       const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
 
       const queuesByUser: Record<string, string[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
         (queuesByUser[m.user_id] ||= []).push(m.queue_key);
       });
-      const list = onlineIds.map((uid) => ({
+      const list = activeIds.map((uid) => ({
         user_id: uid,
         name: (profMap.get(uid) as string) || uid,
         queue_keys: queuesByUser[uid] || [],
+        status: statusById[uid],
       }));
-      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      const byQueue: Record<string, { user_id: string; name: string; status: "online" | "pausa" }[]> = {};
       list.forEach((a) => {
         a.queue_keys.forEach((qk) => {
-          (byQueue[qk] ||= []).push({ user_id: a.user_id, name: a.name });
+          (byQueue[qk] ||= []).push({ user_id: a.user_id, name: a.name, status: a.status });
         });
       });
       if (!cancelled) {
         setOnlineAgents(list);
         setAgentsByQueue(byQueue);
+        setPresenceStatusById(statusById);
       }
     };
     load();
