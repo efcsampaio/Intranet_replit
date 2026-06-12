@@ -247,7 +247,7 @@ async function dispatchBucket(
 
 
 // MUTE temporário — Meta Cloud instável. Pausa disparos automáticos até 15:00 UTC (12:00 BRT) de 12/06/2026.
-const DISPATCH_MUTED_UNTIL = Date.parse("2026-06-12T15:00:00Z");
+const DISPATCH_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
