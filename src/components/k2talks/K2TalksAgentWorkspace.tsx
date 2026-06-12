@@ -378,7 +378,8 @@ export default function K2TalksAgentWorkspace({
         .select("status")
         .eq("user_id", user.id)
         .maybeSingle();
-      const initial: AgentStatus = ((existing as any)?.status as AgentStatus) || "pausa";
+      const rawStatus = ((existing as any)?.status as string) || "";
+      const initial: AgentStatus = (rawStatus in STATUS_META ? rawStatus : "pausa") as AgentStatus;
       if (cancelled) return;
       setMyStatus(initial);
       myStatusRef.current = initial;
