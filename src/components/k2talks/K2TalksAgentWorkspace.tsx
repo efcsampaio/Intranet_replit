@@ -1001,18 +1001,25 @@ export default function K2TalksAgentWorkspace({
                 </SelectItem>
                 {(() => {
                   const list = (allMembersByQueue[transferQueueKey] ?? []).filter((a) => a.user_id !== user?.id);
-                  const onlineIds = new Set((agentsByQueue[transferQueueKey] ?? []).map((a) => a.user_id));
                   if (list.length === 0) {
                     return <SelectItem value="__empty" disabled className="text-slate-400">Nenhum agente cadastrado nesta fila</SelectItem>;
                   }
-                  return list.map((a) => {
-                    const isOnline = onlineIds.has(a.user_id);
+                  const sorted = [...list].sort((a, b) => {
+                    const sa = presenceStatusById[a.user_id] === "online" ? 0 : presenceStatusById[a.user_id] === "pausa" ? 1 : 2;
+                    const sb = presenceStatusById[b.user_id] === "online" ? 0 : presenceStatusById[b.user_id] === "pausa" ? 1 : 2;
+                    return sa - sb;
+                  });
+                  return sorted.map((a) => {
+                    const status = presenceStatusById[a.user_id];
+                    const isOnline = status === "online";
+                    const isPausa = status === "pausa";
                     return (
-                      <SelectItem key={a.user_id} value={a.user_id} className="text-slate-100 focus:bg-white/10 focus:text-slate-100 data-[state=checked]:bg-white/10">
+                      <SelectItem key={a.user_id} value={a.user_id} disabled={isPausa} className="text-slate-100 focus:bg-white/10 focus:text-slate-100 data-[state=checked]:bg-white/10">
                         <span className="inline-flex items-center gap-2">
-                          <Circle className={cn("h-2 w-2 fill-current", isOnline ? "text-emerald-400" : "text-slate-500")} />
+                          <Circle className={cn("h-2 w-2 fill-current", isOnline ? "text-emerald-400" : isPausa ? "text-amber-400" : "text-slate-500")} />
                           <span>{a.name}</span>
-                          {!isOnline && <span className="text-[10px] text-slate-500 ml-1">(offline)</span>}
+                          {isPausa && <span className="text-[10px] text-amber-300/80 ml-1">(em pausa)</span>}
+                          {!isOnline && !isPausa && <span className="text-[10px] text-slate-500 ml-1">(offline)</span>}
                         </span>
                       </SelectItem>
                     );
