@@ -355,9 +355,34 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  useEffect(() => {
+    if (!isManager || queues.length === 0) return;
+    (async () => {
+      const keys = queues.map((q) => q.key);
+      const { data: members } = await supabase
+        .from("k2talks_queue_agents" as any)
+        .select("queue_key,user_id")
+        .in("queue_key", keys)
+        .eq("active", true);
+      const userIds = Array.from(new Set(((members as any[]) ?? []).map((m) => m.user_id)));
+      if (userIds.length === 0) { setAgentsByQueue({}); return; }
+      const { data: profs } = await supabase
+        .from("profiles" as any)
+        .select("id,full_name,email")
+        .in("id", userIds);
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.id, p.full_name || p.email || p.id]));
+      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      ((members as any[]) ?? []).forEach((m) => {
+        (byQueue[m.queue_key] ||= []).push({ user_id: m.user_id, name: profMap.get(m.user_id) || m.user_id });
+      });
+      setAgentsByQueue(byQueue);
+    })();
+  }, [isManager, queues.map((q) => q.key).join(",")]);
+
   const handleSend = async () => {
     const body = draft.trim();
-    if (!body || !openConv || openConv.assigned_to !== user?.id) return;
+    if (!body || !openConv) return;
+    if (!isManager && openConv.assigned_to !== user?.id) return;
     setSending(true);
     try {
       const result = openConv.source === "k2cob"
@@ -374,8 +399,93 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
-  const canSend = !!openConv && openConv.assigned_to === user?.id;
-  const canClaim = !!openConv && (!openConv.assigned_to || allowQueueFilter || openConv.assigned_to === user?.id);
+  const handleClose = async () => {
+    if (!openConv) return;
+    setActing(true);
+    try {
+      if (openConv.source === "k2cob") {
+        const { error } = await supabase.rpc("k2cob_close" as any, { _conversation_id: openConv.id, _note: "Encerrado pelo supervisor." });
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({ status: "encerrada", human_handoff: false, assigned_to: null })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      }
+      toast.success("Atendimento encerrado.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao encerrar.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleTransferAgent = async () => {
+    if (!openConv || !transferAgentId) return;
+    setActing(true);
+    try {
+      if (openConv.source === "k2cob") {
+        const { error } = await supabase.rpc("k2cob_transfer" as any, {
+          _conversation_id: openConv.id,
+          _to_user_id: transferAgentId,
+          _note: "Transferido pelo supervisor.",
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({ assigned_to: transferAgentId, assigned_at: new Date().toISOString(), human_handoff: true, status: "handoff" })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      }
+      toast.success("Atendimento transferido.");
+      setTransferAgentId("");
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao transferir.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleTransferQueue = async () => {
+    if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
+    const targetQueue = queues.find((q) => q.key === transferQueueKey);
+    if (!targetQueue) return;
+    setActing(true);
+    try {
+      if (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") {
+        const { error } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({ queue_key: transferQueueKey, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      } else if (openConv.source === "k2cob" && (targetQueue.conversations_table === "k2cob_conversations" || targetQueue.conversations_table === "retencao_final_alvo")) {
+        const newOrigem = transferQueueKey === "retencao_final" ? "retencao_final" : "k2cob";
+        const { error } = await (supabase as any)
+          .from("k2cob_conversations")
+          .update({ origem: newOrigem, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      } else {
+        toast.error("Transferência entre filas de tipos diferentes não é suportada.");
+        return;
+      }
+      toast.success(`Movido para ${targetQueue.name}.`);
+      setTransferQueueKey("");
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao mover de fila.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const canSend = !!openConv && (openConv.assigned_to === user?.id || isManager);
+  const canClaim = !!openConv && (!openConv.assigned_to || isManager || openConv.assigned_to === user?.id);
 
   return (
     <div className="space-y-3">
