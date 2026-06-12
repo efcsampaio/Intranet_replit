@@ -843,9 +843,58 @@ export default function K2TalksAgentWorkspace({
           ) : <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground p-6 text-center">Os dados do cliente aparecerão aqui.</div>}
         </Card>
       </div>
+
+      <Dialog open={queueTransferOpen} onOpenChange={(o) => { setQueueTransferOpen(o); if (!o) setQueueTransferAgentId(""); }}>
+        <DialogContent className="bg-[#0a0f1c] border-white/10 text-slate-100">
+          <DialogHeader>
+            <DialogTitle>Transferir para outra fila</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Selecione o agente que receberá esta conversa na fila <span className="text-slate-200 font-medium">{queues.find((q) => q.key === transferQueueKey)?.name ?? ""}</span>. Se nenhum for selecionado, a conversa volta para a fila como "Aguardando".
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-[11px] text-slate-400">Agente</label>
+            <Select value={queueTransferAgentId || "__none"} onValueChange={(v) => setQueueTransferAgentId(v === "__none" ? "" : v)}>
+              <SelectTrigger className="bg-slate-950/70 border-white/10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none">
+                  <span className="inline-flex items-center gap-2 text-slate-400">
+                    <Circle className="h-2 w-2 fill-current text-slate-500" />
+                    Deixar na fila (sem atribuir)
+                  </span>
+                </SelectItem>
+                {(() => {
+                  const list = (agentsByQueue[transferQueueKey] ?? []).filter((a) => a.user_id !== user?.id);
+                  if (list.length === 0) {
+                    return <SelectItem value="__empty" disabled>Nenhum agente online nesta fila</SelectItem>;
+                  }
+                  return list.map((a) => (
+                    <SelectItem key={a.user_id} value={a.user_id}>
+                      <span className="inline-flex items-center gap-2">
+                        <Circle className="h-2 w-2 fill-current text-emerald-400" />
+                        {a.name}
+                      </span>
+                    </SelectItem>
+                  ));
+                })()}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setQueueTransferOpen(false)} disabled={acting}>Cancelar</Button>
+            <Button onClick={handleConfirmQueueTransfer} disabled={acting} className="bg-cyan-500 hover:bg-cyan-600 text-white">
+              {acting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <MoveRight className="h-4 w-4 mr-2" />}
+              Confirmar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+
 
 function QueueTab({ active, tone, onClick, label, count }: { active: boolean; tone: "amber" | "cyan" | "slate"; onClick: () => void; label: string; count: number }) {
   const activeClass = tone === "amber" ? "bg-amber-500/15 text-amber-300 border-amber-500/40" : tone === "cyan" ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40" : "bg-slate-500/15 text-slate-200 border-slate-500/40";
