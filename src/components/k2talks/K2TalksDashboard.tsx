@@ -73,11 +73,9 @@ export function K2TalksDashboard() {
   const [rows, setRows] = useState<Row[]>([]);
   const [optouts, setOptouts] = useState<{ created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  useEffect(() => {
-    let cancel = false;
-    (async () => {
-      setLoading(true);
+  const fetchData = useCallback(async (cancelRef: { current: boolean }) => {
       const r = RANGES.find((x) => x.value === range)!;
       // "Hoje" = desde 00:00 do dia atual (local). Demais ranges = janela rolante.
       const since =
