@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight, Circle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,15 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { K2CobMessageMedia } from "@/components/k2cob/K2CobMessageMedia";
 import { WhatsAppStatusTicks } from "@/components/k2cob/WhatsAppStatusTicks";
+
+type AgentStatus = "online" | "pausa" | "ausente";
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+const HEARTBEAT_MS = 30 * 1000;
+const STATUS_META: Record<AgentStatus, { label: string; dot: string; chip: string }> = {
+  online: { label: "Online", dot: "text-emerald-400", chip: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" },
+  pausa: { label: "Em pausa", dot: "text-amber-400", chip: "bg-amber-500/15 text-amber-300 border-amber-500/40" },
+  ausente: { label: "Ausente", dot: "text-slate-400", chip: "bg-slate-500/15 text-slate-300 border-slate-500/40" },
+};
 
 type Tab = "aguardando" | "meus" | "todos";
 type Source = "k2cob" | "whatsapp";
