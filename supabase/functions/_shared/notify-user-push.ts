@@ -18,6 +18,10 @@ function ensureVapid() {
   return true;
 }
 
+// KILL SWITCH GLOBAL — instabilidade Meta/Evolution (12/06/2026). Silencia TODOS os
+// pushes para usuários até 17:00 UTC (14:00 BRT). Volta automático após esse horário.
+const PUSH_GLOBAL_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
+
 export async function notifyUsersPush(opts: {
   userIds: string[];
   title: string;
@@ -27,6 +31,10 @@ export async function notifyUsersPush(opts: {
   tag?: string;
 }): Promise<void> {
   try {
+    if (Date.now() < PUSH_GLOBAL_MUTED_UNTIL) {
+      console.warn("[notifyUsersPush] GLOBAL MUTE até", new Date(PUSH_GLOBAL_MUTED_UNTIL).toISOString(), "title=", opts.title);
+      return;
+    }
     const userIds = (opts.userIds ?? []).filter(Boolean);
     if (userIds.length === 0) return;
     if (!ensureVapid() || !SUPABASE_URL || !SERVICE_ROLE) return;
