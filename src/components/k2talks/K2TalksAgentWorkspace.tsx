@@ -96,6 +96,12 @@ export default function K2TalksAgentWorkspace({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [claiming, setClaiming] = useState(false);
+  const [agentsByQueue, setAgentsByQueue] = useState<Record<string, { user_id: string; name: string }[]>>({});
+  const [transferAgentId, setTransferAgentId] = useState<string>("");
+  const [transferQueueKey, setTransferQueueKey] = useState<string>("");
+  const [acting, setActing] = useState(false);
+
+  const isManager = allowQueueFilter;
 
   useEffect(() => {
     setSelectedQueue(initialQueueKey || "all");
