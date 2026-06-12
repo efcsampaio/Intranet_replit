@@ -461,9 +461,10 @@ export default function K2TalksAgentWorkspace({
       // 3) profiles
       const { data: profs } = await supabase
         .from("profiles" as any)
-        .select("id,full_name,email")
-        .in("id", onlineIds);
-      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.id, p.full_name || p.email || p.id]));
+        .select("user_id,name,email")
+        .in("user_id", onlineIds);
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
+
       const queuesByUser: Record<string, string[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
         (queuesByUser[m.user_id] ||= []).push(m.queue_key);
