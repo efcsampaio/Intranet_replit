@@ -857,6 +857,28 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  const handleReturnToQueue = async () => {
+    if (!openConv) return;
+    if (!confirm("Devolver este atendimento para a fila? O cliente voltará a aguardar atendimento.")) return;
+    setActing(true);
+    try {
+      const table = openConv.source === "k2cob" ? "k2cob_conversations" : "whatsapp_conversations";
+      const patch: any = { assigned_to: null, assigned_at: null, status: "aguardando" };
+      if (openConv.source === "whatsapp") {
+        patch.human_handoff = false;
+      }
+      const { error } = await (supabase as any).from(table).update(patch).eq("id", openConv.id);
+      if (error) throw error;
+      toast.success("Atendimento devolvido para a fila.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao devolver para a fila.");
+    } finally {
+      setActing(false);
+    }
+  };
+
   const openQueueTransfer = () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = queues.find((q) => q.key === transferQueueKey);
