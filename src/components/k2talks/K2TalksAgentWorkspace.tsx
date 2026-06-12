@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound, CheckCircle2, ArrowRightLeft, MoveRight, Circle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,15 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { K2CobMessageMedia } from "@/components/k2cob/K2CobMessageMedia";
 import { WhatsAppStatusTicks } from "@/components/k2cob/WhatsAppStatusTicks";
+
+type AgentStatus = "online" | "pausa" | "ausente";
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+const HEARTBEAT_MS = 30 * 1000;
+const STATUS_META: Record<AgentStatus, { label: string; dot: string; chip: string }> = {
+  online: { label: "Online", dot: "text-emerald-400", chip: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" },
+  pausa: { label: "Em pausa", dot: "text-amber-400", chip: "bg-amber-500/15 text-amber-300 border-amber-500/40" },
+  ausente: { label: "Ausente", dot: "text-slate-400", chip: "bg-slate-500/15 text-slate-300 border-slate-500/40" },
+};
 
 type Tab = "aguardando" | "meus" | "todos";
 type Source = "k2cob" | "whatsapp";
@@ -97,9 +106,13 @@ export default function K2TalksAgentWorkspace({
   const [sending, setSending] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [agentsByQueue, setAgentsByQueue] = useState<Record<string, { user_id: string; name: string }[]>>({});
+  const [onlineAgents, setOnlineAgents] = useState<{ user_id: string; name: string; queue_keys: string[] }[]>([]);
   const [transferAgentId, setTransferAgentId] = useState<string>("");
   const [transferQueueKey, setTransferQueueKey] = useState<string>("");
   const [acting, setActing] = useState(false);
+  const [myStatus, setMyStatus] = useState<AgentStatus>("pausa");
+  const myStatusRef = useRef<AgentStatus>("pausa");
+  useEffect(() => { myStatusRef.current = myStatus; }, [myStatus]);
 
   const isManager = allowQueueFilter;
 
@@ -355,29 +368,104 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  // Presence: ao logar, inicializa em "pausa" (preserva status existente se já houver) e mantém heartbeat
   useEffect(() => {
-    if (!isManager || queues.length === 0) return;
+    if (!user?.id) return;
+    let cancelled = false;
     (async () => {
-      const keys = queues.map((q) => q.key);
+      const { data: existing } = await supabase
+        .from("k2cob_agent_presence" as any)
+        .select("status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      const initial: AgentStatus = ((existing as any)?.status as AgentStatus) || "pausa";
+      if (cancelled) return;
+      setMyStatus(initial);
+      myStatusRef.current = initial;
+      await (supabase as any)
+        .from("k2cob_agent_presence")
+        .upsert(
+          { user_id: user.id, status: initial, last_heartbeat: new Date().toISOString(), entered_at: new Date().toISOString() },
+          { onConflict: "user_id" },
+        );
+    })();
+    const tick = setInterval(async () => {
+      await (supabase as any)
+        .from("k2cob_agent_presence")
+        .update({ status: myStatusRef.current, last_heartbeat: new Date().toISOString() })
+        .eq("user_id", user.id);
+    }, HEARTBEAT_MS);
+    return () => { cancelled = true; clearInterval(tick); };
+  }, [user?.id]);
+
+  const updateMyStatus = async (next: AgentStatus) => {
+    if (!user?.id) return;
+    setMyStatus(next);
+    myStatusRef.current = next;
+    const { error } = await (supabase as any)
+      .from("k2cob_agent_presence")
+      .upsert(
+        { user_id: user.id, status: next, last_heartbeat: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+    if (error) toast.error("Falha ao atualizar status.");
+  };
+
+  // Lista de agentes ONLINE para transferência (filtra por janela de heartbeat)
+  useEffect(() => {
+    if (!user?.id || queues.length === 0) return;
+    let cancelled = false;
+    const load = async () => {
+      const sinceIso = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
+      // 1) presença online recente
+      const { data: presence } = await supabase
+        .from("k2cob_agent_presence" as any)
+        .select("user_id,status,last_heartbeat")
+        .eq("status", "online")
+        .gte("last_heartbeat", sinceIso);
+      const onlineIds = ((presence as any[]) ?? []).map((p) => p.user_id);
+      if (onlineIds.length === 0) {
+        if (!cancelled) { setOnlineAgents([]); setAgentsByQueue({}); }
+        return;
+      }
+      // 2) memberships de fila para esses agentes
+      const queueKeys = queues.map((q) => q.key);
       const { data: members } = await supabase
         .from("k2talks_queue_agents" as any)
         .select("queue_key,user_id")
-        .in("queue_key", keys)
+        .in("user_id", onlineIds)
+        .in("queue_key", queueKeys)
         .eq("active", true);
-      const userIds = Array.from(new Set(((members as any[]) ?? []).map((m) => m.user_id)));
-      if (userIds.length === 0) { setAgentsByQueue({}); return; }
+      // 3) profiles
       const { data: profs } = await supabase
         .from("profiles" as any)
         .select("id,full_name,email")
-        .in("id", userIds);
+        .in("id", onlineIds);
       const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.id, p.full_name || p.email || p.id]));
-      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      const queuesByUser: Record<string, string[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
-        (byQueue[m.queue_key] ||= []).push({ user_id: m.user_id, name: profMap.get(m.user_id) || m.user_id });
+        (queuesByUser[m.user_id] ||= []).push(m.queue_key);
       });
-      setAgentsByQueue(byQueue);
-    })();
-  }, [isManager, queues.map((q) => q.key).join(",")]);
+      const list = onlineIds.map((uid) => ({
+        user_id: uid,
+        name: (profMap.get(uid) as string) || uid,
+        queue_keys: queuesByUser[uid] || [],
+      }));
+      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      list.forEach((a) => {
+        a.queue_keys.forEach((qk) => {
+          (byQueue[qk] ||= []).push({ user_id: a.user_id, name: a.name });
+        });
+      });
+      if (!cancelled) {
+        setOnlineAgents(list);
+        setAgentsByQueue(byQueue);
+      }
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [user?.id, queues.map((q) => q.key).join(",")]);
 
   const handleSend = async () => {
     const body = draft.trim();
@@ -489,20 +577,41 @@ export default function K2TalksAgentWorkspace({
 
   return (
     <div className="space-y-3">
-      {allowQueueFilter && queues.length > 1 && (
-        <div className="flex items-center gap-2 justify-end">
-          <span className="text-xs text-slate-400">Fila</span>
-          <Select value={selectedQueue} onValueChange={(v) => { setSelectedQueue(v); setTab("aguardando"); }}>
-            <SelectTrigger className="w-56 bg-[#0a0f1c] border-white/10 text-slate-100">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as filas</SelectItem>
-              {queues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap justify-end">
+        <Badge variant="outline" className={cn("text-[10px] gap-1.5", STATUS_META[myStatus].chip)}>
+          <Circle className={cn("h-2 w-2 fill-current", STATUS_META[myStatus].dot)} />
+          Meu status
+        </Badge>
+        <Select value={myStatus} onValueChange={(v) => updateMyStatus(v as AgentStatus)}>
+          <SelectTrigger className="h-8 w-40 text-xs bg-[#0a0f1c] border-white/10 text-slate-100">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(STATUS_META) as AgentStatus[]).map((s) => (
+              <SelectItem key={s} value={s}>
+                <span className="inline-flex items-center gap-2">
+                  <Circle className={cn("h-2 w-2 fill-current", STATUS_META[s].dot)} />
+                  {STATUS_META[s].label}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {allowQueueFilter && queues.length > 1 && (
+          <>
+            <span className="text-xs text-slate-400 ml-2">Fila</span>
+            <Select value={selectedQueue} onValueChange={(v) => { setSelectedQueue(v); setTab("aguardando"); }}>
+              <SelectTrigger className="w-56 bg-[#0a0f1c] border-white/10 text-slate-100">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas as filas</SelectItem>
+                {queues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      </div>
 
       <div className="grid grid-cols-12 gap-3 h-[calc(100dvh-118px)] min-h-[560px]">
         <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
@@ -610,12 +719,28 @@ export default function K2TalksAgentWorkspace({
                           <SelectValue placeholder="Selecionar agente" />
                         </SelectTrigger>
                         <SelectContent>
-                          {(agentsByQueue[openConv.queue_key] ?? []).filter((a) => a.user_id !== openConv.assigned_to).map((a) => (
-                            <SelectItem key={a.user_id} value={a.user_id}>{a.name}</SelectItem>
-                          ))}
-                          {(agentsByQueue[openConv.queue_key] ?? []).length === 0 && (
-                            <SelectItem value="__none" disabled>Nenhum agente na fila</SelectItem>
-                          )}
+                          {(() => {
+                            const list = isManager
+                              ? onlineAgents
+                              : (agentsByQueue[openConv.queue_key] ?? []);
+                            const filtered = list.filter((a) => a.user_id !== openConv.assigned_to && a.user_id !== user?.id);
+                            if (filtered.length === 0) {
+                              return <SelectItem value="__none" disabled>Nenhum agente online {isManager ? "" : "na fila"}</SelectItem>;
+                            }
+                            return filtered.map((a) => {
+                              const tags = "queue_keys" in a ? (a as any).queue_keys as string[] : [];
+                              const queueNames = tags.map((k) => queues.find((q) => q.key === k)?.name).filter(Boolean).join(", ");
+                              return (
+                                <SelectItem key={a.user_id} value={a.user_id}>
+                                  <span className="inline-flex items-center gap-2">
+                                    <Circle className="h-2 w-2 fill-current text-emerald-400" />
+                                    {a.name}
+                                    {isManager && queueNames && <span className="text-[10px] text-muted-foreground">· {queueNames}</span>}
+                                  </span>
+                                </SelectItem>
+                              );
+                            });
+                          })()}
                         </SelectContent>
                       </Select>
                       <Button size="sm" variant="outline" disabled={!transferAgentId || acting} onClick={handleTransferAgent} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
