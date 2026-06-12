@@ -578,19 +578,10 @@ const K2TalksQueueDetail = () => {
     );
   }
 
-  if (!loading && queue && (isQueueOperator || canManage)) {
-    return (
-      <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
-        <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
-        <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
-        <main className="md:pl-16 pt-14">
-          <div className="max-w-[1400px] mx-auto p-3 md:p-6">
-            <K2TalksAgentWorkspace initialQueueKey={queue.key} allowQueueFilter={canManage} />
-          </div>
-        </main>
-      </div>
-    );
-  }
+  // Detalhe da fila (cards informativos, agentes online, adicionar agente, lista de
+  // conversas em aberto). O atendimento real acontece na aba "Atendimento" do
+  // K2Talks via K2TalksAgentWorkspace — aqui voltamos à visão clássica que o
+  // supervisor/admin usava antes para gerir a fila.
 
   return (
     <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
