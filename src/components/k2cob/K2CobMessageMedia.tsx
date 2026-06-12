@@ -76,7 +76,13 @@ export function K2CobMessageMedia({ mediaUrl, mediaType, body }: Props) {
         </a>
       )}
       {kind === "audio" && (
-        <audio src={mediaUrl} controls preload="metadata" className="w-full max-w-[260px]" />
+        <audio
+          src={mediaUrl}
+          controls
+          preload="metadata"
+          style={{ width: 280, minWidth: 280 }}
+          className="block"
+        />
       )}
       {kind === "video" && (
         <video src={mediaUrl} controls preload="metadata" className="max-h-72 w-auto rounded-md" />
