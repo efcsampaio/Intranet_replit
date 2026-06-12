@@ -237,8 +237,10 @@ const K2Talks = () => {
             </TabsList>
 
             {canManageQueues && (
-              <TabsContent value="atendimento">
-                <K2TalksAgentWorkspace allowQueueFilter />
+              <TabsContent value="atendimento" className="-mx-3 md:-mx-6">
+                <div className="px-3 md:px-4">
+                  <K2TalksAgentWorkspace allowQueueFilter />
+                </div>
               </TabsContent>
             )}
 
