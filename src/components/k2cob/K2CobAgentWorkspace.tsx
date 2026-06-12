@@ -386,16 +386,29 @@ function ChatView({
       body: { conversation_id: conversation.id, body },
     });
     setSending(false);
-    if (error || (data as any)?.error) {
-      toast.error(
-        (data as any)?.error === "evolution_failed"
-          ? "WhatsApp recusou o envio."
-          : "Falha ao enviar mensagem.",
-      );
+    const errCode = (data as any)?.error;
+    const errMsg = (data as any)?.message;
+    if (error || errCode) {
+      const friendly =
+        errCode === "not_assigned_to_you"
+          ? "Esta conversa está atribuída a outro agente. Peça a transferência ou assuma a conversa."
+          : errCode === "evolution_failed"
+            ? "WhatsApp recusou o envio."
+            : errCode === "k2cob_whatsapp_muted"
+              ? (errMsg || "Envios K2Cob pausados temporariamente.")
+              : errCode === "outside_24h_window"
+                ? "Fora da janela de 24h — é necessário disparar um template aprovado."
+                : errCode === "blocked_retencao_final"
+                  ? (errMsg || "Cliente na esteira de Retenção Final — bloqueado.")
+                  : typeof errCode === "string" && errCode.startsWith("blocked_")
+                    ? (errMsg || "Envio bloqueado pelas regras de compliance.")
+                    : (errMsg || "Falha ao enviar mensagem.");
+      toast.error(friendly);
       return;
     }
     setDraft("");
   };
+
 
   const handleAttachClick = () => {
     if (!isMine || uploading || sending) return;
@@ -697,7 +710,15 @@ function ChatView({
 
       </div>
 
+      {!isMine && conversation.assigned_to && conversation.status !== "encerrada" && (
+        <div className="mx-3 mt-2 mb-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 flex items-center gap-2">
+          <Info className="h-3.5 w-3.5 shrink-0" />
+          <span>Conversa atribuída a outro agente. Você não pode responder — peça transferência ou (se admin/supervisor) assuma pelo painel ao lado.</span>
+        </div>
+      )}
+
       <div className="border-t border-border/40 p-3">
+
         <input
           ref={fileInputRef}
           type="file"
@@ -802,8 +823,11 @@ function ClientPanel({
 }) {
   const { user } = useAuth();
   const isMine = conversation.assigned_to === user?.id;
+  const canManage = !!user?.roles?.some((r) => r === "admin" || r === "supervisor" || r === "cobranca");
   const isWaiting =
     conversation.status === "aguardando" || !conversation.assigned_to;
+  const canAssumeFromOther =
+    !isMine && !!conversation.assigned_to && conversation.status !== "encerrada" && canManage;
   const [busy, setBusy] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -824,6 +848,20 @@ function ClientPanel({
     if (!data) return toast.error("Conversa já atribuída a outro agente.");
     toast.success("Atendimento atribuído a você.");
   };
+
+  const handleAssume = async () => {
+    if (!user?.id) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("k2cob_transfer" as any, {
+      _conversation_id: conversation.id,
+      _to_user_id: user.id,
+      _note: "Assumido por admin/supervisor",
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message || "Falha ao assumir conversa.");
+    toast.success("Conversa assumida.");
+  };
+
 
   return (
     <>
@@ -861,10 +899,24 @@ function ClientPanel({
         </div>
       ) : (
         <div className="p-4 space-y-2">
+          {canAssumeFromOther && (
+            <Button
+              onClick={handleAssume}
+              disabled={busy}
+              className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4 mr-2" />
+              )}
+              Assumir conversa
+            </Button>
+          )}
           <Button
             onClick={() => setTransferOpen(true)}
             variant="outline"
-            disabled={!isMine || busy}
+            disabled={(!isMine && !canManage) || busy}
             className="w-full"
           >
             <ArrowRightLeft className="h-4 w-4 mr-2" />
@@ -880,6 +932,7 @@ function ClientPanel({
           </Button>
         </div>
       )}
+
 
       <div className="px-4 pb-4 text-xs text-muted-foreground space-y-1.5 border-t border-border/40 pt-3 mt-1">
         <div className="flex items-center gap-2">
