@@ -110,9 +110,10 @@ export default function K2TalksAgentWorkspace({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [claiming, setClaiming] = useState(false);
-  const [agentsByQueue, setAgentsByQueue] = useState<Record<string, { user_id: string; name: string }[]>>({});
+  const [agentsByQueue, setAgentsByQueue] = useState<Record<string, { user_id: string; name: string; status: "online" | "pausa" }[]>>({});
   const [allMembersByQueue, setAllMembersByQueue] = useState<Record<string, { user_id: string; name: string }[]>>({});
-  const [onlineAgents, setOnlineAgents] = useState<{ user_id: string; name: string; queue_keys: string[] }[]>([]);
+  const [onlineAgents, setOnlineAgents] = useState<{ user_id: string; name: string; queue_keys: string[]; status: "online" | "pausa" }[]>([]);
+  const [presenceStatusById, setPresenceStatusById] = useState<Record<string, "online" | "pausa">>({});
   const [transferAgentId, setTransferAgentId] = useState<string>("");
   const [transferQueueKey, setTransferQueueKey] = useState<string>("");
   const [queueTransferOpen, setQueueTransferOpen] = useState(false);
@@ -442,21 +443,24 @@ export default function K2TalksAgentWorkspace({
     if (error) toast.error("Falha ao atualizar status.");
   };
 
-  // Lista de agentes ONLINE para transferência (filtra por janela de heartbeat)
+  // Lista de agentes ONLINE/EM PAUSA para transferência (filtra por janela de heartbeat)
   useEffect(() => {
     if (!user?.id || queues.length === 0) return;
     let cancelled = false;
     const load = async () => {
       const sinceIso = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
-      // 1) presença online recente
+      // 1) presença recente (online ou pausa)
       const { data: presence } = await supabase
         .from("k2cob_agent_presence" as any)
         .select("user_id,status,last_heartbeat")
-        .eq("status", "online")
+        .in("status", ["online", "pausa"])
         .gte("last_heartbeat", sinceIso);
-      const onlineIds = ((presence as any[]) ?? []).map((p) => p.user_id);
-      if (onlineIds.length === 0) {
-        if (!cancelled) { setOnlineAgents([]); setAgentsByQueue({}); }
+      const presenceRows = ((presence as any[]) ?? []) as { user_id: string; status: "online" | "pausa" }[];
+      const statusById: Record<string, "online" | "pausa"> = {};
+      presenceRows.forEach((p) => { statusById[p.user_id] = p.status; });
+      const activeIds = Object.keys(statusById);
+      if (activeIds.length === 0) {
+        if (!cancelled) { setOnlineAgents([]); setAgentsByQueue({}); setPresenceStatusById({}); }
         return;
       }
       // 2) memberships de fila para esses agentes
@@ -464,34 +468,36 @@ export default function K2TalksAgentWorkspace({
       const { data: members } = await supabase
         .from("k2talks_queue_agents" as any)
         .select("queue_key,user_id")
-        .in("user_id", onlineIds)
+        .in("user_id", activeIds)
         .in("queue_key", queueKeys)
         .eq("active", true);
       // 3) profiles
       const { data: profs } = await supabase
         .from("profiles" as any)
         .select("user_id,name,email")
-        .in("user_id", onlineIds);
+        .in("user_id", activeIds);
       const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
 
       const queuesByUser: Record<string, string[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
         (queuesByUser[m.user_id] ||= []).push(m.queue_key);
       });
-      const list = onlineIds.map((uid) => ({
+      const list = activeIds.map((uid) => ({
         user_id: uid,
         name: (profMap.get(uid) as string) || uid,
         queue_keys: queuesByUser[uid] || [],
+        status: statusById[uid],
       }));
-      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      const byQueue: Record<string, { user_id: string; name: string; status: "online" | "pausa" }[]> = {};
       list.forEach((a) => {
         a.queue_keys.forEach((qk) => {
-          (byQueue[qk] ||= []).push({ user_id: a.user_id, name: a.name });
+          (byQueue[qk] ||= []).push({ user_id: a.user_id, name: a.name, status: a.status });
         });
       });
       if (!cancelled) {
         setOnlineAgents(list);
         setAgentsByQueue(byQueue);
+        setPresenceStatusById(statusById);
       }
     };
     load();
@@ -903,16 +909,25 @@ export default function K2TalksAgentWorkspace({
                               : (agentsByQueue[openConv.queue_key] ?? []);
                             const filtered = list.filter((a) => a.user_id !== openConv.assigned_to && a.user_id !== user?.id);
                             if (filtered.length === 0) {
-                              return <SelectItem value="__none" disabled>Nenhum agente online {isManager ? "" : "na fila"}</SelectItem>;
+                              return <SelectItem value="__none" disabled>Nenhum agente disponível {isManager ? "" : "na fila"}</SelectItem>;
                             }
-                            return filtered.map((a) => {
+                            // online primeiro, pausa depois
+                            const sorted = [...filtered].sort((a, b) => {
+                              const sa = (a as any).status === "online" ? 0 : 1;
+                              const sb = (b as any).status === "online" ? 0 : 1;
+                              return sa - sb;
+                            });
+                            return sorted.map((a) => {
                               const tags = "queue_keys" in a ? (a as any).queue_keys as string[] : [];
                               const queueNames = tags.map((k) => queues.find((q) => q.key === k)?.name).filter(Boolean).join(", ");
+                              const status = (a as any).status as "online" | "pausa" | undefined;
+                              const isPausa = status === "pausa";
                               return (
-                                <SelectItem key={a.user_id} value={a.user_id}>
+                                <SelectItem key={a.user_id} value={a.user_id} disabled={isPausa}>
                                   <span className="inline-flex items-center gap-2">
-                                    <Circle className="h-2 w-2 fill-current text-emerald-400" />
+                                    <Circle className={cn("h-2 w-2 fill-current", isPausa ? "text-amber-400" : "text-emerald-400")} />
                                     {a.name}
+                                    {isPausa && <span className="text-[10px] text-amber-300/80 ml-1">(em pausa)</span>}
                                     {isManager && queueNames && <span className="text-[10px] text-muted-foreground">· {queueNames}</span>}
                                   </span>
                                 </SelectItem>
@@ -986,18 +1001,25 @@ export default function K2TalksAgentWorkspace({
                 </SelectItem>
                 {(() => {
                   const list = (allMembersByQueue[transferQueueKey] ?? []).filter((a) => a.user_id !== user?.id);
-                  const onlineIds = new Set((agentsByQueue[transferQueueKey] ?? []).map((a) => a.user_id));
                   if (list.length === 0) {
                     return <SelectItem value="__empty" disabled className="text-slate-400">Nenhum agente cadastrado nesta fila</SelectItem>;
                   }
-                  return list.map((a) => {
-                    const isOnline = onlineIds.has(a.user_id);
+                  const sorted = [...list].sort((a, b) => {
+                    const sa = presenceStatusById[a.user_id] === "online" ? 0 : presenceStatusById[a.user_id] === "pausa" ? 1 : 2;
+                    const sb = presenceStatusById[b.user_id] === "online" ? 0 : presenceStatusById[b.user_id] === "pausa" ? 1 : 2;
+                    return sa - sb;
+                  });
+                  return sorted.map((a) => {
+                    const status = presenceStatusById[a.user_id];
+                    const isOnline = status === "online";
+                    const isPausa = status === "pausa";
                     return (
-                      <SelectItem key={a.user_id} value={a.user_id} className="text-slate-100 focus:bg-white/10 focus:text-slate-100 data-[state=checked]:bg-white/10">
+                      <SelectItem key={a.user_id} value={a.user_id} disabled={isPausa} className="text-slate-100 focus:bg-white/10 focus:text-slate-100 data-[state=checked]:bg-white/10">
                         <span className="inline-flex items-center gap-2">
-                          <Circle className={cn("h-2 w-2 fill-current", isOnline ? "text-emerald-400" : "text-slate-500")} />
+                          <Circle className={cn("h-2 w-2 fill-current", isOnline ? "text-emerald-400" : isPausa ? "text-amber-400" : "text-slate-500")} />
                           <span>{a.name}</span>
-                          {!isOnline && <span className="text-[10px] text-slate-500 ml-1">(offline)</span>}
+                          {isPausa && <span className="text-[10px] text-amber-300/80 ml-1">(em pausa)</span>}
+                          {!isOnline && !isPausa && <span className="text-[10px] text-slate-500 ml-1">(offline)</span>}
                         </span>
                       </SelectItem>
                     );
