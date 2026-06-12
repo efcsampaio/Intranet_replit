@@ -193,20 +193,36 @@ export function useK2CobAlvoStats() {
 
   useEffect(() => {
     let mounted = true;
+    let lastLoadAt = 0;
+    let pending: ReturnType<typeof setTimeout> | null = null;
     const safeLoad = async () => {
       if (!mounted) return;
+      lastLoadAt = Date.now();
       await load();
     };
-    safeLoad();
+    // Realtime amplifica MUITO: k2cob_contratos_alvo recebe milhares de updates
+    // por minuto durante o sync. Sem throttle, cada agente online repagina a
+    // tabela inteira e satura o Postgres — derrubando o envio de mensagens.
+    const throttledLoad = () => {
+      const since = Date.now() - lastLoadAt;
+      const wait = Math.max(0, 120_000 - since);
+      if (pending) return;
+      pending = setTimeout(() => {
+        pending = null;
+        void safeLoad();
+      }, wait);
+    };
+    void safeLoad();
     const t = setInterval(safeLoad, 5 * 60_000);
     const channel = supabase
       .channel("k2cob_alvo_stats")
-      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_contratos_alvo" }, safeLoad)
-      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_outreach" }, safeLoad)
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_contratos_alvo" }, throttledLoad)
+      .on("postgres_changes", { event: "*", schema: "public", table: "k2cob_outreach" }, throttledLoad)
       .subscribe();
     return () => {
       mounted = false;
       clearInterval(t);
+      if (pending) clearTimeout(pending);
       supabase.removeChannel(channel);
     };
   }, [load]);
