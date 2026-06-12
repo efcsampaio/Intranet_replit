@@ -577,20 +577,41 @@ export default function K2TalksAgentWorkspace({
 
   return (
     <div className="space-y-3">
-      {allowQueueFilter && queues.length > 1 && (
-        <div className="flex items-center gap-2 justify-end">
-          <span className="text-xs text-slate-400">Fila</span>
-          <Select value={selectedQueue} onValueChange={(v) => { setSelectedQueue(v); setTab("aguardando"); }}>
-            <SelectTrigger className="w-56 bg-[#0a0f1c] border-white/10 text-slate-100">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as filas</SelectItem>
-              {queues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap justify-end">
+        <Badge variant="outline" className={cn("text-[10px] gap-1.5", STATUS_META[myStatus].chip)}>
+          <Circle className={cn("h-2 w-2 fill-current", STATUS_META[myStatus].dot)} />
+          Meu status
+        </Badge>
+        <Select value={myStatus} onValueChange={(v) => updateMyStatus(v as AgentStatus)}>
+          <SelectTrigger className="h-8 w-40 text-xs bg-[#0a0f1c] border-white/10 text-slate-100">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(STATUS_META) as AgentStatus[]).map((s) => (
+              <SelectItem key={s} value={s}>
+                <span className="inline-flex items-center gap-2">
+                  <Circle className={cn("h-2 w-2 fill-current", STATUS_META[s].dot)} />
+                  {STATUS_META[s].label}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {allowQueueFilter && queues.length > 1 && (
+          <>
+            <span className="text-xs text-slate-400 ml-2">Fila</span>
+            <Select value={selectedQueue} onValueChange={(v) => { setSelectedQueue(v); setTab("aguardando"); }}>
+              <SelectTrigger className="w-56 bg-[#0a0f1c] border-white/10 text-slate-100">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas as filas</SelectItem>
+                {queues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      </div>
 
       <div className="grid grid-cols-12 gap-3 h-[calc(100dvh-118px)] min-h-[560px]">
         <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
