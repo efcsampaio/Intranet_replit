@@ -542,6 +542,12 @@ export default function K2TalksAgentWorkspace({
     if (!body || !openConv) return;
     if (!isManager && openConv.assigned_to !== user?.id) return;
     setSending(true);
+    // Safety net: se a edge function travar (Meta/Evolution lentos), libera o
+    // botão em 30s com erro claro em vez de spinner infinito.
+    const safety = setTimeout(() => {
+      setSending(false);
+      toast.error("Tempo esgotado ao enviar. Tente novamente.");
+    }, 30_000);
     try {
       const result = openConv.source === "k2cob"
         ? await supabase.functions.invoke("k2cob-send-message", { body: { conversation_id: openConv.id, body } })
@@ -552,7 +558,10 @@ export default function K2TalksAgentWorkspace({
         return;
       }
       setDraft("");
+    } catch (e: any) {
+      toast.error(e?.message || "Erro inesperado ao enviar.");
     } finally {
+      clearTimeout(safety);
       setSending(false);
     }
   };
