@@ -206,23 +206,23 @@ const K2Talks = () => {
 
           <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
             <TabsList className="mb-4">
+              {isAdmin && (
+                <TabsTrigger value="dashboard" className="gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Dashboard
+                </TabsTrigger>
+              )}
               {canManageQueues && (
                 <TabsTrigger value="atendimento" className="gap-2">
                   <MessagesSquare className="h-4 w-4" />
                   Atendimento
                 </TabsTrigger>
               )}
-              {user?.role === "admin" && (
-                <TabsTrigger value="dashboard" className="gap-2">
-                  <BarChart3 className="h-4 w-4" />
-                  Dashboard
-                </TabsTrigger>
-              )}
               <TabsTrigger value="filas" className="gap-2">
                 <LayoutGrid className="h-4 w-4" />
                 Filas
               </TabsTrigger>
-              {user?.role === "admin" && (
+              {isAdmin && (
                 <>
                   <TabsTrigger value="personas" className="gap-2">
                     <Sparkles className="h-4 w-4" />
