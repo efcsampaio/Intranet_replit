@@ -540,16 +540,24 @@ const K2TalksQueueDetail = () => {
     }
   };
 
+  const visibleConversations = useMemo(() => {
+    if (!isQueueOperator) return conversations;
+    // Operador vê: as conversas dele + as ainda sem responsável (disponíveis para assumir).
+    return conversations.filter(
+      (c) => !c.assigned_to || c.assigned_to === user?.id,
+    );
+  }, [conversations, isQueueOperator, user?.id]);
+
   const stats = useMemo(() => {
     const online = agents.filter((a) => {
       if (!a.presence) return false;
       const last = new Date(a.presence.last_heartbeat).getTime();
       return now - last < ONLINE_WINDOW_MS && a.presence.status === "online";
     }).length;
-    const waiting = conversations.filter((c) => !c.assigned_to).length;
-    const inProgress = conversations.filter((c) => !!c.assigned_to).length;
+    const waiting = visibleConversations.filter((c) => !c.assigned_to).length;
+    const inProgress = visibleConversations.filter((c) => !!c.assigned_to).length;
     return { online, total: agents.length, waiting, inProgress };
-  }, [agents, conversations, now]);
+  }, [agents, visibleConversations, now]);
 
   const Icon = (queue?.icon && ICONS[queue.icon]) || MessagesSquare;
   const color = queue?.color || "#06b6d4";
