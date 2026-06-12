@@ -571,12 +571,11 @@ export default function K2TalksAgentWorkspace({
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = queues.find((q) => q.key === transferQueueKey);
     if (!targetQueue) return;
-    // Validação de compatibilidade entre tipos de tabela
-    const sameTable =
-      (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") ||
-      (openConv.source === "k2cob" && (targetQueue.conversations_table === "k2cob_conversations" || targetQueue.conversations_table === "retencao_final_alvo"));
-    if (!sameTable) {
-      toast.error("Transferência entre filas de tipos diferentes não é suportada.");
+    const targetTable = targetQueue.conversations_table;
+    // Suportamos: whatsapp_conversations e k2cob_conversations (inclusive cross-table).
+    // retencao_final_alvo continua não suportada (estrutura diferente).
+    if (targetTable !== "whatsapp_conversations" && targetTable !== "k2cob_conversations") {
+      toast.error("Transferência para esta fila ainda não é suportada.");
       return;
     }
     setQueueTransferAgentId("");
@@ -590,10 +589,14 @@ export default function K2TalksAgentWorkspace({
     setActing(true);
     try {
       const toAgent = queueTransferAgentId || null;
+      const nowIso = new Date().toISOString();
       const baseAssign = toAgent
-        ? { assigned_to: toAgent, assigned_at: new Date().toISOString(), status: "em_atendimento" as const }
+        ? { assigned_to: toAgent, assigned_at: nowIso, status: "em_atendimento" as const }
         : { assigned_to: null, assigned_at: null, status: "aguardando" as const };
-      if (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") {
+      const targetTable = targetQueue.conversations_table;
+
+      // === Mesma tabela: apenas troca queue_key/origem ===
+      if (openConv.source === "whatsapp" && targetTable === "whatsapp_conversations") {
         const patch: any = {
           queue_key: transferQueueKey,
           ...baseAssign,
@@ -605,7 +608,7 @@ export default function K2TalksAgentWorkspace({
           .update(patch)
           .eq("id", openConv.id);
         if (error) throw error;
-      } else if (openConv.source === "k2cob") {
+      } else if (openConv.source === "k2cob" && targetTable === "k2cob_conversations") {
         const newOrigem = transferQueueKey === "retencao_final" ? "retencao_final" : "k2cob";
         const { error } = await (supabase as any)
           .from("k2cob_conversations")
@@ -613,6 +616,86 @@ export default function K2TalksAgentWorkspace({
           .eq("id", openConv.id);
         if (error) throw error;
       }
+      // === Cross-table: k2cob -> whatsapp (Comercial/Agenda/etc) ===
+      else if (openConv.source === "k2cob" && targetTable === "whatsapp_conversations") {
+        // 1) Procura conversa existente em whatsapp_conversations para o mesmo telefone
+        const { data: existing } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .select("id")
+          .eq("phone", openConv.phone)
+          .order("last_message_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const patch: any = {
+          queue_key: transferQueueKey,
+          ...baseAssign,
+          human_handoff: !!toAgent,
+          last_message_at: nowIso,
+        };
+        if (toAgent) patch.status = "handoff";
+        if (existing?.id) {
+          const { error } = await (supabase as any)
+            .from("whatsapp_conversations")
+            .update(patch)
+            .eq("id", existing.id);
+          if (error) throw error;
+        } else {
+          const { error } = await (supabase as any)
+            .from("whatsapp_conversations")
+            .insert({ phone: openConv.phone, ...patch });
+          if (error) throw error;
+        }
+        // 2) Encerra a conversa de origem no K2Cob
+        const { error: closeErr } = await (supabase as any)
+          .from("k2cob_conversations")
+          .update({
+            status: "encerrada",
+            assigned_to: null,
+            closed_at: nowIso,
+            closed_by: user?.id ?? null,
+            outcome: "transferido_k2talks",
+            closing_note: `Transferido para ${targetQueue.name}`,
+          })
+          .eq("id", openConv.id);
+        if (closeErr) throw closeErr;
+      }
+      // === Cross-table: whatsapp -> k2cob ===
+      else if (openConv.source === "whatsapp" && targetTable === "k2cob_conversations") {
+        const newOrigem = transferQueueKey === "retencao_final" ? "retencao_final" : "k2cob";
+        const { data: existing } = await (supabase as any)
+          .from("k2cob_conversations")
+          .select("id")
+          .eq("phone", openConv.phone)
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+        const patch: any = { origem: newOrigem, ...baseAssign, last_message_at: nowIso };
+        if (existing?.id) {
+          const { error } = await (supabase as any)
+            .from("k2cob_conversations")
+            .update(patch)
+            .eq("id", existing.id);
+          if (error) throw error;
+        } else {
+          const { error } = await (supabase as any)
+            .from("k2cob_conversations")
+            .insert({ phone: openConv.phone, ...patch });
+          if (error) throw error;
+        }
+        // Encerra a conversa de origem no WhatsApp
+        const { error: closeErr } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({
+            status: "encerrada",
+            assigned_to: null,
+            human_handoff: false,
+          })
+          .eq("id", openConv.id);
+        if (closeErr) throw closeErr;
+      } else {
+        throw new Error("Combinação de filas não suportada.");
+      }
+
       toast.success(
         toAgent
           ? `Movido para ${targetQueue.name} e atribuído ao agente.`
@@ -621,6 +704,7 @@ export default function K2TalksAgentWorkspace({
       setTransferQueueKey("");
       setQueueTransferAgentId("");
       setQueueTransferOpen(false);
+      setOpenConvId(null);
       await loadConversations();
     } catch (e: any) {
       toast.error(e?.message || "Falha ao mover de fila.");
