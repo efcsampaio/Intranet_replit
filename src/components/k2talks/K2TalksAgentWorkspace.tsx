@@ -1329,7 +1329,19 @@ export default function K2TalksAgentWorkspace({
 
 function QueueTab({ active, tone, onClick, label, count }: { active: boolean; tone: "amber" | "cyan" | "slate"; onClick: () => void; label: string; count: number }) {
   const activeClass = tone === "amber" ? "bg-amber-500/15 text-amber-300 border-amber-500/40" : tone === "cyan" ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40" : "bg-slate-500/15 text-slate-200 border-slate-500/40";
-  return <button onClick={onClick} className={cn("text-[10px] uppercase tracking-wide font-medium py-1.5 rounded border", active ? activeClass : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground")}>{label}<span className="ml-1 text-[10px] opacity-80">({count})</span></button>;
+  return (
+    <button
+      onClick={onClick}
+      title={`${label} (${count})`}
+      className={cn(
+        "min-w-0 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded border text-[10px] font-semibold tracking-tight",
+        active ? activeClass : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground",
+      )}
+    >
+      <span className="truncate">{label}</span>
+      <span className="shrink-0 opacity-80 tabular-nums">{count}</span>
+    </button>
+  );
 }
 
 function QueueInfo({ conversation }: { conversation: TalkConversation }) {
