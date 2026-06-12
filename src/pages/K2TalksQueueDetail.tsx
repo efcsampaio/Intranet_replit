@@ -684,7 +684,8 @@ const K2TalksQueueDetail = () => {
                 </div>
               )}
 
-              <div className="grid gap-4 lg:grid-cols-5">
+              <div className={`grid gap-4 ${isQueueOperator ? "" : "lg:grid-cols-5"}`}>
+                {!isQueueOperator && (
                 <Card className="p-4 bg-slate-900/70 border border-slate-700/60 lg:col-span-2">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-white flex items-center gap-2">
