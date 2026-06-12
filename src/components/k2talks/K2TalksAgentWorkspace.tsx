@@ -73,6 +73,9 @@ const supportedQueue = (q: QueueRow) =>
 const queueFromK2Cob = (origem?: string | null) =>
   origem === "retencao_final" ? "retencao_final" : "k2cob";
 
+const effectiveConversationTable = (q: QueueRow) =>
+  q.conversations_table === "retencao_final_alvo" ? "k2cob_conversations" : q.conversations_table;
+
 function normalizePhone(phone: string) {
   const digits = (phone || "").replace(/\D/g, "");
   return digits.startsWith("55") ? digits : `55${digits}`;
@@ -604,9 +607,8 @@ export default function K2TalksAgentWorkspace({
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = queues.find((q) => q.key === transferQueueKey);
     if (!targetQueue) return;
-    const targetTable = targetQueue.conversations_table;
-    // Suportamos: whatsapp_conversations e k2cob_conversations (inclusive cross-table).
-    // retencao_final_alvo continua não suportada (estrutura diferente).
+    const targetTable = effectiveConversationTable(targetQueue);
+    // Suportamos: whatsapp_conversations e k2cob_conversations (inclusive Retenção Final via origem=retencao_final).
     if (targetTable !== "whatsapp_conversations" && targetTable !== "k2cob_conversations") {
       toast.error("Transferência para esta fila ainda não é suportada.");
       return;
@@ -626,7 +628,7 @@ export default function K2TalksAgentWorkspace({
       const baseAssign = toAgent
         ? { assigned_to: toAgent, assigned_at: nowIso, status: "em_atendimento" as const }
         : { assigned_to: null, assigned_at: null, status: "aguardando" as const };
-      const targetTable = targetQueue.conversations_table;
+      const targetTable = effectiveConversationTable(targetQueue);
 
       // === Mesma tabela: apenas troca queue_key/origem ===
       if (openConv.source === "whatsapp" && targetTable === "whatsapp_conversations") {
