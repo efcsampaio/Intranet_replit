@@ -741,10 +741,28 @@ const K2TalksQueueDetail = () => {
                   ) : (
                     <ul className="space-y-2">
                       {agents.map((a) => {
-                        const isOnline =
-                          a.presence &&
-                          a.presence.status === "online" &&
-                          now - new Date(a.presence.last_heartbeat).getTime() < ONLINE_WINDOW_MS;
+                        const hbFresh =
+                          a.presence && now - new Date(a.presence.last_heartbeat).getTime() < ONLINE_WINDOW_MS;
+                        const presenceStatus = hbFresh ? (a.presence?.status as string) : "offline";
+                        const isOnline = presenceStatus === "online";
+                        const dotColor =
+                          presenceStatus === "online"
+                            ? "bg-emerald-400"
+                            : presenceStatus === "pausa"
+                            ? "bg-amber-400"
+                            : presenceStatus === "ausente"
+                            ? "bg-slate-300"
+                            : "bg-slate-600";
+                        const statusLabel =
+                          presenceStatus === "online"
+                            ? "online agora"
+                            : presenceStatus === "pausa"
+                            ? "em pausa"
+                            : presenceStatus === "ausente"
+                            ? "ausente"
+                            : a.presence?.last_heartbeat
+                            ? `offline · visto há ${formatDistanceToNow(new Date(a.presence.last_heartbeat), { locale: ptBR })}`
+                            : "offline";
                         const isPresenceOnly = a.id.startsWith("presence:");
                         return (
                           <li
@@ -759,9 +777,8 @@ const K2TalksQueueDetail = () => {
                                 </AvatarFallback>
                               </Avatar>
                               <span
-                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-slate-950 ${
-                                  isOnline ? "bg-emerald-400" : "bg-slate-500"
-                                }`}
+                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-slate-950 ${dotColor}`}
+                                title={statusLabel}
                               />
                             </div>
                             <div className="flex-1 min-w-0">
@@ -781,16 +798,7 @@ const K2TalksQueueDetail = () => {
                                   {a.role_in_queue}
                                 </Badge>
                               </div>
-                              {a.presence?.last_heartbeat && (
-                                <div className="text-[10px] text-slate-500 mt-0.5">
-                                  {isOnline
-                                    ? "online agora"
-                                    : `visto há ${formatDistanceToNow(
-                                        new Date(a.presence.last_heartbeat),
-                                        { locale: ptBR },
-                                      )}`}
-                                </div>
-                              )}
+                              <div className="text-[10px] text-slate-500 mt-0.5">{statusLabel}</div>
                             </div>
                             {isAdmin && !isPresenceOnly && (
                               <Button
