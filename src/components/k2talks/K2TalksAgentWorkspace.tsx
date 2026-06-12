@@ -776,18 +776,22 @@ export default function K2TalksAgentWorkspace({
 
   const handleClose = async () => {
     if (!openConv) return;
+    // Para filas k2cob/retenção_final, abrimos modal com seleção de resultado
+    if (openConv.source === "k2cob") {
+      const pixPending = !!openConv.pix_sent_at && !openConv.payment_confirmed_at;
+      const isPaid = paidIds.has(openConv.id) || !!openConv.payment_confirmed_at;
+      setCloseOutcome(isPaid ? "sucesso" : pixPending ? "aguardando_pagamento" : "sucesso");
+      setCloseNote("");
+      setCloseDialogOpen(true);
+      return;
+    }
     setActing(true);
     try {
-      if (openConv.source === "k2cob") {
-        const { error } = await supabase.rpc("k2cob_close" as any, { _conversation_id: openConv.id, _note: "Encerrado pelo supervisor." });
-        if (error) throw error;
-      } else {
-        const { error } = await (supabase as any)
-          .from("whatsapp_conversations")
-          .update({ status: "encerrada", human_handoff: false, assigned_to: null })
-          .eq("id", openConv.id);
-        if (error) throw error;
-      }
+      const { error } = await (supabase as any)
+        .from("whatsapp_conversations")
+        .update({ status: "encerrada", human_handoff: false, assigned_to: null })
+        .eq("id", openConv.id);
+      if (error) throw error;
       toast.success("Atendimento encerrado.");
       setOpenId(null);
       await loadConversations();
@@ -797,6 +801,33 @@ export default function K2TalksAgentWorkspace({
       setActing(false);
     }
   };
+
+  const submitCloseK2Cob = async () => {
+    if (!openConv) return;
+    setActing(true);
+    try {
+      const { error } = await supabase.rpc("k2cob_close" as any, {
+        _conversation_id: openConv.id,
+        _note: closeNote.trim() || null,
+        _outcome: closeOutcome,
+      });
+      if (error) throw error;
+      toast.success(
+        closeOutcome === "aguardando_pagamento"
+          ? "Atendimento marcado como aguardando pagamento."
+          : "Atendimento encerrado.",
+      );
+      clearPaid(openConv.id);
+      setCloseDialogOpen(false);
+      if (closeOutcome !== "aguardando_pagamento") setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao encerrar.");
+    } finally {
+      setActing(false);
+    }
+  };
+
 
   const handleTransferAgent = async () => {
     if (!openConv || !transferAgentId) return;
