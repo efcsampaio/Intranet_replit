@@ -172,13 +172,14 @@ export default function K2TalksAgentWorkspace({
     return queues.filter((q) => q.key === selectedQueue);
   }, [queues, selectedQueue]);
 
-  const loadConversations = async () => {
+  const didInitialLoadRef = useRef(false);
+  const loadConversations = async (opts?: { silent?: boolean }) => {
     if (!user?.id || selectedQueues.length === 0) {
       setConversations([]);
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!opts?.silent && !didInitialLoadRef.current) setLoading(true);
     const queueByKey = new Map(queues.map((q) => [q.key, q]));
     const enabledKeys = new Set(selectedQueues.map((q) => q.key));
     const rows: TalkConversation[] = [];
