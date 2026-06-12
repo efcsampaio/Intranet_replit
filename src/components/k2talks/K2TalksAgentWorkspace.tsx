@@ -1311,6 +1311,12 @@ export default function K2TalksAgentWorkspace({
                       </Button>
                     </div>
                   </div>
+                  {openConv.assigned_to && (
+                    <Button size="sm" variant="outline" disabled={acting} onClick={handleReturnToQueue} className="w-full h-8 text-xs border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200">
+                      {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5 mr-1.5" />}
+                      Devolver para a fila
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" disabled={acting} onClick={handleClose} className="w-full h-8 text-xs border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200">
                     {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />}
                     Encerrar atendimento
