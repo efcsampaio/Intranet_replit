@@ -108,6 +108,7 @@ export default function K2TalksAgentWorkspace({
   const [sending, setSending] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [agentsByQueue, setAgentsByQueue] = useState<Record<string, { user_id: string; name: string }[]>>({});
+  const [allMembersByQueue, setAllMembersByQueue] = useState<Record<string, { user_id: string; name: string }[]>>({});
   const [onlineAgents, setOnlineAgents] = useState<{ user_id: string; name: string; queue_keys: string[] }[]>([]);
   const [transferAgentId, setTransferAgentId] = useState<string>("");
   const [transferQueueKey, setTransferQueueKey] = useState<string>("");
@@ -494,6 +495,38 @@ export default function K2TalksAgentWorkspace({
     const t = setInterval(load, 30000);
     return () => { cancelled = true; clearInterval(t); };
   }, [user?.id, queues.map((q) => q.key).join(",")]);
+
+  // Lista de TODOS os agentes ativos por fila (online ou não) — usada no modal
+  // "Transferir para outra fila" para permitir atribuir mesmo agentes offline.
+  useEffect(() => {
+    if (queues.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const queueKeys = queues.map((q) => q.key);
+      const { data: members } = await supabase
+        .from("k2talks_queue_agents" as any)
+        .select("queue_key,user_id")
+        .in("queue_key", queueKeys)
+        .eq("active", true);
+      const userIds = Array.from(new Set(((members as any[]) ?? []).map((m) => m.user_id)));
+      if (userIds.length === 0) {
+        if (!cancelled) setAllMembersByQueue({});
+        return;
+      }
+      const { data: profs } = await supabase
+        .from("profiles" as any)
+        .select("user_id,name,email")
+        .in("user_id", userIds);
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
+      const byQueue: Record<string, { user_id: string; name: string }[]> = {};
+      ((members as any[]) ?? []).forEach((m) => {
+        (byQueue[m.queue_key] ||= []).push({ user_id: m.user_id, name: (profMap.get(m.user_id) as string) || m.user_id });
+      });
+      Object.values(byQueue).forEach((arr) => arr.sort((a, b) => a.name.localeCompare(b.name)));
+      if (!cancelled) setAllMembersByQueue(byQueue);
+    })();
+    return () => { cancelled = true; };
+  }, [queues.map((q) => q.key).join(",")]);
 
   const handleSend = async () => {
     const body = draft.trim();
@@ -939,29 +972,34 @@ export default function K2TalksAgentWorkspace({
           <div className="space-y-2">
             <label className="text-[11px] text-slate-400">Agente</label>
             <Select value={queueTransferAgentId || "__none"} onValueChange={(v) => setQueueTransferAgentId(v === "__none" ? "" : v)}>
-              <SelectTrigger className="bg-slate-950/70 border-white/10">
+              <SelectTrigger className="bg-slate-950/70 border-white/10 text-slate-100">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none">
-                  <span className="inline-flex items-center gap-2 text-slate-400">
+              <SelectContent className="bg-[#0a0f1c] border-white/10 text-slate-100">
+                <SelectItem value="__none" className="text-slate-200 focus:bg-white/10 focus:text-slate-100 data-[state=checked]:bg-white/10">
+                  <span className="inline-flex items-center gap-2 text-slate-300">
                     <Circle className="h-2 w-2 fill-current text-slate-500" />
                     Deixar na fila (sem atribuir)
                   </span>
                 </SelectItem>
                 {(() => {
-                  const list = (agentsByQueue[transferQueueKey] ?? []).filter((a) => a.user_id !== user?.id);
+                  const list = (allMembersByQueue[transferQueueKey] ?? []).filter((a) => a.user_id !== user?.id);
+                  const onlineIds = new Set((agentsByQueue[transferQueueKey] ?? []).map((a) => a.user_id));
                   if (list.length === 0) {
-                    return <SelectItem value="__empty" disabled>Nenhum agente online nesta fila</SelectItem>;
+                    return <SelectItem value="__empty" disabled className="text-slate-400">Nenhum agente cadastrado nesta fila</SelectItem>;
                   }
-                  return list.map((a) => (
-                    <SelectItem key={a.user_id} value={a.user_id}>
-                      <span className="inline-flex items-center gap-2">
-                        <Circle className="h-2 w-2 fill-current text-emerald-400" />
-                        {a.name}
-                      </span>
-                    </SelectItem>
-                  ));
+                  return list.map((a) => {
+                    const isOnline = onlineIds.has(a.user_id);
+                    return (
+                      <SelectItem key={a.user_id} value={a.user_id} className="text-slate-100 focus:bg-white/10 focus:text-slate-100 data-[state=checked]:bg-white/10">
+                        <span className="inline-flex items-center gap-2">
+                          <Circle className={cn("h-2 w-2 fill-current", isOnline ? "text-emerald-400" : "text-slate-500")} />
+                          <span>{a.name}</span>
+                          {!isOnline && <span className="text-[10px] text-slate-500 ml-1">(offline)</span>}
+                        </span>
+                      </SelectItem>
+                    );
+                  });
                 })()}
               </SelectContent>
             </Select>
