@@ -1037,15 +1037,17 @@ export default function K2TalksAgentWorkspace({
                 {visible.map((c) => {
                   const selected = c.id === openId;
                   const hasUnread = c.unread_count > 0;
+                  const isPaid = paidIds.has(c.id) || !!c.payment_confirmed_at;
                   return (
                     <li key={`${c.source}:${c.id}`}>
-                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10")}>
+                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10", isPaid && "border-l-2 border-emerald-400 bg-emerald-500/10 animate-pulse")}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold uppercase truncate text-foreground">{c.client_name || c.phone}</span>
-                          {hasUnread && <span className="shrink-0 text-[10px] text-white rounded-full px-1.5 py-0.5 bg-amber-500">{c.unread_count}</span>}
+                          {isPaid && <span className="shrink-0 text-[9px] text-emerald-100 rounded-full px-1.5 py-0.5 bg-emerald-600 uppercase tracking-wide">Pago</span>}
+                          {hasUnread && !isPaid && <span className="shrink-0 text-[10px] text-white rounded-full px-1.5 py-0.5 bg-amber-500">{c.unread_count}</span>}
                         </div>
                         <div className="mt-0.5 text-[10px] text-muted-foreground truncate">{c.queue_name} · {normalizePhone(c.phone)}</div>
-                        <div className="mt-1 text-[10px] text-amber-300/80">{timeLabel(c.last_inbound_at || c.last_message_at)}</div>
+                        <div className={cn("mt-1 text-[10px]", isPaid ? "text-emerald-300" : "text-amber-300/80")}>{isPaid ? "Pagamento confirmado — encerrar atendimento" : timeLabel(c.last_inbound_at || c.last_message_at)}</div>
                       </button>
                     </li>
                   );
