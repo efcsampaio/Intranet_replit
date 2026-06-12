@@ -145,7 +145,11 @@ Deno.serve(async (req) => {
     }
 
     if (!enviado) {
-      // Alarme de falha Evolution desativado (push admins) — pedido do usuário.
+      await notifyAdminsPush({
+        title: `⚠️ NAP ${prefixo} ${pct.toFixed(0)}% com instalação`,
+        body: `Falha no envio Evolution ao grupo infra. OS #${contact.os_id ?? "—"} — ${contact.client_name ?? "Sem nome"}.`,
+        dedupeKey: `nap-alerta-infra-${prefixo}-${installationId}`,
+      });
     } else {
       await admin
         .from("installation_contacts")

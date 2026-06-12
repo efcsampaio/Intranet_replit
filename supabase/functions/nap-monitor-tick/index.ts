@@ -259,7 +259,14 @@ Deno.serve(async (req) => {
         }
 
 
-        // Alarme de falha Evolution desativado (push admins) — pedido do usuário.
+        // Fallback: push para admins + Meta Cloud (Felipe/Danilo/Cleyton) se WhatsApp falhar
+        if (!enviado) {
+          await notifyAdminsPush({
+            title: `🚨 NAP ${a.prefixo}: ${a.online === 0 ? "offline" : "queda crítica"}`,
+            body: `${a.offline}/${a.ativos} offline (antes ${a.previo_online} online). WhatsApp infra falhou.`,
+            dedupeKey: `nap-alarm-${a.prefixo}`,
+          });
+        }
 
 
         await admin.from("nap_monitor_alarms").insert({

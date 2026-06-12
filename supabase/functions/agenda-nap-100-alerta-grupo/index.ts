@@ -149,7 +149,11 @@ Deno.serve(async (req) => {
     }
 
     if (!enviado) {
-      // Alarme de falha Evolution desativado (push admins) — pedido do usuário.
+      await notifyAdminsPush({
+        title: `🚨 ${itens.length} NAP(s) lotada(s) com instalação`,
+        body: `${totalInst} instalação(ões) nos próximos ${daysAhead} dias. Falha no WhatsApp do grupo infra.`,
+        dedupeKey: `agenda-nap-100-${hojeBrt}`,
+      });
     } else {
       // Dedupe: marca instalações como notificadas para a NAP atual
       const nowIso = new Date().toISOString();
