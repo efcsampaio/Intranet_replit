@@ -899,10 +899,24 @@ function ClientPanel({
         </div>
       ) : (
         <div className="p-4 space-y-2">
+          {canAssumeFromOther && (
+            <Button
+              onClick={handleAssume}
+              disabled={busy}
+              className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4 mr-2" />
+              )}
+              Assumir conversa
+            </Button>
+          )}
           <Button
             onClick={() => setTransferOpen(true)}
             variant="outline"
-            disabled={!isMine || busy}
+            disabled={(!isMine && !canManage) || busy}
             className="w-full"
           >
             <ArrowRightLeft className="h-4 w-4 mr-2" />
@@ -918,6 +932,7 @@ function ClientPanel({
           </Button>
         </div>
       )}
+
 
       <div className="px-4 pb-4 text-xs text-muted-foreground space-y-1.5 border-t border-border/40 pt-3 mt-1">
         <div className="flex items-center gap-2">
