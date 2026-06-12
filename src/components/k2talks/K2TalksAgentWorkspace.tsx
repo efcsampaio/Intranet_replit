@@ -209,9 +209,13 @@ export default function K2TalksAgentWorkspace({
         .limit(500);
       const wcRows = ((data as any[]) ?? []);
       const convIds = wcRows.map((r) => r.id);
-      const phones = wcRows.map((r) => r.phone).filter(Boolean);
+      const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
+      const localPhones = Array.from(
+        new Set(phones.map((p) => (p.startsWith("55") ? p.slice(2) : p))),
+      );
       const nameByConv = new Map<string, string>();
       const nameByPhone = new Map<string, string>();
+      const nameByLocalPhone = new Map<string, string>();
       if (convIds.length) {
         const { data: churn } = await (supabase as any)
           .from("churn_campaigns")
@@ -231,16 +235,32 @@ export default function K2TalksAgentWorkspace({
           if (r.phone && r.client_name && !nameByPhone.has(r.phone)) nameByPhone.set(r.phone, r.client_name);
         });
       }
+      // Fila "agenda" (e qualquer outra) — nomes vêm de installation_contacts (sem 55).
+      if (localPhones.length) {
+        const { data: contacts } = await (supabase as any)
+          .from("installation_contacts")
+          .select("phone,client_name")
+          .in("phone", localPhones);
+        ((contacts as any[]) ?? []).forEach((c) => {
+          if (c.phone && c.client_name) nameByLocalPhone.set(c.phone, c.client_name);
+        });
+      }
       wcRows.forEach((c) => {
         const key = c.queue_key;
         if (!enabledKeys.has(key)) return;
+        const local = c.phone?.startsWith("55") ? c.phone.slice(2) : c.phone;
         rows.push({
           id: c.id,
           source: "whatsapp",
           queue_key: key,
           queue_name: queueByKey.get(key)?.name ?? key,
           phone: c.phone,
-          client_name: c.leads?.name ?? nameByConv.get(c.id) ?? nameByPhone.get(c.phone) ?? null,
+          client_name:
+            c.leads?.name ??
+            nameByConv.get(c.id) ??
+            nameByPhone.get(c.phone) ??
+            nameByLocalPhone.get(local) ??
+            null,
           status: c.human_handoff ? "handoff" : c.status,
           assigned_to: c.assigned_to,
           assigned_at: c.assigned_at,
@@ -248,6 +268,7 @@ export default function K2TalksAgentWorkspace({
           unread_count: 0,
         });
       });
+
     }
 
     rows.sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
