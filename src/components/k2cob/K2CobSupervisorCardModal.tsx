@@ -706,7 +706,7 @@ function SupervisorConversationDetail({
         <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 flex items-center gap-1">
           <MessageSquare className="h-3 w-3" /> Últimas mensagens
         </div>
-        <div className="rounded border border-white/10 bg-[#02060f] p-2 space-y-1.5 max-h-48 overflow-y-auto">
+        <div className="rounded border border-white/10 bg-[#02060f] p-2 space-y-1.5 max-h-72 md:max-h-96 overflow-y-auto">
           {loadingMsgs ? (
             <div className="h-16 rounded bg-muted/30 animate-pulse" />
           ) : messages.length === 0 ? (
