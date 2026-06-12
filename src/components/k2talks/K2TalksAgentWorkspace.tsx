@@ -1369,6 +1369,80 @@ export default function K2TalksAgentWorkspace({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={closeDialogOpen} onOpenChange={(o) => { if (!acting) setCloseDialogOpen(o); }}>
+        <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
+          <DialogHeader>
+            <DialogTitle>Encerrar atendimento</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Selecione o resultado e adicione uma observação opcional.
+            </DialogDescription>
+          </DialogHeader>
+
+          {openConv && !!openConv.pix_sent_at && !openConv.payment_confirmed_at && !paidIds.has(openConv.id) && (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+              PIX enviado e pagamento ainda não confirmado — recomendamos manter como <strong>aguardando pagamento</strong>.
+            </div>
+          )}
+          {openConv && (paidIds.has(openConv.id) || !!openConv.payment_confirmed_at) && (
+            <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+              Pagamento confirmado no IXC — encerre como <strong>finalizado com sucesso</strong>.
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs text-slate-300">Resultado do atendimento</label>
+            <Select value={closeOutcome} onValueChange={(v) => setCloseOutcome(v as any)}>
+              <SelectTrigger className="bg-slate-900 border-white/10 text-slate-100">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+                <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
+                <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
+                <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+              </SelectContent>
+            </Select>
+            {closeOutcome === "aguardando_pagamento" && (
+              <p className="text-[11px] text-slate-400">
+                A conversa continua na sua lista com status "aguardando pagamento" para você acompanhar a confirmação e encerrar em definitivo depois.
+              </p>
+            )}
+          </div>
+
+          <Textarea
+            value={closeNote}
+            onChange={(e) => setCloseNote(e.target.value)}
+            placeholder="Observação (opcional)"
+            rows={4}
+            maxLength={500}
+            className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500"
+          />
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCloseDialogOpen(false)}
+              disabled={acting}
+              className="bg-slate-900 border-white/10 text-slate-100 hover:bg-slate-800 hover:text-white"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={submitCloseK2Cob}
+              disabled={acting}
+              className={cn(
+                "text-white",
+                closeOutcome === "aguardando_pagamento" ? "bg-amber-500 hover:bg-amber-600" :
+                closeOutcome === "sucesso" ? "bg-emerald-500 hover:bg-emerald-600" :
+                "bg-rose-500 hover:bg-rose-600",
+              )}
+            >
+              {acting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {closeOutcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
