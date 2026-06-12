@@ -386,16 +386,29 @@ function ChatView({
       body: { conversation_id: conversation.id, body },
     });
     setSending(false);
-    if (error || (data as any)?.error) {
-      toast.error(
-        (data as any)?.error === "evolution_failed"
-          ? "WhatsApp recusou o envio."
-          : "Falha ao enviar mensagem.",
-      );
+    const errCode = (data as any)?.error;
+    const errMsg = (data as any)?.message;
+    if (error || errCode) {
+      const friendly =
+        errCode === "not_assigned_to_you"
+          ? "Esta conversa está atribuída a outro agente. Peça a transferência ou assuma a conversa."
+          : errCode === "evolution_failed"
+            ? "WhatsApp recusou o envio."
+            : errCode === "k2cob_whatsapp_muted"
+              ? (errMsg || "Envios K2Cob pausados temporariamente.")
+              : errCode === "outside_24h_window"
+                ? "Fora da janela de 24h — é necessário disparar um template aprovado."
+                : errCode === "blocked_retencao_final"
+                  ? (errMsg || "Cliente na esteira de Retenção Final — bloqueado.")
+                  : typeof errCode === "string" && errCode.startsWith("blocked_")
+                    ? (errMsg || "Envio bloqueado pelas regras de compliance.")
+                    : (errMsg || "Falha ao enviar mensagem.");
+      toast.error(friendly);
       return;
     }
     setDraft("");
   };
+
 
   const handleAttachClick = () => {
     if (!isMine || uploading || sending) return;
