@@ -1020,13 +1020,13 @@ const K2TalksQueueDetail = () => {
           );
         }
         const c = openedConv;
-        const headerActions = canManage ? (
+        const headerActions = canAttend ? (
           <>
             {c.assigned_to !== user?.id && (
               <Button
                 size="sm"
                 className="h-8 px-3 text-xs bg-emerald-500 hover:bg-emerald-600 text-white"
-                disabled={actingId === c.id}
+                disabled={actingId === c.id || (isQueueOperator && !!c.assigned_to)}
                 onClick={() => handleClaim(c)}
               >
                 {actingId === c.id ? (
@@ -1037,16 +1037,18 @@ const K2TalksQueueDetail = () => {
                 {c.assigned_to ? "Assumir" : "Atender"}
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 px-3 text-xs border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
-              disabled={actingId === c.id}
-              onClick={() => openTransfer(c)}
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
-              Transferir
-            </Button>
+            {canManage && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 px-3 text-xs border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-100"
+                disabled={actingId === c.id}
+                onClick={() => openTransfer(c)}
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
+                Transferir
+              </Button>
+            )}
           </>
         ) : null;
 
