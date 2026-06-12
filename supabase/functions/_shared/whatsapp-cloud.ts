@@ -52,6 +52,10 @@ async function postGraph(
     };
   }
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${creds.phoneNumberId}/messages`;
+  // Timeout defensivo: Meta às vezes pendura conexão. Sem isso, o botão de
+  // enviar do operador fica girando até ~150s (timeout do edge runtime).
+  const ctrl = new AbortController();
+  const timeoutId = setTimeout(() => ctrl.abort(), 20_000);
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -60,7 +64,9 @@ async function postGraph(
         Authorization: `Bearer ${creds.token}`,
       },
       body: JSON.stringify(body),
+      signal: ctrl.signal,
     });
+    clearTimeout(timeoutId);
     const json = await res.json().catch(() => ({}));
     const messageId = json?.messages?.[0]?.id;
     if (!res.ok) {
