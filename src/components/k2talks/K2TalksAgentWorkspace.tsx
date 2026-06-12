@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -109,6 +111,9 @@ export default function K2TalksAgentWorkspace({
   const [onlineAgents, setOnlineAgents] = useState<{ user_id: string; name: string; queue_keys: string[] }[]>([]);
   const [transferAgentId, setTransferAgentId] = useState<string>("");
   const [transferQueueKey, setTransferQueueKey] = useState<string>("");
+  const [queueTransferOpen, setQueueTransferOpen] = useState(false);
+  const [queueTransferAgentId, setQueueTransferAgentId] = useState<string>("");
+
   const [acting, setActing] = useState(false);
   const [myStatus, setMyStatus] = useState<AgentStatus>("pausa");
   const myStatusRef = useRef<AgentStatus>("pausa");
@@ -461,9 +466,10 @@ export default function K2TalksAgentWorkspace({
       // 3) profiles
       const { data: profs } = await supabase
         .from("profiles" as any)
-        .select("id,full_name,email")
-        .in("id", onlineIds);
-      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.id, p.full_name || p.email || p.id]));
+        .select("user_id,name,email")
+        .in("user_id", onlineIds);
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
+
       const queuesByUser: Record<string, string[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
         (queuesByUser[m.user_id] ||= []).push(m.queue_key);
@@ -561,31 +567,60 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
-  const handleTransferQueue = async () => {
+  const openQueueTransfer = () => {
+    if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
+    const targetQueue = queues.find((q) => q.key === transferQueueKey);
+    if (!targetQueue) return;
+    // Validação de compatibilidade entre tipos de tabela
+    const sameTable =
+      (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") ||
+      (openConv.source === "k2cob" && (targetQueue.conversations_table === "k2cob_conversations" || targetQueue.conversations_table === "retencao_final_alvo"));
+    if (!sameTable) {
+      toast.error("Transferência entre filas de tipos diferentes não é suportada.");
+      return;
+    }
+    setQueueTransferAgentId("");
+    setQueueTransferOpen(true);
+  };
+
+  const handleConfirmQueueTransfer = async () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = queues.find((q) => q.key === transferQueueKey);
     if (!targetQueue) return;
     setActing(true);
     try {
+      const toAgent = queueTransferAgentId || null;
+      const baseAssign = toAgent
+        ? { assigned_to: toAgent, assigned_at: new Date().toISOString(), status: "em_atendimento" as const }
+        : { assigned_to: null, assigned_at: null, status: "aguardando" as const };
       if (openConv.source === "whatsapp" && targetQueue.conversations_table === "whatsapp_conversations") {
+        const patch: any = {
+          queue_key: transferQueueKey,
+          ...baseAssign,
+          human_handoff: !!toAgent,
+        };
+        if (toAgent) patch.status = "handoff";
         const { error } = await (supabase as any)
           .from("whatsapp_conversations")
-          .update({ queue_key: transferQueueKey, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .update(patch)
           .eq("id", openConv.id);
         if (error) throw error;
-      } else if (openConv.source === "k2cob" && (targetQueue.conversations_table === "k2cob_conversations" || targetQueue.conversations_table === "retencao_final_alvo")) {
+      } else if (openConv.source === "k2cob") {
         const newOrigem = transferQueueKey === "retencao_final" ? "retencao_final" : "k2cob";
         const { error } = await (supabase as any)
           .from("k2cob_conversations")
-          .update({ origem: newOrigem, assigned_to: null, assigned_at: null, status: "aguardando" })
+          .update({ origem: newOrigem, ...baseAssign })
           .eq("id", openConv.id);
         if (error) throw error;
-      } else {
-        toast.error("Transferência entre filas de tipos diferentes não é suportada.");
-        return;
       }
-      toast.success(`Movido para ${targetQueue.name}.`);
+      toast.success(
+        toAgent
+          ? `Movido para ${targetQueue.name} e atribuído ao agente.`
+          : `Movido para ${targetQueue.name}.`,
+      );
       setTransferQueueKey("");
+      setQueueTransferAgentId("");
+      setQueueTransferOpen(false);
       await loadConversations();
     } catch (e: any) {
       toast.error(e?.message || "Falha ao mover de fila.");
@@ -593,6 +628,8 @@ export default function K2TalksAgentWorkspace({
       setActing(false);
     }
   };
+
+
 
   const canSend = !!openConv && (openConv.assigned_to === user?.id || isManager);
   const canClaim = !!openConv && (!openConv.assigned_to || isManager || openConv.assigned_to === user?.id);
@@ -783,7 +820,7 @@ export default function K2TalksAgentWorkspace({
                           ))}
                         </SelectContent>
                       </Select>
-                      <Button size="sm" variant="outline" disabled={!transferQueueKey || acting} onClick={handleTransferQueue} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
+                      <Button size="sm" variant="outline" disabled={!transferQueueKey || acting} onClick={openQueueTransfer} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
                         <MoveRight className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -806,9 +843,58 @@ export default function K2TalksAgentWorkspace({
           ) : <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground p-6 text-center">Os dados do cliente aparecerão aqui.</div>}
         </Card>
       </div>
+
+      <Dialog open={queueTransferOpen} onOpenChange={(o) => { setQueueTransferOpen(o); if (!o) setQueueTransferAgentId(""); }}>
+        <DialogContent className="bg-[#0a0f1c] border-white/10 text-slate-100">
+          <DialogHeader>
+            <DialogTitle>Transferir para outra fila</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Selecione o agente que receberá esta conversa na fila <span className="text-slate-200 font-medium">{queues.find((q) => q.key === transferQueueKey)?.name ?? ""}</span>. Se nenhum for selecionado, a conversa volta para a fila como "Aguardando".
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-[11px] text-slate-400">Agente</label>
+            <Select value={queueTransferAgentId || "__none"} onValueChange={(v) => setQueueTransferAgentId(v === "__none" ? "" : v)}>
+              <SelectTrigger className="bg-slate-950/70 border-white/10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none">
+                  <span className="inline-flex items-center gap-2 text-slate-400">
+                    <Circle className="h-2 w-2 fill-current text-slate-500" />
+                    Deixar na fila (sem atribuir)
+                  </span>
+                </SelectItem>
+                {(() => {
+                  const list = (agentsByQueue[transferQueueKey] ?? []).filter((a) => a.user_id !== user?.id);
+                  if (list.length === 0) {
+                    return <SelectItem value="__empty" disabled>Nenhum agente online nesta fila</SelectItem>;
+                  }
+                  return list.map((a) => (
+                    <SelectItem key={a.user_id} value={a.user_id}>
+                      <span className="inline-flex items-center gap-2">
+                        <Circle className="h-2 w-2 fill-current text-emerald-400" />
+                        {a.name}
+                      </span>
+                    </SelectItem>
+                  ));
+                })()}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setQueueTransferOpen(false)} disabled={acting}>Cancelar</Button>
+            <Button onClick={handleConfirmQueueTransfer} disabled={acting} className="bg-cyan-500 hover:bg-cyan-600 text-white">
+              {acting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <MoveRight className="h-4 w-4 mr-2" />}
+              Confirmar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+
 
 function QueueTab({ active, tone, onClick, label, count }: { active: boolean; tone: "amber" | "cyan" | "slate"; onClick: () => void; label: string; count: number }) {
   const activeClass = tone === "amber" ? "bg-amber-500/15 text-amber-300 border-amber-500/40" : tone === "cyan" ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40" : "bg-slate-500/15 text-slate-200 border-slate-500/40";
