@@ -793,25 +793,27 @@ const K2TalksQueueDetail = () => {
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                       <MessagesSquare className="h-4 w-4" style={{ color }} />
-                      Fila atual de clientes
+                      {isQueueOperator ? "Meus atendimentos e disponíveis" : "Fila atual de clientes"}
                       <Badge className="bg-slate-700/70 text-slate-100 border-0 text-[10px]">
-                        {conversations.length}
+                        {visibleConversations.length}
                       </Badge>
                     </h3>
                   </div>
 
-                  {conversations.length === 0 ? (
+                  {visibleConversations.length === 0 ? (
                     <div className="text-sm text-slate-400 py-8 text-center">
-                      Sem conversas em aberto nesta fila.
+                      {isQueueOperator
+                        ? "Nenhuma conversa atribuída a você nem disponível para atendimento agora."
+                        : "Sem conversas em aberto nesta fila."}
                     </div>
                   ) : (
                     <div className="max-h-[480px] overflow-y-auto -mx-1 px-1">
                       <ul className="space-y-1.5">
                         {(() => {
-                          const totalPages = Math.ceil(conversations.length / pageSize);
+                          const totalPages = Math.ceil(visibleConversations.length / pageSize);
                           const safePage = Math.min(page, totalPages || 1);
                           const start = (safePage - 1) * pageSize;
-                          const paginated = conversations.slice(start, start + pageSize);
+                          const paginated = visibleConversations.slice(start, start + pageSize);
                           return (
                             <>
                               {paginated.map((c) => (
