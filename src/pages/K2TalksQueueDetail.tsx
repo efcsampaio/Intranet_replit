@@ -46,6 +46,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import K2CobConversaModal from "@/components/k2cob/K2CobConversaModal";
 import AgendaConversaModal from "@/components/agenda/ConversaModal";
+import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -131,7 +132,7 @@ const K2TalksQueueDetail = () => {
   const isAdmin = user?.role === "admin";
   const isGlobalSupervisor = (user?.role as string) === "supervisor";
   const isQueueSupervisor = useIsK2TalksQueueSupervisor(queueKey || "");
-  const { role: queueRole } = useK2TalksQueueRole(queueKey || "");
+  const { loading: queueRoleLoading, role: queueRole } = useK2TalksQueueRole(queueKey || "");
   const canManage = isAdmin || isGlobalSupervisor || isQueueSupervisor;
   // Operador da fila (sem privilégio de supervisão): vê apenas a UI de atendimento,
   // filtrada às conversas atribuídas a ele + disponíveis para assumir.
@@ -561,6 +562,35 @@ const K2TalksQueueDetail = () => {
 
   const Icon = (queue?.icon && ICONS[queue.icon]) || MessagesSquare;
   const color = queue?.color || "#06b6d4";
+
+  if (!loading && queue && !canManage && queueRoleLoading) {
+    return (
+      <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
+        <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
+        <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+        <main className="md:pl-16 pt-14">
+          <div className="flex items-center justify-center py-16 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin mr-2" />
+            Carregando atendimento...
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!loading && queue && (isQueueOperator || canManage)) {
+    return (
+      <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
+        <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
+        <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+        <main className="md:pl-16 pt-14">
+          <div className="max-w-[1400px] mx-auto p-3 md:p-6">
+            <K2TalksAgentWorkspace initialQueueKey={queue.key} allowQueueFilter={canManage} />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">

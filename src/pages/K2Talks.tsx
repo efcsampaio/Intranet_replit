@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { K2TalksDashboard } from "@/components/k2talks/K2TalksDashboard";
 import { K2TalksPersonas } from "@/components/k2talks/K2TalksPersonas";
 import { K2TalksQueuesAdmin } from "@/components/k2talks/K2TalksQueuesAdmin";
+import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
 
 
 
@@ -44,9 +45,9 @@ interface AgentInfo {
 
 const K2Talks = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const defaultTab = user?.role === "admin" ? "dashboard" : "filas";
+  const canManageQueues = user?.role === "admin" || user?.role === "supervisor";
+  const defaultTab = canManageQueues ? "atendimento" : "filas";
   const activeTab = searchParams.get("tab") || defaultTab;
   const onTabChange = (v: string) => {
     const next = new URLSearchParams(searchParams);
@@ -71,7 +72,6 @@ const K2Talks = () => {
       if (!mounted) return;
       const qs = ((data as any) ?? []) as Queue[];
       setQueues(qs);
-      setLoading(false);
 
       // Load agents per queue: explicit (k2talks_queue_agents) + presence-based fallback
       const ONLINE_WINDOW_MS = 5 * 60 * 1000;
@@ -97,10 +97,10 @@ const K2Talks = () => {
       if (userIds.size > 0) {
         const { data: profs } = await supabase
           .from("profiles")
-          .select("id, full_name, avatar_url")
-          .in("id", Array.from(userIds));
+          .select("user_id, name, avatar_url")
+          .in("user_id", Array.from(userIds));
         ((profs as any[]) ?? []).forEach((p) => {
-          profilesById[p.id] = { full_name: p.full_name, avatar_url: p.avatar_url };
+          profilesById[p.user_id] = { full_name: p.name, avatar_url: p.avatar_url };
         });
       }
 
@@ -140,7 +140,10 @@ const K2Talks = () => {
         });
       });
 
-      if (mounted) setAgentsByQueue(map);
+      if (mounted) {
+        setAgentsByQueue(map);
+        setLoading(false);
+      }
     })();
     return () => {
       mounted = false;
@@ -156,19 +159,28 @@ const K2Talks = () => {
   const initials = (name: string | null, uid: string) =>
     (name || uid).split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
-  // Agente associado a exatamente uma fila (e não-admin) → vai direto pro workspace dela.
-  // Mas só na primeira entrada (sem ?tab na URL); se o usuário voltou explicitamente para
-  // /k2talks?tab=filas, respeita a escolha e não força o redirect.
-  useEffect(() => {
-    if (loading || !user?.id || user.role === "admin") return;
-    if (searchParams.has("tab")) return;
-    const assigned = Object.entries(agentsByQueue)
-      .filter(([, list]) => list.some((a) => a.user_id === user.id))
-      .map(([key]) => key);
-    if (assigned.length === 1) {
-      navigate(`/k2talks/${assigned[0]}`, { replace: true });
-    }
-  }, [loading, agentsByQueue, user?.id, user?.role, navigate, searchParams]);
+  const assignedQueueKeys = useMemo(
+    () => Object.entries(agentsByQueue)
+      .filter(([, list]) => user?.id && list.some((a) => a.user_id === user.id))
+      .map(([key]) => key),
+    [agentsByQueue, user?.id],
+  );
+
+  if (!loading && !canManageQueues && assignedQueueKeys.length > 0) {
+    return (
+      <div className="crm-scope min-h-screen bg-[#02060f] text-slate-100">
+        <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
+        <DashboardSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+        <main className="md:pl-16 pt-14">
+          <div className="max-w-[1400px] mx-auto p-3 md:p-6">
+            <K2TalksAgentWorkspace
+              initialQueueKey={assignedQueueKeys.length === 1 ? assignedQueueKeys[0] : undefined}
+            />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
 
   return (
@@ -193,6 +205,12 @@ const K2Talks = () => {
 
           <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
             <TabsList className="mb-4">
+              {canManageQueues && (
+                <TabsTrigger value="atendimento" className="gap-2">
+                  <MessagesSquare className="h-4 w-4" />
+                  Atendimento
+                </TabsTrigger>
+              )}
               {user?.role === "admin" && (
                 <TabsTrigger value="dashboard" className="gap-2">
                   <BarChart3 className="h-4 w-4" />
@@ -216,6 +234,12 @@ const K2Talks = () => {
                 </>
               )}
             </TabsList>
+
+            {canManageQueues && (
+              <TabsContent value="atendimento">
+                <K2TalksAgentWorkspace allowQueueFilter />
+              </TabsContent>
+            )}
 
             <TabsContent value="filas">
               {loading ? (

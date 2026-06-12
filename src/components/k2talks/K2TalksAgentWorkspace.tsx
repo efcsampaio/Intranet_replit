@@ -1,0 +1,530 @@
+import { useEffect, useMemo, useState } from "react";
+import { Search, Send, UserPlus, Loader2, MessageSquareDashed, User, Phone, Clock, UsersRound } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { K2CobMessageMedia } from "@/components/k2cob/K2CobMessageMedia";
+import { WhatsAppStatusTicks } from "@/components/k2cob/WhatsAppStatusTicks";
+
+type Tab = "aguardando" | "meus" | "todos";
+type Source = "k2cob" | "whatsapp";
+
+interface QueueRow {
+  key: string;
+  name: string;
+  conversations_table: string;
+  color: string | null;
+}
+
+interface TalkConversation {
+  id: string;
+  source: Source;
+  queue_key: string;
+  queue_name: string;
+  phone: string;
+  client_name: string | null;
+  status: string | null;
+  assigned_to: string | null;
+  assigned_at?: string | null;
+  last_message_at: string | null;
+  last_inbound_at?: string | null;
+  unread_count: number;
+  origem?: string | null;
+  ixc_client_id?: string | null;
+  ixc_contract_id?: string | null;
+  payment_confirmed_at?: string | null;
+  pix_sent_at?: string | null;
+}
+
+interface TalkMessage {
+  id: string;
+  direction: "inbound" | "outbound";
+  body: string | null;
+  created_at: string;
+  status: string | null;
+  error_detail?: string | null;
+  media_url?: string | null;
+  media_type?: string | null;
+}
+
+const supportedQueue = (q: QueueRow) =>
+  q.conversations_table === "k2cob_conversations" ||
+  q.conversations_table === "retencao_final_alvo" ||
+  q.conversations_table === "whatsapp_conversations";
+
+const queueFromK2Cob = (origem?: string | null) =>
+  origem === "retencao_final" ? "retencao_final" : "k2cob";
+
+function normalizePhone(phone: string) {
+  const digits = (phone || "").replace(/\D/g, "");
+  return digits.startsWith("55") ? digits : `55${digits}`;
+}
+
+function timeLabel(iso?: string | null) {
+  if (!iso) return "—";
+  const min = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (min < 1) return "agora";
+  if (min < 60) return `Na fila há ${min} min`;
+  const h = Math.floor(min / 60);
+  return `Na fila há ${h}h ${min % 60}min`;
+}
+
+export default function K2TalksAgentWorkspace({
+  initialQueueKey,
+  allowQueueFilter = false,
+}: {
+  initialQueueKey?: string;
+  allowQueueFilter?: boolean;
+}) {
+  const { user } = useAuth();
+  const [queues, setQueues] = useState<QueueRow[]>([]);
+  const [selectedQueue, setSelectedQueue] = useState(initialQueueKey || "all");
+  const [conversations, setConversations] = useState<TalkConversation[]>([]);
+  const [messages, setMessages] = useState<TalkMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [tab, setTab] = useState<Tab>("aguardando");
+  const [search, setSearch] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+
+  useEffect(() => {
+    setSelectedQueue(initialQueueKey || "all");
+  }, [initialQueueKey]);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      if (!user?.id) return;
+      const { data: allQueues } = await supabase
+        .from("k2talks_queues" as any)
+        .select("key,name,conversations_table,color,active")
+        .eq("active", true)
+        .order("name");
+
+      let available = (((allQueues as any[]) ?? []) as QueueRow[]).filter(supportedQueue);
+      if (!allowQueueFilter) {
+        const { data: memberships } = await supabase
+          .from("k2talks_queue_agents" as any)
+          .select("queue_key")
+          .eq("user_id", user.id)
+          .eq("active", true);
+        const memberKeys = new Set(((memberships as any[]) ?? []).map((m) => m.queue_key));
+        available = available.filter((q) => memberKeys.has(q.key));
+      }
+      if (initialQueueKey) available = available.filter((q) => allowQueueFilter || q.key === initialQueueKey);
+      if (!mounted) return;
+      setQueues(available);
+    })();
+    return () => { mounted = false; };
+  }, [user?.id, allowQueueFilter, initialQueueKey]);
+
+  const selectedQueues = useMemo(() => {
+    if (selectedQueue === "all") return queues;
+    return queues.filter((q) => q.key === selectedQueue);
+  }, [queues, selectedQueue]);
+
+  const loadConversations = async () => {
+    if (!user?.id || selectedQueues.length === 0) {
+      setConversations([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const queueByKey = new Map(queues.map((q) => [q.key, q]));
+    const enabledKeys = new Set(selectedQueues.map((q) => q.key));
+    const rows: TalkConversation[] = [];
+
+    const needsK2Cob = selectedQueues.some((q) => q.conversations_table === "k2cob_conversations" || q.conversations_table === "retencao_final_alvo");
+    if (needsK2Cob) {
+      const { data } = await supabase
+        .from("k2cob_conversations" as any)
+        .select("*")
+        .neq("status", "encerrada")
+        .order("last_message_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .limit(500);
+      ((data as any[]) ?? []).forEach((c) => {
+        const key = queueFromK2Cob(c.origem);
+        if (!enabledKeys.has(key)) return;
+        rows.push({
+          id: c.id,
+          source: "k2cob",
+          queue_key: key,
+          queue_name: queueByKey.get(key)?.name ?? (key === "retencao_final" ? "Retenção Final" : "K2Cob"),
+          phone: c.phone,
+          client_name: c.client_name,
+          status: c.status,
+          assigned_to: c.assigned_to,
+          assigned_at: c.assigned_at,
+          last_message_at: c.last_message_at || c.created_at,
+          last_inbound_at: c.last_inbound_at,
+          unread_count: Number(c.unread_count ?? 0),
+          origem: c.origem,
+          ixc_client_id: c.ixc_client_id,
+          ixc_contract_id: c.ixc_contract_id,
+          payment_confirmed_at: c.payment_confirmed_at,
+          pix_sent_at: c.pix_sent_at,
+        });
+      });
+    }
+
+    const whatsappKeys = selectedQueues
+      .filter((q) => q.conversations_table === "whatsapp_conversations")
+      .map((q) => q.key);
+    if (whatsappKeys.length > 0) {
+      const { data } = await (supabase as any)
+        .from("whatsapp_conversations")
+        .select("id,phone,status,last_message_at,assigned_to,assigned_at,queue_key,human_handoff,leads(name)")
+        .in("queue_key", whatsappKeys)
+        .order("last_message_at", { ascending: false, nullsFirst: false })
+        .limit(500);
+      const wcRows = ((data as any[]) ?? []);
+      const convIds = wcRows.map((r) => r.id);
+      const phones = wcRows.map((r) => r.phone).filter(Boolean);
+      const nameByConv = new Map<string, string>();
+      const nameByPhone = new Map<string, string>();
+      if (convIds.length) {
+        const { data: churn } = await (supabase as any)
+          .from("churn_campaigns")
+          .select("conversation_id,phone,client_name")
+          .in("conversation_id", convIds);
+        ((churn as any[]) ?? []).forEach((r) => {
+          if (r.conversation_id && r.client_name) nameByConv.set(r.conversation_id, r.client_name);
+          if (r.phone && r.client_name) nameByPhone.set(r.phone, r.client_name);
+        });
+      }
+      if (phones.length) {
+        const { data: churnByPhone } = await (supabase as any)
+          .from("churn_campaigns")
+          .select("phone,client_name")
+          .in("phone", phones);
+        ((churnByPhone as any[]) ?? []).forEach((r) => {
+          if (r.phone && r.client_name && !nameByPhone.has(r.phone)) nameByPhone.set(r.phone, r.client_name);
+        });
+      }
+      wcRows.forEach((c) => {
+        const key = c.queue_key;
+        if (!enabledKeys.has(key)) return;
+        rows.push({
+          id: c.id,
+          source: "whatsapp",
+          queue_key: key,
+          queue_name: queueByKey.get(key)?.name ?? key,
+          phone: c.phone,
+          client_name: c.leads?.name ?? nameByConv.get(c.id) ?? nameByPhone.get(c.phone) ?? null,
+          status: c.human_handoff ? "handoff" : c.status,
+          assigned_to: c.assigned_to,
+          assigned_at: c.assigned_at,
+          last_message_at: c.last_message_at,
+          unread_count: 0,
+        });
+      });
+    }
+
+    rows.sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
+    setConversations(rows);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadConversations();
+  }, [user?.id, selectedQueue, queues.length]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel(`k2talks_workspace_${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_conversations" }, () => loadConversations())
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_conversations" }, () => loadConversations())
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_messages" }, () => loadConversations())
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_messages" }, () => loadConversations())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user?.id, selectedQueue, queues.length]);
+
+  const aguardando = useMemo(() => conversations.filter((c) => !c.assigned_to || c.status === "aguardando"), [conversations]);
+  const meus = useMemo(() => conversations.filter((c) => c.assigned_to === user?.id), [conversations, user?.id]);
+  const todos = conversations;
+
+  const visible = (tab === "aguardando" ? aguardando : tab === "meus" ? meus : todos).filter((c) => {
+    const s = search.trim().toLowerCase();
+    if (!s) return true;
+    return (c.client_name || "").toLowerCase().includes(s) || c.phone.includes(s);
+  });
+
+  useEffect(() => {
+    if (openId && visible.some((c) => c.id === openId)) return;
+    setOpenId(visible[0]?.id ?? null);
+  }, [visible, openId]);
+
+  const openConv = conversations.find((c) => c.id === openId) ?? null;
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      if (!openConv) {
+        setMessages([]);
+        return;
+      }
+      setLoadingMessages(true);
+      if (openConv.source === "k2cob") {
+        const { data } = await supabase
+          .from("k2cob_messages" as any)
+          .select("id,direction,body,created_at,wa_status,error_detail,media_url,media_type")
+          .eq("conversation_id", openConv.id)
+          .order("created_at", { ascending: true })
+          .limit(1000);
+        if (!mounted) return;
+        setMessages(((data as any[]) ?? []).map((m) => ({
+          id: m.id,
+          direction: m.direction,
+          body: m.body,
+          created_at: m.created_at,
+          status: m.wa_status,
+          error_detail: m.error_detail,
+          media_url: m.media_url,
+          media_type: m.media_type,
+        })));
+      } else {
+        const { data } = await (supabase as any)
+          .from("whatsapp_messages")
+          .select("id,role,content,created_at,status,error_detail")
+          .eq("conversation_id", openConv.id)
+          .order("created_at", { ascending: true })
+          .limit(1000);
+        if (!mounted) return;
+        setMessages(((data as any[]) ?? []).map((m) => ({
+          id: m.id,
+          direction: m.role === "user" || m.role === "client" ? "inbound" : "outbound",
+          body: m.content,
+          created_at: m.created_at,
+          status: m.status,
+          error_detail: m.error_detail,
+        })));
+      }
+      setLoadingMessages(false);
+    })();
+    return () => { mounted = false; };
+  }, [openConv?.id, openConv?.source]);
+
+  const handleClaim = async () => {
+    if (!openConv || !user?.id) return;
+    setClaiming(true);
+    try {
+      if (openConv.source === "k2cob") {
+        if (!openConv.assigned_to) {
+          const { error } = await supabase.rpc("k2cob_claim" as any, { _conversation_id: openConv.id });
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.rpc("k2cob_transfer" as any, {
+            _conversation_id: openConv.id,
+            _to_user_id: user.id,
+            _note: "Assumido no K2Talks.",
+          });
+          if (error) throw error;
+        }
+      } else {
+        const { error } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .update({ assigned_to: user.id, assigned_at: new Date().toISOString(), human_handoff: true, status: "handoff" })
+          .eq("id", openConv.id);
+        if (error) throw error;
+      }
+      toast.success("Atendimento atribuído a você.");
+      setTab("meus");
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao atender.");
+    } finally {
+      setClaiming(false);
+    }
+  };
+
+  const handleSend = async () => {
+    const body = draft.trim();
+    if (!body || !openConv || openConv.assigned_to !== user?.id) return;
+    setSending(true);
+    try {
+      const result = openConv.source === "k2cob"
+        ? await supabase.functions.invoke("k2cob-send-message", { body: { conversation_id: openConv.id, body } })
+        : await supabase.functions.invoke("whatsapp-operator-send", { body: { phone: openConv.phone, text: body, client_name: openConv.client_name } });
+      const data: any = result.data;
+      if (result.error || data?.error) {
+        toast.error(data?.message || data?.error || "Falha ao enviar mensagem.");
+        return;
+      }
+      setDraft("");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const canSend = !!openConv && openConv.assigned_to === user?.id;
+  const canClaim = !!openConv && (!openConv.assigned_to || allowQueueFilter || openConv.assigned_to === user?.id);
+
+  return (
+    <div className="space-y-3">
+      {allowQueueFilter && queues.length > 1 && (
+        <div className="flex items-center gap-2 justify-end">
+          <span className="text-xs text-slate-400">Fila</span>
+          <Select value={selectedQueue} onValueChange={(v) => { setSelectedQueue(v); setTab("aguardando"); }}>
+            <SelectTrigger className="w-56 bg-[#0a0f1c] border-white/10 text-slate-100">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as filas</SelectItem>
+              {queues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      <div className="grid grid-cols-12 gap-3 h-[calc(100dvh-118px)] min-h-[560px]">
+        <Card className="col-span-12 md:col-span-3 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+          <div className="p-3 border-b border-border/40 space-y-2">
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar atendimento na fila" className="pl-8 h-9 text-xs bg-slate-950/70 border-white/10" />
+            </div>
+            <div className={cn("grid gap-1", allowQueueFilter ? "grid-cols-3" : "grid-cols-2")}>
+              <QueueTab active={tab === "aguardando"} tone="amber" onClick={() => setTab("aguardando")} label="Aguardando" count={aguardando.length} />
+              <QueueTab active={tab === "meus"} tone="cyan" onClick={() => setTab("meus")} label="Meus" count={meus.length} />
+              {allowQueueFilter && <QueueTab active={tab === "todos"} tone="slate" onClick={() => setTab("todos")} label="Todos" count={todos.length} />}
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {loading ? (
+              <div className="p-3 space-y-2">{[1, 2, 3, 4].map((i) => <div key={i} className="h-16 rounded-md bg-muted/30 animate-pulse" />)}</div>
+            ) : visible.length === 0 ? (
+              <div className="p-6 text-center text-xs text-muted-foreground">Nenhum atendimento nesta fila.</div>
+            ) : (
+              <ul className="divide-y divide-border/30">
+                {visible.map((c) => {
+                  const selected = c.id === openId;
+                  const hasUnread = c.unread_count > 0;
+                  return (
+                    <li key={`${c.source}:${c.id}`}>
+                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10")}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold uppercase truncate text-foreground">{c.client_name || c.phone}</span>
+                          {hasUnread && <span className="shrink-0 text-[10px] text-white rounded-full px-1.5 py-0.5 bg-amber-500">{c.unread_count}</span>}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-muted-foreground truncate">{c.queue_name} · {normalizePhone(c.phone)}</div>
+                        <div className="mt-1 text-[10px] text-amber-300/80">{timeLabel(c.last_inbound_at || c.last_message_at)}</div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </Card>
+
+        <Card className="col-span-12 md:col-span-6 flex flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+          {openConv ? (
+            <>
+              <div className="px-4 py-3 border-b border-border/40 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate uppercase">{openConv.client_name || openConv.phone}</div>
+                  <div className="text-[11px] text-muted-foreground truncate">{openConv.phone}</div>
+                </div>
+                <Badge className={cn("text-[10px]", openConv.assigned_to ? "bg-cyan-500/15 text-cyan-200 border-cyan-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30")}>{openConv.assigned_to ? "Em atendimento" : "Aguardando"}</Badge>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-[#02060f]">
+                {loadingMessages ? (
+                  <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />)}</div>
+                ) : messages.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground"><MessageSquareDashed className="h-10 w-10 mb-2" /><p className="text-sm">Sem mensagens ainda.</p></div>
+                ) : messages.map((m) => {
+                  const out = m.direction === "outbound";
+                  return (
+                    <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
+                      <div className={cn("max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words", out ? "bg-cyan-600/90 text-white" : "bg-slate-800/80 text-slate-100 border border-slate-700/60")}>
+                        <K2CobMessageMedia mediaUrl={m.media_url ?? null} mediaType={m.media_type ?? null} body={m.body} />
+                        <div className={cn("mt-1 flex items-center gap-1 text-[10px]", out ? "text-cyan-100/80" : "text-slate-400")}>
+                          <span>{new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                          {out && <WhatsAppStatusTicks status={m.status} sentAt={m.created_at} failedReason={m.error_detail} />}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="border-t border-border/40 p-3">
+                <div className="flex items-end gap-2">
+                  <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={canSend ? "Escreva uma mensagem…" : "Clique em Atender para responder este cliente"} disabled={!canSend || sending} maxLength={4000} rows={2} className="resize-none bg-background/40" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (draft.trim()) handleSend(); } }} />
+                  <Button onClick={handleSend} disabled={!canSend || sending || !draft.trim()} className="bg-cyan-500 hover:bg-cyan-600 text-white">{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground p-8 text-center"><MessageSquareDashed className="h-12 w-12 mb-3" /><p className="text-sm">Selecione um atendimento para visualizar a conversa.</p></div>
+          )}
+        </Card>
+
+        <Card className="hidden md:flex md:col-span-3 flex-col overflow-hidden bg-[#0a0f1c] border-white/10 text-slate-100">
+          {openConv ? (
+            <>
+              <div className="p-4 border-b border-border/40">
+                <div className="flex items-center gap-3">
+                  <div className="h-14 w-14 rounded-full bg-muted/50 flex items-center justify-center"><User className="h-7 w-7 text-muted-foreground" /></div>
+                  <div className="min-w-0"><div className="font-semibold text-sm truncate uppercase">{openConv.client_name || "Sem nome"}</div><div className="text-[11px] text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" />{openConv.phone}</div></div>
+                </div>
+              </div>
+              {openConv.assigned_to !== user?.id && canClaim && (
+                <div className="p-4"><Button onClick={handleClaim} disabled={claiming} className="w-full bg-cyan-500 hover:bg-cyan-600 text-white">{claiming ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <UserPlus className="h-4 w-4 mr-2" />}Atender</Button></div>
+              )}
+              <div className="px-4 pb-4 text-xs text-muted-foreground space-y-1.5 border-t border-border/40 pt-3 mt-1">
+                <div className="flex items-center gap-2"><Clock className="h-3.5 w-3.5" /><span>{openConv.assigned_to ? "Em atendimento" : "Aguardando atendimento"}</span></div>
+                <div className="flex items-center gap-2"><UsersRound className="h-3.5 w-3.5" /><span>{openConv.queue_name}</span></div>
+                {openConv.ixc_contract_id && <div>Contrato IXC: {openConv.ixc_contract_id}</div>}
+                {openConv.ixc_client_id && <div>Cliente IXC: {openConv.ixc_client_id}</div>}
+              </div>
+              <QueueInfo conversation={openConv} />
+              <div className="px-4 py-4 border-t border-border/40"><div className="text-xs uppercase tracking-wide text-slate-400 mb-2">Histórico</div><p className="text-[11px] text-slate-500">Eventos serão exibidos conforme o atendimento evoluir.</p></div>
+            </>
+          ) : <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground p-6 text-center">Os dados do cliente aparecerão aqui.</div>}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function QueueTab({ active, tone, onClick, label, count }: { active: boolean; tone: "amber" | "cyan" | "slate"; onClick: () => void; label: string; count: number }) {
+  const activeClass = tone === "amber" ? "bg-amber-500/15 text-amber-300 border-amber-500/40" : tone === "cyan" ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/40" : "bg-slate-500/15 text-slate-200 border-slate-500/40";
+  return <button onClick={onClick} className={cn("text-[10px] uppercase tracking-wide font-medium py-1.5 rounded border", active ? activeClass : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground")}>{label}<span className="ml-1 text-[10px] opacity-80">({count})</span></button>;
+}
+
+function QueueInfo({ conversation }: { conversation: TalkConversation }) {
+  const [alvo, setAlvo] = useState<any | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (!conversation.ixc_contract_id) { setAlvo(null); return; }
+    (async () => {
+      const { data } = await supabase
+        .from("k2cob_contratos_alvo" as any)
+        .select("status_label,dias_atraso,valor_em_aberto,titulos_em_aberto,plano")
+        .eq("ixc_contract_id", conversation.ixc_contract_id)
+        .maybeSingle();
+      if (active) setAlvo(data ?? null);
+    })();
+    return () => { active = false; };
+  }, [conversation.ixc_contract_id]);
+  if (!alvo) return null;
+  return (
+    <div className="px-4 pb-4 border-t border-border/40 pt-3">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Etapa K2Cob</div>
+      <div className="rounded-md border px-2.5 py-2 bg-rose-500/15 text-rose-300 border-rose-500/40"><div className="text-xs font-semibold">{alvo.status_label || "Carteira K2Cob"}</div><div className="text-[10px] opacity-80 mt-0.5">{Number(alvo.dias_atraso ?? 0)} dias</div></div>
+      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300 mt-2"><div><div className="text-[10px] text-muted-foreground">Em aberto</div><div className="font-semibold">{Number(alvo.valor_em_aberto ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div></div><div><div className="text-[10px] text-muted-foreground">Títulos</div><div className="font-semibold">{alvo.titulos_em_aberto ?? "—"}</div></div>{alvo.plano && <div className="col-span-2"><div className="text-[10px] text-muted-foreground">Plano</div><div className="font-semibold truncate">{alvo.plano}</div></div>}</div>
+    </div>
+  );
+}
