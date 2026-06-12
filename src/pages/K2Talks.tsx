@@ -371,11 +371,15 @@ const K2Talks = () => {
               )}
             </TabsContent>
 
-            {user?.role === "admin" && (
+            {canManageQueues && (
               <>
                 <TabsContent value="dashboard">
                   <K2TalksDashboard />
                 </TabsContent>
+              </>
+            )}
+            {user?.role === "admin" && (
+              <>
                 <TabsContent value="personas">
                   <K2TalksPersonas />
                 </TabsContent>
