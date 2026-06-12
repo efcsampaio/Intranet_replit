@@ -328,6 +328,46 @@ export default function K2TalksAgentWorkspace({
 
   const openConv = conversations.find((c) => c.id === openId) ?? null;
 
+  const loadMessages = useCallback(async (conv: typeof openConv) => {
+    if (!conv) {
+      setMessages([]);
+      return;
+    }
+    if (conv.source === "k2cob") {
+      const { data } = await supabase
+        .from("k2cob_messages" as any)
+        .select("id,direction,body,created_at,wa_status,error_detail,media_url,media_type")
+        .eq("conversation_id", conv.id)
+        .order("created_at", { ascending: true })
+        .limit(1000);
+      setMessages(((data as any[]) ?? []).map((m) => ({
+        id: m.id,
+        direction: m.direction,
+        body: m.body,
+        created_at: m.created_at,
+        status: m.wa_status,
+        error_detail: m.error_detail,
+        media_url: m.media_url,
+        media_type: m.media_type,
+      })));
+    } else {
+      const { data } = await (supabase as any)
+        .from("whatsapp_messages")
+        .select("id,role,content,created_at,status,error_detail")
+        .eq("conversation_id", conv.id)
+        .order("created_at", { ascending: true })
+        .limit(1000);
+      setMessages(((data as any[]) ?? []).map((m) => ({
+        id: m.id,
+        direction: m.role === "user" || m.role === "client" ? "inbound" : "outbound",
+        body: m.content,
+        created_at: m.created_at,
+        status: m.status,
+        error_detail: m.error_detail,
+      })));
+    }
+  }, []);
+
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -336,45 +376,26 @@ export default function K2TalksAgentWorkspace({
         return;
       }
       setLoadingMessages(true);
-      if (openConv.source === "k2cob") {
-        const { data } = await supabase
-          .from("k2cob_messages" as any)
-          .select("id,direction,body,created_at,wa_status,error_detail,media_url,media_type")
-          .eq("conversation_id", openConv.id)
-          .order("created_at", { ascending: true })
-          .limit(1000);
-        if (!mounted) return;
-        setMessages(((data as any[]) ?? []).map((m) => ({
-          id: m.id,
-          direction: m.direction,
-          body: m.body,
-          created_at: m.created_at,
-          status: m.wa_status,
-          error_detail: m.error_detail,
-          media_url: m.media_url,
-          media_type: m.media_type,
-        })));
-      } else {
-        const { data } = await (supabase as any)
-          .from("whatsapp_messages")
-          .select("id,role,content,created_at,status,error_detail")
-          .eq("conversation_id", openConv.id)
-          .order("created_at", { ascending: true })
-          .limit(1000);
-        if (!mounted) return;
-        setMessages(((data as any[]) ?? []).map((m) => ({
-          id: m.id,
-          direction: m.role === "user" || m.role === "client" ? "inbound" : "outbound",
-          body: m.content,
-          created_at: m.created_at,
-          status: m.status,
-          error_detail: m.error_detail,
-        })));
-      }
-      setLoadingMessages(false);
+      await loadMessages(openConv);
+      if (mounted) setLoadingMessages(false);
     })();
     return () => { mounted = false; };
-  }, [openConv?.id, openConv?.source]);
+  }, [openConv?.id, openConv?.source, loadMessages]);
+
+  // Realtime: assina mensagens da conversa aberta para refletir envios/recebimentos sem precisar trocar de conversa.
+  useEffect(() => {
+    if (!openConv) return;
+    const table = openConv.source === "k2cob" ? "k2cob_messages" : "whatsapp_messages";
+    const channel = supabase
+      .channel(`k2talks_msgs_${openConv.id}`)
+      .on(
+        "postgres_changes" as any,
+        { event: "*", schema: "public", table, filter: `conversation_id=eq.${openConv.id}` },
+        () => { loadMessages(openConv); },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [openConv?.id, openConv?.source, loadMessages]);
 
   const handleClaim = async () => {
     if (!openConv || !user?.id) return;
