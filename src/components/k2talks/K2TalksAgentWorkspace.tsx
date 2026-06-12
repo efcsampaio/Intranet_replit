@@ -599,6 +599,54 @@ export default function K2TalksAgentWorkspace({
               {openConv.assigned_to !== user?.id && canClaim && (
                 <div className="p-4"><Button onClick={handleClaim} disabled={claiming} className="w-full bg-cyan-500 hover:bg-cyan-600 text-white">{claiming ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <UserPlus className="h-4 w-4 mr-2" />}Atender</Button></div>
               )}
+              {isManager && (
+                <div className="px-4 pb-3 space-y-2 border-b border-border/40">
+                  <div className="text-[10px] uppercase tracking-wide text-slate-400">Ações do supervisor</div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] text-slate-400">Transferir para agente</label>
+                    <div className="flex gap-1.5">
+                      <Select value={transferAgentId} onValueChange={setTransferAgentId}>
+                        <SelectTrigger className="h-8 text-xs bg-slate-950/70 border-white/10 flex-1">
+                          <SelectValue placeholder="Selecionar agente" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(agentsByQueue[openConv.queue_key] ?? []).filter((a) => a.user_id !== openConv.assigned_to).map((a) => (
+                            <SelectItem key={a.user_id} value={a.user_id}>{a.name}</SelectItem>
+                          ))}
+                          {(agentsByQueue[openConv.queue_key] ?? []).length === 0 && (
+                            <SelectItem value="__none" disabled>Nenhum agente na fila</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Button size="sm" variant="outline" disabled={!transferAgentId || acting} onClick={handleTransferAgent} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] text-slate-400">Mover para outra fila</label>
+                    <div className="flex gap-1.5">
+                      <Select value={transferQueueKey} onValueChange={setTransferQueueKey}>
+                        <SelectTrigger className="h-8 text-xs bg-slate-950/70 border-white/10 flex-1">
+                          <SelectValue placeholder="Selecionar fila" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {queues.filter((q) => q.key !== openConv.queue_key).map((q) => (
+                            <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button size="sm" variant="outline" disabled={!transferQueueKey || acting} onClick={handleTransferQueue} className="h-8 px-2 border-white/10 bg-slate-900/60 hover:bg-slate-800">
+                        <MoveRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" disabled={acting} onClick={handleClose} className="w-full h-8 text-xs border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200">
+                    {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />}
+                    Encerrar atendimento
+                  </Button>
+                </div>
+              )}
               <div className="px-4 pb-4 text-xs text-muted-foreground space-y-1.5 border-t border-border/40 pt-3 mt-1">
                 <div className="flex items-center gap-2"><Clock className="h-3.5 w-3.5" /><span>{openConv.assigned_to ? "Em atendimento" : "Aguardando atendimento"}</span></div>
                 <div className="flex items-center gap-2"><UsersRound className="h-3.5 w-3.5" /><span>{openConv.queue_name}</span></div>
