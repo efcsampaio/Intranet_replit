@@ -343,6 +343,16 @@ export default function K2TalksAgentWorkspace({
 
   const openConv = conversations.find((c) => c.id === openId) ?? null;
 
+  // Watcher: detecta pagamentos via IXC para conversas k2cob/retenção em atendimento
+  // do agente atual; faz piscar em verde no card da fila.
+  const watchedK2CobIds = useMemo(
+    () => conversations
+      .filter((c) => c.source === "k2cob" && c.assigned_to === user?.id && c.status !== "encerrada")
+      .map((c) => c.id),
+    [conversations, user?.id],
+  );
+  const { paidIds, clearPaid } = useK2CobPaidWatcher(watchedK2CobIds);
+
   const loadMessages = useCallback(async (conv: typeof openConv) => {
     if (!conv) {
       setMessages([]);
