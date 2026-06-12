@@ -704,7 +704,7 @@ export default function K2TalksAgentWorkspace({
       setTransferQueueKey("");
       setQueueTransferAgentId("");
       setQueueTransferOpen(false);
-      setOpenConvId(null);
+      setOpenId(null);
       await loadConversations();
     } catch (e: any) {
       toast.error(e?.message || "Falha ao mover de fila.");
