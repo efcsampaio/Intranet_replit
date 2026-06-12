@@ -22,6 +22,13 @@ const META_FALLBACK_PHONES = [
   "5511992497924", // Cleyton
 ];
 
+// MUTE temporário — Meta Cloud reportada como instável às 13:50 UTC de 12/06/2026.
+// Após este horário, os fallbacks voltam a operar normalmente sem precisar de novo deploy.
+const META_MUTED_UNTIL = Date.parse("2026-06-12T14:50:00Z");
+function metaMuted(): boolean {
+  return Date.now() < META_MUTED_UNTIL;
+}
+
 let vapidReady = false;
 function ensureVapid() {
   if (vapidReady) return true;
@@ -36,6 +43,10 @@ const lastSent = new Map<string, number>();
 const THROTTLE_MS = 5 * 60 * 1000;
 
 async function sendMetaFallback(title: string, body: string) {
+  if (metaMuted()) {
+    console.warn("[notifyAdminsPush] meta fallback MUTED until", new Date(META_MUTED_UNTIL).toISOString());
+    return;
+  }
   try {
     const creds = getCloudCredentials();
     if (!creds) return;
