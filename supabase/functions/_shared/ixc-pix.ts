@@ -7,7 +7,10 @@ const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 export interface PixResult {
   ok: boolean;
   code?: string;          // copia-e-cola (EMV)
-  valor?: string;         // ex: "129,90"
+  valor?: string;         // valor final do PIX, com multa/juros quando o QR dinâmico informar (ex: "129,90")
+  valorOriginal?: string; // valor original do título, sem encargos, quando disponível no QR dinâmico
+  multa?: string;
+  juros?: string;
   vencimento?: string;    // dd/mm/aaaa
   tituloId?: string;
   error?: string;
@@ -57,6 +60,66 @@ function fmtDate(iso: unknown): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
   const [y, m, d] = s.split("-");
   return `${d}/${m}/${y}`;
+}
+
+function parseEmvTlv(s: string): Array<{ tag: string; value: string }> {
+  const out: Array<{ tag: string; value: string }> = [];
+  let i = 0;
+  while (i + 4 <= s.length) {
+    const tag = s.slice(i, i + 2);
+    const len = Number(s.slice(i + 2, i + 4));
+    if (!/^\d{2}$/.test(tag) || !Number.isFinite(len) || len < 0) break;
+    const start = i + 4;
+    const end = start + len;
+    if (end > s.length) break;
+    out.push({ tag, value: s.slice(start, end) });
+    i = end;
+  }
+  return out;
+}
+
+function extractDynamicPixUrl(emv: string): string | null {
+  const merchantAccount = parseEmvTlv(emv).find((f) => f.tag === "26")?.value;
+  if (!merchantAccount) return null;
+  const location = parseEmvTlv(merchantAccount).find((f) => f.tag === "25")?.value;
+  if (!location) return null;
+  return /^https?:\/\//i.test(location) ? location : `https://${location}`;
+}
+
+function decodeBase64UrlJson(part: string): any | null {
+  try {
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPixDetailsFromEmv(emv: string): Promise<Partial<PixResult>> {
+  const url = extractDynamicPixUrl(emv);
+  if (!url) return {};
+  const res = await fetch(url, {
+    headers: { "Accept": "application/json, application/jose, text/plain;q=0.9" },
+  });
+  if (!res.ok) return {};
+  const text = (await res.text()).trim();
+  let payload: any = null;
+  if (text.startsWith("{")) {
+    try { payload = JSON.parse(text); } catch { payload = null; }
+  } else {
+    const parts = text.split(".");
+    if (parts.length >= 2) payload = decodeBase64UrlJson(parts[1]);
+  }
+  const valor = payload?.valor ?? {};
+  return {
+    valor: valor.final != null ? fmtMoney(valor.final) : (valor.original != null ? fmtMoney(valor.original) : undefined),
+    valorOriginal: valor.original != null ? fmtMoney(valor.original) : undefined,
+    multa: valor.multa != null ? fmtMoney(valor.multa) : undefined,
+    juros: valor.juros != null ? fmtMoney(valor.juros) : undefined,
+    vencimento: payload?.calendario?.dataDeVencimento ? fmtDate(payload.calendario.dataDeVencimento) : undefined,
+  };
 }
 
 // Vasculha o payload do get_pix em busca de uma string EMV (PIX copia-e-cola)
@@ -133,8 +196,8 @@ export async function fetchPixForContract(
   }
   if (!titulo?.id) return { ok: false, error: "no_open_title" };
 
-  const valor = fmtMoney(titulo.valor_aberto || titulo.valor);
-  const vencimento = fmtDate(titulo.data_vencimento);
+  const valorTitulo = fmtMoney(titulo.valor_aberto || titulo.valor);
+  const vencimentoTitulo = fmtDate(titulo.data_vencimento);
   const tituloId = String(titulo.id);
 
   // Resolve cookie de sessão admin (passado ou recém-logado)
@@ -143,20 +206,30 @@ export async function fetchPixForContract(
     const user = Deno.env.get("IXC_ADMIN_USERNAME") || "";
     const pass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
     if (!user || !pass) {
-      return { ok: false, valor, vencimento, tituloId, error: "missing_ixc_admin_credentials" };
+      return { ok: false, valor: valorTitulo, vencimento: vencimentoTitulo, tituloId, error: "missing_ixc_admin_credentials" };
     }
     const login = await adminLogin(user, pass);
     if (!login.ok) {
-      return { ok: false, valor, vencimento, tituloId, error: `ixc_login:${login.error || "fail"}` };
+      return { ok: false, valor: valorTitulo, vencimento: vencimentoTitulo, tituloId, error: `ixc_login:${login.error || "fail"}` };
     }
     cookie = login.cookie;
   }
 
   const pix = await fetchPixCodeViaSession(cookie, tituloId);
   if (!pix.ok || !pix.code) {
-    return { ok: false, valor, vencimento, tituloId, error: pix.error || "pix_session_fail" };
+    return { ok: false, valor: valorTitulo, vencimento: vencimentoTitulo, tituloId, error: pix.error || "pix_session_fail" };
   }
-  return { ok: true, code: pix.code, valor, vencimento, tituloId };
+  const pixDetails = await fetchPixDetailsFromEmv(pix.code).catch(() => ({}));
+  return {
+    ok: true,
+    code: pix.code,
+    valor: pixDetails.valor ?? valorTitulo,
+    valorOriginal: pixDetails.valorOriginal ?? valorTitulo,
+    multa: pixDetails.multa,
+    juros: pixDetails.juros,
+    vencimento: pixDetails.vencimento ?? vencimentoTitulo,
+    tituloId,
+  };
 }
 
 // Pré-gera e cacheia o PIX (copia-e-cola) de um alvo K2Cob direto na tabela
