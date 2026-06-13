@@ -17,6 +17,7 @@ import {
   Clock,
   CheckCircle2,
   Timer,
+  RefreshCw,
 } from "lucide-react";
 import { useIsK2TalksQueueSupervisor, useK2TalksQueueRole } from "@/hooks/useIsK2TalksAgent";
 import DashboardSidebar from "@/components/DashboardSidebar";
