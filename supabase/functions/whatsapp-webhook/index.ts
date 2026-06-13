@@ -4,7 +4,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
-import { fetchPixForContract } from "../_shared/ixc-pix.ts";
+import { fetchPixDetailsFromEmv, fetchPixForContract } from "../_shared/ixc-pix.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { isOptOutMessage, registerOptOut } from "../_shared/outbound-guard.ts";
 
@@ -634,15 +634,29 @@ Deno.serve(async (req) => {
             cachedAt > 0 &&
             Date.now() - cachedAt < 12 * 60 * 60 * 1000;
 
-          let result: { ok: boolean; code?: string; valor?: string; vencimento?: string; tituloId?: string; error?: string };
+          let result: { ok: boolean; code?: string; valor?: string; valorOriginal?: string; multa?: string; juros?: string; vencimento?: string; tituloId?: string; error?: string };
           if (cacheFresh) {
+            const pixDetails = await fetchPixDetailsFromEmv((alvo as any).pix_emv).catch(() => ({}));
             result = {
               ok: true,
               code: (alvo as any).pix_emv,
-              valor: (alvo as any).pix_valor,
-              vencimento: (alvo as any).pix_vencimento,
+              valor: pixDetails.valor ?? (alvo as any).pix_valor,
+              valorOriginal: pixDetails.valorOriginal,
+              multa: pixDetails.multa,
+              juros: pixDetails.juros,
+              vencimento: pixDetails.vencimento ?? (alvo as any).pix_vencimento,
               tituloId: (alvo as any).pix_titulo_id,
             };
+            if (pixDetails.valor) {
+              await admin
+                .from("k2cob_contratos_alvo")
+                .update({
+                  pix_valor: pixDetails.valor,
+                  pix_vencimento: pixDetails.vencimento ?? (alvo as any).pix_vencimento,
+                  pix_cached_at: new Date().toISOString(),
+                })
+                .eq("id", (alvo as any).id);
+            }
           } else {
             const ixcToken = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN") || Deno.env.get("IXC_TOKEN") || "";
             try {
@@ -677,9 +691,14 @@ Deno.serve(async (req) => {
 
           if (result.ok && result.code) {
             const firstName = String((alvo as any).client_name || "").split(/\s+/)[0] || "tudo bem";
+            const encargos = [
+              result.valorOriginal ? `orig. R$${result.valorOriginal}` : null,
+              result.multa && result.multa !== "0,00" ? `multa R$${result.multa}` : null,
+              result.juros && result.juros !== "0,00" ? `juros R$${result.juros}` : null,
+            ].filter(Boolean).join(" + ");
             replyText =
               `Aqui está, ${firstName}! 💙\n\n` +
-              `*PIX (copia e cola)* — Valor R$${result.valor} · Venc. ${result.vencimento}\n` +
+              `*PIX (copia e cola)* — Valor atualizado R$${result.valor}${encargos ? ` (${encargos})` : ""} · Venc. ${result.vencimento}\n` +
               `Beneficiário: K2 Network\n\n` +
               `\`\`\`${result.code}\`\`\`\n\n` +
               `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*. ` +

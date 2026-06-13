@@ -96,6 +96,9 @@ Deno.serve(async (req) => {
 
       item.titulo = pix.tituloId;
       item.valor = pix.valor;
+      item.valor_original = pix.valorOriginal ?? null;
+      item.multa = pix.multa ?? null;
+      item.juros = pix.juros ?? null;
 
       if (dryRun) {
         item.would_promote = true;
@@ -105,9 +108,14 @@ Deno.serve(async (req) => {
       }
 
       const firstName = String(conv.client_name || "").split(/\s+/)[0] || "tudo bem";
+      const encargos = [
+        pix.valorOriginal ? `orig. R$${pix.valorOriginal}` : null,
+        pix.multa && pix.multa !== "0,00" ? `multa R$${pix.multa}` : null,
+        pix.juros && pix.juros !== "0,00" ? `juros R$${pix.juros}` : null,
+      ].filter(Boolean).join(" + ");
       const replyText =
         `Aqui está, ${firstName}! 💙\n\n` +
-        `*PIX (copia e cola)* — Valor R$${pix.valor} · Venc. ${pix.vencimento}\n` +
+        `*PIX (copia e cola)* — Valor atualizado R$${pix.valor}${encargos ? ` (${encargos})` : ""} · Venc. ${pix.vencimento}\n` +
         `Beneficiário: K2 Network\n\n` +
         `\`\`\`${pix.code}\`\`\`\n\n` +
         `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*. ` +
