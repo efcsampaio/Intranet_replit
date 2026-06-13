@@ -9,6 +9,7 @@ import {
   Loader2,
   TrendingUp,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 import {
   ResponsiveContainer,
