@@ -634,12 +634,15 @@ Deno.serve(async (req) => {
             cachedAt > 0 &&
             Date.now() - cachedAt < 12 * 60 * 60 * 1000;
 
-          let result: { ok: boolean; code?: string; valor?: string; vencimento?: string; tituloId?: string; error?: string };
+          let result: { ok: boolean; code?: string; valor?: string; valorOriginal?: string; multa?: string; juros?: string; vencimento?: string; tituloId?: string; error?: string };
           if (cacheFresh) {
             result = {
               ok: true,
               code: (alvo as any).pix_emv,
               valor: (alvo as any).pix_valor,
+              valorOriginal: undefined,
+              multa: undefined,
+              juros: undefined,
               vencimento: (alvo as any).pix_vencimento,
               tituloId: (alvo as any).pix_titulo_id,
             };
@@ -677,9 +680,14 @@ Deno.serve(async (req) => {
 
           if (result.ok && result.code) {
             const firstName = String((alvo as any).client_name || "").split(/\s+/)[0] || "tudo bem";
+            const encargos = [
+              result.valorOriginal ? `orig. R$${result.valorOriginal}` : null,
+              result.multa && result.multa !== "0,00" ? `multa R$${result.multa}` : null,
+              result.juros && result.juros !== "0,00" ? `juros R$${result.juros}` : null,
+            ].filter(Boolean).join(" + ");
             replyText =
               `Aqui está, ${firstName}! 💙\n\n` +
-              `*PIX (copia e cola)* — Valor R$${result.valor} · Venc. ${result.vencimento}\n` +
+              `*PIX (copia e cola)* — Valor atualizado R$${result.valor}${encargos ? ` (${encargos})` : ""} · Venc. ${result.vencimento}\n` +
               `Beneficiário: K2 Network\n\n` +
               `\`\`\`${result.code}\`\`\`\n\n` +
               `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*. ` +
