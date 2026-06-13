@@ -172,24 +172,33 @@ export default function QueueBucketModal({
         );
         const nameMap = new Map<string, string>(); // chave canônica (últimos 11)
 
-        const [{ data: contacts }, { data: leadRows }] = await Promise.all([
-          (supabase as any)
-            .from("installation_contacts")
-            .select("phone,client_name")
-            .in("phone", phoneSearch),
-          (supabase as any)
-            .from("leads")
-            .select("whatsapp,name")
-            .in("whatsapp", phoneSearch),
-        ]);
-        ((contacts as any[]) ?? []).forEach((c) => {
-          const k = phoneKey(c.phone);
-          if (k && c.client_name && !nameMap.has(k)) nameMap.set(k, c.client_name);
-        });
-        ((leadRows as any[]) ?? []).forEach((l) => {
-          const k = phoneKey(l.whatsapp);
-          if (k && l.name && !nameMap.has(k)) nameMap.set(k, l.name);
-        });
+        const [{ data: contacts }, { data: leadRows }, { data: churnRows }, { data: alvoRows }] =
+          await Promise.all([
+            (supabase as any)
+              .from("installation_contacts")
+              .select("phone,client_name")
+              .in("phone", phoneSearch),
+            (supabase as any)
+              .from("leads")
+              .select("whatsapp,name")
+              .in("whatsapp", phoneSearch),
+            (supabase as any)
+              .from("churn_campaigns")
+              .select("phone,client_name")
+              .in("phone", phoneSearch),
+            (supabase as any)
+              .from("k2cob_contratos_alvo")
+              .select("phone,client_name")
+              .in("phone", phoneSearch),
+          ]);
+        const addToMap = (phone: string | null | undefined, name: string | null | undefined) => {
+          const k = phoneKey(phone);
+          if (k && name && !nameMap.has(k)) nameMap.set(k, name);
+        };
+        ((contacts as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
+        ((leadRows as any[]) ?? []).forEach((l) => addToMap(l.whatsapp, l.name));
+        ((churnRows as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
+        ((alvoRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
         if (nameMap.size) {
           result = result.map((r) =>
             r.client_name ? r : { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? null },
