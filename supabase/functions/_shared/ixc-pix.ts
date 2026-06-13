@@ -71,59 +71,80 @@ function findEmv(obj: any): string | null {
   return null;
 }
 
+import { adminLogin, fetchPixCodeViaSession } from "./ixc-session.ts";
+
+// Lista a parcela mais antiga em aberto (status=A) de um contrato no IXC.
+// Usa o webservice público (Basic auth com apiToken).
+async function findOldestOpenTitle(apiToken: string, contractId: string) {
+  const grid = JSON.stringify([
+    { TB: "fn_areceber.id_contrato", OP: "=", P: contractId },
+    { TB: "fn_areceber.status", OP: "=", P: "A" },
+  ]);
+  const lista = await ixcPost(apiToken, "fn_areceber", {
+    qtype: "fn_areceber.id",
+    query: "",
+    oper: "=",
+    page: "1",
+    rp: "1",
+    sortname: "fn_areceber.data_vencimento",
+    sortorder: "asc",
+    grid_param: grid,
+  }, true);
+  const titulo = Array.isArray(lista?.registros) ? lista.registros[0] : null;
+  return titulo;
+}
+
+// Busca PIX para um contrato. Estratégia:
+//   1) Lista a parcela mais antiga em aberto via webservice (Basic apiToken).
+//   2) Recupera o EMV chamando o MESMO endpoint do botão "Copiar PIX" do
+//      painel admin (botaoAjax_31732 com invoice_id), via cookie de sessão.
+//      O get_pix público só devolve PIX quando o IXC já persistiu a cobrança,
+//      o que não acontece para os boletos antigos da carteira.
+//
+// `sessionCookie` é opcional: se omitido, a função faz login admin usando
+// IXC_ADMIN_USERNAME / IXC_ADMIN_PASSWORD do ambiente. Para lotes, passe um
+// cookie já obtido via adminLogin() para evitar 1 login por chamada.
 export async function fetchPixForContract(
   apiToken: string,
   contractId: string | number,
+  opts?: { sessionCookie?: string },
 ): Promise<PixResult> {
   if (!apiToken) return { ok: false, error: "missing_ixc_token" };
   const cid = String(contractId ?? "").trim();
   if (!cid) return { ok: false, error: "missing_contract_id" };
 
-  // 1) parcela mais antiga em aberto (status=A) do contrato
-  const grid = JSON.stringify([
-    { TB: "fn_areceber.id_contrato", OP: "=", P: cid },
-    { TB: "fn_areceber.status", OP: "=", P: "A" },
-  ]);
-  let lista: any;
+  let titulo: any;
   try {
-    lista = await ixcPost(apiToken, "fn_areceber", {
-      qtype: "fn_areceber.id",
-      query: "",
-      oper: "=",
-      page: "1",
-      rp: "1",
-      sortname: "fn_areceber.data_vencimento",
-      sortorder: "asc",
-      grid_param: grid,
-    }, true);
+    titulo = await findOldestOpenTitle(apiToken, cid);
   } catch (e) {
     return { ok: false, error: `ixc_list_fail:${(e as Error).message}` };
   }
-  const titulo = Array.isArray(lista?.registros) ? lista.registros[0] : null;
   if (!titulo?.id) return { ok: false, error: "no_open_title" };
 
   const valor = fmtMoney(titulo.valor_aberto || titulo.valor);
   const vencimento = fmtDate(titulo.data_vencimento);
   const tituloId = String(titulo.id);
 
-  // 2) busca PIX vinculado
-  let pix: any;
-  try {
-    pix = await ixcPost(apiToken, "get_pix", { id: tituloId });
-  } catch (e) {
-    return { ok: false, valor, vencimento, tituloId, error: `get_pix_fail:${(e as Error).message}` };
+  // Resolve cookie de sessão admin (passado ou recém-logado)
+  let cookie = opts?.sessionCookie ?? "";
+  if (!cookie) {
+    const user = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+    const pass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+    if (!user || !pass) {
+      return { ok: false, valor, vencimento, tituloId, error: "missing_ixc_admin_credentials" };
+    }
+    const login = await adminLogin(user, pass);
+    if (!login.ok) {
+      return { ok: false, valor, vencimento, tituloId, error: `ixc_login:${login.error || "fail"}` };
+    }
+    cookie = login.cookie;
   }
 
-  if (pix?.type === "error") {
-    return { ok: false, valor, vencimento, tituloId, error: `ixc:${pix.mensagem || pix.message || "erro"}` };
+  const pix = await fetchPixCodeViaSession(cookie, tituloId);
+  if (!pix.ok || !pix.code) {
+    return { ok: false, valor, vencimento, tituloId, error: pix.error || "pix_session_fail" };
   }
-
-  const code = findEmv(pix);
-  if (!code) {
-    return { ok: false, valor, vencimento, tituloId, error: "emv_not_found" };
-  }
-
-  return { ok: true, code, valor, vencimento, tituloId };
+  return { ok: true, code: pix.code, valor, vencimento, tituloId };
 }
 
 // Pré-gera e cacheia o PIX (copia-e-cola) de um alvo K2Cob direto na tabela
@@ -132,17 +153,19 @@ export async function fetchPixForContract(
 // não dependa de chamada ao IXC em tempo real.
 //
 // Não lança: registra `pix_last_error` em caso de falha e retorna o resultado
-// para o caller decidir se loga/notifica.
+// para o caller decidir se loga/notifica. Aceita `sessionCookie` opcional
+// para reaproveitar a sessão admin em lote.
 export async function prepareAndCachePix(
   admin: { from: (t: string) => any },
   params: {
     apiToken: string;
     alvoId: string;
     contractId: string | number;
+    sessionCookie?: string;
   },
 ): Promise<PixResult> {
-  const { apiToken, alvoId, contractId } = params;
-  const result = await fetchPixForContract(apiToken, contractId);
+  const { apiToken, alvoId, contractId, sessionCookie } = params;
+  const result = await fetchPixForContract(apiToken, contractId, { sessionCookie });
   const nowIso = new Date().toISOString();
   try {
     await admin
@@ -161,3 +184,4 @@ export async function prepareAndCachePix(
   }
   return result;
 }
+
