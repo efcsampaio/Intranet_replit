@@ -62,9 +62,22 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Excluir clientes que já estão em qualquer conversa "aguardando_pagamento"
+    // (mesmo telefone OU mesmo contrato) — não duplicar entre cards.
+    const { data: jaAg } = await admin
+      .from("k2cob_conversations")
+      .select("phone, ixc_contract_id")
+      .eq("status", "aguardando_pagamento");
+    const phonesJa = new Set((jaAg ?? []).map((r: any) => String(r.phone || "")).filter(Boolean));
+    const contratosJa = new Set((jaAg ?? []).map((r: any) => String(r.ixc_contract_id || "")).filter(Boolean));
+    const elegiveis = (convs ?? []).filter((c: any) =>
+      !phonesJa.has(String(c.phone || "")) &&
+      !contratosJa.has(String(c.ixc_contract_id || "")),
+    );
+
     const results: any[] = [];
     let promoted = 0;
-    for (const conv of convs ?? []) {
+    for (const conv of elegiveis) {
       if (promoted >= limit) break;
       const item: any = {
         conv_id: conv.id,
