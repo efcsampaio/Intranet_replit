@@ -250,7 +250,7 @@ export function AdminWhatsApp() {
       <Card className="p-6 bg-slate-900/60 border-white/10 backdrop-blur animate-fade-in">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-slate-100">Histórico de envios</h3>
-          <Button variant="ghost" size="sm" onClick={loadAll} className="text-slate-300 hover:text-k2-cyan hover:bg-k2-cyan/5">
+          <Button variant="ghost" size="sm" onClick={loadAll} className="text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10">
             <RefreshCw className="w-4 h-4 mr-2" />
             Atualizar
           </Button>

@@ -205,7 +205,7 @@ export function AdminRetencaoFinal() {
               Atender ao vivo
             </Link>
           </Button>
-          <Button variant="ghost" onClick={reload} disabled={loading}>
+          <Button variant="ghost" onClick={reload} disabled={loading} className="text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10">
             <RefreshCcw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
             Atualizar
           </Button>

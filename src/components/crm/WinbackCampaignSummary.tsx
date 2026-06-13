@@ -331,7 +331,7 @@ export function WinbackCampaignSummary({ campaigns, selectedDay, onSelectDay, on
             type="button"
             onClick={refreshNow}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-[11px] text-slate-300 hover:border-k2-cyan/40 hover:text-k2-cyan transition-colors disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-slate-900/60 px-3 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 transition-colors disabled:opacity-60"
             title="Atualizar status dos cards"
           >
             <RefreshCw className={cn("w-3 h-3", refreshing && "animate-spin")} />

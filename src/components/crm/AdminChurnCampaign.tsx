@@ -2017,7 +2017,7 @@ export function AdminChurnCampaign() {
                 ⏰ {stats.precisaReacionar} para reacionar
               </Badge>
             )}
-            <Button variant="ghost" size="sm" onClick={loadCampaigns}>
+            <Button variant="ghost" size="sm" onClick={loadCampaigns} className="text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10">
               <RefreshCw className="w-4 h-4 mr-2" />
               Atualizar
             </Button>

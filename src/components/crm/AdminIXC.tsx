@@ -362,7 +362,7 @@ export function AdminIXC() {
                 <p className="text-sm text-slate-400">
                   Últimas 50 consultas que a Cecília fez no IXC.
                 </p>
-                <Button size="sm" variant="outline" onClick={loadLogs} disabled={loadingLogs} className={outlineBtnClass}>
+                <Button size="sm" variant="outline" onClick={loadLogs} disabled={loadingLogs} className={cn(outlineBtnClass, "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200")}>
                   <RefreshCw className={cn("w-4 h-4 mr-2", loadingLogs && "animate-spin")} />
                   Atualizar
                 </Button>
