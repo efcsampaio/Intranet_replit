@@ -16,6 +16,7 @@ export interface SupervisorStats {
   em_atendimento: number;
   em_atendimento_ids: string[];
   aguardando_pagamento: number;
+  aguardando_pagamento_ids: string[];
   encerradas_periodo: number;
   tempo_medio_min: number | null; // minutos
   tempo_primeira_resposta_min: number | null;
