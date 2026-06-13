@@ -192,7 +192,7 @@ export function K2TalksDashboard() {
       k2cobTpls.forEach((t: any) => {
         merged.push({
           id: seq++,
-          phone: t.conversation?.phone ?? "",
+          phone: "",
           queue_key: "k2cob",
           function_name: "template-meta",
           status: "sent",
