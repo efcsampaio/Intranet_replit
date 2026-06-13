@@ -730,17 +730,32 @@ Deno.serve(async (req) => {
           // Mirror em k2cob_messages — cria/reabre conversa K2Cob se preciso
           // e, em caso de handoff, garante que entre na FILA dos atendentes
           // (status='aguardando', assigned_to=null).
+          //
+          // Pilot K2Cob: quando o cliente CLICA em "Quero receber o PIX" e o
+          // bot envia o EMV com sucesso, marcamos os primeiros 20 globais com
+          // origem='click_pix_pilot' p/ validar pré-cache + watcher.
           try {
             let { data: kconv } = await admin
               .from("k2cob_conversations")
-              .select("id, status, assigned_to")
+              .select("id, status, assigned_to, origem")
               .eq("phone", phone)
               .order("last_message_at", { ascending: false, nullsFirst: false })
               .limit(1)
               .maybeSingle();
 
+            // Calcula se ainda há cota de pilot (só importa quando PIX foi enviado ok)
+            let isPilot = false;
+            if (result.ok && result.code) {
+              const { count: pilotCount } = await admin
+                .from("k2cob_conversations")
+                .select("id", { count: "exact", head: true })
+                .eq("origem", "click_pix_pilot");
+              isPilot = Number(pilotCount ?? 0) < 20;
+            }
+
             if (!kconv?.id && (handoffOnFail || (result.ok && result.code))) {
               const initialStatus = handoffOnFail ? "aguardando" : "aguardando_pagamento";
+              const newOrigem = !handoffOnFail && isPilot ? "click_pix_pilot" : null;
               const { data: inserted } = await admin
                 .from("k2cob_conversations")
                 .insert({
@@ -754,8 +769,9 @@ Deno.serve(async (req) => {
                   unread_count: handoffOnFail ? 1 : 0,
                   pix_sent_at: !handoffOnFail ? new Date().toISOString() : null,
                   pix_titulo_id: !handoffOnFail ? (result.tituloId ?? null) : null,
+                  ...(newOrigem ? { origem: newOrigem } : {}),
                 })
-                .select("id, status, assigned_to")
+                .select("id, status, assigned_to, origem")
                 .maybeSingle();
               kconv = inserted ?? null;
 
@@ -800,6 +816,10 @@ Deno.serve(async (req) => {
                 convPatch.pix_titulo_id = result.tituloId ?? null;
                 convPatch.payment_confirmed_at = null;
                 convPatch.payment_checked_at = null;
+                // Pilot tag (só se ainda há cota e a conversa não tem origem fixa)
+                if (isPilot && !(kconv as any)?.origem) {
+                  convPatch.origem = "click_pix_pilot";
+                }
               }
               await admin
                 .from("k2cob_conversations")
