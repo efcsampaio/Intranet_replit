@@ -143,7 +143,7 @@ async function dispatchBucket(
     const { data: candidates, error } = await query;
     if (error) {
       console.error(`[auto-dispatch][${bucket}] query error:`, error.message);
-      return { sent, skipped, errors: errors + 1, pilot };
+      return { sent, skipped, errors: errors + 1 };
     }
     if (!candidates || candidates.length === 0) break;
 
