@@ -52,6 +52,21 @@ function normalizePhone(p: string | null | undefined): string {
   return (p || "").replace(/\D/g, "");
 }
 
+// Chave canônica = últimos 11 dígitos (DDD + número), evitando divergência por prefixo 55.
+function phoneKey(p: string | null | undefined): string {
+  const d = normalizePhone(p);
+  return d.length >= 11 ? d.slice(-11) : d.length >= 10 ? d.slice(-10) : d;
+}
+
+// Para um telefone, gera variantes possíveis para buscar com `.in()` (sem 55, com 55, e o original).
+function phoneVariants(p: string): string[] {
+  const d = normalizePhone(p);
+  const set = new Set<string>([d]);
+  if (d.startsWith("55") && d.length >= 12) set.add(d.slice(2));
+  else if (d.length >= 10 && d.length <= 11) set.add("55" + d);
+  return Array.from(set);
+}
+
 export default function QueueBucketModal({
   open,
   onOpenChange,
@@ -139,31 +154,50 @@ export default function QueueBucketModal({
         }));
       }
 
-      // Fallback de nome via installation_contacts por telefone (especialmente fila "agenda")
-      const missingPhones = Array.from(
+      // Fallback de nome via installation_contacts + leads por telefone
+      // (necessário p/ filas agenda e comercial cujos clientes não têm client_name/lead populado)
+      const missingPhonesRaw = Array.from(
         new Set(
           result
             .filter((r) => !r.client_name && r.phone)
             .map((r) => normalizePhone(r.phone))
-            .filter((p) => p.length >= 8),
+            .filter((p) => p.length >= 10),
         ),
       );
-      if (missingPhones.length) {
-        const { data: contacts } = await (supabase as any)
-          .from("installation_contacts")
-          .select("phone,client_name")
-          .in("phone", missingPhones);
-        const nameMap = new Map<string, string>();
+      if (missingPhonesRaw.length) {
+        // Expande para ambas as variantes (com e sem 55) — base de instalação grava sem 55,
+        // conversas chegam com 55.
+        const phoneSearch = Array.from(
+          new Set(missingPhonesRaw.flatMap((p) => phoneVariants(p))),
+        );
+        const nameMap = new Map<string, string>(); // chave canônica (últimos 11)
+
+        const [{ data: contacts }, { data: leadRows }] = await Promise.all([
+          (supabase as any)
+            .from("installation_contacts")
+            .select("phone,client_name")
+            .in("phone", phoneSearch),
+          (supabase as any)
+            .from("leads")
+            .select("whatsapp,name")
+            .in("whatsapp", phoneSearch),
+        ]);
         ((contacts as any[]) ?? []).forEach((c) => {
-          const k = normalizePhone(c.phone);
+          const k = phoneKey(c.phone);
           if (k && c.client_name && !nameMap.has(k)) nameMap.set(k, c.client_name);
+        });
+        ((leadRows as any[]) ?? []).forEach((l) => {
+          const k = phoneKey(l.whatsapp);
+          if (k && l.name && !nameMap.has(k)) nameMap.set(k, l.name);
         });
         if (nameMap.size) {
           result = result.map((r) =>
-            r.client_name ? r : { ...r, client_name: nameMap.get(normalizePhone(r.phone)) ?? null },
+            r.client_name ? r : { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? null },
           );
         }
       }
+
+
 
       // Resolver nomes dos responsáveis
       const ids = Array.from(new Set(result.map((r) => r.assigned_to).filter(Boolean) as string[]));
