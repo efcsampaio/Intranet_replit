@@ -6,6 +6,7 @@
 // Body: { limit?: number, dry_run?: boolean, max_scan?: number }
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { fetchPixForContract } from "../_shared/ixc-pix.ts";
+import { adminLogin } from "../_shared/ixc-session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
