@@ -211,9 +211,32 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Pré-step: "selecionar" o título no aplicativo — IXC guarda o id na
+    // sessão server-side e o botão usa isso depois. Tentamos várias rotas
+    // comuns: form_alterar, index, grid_alterar_celula.
+    const preSelectSteps: any[] = [];
+    for (const url of [
+      `${IXC_HOST}/aplicativo/cliente_contrato_rel_areceber/form_alterar.php?id=${encodeURIComponent(tituloId)}`,
+      `${IXC_HOST}/aplicativo/cliente_contrato_rel_areceber/index.php?id=${encodeURIComponent(tituloId)}`,
+    ]) {
+      try {
+        const r = await fetch(url, {
+          method: "GET",
+          headers: {
+            "Cookie": login.cookie,
+            "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": `${IXC_HOST}/adm.php`,
+          },
+        });
+        const t = await r.text();
+        preSelectSteps.push({ url, status: r.status, len: t.length, preview: t.slice(0, 200) });
+      } catch (e) {
+        preSelectSteps.push({ url, error: (e as Error).message });
+      }
+    }
+
     const btnUrl = `${IXC_HOST}/aplicativo/cliente_contrato_rel_areceber/action/action.php?action=botaoAjax_31732&get_id=${encodeURIComponent(tituloId)}`;
-    // IXC checa o título "selecionado" no grid via POST body — manda id em
-    // várias variações pra cobrir a forma esperada pelo botaoAjax_31732
     const btnBody = new URLSearchParams({
       id: tituloId,
       get_id: tituloId,
