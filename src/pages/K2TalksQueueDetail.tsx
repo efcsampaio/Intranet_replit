@@ -821,7 +821,7 @@ const K2TalksQueueDetail = () => {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="gap-2"
+                        className="gap-2 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
                         onClick={() => load()}
                         disabled={loading}
                       >
