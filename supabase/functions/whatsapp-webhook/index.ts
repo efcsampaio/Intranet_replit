@@ -857,13 +857,25 @@ Deno.serve(async (req) => {
 
 
             if (kconv?.id) {
-              await admin.from("k2cob_messages").insert({
-                conversation_id: kconv.id,
-                direction: "outbound",
-                body: replyText,
-                wa_message_id: waId,
-                wa_status: waId ? "sent" : "failed",
-              });
+              const outboundMessages = [
+                {
+                  conversation_id: kconv.id,
+                  direction: "outbound",
+                  body: replyText,
+                  wa_message_id: waId,
+                  wa_status: waId ? "sent" : "failed",
+                },
+              ];
+              if (pixCodeText) {
+                outboundMessages.push({
+                  conversation_id: kconv.id,
+                  direction: "outbound",
+                  body: pixCodeText,
+                  wa_message_id: pixWaId,
+                  wa_status: pixWaId ? "sent" : "failed",
+                });
+              }
+              await admin.from("k2cob_messages").insert(outboundMessages);
               const convPatch: Record<string, unknown> = {
                 last_message_at: new Date().toISOString(),
               };
