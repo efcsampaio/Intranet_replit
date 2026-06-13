@@ -52,6 +52,7 @@ import K2CobConversaModal from "@/components/k2cob/K2CobConversaModal";
 import AgendaConversaModal from "@/components/agenda/ConversaModal";
 import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
 import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModal";
+import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
