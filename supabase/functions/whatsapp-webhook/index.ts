@@ -647,6 +647,16 @@ Deno.serve(async (req) => {
               vencimento: pixDetails.vencimento ?? (alvo as any).pix_vencimento,
               tituloId: (alvo as any).pix_titulo_id,
             };
+            if (pixDetails.valor) {
+              await admin
+                .from("k2cob_contratos_alvo")
+                .update({
+                  pix_valor: pixDetails.valor,
+                  pix_vencimento: pixDetails.vencimento ?? (alvo as any).pix_vencimento,
+                  pix_cached_at: new Date().toISOString(),
+                })
+                .eq("id", (alvo as any).id);
+            }
           } else {
             const ixcToken = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN") || Deno.env.get("IXC_TOKEN") || "";
             try {
