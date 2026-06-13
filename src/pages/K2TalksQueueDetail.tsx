@@ -811,12 +811,24 @@ const K2TalksQueueDetail = () => {
                     </div>
                   </div>
                   {queue.route_path && (
-                    <Button asChild variant="default" size="sm" className="gap-2 relative">
-                      <Link to={queue.route_path}>
-                        Abrir workspace
-                        <ExternalLink className="h-4 w-4" />
-                      </Link>
-                    </Button>
+                    <div className="flex flex-col gap-2">
+                      <Button asChild variant="default" size="sm" className="gap-2 relative">
+                        <Link to={queue.route_path}>
+                          Abrir workspace
+                          <ExternalLink className="h-4 w-4" />
+                        </Link>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        onClick={() => load()}
+                        disabled={loading}
+                      >
+                        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                        Atualizar
+                      </Button>
+                    </div>
                   )}
                 </div>
               </Card>
