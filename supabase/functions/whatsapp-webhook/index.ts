@@ -776,6 +776,15 @@ Deno.serve(async (req) => {
               console.warn("[webhook] pix reply send failed:", e);
             }
           }
+          if (pixCodeText && !pixWaId) {
+            handoffOnFail = true;
+            await notifyAdminsPush({
+              title: "K2Cob: falha ao enviar código PIX",
+              body: `${(alvo as any).client_name || phone} · contrato ${(alvo as any).ixc_contract_id} — enviar PIX manualmente`,
+              dedupeKey: `k2cob-pix-send-failed:${(alvo as any).ixc_contract_id}`,
+              url: "/k2cob",
+            }).catch(() => {});
+          }
 
           // Mirror em whatsapp_messages
           await admin.from("whatsapp_messages").insert({
@@ -810,7 +819,7 @@ Deno.serve(async (req) => {
 
             // Calcula se ainda há cota de pilot (só importa quando PIX foi enviado ok)
             let isPilot = false;
-            if (result.ok && result.code) {
+            if (result.ok && result.code && !handoffOnFail) {
               const { count: pilotCount } = await admin
                 .from("k2cob_conversations")
                 .select("id", { count: "exact", head: true })
@@ -886,7 +895,7 @@ Deno.serve(async (req) => {
                 convPatch.assigned_at = null;
                 convPatch.closed_at = null;
                 convPatch.last_inbound_at = new Date().toISOString();
-              } else if (result.ok && result.code) {
+              } else if (result.ok && result.code && !handoffOnFail) {
                 // PIX enviado automaticamente pelo bot — entra no card "Aguardando pagamento"
                 convPatch.status = "aguardando_pagamento";
                 convPatch.pix_sent_at = new Date().toISOString();
