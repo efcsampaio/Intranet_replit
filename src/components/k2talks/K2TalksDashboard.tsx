@@ -88,50 +88,79 @@ export function K2TalksDashboard() {
           ? new Date(new Date().setHours(0, 0, 0, 0)).toISOString()
           : new Date(Date.now() - r.hours * 3600 * 1000).toISOString();
 
+      // PostgREST limita 1000 linhas/request — paginamos em chunks de 1000.
+      const PAGE = 1000;
+      const fetchAll = async (
+        build: (from: number, to: number) => any,
+      ): Promise<{ data: any[] }> => {
+        const all: any[] = [];
+        for (let from = 0; from < 50000; from += PAGE) {
+          const to = from + PAGE - 1;
+          const { data, error } = await build(from, to);
+          if (error) {
+            console.error("[K2TalksDashboard] paginação", error);
+            break;
+          }
+          const chunk = (data as any[]) ?? [];
+          all.push(...chunk);
+          if (chunk.length < PAGE) break;
+        }
+        return { data: all };
+      };
 
       const [logRes, optRes, k2cobMsgsRes, waMsgsRes, k2cobTplRes, waTplRes] = await Promise.all([
         // Compliance log (motivos de bloqueio)
-        supabase
-          .from("crm_outbound_log" as any)
-          .select("id,phone,queue_key,function_name,status,reason,sent_at")
-          .gte("sent_at", since)
-          .order("sent_at", { ascending: false })
-          .limit(10000),
+        fetchAll((from, to) =>
+          supabase
+            .from("crm_outbound_log" as any)
+            .select("id,phone,queue_key,function_name,status,reason,sent_at")
+            .gte("sent_at", since)
+            .order("sent_at", { ascending: false })
+            .range(from, to),
+        ),
         supabase
           .from("crm_optout" as any)
           .select("created_at")
           .gte("created_at", since),
         // K2Cob outbound real
-        supabase
-          .from("k2cob_messages" as any)
-          .select("id, wa_status, created_at, conversation:k2cob_conversations(phone)")
-          .eq("direction", "outbound")
-          .gte("created_at", since)
-          .order("created_at", { ascending: false })
-          .limit(20000),
+        fetchAll((from, to) =>
+          supabase
+            .from("k2cob_messages" as any)
+            .select("id, wa_status, created_at, conversation:k2cob_conversations(phone)")
+            .eq("direction", "outbound")
+            .gte("created_at", since)
+            .order("created_at", { ascending: false })
+            .range(from, to),
+        ),
         // CRM/Retenção/Bot outbound real
-        supabase
-          .from("whatsapp_messages" as any)
-          .select("id, status, created_at, conversation:whatsapp_conversations(phone, queue_key)")
-          .in("role", ["assistant", "bot", "system"])
-          .gte("created_at", since)
-          .order("created_at", { ascending: false })
-          .limit(20000),
+        fetchAll((from, to) =>
+          supabase
+            .from("whatsapp_messages" as any)
+            .select("id, status, created_at, conversation:whatsapp_conversations(phone, queue_key)")
+            .in("role", ["assistant", "bot", "system"])
+            .gte("created_at", since)
+            .order("created_at", { ascending: false })
+            .range(from, to),
+        ),
         // Templates Meta K2Cob — disparos com custo/limite diário
-        supabase
-          .from("k2cob_outreach" as any)
-          .select("id, sent_at")
-          .gte("sent_at", since)
-          .order("sent_at", { ascending: false })
-          .limit(20000),
+        fetchAll((from, to) =>
+          supabase
+            .from("k2cob_outreach" as any)
+            .select("id, sent_at")
+            .gte("sent_at", since)
+            .order("sent_at", { ascending: false })
+            .range(from, to),
+        ),
         // Templates Meta CRM/Retenção (whatsapp_outreach)
-        supabase
-          .from("whatsapp_outreach" as any)
-          .select("id, sent_at, phone, status")
-          .eq("status", "success")
-          .gte("sent_at", since)
-          .order("sent_at", { ascending: false })
-          .limit(20000),
+        fetchAll((from, to) =>
+          supabase
+            .from("whatsapp_outreach" as any)
+            .select("id, sent_at, phone, status")
+            .eq("status", "success")
+            .gte("sent_at", since)
+            .order("sent_at", { ascending: false })
+            .range(from, to),
+        ),
       ]);
 
 
