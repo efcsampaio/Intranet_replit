@@ -620,9 +620,12 @@ Deno.serve(async (req) => {
           .maybeSingle();
 
         if (alvo?.ixc_contract_id) {
-          // 1) tenta cache pré-gerado (válido se < 12h e admin populou manualmente pix_emv).
-          //    Enquanto a IXC não expor endpoint de geração de PIX no webservice
-          //    (chamado aberto), NÃO tentamos gerar em tempo real — vamos direto pro handoff.
+          // 1) tenta cache pré-gerado (válido se < 12h e já temos pix_emv).
+          // 2) se cache vazio/stale, busca ao vivo no IXC (get_pix). A IXC
+          //    responde rápido (<5s) e a maioria dos títulos K2Cob já tem
+          //    cobrança PIX vinculada. Quando o título NÃO tem PIX vinculado
+          //    (ex.: "Esse boleto não possui uma cobrança PIX vinculada"), o
+          //    helper devolve ok=false e cai no handoff manual (fila normal).
           const cachedAt = (alvo as any).pix_cached_at
             ? new Date((alvo as any).pix_cached_at).getTime()
             : 0;
@@ -631,16 +634,40 @@ Deno.serve(async (req) => {
             cachedAt > 0 &&
             Date.now() - cachedAt < 12 * 60 * 60 * 1000;
 
-          const result: { ok: boolean; code?: string; valor?: string; vencimento?: string; tituloId?: string; error?: string } =
-            cacheFresh
-              ? {
-                  ok: true,
-                  code: (alvo as any).pix_emv,
-                  valor: (alvo as any).pix_valor,
-                  vencimento: (alvo as any).pix_vencimento,
-                  tituloId: (alvo as any).pix_titulo_id,
-                }
-              : { ok: false, error: "ixc_webservice_sem_endpoint_pix" };
+          let result: { ok: boolean; code?: string; valor?: string; vencimento?: string; tituloId?: string; error?: string };
+          if (cacheFresh) {
+            result = {
+              ok: true,
+              code: (alvo as any).pix_emv,
+              valor: (alvo as any).pix_valor,
+              vencimento: (alvo as any).pix_vencimento,
+              tituloId: (alvo as any).pix_titulo_id,
+            };
+          } else {
+            const ixcToken = Deno.env.get("IXC_API_TOKEN") || Deno.env.get("IXC_TOKEN") || "";
+            try {
+              result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id);
+            } catch (e) {
+              result = { ok: false, error: `ixc_exception:${(e as Error).message}` };
+            }
+            // Atualiza cache do alvo (popula em sucesso; registra erro em falha)
+            try {
+              await admin
+                .from("k2cob_contratos_alvo")
+                .update({
+                  pix_emv: result.ok ? (result.code ?? null) : null,
+                  pix_valor: result.valor ?? (alvo as any).pix_valor ?? null,
+                  pix_vencimento: result.vencimento ?? (alvo as any).pix_vencimento ?? null,
+                  pix_titulo_id: result.tituloId ?? (alvo as any).pix_titulo_id ?? null,
+                  pix_cached_at: new Date().toISOString(),
+                  pix_last_error: result.ok ? null : (result.error ?? "unknown"),
+                })
+                .eq("ixc_contract_id", String((alvo as any).ixc_contract_id));
+            } catch (e) {
+              console.warn("[webhook] pix cache update failed:", (e as Error).message);
+            }
+          }
+
 
           const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
           const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
