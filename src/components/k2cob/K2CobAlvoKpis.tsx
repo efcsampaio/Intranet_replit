@@ -53,7 +53,7 @@ export default function K2CobAlvoKpis() {
           size="sm"
           onClick={handleSync}
           disabled={syncing}
-          className="h-8 text-xs"
+          className="h-8 text-xs border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
         >
           {syncing ? (
             <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
