@@ -183,6 +183,7 @@ export function K2TalksDashboard() {
 
       setRows(merged);
       setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
+      setTemplatesCount((k2cobTplRes.count ?? 0) + (waTplRes.count ?? 0));
       setLoading(false);
     })();
     return () => {
