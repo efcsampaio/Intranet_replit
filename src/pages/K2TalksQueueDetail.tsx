@@ -275,30 +275,44 @@ const K2TalksQueueDetail = () => {
         vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
 
       if (q.conversations_table === "k2cob_conversations") {
-        const { data } = await supabase
-          .from("k2cob_conversations" as any)
-          .select("id,status,assigned_to,assigned_at,closed_at,created_at")
-          .limit(2000);
-        const list = ((data as any[]) ?? []);
-        fila = list.filter((c) => c.status === "aguardando").length;
-        emAt = list.filter((c) => c.status === "em_atendimento").length;
-        aguardPag = list.filter((c) => c.status === "aguardando_pagamento").length;
-        const encerradasMes = list.filter(
-          (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= startOfMonthSP,
-        );
-        encerradas = encerradasMes.length;
-        const encerradasHoje = encerradasMes.filter((c) => c.closed_at >= startOfTodaySP);
+        // Contagens precisas via head:true (não traz linhas, só total).
+        const [filaRes, emAtRes, agPagRes, encMesRes] = await Promise.all([
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "aguardando"),
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "em_atendimento"),
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "aguardando_pagamento"),
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "encerrada").gte("closed_at", startOfMonthSP),
+        ]);
+        fila = filaRes.count ?? 0;
+        emAt = emAtRes.count ?? 0;
+        aguardPag = agPagRes.count ?? 0;
+        encerradas = encMesRes.count ?? 0;
+
+        // TMA + 1ª resposta: precisa de datas, então busca só encerradas/atendimento de hoje.
+        const [encHojeRes, atvRes] = await Promise.all([
+          supabase
+            .from("k2cob_conversations" as any)
+            .select("assigned_at,closed_at,created_at")
+            .eq("status", "encerrada")
+            .gte("closed_at", startOfTodaySP)
+            .limit(2000),
+          supabase
+            .from("k2cob_conversations" as any)
+            .select("assigned_at,created_at")
+            .eq("status", "em_atendimento")
+            .gte("assigned_at", startOfTodaySP)
+            .limit(2000),
+        ]);
+        const encHoje = (encHojeRes.data as any[]) ?? [];
+        const atvHoje = (atvRes.data as any[]) ?? [];
         tma = computeAvg(
-          encerradasHoje
+          encHoje
             .filter((c) => c.assigned_at && c.closed_at)
             .map((c) => (new Date(c.closed_at).getTime() - new Date(c.assigned_at).getTime()) / 60000)
             .filter((m) => m > 0 && m < 60 * 24),
         );
-        const frPool = [...encerradasHoje, ...list.filter((c) => c.status === "em_atendimento")].filter(
-          (c) => c.assigned_at && c.created_at && c.assigned_at >= startOfTodaySP,
-        );
         fr = computeAvg(
-          frPool
+          [...encHoje, ...atvHoje]
+            .filter((c) => c.assigned_at && c.created_at)
             .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
             .filter((m) => m >= 0 && m < 60 * 12),
         );
