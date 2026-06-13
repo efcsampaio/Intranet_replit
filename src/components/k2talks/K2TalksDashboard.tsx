@@ -470,6 +470,7 @@ export function K2TalksDashboard() {
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="enviadas" stackId="a" fill="#10b981" />
+                  <Bar dataKey="templates" name="templates meta" stackId="a" fill="#06b6d4" />
                   <Bar dataKey="bloqueadas" stackId="a" fill="#f59e0b" />
                   <Bar dataKey="falhas" stackId="a" fill="#ef4444" />
                 </BarChart>
