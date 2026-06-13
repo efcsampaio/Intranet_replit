@@ -252,7 +252,7 @@ export function K2TalksDashboard() {
   const series = useMemo(() => {
     const r = RANGES.find((x) => x.value === range)!;
     const bucketHours = r.hours <= 24 ? 1 : 24;
-    const buckets = new Map<string, { t: string; enviadas: number; bloqueadas: number; falhas: number }>();
+    const buckets = new Map<string, { t: string; enviadas: number; bloqueadas: number; falhas: number; templates: number }>();
     // Bucketiza no fuso America/Sao_Paulo (UTC-3, sem DST) para o gráfico
     // refletir o horário local de Brasília em vez de UTC.
     const TZ = "America/Sao_Paulo";
@@ -276,13 +276,14 @@ export function K2TalksDashboard() {
     for (let i = r.hours / bucketHours - 1; i >= 0; i--) {
       const d = new Date(now - i * bucketHours * 3600 * 1000);
       const k = fmtKey(d);
-      buckets.set(k, { t: k, enviadas: 0, bloqueadas: 0, falhas: 0 });
+      buckets.set(k, { t: k, enviadas: 0, bloqueadas: 0, falhas: 0, templates: 0 });
     }
     for (const row of rows) {
       const k = fmtKey(new Date(row.sent_at));
       const b = buckets.get(k);
       if (!b) continue;
-      if (row.status === "sent") b.enviadas++;
+      if (row.function_name === "template-meta") b.templates++;
+      else if (row.status === "sent") b.enviadas++;
       else if (row.status === "blocked") b.bloqueadas++;
       else if (row.status === "failed") b.falhas++;
     }
@@ -296,17 +297,18 @@ export function K2TalksDashboard() {
   }, [rows, range]);
 
   const byQueue = useMemo(() => {
-    const map = new Map<string, { queue: string; enviadas: number; bloqueadas: number; falhas: number }>();
+    const map = new Map<string, { queue: string; enviadas: number; bloqueadas: number; falhas: number; templates: number }>();
     for (const r of rows) {
       const k = r.queue_key || "—";
-      const cur = map.get(k) || { queue: k, enviadas: 0, bloqueadas: 0, falhas: 0 };
-      if (r.status === "sent") cur.enviadas++;
+      const cur = map.get(k) || { queue: k, enviadas: 0, bloqueadas: 0, falhas: 0, templates: 0 };
+      if (r.function_name === "template-meta") cur.templates++;
+      else if (r.status === "sent") cur.enviadas++;
       else if (r.status === "blocked") cur.bloqueadas++;
       else if (r.status === "failed") cur.falhas++;
       map.set(k, cur);
     }
     return Array.from(map.values()).sort(
-      (a, b) => b.enviadas + b.bloqueadas + b.falhas - (a.enviadas + a.bloqueadas + a.falhas),
+      (a, b) => b.enviadas + b.bloqueadas + b.falhas + b.templates - (a.enviadas + a.bloqueadas + a.falhas + a.templates),
     );
   }, [rows]);
 
@@ -420,6 +422,10 @@ export function K2TalksDashboard() {
                   <stop offset="0%" stopColor="#ef4444" stopOpacity={0.4} />
                   <stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
                 </linearGradient>
+                <linearGradient id="gTpl" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.5} />
+                  <stop offset="100%" stopColor="#06b6d4" stopOpacity={0} />
+                </linearGradient>
               </defs>
               <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
               <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
@@ -434,6 +440,7 @@ export function K2TalksDashboard() {
               />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Area type="monotone" dataKey="enviadas" stroke="#10b981" fill="url(#gSent)" />
+              <Area type="monotone" dataKey="templates" name="templates meta" stroke="#06b6d4" fill="url(#gTpl)" />
               <Area type="monotone" dataKey="bloqueadas" stroke="#f59e0b" fill="url(#gBlocked)" />
               <Area type="monotone" dataKey="falhas" stroke="#ef4444" fill="url(#gFailed)" />
             </AreaChart>
@@ -463,6 +470,7 @@ export function K2TalksDashboard() {
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="enviadas" stackId="a" fill="#10b981" />
+                  <Bar dataKey="templates" name="templates meta" stackId="a" fill="#06b6d4" />
                   <Bar dataKey="bloqueadas" stackId="a" fill="#f59e0b" />
                   <Bar dataKey="falhas" stackId="a" fill="#ef4444" />
                 </BarChart>
@@ -491,7 +499,7 @@ export function K2TalksDashboard() {
                         className="h-2.5 w-2.5 rounded-full shrink-0"
                         style={{ background: REASON_COLOR[r.reason] || "#64748b" }}
                       />
-                      <span className="text-sm truncate">{r.label}</span>
+                      <span className="text-sm truncate text-slate-100">{r.label}</span>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden">
@@ -503,7 +511,7 @@ export function K2TalksDashboard() {
                           }}
                         />
                       </div>
-                      <span className="text-xs font-medium tabular-nums w-12 text-right">
+                      <span className="text-xs font-medium tabular-nums w-12 text-right text-slate-100">
                         {r.count}
                       </span>
                     </div>
