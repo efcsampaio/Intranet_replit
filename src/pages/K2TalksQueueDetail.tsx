@@ -1313,12 +1313,14 @@ function KpiTile({
   tone,
   icon,
   hint,
+  onClick,
 }: {
   label: string;
   value: React.ReactNode;
   tone: "amber" | "cyan" | "emerald" | "violet" | "sky";
   icon: React.ReactNode;
   hint?: string;
+  onClick?: () => void;
 }) {
   const toneCls: Record<string, string> = {
     amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
@@ -1335,7 +1337,18 @@ function KpiTile({
     sky: "text-sky-300",
   };
   return (
-    <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+    <Card
+      className={`p-4 bg-slate-900/70 border border-slate-700/60 ${onClick ? "cursor-pointer hover:border-cyan-500/40 hover:bg-cyan-500/5 transition-colors" : ""}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (onClick && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+    >
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">{label}</span>
         <span className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneCls[tone]}`}>
