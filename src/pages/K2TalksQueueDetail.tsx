@@ -1288,4 +1288,45 @@ const K2TalksQueueDetail = () => {
   );
 };
 
+function KpiTile({
+  label,
+  value,
+  tone,
+  icon,
+  hint,
+}: {
+  label: string;
+  value: React.ReactNode;
+  tone: "amber" | "cyan" | "emerald" | "violet" | "sky";
+  icon: React.ReactNode;
+  hint?: string;
+}) {
+  const toneCls: Record<string, string> = {
+    amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+    cyan: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
+    emerald: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+    violet: "text-violet-400 bg-violet-500/10 border-violet-500/20",
+    sky: "text-sky-400 bg-sky-500/10 border-sky-500/20",
+  };
+  const valueColor: Record<string, string> = {
+    amber: "text-amber-400",
+    cyan: "text-cyan-400",
+    emerald: "text-emerald-400",
+    violet: "text-violet-300",
+    sky: "text-sky-300",
+  };
+  return (
+    <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">{label}</span>
+        <span className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneCls[tone]}`}>
+          {icon}
+        </span>
+      </div>
+      <div className={`text-2xl font-bold mt-1 ${valueColor[tone]}`}>{value}</div>
+      {hint && <div className="text-[11px] text-slate-500 mt-1">{hint}</div>}
+    </Card>
+  );
+}
+
 export default K2TalksQueueDetail;
