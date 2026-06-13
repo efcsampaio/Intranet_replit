@@ -138,6 +138,7 @@ const K2TalksQueueDetail = () => {
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
+  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
 
