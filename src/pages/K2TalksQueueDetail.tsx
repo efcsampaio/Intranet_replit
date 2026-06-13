@@ -13,6 +13,10 @@ import {
   Trash2,
   Bot,
   ArrowRightLeft,
+  Inbox,
+  Clock,
+  CheckCircle2,
+  Timer,
 } from "lucide-react";
 import { useIsK2TalksQueueSupervisor, useK2TalksQueueRole } from "@/hooks/useIsK2TalksAgent";
 import DashboardSidebar from "@/components/DashboardSidebar";
