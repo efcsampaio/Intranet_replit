@@ -4,7 +4,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
-import { fetchPixForContract } from "../_shared/ixc-pix.ts";
+import { fetchPixDetailsFromEmv, fetchPixForContract } from "../_shared/ixc-pix.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { isOptOutMessage, registerOptOut } from "../_shared/outbound-guard.ts";
 
@@ -636,14 +636,15 @@ Deno.serve(async (req) => {
 
           let result: { ok: boolean; code?: string; valor?: string; valorOriginal?: string; multa?: string; juros?: string; vencimento?: string; tituloId?: string; error?: string };
           if (cacheFresh) {
+            const pixDetails = await fetchPixDetailsFromEmv((alvo as any).pix_emv).catch(() => ({}));
             result = {
               ok: true,
               code: (alvo as any).pix_emv,
-              valor: (alvo as any).pix_valor,
-              valorOriginal: undefined,
-              multa: undefined,
-              juros: undefined,
-              vencimento: (alvo as any).pix_vencimento,
+              valor: pixDetails.valor ?? (alvo as any).pix_valor,
+              valorOriginal: pixDetails.valorOriginal,
+              multa: pixDetails.multa,
+              juros: pixDetails.juros,
+              vencimento: pixDetails.vencimento ?? (alvo as any).pix_vencimento,
               tituloId: (alvo as any).pix_titulo_id,
             };
           } else {
