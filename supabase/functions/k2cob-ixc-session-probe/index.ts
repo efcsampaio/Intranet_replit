@@ -204,7 +204,8 @@ Deno.serve(async (req) => {
       JSON.stringify({
         ok: true,
         loginJson: login.finalJson,
-        cookiePreview: login.cookie.slice(0, 120),
+        loginAttempts: login.attempts,
+        cookiePreview: login.cookie.slice(0, 160),
         button: {
           url: btnUrl,
           status: btnRes.status,
@@ -215,6 +216,7 @@ Deno.serve(async (req) => {
       }, null, 2),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
+
   } catch (e) {
     return new Response(
       JSON.stringify({ ok: false, error: (e as Error).message }),
