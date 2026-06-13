@@ -82,10 +82,10 @@ async function adminLogin(email: string, password: string) {
     cookiePreview: cookie.slice(0, 100),
   });
 
-  // Etapa 2: enviar senha (com forceSession=1 também)
+  // Etapa 2: enviar SÓ a senha (cookie carrega o estado do email)
   const step2 = await postFormData(
     LOGIN_URL,
-    { email, password, forceSession: "1" },
+    { password, forceSession: "1" },
     cookie,
   );
 
