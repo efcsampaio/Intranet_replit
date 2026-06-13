@@ -314,41 +314,30 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Conta quantos envios já entraram no modo piloto (origem fixa) para saber
-    // quantos faltam até completar a cota global de PILOT_TOTAL.
-    const { count: pilotCount } = await admin
-      .from("k2cob_conversations")
-      .select("id", { count: "exact", head: true })
-      .eq("origem", "disparo_template_auto_pilot");
-    const pilotState = { remaining: Math.max(0, PILOT_TOTAL - Number(pilotCount ?? 0)) };
-    const pilotStartRemaining = pilotState.remaining;
-
     const perRound: Record<string, number> = cfg.per_round ?? {};
     const cooldownDays = Math.max(0, Number(cfg.cooldown_days ?? 3));
     const summary: Record<string, any> = {};
-    let totalSent = 0, totalSkipped = 0, totalErrors = 0, totalPilot = 0;
+    let totalSent = 0, totalSkipped = 0, totalErrors = 0;
 
     for (const bucket of BUCKET_ORDER) {
       const limit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
-      if (limit === 0) { summary[bucket] = { sent: 0, skipped: 0, errors: 0, pilot: 0, limit: 0 }; continue; }
-      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays, pilotState);
+      if (limit === 0) { summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 }; continue; }
+      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays);
       summary[bucket] = { ...r, limit };
-      totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors; totalPilot += r.pilot;
+      totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
     }
 
 
     await admin.from("k2cob_auto_dispatch_config").update({
       last_run_at: new Date().toISOString(),
       last_run_summary: {
-        totalSent, totalSkipped, totalErrors, totalPilot,
-        pilotRemaining: pilotState.remaining, pilotStartRemaining,
+        totalSent, totalSkipped, totalErrors,
         buckets: summary, at: new Date().toISOString(),
       },
     }).eq("id", cfg.id);
 
     return new Response(JSON.stringify({
-      ok: true, totalSent, totalSkipped, totalErrors, totalPilot,
-      pilotRemaining: pilotState.remaining, buckets: summary,
+      ok: true, totalSent, totalSkipped, totalErrors, buckets: summary,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("[k2cob-auto-dispatch-all] error:", e);
