@@ -816,6 +816,10 @@ Deno.serve(async (req) => {
                 convPatch.pix_titulo_id = result.tituloId ?? null;
                 convPatch.payment_confirmed_at = null;
                 convPatch.payment_checked_at = null;
+                // Pilot tag (só se ainda há cota e a conversa não tem origem fixa)
+                if (isPilot && !(kconv as any)?.origem) {
+                  convPatch.origem = "click_pix_pilot";
+                }
               }
               await admin
                 .from("k2cob_conversations")
