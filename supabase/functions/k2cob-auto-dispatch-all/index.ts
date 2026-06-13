@@ -259,7 +259,7 @@ async function dispatchBucket(
     offset += PAGE;
   }
 
-  return { sent, skipped, errors, pilot };
+  return { sent, skipped, errors };
 }
 
 
