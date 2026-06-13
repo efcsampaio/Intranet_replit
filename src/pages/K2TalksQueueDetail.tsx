@@ -13,6 +13,10 @@ import {
   Trash2,
   Bot,
   ArrowRightLeft,
+  Inbox,
+  Clock,
+  CheckCircle2,
+  Timer,
 } from "lucide-react";
 import { useIsK2TalksQueueSupervisor, useK2TalksQueueRole } from "@/hooks/useIsK2TalksAgent";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -113,6 +117,14 @@ const K2TalksQueueDetail = () => {
   const [persona, setPersona] = useState<Persona | null>(null);
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [conversations, setConversations] = useState<ConvRow[]>([]);
+  const [queueStats, setQueueStats] = useState<{
+    fila: number;
+    em_atendimento: number;
+    aguardando_pagamento: number;
+    encerradas_periodo: number;
+    tma_min: number | null;
+    fr_min: number | null;
+  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, tma_min: null, fr_min: null });
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
 
@@ -232,8 +244,133 @@ const K2TalksQueueDetail = () => {
 
     // conversations: load from conversations_table (known shapes)
     await loadConversations(q);
+    // métricas operacionais da fila (cards no topo)
+    loadQueueStats(q);
 
     setLoading(false);
+  };
+
+  const loadQueueStats = async (q: Queue) => {
+    try {
+      const startOfTodaySP = (() => {
+        const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+        d.setHours(0, 0, 0, 0);
+        return d.toISOString();
+      })();
+      const startOfMonthSP = (() => {
+        const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+        d.setDate(1);
+        d.setHours(0, 0, 0, 0);
+        return d.toISOString();
+      })();
+
+      let fila = 0;
+      let emAt = 0;
+      let aguardPag = 0;
+      let encerradas = 0;
+      let tma: number | null = null;
+      let fr: number | null = null;
+
+      const computeAvg = (vals: number[]) =>
+        vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
+
+      if (q.conversations_table === "k2cob_conversations") {
+        const { data } = await supabase
+          .from("k2cob_conversations" as any)
+          .select("id,status,assigned_to,assigned_at,closed_at,created_at")
+          .limit(2000);
+        const list = ((data as any[]) ?? []);
+        fila = list.filter((c) => c.status === "aguardando").length;
+        emAt = list.filter((c) => c.status === "em_atendimento").length;
+        aguardPag = list.filter((c) => c.status === "aguardando_pagamento").length;
+        const encerradasMes = list.filter(
+          (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= startOfMonthSP,
+        );
+        encerradas = encerradasMes.length;
+        const encerradasHoje = encerradasMes.filter((c) => c.closed_at >= startOfTodaySP);
+        tma = computeAvg(
+          encerradasHoje
+            .filter((c) => c.assigned_at && c.closed_at)
+            .map((c) => (new Date(c.closed_at).getTime() - new Date(c.assigned_at).getTime()) / 60000)
+            .filter((m) => m > 0 && m < 60 * 24),
+        );
+        const frPool = [...encerradasHoje, ...list.filter((c) => c.status === "em_atendimento")].filter(
+          (c) => c.assigned_at && c.created_at && c.assigned_at >= startOfTodaySP,
+        );
+        fr = computeAvg(
+          frPool
+            .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
+            .filter((m) => m >= 0 && m < 60 * 12),
+        );
+      } else if (q.conversations_table === "whatsapp_conversations") {
+        const { data } = await (supabase as any)
+          .from("whatsapp_conversations")
+          .select("id,status,assigned_to,assigned_at,created_at,last_message_at,human_handoff")
+          .eq("queue_key", q.key)
+          .limit(2000);
+        const list = ((data as any[]) ?? []);
+        const isClosed = (s: string) => ["closed", "encerrada", "encerrado", "finalizado", "finalizada"].includes((s || "").toLowerCase());
+        fila = list.filter((c) => !c.assigned_to && !isClosed(c.status)).length;
+        emAt = list.filter((c) => c.assigned_to && !isClosed(c.status)).length;
+        aguardPag = 0;
+        const encerradasMes = list.filter(
+          (c) => isClosed(c.status) && c.last_message_at && c.last_message_at >= startOfMonthSP,
+        );
+        encerradas = encerradasMes.length;
+        const encerradasHoje = encerradasMes.filter((c) => c.last_message_at >= startOfTodaySP);
+        tma = computeAvg(
+          encerradasHoje
+            .filter((c) => c.assigned_at && c.last_message_at)
+            .map((c) => (new Date(c.last_message_at).getTime() - new Date(c.assigned_at).getTime()) / 60000)
+            .filter((m) => m > 0 && m < 60 * 24),
+        );
+        fr = computeAvg(
+          list
+            .filter((c) => c.assigned_at && c.created_at && c.assigned_at >= startOfTodaySP)
+            .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
+            .filter((m) => m >= 0 && m < 60 * 12),
+        );
+      } else if (q.conversations_table === "contratos_renovacao") {
+        const { data } = await (supabase as any)
+          .from("contratos_renovacao")
+          .select("id,status_negociacao,responsavel_user_id,ultimo_contato_at,created_at")
+          .limit(2000);
+        const list = ((data as any[]) ?? []);
+        const isClosed = (s: string) =>
+          ["finalizado", "renovado", "perdido", "encerrado", "cancelado"].includes((s || "").toLowerCase());
+        fila = list.filter((c) => !c.responsavel_user_id && !isClosed(c.status_negociacao)).length;
+        emAt = list.filter((c) => c.responsavel_user_id && !isClosed(c.status_negociacao)).length;
+        aguardPag = 0;
+        encerradas = list.filter(
+          (c) => isClosed(c.status_negociacao) && c.ultimo_contato_at && c.ultimo_contato_at >= startOfMonthSP,
+        ).length;
+      } else if (q.conversations_table === "retencao_final_alvo") {
+        const { data } = await (supabase as any)
+          .from("retencao_final_alvo")
+          .select("id,status,assigned_to,last_message_at,created_at")
+          .limit(2000);
+        const list = ((data as any[]) ?? []);
+        const isClosed = (s: string) =>
+          ["retido", "perdido", "encerrado", "cancelado", "finalizado"].includes((s || "").toLowerCase());
+        fila = list.filter((c) => !c.assigned_to && !isClosed(c.status)).length;
+        emAt = list.filter((c) => c.assigned_to && !isClosed(c.status)).length;
+        aguardPag = 0;
+        encerradas = list.filter(
+          (c) => isClosed(c.status) && c.last_message_at && c.last_message_at >= startOfMonthSP,
+        ).length;
+      }
+
+      setQueueStats({
+        fila,
+        em_atendimento: emAt,
+        aguardando_pagamento: aguardPag,
+        encerradas_periodo: encerradas,
+        tma_min: tma,
+        fr_min: fr,
+      });
+    } catch (e) {
+      console.warn("loadQueueStats failed", e);
+    }
   };
 
   const loadConversations = async (q: Queue) => {
@@ -666,31 +803,73 @@ const K2TalksQueueDetail = () => {
                 </div>
               </Card>
 
-              {!isQueueOperator && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
-                    <div className="text-3xl font-bold text-emerald-400 mt-1">
-                      {stats.online}
-                      <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
-                    </div>
-                  </Card>
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
-                    <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
-                  </Card>
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
-                    <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
-                  </Card>
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
-                    <div className="text-sm font-semibold text-white mt-2 truncate">
-                      {persona ? persona.model.split("/")[1] || persona.model : "—"}
-                    </div>
-                  </Card>
-                </div>
-              )}
+              {!isQueueOperator && (() => {
+                const isK2cob = queue.conversations_table === "k2cob_conversations";
+                const fmtDur = (m: number | null) => {
+                  if (m == null) return "—";
+                  if (m < 60) return `${m} min`;
+                  const h = Math.floor(m / 60);
+                  const r = m % 60;
+                  return r ? `${h}h ${r}m` : `${h}h`;
+                };
+                return (
+                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-5">
+                    <KpiTile
+                      label="Agentes online"
+                      value={
+                        <>
+                          {stats.online}
+                          <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
+                        </>
+                      }
+                      tone="emerald"
+                      icon={<Users className="h-4 w-4" />}
+                    />
+                    <KpiTile
+                      label="Fila"
+                      value={queueStats.fila}
+                      tone="amber"
+                      icon={<Inbox className="h-4 w-4" />}
+                    />
+                    <KpiTile
+                      label="Em atendimento"
+                      value={queueStats.em_atendimento}
+                      tone="cyan"
+                      icon={<Headset className="h-4 w-4" />}
+                    />
+                    {isK2cob && (
+                      <KpiTile
+                        label="Aguardando pagamento"
+                        value={queueStats.aguardando_pagamento}
+                        tone="amber"
+                        icon={<Clock className="h-4 w-4" />}
+                        hint="PIX enviado, aguardando confirmação"
+                      />
+                    )}
+                    <KpiTile
+                      label="Encerradas no período"
+                      value={queueStats.encerradas_periodo}
+                      tone="emerald"
+                      icon={<CheckCircle2 className="h-4 w-4" />}
+                      hint="Finalizadas no mês atual"
+                    />
+                    <KpiTile
+                      label="TMA"
+                      value={fmtDur(queueStats.tma_min)}
+                      tone="violet"
+                      icon={<Timer className="h-4 w-4" />}
+                      hint="Tempo médio de atendimento"
+                    />
+                    <KpiTile
+                      label="1ª resposta"
+                      value={fmtDur(queueStats.fr_min)}
+                      tone="sky"
+                      icon={<Clock className="h-4 w-4" />}
+                      hint="Da entrada à atribuição"
+                    />
+                  </div>
+                );
+              })()}
 
               {isQueueOperator && (
                 <div className="grid grid-cols-2 gap-3 mb-5">
@@ -1108,5 +1287,46 @@ const K2TalksQueueDetail = () => {
     </div>
   );
 };
+
+function KpiTile({
+  label,
+  value,
+  tone,
+  icon,
+  hint,
+}: {
+  label: string;
+  value: React.ReactNode;
+  tone: "amber" | "cyan" | "emerald" | "violet" | "sky";
+  icon: React.ReactNode;
+  hint?: string;
+}) {
+  const toneCls: Record<string, string> = {
+    amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+    cyan: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
+    emerald: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+    violet: "text-violet-400 bg-violet-500/10 border-violet-500/20",
+    sky: "text-sky-400 bg-sky-500/10 border-sky-500/20",
+  };
+  const valueColor: Record<string, string> = {
+    amber: "text-amber-400",
+    cyan: "text-cyan-400",
+    emerald: "text-emerald-400",
+    violet: "text-violet-300",
+    sky: "text-sky-300",
+  };
+  return (
+    <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">{label}</span>
+        <span className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneCls[tone]}`}>
+          {icon}
+        </span>
+      </div>
+      <div className={`text-2xl font-bold mt-1 ${valueColor[tone]}`}>{value}</div>
+      {hint && <div className="text-[11px] text-slate-500 mt-1">{hint}</div>}
+    </Card>
+  );
+}
 
 export default K2TalksQueueDetail;
