@@ -141,8 +141,6 @@ async function adminLogin(email: string, password: string) {
 }
 
 
-  return { ok, needs2FA, cookie, attempts, finalJson: step2.json };
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
