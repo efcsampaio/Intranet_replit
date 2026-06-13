@@ -188,7 +188,7 @@ export function AdminRemarketing() {
               Cada conversa de win-back gera um relatório automático com classificação da IA. Revise e aprove os reacionamentos sugeridos.
             </p>
           </div>
-          <Button onClick={load} disabled={loading} variant="outline" className="border-white/10">
+          <Button onClick={load} disabled={loading} variant="outline" className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             <span className="ml-2">Atualizar</span>
           </Button>

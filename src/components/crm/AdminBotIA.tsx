@@ -334,7 +334,7 @@ export function AdminBotIA() {
             />
             {config?.enabled ? "Ativo" : "Pausado"}
           </Badge>
-          <Button onClick={loadAll} variant="outline" size="sm" className="border-white/10 hover:bg-white/5 hover:border-k2-cyan/30 transition-all duration-200 active:scale-95">
+          <Button onClick={loadAll} variant="outline" size="sm" className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 transition-all duration-200 active:scale-95">
             <RefreshCw className="w-4 h-4 mr-2" />
             Atualizar
           </Button>
