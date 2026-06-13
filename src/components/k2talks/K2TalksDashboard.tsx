@@ -297,17 +297,18 @@ export function K2TalksDashboard() {
   }, [rows, range]);
 
   const byQueue = useMemo(() => {
-    const map = new Map<string, { queue: string; enviadas: number; bloqueadas: number; falhas: number }>();
+    const map = new Map<string, { queue: string; enviadas: number; bloqueadas: number; falhas: number; templates: number }>();
     for (const r of rows) {
       const k = r.queue_key || "—";
-      const cur = map.get(k) || { queue: k, enviadas: 0, bloqueadas: 0, falhas: 0 };
-      if (r.status === "sent") cur.enviadas++;
+      const cur = map.get(k) || { queue: k, enviadas: 0, bloqueadas: 0, falhas: 0, templates: 0 };
+      if (r.function_name === "template-meta") cur.templates++;
+      else if (r.status === "sent") cur.enviadas++;
       else if (r.status === "blocked") cur.bloqueadas++;
       else if (r.status === "failed") cur.falhas++;
       map.set(k, cur);
     }
     return Array.from(map.values()).sort(
-      (a, b) => b.enviadas + b.bloqueadas + b.falhas - (a.enviadas + a.bloqueadas + a.falhas),
+      (a, b) => b.enviadas + b.bloqueadas + b.falhas + b.templates - (a.enviadas + a.bloqueadas + a.falhas + a.templates),
     );
   }, [rows]);
 
