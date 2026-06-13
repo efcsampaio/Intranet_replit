@@ -38,14 +38,48 @@ function parseSetCookie(headers: Headers): string {
   return pairs.join("; ");
 }
 
+// Merge nova lista de cookies dentro do jar existente (sobrescreve pelos novos)
+function mergeCookies(existing: string, addRaw: string): string {
+  const jar: Record<string, string> = {};
+  for (const part of existing.split(";").map((s) => s.trim()).filter(Boolean)) {
+    const eq = part.indexOf("=");
+    if (eq > 0) jar[part.slice(0, eq)] = part.slice(eq + 1);
+  }
+  const adds = parseSetCookie(new Headers({ "set-cookie": addRaw }));
+  for (const part of adds.split(";").map((s) => s.trim()).filter(Boolean)) {
+    const eq = part.indexOf("=");
+    if (eq > 0) jar[part.slice(0, eq)] = part.slice(eq + 1);
+  }
+  return Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
 async function tryLogin(user: string, pass: string) {
   const attempts: any[] = [];
+
+  // 1) GET inicial para seed do PHPSESSID
+  let cookieJar = "";
+  try {
+    const seed = await fetch(`${IXC_HOST}/index.php`, {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 K2CobBot/1.0" },
+      redirect: "manual",
+    });
+    const raw = seed.headers.get("set-cookie") || "";
+    cookieJar = mergeCookies("", raw);
+    attempts.push({ stage: "seed", status: seed.status, cookie: cookieJar });
+  } catch (e) {
+    attempts.push({ stage: "seed", error: (e as Error).message });
+  }
+
   for (const path of LOGIN_PATHS) {
     for (const uf of USER_FIELDS) {
       for (const pf of PASS_FIELDS) {
         const body = new URLSearchParams();
         body.append(uf, user);
         body.append(pf, pass);
+        // Campos extras comuns no IXC
+        body.append("lingua", "portugues");
+        body.append("gravar", "N");
         try {
           const res = await fetch(`${IXC_HOST}${path}`, {
             method: "POST",
@@ -53,11 +87,15 @@ async function tryLogin(user: string, pass: string) {
               "Content-Type": "application/x-www-form-urlencoded",
               "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
               "Accept": "*/*",
+              "X-Requested-With": "XMLHttpRequest",
+              "Referer": `${IXC_HOST}/index.php`,
+              "Cookie": cookieJar,
             },
             body: body.toString(),
             redirect: "manual",
           });
-          const cookie = parseSetCookie(res.headers);
+          const newRaw = res.headers.get("set-cookie") || "";
+          const merged = newRaw ? mergeCookies(cookieJar, newRaw) : cookieJar;
           const text = await res.text().catch(() => "");
           const attempt = {
             path,
@@ -65,12 +103,39 @@ async function tryLogin(user: string, pass: string) {
             passField: pf,
             status: res.status,
             location: res.headers.get("location"),
-            cookie,
-            bodyPreview: text.slice(0, 300),
+            cookieAfter: merged,
+            bodyPreview: text.slice(0, 400),
           };
           attempts.push(attempt);
-          if (cookie && /PHPSESSID|ixc/i.test(cookie)) {
-            return { cookie, attempt, attempts };
+
+          // Após o login, valida sessão pedindo qualquer página do adm.
+          if (merged) {
+            const probe = await fetch(`${IXC_HOST}/adm.php`, {
+              method: "GET",
+              headers: {
+                "Cookie": merged,
+                "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+              },
+              redirect: "manual",
+            });
+            const probeText = await probe.text().catch(() => "");
+            const looksLogged =
+              probe.status === 200 &&
+              !/login|usuario|senha/i.test(probeText.slice(0, 500)) &&
+              probeText.length > 2000;
+            attempts.push({
+              stage: "probe",
+              path,
+              uf,
+              pf,
+              status: probe.status,
+              size: probeText.length,
+              looksLogged,
+              head: probeText.slice(0, 200),
+            });
+            if (looksLogged) {
+              return { cookie: merged, attempt, attempts };
+            }
           }
         } catch (e) {
           attempts.push({ path, userField: uf, passField: pf, error: (e as Error).message });
