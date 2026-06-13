@@ -252,7 +252,7 @@ export function K2TalksDashboard() {
   const series = useMemo(() => {
     const r = RANGES.find((x) => x.value === range)!;
     const bucketHours = r.hours <= 24 ? 1 : 24;
-    const buckets = new Map<string, { t: string; enviadas: number; bloqueadas: number; falhas: number }>();
+    const buckets = new Map<string, { t: string; enviadas: number; bloqueadas: number; falhas: number; templates: number }>();
     // Bucketiza no fuso America/Sao_Paulo (UTC-3, sem DST) para o gráfico
     // refletir o horário local de Brasília em vez de UTC.
     const TZ = "America/Sao_Paulo";
@@ -276,13 +276,14 @@ export function K2TalksDashboard() {
     for (let i = r.hours / bucketHours - 1; i >= 0; i--) {
       const d = new Date(now - i * bucketHours * 3600 * 1000);
       const k = fmtKey(d);
-      buckets.set(k, { t: k, enviadas: 0, bloqueadas: 0, falhas: 0 });
+      buckets.set(k, { t: k, enviadas: 0, bloqueadas: 0, falhas: 0, templates: 0 });
     }
     for (const row of rows) {
       const k = fmtKey(new Date(row.sent_at));
       const b = buckets.get(k);
       if (!b) continue;
-      if (row.status === "sent") b.enviadas++;
+      if (row.function_name === "template-meta") b.templates++;
+      else if (row.status === "sent") b.enviadas++;
       else if (row.status === "blocked") b.bloqueadas++;
       else if (row.status === "failed") b.falhas++;
     }
