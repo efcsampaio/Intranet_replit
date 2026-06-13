@@ -461,6 +461,7 @@ export function K2TalksDashboard() {
                   <XAxis dataKey="queue" stroke="#64748b" fontSize={11} />
                   <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
                   <Tooltip
+                    cursor={{ fill: "rgba(148,163,184,0.08)" }}
                     contentStyle={{
                       background: "#0f172a",
                       border: "1px solid #334155",
