@@ -687,6 +687,7 @@ Deno.serve(async (req) => {
           const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
 
           let replyText: string;
+          let pixCodeText: string | null = null;
           let handoffOnFail = false;
 
           if (result.ok && result.code) {
@@ -697,12 +698,13 @@ Deno.serve(async (req) => {
               result.juros && result.juros !== "0,00" ? `juros R$${result.juros}` : null,
             ].filter(Boolean).join(" + ");
             const isBloqueado = (alvo as any).status_internet === "CA";
+            pixCodeText = String(result.code).replace(/`/g, "").trim();
             replyText =
               `Aqui está, ${firstName}! 💙\n\n` +
               `*PIX (copia e cola)* — Valor atualizado R$${result.valor}${encargos ? ` (${encargos})` : ""} · Venc. ${result.vencimento}\n` +
               `Beneficiário: K2 Network\n\n` +
-              `\`\`\`${result.code}\`\`\`\n\n` +
-              `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*.` +
+              `Vou te enviar o código PIX na próxima mensagem para ficar fácil de copiar.\n\n` +
+              `Depois é só colar no app do seu banco, na opção *Pix Copia e Cola*.` +
               (isBloqueado ? ` A reativação é automática assim que o pagamento for identificado. 🙏` : "");
           } else {
             handoffOnFail = true;
@@ -741,6 +743,7 @@ Deno.serve(async (req) => {
 
 
           let waId: string | null = null;
+          let pixWaId: string | null = null;
           if (WA_TOKEN && WA_PHONE_ID) {
             try {
               const r = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
@@ -755,6 +758,20 @@ Deno.serve(async (req) => {
               });
               const j = await r.json().catch(() => ({}));
               waId = j?.messages?.[0]?.id ?? null;
+              if (r.ok && pixCodeText) {
+                const pixResponse = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    messaging_product: "whatsapp",
+                    to: phone,
+                    type: "text",
+                    text: { body: pixCodeText, preview_url: false },
+                  }),
+                });
+                const pixJson = await pixResponse.json().catch(() => ({}));
+                pixWaId = pixJson?.messages?.[0]?.id ?? null;
+              }
             } catch (e) {
               console.warn("[webhook] pix reply send failed:", e);
             }
@@ -764,13 +781,14 @@ Deno.serve(async (req) => {
           await admin.from("whatsapp_messages").insert({
             conversation_id: conversationId,
             role: "assistant",
-            content: replyText,
+            content: pixCodeText ? `${replyText}\n\n${pixCodeText}` : replyText,
             wa_message_id: waId,
             metadata: {
               kind: "k2cob_pix_reply",
               ok: result.ok,
               titulo_id: result.tituloId ?? null,
               error: result.error ?? null,
+              pix_wa_message_id: pixWaId,
             },
           });
 
