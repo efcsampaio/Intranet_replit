@@ -544,10 +544,10 @@ export default function K2TalksAgentWorkspace({
         .eq("active", true);
       // 3) profiles
       const { data: profs } = await supabase
-        .from("profiles" as any)
-        .select("user_id,name,email")
+        .from("profiles_public" as any)
+        .select("user_id,name")
         .in("user_id", activeIds);
-      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.user_id]));
 
       const queuesByUser: Record<string, string[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
@@ -594,10 +594,10 @@ export default function K2TalksAgentWorkspace({
         return;
       }
       const { data: profs } = await supabase
-        .from("profiles" as any)
-        .select("user_id,name,email")
+        .from("profiles_public" as any)
+        .select("user_id,name")
         .in("user_id", userIds);
-      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.email || p.user_id]));
+      const profMap = new Map(((profs as any[]) ?? []).map((p) => [p.user_id, p.name || p.user_id]));
       const byQueue: Record<string, { user_id: string; name: string }[]> = {};
       ((members as any[]) ?? []).forEach((m) => {
         (byQueue[m.queue_key] ||= []).push({ user_id: m.user_id, name: (profMap.get(m.user_id) as string) || m.user_id });

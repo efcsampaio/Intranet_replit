@@ -168,12 +168,12 @@ export default function QueueBucketModal({
       // Resolver nomes dos responsáveis
       const ids = Array.from(new Set(result.map((r) => r.assigned_to).filter(Boolean) as string[]));
       if (ids.length) {
-        const { data: profs } = await supabase
-          .from("profiles")
-          .select("user_id,name,email")
+        const { data: profs } = await (supabase as any)
+          .from("profiles_public")
+          .select("user_id,name")
           .in("user_id", ids);
         const map = new Map<string, string>();
-        ((profs as any[]) ?? []).forEach((p) => map.set(p.user_id, p.name || p.email || p.user_id.slice(0, 8)));
+        ((profs as any[]) ?? []).forEach((p) => map.set(p.user_id, p.name || p.user_id.slice(0, 8)));
         result = result.map((r) => ({ ...r, assigned_name: r.assigned_to ? map.get(r.assigned_to) ?? null : null }));
       }
 

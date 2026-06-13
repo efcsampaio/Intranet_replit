@@ -215,9 +215,9 @@ const K2TalksQueueDetail = () => {
     let profileMap = new Map<string, any>();
     let presenceMap = new Map<string, any>();
     if (allUserIds.length > 0) {
-      const { data: profs } = await supabase
-        .from("profiles")
-        .select("user_id,name,email,role,avatar_url")
+      const { data: profs } = await (supabase as any)
+        .from("profiles_public")
+        .select("user_id,name,role,avatar_url,department")
         .in("user_id", allUserIds);
       (profs ?? []).forEach((p: any) => profileMap.set(p.user_id, p));
 
@@ -505,13 +505,13 @@ const K2TalksQueueDetail = () => {
         new Set(rows.map((r) => r.assigned_to).filter(Boolean) as string[]),
       );
       if (assigneeIds.length > 0) {
-        const { data: profs } = await supabase
-          .from("profiles")
-          .select("user_id,name,email")
+        const { data: profs } = await (supabase as any)
+          .from("profiles_public")
+          .select("user_id,name")
           .in("user_id", assigneeIds);
         const nameByUser = new Map<string, string>();
         ((profs as any[]) ?? []).forEach((p) => {
-          nameByUser.set(p.user_id, p.name || p.email || p.user_id.slice(0, 8));
+          nameByUser.set(p.user_id, p.name || p.user_id.slice(0, 8));
         });
         rows = rows.map((r) => ({
           ...r,
@@ -573,9 +573,9 @@ const K2TalksQueueDetail = () => {
   }, [queueKey]);
 
   const openAddAgent = async () => {
-    const { data } = await supabase
-      .from("profiles")
-      .select("user_id,name,email")
+    const { data } = await (supabase as any)
+      .from("profiles_public")
+      .select("user_id,name,department")
       .order("name");
     const assigned = new Set(agents.map((a) => a.user_id));
     setAvailableProfiles(
@@ -986,7 +986,7 @@ const K2TalksQueueDetail = () => {
                                 {a.profile?.name || "Sem nome"}
                               </div>
                               <div className="text-[11px] text-slate-400 flex items-center gap-2">
-                                <span className="truncate">{a.profile?.email}</span>
+                                <span className="truncate">{(a.profile as any)?.department || ""}</span>
                                 <Badge
                                   className="text-[9px] py-0 border-0"
                                   style={
@@ -1191,7 +1191,7 @@ const K2TalksQueueDetail = () => {
                   ) : (
                     availableProfiles.map((p) => (
                       <SelectItem key={p.user_id} value={p.user_id}>
-                        {p.name} — {p.email}
+                        {p.name}{(p as any).department ? ` — ${(p as any).department}` : ""}
                       </SelectItem>
                     ))
                   )}
@@ -1243,7 +1243,7 @@ const K2TalksQueueDetail = () => {
                     .filter((a) => a.user_id !== transferTarget?.assigned_to)
                     .map((a) => (
                       <SelectItem key={a.user_id} value={a.user_id}>
-                        {a.profile?.name || a.profile?.email || a.user_id}
+                        {a.profile?.name || a.user_id}
                         {a.role_in_queue ? ` — ${a.role_in_queue}` : ""}
                       </SelectItem>
                     ))}

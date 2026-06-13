@@ -199,7 +199,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
       // Carrega atendentes elegíveis: cobranca + supervisor (via user_roles e profiles.role).
       const [{ data: rolesRows }, { data: profileRows }] = await Promise.all([
         supabase.from("user_roles").select("user_id, role").in("role", ["cobranca", "supervisor"]),
-        supabase.from("profiles").select("user_id, name, role").in("role", ["cobranca", "supervisor"]),
+        (supabase as any).from("profiles_public").select("user_id, name, role").in("role", ["cobranca", "supervisor"]),
       ]);
       if (cancelled) return;
       const byId = new Map<string, Attendant>();
@@ -214,8 +214,8 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
       // Busca nomes faltantes
       const missing = Array.from(byId.values()).filter((a) => !a.name).map((a) => a.user_id);
       if (missing.length) {
-        const { data: extra } = await supabase
-          .from("profiles").select("user_id, name").in("user_id", missing);
+        const { data: extra } = await (supabase as any)
+          .from("profiles_public").select("user_id, name").in("user_id", missing);
         (extra ?? []).forEach((p: any) => {
           const cur = byId.get(p.user_id);
           if (cur) cur.name = p.name;

@@ -3414,6 +3414,44 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles_public: {
+        Row: {
+          avatar_url: string | null
+          department: string | null
+          is_leader: boolean | null
+          name: string | null
+          role: Database["public"]["Enums"]["app_role"] | null
+          team_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          department?: string | null
+          is_leader?: boolean | null
+          name?: string | null
+          role?: Database["public"]["Enums"]["app_role"] | null
+          team_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          department?: string | null
+          is_leader?: boolean | null
+          name?: string | null
+          role?: Database["public"]["Enums"]["app_role"] | null
+          team_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       apply_nap_kmz_to_naps: {
