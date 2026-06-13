@@ -125,7 +125,7 @@ async function dispatchBucket(
   ]);
   const recentSent = new Set<string>(((recentRes.data ?? []) as any[]).map((r) => String(r.ixc_contract_id)));
 
-  let sent = 0, skipped = 0, errors = 0, pilot = 0;
+  let sent = 0, skipped = 0, errors = 0;
   const PAGE = Math.max(50, limit * 3);
   let offset = 0;
   // Pagina alvos até preencher o limite ou esgotar a base.
