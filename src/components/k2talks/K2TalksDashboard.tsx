@@ -117,17 +117,23 @@ export function K2TalksDashboard() {
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(20000),
-        // Templates Meta — disparos com custo/limite diário
+        // Templates Meta K2Cob — disparos com custo/limite diário
         supabase
           .from("k2cob_outreach" as any)
-          .select("id", { count: "exact", head: true })
-          .gte("sent_at", since),
+          .select("id, sent_at, conversation:k2cob_conversations(phone)")
+          .gte("sent_at", since)
+          .order("sent_at", { ascending: false })
+          .limit(20000),
+        // Templates Meta CRM/Retenção (whatsapp_outreach)
         supabase
           .from("whatsapp_outreach" as any)
-          .select("id", { count: "exact", head: true })
+          .select("id, sent_at, phone, status")
           .eq("status", "success")
-          .gte("sent_at", since),
+          .gte("sent_at", since)
+          .order("sent_at", { ascending: false })
+          .limit(20000),
       ]);
+
 
       if (cancel) return;
 
