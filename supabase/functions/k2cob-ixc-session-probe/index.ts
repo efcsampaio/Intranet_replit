@@ -100,7 +100,9 @@ async function adminLogin(email: string, password: string) {
 
   const ok = step2.json?.type === "success" ||
     step2.json?.data?.type === "success" ||
-    step2.json?.success === true;
+    step2.json?.data?.type === "redirect" ||
+    step2.json?.success === true ||
+    !!step2.json?.goto;
   const needs2FA = step2.json?.type === "token" || step2.json?.data?.type === "token";
 
   // Pós-login: GET /adm.php pra "aquecer" a sessão e pegar cookies adicionais
