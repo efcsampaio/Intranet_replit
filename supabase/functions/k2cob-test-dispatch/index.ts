@@ -18,9 +18,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-// KILL SWITCH K2Cob — Meta/Evolution instáveis (12/06/2026).
-// Bloqueia disparos de teste até 17:00 UTC (14:00 BRT) para não consumir limite diário.
-const K2COB_TEST_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
 
 const ALLOWED_TEMPLATES = new Set([
   "k2cob_lembrete_suave_d2",
@@ -46,17 +43,6 @@ Deno.serve(async (req) => {
   }
 
   try {
-    if (Date.now() < K2COB_TEST_MUTED_UNTIL) {
-      console.warn("[k2cob-test-dispatch] MUTED until", new Date(K2COB_TEST_MUTED_UNTIL).toISOString());
-      return new Response(
-        JSON.stringify({
-          ok: false,
-          error: "k2cob_whatsapp_muted",
-          muted_until: new Date(K2COB_TEST_MUTED_UNTIL).toISOString(),
-        }),
-        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;

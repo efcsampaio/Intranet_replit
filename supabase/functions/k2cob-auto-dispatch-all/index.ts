@@ -108,8 +108,9 @@ async function dispatchBucket(
   bucket: BucketKey,
   limit: number,
   cooldownDays: number,
-): Promise<{ sent: number; skipped: number; errors: number }> {
-  if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0 };
+  pilotState: { remaining: number },
+): Promise<{ sent: number; skipped: number; errors: number; pilot: number }> {
+  if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0, pilot: 0 };
   const rule = BUCKET_RULES[bucket];
 
   // Cooldown: só pula contratos disparados nesse bucket nos últimos N dias.
@@ -125,7 +126,7 @@ async function dispatchBucket(
   ]);
   const recentSent = new Set<string>(((recentRes.data ?? []) as any[]).map((r) => String(r.ixc_contract_id)));
 
-  let sent = 0, skipped = 0, errors = 0;
+  let sent = 0, skipped = 0, errors = 0, pilot = 0;
   const PAGE = Math.max(50, limit * 3);
   let offset = 0;
   // Pagina alvos até preencher o limite ou esgotar a base.
@@ -143,7 +144,7 @@ async function dispatchBucket(
     const { data: candidates, error } = await query;
     if (error) {
       console.error(`[auto-dispatch][${bucket}] query error:`, error.message);
-      return { sent, skipped, errors: errors + 1 };
+      return { sent, skipped, errors: errors + 1, pilot };
     }
     if (!candidates || candidates.length === 0) break;
 
@@ -178,6 +179,15 @@ async function dispatchBucket(
       sent++;
       const preview = renderTemplatePreview(templateName, vars);
 
+      // Modo piloto: os primeiros 20 envios entram como conversa
+      // "aguardando_pagamento" para validar pré-cache de PIX + watcher de pagto.
+      // Os demais seguem o fluxo normal (encerrada → fila K2Cob via interação do cliente).
+      const isPilot = pilotState.remaining > 0;
+      if (isPilot) pilotState.remaining -= 1;
+      const convStatus = isPilot ? "aguardando_pagamento" : "encerrada";
+      const convOrigem = isPilot ? "disparo_template_auto_pilot" : "disparo_template_auto";
+      if (isPilot) pilot++;
+
       try {
         let conversationId: string | null = null;
         const { data: existing } = await admin
@@ -187,16 +197,18 @@ async function dispatchBucket(
           .limit(1).maybeSingle();
         if (existing?.id) conversationId = (existing as any).id;
         else {
+          const insertPayload: Record<string, unknown> = {
+            phone, ixc_client_id: alvo.ixc_client_id ?? null, ixc_contract_id: contractId,
+            client_name: alvo.client_name ?? null,
+            status: convStatus,
+            last_message_at: new Date().toISOString(),
+            unread_count: 0,
+            origem: convOrigem,
+          };
+          if (isPilot) insertPayload.pix_sent_at = new Date().toISOString();
           const { data: created } = await admin
             .from("k2cob_conversations")
-            .insert({
-              phone, ixc_client_id: alvo.ixc_client_id ?? null, ixc_contract_id: contractId,
-              client_name: alvo.client_name ?? null,
-              status: "encerrada",
-              last_message_at: new Date().toISOString(),
-              unread_count: 0,
-              origem: "disparo_template_auto",
-            })
+            .insert(insertPayload)
             .select("id").maybeSingle();
           conversationId = (created as any)?.id ?? null;
           if (conversationId) {
@@ -255,23 +267,19 @@ async function dispatchBucket(
     offset += PAGE;
   }
 
-  return { sent, skipped, errors };
+  return { sent, skipped, errors, pilot };
 }
 
 
-// MUTE temporário — Meta Cloud instável. Pausa disparos automáticos até 15:00 UTC (12:00 BRT) de 12/06/2026.
-const DISPATCH_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
+// Cota global do modo piloto: primeiros N envios automáticos viram
+// conversas "aguardando_pagamento" com PIX pré-gerado, para validar a
+// detecção automática de pagamento (k2cob-check-contract-paid + piscar verde
+// no workspace). Acima disso, o fluxo volta ao normal.
+const PILOT_TOTAL = 20;
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
-  if (Date.now() < DISPATCH_MUTED_UNTIL) {
-    console.warn("[k2cob-auto-dispatch-all] MUTED until", new Date(DISPATCH_MUTED_UNTIL).toISOString());
-    return new Response(JSON.stringify({
-      ok: true, skipped: "meta_cloud_muted_temporariamente",
-      muted_until: new Date(DISPATCH_MUTED_UNTIL).toISOString(),
-    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
 
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -316,27 +324,41 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Conta quantos envios já entraram no modo piloto (origem fixa) para saber
+    // quantos faltam até completar a cota global de PILOT_TOTAL.
+    const { count: pilotCount } = await admin
+      .from("k2cob_conversations")
+      .select("id", { count: "exact", head: true })
+      .eq("origem", "disparo_template_auto_pilot");
+    const pilotState = { remaining: Math.max(0, PILOT_TOTAL - Number(pilotCount ?? 0)) };
+    const pilotStartRemaining = pilotState.remaining;
+
     const perRound: Record<string, number> = cfg.per_round ?? {};
     const cooldownDays = Math.max(0, Number(cfg.cooldown_days ?? 3));
     const summary: Record<string, any> = {};
-    let totalSent = 0, totalSkipped = 0, totalErrors = 0;
+    let totalSent = 0, totalSkipped = 0, totalErrors = 0, totalPilot = 0;
 
     for (const bucket of BUCKET_ORDER) {
       const limit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
-      if (limit === 0) { summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 }; continue; }
-      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays);
+      if (limit === 0) { summary[bucket] = { sent: 0, skipped: 0, errors: 0, pilot: 0, limit: 0 }; continue; }
+      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays, pilotState);
       summary[bucket] = { ...r, limit };
-      totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
+      totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors; totalPilot += r.pilot;
     }
 
 
     await admin.from("k2cob_auto_dispatch_config").update({
       last_run_at: new Date().toISOString(),
-      last_run_summary: { totalSent, totalSkipped, totalErrors, buckets: summary, at: new Date().toISOString() },
+      last_run_summary: {
+        totalSent, totalSkipped, totalErrors, totalPilot,
+        pilotRemaining: pilotState.remaining, pilotStartRemaining,
+        buckets: summary, at: new Date().toISOString(),
+      },
     }).eq("id", cfg.id);
 
     return new Response(JSON.stringify({
-      ok: true, totalSent, totalSkipped, totalErrors, buckets: summary,
+      ok: true, totalSent, totalSkipped, totalErrors, totalPilot,
+      pilotRemaining: pilotState.remaining, buckets: summary,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("[k2cob-auto-dispatch-all] error:", e);

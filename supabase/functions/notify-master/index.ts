@@ -33,9 +33,6 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const META_TEXT_LIMIT = 3800;
 
-// MUTE temporário — Meta Cloud reportada como instável às 13:50 UTC de 12/06/2026.
-// Após este horário os envios voltam a operar normalmente sem novo deploy.
-const META_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
 
 function splitForMeta(text: string): string[] {
   if (text.length <= META_TEXT_LIMIT) return [text];
@@ -77,13 +74,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (Date.now() < META_MUTED_UNTIL) {
-      console.warn("[notify-master] MUTED until", new Date(META_MUTED_UNTIL).toISOString(), "kind=", body.kind);
-      return new Response(JSON.stringify({
-        ok: true, sent: 0, muted_until: new Date(META_MUTED_UNTIL).toISOString(),
-        reason: "meta_cloud_muted_temporariamente",
-      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
 
     const creds = getCloudCredentials();
     if (!creds) {

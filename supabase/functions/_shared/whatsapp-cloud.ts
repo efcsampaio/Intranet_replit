@@ -31,26 +31,10 @@ export interface SendResult {
   error?: string;
 }
 
-// KILL SWITCH GLOBAL — Meta Cloud instável (12/06/2026). Bloqueia TODOS os envios
-// via Graph API até 17:00 UTC (14:00 BRT). Após esse horário volta automático sem deploy.
-const META_GLOBAL_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
-function metaGloballyMuted(): boolean {
-  return Date.now() < META_GLOBAL_MUTED_UNTIL;
-}
-
 async function postGraph(
   creds: CloudCredentials,
   body: Record<string, unknown>,
 ): Promise<SendResult> {
-  if (metaGloballyMuted()) {
-    console.warn("[whatsapp-cloud] GLOBAL MUTE até", new Date(META_GLOBAL_MUTED_UNTIL).toISOString(), "type=", (body as any)?.type);
-    return {
-      ok: false,
-      status: 0,
-      response: { muted: true, muted_until: new Date(META_GLOBAL_MUTED_UNTIL).toISOString() },
-      error: "meta_globally_muted_until_2026-06-12T17:00:00Z",
-    };
-  }
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${creds.phoneNumberId}/messages`;
   // Timeout defensivo: Meta às vezes pendura conexão. Sem isso, o botão de
   // enviar do operador fica girando até ~150s (timeout do edge runtime).
