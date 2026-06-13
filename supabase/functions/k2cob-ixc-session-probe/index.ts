@@ -212,6 +212,15 @@ Deno.serve(async (req) => {
     }
 
     const btnUrl = `${IXC_HOST}/aplicativo/cliente_contrato_rel_areceber/action/action.php?action=botaoAjax_31732&get_id=${encodeURIComponent(tituloId)}`;
+    // IXC checa o título "selecionado" no grid via POST body — manda id em
+    // várias variações pra cobrir a forma esperada pelo botaoAjax_31732
+    const btnBody = new URLSearchParams({
+      id: tituloId,
+      get_id: tituloId,
+      "nReg[]": tituloId,
+      "ids[]": tituloId,
+      registros: tituloId,
+    }).toString();
     const btnRes = await fetch(btnUrl, {
       method: "POST",
       headers: {
@@ -222,7 +231,7 @@ Deno.serve(async (req) => {
         "Referer": `${IXC_HOST}/adm.php`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: "",
+      body: btnBody,
     });
     const btnText = await btnRes.text();
     let btnJson: any = null;
