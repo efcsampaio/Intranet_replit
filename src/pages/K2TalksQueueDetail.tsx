@@ -117,6 +117,14 @@ const K2TalksQueueDetail = () => {
   const [persona, setPersona] = useState<Persona | null>(null);
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [conversations, setConversations] = useState<ConvRow[]>([]);
+  const [queueStats, setQueueStats] = useState<{
+    fila: number;
+    em_atendimento: number;
+    aguardando_pagamento: number;
+    encerradas_periodo: number;
+    tma_min: number | null;
+    fr_min: number | null;
+  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, tma_min: null, fr_min: null });
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
 
