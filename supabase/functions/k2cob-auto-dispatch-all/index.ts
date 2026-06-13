@@ -108,9 +108,8 @@ async function dispatchBucket(
   bucket: BucketKey,
   limit: number,
   cooldownDays: number,
-  pilotState: { remaining: number },
-): Promise<{ sent: number; skipped: number; errors: number; pilot: number }> {
-  if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0, pilot: 0 };
+): Promise<{ sent: number; skipped: number; errors: number }> {
+  if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0 };
   const rule = BUCKET_RULES[bucket];
 
   // Cooldown: só pula contratos disparados nesse bucket nos últimos N dias.
