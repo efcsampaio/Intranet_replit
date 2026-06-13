@@ -81,11 +81,12 @@ export async function adminLogin(email: string, password: string): Promise<Admin
     /sess(ã|a)o ativa/i.test(String(m?.body || "")),
   );
   if (sessionConflict) {
-    for (const extra of [
+    const sessionConflictPayloads: Array<Record<string, string>> = [
       { forcaSessao: "1" },
       { encerrar_sessao: "1" },
       { forceSession: "1", forcaSessao: "1", encerrar_sessao: "1" },
-    ] satisfies Array<Record<string, string>>) {
+    ];
+    for (const extra of sessionConflictPayloads) {
       step2 = await postFormData(LOGIN_URL, { password, ...extra }, cookie);
       cookie = step2.cookie;
       const still = step2.json?.messages?.some?.((m: any) =>
