@@ -6,6 +6,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { Loader2, MessageSquare, Phone, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
@@ -45,6 +46,10 @@ function startOfMonthSP() {
   d.setDate(1);
   d.setHours(0, 0, 0, 0);
   return d.toISOString();
+}
+
+function normalizePhone(p: string | null | undefined): string {
+  return (p || "").replace(/\D/g, "");
 }
 
 export default function QueueBucketModal({
@@ -134,6 +139,32 @@ export default function QueueBucketModal({
         }));
       }
 
+      // Fallback de nome via installation_contacts por telefone (especialmente fila "agenda")
+      const missingPhones = Array.from(
+        new Set(
+          result
+            .filter((r) => !r.client_name && r.phone)
+            .map((r) => normalizePhone(r.phone))
+            .filter((p) => p.length >= 8),
+        ),
+      );
+      if (missingPhones.length) {
+        const { data: contacts } = await (supabase as any)
+          .from("installation_contacts")
+          .select("phone,client_name")
+          .in("phone", missingPhones);
+        const nameMap = new Map<string, string>();
+        ((contacts as any[]) ?? []).forEach((c) => {
+          const k = normalizePhone(c.phone);
+          if (k && c.client_name && !nameMap.has(k)) nameMap.set(k, c.client_name);
+        });
+        if (nameMap.size) {
+          result = result.map((r) =>
+            r.client_name ? r : { ...r, client_name: nameMap.get(normalizePhone(r.phone)) ?? null },
+          );
+        }
+      }
+
       // Resolver nomes dos responsáveis
       const ids = Array.from(new Set(result.map((r) => r.assigned_to).filter(Boolean) as string[]));
       if (ids.length) {
@@ -153,49 +184,54 @@ export default function QueueBucketModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100 max-w-3xl w-[95vw] max-h-[92vh] overflow-hidden flex flex-col p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle>{TITLES[bucket]}</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="flex items-center gap-2">
+            {TITLES[bucket]}
+            <Badge variant="secondary" className="ml-1 text-[10px]">
+              {rows.length}
+            </Badge>
+          </DialogTitle>
+          <DialogDescription className="text-slate-400">
             {queue.name} — {rows.length} {rows.length === 1 ? "conversa" : "conversas"}
           </DialogDescription>
         </DialogHeader>
-        <div className="overflow-y-auto -mx-6 px-6">
+        <div className="overflow-y-auto rounded border border-white/10">
           {loading ? (
-            <div className="py-10 flex items-center justify-center text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" /> Carregando…
+            <div className="p-3 space-y-2">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-12 rounded-md bg-white/5 animate-pulse" />
+              ))}
             </div>
           ) : rows.length === 0 ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">
+            <div className="p-8 text-center text-xs text-muted-foreground">
               Nenhuma conversa nesta categoria.
             </div>
           ) : (
-            <ul className="divide-y divide-slate-800/60">
+            <ul className="divide-y divide-white/5">
               {rows.map((r) => (
                 <li key={r.id}>
                   <button
                     type="button"
                     onClick={() => onOpenConv?.(r)}
-                    className="w-full text-left py-3 px-2 hover:bg-slate-800/40 rounded-md transition-colors"
+                    className="w-full text-left px-3 py-2 transition-colors hover:bg-white/5"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="text-xs font-semibold uppercase truncate flex items-center gap-1.5 text-slate-100">
                           <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span className="text-sm font-medium truncate">
-                            {r.client_name || `Cliente ${r.phone}`}
-                          </span>
+                          {r.client_name || `Cliente ${r.phone}`}
                         </div>
-                        <div className="flex items-center gap-3 mt-1 text-xs text-slate-400">
-                          <span className="flex items-center gap-1">
+                        <div className="text-[10px] text-muted-foreground truncate mt-0.5 flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1">
                             <Phone className="h-3 w-3" /> {r.phone}
                           </span>
                           {r.assigned_name && (
-                            <span className="truncate">→ {r.assigned_name}</span>
+                            <span className="text-cyan-300 truncate">→ {r.assigned_name}</span>
                           )}
                         </div>
                       </div>
-                      <div className="text-[11px] text-slate-500 shrink-0 text-right">
+                      <div className="text-[10px] text-right text-muted-foreground shrink-0">
                         {r.last_message_at
                           ? formatDistanceToNow(new Date(r.last_message_at), {
                               addSuffix: true,
