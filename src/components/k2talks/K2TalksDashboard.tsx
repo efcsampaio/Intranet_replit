@@ -120,7 +120,7 @@ export function K2TalksDashboard() {
         // Templates Meta K2Cob — disparos com custo/limite diário
         supabase
           .from("k2cob_outreach" as any)
-          .select("id, sent_at, conversation:k2cob_conversations(phone)")
+          .select("id, sent_at")
           .gte("sent_at", since)
           .order("sent_at", { ascending: false })
           .limit(20000),
@@ -192,7 +192,7 @@ export function K2TalksDashboard() {
       k2cobTpls.forEach((t: any) => {
         merged.push({
           id: seq++,
-          phone: t.conversation?.phone ?? "",
+          phone: "",
           queue_key: "k2cob",
           function_name: "template-meta",
           status: "sent",
