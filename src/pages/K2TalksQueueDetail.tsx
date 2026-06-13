@@ -803,31 +803,73 @@ const K2TalksQueueDetail = () => {
                 </div>
               </Card>
 
-              {!isQueueOperator && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Agentes online</div>
-                    <div className="text-3xl font-bold text-emerald-400 mt-1">
-                      {stats.online}
-                      <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
-                    </div>
-                  </Card>
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Aguardando</div>
-                    <div className="text-3xl font-bold text-amber-400 mt-1">{stats.waiting}</div>
-                  </Card>
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Em atendimento</div>
-                    <div className="text-3xl font-bold text-cyan-400 mt-1">{stats.inProgress}</div>
-                  </Card>
-                  <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Persona modelo</div>
-                    <div className="text-sm font-semibold text-white mt-2 truncate">
-                      {persona ? persona.model.split("/")[1] || persona.model : "—"}
-                    </div>
-                  </Card>
-                </div>
-              )}
+              {!isQueueOperator && (() => {
+                const isK2cob = queue.conversations_table === "k2cob_conversations";
+                const fmtDur = (m: number | null) => {
+                  if (m == null) return "—";
+                  if (m < 60) return `${m} min`;
+                  const h = Math.floor(m / 60);
+                  const r = m % 60;
+                  return r ? `${h}h ${r}m` : `${h}h`;
+                };
+                return (
+                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-5">
+                    <KpiTile
+                      label="Agentes online"
+                      value={
+                        <>
+                          {stats.online}
+                          <span className="text-base text-slate-500 font-normal">/{stats.total}</span>
+                        </>
+                      }
+                      tone="emerald"
+                      icon={<Users className="h-4 w-4" />}
+                    />
+                    <KpiTile
+                      label="Fila"
+                      value={queueStats.fila}
+                      tone="amber"
+                      icon={<Inbox className="h-4 w-4" />}
+                    />
+                    <KpiTile
+                      label="Em atendimento"
+                      value={queueStats.em_atendimento}
+                      tone="cyan"
+                      icon={<Headset className="h-4 w-4" />}
+                    />
+                    {isK2cob && (
+                      <KpiTile
+                        label="Aguardando pagamento"
+                        value={queueStats.aguardando_pagamento}
+                        tone="amber"
+                        icon={<Clock className="h-4 w-4" />}
+                        hint="PIX enviado, aguardando confirmação"
+                      />
+                    )}
+                    <KpiTile
+                      label="Encerradas no período"
+                      value={queueStats.encerradas_periodo}
+                      tone="emerald"
+                      icon={<CheckCircle2 className="h-4 w-4" />}
+                      hint="Finalizadas no mês atual"
+                    />
+                    <KpiTile
+                      label="TMA"
+                      value={fmtDur(queueStats.tma_min)}
+                      tone="violet"
+                      icon={<Timer className="h-4 w-4" />}
+                      hint="Tempo médio de atendimento"
+                    />
+                    <KpiTile
+                      label="1ª resposta"
+                      value={fmtDur(queueStats.fr_min)}
+                      tone="sky"
+                      icon={<Clock className="h-4 w-4" />}
+                      hint="Da entrada à atribuição"
+                    />
+                  </div>
+                );
+              })()}
 
               {isQueueOperator && (
                 <div className="grid grid-cols-2 gap-3 mb-5">
