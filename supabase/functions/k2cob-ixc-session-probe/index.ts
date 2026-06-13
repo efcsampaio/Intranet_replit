@@ -266,6 +266,7 @@ Deno.serve(async (req) => {
         loginJson: login.finalJson,
         loginAttempts: login.attempts,
         cookiePreview: login.cookie.slice(0, 160),
+        preSelect: preSelectSteps,
         button: {
           url: btnUrl,
           status: btnRes.status,
