@@ -263,11 +263,9 @@ async function dispatchBucket(
 }
 
 
-// Cota global do modo piloto: primeiros N envios automáticos viram
-// conversas "aguardando_pagamento" com PIX pré-gerado, para validar a
-// detecção automática de pagamento (k2cob-check-contract-paid + piscar verde
-// no workspace). Acima disso, o fluxo volta ao normal.
-const PILOT_TOTAL = 20;
+// (PILOT removido daqui — agora vive no whatsapp-webhook, baseado no clique
+// real do cliente em "Quero receber o PIX". Veja constante PILOT_TOTAL lá.)
+
 
 
 Deno.serve(async (req) => {
