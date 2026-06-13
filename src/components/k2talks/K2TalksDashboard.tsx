@@ -499,7 +499,7 @@ export function K2TalksDashboard() {
                         className="h-2.5 w-2.5 rounded-full shrink-0"
                         style={{ background: REASON_COLOR[r.reason] || "#64748b" }}
                       />
-                      <span className="text-sm truncate">{r.label}</span>
+                      <span className="text-sm truncate text-slate-100">{r.label}</span>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden">
@@ -511,7 +511,7 @@ export function K2TalksDashboard() {
                           }}
                         />
                       </div>
-                      <span className="text-xs font-medium tabular-nums w-12 text-right">
+                      <span className="text-xs font-medium tabular-nums w-12 text-right text-slate-100">
                         {r.count}
                       </span>
                     </div>
