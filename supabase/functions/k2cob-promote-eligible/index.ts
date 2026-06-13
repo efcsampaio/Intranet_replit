@@ -6,6 +6,7 @@
 // Body: { limit?: number, dry_run?: boolean, max_scan?: number }
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { fetchPixForContract } from "../_shared/ixc-pix.ts";
+import { adminLogin } from "../_shared/ixc-session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,9 +63,32 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Excluir clientes que já estão em qualquer conversa "aguardando_pagamento"
+    // (mesmo telefone OU mesmo contrato) — não duplicar entre cards.
+    const { data: jaAg } = await admin
+      .from("k2cob_conversations")
+      .select("phone, ixc_contract_id")
+      .eq("status", "aguardando_pagamento");
+    const phonesJa = new Set((jaAg ?? []).map((r: any) => String(r.phone || "")).filter(Boolean));
+    const contratosJa = new Set((jaAg ?? []).map((r: any) => String(r.ixc_contract_id || "")).filter(Boolean));
+    const elegiveis = (convs ?? []).filter((c: any) =>
+      !phonesJa.has(String(c.phone || "")) &&
+      !contratosJa.has(String(c.ixc_contract_id || "")),
+    );
+
     const results: any[] = [];
     let promoted = 0;
-    for (const conv of convs ?? []) {
+    let sessionCookie = "";
+    const ixcUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+    const ixcPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+    async function ensureSession() {
+      if (sessionCookie) return;
+      if (!ixcUser || !ixcPass) return;
+      const login = await adminLogin(ixcUser, ixcPass);
+      if (login.ok) sessionCookie = login.cookie;
+    }
+    await ensureSession();
+    for (const conv of elegiveis) {
       if (promoted >= limit) break;
       const item: any = {
         conv_id: conv.id,
@@ -73,7 +97,13 @@ Deno.serve(async (req) => {
         contract: conv.ixc_contract_id,
       };
 
-      const pix = await fetchPixForContract(IXC_TOKEN, conv.ixc_contract_id);
+      let pix = await fetchPixForContract(IXC_TOKEN, conv.ixc_contract_id, { sessionCookie });
+      // sessão IXC expira após ~5min de inatividade — reloga uma vez e tenta de novo
+      if (!pix.ok && /sess(ã|a)o|session/i.test(String(pix.error || ""))) {
+        sessionCookie = "";
+        await ensureSession();
+        pix = await fetchPixForContract(IXC_TOKEN, conv.ixc_contract_id, { sessionCookie });
+      }
 
       // Atualiza cache do alvo (mesmo em falha — registra erro)
       await admin
