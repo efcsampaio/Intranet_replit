@@ -422,6 +422,10 @@ export function K2TalksDashboard() {
                   <stop offset="0%" stopColor="#ef4444" stopOpacity={0.4} />
                   <stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
                 </linearGradient>
+                <linearGradient id="gTpl" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.5} />
+                  <stop offset="100%" stopColor="#06b6d4" stopOpacity={0} />
+                </linearGradient>
               </defs>
               <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
               <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
@@ -436,6 +440,7 @@ export function K2TalksDashboard() {
               />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Area type="monotone" dataKey="enviadas" stroke="#10b981" fill="url(#gSent)" />
+              <Area type="monotone" dataKey="templates" name="templates meta" stroke="#06b6d4" fill="url(#gTpl)" />
               <Area type="monotone" dataKey="bloqueadas" stroke="#f59e0b" fill="url(#gBlocked)" />
               <Area type="monotone" dataKey="falhas" stroke="#ef4444" fill="url(#gFailed)" />
             </AreaChart>
