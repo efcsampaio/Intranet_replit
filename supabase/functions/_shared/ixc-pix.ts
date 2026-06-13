@@ -35,7 +35,19 @@ async function ixcPost(apiToken: string, endpoint: string, payload: Record<strin
 }
 
 function fmtMoney(v: unknown): string {
-  const n = typeof v === "number" ? v : parseFloat(String(v ?? "0").replace(/\./g, "").replace(",", "."));
+  let n: number;
+  if (typeof v === "number") {
+    n = v;
+  } else {
+    const s = String(v ?? "0").trim();
+    // Se tem vírgula → formato BR ("1.234,56"): remove pontos (milhar) e troca vírgula por ponto.
+    // Se não tem vírgula → assume ponto decimal padrão ("99.90" ou "9990").
+    if (s.includes(",")) {
+      n = parseFloat(s.replace(/\./g, "").replace(",", "."));
+    } else {
+      n = parseFloat(s);
+    }
+  }
   if (!Number.isFinite(n)) return "0,00";
   return n.toFixed(2).replace(".", ",");
 }
