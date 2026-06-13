@@ -146,8 +146,8 @@ export default function K2CobSupervisorCardModal({
         if (c.closed_by) ids.add(c.closed_by);
       });
       if (ids.size) {
-        const { data: profs } = await supabase
-          .from("profiles")
+        const { data: profs } = await (supabase as any)
+          .from("profiles_public")
           .select("user_id, name")
           .in("user_id", [...ids]);
         const m: Record<string, string> = {};
@@ -171,8 +171,8 @@ export default function K2CobSupervisorCardModal({
         });
         const onlineIds = online.map((p: any) => p.user_id);
         if (onlineIds.length) {
-          const { data: aProfs } = await supabase
-            .from("profiles")
+          const { data: aProfs } = await (supabase as any)
+            .from("profiles_public")
             .select("user_id, name")
             .in("user_id", onlineIds);
           const am: Record<string, string> = {};

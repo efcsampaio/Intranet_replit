@@ -96,8 +96,8 @@ const K2Talks = () => {
 
       const profilesById: Record<string, { full_name: string | null; avatar_url: string | null }> = {};
       if (userIds.size > 0) {
-        const { data: profs } = await supabase
-          .from("profiles")
+        const { data: profs } = await (supabase as any)
+          .from("profiles_public")
           .select("user_id, name, avatar_url")
           .in("user_id", Array.from(userIds));
         ((profs as any[]) ?? []).forEach((p) => {

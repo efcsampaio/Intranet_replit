@@ -86,8 +86,8 @@ export function useK2CobOnlineAgents() {
       const ids = ((presence as any) ?? []).map((p: any) => p.user_id);
       let names: Record<string, string> = {};
       if (ids.length) {
-        const { data: profs } = await supabase
-          .from("profiles")
+        const { data: profs } = await (supabase as any)
+          .from("profiles_public")
           .select("user_id,name")
           .in("user_id", ids);
         (profs ?? []).forEach((p: any) => {
