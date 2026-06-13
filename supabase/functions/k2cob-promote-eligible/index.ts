@@ -57,6 +57,17 @@ Deno.serve(async (req) => {
       .is("assigned_to", null)
       .order("last_inbound_at", { ascending: false })
       .limit(maxScan);
+
+    // Busca status dos contratos para saber quem está bloqueado (CA)
+    const contractIds = (convs ?? []).map((c: any) => String(c.ixc_contract_id)).filter(Boolean);
+    const { data: alvosStatus } = await admin
+      .from("k2cob_contratos_alvo")
+      .select("ixc_contract_id, status_internet")
+      .in("ixc_contract_id", contractIds);
+    const bloqueadoMap = new Map<string, boolean>();
+    for (const a of (alvosStatus ?? [])) {
+      bloqueadoMap.set(String(a.ixc_contract_id), a.status_internet === "CA");
+    }
     if (qErr) {
       return new Response(JSON.stringify({ error: "query_failed", details: qErr.message }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -143,13 +154,14 @@ Deno.serve(async (req) => {
         pix.multa && pix.multa !== "0,00" ? `multa R$${pix.multa}` : null,
         pix.juros && pix.juros !== "0,00" ? `juros R$${pix.juros}` : null,
       ].filter(Boolean).join(" + ");
+      const isBloqueado = bloqueadoMap.get(String(conv.ixc_contract_id)) === true;
       const replyText =
         `Aqui está, ${firstName}! 💙\n\n` +
         `*PIX (copia e cola)* — Valor atualizado R$${pix.valor}${encargos ? ` (${encargos})` : ""} · Venc. ${pix.vencimento}\n` +
         `Beneficiário: K2 Network\n\n` +
         `\`\`\`${pix.code}\`\`\`\n\n` +
-        `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*. ` +
-        `A reativação é automática assim que o pagamento for identificado. 🙏`;
+        `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*.` +
+        (isBloqueado ? ` A reativação é automática assim que o pagamento for identificado. 🙏` : "");
 
       const send = await sendWA(WA_TOKEN, WA_PHONE_ID, conv.phone, replyText);
       if (!send.ok) {

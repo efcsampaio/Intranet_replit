@@ -614,7 +614,7 @@ Deno.serve(async (req) => {
         const last8 = phone.replace(/\D/g, "").slice(-8);
         const { data: alvo } = await admin
           .from("k2cob_contratos_alvo")
-          .select("id, ixc_contract_id, ixc_client_id, client_name, phone, pix_emv, pix_valor, pix_vencimento, pix_titulo_id, pix_cached_at")
+          .select("id, ixc_contract_id, ixc_client_id, client_name, phone, pix_emv, pix_valor, pix_vencimento, pix_titulo_id, pix_cached_at, status_internet")
           .or(phoneVariants.map((p) => `phone.eq.${p}`).concat([`phone.ilike.%${last8}`]).join(","))
           .limit(1)
           .maybeSingle();
@@ -696,13 +696,14 @@ Deno.serve(async (req) => {
               result.multa && result.multa !== "0,00" ? `multa R$${result.multa}` : null,
               result.juros && result.juros !== "0,00" ? `juros R$${result.juros}` : null,
             ].filter(Boolean).join(" + ");
+            const isBloqueado = (alvo as any).status_internet === "CA";
             replyText =
               `Aqui está, ${firstName}! 💙\n\n` +
               `*PIX (copia e cola)* — Valor atualizado R$${result.valor}${encargos ? ` (${encargos})` : ""} · Venc. ${result.vencimento}\n` +
               `Beneficiário: K2 Network\n\n` +
               `\`\`\`${result.code}\`\`\`\n\n` +
-              `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*. ` +
-              `A reativação é automática assim que o pagamento for identificado. 🙏`;
+              `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*.` +
+              (isBloqueado ? ` A reativação é automática assim que o pagamento for identificado. 🙏` : "");
           } else {
             handoffOnFail = true;
             const firstName = String((alvo as any).client_name || "").split(/\s+/)[0] || "";
