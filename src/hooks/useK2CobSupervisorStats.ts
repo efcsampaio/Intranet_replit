@@ -43,6 +43,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
   const [emAtendimento, setEmAtendimento] = useState(0);
   const [emAtendimentoIds, setEmAtendimentoIds] = useState<string[]>([]);
   const [aguardandoPagamento, setAguardandoPagamento] = useState(0);
+  const [aguardandoPagamentoIds, setAguardandoPagamentoIds] = useState<string[]>([]);
   const [encerradasPeriodo, setEncerradasPeriodo] = useState(0);
   const [tempoMedio, setTempoMedio] = useState<number | null>(null);
   const [tempoFR, setTempoFR] = useState<number | null>(null);
