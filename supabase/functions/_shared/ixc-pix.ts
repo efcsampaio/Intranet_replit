@@ -219,7 +219,7 @@ export async function fetchPixForContract(
   if (!pix.ok || !pix.code) {
     return { ok: false, valor: valorTitulo, vencimento: vencimentoTitulo, tituloId, error: pix.error || "pix_session_fail" };
   }
-  const pixDetails = await fetchPixDetailsFromEmv(pix.code).catch(() => ({}));
+  const pixDetails: Partial<PixResult> = await fetchPixDetailsFromEmv(pix.code).catch(() => ({}));
   return {
     ok: true,
     code: pix.code,
