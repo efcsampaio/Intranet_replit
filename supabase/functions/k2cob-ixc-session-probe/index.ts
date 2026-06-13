@@ -10,18 +10,10 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const IXC_HOST = "https://sistemak2.com.br";
 
-// Endpoints candidatos para login (tenta em ordem; o que devolver Set-Cookie
-// com PHPSESSID + sucesso é o vencedor).
-const LOGIN_PATHS = [
-  "/aplicativo/login/exec.php",
-  "/aplicativo/login.php",
-  "/index.php",
-  "/aplicativo/index.php",
-];
-
-// Possíveis nomes de campo (IXC variou ao longo das versões)
-const USER_FIELDS = ["login", "usuario", "user", "username"];
-const PASS_FIELDS = ["senha", "password", "pass"];
+// Caminho descoberto na 1ª rodada (/index.php aceitou login/senha + 302).
+const LOGIN_PATHS = ["/index.php"];
+const USER_FIELDS = ["login"];
+const PASS_FIELDS = ["senha"];
 
 function parseSetCookie(headers: Headers): string {
   // Deno expõe Set-Cookie agregado em headers.get("set-cookie") como string
