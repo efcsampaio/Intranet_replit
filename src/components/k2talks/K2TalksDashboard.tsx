@@ -333,8 +333,19 @@ export function K2TalksDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-        <KpiCard label="Enviadas" value={stats.sent} icon={Send} tone="success" />
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <KpiCard
+          label="Enviadas (todas)"
+          value={stats.sent}
+          icon={Send}
+          tone="success"
+        />
+        <KpiCard
+          label="Templates Meta"
+          value={templatesCount}
+          icon={FileText}
+          tone="info"
+        />
         <KpiCard
           label="Taxa de sucesso"
           value={`${stats.successRate}%`}
