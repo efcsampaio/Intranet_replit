@@ -82,10 +82,10 @@ async function adminLogin(email: string, password: string) {
     cookiePreview: cookie.slice(0, 100),
   });
 
-  // Etapa 2: enviar senha (com forceSession=1 também)
+  // Etapa 2: enviar SÓ a senha (cookie carrega o estado do email)
   const step2 = await postFormData(
     LOGIN_URL,
-    { email, password, forceSession: "1" },
+    { password, forceSession: "1" },
     cookie,
   );
 
@@ -99,9 +99,9 @@ async function adminLogin(email: string, password: string) {
   });
 
   const ok = step2.json?.type === "success" ||
-    step2.json?.success === true ||
-    /IXC_Session/i.test(cookie);
-  const needs2FA = step2.json?.type === "token";
+    step2.json?.data?.type === "success" ||
+    step2.json?.success === true;
+  const needs2FA = step2.json?.type === "token" || step2.json?.data?.type === "token";
 
   // Pós-login: GET /adm.php pra "aquecer" a sessão e pegar cookies adicionais
   if (ok) {
