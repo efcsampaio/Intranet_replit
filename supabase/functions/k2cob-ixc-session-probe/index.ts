@@ -83,12 +83,11 @@ async function adminLogin(email: string, password: string) {
   });
 
   // Etapa 2: enviar SÓ a senha (cookie carrega o estado do email)
-  const step2 = await postFormData(
+  let step2 = await postFormData(
     LOGIN_URL,
     { password, forceSession: "1" },
     cookie,
   );
-
   cookie = step2.cookie;
   attempts.push({
     stage: "password",
@@ -98,9 +97,38 @@ async function adminLogin(email: string, password: string) {
     cookiePreview: cookie.slice(0, 100),
   });
 
+  // Retry: se IXC reclamou de sessão ativa, tenta com nomes alternativos do
+  // parâmetro de force (forcaSessao / encerrar_sessao / forcar)
+  const sessionConflict = step2.json?.messages?.some?.((m: any) =>
+    /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+  );
+  if (sessionConflict) {
+    for (const extra of [
+      { forcaSessao: "1" },
+      { encerrar_sessao: "1" },
+      { forcar: "1" },
+      { forceSession: "1", forcaSessao: "1", encerrar_sessao: "1" },
+    ]) {
+      step2 = await postFormData(LOGIN_URL, { password, ...extra }, cookie);
+      cookie = step2.cookie;
+      attempts.push({
+        stage: `password_retry:${Object.keys(extra).join(",")}`,
+        status: step2.status,
+        json: step2.json,
+        textPreview: step2.json ? null : step2.text.slice(0, 400),
+      });
+      const stillConflict = step2.json?.messages?.some?.((m: any) =>
+        /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+      );
+      if (!stillConflict) break;
+    }
+  }
+
   const ok = step2.json?.type === "success" ||
     step2.json?.data?.type === "success" ||
-    step2.json?.success === true;
+    step2.json?.data?.type === "redirect" ||
+    step2.json?.success === true ||
+    !!step2.json?.goto;
   const needs2FA = step2.json?.type === "token" || step2.json?.data?.type === "token";
 
   // Pós-login: GET /adm.php pra "aquecer" a sessão e pegar cookies adicionais
@@ -183,7 +211,39 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Pré-step: "selecionar" o título no aplicativo — IXC guarda o id na
+    // sessão server-side e o botão usa isso depois. Tentamos várias rotas
+    // comuns: form_alterar, index, grid_alterar_celula.
+    const preSelectSteps: any[] = [];
+    for (const url of [
+      `${IXC_HOST}/aplicativo/cliente_contrato_rel_areceber/form_alterar.php?id=${encodeURIComponent(tituloId)}`,
+      `${IXC_HOST}/aplicativo/cliente_contrato_rel_areceber/index.php?id=${encodeURIComponent(tituloId)}`,
+    ]) {
+      try {
+        const r = await fetch(url, {
+          method: "GET",
+          headers: {
+            "Cookie": login.cookie,
+            "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": `${IXC_HOST}/adm.php`,
+          },
+        });
+        const t = await r.text();
+        preSelectSteps.push({ url, status: r.status, len: t.length, preview: t.slice(0, 200) });
+      } catch (e) {
+        preSelectSteps.push({ url, error: (e as Error).message });
+      }
+    }
+
     const btnUrl = `${IXC_HOST}/aplicativo/cliente_contrato_rel_areceber/action/action.php?action=botaoAjax_31732&get_id=${encodeURIComponent(tituloId)}`;
+    const btnBody = new URLSearchParams({
+      id: tituloId,
+      get_id: tituloId,
+      "nReg[]": tituloId,
+      "ids[]": tituloId,
+      registros: tituloId,
+    }).toString();
     const btnRes = await fetch(btnUrl, {
       method: "POST",
       headers: {
@@ -194,7 +254,7 @@ Deno.serve(async (req) => {
         "Referer": `${IXC_HOST}/adm.php`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: "",
+      body: btnBody,
     });
     const btnText = await btnRes.text();
     let btnJson: any = null;
@@ -206,6 +266,7 @@ Deno.serve(async (req) => {
         loginJson: login.finalJson,
         loginAttempts: login.attempts,
         cookiePreview: login.cookie.slice(0, 160),
+        preSelect: preSelectSteps,
         button: {
           url: btnUrl,
           status: btnRes.status,
