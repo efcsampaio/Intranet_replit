@@ -644,7 +644,7 @@ Deno.serve(async (req) => {
               tituloId: (alvo as any).pix_titulo_id,
             };
           } else {
-            const ixcToken = Deno.env.get("IXC_API_TOKEN") || Deno.env.get("IXC_TOKEN") || "";
+            const ixcToken = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN") || Deno.env.get("IXC_TOKEN") || "";
             try {
               result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id);
             } catch (e) {
