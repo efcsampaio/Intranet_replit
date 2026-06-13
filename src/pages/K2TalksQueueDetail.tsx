@@ -51,6 +51,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import K2CobConversaModal from "@/components/k2cob/K2CobConversaModal";
 import AgendaConversaModal from "@/components/agenda/ConversaModal";
 import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
+import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModal";
+import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -138,6 +140,7 @@ const K2TalksQueueDetail = () => {
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
+  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
 
@@ -275,30 +278,44 @@ const K2TalksQueueDetail = () => {
         vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
 
       if (q.conversations_table === "k2cob_conversations") {
-        const { data } = await supabase
-          .from("k2cob_conversations" as any)
-          .select("id,status,assigned_to,assigned_at,closed_at,created_at")
-          .limit(2000);
-        const list = ((data as any[]) ?? []);
-        fila = list.filter((c) => c.status === "aguardando").length;
-        emAt = list.filter((c) => c.status === "em_atendimento").length;
-        aguardPag = list.filter((c) => c.status === "aguardando_pagamento").length;
-        const encerradasMes = list.filter(
-          (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= startOfMonthSP,
-        );
-        encerradas = encerradasMes.length;
-        const encerradasHoje = encerradasMes.filter((c) => c.closed_at >= startOfTodaySP);
+        // Contagens precisas via head:true (não traz linhas, só total).
+        const [filaRes, emAtRes, agPagRes, encMesRes] = await Promise.all([
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "aguardando"),
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "em_atendimento"),
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "aguardando_pagamento"),
+          supabase.from("k2cob_conversations" as any).select("id", { count: "exact", head: true }).eq("status", "encerrada").gte("closed_at", startOfMonthSP),
+        ]);
+        fila = filaRes.count ?? 0;
+        emAt = emAtRes.count ?? 0;
+        aguardPag = agPagRes.count ?? 0;
+        encerradas = encMesRes.count ?? 0;
+
+        // TMA + 1ª resposta: precisa de datas, então busca só encerradas/atendimento de hoje.
+        const [encHojeRes, atvRes] = await Promise.all([
+          supabase
+            .from("k2cob_conversations" as any)
+            .select("assigned_at,closed_at,created_at")
+            .eq("status", "encerrada")
+            .gte("closed_at", startOfTodaySP)
+            .limit(2000),
+          supabase
+            .from("k2cob_conversations" as any)
+            .select("assigned_at,created_at")
+            .eq("status", "em_atendimento")
+            .gte("assigned_at", startOfTodaySP)
+            .limit(2000),
+        ]);
+        const encHoje = (encHojeRes.data as any[]) ?? [];
+        const atvHoje = (atvRes.data as any[]) ?? [];
         tma = computeAvg(
-          encerradasHoje
+          encHoje
             .filter((c) => c.assigned_at && c.closed_at)
             .map((c) => (new Date(c.closed_at).getTime() - new Date(c.assigned_at).getTime()) / 60000)
             .filter((m) => m > 0 && m < 60 * 24),
         );
-        const frPool = [...encerradasHoje, ...list.filter((c) => c.status === "em_atendimento")].filter(
-          (c) => c.assigned_at && c.created_at && c.assigned_at >= startOfTodaySP,
-        );
         fr = computeAvg(
-          frPool
+          [...encHoje, ...atvHoje]
+            .filter((c) => c.assigned_at && c.created_at)
             .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
             .filter((m) => m >= 0 && m < 60 * 12),
         );
@@ -830,12 +847,14 @@ const K2TalksQueueDetail = () => {
                       value={queueStats.fila}
                       tone="amber"
                       icon={<Inbox className="h-4 w-4" />}
+                      onClick={() => setBucket("fila")}
                     />
                     <KpiTile
                       label="Em atendimento"
                       value={queueStats.em_atendimento}
                       tone="cyan"
                       icon={<Headset className="h-4 w-4" />}
+                      onClick={() => setBucket("em_atendimento")}
                     />
                     {isK2cob && (
                       <KpiTile
@@ -844,6 +863,7 @@ const K2TalksQueueDetail = () => {
                         tone="amber"
                         icon={<Clock className="h-4 w-4" />}
                         hint="PIX enviado, aguardando confirmação"
+                        onClick={() => setBucket("aguardando_pagamento")}
                       />
                     )}
                     <KpiTile
@@ -852,6 +872,7 @@ const K2TalksQueueDetail = () => {
                       tone="emerald"
                       icon={<CheckCircle2 className="h-4 w-4" />}
                       hint="Finalizadas no mês atual"
+                      onClick={() => setBucket("encerradas_periodo")}
                     />
                     <KpiTile
                       label="TMA"
@@ -1128,6 +1149,28 @@ const K2TalksQueueDetail = () => {
         </div>
       </main>
 
+      {queue?.conversations_table === "k2cob_conversations" && (
+        <K2CobSupervisorCardModal
+          open={bucket !== null}
+          onOpenChange={(o) => !o && setBucket(null)}
+          bucket={bucket}
+          paidIds={new Set<string>()}
+          onPaidActed={() => {}}
+        />
+      )}
+      {queue && queue.conversations_table !== "k2cob_conversations" && bucket && (
+        <QueueBucketModal
+          open={!!bucket}
+          onOpenChange={(o) => !o && setBucket(null)}
+          bucket={bucket}
+          queue={queue}
+          onOpenConv={(c) => {
+            setBucket(null);
+            setOpenedConv(c);
+          }}
+        />
+      )}
+
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
@@ -1294,12 +1337,14 @@ function KpiTile({
   tone,
   icon,
   hint,
+  onClick,
 }: {
   label: string;
   value: React.ReactNode;
   tone: "amber" | "cyan" | "emerald" | "violet" | "sky";
   icon: React.ReactNode;
   hint?: string;
+  onClick?: () => void;
 }) {
   const toneCls: Record<string, string> = {
     amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
@@ -1316,7 +1361,18 @@ function KpiTile({
     sky: "text-sky-300",
   };
   return (
-    <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
+    <Card
+      className={`p-4 bg-slate-900/70 border border-slate-700/60 ${onClick ? "cursor-pointer hover:border-cyan-500/40 hover:bg-cyan-500/5 transition-colors" : ""}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (onClick && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+    >
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">{label}</span>
         <span className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneCls[tone]}`}>
