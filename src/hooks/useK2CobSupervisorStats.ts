@@ -16,6 +16,7 @@ export interface SupervisorStats {
   em_atendimento: number;
   em_atendimento_ids: string[];
   aguardando_pagamento: number;
+  aguardando_pagamento_ids: string[];
   encerradas_periodo: number;
   tempo_medio_min: number | null; // minutos
   tempo_primeira_resposta_min: number | null;
@@ -42,6 +43,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
   const [emAtendimento, setEmAtendimento] = useState(0);
   const [emAtendimentoIds, setEmAtendimentoIds] = useState<string[]>([]);
   const [aguardandoPagamento, setAguardandoPagamento] = useState(0);
+  const [aguardandoPagamentoIds, setAguardandoPagamentoIds] = useState<string[]>([]);
   const [encerradasPeriodo, setEncerradasPeriodo] = useState(0);
   const [tempoMedio, setTempoMedio] = useState<number | null>(null);
   const [tempoFR, setTempoFR] = useState<number | null>(null);
@@ -71,6 +73,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     setEmAtendimento(ativas.length);
     setEmAtendimentoIds(ativas.map((c: any) => c.id));
     setAguardandoPagamento(aguardandoPag.length);
+    setAguardandoPagamentoIds(aguardandoPag.map((c: any) => c.id));
     setEncerradasPeriodo(encerradasMes.length);
 
     // Tempo médio de atendimento (encerradas hoje, com assigned_at e closed_at)
@@ -181,6 +184,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     em_atendimento: emAtendimento,
     em_atendimento_ids: emAtendimentoIds,
     aguardando_pagamento: aguardandoPagamento,
+    aguardando_pagamento_ids: aguardandoPagamentoIds,
     encerradas_periodo: encerradasPeriodo,
     tempo_medio_min: tempoMedio,
     tempo_primeira_resposta_min: tempoFR,

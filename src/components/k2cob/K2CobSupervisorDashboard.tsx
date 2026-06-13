@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -44,8 +44,23 @@ const statusLabel: Record<AgentBreakdown["status"], string> = {
 export default function K2CobSupervisorDashboard() {
   const s = useK2CobSupervisorStats();
   const [bucket, setBucket] = useState<SupervisorBucket | null>(null);
-  const { paidIds, clearPaid } = useK2CobPaidWatcher(s.em_atendimento_ids);
-  const hasPaid = paidIds.size > 0;
+  const watchedIds = useMemo(
+    () => [...s.em_atendimento_ids, ...s.aguardando_pagamento_ids],
+    [s.em_atendimento_ids, s.aguardando_pagamento_ids],
+  );
+  const { paidIds, clearPaid } = useK2CobPaidWatcher(watchedIds);
+  const paidInAtendimento = useMemo(() => {
+    const ids = new Set(s.em_atendimento_ids);
+    let n = 0;
+    paidIds.forEach((id) => { if (ids.has(id)) n++; });
+    return n;
+  }, [paidIds, s.em_atendimento_ids]);
+  const paidInAguardando = useMemo(() => {
+    const ids = new Set(s.aguardando_pagamento_ids);
+    let n = 0;
+    paidIds.forEach((id) => { if (ids.has(id)) n++; });
+    return n;
+  }, [paidIds, s.aguardando_pagamento_ids]);
 
   const online = s.agentes.filter((a) => a.status === "online").length;
   const pausa = s.agentes.filter((a) => a.status === "pausa").length;
@@ -73,8 +88,8 @@ export default function K2CobSupervisorDashboard() {
           value={s.em_atendimento}
           tone="cyan"
           onClick={() => setBucket("em_atendimento")}
-          pulse={hasPaid}
-          badge={hasPaid ? `${paidIds.size} pago${paidIds.size > 1 ? "s" : ""} · encerrar` : undefined}
+          pulse={paidInAtendimento > 0}
+          badge={paidInAtendimento > 0 ? `${paidInAtendimento} pago${paidInAtendimento > 1 ? "s" : ""} · encerrar` : undefined}
         />
         <KpiCard
           icon={<Clock className="h-4 w-4" />}
@@ -83,6 +98,8 @@ export default function K2CobSupervisorDashboard() {
           tone="amber"
           hint="PIX enviado, aguardando confirmação"
           onClick={() => setBucket("aguardando_pagamento")}
+          pulse={paidInAguardando > 0}
+          badge={paidInAguardando > 0 ? `${paidInAguardando} pago${paidInAguardando > 1 ? "s" : ""} · encerrar` : undefined}
         />
         <KpiCard
           icon={<CheckCircle2 className="h-4 w-4" />}
@@ -107,6 +124,7 @@ export default function K2CobSupervisorDashboard() {
           hint="Da entrada à atribuição"
         />
       </div>
+
 
       <K2CobSupervisorCardModal
         open={bucket !== null}

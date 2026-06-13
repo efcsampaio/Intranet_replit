@@ -206,7 +206,7 @@ export default function K2CobSupervisorCardModal({
               (r.ixc_contract_id || "").toLowerCase().includes(s),
           );
         })();
-    if (paidIds && paidIds.size && bucket === "em_atendimento") {
+    if (paidIds && paidIds.size && (bucket === "em_atendimento" || bucket === "aguardando_pagamento")) {
       // conversas pagas primeiro
       return [...base].sort((a, b) => {
         const pa = paidIds.has(a.id) ? 0 : 1;
@@ -953,7 +953,7 @@ function SupervisorCloseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
         <DialogHeader>
-          <DialogTitle>Encerrar atendimento (supervisor)</DialogTitle>
+          <DialogTitle>Encerrar atendimento</DialogTitle>
           <DialogDescription>
             Selecione o resultado e adicione uma observação opcional.
           </DialogDescription>
