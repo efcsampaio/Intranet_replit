@@ -9,6 +9,7 @@ import {
   Loader2,
   TrendingUp,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -72,6 +73,7 @@ export function K2TalksDashboard() {
   const [range, setRange] = useState("today");
   const [rows, setRows] = useState<Row[]>([]);
   const [optouts, setOptouts] = useState<{ created_at: string }[]>([]);
+  const [templatesCount, setTemplatesCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -87,7 +89,7 @@ export function K2TalksDashboard() {
           : new Date(Date.now() - r.hours * 3600 * 1000).toISOString();
 
 
-      const [logRes, optRes, k2cobMsgsRes, waMsgsRes] = await Promise.all([
+      const [logRes, optRes, k2cobMsgsRes, waMsgsRes, k2cobTplRes, waTplRes] = await Promise.all([
         // Compliance log (motivos de bloqueio)
         supabase
           .from("crm_outbound_log" as any)
@@ -115,6 +117,16 @@ export function K2TalksDashboard() {
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(20000),
+        // Templates Meta — disparos com custo/limite diário
+        supabase
+          .from("k2cob_outreach" as any)
+          .select("id", { count: "exact", head: true })
+          .gte("sent_at", since),
+        supabase
+          .from("whatsapp_outreach" as any)
+          .select("id", { count: "exact", head: true })
+          .eq("status", "success")
+          .gte("sent_at", since),
       ]);
 
       if (cancel) return;
@@ -171,6 +183,7 @@ export function K2TalksDashboard() {
 
       setRows(merged);
       setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
+      setTemplatesCount((k2cobTplRes.count ?? 0) + (waTplRes.count ?? 0));
       setLoading(false);
     })();
     return () => {
@@ -320,8 +333,19 @@ export function K2TalksDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-        <KpiCard label="Enviadas" value={stats.sent} icon={Send} tone="success" />
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <KpiCard
+          label="Enviadas (todas)"
+          value={stats.sent}
+          icon={Send}
+          tone="success"
+        />
+        <KpiCard
+          label="Templates Meta"
+          value={templatesCount}
+          icon={FileText}
+          tone="info"
+        />
         <KpiCard
           label="Taxa de sucesso"
           value={`${stats.successRate}%`}
