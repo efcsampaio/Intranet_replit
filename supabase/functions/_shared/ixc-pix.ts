@@ -97,7 +97,7 @@ function decodeBase64UrlJson(part: string): any | null {
   }
 }
 
-async function fetchPixDetailsFromEmv(emv: string): Promise<Partial<PixResult>> {
+export async function fetchPixDetailsFromEmv(emv: string): Promise<Partial<PixResult>> {
   const url = extractDynamicPixUrl(emv);
   if (!url) return {};
   const res = await fetch(url, {
