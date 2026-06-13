@@ -58,7 +58,20 @@ async function adminLogin(email: string, password: string) {
   const attempts: any[] = [];
   let cookie = "";
 
-  // Etapa 1: enviar email
+  // Seed: GET /adm.php pra obter PHPSESSID inicial
+  try {
+    const seed = await fetch(`${IXC_HOST}/adm.php`, {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 K2CobBot/1.0" },
+      redirect: "manual",
+    });
+    cookie = mergeCookies("", seed.headers.get("set-cookie") || "");
+    attempts.push({ stage: "seed", status: seed.status, cookiePreview: cookie.slice(0, 100) });
+  } catch (e) {
+    attempts.push({ stage: "seed", error: (e as Error).message });
+  }
+
+  // Etapa 1: enviar email (com forceSession pra derrubar sessão anterior)
   const step1 = await postFormData(LOGIN_URL, { email, forceSession: "1" }, cookie);
   cookie = step1.cookie;
   attempts.push({
@@ -69,10 +82,10 @@ async function adminLogin(email: string, password: string) {
     cookiePreview: cookie.slice(0, 100),
   });
 
-  // Etapa 2: enviar senha (mantendo cookie da etapa 1)
+  // Etapa 2: enviar senha (sem forceSession pra não derrubar a sessão recém-criada)
   const step2 = await postFormData(
     LOGIN_URL,
-    { email, password, forceSession: "1" },
+    { email, password },
     cookie,
   );
   cookie = step2.cookie;
@@ -88,6 +101,45 @@ async function adminLogin(email: string, password: string) {
     step2.json?.success === true ||
     /IXC_Session/i.test(cookie);
   const needs2FA = step2.json?.type === "token";
+
+  // Pós-login: GET /adm.php pra "aquecer" a sessão e pegar cookies adicionais
+  if (ok) {
+    try {
+      const warm = await fetch(`${IXC_HOST}/adm.php`, {
+        method: "GET",
+        headers: {
+          "Cookie": cookie,
+          "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+        },
+        redirect: "manual",
+      });
+      const newRaw = warm.headers.get("set-cookie") || "";
+      if (newRaw) cookie = mergeCookies(cookie, newRaw);
+      attempts.push({ stage: "warm_adm", status: warm.status, cookiePreview: cookie.slice(0, 100) });
+
+      // Validate session (igual ao que o frontend faz)
+      const val = await fetch(
+        `${IXC_HOST}/api-module/session/user/validate?tipo=time&isGenerateBatch=&_=${Date.now()}`,
+        {
+          method: "GET",
+          headers: {
+            "Cookie": cookie,
+            "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": `${IXC_HOST}/adm.php`,
+          },
+        },
+      );
+      const valText = await val.text().catch(() => "");
+      attempts.push({ stage: "validate", status: val.status, body: valText.slice(0, 300) });
+    } catch (e) {
+      attempts.push({ stage: "warm", error: (e as Error).message });
+    }
+  }
+
+  return { ok, needs2FA, cookie, attempts, finalJson: step2.json };
+}
+
 
   return { ok, needs2FA, cookie, attempts, finalJson: step2.json };
 }
