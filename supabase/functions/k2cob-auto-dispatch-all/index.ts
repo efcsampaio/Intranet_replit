@@ -108,8 +108,9 @@ async function dispatchBucket(
   bucket: BucketKey,
   limit: number,
   cooldownDays: number,
-): Promise<{ sent: number; skipped: number; errors: number }> {
-  if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0 };
+  pilotState: { remaining: number },
+): Promise<{ sent: number; skipped: number; errors: number; pilot: number }> {
+  if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0, pilot: 0 };
   const rule = BUCKET_RULES[bucket];
 
   // Cooldown: só pula contratos disparados nesse bucket nos últimos N dias.
@@ -125,7 +126,7 @@ async function dispatchBucket(
   ]);
   const recentSent = new Set<string>(((recentRes.data ?? []) as any[]).map((r) => String(r.ixc_contract_id)));
 
-  let sent = 0, skipped = 0, errors = 0;
+  let sent = 0, skipped = 0, errors = 0, pilot = 0;
   const PAGE = Math.max(50, limit * 3);
   let offset = 0;
   // Pagina alvos até preencher o limite ou esgotar a base.
@@ -143,7 +144,7 @@ async function dispatchBucket(
     const { data: candidates, error } = await query;
     if (error) {
       console.error(`[auto-dispatch][${bucket}] query error:`, error.message);
-      return { sent, skipped, errors: errors + 1 };
+      return { sent, skipped, errors: errors + 1, pilot };
     }
     if (!candidates || candidates.length === 0) break;
 
@@ -178,6 +179,15 @@ async function dispatchBucket(
       sent++;
       const preview = renderTemplatePreview(templateName, vars);
 
+      // Modo piloto: os primeiros 20 envios entram como conversa
+      // "aguardando_pagamento" para validar pré-cache de PIX + watcher de pagto.
+      // Os demais seguem o fluxo normal (encerrada → fila K2Cob via interação do cliente).
+      const isPilot = pilotState.remaining > 0;
+      if (isPilot) pilotState.remaining -= 1;
+      const convStatus = isPilot ? "aguardando_pagamento" : "encerrada";
+      const convOrigem = isPilot ? "disparo_template_auto_pilot" : "disparo_template_auto";
+      if (isPilot) pilot++;
+
       try {
         let conversationId: string | null = null;
         const { data: existing } = await admin
@@ -187,16 +197,18 @@ async function dispatchBucket(
           .limit(1).maybeSingle();
         if (existing?.id) conversationId = (existing as any).id;
         else {
+          const insertPayload: Record<string, unknown> = {
+            phone, ixc_client_id: alvo.ixc_client_id ?? null, ixc_contract_id: contractId,
+            client_name: alvo.client_name ?? null,
+            status: convStatus,
+            last_message_at: new Date().toISOString(),
+            unread_count: 0,
+            origem: convOrigem,
+          };
+          if (isPilot) insertPayload.pix_sent_at = new Date().toISOString();
           const { data: created } = await admin
             .from("k2cob_conversations")
-            .insert({
-              phone, ixc_client_id: alvo.ixc_client_id ?? null, ixc_contract_id: contractId,
-              client_name: alvo.client_name ?? null,
-              status: "encerrada",
-              last_message_at: new Date().toISOString(),
-              unread_count: 0,
-              origem: "disparo_template_auto",
-            })
+            .insert(insertPayload)
             .select("id").maybeSingle();
           conversationId = (created as any)?.id ?? null;
           if (conversationId) {
@@ -255,12 +267,16 @@ async function dispatchBucket(
     offset += PAGE;
   }
 
-  return { sent, skipped, errors };
+  return { sent, skipped, errors, pilot };
 }
 
 
-// MUTE temporário — Meta Cloud instável. Pausa disparos automáticos até 15:00 UTC (12:00 BRT) de 12/06/2026.
-const DISPATCH_MUTED_UNTIL = Date.parse("2026-06-12T17:00:00Z");
+// Cota global do modo piloto: primeiros N envios automáticos viram
+// conversas "aguardando_pagamento" com PIX pré-gerado, para validar a
+// detecção automática de pagamento (k2cob-check-contract-paid + piscar verde
+// no workspace). Acima disso, o fluxo volta ao normal.
+const PILOT_TOTAL = 20;
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
