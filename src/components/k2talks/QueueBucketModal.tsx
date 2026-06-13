@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Loader2, MessageSquare, Phone, User } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+export type QueueBucket =
+  | "fila"
+  | "em_atendimento"
+  | "aguardando_pagamento"
+  | "encerradas_periodo";
+
+const TITLES: Record<QueueBucket, string> = {
+  fila: "Fila — Aguardando atendimento",
+  em_atendimento: "Em atendimento",
+  aguardando_pagamento: "Aguardando pagamento",
+  encerradas_periodo: "Encerradas no período (mês)",
+};
+
+interface Queue {
+  key: string;
+  name: string;
+  conversations_table: string;
+}
+
+interface ConvRow {
+  id: string;
+  client_name: string | null;
+  phone: string;
+  status: string | null;
+  assigned_to: string | null;
+  assigned_name?: string | null;
+  last_message_at: string | null;
+}
+
+function startOfMonthSP() {
+  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  d.setDate(1);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
+export default function QueueBucketModal({
+  open,
+  onOpenChange,
+  bucket,
+  queue,
+  onOpenConv,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  bucket: QueueBucket;
+  queue: Queue;
+  onOpenConv?: (c: ConvRow) => void;
+}) {
+  const [rows, setRows] = useState<ConvRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    (async () => {
+      const monthISO = startOfMonthSP();
+      let result: ConvRow[] = [];
+
+      if (queue.conversations_table === "whatsapp_conversations") {
+        let q = (supabase as any)
+          .from("whatsapp_conversations")
+          .select("id,phone,status,assigned_to,last_message_at,leads(name)")
+          .eq("queue_key", queue.key)
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(200);
+        const closedStatuses = ["closed", "encerrada", "encerrado", "finalizado", "finalizada"];
+        if (bucket === "fila") q = q.is("assigned_to", null).not("status", "in", `(${closedStatuses.join(",")})`);
+        else if (bucket === "em_atendimento") q = q.not("assigned_to", "is", null).not("status", "in", `(${closedStatuses.join(",")})`);
+        else if (bucket === "encerradas_periodo")
+          q = q.in("status", closedStatuses).gte("last_message_at", monthISO);
+        else if (bucket === "aguardando_pagamento") q = q.eq("id", "00000000-0000-0000-0000-000000000000");
+        const { data } = await q;
+        result = ((data as any[]) ?? []).map((r) => ({
+          id: r.id,
+          client_name: r.leads?.name ?? null,
+          phone: r.phone,
+          status: r.status,
+          assigned_to: r.assigned_to,
+          last_message_at: r.last_message_at,
+        }));
+      } else if (queue.conversations_table === "contratos_renovacao") {
+        let q = (supabase as any)
+          .from("contratos_renovacao")
+          .select("id,cliente_nome,cliente_telefone,status_negociacao,responsavel_user_id,ultimo_contato_at")
+          .order("ultimo_contato_at", { ascending: false, nullsFirst: false })
+          .limit(200);
+        const closed = ["finalizado", "renovado", "perdido", "encerrado", "cancelado"];
+        if (bucket === "fila") q = q.is("responsavel_user_id", null).not("status_negociacao", "in", `(${closed.join(",")})`);
+        else if (bucket === "em_atendimento") q = q.not("responsavel_user_id", "is", null).not("status_negociacao", "in", `(${closed.join(",")})`);
+        else if (bucket === "encerradas_periodo") q = q.in("status_negociacao", closed).gte("ultimo_contato_at", monthISO);
+        else if (bucket === "aguardando_pagamento") q = q.eq("id", "00000000-0000-0000-0000-000000000000");
+        const { data } = await q;
+        result = ((data as any[]) ?? []).map((r) => ({
+          id: r.id,
+          client_name: r.cliente_nome,
+          phone: r.cliente_telefone,
+          status: r.status_negociacao,
+          assigned_to: r.responsavel_user_id,
+          last_message_at: r.ultimo_contato_at,
+        }));
+      } else if (queue.conversations_table === "retencao_final_alvo") {
+        let q = (supabase as any)
+          .from("retencao_final_alvo")
+          .select("id,client_name,phone,status,assigned_to,last_message_at")
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(200);
+        const closed = ["retido", "perdido", "encerrado", "cancelado", "finalizado"];
+        if (bucket === "fila") q = q.is("assigned_to", null).not("status", "in", `(${closed.join(",")})`);
+        else if (bucket === "em_atendimento") q = q.not("assigned_to", "is", null).not("status", "in", `(${closed.join(",")})`);
+        else if (bucket === "encerradas_periodo") q = q.in("status", closed).gte("last_message_at", monthISO);
+        else if (bucket === "aguardando_pagamento") q = q.eq("id", "00000000-0000-0000-0000-000000000000");
+        const { data } = await q;
+        result = ((data as any[]) ?? []).map((r) => ({
+          id: r.id,
+          client_name: r.client_name,
+          phone: r.phone ?? "—",
+          status: r.status,
+          assigned_to: r.assigned_to,
+          last_message_at: r.last_message_at,
+        }));
+      }
+
+      // Resolver nomes dos responsáveis
+      const ids = Array.from(new Set(result.map((r) => r.assigned_to).filter(Boolean) as string[]));
+      if (ids.length) {
+        const { data: profs } = await supabase
+          .from("profiles")
+          .select("user_id,name,email")
+          .in("user_id", ids);
+        const map = new Map<string, string>();
+        ((profs as any[]) ?? []).forEach((p) => map.set(p.user_id, p.name || p.email || p.user_id.slice(0, 8)));
+        result = result.map((r) => ({ ...r, assigned_name: r.assigned_to ? map.get(r.assigned_to) ?? null : null }));
+      }
+
+      setRows(result);
+      setLoading(false);
+    })();
+  }, [open, bucket, queue.key, queue.conversations_table]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle>{TITLES[bucket]}</DialogTitle>
+          <DialogDescription>
+            {queue.name} — {rows.length} {rows.length === 1 ? "conversa" : "conversas"}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="overflow-y-auto -mx-6 px-6">
+          {loading ? (
+            <div className="py-10 flex items-center justify-center text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin mr-2" /> Carregando…
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              Nenhuma conversa nesta categoria.
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-800/60">
+              {rows.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenConv?.(r)}
+                    className="w-full text-left py-3 px-2 hover:bg-slate-800/40 rounded-md transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          <span className="text-sm font-medium truncate">
+                            {r.client_name || `Cliente ${r.phone}`}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 mt-1 text-xs text-slate-400">
+                          <span className="flex items-center gap-1">
+                            <Phone className="h-3 w-3" /> {r.phone}
+                          </span>
+                          {r.assigned_name && (
+                            <span className="truncate">→ {r.assigned_name}</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-500 shrink-0 text-right">
+                        {r.last_message_at
+                          ? formatDistanceToNow(new Date(r.last_message_at), {
+                              addSuffix: true,
+                              locale: ptBR,
+                            })
+                          : "—"}
+                        <div className="mt-0.5">
+                          <MessageSquare className="h-3 w-3 inline" />
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
