@@ -383,8 +383,16 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle();
 
-    let conversationId = existing?.id;
-    let humanHandoff = existing?.human_handoff ?? false;
+    // Se a última conversa do telefone já foi encerrada, NÃO reabre — cria nova.
+    // Caso contrário, qualquer resposta posterior do cliente faria a conversa
+    // encerrada voltar para a fila como "aguardando".
+    const CLOSED_STATUSES = new Set([
+      "closed", "encerrada", "encerrado", "finalizado", "finalizada",
+    ]);
+    const existingIsClosed = !!existing && CLOSED_STATUSES.has(String(existing.status || "").toLowerCase());
+
+    let conversationId: string | undefined = existingIsClosed ? undefined : existing?.id;
+    let humanHandoff = existingIsClosed ? false : (existing?.human_handoff ?? false);
 
     if (!conversationId) {
       // Tenta vincular a um lead existente pelo whatsapp
@@ -400,7 +408,7 @@ Deno.serve(async (req) => {
         .from("whatsapp_conversations")
         .insert({
           phone,
-          lead_id: lead?.id ?? null,
+          lead_id: lead?.id ?? existing?.lead_id ?? null,
           status: "open",
         })
         .select("id")
