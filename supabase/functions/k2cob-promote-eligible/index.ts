@@ -50,9 +50,10 @@ Deno.serve(async (req) => {
 
     const { data: convs, error: qErr } = await admin
       .from("k2cob_conversations")
-      .select("id, phone, client_name, ixc_client_id, ixc_contract_id, status, origem")
+      .select("id, phone, client_name, ixc_client_id, ixc_contract_id, status, origem, assigned_to")
       .eq("status", "aguardando")
       .eq("origem", "disparo_template_auto")
+      .is("assigned_to", null)
       .order("last_inbound_at", { ascending: false })
       .limit(maxScan);
     if (qErr) {
