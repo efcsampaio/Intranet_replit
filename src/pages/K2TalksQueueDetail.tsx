@@ -844,12 +844,14 @@ const K2TalksQueueDetail = () => {
                       value={queueStats.fila}
                       tone="amber"
                       icon={<Inbox className="h-4 w-4" />}
+                      onClick={() => setBucket("fila")}
                     />
                     <KpiTile
                       label="Em atendimento"
                       value={queueStats.em_atendimento}
                       tone="cyan"
                       icon={<Headset className="h-4 w-4" />}
+                      onClick={() => setBucket("em_atendimento")}
                     />
                     {isK2cob && (
                       <KpiTile
@@ -858,6 +860,7 @@ const K2TalksQueueDetail = () => {
                         tone="amber"
                         icon={<Clock className="h-4 w-4" />}
                         hint="PIX enviado, aguardando confirmação"
+                        onClick={() => setBucket("aguardando_pagamento")}
                       />
                     )}
                     <KpiTile
@@ -866,6 +869,7 @@ const K2TalksQueueDetail = () => {
                       tone="emerald"
                       icon={<CheckCircle2 className="h-4 w-4" />}
                       hint="Finalizadas no mês atual"
+                      onClick={() => setBucket("encerradas_periodo")}
                     />
                     <KpiTile
                       label="TMA"
