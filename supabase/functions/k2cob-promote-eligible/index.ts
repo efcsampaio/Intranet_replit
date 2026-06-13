@@ -155,17 +155,24 @@ Deno.serve(async (req) => {
         pix.juros && pix.juros !== "0,00" ? `juros R$${pix.juros}` : null,
       ].filter(Boolean).join(" + ");
       const isBloqueado = bloqueadoMap.get(String(conv.ixc_contract_id)) === true;
+      const pixCodeText = String(pix.code).replace(/`/g, "").trim();
       const replyText =
         `Aqui está, ${firstName}! 💙\n\n` +
         `*PIX (copia e cola)* — Valor atualizado R$${pix.valor}${encargos ? ` (${encargos})` : ""} · Venc. ${pix.vencimento}\n` +
         `Beneficiário: K2 Network\n\n` +
-        `\`\`\`${pix.code}\`\`\`\n\n` +
-        `É só copiar o código acima e colar no app do seu banco, na opção *Pix Copia e Cola*.` +
+        `Vou te enviar o código PIX na próxima mensagem para ficar fácil de copiar.\n\n` +
+        `Depois é só colar no app do seu banco, na opção *Pix Copia e Cola*.` +
         (isBloqueado ? ` A reativação é automática assim que o pagamento for identificado. 🙏` : "");
 
       const send = await sendWA(WA_TOKEN, WA_PHONE_ID, conv.phone, replyText);
       if (!send.ok) {
         item.error = `wa_send:${send.error || "fail"}`;
+        results.push(item);
+        continue;
+      }
+      const sendPix = await sendWA(WA_TOKEN, WA_PHONE_ID, conv.phone, pixCodeText);
+      if (!sendPix.ok) {
+        item.error = `wa_send_pix:${sendPix.error || "fail"}`;
         results.push(item);
         continue;
       }
@@ -193,13 +200,22 @@ Deno.serve(async (req) => {
 
       await admin.from("k2cob_conversations").update(convPatch).eq("id", conv.id);
 
-      await admin.from("k2cob_messages").insert({
-        conversation_id: conv.id,
-        direction: "outbound",
-        body: replyText,
-        wa_message_id: send.id,
-        wa_status: "sent",
-      });
+      await admin.from("k2cob_messages").insert([
+        {
+          conversation_id: conv.id,
+          direction: "outbound",
+          body: replyText,
+          wa_message_id: send.id,
+          wa_status: "sent",
+        },
+        {
+          conversation_id: conv.id,
+          direction: "outbound",
+          body: pixCodeText,
+          wa_message_id: sendPix.id,
+          wa_status: "sent",
+        },
+      ]);
 
       item.sent = true;
       item.pilot = isPilot;
