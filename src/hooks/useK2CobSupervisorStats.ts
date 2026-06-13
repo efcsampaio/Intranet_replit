@@ -73,6 +73,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     setEmAtendimento(ativas.length);
     setEmAtendimentoIds(ativas.map((c: any) => c.id));
     setAguardandoPagamento(aguardandoPag.length);
+    setAguardandoPagamentoIds(aguardandoPag.map((c: any) => c.id));
     setEncerradasPeriodo(encerradasMes.length);
 
     // Tempo médio de atendimento (encerradas hoje, com assigned_at e closed_at)
