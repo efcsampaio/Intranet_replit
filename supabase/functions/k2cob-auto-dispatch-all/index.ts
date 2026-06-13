@@ -178,15 +178,9 @@ async function dispatchBucket(
       sent++;
       const preview = renderTemplatePreview(templateName, vars);
 
-      // Modo piloto: os primeiros 20 envios entram como conversa
-      // "aguardando_pagamento" para validar pré-cache de PIX + watcher de pagto.
-      // Os demais seguem o fluxo normal (encerrada → fila K2Cob via interação do cliente).
-      const isPilot = pilotState.remaining > 0;
-      if (isPilot) pilotState.remaining -= 1;
-      const convStatus = isPilot ? "aguardando_pagamento" : "encerrada";
-      const convOrigem = isPilot ? "disparo_template_auto_pilot" : "disparo_template_auto";
-      if (isPilot) pilot++;
-
+      // Fluxo único: toda conversa nasce 'encerrada' aqui. Só vira
+      // 'aguardando_pagamento' (com pilot tracking) quando o cliente
+      // efetivamente clicar em "Quero receber o PIX" — feito no webhook.
       try {
         let conversationId: string | null = null;
         const { data: existing } = await admin
@@ -199,12 +193,11 @@ async function dispatchBucket(
           const insertPayload: Record<string, unknown> = {
             phone, ixc_client_id: alvo.ixc_client_id ?? null, ixc_contract_id: contractId,
             client_name: alvo.client_name ?? null,
-            status: convStatus,
+            status: "encerrada",
             last_message_at: new Date().toISOString(),
             unread_count: 0,
-            origem: convOrigem,
+            origem: "disparo_template_auto",
           };
-          if (isPilot) insertPayload.pix_sent_at = new Date().toISOString();
           const { data: created } = await admin
             .from("k2cob_conversations")
             .insert(insertPayload)
