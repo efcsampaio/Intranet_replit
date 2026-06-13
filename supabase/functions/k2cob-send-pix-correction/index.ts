@@ -92,6 +92,9 @@ Deno.serve(async (req) => {
         .eq("ixc_contract_id", String(conv.ixc_contract_id));
 
       item.valor_correto = pix.valor;
+      item.valor_original = pix.valorOriginal ?? null;
+      item.multa = pix.multa ?? null;
+      item.juros = pix.juros ?? null;
 
       if (dryRun) {
         item.would_send = true;
@@ -100,11 +103,16 @@ Deno.serve(async (req) => {
       }
 
       const firstName = String(conv.client_name || "").split(/\s+/)[0] || "tudo bem";
+      const encargos = [
+        pix.valorOriginal ? `original R$${pix.valorOriginal}` : null,
+        pix.multa && pix.multa !== "0,00" ? `multa R$${pix.multa}` : null,
+        pix.juros && pix.juros !== "0,00" ? `juros R$${pix.juros}` : null,
+      ].filter(Boolean).join(" + ");
       const text =
         `Oi, ${firstName}! 💙\n\n` +
-        `Passei pra te avisar que houve um errinho de digitação no valor que apareceu na mensagem anterior do PIX — desculpa pela confusão! 🙏\n\n` +
-        `O *valor correto* do seu boleto é *R$${pix.valor}* (já com encargos do dia, se houver).\n\n` +
-        `O código PIX que te enviei está certo — quando você colar no app do banco, o valor real aparece automaticamente.\n\n` +
+        `Passei pra corrigir o valor informado antes — desculpa pela confusão. 🙏\n\n` +
+        `O *valor atualizado do PIX* é *R$${pix.valor}*${encargos ? ` (${encargos})` : ""}.\n\n` +
+        `Agora estou lendo o valor final diretamente do QR dinâmico do banco, já com os encargos do dia quando existirem.\n\n` +
         `Qualquer dúvida é só responder por aqui. Obrigada pela paciência! 💙\n` +
         `_K2 Network_`;
 
