@@ -83,12 +83,11 @@ async function adminLogin(email: string, password: string) {
   });
 
   // Etapa 2: enviar SÓ a senha (cookie carrega o estado do email)
-  const step2 = await postFormData(
+  let step2 = await postFormData(
     LOGIN_URL,
     { password, forceSession: "1" },
     cookie,
   );
-
   cookie = step2.cookie;
   attempts.push({
     stage: "password",
@@ -97,6 +96,33 @@ async function adminLogin(email: string, password: string) {
     textPreview: step2.json ? null : step2.text.slice(0, 400),
     cookiePreview: cookie.slice(0, 100),
   });
+
+  // Retry: se IXC reclamou de sessão ativa, tenta com nomes alternativos do
+  // parâmetro de force (forcaSessao / encerrar_sessao / forcar)
+  const sessionConflict = step2.json?.messages?.some?.((m: any) =>
+    /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+  );
+  if (sessionConflict) {
+    for (const extra of [
+      { forcaSessao: "1" },
+      { encerrar_sessao: "1" },
+      { forcar: "1" },
+      { forceSession: "1", forcaSessao: "1", encerrar_sessao: "1" },
+    ]) {
+      step2 = await postFormData(LOGIN_URL, { password, ...extra }, cookie);
+      cookie = step2.cookie;
+      attempts.push({
+        stage: `password_retry:${Object.keys(extra).join(",")}`,
+        status: step2.status,
+        json: step2.json,
+        textPreview: step2.json ? null : step2.text.slice(0, 400),
+      });
+      const stillConflict = step2.json?.messages?.some?.((m: any) =>
+        /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+      );
+      if (!stillConflict) break;
+    }
+  }
 
   const ok = step2.json?.type === "success" ||
     step2.json?.data?.type === "success" ||
