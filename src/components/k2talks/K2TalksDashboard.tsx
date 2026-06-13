@@ -73,6 +73,7 @@ export function K2TalksDashboard() {
   const [range, setRange] = useState("today");
   const [rows, setRows] = useState<Row[]>([]);
   const [optouts, setOptouts] = useState<{ created_at: string }[]>([]);
+  const [templatesCount, setTemplatesCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
