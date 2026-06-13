@@ -953,7 +953,7 @@ function SupervisorCloseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-slate-950 border-white/10 text-slate-100">
         <DialogHeader>
-          <DialogTitle>Encerrar atendimento (supervisor)</DialogTitle>
+          <DialogTitle>Encerrar atendimento</DialogTitle>
           <DialogDescription>
             Selecione o resultado e adicione uma observação opcional.
           </DialogDescription>
