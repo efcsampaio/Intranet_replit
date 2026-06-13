@@ -89,7 +89,7 @@ export function K2TalksDashboard() {
           : new Date(Date.now() - r.hours * 3600 * 1000).toISOString();
 
 
-      const [logRes, optRes, k2cobMsgsRes, waMsgsRes] = await Promise.all([
+      const [logRes, optRes, k2cobMsgsRes, waMsgsRes, k2cobTplRes, waTplRes] = await Promise.all([
         // Compliance log (motivos de bloqueio)
         supabase
           .from("crm_outbound_log" as any)
@@ -117,6 +117,16 @@ export function K2TalksDashboard() {
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(20000),
+        // Templates Meta — disparos com custo/limite diário
+        supabase
+          .from("k2cob_outreach" as any)
+          .select("id", { count: "exact", head: true })
+          .gte("sent_at", since),
+        supabase
+          .from("whatsapp_outreach" as any)
+          .select("id", { count: "exact", head: true })
+          .eq("status", "success")
+          .gte("sent_at", since),
       ]);
 
       if (cancel) return;
