@@ -17,6 +17,7 @@ import {
   loadRetencaoFinalProtegidos,
   normalizeBlacklistPhone,
 } from "../_shared/blacklist.ts";
+import { prepareAndCachePix } from "../_shared/ixc-pix.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -233,6 +234,18 @@ async function dispatchBucket(
         }).then(() => {}, () => {});
 
         recentSent.add(contractId);
+
+        // Pré-gera PIX (copia-e-cola) no IXC e cacheia em k2cob_contratos_alvo
+        // para que, quando o cliente clicar em "Quero receber o PIX", o bot
+        // responda na hora sem precisar acionar a equipe.
+        const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+        if (IXC_TOKEN) {
+          prepareAndCachePix(admin, {
+            apiToken: IXC_TOKEN,
+            alvoId: String(alvo.id),
+            contractId,
+          }).catch((e) => console.warn(`[auto-dispatch][${bucket}] prepare pix failed:`, String(e)));
+        }
       } catch (e) {
         console.warn(`[auto-dispatch][${bucket}] persist failed:`, String(e));
       }

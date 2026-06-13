@@ -125,3 +125,39 @@ export async function fetchPixForContract(
 
   return { ok: true, code, valor, vencimento, tituloId };
 }
+
+// Pré-gera e cacheia o PIX (copia-e-cola) de um alvo K2Cob direto na tabela
+// k2cob_contratos_alvo. Usado pelos disparos automáticos/manuais para que,
+// quando o cliente clicar em "Quero receber o PIX", o EMV já esteja pronto e
+// não dependa de chamada ao IXC em tempo real.
+//
+// Não lança: registra `pix_last_error` em caso de falha e retorna o resultado
+// para o caller decidir se loga/notifica.
+export async function prepareAndCachePix(
+  admin: { from: (t: string) => any },
+  params: {
+    apiToken: string;
+    alvoId: string;
+    contractId: string | number;
+  },
+): Promise<PixResult> {
+  const { apiToken, alvoId, contractId } = params;
+  const result = await fetchPixForContract(apiToken, contractId);
+  const nowIso = new Date().toISOString();
+  try {
+    await admin
+      .from("k2cob_contratos_alvo")
+      .update({
+        pix_emv: result.ok ? result.code ?? null : null,
+        pix_valor: result.valor ?? null,
+        pix_vencimento: result.vencimento ?? null,
+        pix_titulo_id: result.tituloId ?? null,
+        pix_cached_at: nowIso,
+        pix_last_error: result.ok ? null : (result.error ?? "unknown"),
+      })
+      .eq("id", alvoId);
+  } catch (e) {
+    console.warn("[prepareAndCachePix] cache update failed:", (e as Error).message);
+  }
+  return result;
+}
