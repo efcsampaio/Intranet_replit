@@ -342,6 +342,18 @@ Deno.serve(async (req) => {
 
         alreadySent.add(contractId);
 
+        // Pré-gera PIX (copia-e-cola) no IXC e cacheia em k2cob_contratos_alvo.
+        // Quando o cliente clicar em "Quero receber o PIX", o bot responde na
+        // hora sem precisar acionar a equipe.
+        const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+        if (IXC_TOKEN) {
+          prepareAndCachePix(admin, {
+            apiToken: IXC_TOKEN,
+            alvoId: String(alvo.id),
+            contractId,
+          }).catch((e) => console.warn("[k2cob-batch-dispatch] prepare pix failed:", String(e)));
+        }
+
         // Não marca human_handoff aqui — somente quando o cliente responder.
 
 
