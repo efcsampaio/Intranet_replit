@@ -17,6 +17,7 @@ import {
   loadRetencaoFinalProtegidos,
   normalizeBlacklistPhone,
 } from "../_shared/blacklist.ts";
+import { prepareAndCachePix } from "../_shared/ixc-pix.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
