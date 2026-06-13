@@ -5,6 +5,7 @@
 // Default: pega todas conversas origem='click_pix_pilot' com pix_sent_at >= hoje (SP).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { fetchPixForContract } from "../_shared/ixc-pix.ts";
+import { adminLogin } from "../_shared/ixc-session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -63,6 +64,13 @@ Deno.serve(async (req) => {
     }
 
     const results: any[] = [];
+    let sessionCookie = "";
+    const ixcUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+    const ixcPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+    if (ixcUser && ixcPass) {
+      const login = await adminLogin(ixcUser, ixcPass);
+      if (login.ok) sessionCookie = login.cookie;
+    }
     for (const conv of convs ?? []) {
       const item: any = {
         conv_id: conv.id,
@@ -71,7 +79,7 @@ Deno.serve(async (req) => {
         contract: conv.ixc_contract_id,
       };
 
-      const pix = await fetchPixForContract(IXC_TOKEN, conv.ixc_contract_id);
+      const pix = await fetchPixForContract(IXC_TOKEN, conv.ixc_contract_id, { sessionCookie });
       if (!pix.ok || !pix.valor) {
         item.skipped = pix.error || "no_valor";
         results.push(item);
