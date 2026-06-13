@@ -187,9 +187,37 @@ export function K2TalksDashboard() {
         });
       });
 
+      // Templates Meta — K2Cob (entram nos gráficos como queue=k2cob, function=template-meta)
+      const k2cobTpls = (k2cobTplRes.data as any[]) ?? [];
+      k2cobTpls.forEach((t: any) => {
+        merged.push({
+          id: seq++,
+          phone: t.conversation?.phone ?? "",
+          queue_key: "k2cob",
+          function_name: "template-meta",
+          status: "sent",
+          reason: null,
+          sent_at: t.sent_at,
+        });
+      });
+
+      // Templates Meta — CRM/Retenção (whatsapp_outreach)
+      const waTpls = (waTplRes.data as any[]) ?? [];
+      waTpls.forEach((t: any) => {
+        merged.push({
+          id: seq++,
+          phone: t.phone ?? "",
+          queue_key: "crm",
+          function_name: "template-meta",
+          status: "sent",
+          reason: null,
+          sent_at: t.sent_at,
+        });
+      });
+
       setRows(merged);
       setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
-      setTemplatesCount((k2cobTplRes.count ?? 0) + (waTplRes.count ?? 0));
+      setTemplatesCount(k2cobTpls.length + waTpls.length);
       setLoading(false);
     })();
     return () => {
