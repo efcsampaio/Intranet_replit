@@ -383,8 +383,7 @@ export default function K2CobSupervisorCardModal({
                     const isPaid = !!paidIds?.has(c.id);
                     const isAuto =
                       c.origem === "click_pix_pilot" &&
-                      !!c.payment_confirmed_at &&
-                      !c.assigned_to;
+                      !!c.payment_confirmed_at;
                     return (
                     <li key={c.id}>
                       <button
