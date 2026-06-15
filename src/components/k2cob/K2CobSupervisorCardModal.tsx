@@ -381,6 +381,10 @@ export default function K2CobSupervisorCardModal({
                 <ul className="divide-y divide-white/5">
                   {paged.map((c) => {
                     const isPaid = !!paidIds?.has(c.id);
+                    const isAuto =
+                      c.origem === "click_pix_pilot" &&
+                      !!c.payment_confirmed_at &&
+                      !c.assigned_to;
                     return (
                     <li key={c.id}>
                       <button
@@ -398,6 +402,11 @@ export default function K2CobSupervisorCardModal({
                               {isPaid && (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-400/50">
                                   ✓ PAGO
+                                </span>
+                              )}
+                              {isAuto && !isPaid && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-600/30 text-emerald-100 border border-emerald-500/60" title="Boleto enviado e pago automaticamente, sem intervenção humana — apenas para fechamento">
+                                  ✓ AUTO
                                 </span>
                               )}
                               {c.client_name || c.phone}
