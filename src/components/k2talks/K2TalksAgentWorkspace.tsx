@@ -230,6 +230,7 @@ export default function K2TalksAgentWorkspace({
         .from("whatsapp_conversations")
         .select("id,phone,status,last_message_at,assigned_to,assigned_at,queue_key,human_handoff,leads(name)")
         .in("queue_key", whatsappKeys)
+        .not("status", "in", "(encerrada,encerrado,closed,finalizada,finalizado)")
         .order("last_message_at", { ascending: false, nullsFirst: false })
         .limit(500);
       const wcRows = ((data as any[]) ?? []);
