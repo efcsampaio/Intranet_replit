@@ -67,6 +67,7 @@ interface ConvRow {
   pix_sent_at: string | null;
   closing_note: string | null;
   closed_by: string | null;
+  origem: string | null;
 }
 
 function startOfMonthSP(): Date {
@@ -114,7 +115,7 @@ export default function K2CobSupervisorCardModal({
       let query = supabase
         .from("k2cob_conversations" as any)
         .select(
-          "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by",
+          "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by, origem",
         )
         .limit(500);
 
@@ -252,7 +253,7 @@ export default function K2CobSupervisorCardModal({
     let query = supabase
       .from("k2cob_conversations" as any)
       .select(
-        "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by",
+        "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by, origem",
       )
       .limit(500);
 
@@ -380,6 +381,10 @@ export default function K2CobSupervisorCardModal({
                 <ul className="divide-y divide-white/5">
                   {paged.map((c) => {
                     const isPaid = !!paidIds?.has(c.id);
+                    const isAuto =
+                      c.origem === "click_pix_pilot" &&
+                      !!c.payment_confirmed_at &&
+                      !c.assigned_to;
                     return (
                     <li key={c.id}>
                       <button
@@ -397,6 +402,11 @@ export default function K2CobSupervisorCardModal({
                               {isPaid && (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-400/50">
                                   ✓ PAGO
+                                </span>
+                              )}
+                              {isAuto && !isPaid && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-600/30 text-emerald-100 border border-emerald-500/60" title="Boleto enviado e pago automaticamente, sem intervenção humana — apenas para fechamento">
+                                  ✓ AUTO
                                 </span>
                               )}
                               {c.client_name || c.phone}

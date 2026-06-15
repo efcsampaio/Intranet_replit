@@ -100,20 +100,23 @@ Deno.serve(async (req) => {
     }
     await ensureSession();
 
-    // Cota piloto global: 20 conversas em click_pix_pilot. Atingida a cota,
-    // a função não promove mais ninguém para 'aguardando_pagamento' — os
-    // próximos seguem na fila normal ('aguardando') e só vão para o card
-    // se o cliente clicar em "Quero receber o PIX" (via whatsapp-webhook).
+    // Cota piloto: manter sempre 40 conversas ATIVAS no card "Aguardando
+    // pagamento" com origem='click_pix_pilot'. Quando uma conversa é
+    // encerrada (status != 'aguardando_pagamento'), o slot abre e a próxima
+    // execução promove outro cliente para preencher.
+    const PILOT_CAP = 40;
     const { count: pilotCountInitial } = await admin
       .from("k2cob_conversations")
       .select("id", { count: "exact", head: true })
-      .eq("origem", "click_pix_pilot");
-    if (Number(pilotCountInitial ?? 0) >= 20) {
+      .eq("origem", "click_pix_pilot")
+      .eq("status", "aguardando_pagamento");
+    if (Number(pilotCountInitial ?? 0) >= PILOT_CAP) {
       return new Response(
         JSON.stringify({
           ok: true,
           skipped: "pilot_quota_reached",
           pilot_count: pilotCountInitial,
+          pilot_cap: PILOT_CAP,
           promoted: 0,
           results: [],
         }),
@@ -127,8 +130,9 @@ Deno.serve(async (req) => {
       const { count: pilotNow } = await admin
         .from("k2cob_conversations")
         .select("id", { count: "exact", head: true })
-        .eq("origem", "click_pix_pilot");
-      if (Number(pilotNow ?? 0) >= 20) break;
+        .eq("origem", "click_pix_pilot")
+        .eq("status", "aguardando_pagamento");
+      if (Number(pilotNow ?? 0) >= PILOT_CAP) break;
       const item: any = {
         conv_id: conv.id,
         phone: conv.phone,
@@ -240,7 +244,7 @@ Deno.serve(async (req) => {
       ]);
 
       item.sent = true;
-      item.pilot = isPilot;
+      item.pilot = true;
       results.push(item);
       promoted++;
     }

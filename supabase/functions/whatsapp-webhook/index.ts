@@ -817,14 +817,17 @@ Deno.serve(async (req) => {
               .limit(1)
               .maybeSingle();
 
-            // Calcula se ainda há cota de pilot (só importa quando PIX foi enviado ok)
+            // Calcula se ainda há cota de pilot (mantém 40 ATIVAS no card
+            // "Aguardando pagamento"). Slots liberados quando conversas são
+            // encerradas; promote-eligible (cron) e este webhook preenchem.
             let isPilot = false;
             if (result.ok && result.code && !handoffOnFail) {
               const { count: pilotCount } = await admin
                 .from("k2cob_conversations")
                 .select("id", { count: "exact", head: true })
-                .eq("origem", "click_pix_pilot");
-              isPilot = Number(pilotCount ?? 0) < 20;
+                .eq("origem", "click_pix_pilot")
+                .eq("status", "aguardando_pagamento");
+              isPilot = Number(pilotCount ?? 0) < 40;
             }
 
             if (!kconv?.id && (handoffOnFail || (result.ok && result.code))) {
