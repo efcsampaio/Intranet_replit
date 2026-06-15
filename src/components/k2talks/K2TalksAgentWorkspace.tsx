@@ -102,6 +102,7 @@ export default function K2TalksAgentWorkspace({
 }) {
   const { user } = useAuth();
   const [queues, setQueues] = useState<QueueRow[]>([]);
+  const [allQueues, setAllQueues] = useState<QueueRow[]>([]);
   const [selectedQueue, setSelectedQueue] = useState(initialQueueKey || "all");
   const [conversations, setConversations] = useState<TalkConversation[]>([]);
   const [messages, setMessages] = useState<TalkMessage[]>([]);
@@ -148,13 +149,14 @@ export default function K2TalksAgentWorkspace({
     let mounted = true;
     (async () => {
       if (!user?.id) return;
-      const { data: allQueues } = await supabase
+      const { data: rawQueues } = await supabase
         .from("k2talks_queues" as any)
         .select("key,name,conversations_table,color,active")
         .eq("active", true)
         .order("name");
 
-      let available = (((allQueues as any[]) ?? []) as QueueRow[]).filter(supportedQueue);
+      const allSupported = (((rawQueues as any[]) ?? []) as QueueRow[]).filter(supportedQueue);
+      let available = allSupported;
       if (!allowQueueFilter) {
         const { data: memberships } = await supabase
           .from("k2talks_queue_agents" as any)
@@ -167,6 +169,7 @@ export default function K2TalksAgentWorkspace({
       if (initialQueueKey) available = available.filter((q) => allowQueueFilter || q.key === initialQueueKey);
       if (!mounted) return;
       setQueues(available);
+      setAllQueues(allSupported);
     })();
     return () => { mounted = false; };
   }, [user?.id, allowQueueFilter, initialQueueKey]);
@@ -1302,7 +1305,7 @@ export default function K2TalksAgentWorkspace({
                           <SelectValue placeholder="Selecionar fila" />
                         </SelectTrigger>
                         <SelectContent>
-                          {queues.filter((q) => q.key !== openConv.queue_key).map((q) => (
+                          {allQueues.filter((q) => q.key !== openConv.queue_key).map((q) => (
                             <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>
                           ))}
                         </SelectContent>
