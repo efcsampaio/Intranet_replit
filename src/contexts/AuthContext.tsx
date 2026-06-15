@@ -82,9 +82,36 @@ function buildUser(
   };
 }
 
+const USER_CACHE_KEY = "intranetk2.cachedUser.v1";
+
+function readCachedUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as User;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(u: User | null) {
+  try {
+    if (u) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+    else localStorage.removeItem(USER_CACHE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Hidrata imediatamente do cache para evitar "deslogar" em F5/refresh.
+  const [user, setUserState] = useState<User | null>(() => readCachedUser());
+  const [loading, setLoading] = useState(() => !readCachedUser());
+
+  const setUser = (u: User | null) => {
+    setUserState(u);
+    writeCachedUser(u);
+  };
 
   async function fetchProfile(supabaseUser: SupabaseUser) {
     try {
@@ -94,26 +121,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .eq("user_id", supabaseUser.id)
         .maybeSingle();
 
-      if (error || !data) {
-        console.error("Error fetching profile:", error);
-        setUser(null);
-      } else {
-        const role = (data.role as UserRole) || "comercial";
-        const extraRoles: UserRole[] = [];
-        if (role !== "cobranca") {
-          const { data: hasCobranca } = await supabase.rpc("has_role", {
-            _user_id: supabaseUser.id,
-            _role: "cobranca",
-          });
-          if (hasCobranca) extraRoles.push("cobranca");
-        }
-        const roles = Array.from(new Set([role, ...extraRoles]));
-        const { data: permData } = await supabase
-          .from("role_permissions" as any)
-          .select("sidebar_items, dashboard_cards")
-          .in("role", roles);
-        setUser(buildUser(data, (permData as any) ?? [], roles));
+      if (error) {
+        // Erro transitório (rede/RLS): mantém o usuário cacheado para não deslogar.
+        console.warn("Falha ao atualizar perfil, mantendo sessão em cache:", error.message);
+        return;
       }
+      if (!data) {
+        // Perfil realmente não existe — aí sim limpa.
+        setUser(null);
+        return;
+      }
+      const role = (data.role as UserRole) || "comercial";
+      const extraRoles: UserRole[] = [];
+      if (role !== "cobranca") {
+        const { data: hasCobranca } = await supabase.rpc("has_role", {
+          _user_id: supabaseUser.id,
+          _role: "cobranca",
+        });
+        if (hasCobranca) extraRoles.push("cobranca");
+      }
+      const roles = Array.from(new Set([role, ...extraRoles]));
+      const { data: permData } = await supabase
+        .from("role_permissions" as any)
+        .select("sidebar_items, dashboard_cards")
+        .in("role", roles);
+      setUser(buildUser(data, (permData as any) ?? [], roles));
     } finally {
       setLoading(false);
     }
@@ -123,20 +155,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      // Ignora TOKEN_REFRESHED / USER_UPDATED — não precisam refetch e causavam flicker.
+      if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+        return;
+      }
+      if (event === "SIGNED_OUT") {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
       if (session?.user) {
         setTimeout(async () => {
           await fetchProfile(session.user);
           if (event === "SIGNED_IN") {
-            // Força emissão de JWT novo com claims atualizadas (role/permissões)
             const { error: refreshError } = await supabase.auth.refreshSession();
             if (refreshError) {
               console.warn("Erro ao renovar sessão:", refreshError.message);
             }
           }
         }, 0);
-      } else {
-        setUser(null);
-        setLoading(false);
       }
     });
 
@@ -144,6 +181,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (session?.user) {
         fetchProfile(session.user);
       } else {
+        // Sem sessão real → limpa cache também.
+        setUser(null);
         setLoading(false);
       }
     });
