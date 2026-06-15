@@ -715,6 +715,30 @@ const K2TalksQueueDetail = () => {
     return { online, total: agents.length, waiting, inProgress };
   }, [agents, visibleConversations, now]);
 
+  const sortedAgents = useMemo(() => {
+    const getRank = (a: AgentRow) => {
+      if (!a.presence) return 3;
+      const last = new Date(a.presence.last_heartbeat).getTime();
+      const fresh = now - last < ONLINE_WINDOW_MS;
+      if (!fresh) return 3;
+      if (a.presence.status === "online") return 0;
+      if (a.presence.status === "pausa") return 1;
+      if (a.presence.status === "ausente") return 2;
+      return 3;
+    };
+    return [...agents].sort((a, b) => getRank(a) - getRank(b));
+  }, [agents, now]);
+
+  const agentOpenCount = useMemo(() => {
+    const map = new Map<string, number>();
+    conversations.forEach((c) => {
+      if (c.assigned_to) {
+        map.set(c.assigned_to, (map.get(c.assigned_to) || 0) + 1);
+      }
+    });
+    return map;
+  }, [conversations]);
+
   const Icon = (queue?.icon && ICONS[queue.icon]) || MessagesSquare;
   const color = queue?.color || "#06b6d4";
 
