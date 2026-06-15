@@ -115,7 +115,7 @@ export default function K2CobSupervisorCardModal({
       let query = supabase
         .from("k2cob_conversations" as any)
         .select(
-          "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by",
+          "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by, origem",
         )
         .limit(500);
 
@@ -253,7 +253,7 @@ export default function K2CobSupervisorCardModal({
     let query = supabase
       .from("k2cob_conversations" as any)
       .select(
-        "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by",
+        "id, client_name, phone, status, assigned_to, assigned_at, closed_at, outcome, last_message_at, last_inbound_at, created_at, ixc_contract_id, payment_confirmed_at, pix_sent_at, closing_note, closed_by, origem",
       )
       .limit(500);
 
