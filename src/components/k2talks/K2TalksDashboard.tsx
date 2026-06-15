@@ -177,7 +177,7 @@ export function K2TalksDashboard() {
         fetchAll((from, to) =>
           supabase
             .from("k2cob_outreach" as any)
-            .select("id, sent_at")
+            .select("id, sent_at, bucket_key, dias_atraso_at_send")
             .gte("sent_at", since)
             .order("sent_at", { ascending: false })
             .range(from, to),
