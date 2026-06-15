@@ -450,12 +450,20 @@ export function K2TalksDashboard() {
           icon={Send}
           tone="success"
         />
-        <KpiCard
-          label="Templates Meta"
-          value={templatesCount}
-          icon={FileText}
-          tone="info"
-        />
+        <button
+          type="button"
+          onClick={() => setTemplatesModalOpen(true)}
+          className="text-left focus:outline-none focus:ring-2 focus:ring-cyan-500/40 rounded-2xl"
+          title="Ver distribuição por template"
+        >
+          <KpiCard
+            label="Templates Meta"
+            value={templatesCount}
+            icon={FileText}
+            tone="info"
+            description="Clique para ver por template"
+          />
+        </button>
         <KpiCard
           label="Taxa de sucesso"
           value={`${stats.successRate}%`}
