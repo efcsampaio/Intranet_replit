@@ -977,7 +977,7 @@ const K2TalksQueueDetail = () => {
                     </div>
                   ) : (
                     <ul className="space-y-2">
-                      {agents.map((a) => {
+                      {sortedAgents.map((a) => {
                         const hbFresh =
                           a.presence && now - new Date(a.presence.last_heartbeat).getTime() < ONLINE_WINDOW_MS;
                         const presenceStatus = hbFresh ? (a.presence?.status as string) : "offline";
@@ -1001,6 +1001,7 @@ const K2TalksQueueDetail = () => {
                             ? `offline · visto há ${formatDistanceToNow(new Date(a.presence.last_heartbeat), { locale: ptBR })}`
                             : "offline";
                         const isPresenceOnly = a.id.startsWith("presence:");
+                        const openCount = agentOpenCount.get(a.user_id) || 0;
                         return (
                           <li
                             key={a.id}
@@ -1019,8 +1020,16 @@ const K2TalksQueueDetail = () => {
                               />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-semibold text-white truncate">
+                              <div className="text-sm font-semibold text-white truncate flex items-center gap-2">
                                 {a.profile?.name || "Sem nome"}
+                                {openCount > 0 && (
+                                  <Badge
+                                    className="text-[10px] border-0 font-bold"
+                                    style={{ backgroundColor: `${color}33`, color: color }}
+                                  >
+                                    {openCount}
+                                  </Badge>
+                                )}
                               </div>
                               <div className="text-[11px] text-slate-400 flex items-center gap-2">
                                 <span className="truncate">{(a.profile as any)?.department || ""}</span>
