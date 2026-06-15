@@ -103,6 +103,8 @@ export function K2TalksDashboard() {
   const [rows, setRows] = useState<Row[]>([]);
   const [optouts, setOptouts] = useState<{ created_at: string }[]>([]);
   const [templatesCount, setTemplatesCount] = useState(0);
+  const [templatesBreakdown, setTemplatesBreakdown] = useState<{ template: string; count: number }[]>([]);
+  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
