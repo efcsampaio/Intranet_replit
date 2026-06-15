@@ -102,6 +102,7 @@ export default function K2TalksAgentWorkspace({
 }) {
   const { user } = useAuth();
   const [queues, setQueues] = useState<QueueRow[]>([]);
+  const [allQueues, setAllQueues] = useState<QueueRow[]>([]);
   const [selectedQueue, setSelectedQueue] = useState(initialQueueKey || "all");
   const [conversations, setConversations] = useState<TalkConversation[]>([]);
   const [messages, setMessages] = useState<TalkMessage[]>([]);
