@@ -99,8 +99,36 @@ Deno.serve(async (req) => {
       if (login.ok) sessionCookie = login.cookie;
     }
     await ensureSession();
+
+    // Cota piloto global: 20 conversas em click_pix_pilot. Atingida a cota,
+    // a função não promove mais ninguém para 'aguardando_pagamento' — os
+    // próximos seguem na fila normal ('aguardando') e só vão para o card
+    // se o cliente clicar em "Quero receber o PIX" (via whatsapp-webhook).
+    const { count: pilotCountInitial } = await admin
+      .from("k2cob_conversations")
+      .select("id", { count: "exact", head: true })
+      .eq("origem", "click_pix_pilot");
+    if (Number(pilotCountInitial ?? 0) >= 20) {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          skipped: "pilot_quota_reached",
+          pilot_count: pilotCountInitial,
+          promoted: 0,
+          results: [],
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     for (const conv of elegiveis) {
       if (promoted >= limit) break;
+      // Re-checa a cota a cada iteração (pode estourar dentro do loop)
+      const { count: pilotNow } = await admin
+        .from("k2cob_conversations")
+        .select("id", { count: "exact", head: true })
+        .eq("origem", "click_pix_pilot");
+      if (Number(pilotNow ?? 0) >= 20) break;
       const item: any = {
         conv_id: conv.id,
         phone: conv.phone,
@@ -179,15 +207,10 @@ Deno.serve(async (req) => {
 
       const nowIso = new Date().toISOString();
 
-      // Verifica cota piloto (20 globais)
-      const { count: pilotCount } = await admin
-        .from("k2cob_conversations")
-        .select("id", { count: "exact", head: true })
-        .eq("origem", "click_pix_pilot");
-      const isPilot = Number(pilotCount ?? 0) < 20;
-
+      // Garantido pelo gate no topo do loop: aqui sempre é pilot.
       const convPatch: Record<string, unknown> = {
         status: "aguardando_pagamento",
+        origem: "click_pix_pilot",
         assigned_to: null,
         assigned_at: null,
         last_message_at: nowIso,
@@ -196,7 +219,6 @@ Deno.serve(async (req) => {
         payment_confirmed_at: null,
         payment_checked_at: null,
       };
-      if (isPilot) convPatch.origem = "click_pix_pilot";
 
       await admin.from("k2cob_conversations").update(convPatch).eq("id", conv.id);
 
