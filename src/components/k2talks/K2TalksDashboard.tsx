@@ -32,8 +32,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { KpiCard } from "@/components/crm/KpiCard";
 import { supabase } from "@/integrations/supabase/client";
+
+type TplOutreach = { bucket_key: string | null; dias_atraso_at_send: number | null };
+
+function pickK2cobTemplate(bucket: string | null, dias: number | null): string {
+  const d = dias ?? 0;
+  switch (bucket) {
+    case "atr_ate_7":
+      return d <= 3 ? "k2cob_lembrete_suave_d2" : "k2cob_aviso_corte_d6";
+    case "atr_7_10":
+      return "k2cob_corte_d7";
+    case "bloq_11_20":
+      return "k2cob_reengajamento_d11";
+    case "bloq_21_30":
+      return "k2cob_retencao_d21";
+    case "bloq_31_60":
+      return "k2cob_retencao_d31_novo / k2cob_perdao_d31_fiel";
+    case "bloq_mais_60":
+      return "k2cob_retencao_d61_novo / k2cob_perdao_d61_fiel";
+    default:
+      return bucket ? `bucket:${bucket}` : "desconhecido";
+  }
+}
 
 type Row = {
   id: number;
