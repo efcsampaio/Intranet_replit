@@ -278,6 +278,20 @@ export function K2TalksDashboard() {
       setRows(merged);
       setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
       setTemplatesCount(k2cobTpls.length + waTpls.length);
+
+      // Distribuição por template (deriva do bucket_key + dias_atraso_at_send)
+      const tplMap = new Map<string, number>();
+      k2cobTpls.forEach((t: any) => {
+        const name = pickK2cobTemplate(t.bucket_key ?? null, t.dias_atraso_at_send ?? null);
+        tplMap.set(name, (tplMap.get(name) ?? 0) + 1);
+      });
+      if (waTpls.length > 0) {
+        tplMap.set("crm/retenção (whatsapp_outreach)", (tplMap.get("crm/retenção (whatsapp_outreach)") ?? 0) + waTpls.length);
+      }
+      const breakdown = Array.from(tplMap.entries())
+        .map(([template, count]) => ({ template, count }))
+        .sort((a, b) => b.count - a.count);
+      setTemplatesBreakdown(breakdown);
       setLoading(false);
     })();
     return () => {
