@@ -354,6 +354,15 @@ export default function K2CobSupervisorCardModal({
                       <strong>{outcomeStats.outros}</strong>
                     </span>
                   )}
+                  {outcomeStats.auto > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-cyan-300">
+                      <span className="h-2 w-2 rounded-sm bg-cyan-500" /> ✓ AUTO{" "}
+                      <strong>{outcomeStats.auto}</strong>
+                      <span className="text-muted-foreground">
+                        ({outcomeStats.total ? Math.round((outcomeStats.auto / outcomeStats.total) * 100) : 0}%)
+                      </span>
+                    </span>
+                  )}
                 </div>
               </div>
             )}
