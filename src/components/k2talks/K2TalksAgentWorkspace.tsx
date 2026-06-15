@@ -149,13 +149,13 @@ export default function K2TalksAgentWorkspace({
     let mounted = true;
     (async () => {
       if (!user?.id) return;
-      const { data: allQueues } = await supabase
+      const { data: rawQueues } = await supabase
         .from("k2talks_queues" as any)
         .select("key,name,conversations_table,color,active")
         .eq("active", true)
         .order("name");
 
-      const allSupported = (((allQueues as any[]) ?? []) as QueueRow[]).filter(supportedQueue);
+      const allSupported = (((rawQueues as any[]) ?? []) as QueueRow[]).filter(supportedQueue);
       let available = allSupported;
       if (!allowQueueFilter) {
         const { data: memberships } = await supabase
