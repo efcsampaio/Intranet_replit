@@ -605,6 +605,48 @@ export function K2TalksDashboard() {
           )}
         </Card>
       </div>
+
+      <Dialog open={templatesModalOpen} onOpenChange={setTemplatesModalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-cyan-400" />
+              Templates Meta — distribuição
+            </DialogTitle>
+            <DialogDescription>
+              Total {templatesCount} envios no período selecionado. Distribuição derivada de
+              <span className="font-mono"> bucket_key + dias_atraso_at_send</span> em <span className="font-mono">k2cob_outreach</span>.
+            </DialogDescription>
+          </DialogHeader>
+          {templatesBreakdown.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">Sem envios no período.</p>
+          ) : (
+            <ul className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+              {templatesBreakdown.map((r) => {
+                const pct = templatesCount > 0 ? Math.round((r.count / templatesCount) * 100) : 0;
+                return (
+                  <li key={r.template} className="rounded-lg border border-white/10 bg-slate-900/40 px-3 py-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-mono text-slate-200 truncate" title={r.template}>
+                        {r.template}
+                      </span>
+                      <span className="text-xs tabular-nums text-slate-100 font-semibold">
+                        {r.count} <span className="text-slate-400 font-normal">({pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full rounded bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-cyan-500/70"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
