@@ -32,8 +32,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { KpiCard } from "@/components/crm/KpiCard";
 import { supabase } from "@/integrations/supabase/client";
+
+type TplOutreach = { bucket_key: string | null; dias_atraso_at_send: number | null };
+
+function pickK2cobTemplate(bucket: string | null, dias: number | null): string {
+  const d = dias ?? 0;
+  switch (bucket) {
+    case "atr_ate_7":
+      return d <= 3 ? "k2cob_lembrete_suave_d2" : "k2cob_aviso_corte_d6";
+    case "atr_7_10":
+      return "k2cob_corte_d7";
+    case "bloq_11_20":
+      return "k2cob_reengajamento_d11";
+    case "bloq_21_30":
+      return "k2cob_retencao_d21";
+    case "bloq_31_60":
+      return "k2cob_retencao_d31_novo / k2cob_perdao_d31_fiel";
+    case "bloq_mais_60":
+      return "k2cob_retencao_d61_novo / k2cob_perdao_d61_fiel";
+    default:
+      return bucket ? `bucket:${bucket}` : "desconhecido";
+  }
+}
 
 type Row = {
   id: number;
@@ -74,6 +103,8 @@ export function K2TalksDashboard() {
   const [rows, setRows] = useState<Row[]>([]);
   const [optouts, setOptouts] = useState<{ created_at: string }[]>([]);
   const [templatesCount, setTemplatesCount] = useState(0);
+  const [templatesBreakdown, setTemplatesBreakdown] = useState<{ template: string; count: number }[]>([]);
+  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -146,7 +177,7 @@ export function K2TalksDashboard() {
         fetchAll((from, to) =>
           supabase
             .from("k2cob_outreach" as any)
-            .select("id, sent_at")
+            .select("id, sent_at, bucket_key, dias_atraso_at_send")
             .gte("sent_at", since)
             .order("sent_at", { ascending: false })
             .range(from, to),
@@ -247,6 +278,20 @@ export function K2TalksDashboard() {
       setRows(merged);
       setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
       setTemplatesCount(k2cobTpls.length + waTpls.length);
+
+      // Distribuição por template (deriva do bucket_key + dias_atraso_at_send)
+      const tplMap = new Map<string, number>();
+      k2cobTpls.forEach((t: any) => {
+        const name = pickK2cobTemplate(t.bucket_key ?? null, t.dias_atraso_at_send ?? null);
+        tplMap.set(name, (tplMap.get(name) ?? 0) + 1);
+      });
+      if (waTpls.length > 0) {
+        tplMap.set("crm/retenção (whatsapp_outreach)", (tplMap.get("crm/retenção (whatsapp_outreach)") ?? 0) + waTpls.length);
+      }
+      const breakdown = Array.from(tplMap.entries())
+        .map(([template, count]) => ({ template, count }))
+        .sort((a, b) => b.count - a.count);
+      setTemplatesBreakdown(breakdown);
       setLoading(false);
     })();
     return () => {
@@ -405,12 +450,20 @@ export function K2TalksDashboard() {
           icon={Send}
           tone="success"
         />
-        <KpiCard
-          label="Templates Meta"
-          value={templatesCount}
-          icon={FileText}
-          tone="info"
-        />
+        <button
+          type="button"
+          onClick={() => setTemplatesModalOpen(true)}
+          className="text-left focus:outline-none focus:ring-2 focus:ring-cyan-500/40 rounded-2xl"
+          title="Ver distribuição por template"
+        >
+          <KpiCard
+            label="Templates Meta"
+            value={templatesCount}
+            icon={FileText}
+            tone="info"
+            description="Clique para ver por template"
+          />
+        </button>
         <KpiCard
           label="Taxa de sucesso"
           value={`${stats.successRate}%`}
@@ -552,6 +605,48 @@ export function K2TalksDashboard() {
           )}
         </Card>
       </div>
+
+      <Dialog open={templatesModalOpen} onOpenChange={setTemplatesModalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-cyan-400" />
+              Templates Meta — distribuição
+            </DialogTitle>
+            <DialogDescription>
+              Total {templatesCount} envios no período selecionado. Distribuição derivada de
+              <span className="font-mono"> bucket_key + dias_atraso_at_send</span> em <span className="font-mono">k2cob_outreach</span>.
+            </DialogDescription>
+          </DialogHeader>
+          {templatesBreakdown.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">Sem envios no período.</p>
+          ) : (
+            <ul className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+              {templatesBreakdown.map((r) => {
+                const pct = templatesCount > 0 ? Math.round((r.count / templatesCount) * 100) : 0;
+                return (
+                  <li key={r.template} className="rounded-lg border border-white/10 bg-slate-900/40 px-3 py-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-mono text-slate-200 truncate" title={r.template}>
+                        {r.template}
+                      </span>
+                      <span className="text-xs tabular-nums text-slate-100 font-semibold">
+                        {r.count} <span className="text-slate-400 font-normal">({pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full rounded bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-cyan-500/70"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
