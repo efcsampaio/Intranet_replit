@@ -67,6 +67,7 @@ interface ConvRow {
   pix_sent_at: string | null;
   closing_note: string | null;
   closed_by: string | null;
+  origem: string | null;
 }
 
 function startOfMonthSP(): Date {
