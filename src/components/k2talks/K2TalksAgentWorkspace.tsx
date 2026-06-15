@@ -1305,7 +1305,7 @@ export default function K2TalksAgentWorkspace({
                           <SelectValue placeholder="Selecionar fila" />
                         </SelectTrigger>
                         <SelectContent>
-                          {queues.filter((q) => q.key !== openConv.queue_key).map((q) => (
+                          {allQueues.filter((q) => q.key !== openConv.queue_key).map((q) => (
                             <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>
                           ))}
                         </SelectContent>
