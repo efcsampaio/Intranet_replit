@@ -233,12 +233,14 @@ export default function K2CobSupervisorCardModal({
     let sucesso = 0;
     let semSucesso = 0;
     let outros = 0;
+    let auto = 0;
     rows.forEach((r) => {
+      if (r.payment_confirmed_at && r.pix_sent_at) auto++;
       if (r.outcome === "sucesso") sucesso++;
       else if (r.outcome === "sem_sucesso") semSucesso++;
       else outros++;
     });
-    return { sucesso, semSucesso, outros, total: rows.length };
+    return { sucesso, semSucesso, outros, auto, total: rows.length };
   }, [rows, bucket]);
 
   const selected = useMemo(
