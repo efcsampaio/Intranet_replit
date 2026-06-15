@@ -155,7 +155,8 @@ export default function K2TalksAgentWorkspace({
         .eq("active", true)
         .order("name");
 
-      let available = (((allQueues as any[]) ?? []) as QueueRow[]).filter(supportedQueue);
+      const allSupported = (((allQueues as any[]) ?? []) as QueueRow[]).filter(supportedQueue);
+      let available = allSupported;
       if (!allowQueueFilter) {
         const { data: memberships } = await supabase
           .from("k2talks_queue_agents" as any)
@@ -168,6 +169,7 @@ export default function K2TalksAgentWorkspace({
       if (initialQueueKey) available = available.filter((q) => allowQueueFilter || q.key === initialQueueKey);
       if (!mounted) return;
       setQueues(available);
+      setAllQueues(allSupported);
     })();
     return () => { mounted = false; };
   }, [user?.id, allowQueueFilter, initialQueueKey]);
