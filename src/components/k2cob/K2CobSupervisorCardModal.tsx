@@ -233,12 +233,14 @@ export default function K2CobSupervisorCardModal({
     let sucesso = 0;
     let semSucesso = 0;
     let outros = 0;
+    let auto = 0;
     rows.forEach((r) => {
+      if (r.payment_confirmed_at && r.pix_sent_at) auto++;
       if (r.outcome === "sucesso") sucesso++;
       else if (r.outcome === "sem_sucesso") semSucesso++;
       else outros++;
     });
-    return { sucesso, semSucesso, outros, total: rows.length };
+    return { sucesso, semSucesso, outros, auto, total: rows.length };
   }, [rows, bucket]);
 
   const selected = useMemo(
@@ -350,6 +352,15 @@ export default function K2CobSupervisorCardModal({
                     <span className="inline-flex items-center gap-1.5 text-amber-300">
                       <span className="h-2 w-2 rounded-sm bg-amber-500" /> Outros{" "}
                       <strong>{outcomeStats.outros}</strong>
+                    </span>
+                  )}
+                  {outcomeStats.auto > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-cyan-300">
+                      <span className="h-2 w-2 rounded-sm bg-cyan-500" /> ✓ AUTO{" "}
+                      <strong>{outcomeStats.auto}</strong>
+                      <span className="text-muted-foreground">
+                        ({outcomeStats.total ? Math.round((outcomeStats.auto / outcomeStats.total) * 100) : 0}%)
+                      </span>
                     </span>
                   )}
                 </div>
