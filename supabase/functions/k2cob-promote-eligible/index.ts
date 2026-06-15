@@ -207,15 +207,10 @@ Deno.serve(async (req) => {
 
       const nowIso = new Date().toISOString();
 
-      // Verifica cota piloto (20 globais)
-      const { count: pilotCount } = await admin
-        .from("k2cob_conversations")
-        .select("id", { count: "exact", head: true })
-        .eq("origem", "click_pix_pilot");
-      const isPilot = Number(pilotCount ?? 0) < 20;
-
+      // Garantido pelo gate no topo do loop: aqui sempre é pilot.
       const convPatch: Record<string, unknown> = {
         status: "aguardando_pagamento",
+        origem: "click_pix_pilot",
         assigned_to: null,
         assigned_at: null,
         last_message_at: nowIso,
@@ -224,7 +219,6 @@ Deno.serve(async (req) => {
         payment_confirmed_at: null,
         payment_checked_at: null,
       };
-      if (isPilot) convPatch.origem = "click_pix_pilot";
 
       await admin.from("k2cob_conversations").update(convPatch).eq("id", conv.id);
 
