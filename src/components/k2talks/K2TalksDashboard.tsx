@@ -607,15 +607,15 @@ export function K2TalksDashboard() {
       </div>
 
       <Dialog open={templatesModalOpen} onOpenChange={setTemplatesModalOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg bg-slate-900 border-slate-800 text-slate-100">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 text-slate-100">
               <FileText className="h-4 w-4 text-cyan-400" />
               Templates Meta — distribuição
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-slate-400">
               Total {templatesCount} envios no período selecionado. Distribuição derivada de
-              <span className="font-mono"> bucket_key + dias_atraso_at_send</span> em <span className="font-mono">k2cob_outreach</span>.
+              <span className="font-mono text-slate-300"> bucket_key + dias_atraso_at_send</span> em <span className="font-mono text-slate-300">k2cob_outreach</span>.
             </DialogDescription>
           </DialogHeader>
           {templatesBreakdown.length === 0 ? (
