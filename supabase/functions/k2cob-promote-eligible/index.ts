@@ -244,7 +244,7 @@ Deno.serve(async (req) => {
       ]);
 
       item.sent = true;
-      item.pilot = isPilot;
+      item.pilot = true;
       results.push(item);
       promoted++;
     }
