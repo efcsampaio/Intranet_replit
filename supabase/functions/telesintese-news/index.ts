@@ -95,13 +95,20 @@ Deno.serve(async (req) => {
       );
     }
 
-    const res = await fetch(FEED_URL, {
-      headers: { "User-Agent": "Mozilla/5.0 IntranetK2/1.0" },
-    });
-    if (!res.ok) {
-      throw new Error(`Feed status ${res.status}`);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s
+    let xml: string;
+    try {
+      const res = await fetch(FEED_URL, {
+        headers: { "User-Agent": "Mozilla/5.0 IntranetK2/1.0" },
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Feed status ${res.status}`);
+      xml = await res.text();
+    } finally {
+      clearTimeout(timeoutId);
     }
-    const xml = await res.text();
+
     const items = parseFeed(xml).slice(0, 10);
     cache = { items, expiresAt: now + CACHE_TTL_MS };
 
@@ -112,9 +119,16 @@ Deno.serve(async (req) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("[telesintese-news] error:", message);
+    // Fallback: serve cache antigo (mesmo expirado) se existir, evita tela em branco.
+    if (cache && cache.items.length > 0) {
+      return new Response(
+        JSON.stringify({ items: cache.items, cached: true, stale: true, error: message }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     return new Response(
       JSON.stringify({ error: message, items: [] }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 });
