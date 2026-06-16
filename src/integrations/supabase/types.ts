@@ -1916,6 +1916,38 @@ export type Database = {
           },
         ]
       }
+      k2cob_payment_checks: {
+        Row: {
+          check_count: number
+          checked_at: string
+          conversation_id: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          check_count?: number
+          checked_at?: string
+          conversation_id: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          check_count?: number
+          checked_at?: string
+          conversation_id?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "k2cob_payment_checks_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "k2cob_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       k2cob_projecao_inadimplencia_base: {
         Row: {
           ano: number
