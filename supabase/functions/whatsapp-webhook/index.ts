@@ -541,6 +541,16 @@ Deno.serve(async (req) => {
         } else {
           console.log("[webhook] churn_campaigns bumped", { campaignId: activeCamp.id, patch });
         }
+        // Cliente respondeu a uma campanha de winback ativa → garante que a
+        // conversa apareça na fila Comercial do K2Talks (somente quem
+        // interagiu de fato, evitando lotar a fila com não-respondentes).
+        if (conversationId) {
+          await admin
+            .from("whatsapp_conversations")
+            .update({ queue_key: "comercial" })
+            .eq("id", conversationId)
+            .is("queue_key", null);
+        }
       }
     } catch (e) {
       console.error("[webhook] failed to bump churn_campaigns on inbound:", {
