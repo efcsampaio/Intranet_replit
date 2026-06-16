@@ -226,7 +226,7 @@ async function dispatchBucket(
             .eq("id", conversationId);
         }
 
-        await admin.from("k2cob_outreach").insert({
+        const { error: outreachErr } = await admin.from("k2cob_outreach").insert({
           ixc_contract_id: contractId,
           ixc_client_id: String(alvo.ixc_client_id ?? ""),
           conversation_id: conversationId,
@@ -235,7 +235,12 @@ async function dispatchBucket(
           bucket_key: bucket,
           status_label_at_send: alvo.status_label,
           dias_atraso_at_send: Number(alvo.dias_atraso ?? 0),
-        }).then(() => {}, () => {});
+        });
+        if (outreachErr) {
+          // Unique-violation = corrida com outro disparo no mesmo dia/bucket.
+          // Loga e segue (a mensagem já foi enviada uma vez).
+          console.warn(`[auto-dispatch][${bucket}] outreach insert error:`, outreachErr.message);
+        }
 
         recentSent.add(contractId);
 
