@@ -54,13 +54,23 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     const todayISO = startOfTodaySP().toISOString();
     const monthISO = startOfMonthSP().toISOString();
 
-    // conversas atuais
-    const { data: convs } = await supabase
-      .from("k2cob_conversations" as any)
-      .select("id, status, assigned_to, assigned_at, closed_at, last_inbound_at, last_message_at, created_at")
-      .limit(2000);
+    // conversas atuais — divide em duas queries server-side filtradas
+    // (usa idx_k2cob_conv_open_lastmsg e idx_k2cob_conv_closed_month)
+    const [{ data: abertasRaw }, { data: encerradasRaw }] = await Promise.all([
+      supabase
+        .from("k2cob_conversations" as any)
+        .select("id, status, assigned_to, assigned_at, closed_at, last_inbound_at, last_message_at, created_at")
+        .neq("status", "encerrada")
+        .limit(2000),
+      supabase
+        .from("k2cob_conversations" as any)
+        .select("id, status, assigned_to, assigned_at, closed_at, last_inbound_at, last_message_at, created_at")
+        .eq("status", "encerrada")
+        .gte("closed_at", monthISO)
+        .limit(5000),
+    ]);
 
-    const list = (convs as any[]) ?? [];
+    const list = [...((abertasRaw as any[]) ?? []), ...((encerradasRaw as any[]) ?? [])];
     const aguardando = list.filter((c) => c.status === "aguardando");
     const ativas = list.filter((c) => c.status === "em_atendimento");
     const aguardandoPag = list.filter((c) => c.status === "aguardando_pagamento");
