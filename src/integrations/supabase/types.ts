@@ -3500,6 +3500,13 @@ export type Database = {
           out_prefixo_nap: string
         }[]
       }
+      atualizar_descricoes_naps_if_stale: {
+        Args: never
+        Returns: {
+          executed: boolean
+          rows_affected: number
+        }[]
+      }
       caixas_proximas: {
         Args: {
           p_excluir?: number
