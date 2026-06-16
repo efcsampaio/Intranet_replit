@@ -221,10 +221,14 @@ Deno.serve(async (req) => {
         pix_sent_at: nowIso,
         pix_titulo_id: pix.tituloId ?? null,
         payment_confirmed_at: null,
-        payment_checked_at: null,
       };
 
       await admin.from("k2cob_conversations").update(convPatch).eq("id", conv.id);
+      // Limpa telemetria de checagem (fora do realtime)
+      await admin
+        .from("k2cob_payment_checks")
+        .delete()
+        .eq("conversation_id", conv.id);
 
       await admin.from("k2cob_messages").insert([
         {

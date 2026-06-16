@@ -914,7 +914,6 @@ Deno.serve(async (req) => {
                 convPatch.pix_sent_at = new Date().toISOString();
                 convPatch.pix_titulo_id = result.tituloId ?? null;
                 convPatch.payment_confirmed_at = null;
-                convPatch.payment_checked_at = null;
                 // Pilot tag (só se ainda há cota e a conversa não tem origem fixa)
                 if (isPilot && !(kconv as any)?.origem) {
                   convPatch.origem = "click_pix_pilot";
@@ -924,6 +923,13 @@ Deno.serve(async (req) => {
                 .from("k2cob_conversations")
                 .update(convPatch)
                 .eq("id", kconv.id);
+              // Limpa telemetria de checagem (novo ciclo de PIX) — fora do realtime
+              if (result.ok && result.code && !handoffOnFail) {
+                await admin
+                  .from("k2cob_payment_checks")
+                  .delete()
+                  .eq("conversation_id", kconv.id);
+              }
             }
           } catch (e) {
             console.warn("[webhook] k2cob mirror/enqueue failed:", e);

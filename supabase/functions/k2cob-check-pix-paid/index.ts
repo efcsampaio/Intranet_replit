@@ -180,14 +180,20 @@ Deno.serve(async (req) => {
     }
 
     const nowIso = new Date().toISOString();
-    const patch: Record<string, unknown> = { payment_checked_at: nowIso };
+    // payment_confirmed_at é mudança real → conversations (dispara realtime)
     if (paid) {
-      patch.payment_confirmed_at = paidAt ?? nowIso;
+      await admin
+        .from("k2cob_conversations")
+        .update({ payment_confirmed_at: paidAt ?? nowIso })
+        .eq("id", conversation_id);
     }
+    // Telemetria da checagem → tabela separada (fora do realtime)
     await admin
-      .from("k2cob_conversations")
-      .update(patch)
-      .eq("id", conversation_id);
+      .from("k2cob_payment_checks")
+      .upsert(
+        { conversation_id, checked_at: nowIso, check_count: 1 },
+        { onConflict: "conversation_id" },
+      );
 
     // Cópia aos masters: 1ª confirmação de PIX pago
     if (paid) {

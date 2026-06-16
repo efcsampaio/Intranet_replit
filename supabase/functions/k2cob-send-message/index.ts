@@ -256,7 +256,6 @@ Deno.serve(async (req) => {
       if (pixTituloId) convPatch.pix_titulo_id = pixTituloId;
       // Reset confirmação anterior (novo PIX, novo ciclo de espera)
       convPatch.payment_confirmed_at = null;
-      convPatch.payment_checked_at = null;
     } else if (conv.status !== "aguardando_pagamento") {
       convPatch.status = "em_atendimento";
     }
@@ -265,6 +264,14 @@ Deno.serve(async (req) => {
       .from("k2cob_conversations")
       .update(convPatch)
       .eq("id", conv.id);
+
+    if (hasPix) {
+      // Limpa telemetria de checagem (novo ciclo) — tabela fora do realtime
+      await admin
+        .from("k2cob_payment_checks")
+        .delete()
+        .eq("conversation_id", conv.id);
+    }
 
 
     // Registrar outreach (funil de cobrança) — vincula mensagem ao bucket do contrato no momento do envio
