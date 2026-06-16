@@ -356,6 +356,27 @@ async function executeHandoffFinanceiro(opts: {
   }
   console.log("[handoff-financeiro] campaign marked as pendencia_financeira", campaign.id);
 
+  // Roteia a conversa para a fila K2Talks "comercial" para que a equipe
+  // assuma o atendimento (mesmo padrão do handoff_commercial). Sem isso a
+  // conversa fica órfã, sem queue_key, e ninguém vê o pedido financeiro.
+  try {
+    const routed = await routeConversationToComercialQueue({
+      admin,
+      conversationId: campaign.conversation_id ?? null,
+      phone,
+      leadId: null,
+    });
+    if (!routed.ok) {
+      console.error("[handoff-financeiro] roteamento p/ fila K2Talks comercial falhou", { error: routed.error });
+    } else {
+      console.log("[handoff-financeiro] roteado p/ fila K2Talks comercial", { conv: routed.conversation_id });
+    }
+  } catch (err) {
+    console.error("[handoff-financeiro] erro no roteamento p/ comercial", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+
   // Notifica equipe via WhatsApp respeitando janela de 24h (free vs template)
   if (cloudCreds && handoffNumber) {
     const r = await sendHandoffMessage({
