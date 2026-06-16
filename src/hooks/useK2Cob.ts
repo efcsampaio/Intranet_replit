@@ -50,7 +50,7 @@ export function useK2CobConversations() {
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
         load();
-      }, 1500);
+      }, 4000);
     };
     load();
 
