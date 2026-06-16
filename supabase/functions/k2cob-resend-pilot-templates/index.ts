@@ -218,10 +218,14 @@ Deno.serve(async (req) => {
           pix_sent_at: null,
           pix_titulo_id: null,
           payment_confirmed_at: null,
-          payment_checked_at: null,
           unread_count: 0,
         })
         .eq("id", conv.id);
+      // Limpa telemetria de checagem (fora do realtime)
+      await admin
+        .from("k2cob_payment_checks")
+        .delete()
+        .eq("conversation_id", conv.id);
 
       item.sent = true;
       results.push(item);

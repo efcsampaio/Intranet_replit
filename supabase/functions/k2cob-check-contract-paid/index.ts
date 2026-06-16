@@ -160,12 +160,10 @@ Deno.serve(async (req) => {
             })
             .eq("ixc_contract_id", String(c.ixc_contract_id));
           if (aberto.titulos === 0 || aberto.valor <= 0) {
+            // Mudança real: dispara realtime (raro)
             await admin
               .from("k2cob_conversations")
-              .update({
-                payment_confirmed_at: nowIso,
-                payment_checked_at: nowIso,
-              })
+              .update({ payment_confirmed_at: nowIso })
               .eq("id", c.id);
             paid.push({
               conversation_id: c.id,
@@ -181,12 +179,15 @@ Deno.serve(async (req) => {
               url: "/k2cob",
               dedupeKey: `k2cob-paid:${c.ixc_contract_id}`,
             }).catch(() => {});
-          } else {
-            await admin
-              .from("k2cob_conversations")
-              .update({ payment_checked_at: nowIso })
-              .eq("id", c.id);
           }
+          // Telemetria de checagem vai p/ tabela separada (fora do realtime)
+          // tanto quando pago quanto quando não pago
+          await admin
+            .from("k2cob_payment_checks")
+            .upsert(
+              { conversation_id: c.id, checked_at: nowIso, check_count: 1 },
+              { onConflict: "conversation_id" },
+            );
         } catch (e) {
           console.warn("[check-contract-paid] err", c.id, String(e).slice(0, 160));
         }
