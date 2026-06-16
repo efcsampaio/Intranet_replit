@@ -32,6 +32,7 @@ export function useK2CobConversations() {
 
   useEffect(() => {
     let mounted = true;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const load = async () => {
       const { data } = await supabase
         .from("k2cob_conversations" as any)
@@ -44,6 +45,13 @@ export function useK2CobConversations() {
       setConversations((data as any) ?? []);
       setLoading(false);
     };
+    const scheduleLoad = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        load();
+      }, 1500);
+    };
     load();
 
     const channel = supabase
@@ -51,12 +59,13 @@ export function useK2CobConversations() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "k2cob_conversations" },
-        () => load(),
+        () => scheduleLoad(),
       )
       .subscribe();
 
     return () => {
       mounted = false;
+      if (debounceTimer) clearTimeout(debounceTimer);
       supabase.removeChannel(channel);
     };
   }, []);

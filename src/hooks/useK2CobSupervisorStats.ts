@@ -154,14 +154,22 @@ export function useK2CobSupervisorStats(): SupervisorStats {
   }, []);
 
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleLoad = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        load();
+      }, 2000);
+    };
     load();
-    const t = setInterval(load, 15_000);
+    const t = setInterval(load, 30_000);
     const ch1 = supabase
       .channel("k2cob_sup_conv")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "k2cob_conversations" },
-        () => load(),
+        () => scheduleLoad(),
       )
       .subscribe();
     const ch2 = supabase
@@ -169,10 +177,11 @@ export function useK2CobSupervisorStats(): SupervisorStats {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "k2cob_agent_presence" },
-        () => load(),
+        () => scheduleLoad(),
       )
       .subscribe();
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       clearInterval(t);
       supabase.removeChannel(ch1);
       supabase.removeChannel(ch2);
