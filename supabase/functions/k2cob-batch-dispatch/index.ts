@@ -315,7 +315,7 @@ Deno.serve(async (req) => {
             .eq("id", conversationId);
         }
 
-        await admin.from("k2cob_outreach").insert({
+        const { error: outreachErr } = await admin.from("k2cob_outreach").insert({
           ixc_contract_id: contractId,
           ixc_client_id: String(alvo.ixc_client_id ?? ""),
           conversation_id: conversationId,
@@ -324,7 +324,10 @@ Deno.serve(async (req) => {
           bucket_key: bucket,
           status_label_at_send: alvo.status_label,
           dias_atraso_at_send: Number(alvo.dias_atraso ?? 0),
-        }).then(() => {}, () => {});
+        });
+        if (outreachErr) {
+          console.warn("[k2cob-batch-dispatch] outreach insert error:", outreachErr.message);
+        }
 
         alreadySent.add(contractId);
 
