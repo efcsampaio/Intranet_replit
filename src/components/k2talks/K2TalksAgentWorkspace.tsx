@@ -885,8 +885,11 @@ export default function K2TalksAgentWorkspace({
 
   const openQueueTransfer = () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
-    const targetQueue = queues.find((q) => q.key === transferQueueKey);
-    if (!targetQueue) return;
+    const targetQueue = allQueues.find((q) => q.key === transferQueueKey);
+    if (!targetQueue) {
+      toast.error("Fila de destino não encontrada.");
+      return;
+    }
     const targetTable = effectiveConversationTable(targetQueue);
     // Suportamos: whatsapp_conversations e k2cob_conversations (inclusive Retenção Final via origem=retencao_final).
     if (targetTable !== "whatsapp_conversations" && targetTable !== "k2cob_conversations") {
@@ -899,8 +902,11 @@ export default function K2TalksAgentWorkspace({
 
   const handleConfirmQueueTransfer = async () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
-    const targetQueue = queues.find((q) => q.key === transferQueueKey);
-    if (!targetQueue) return;
+    const targetQueue = allQueues.find((q) => q.key === transferQueueKey);
+    if (!targetQueue) {
+      toast.error("Fila de destino não encontrada.");
+      return;
+    }
     setActing(true);
     try {
       const toAgent = queueTransferAgentId || null;
