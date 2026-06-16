@@ -170,10 +170,11 @@ export function useK2CobSupervisorStats(): SupervisorStats {
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
         load();
-      }, 2000);
+      }, 5000);
     };
     load();
-    const t = setInterval(load, 30_000);
+    // Safety net: refetch a cada 2min caso realtime caia (era 30s antes)
+    const t = setInterval(load, 120_000);
     const ch1 = supabase
       .channel("k2cob_sup_conv")
       .on(
