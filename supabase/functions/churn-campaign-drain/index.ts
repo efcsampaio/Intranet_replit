@@ -105,16 +105,23 @@ Deno.serve(async (req) => {
       if (!conversationId) {
         const { data: existing } = await admin
           .from("whatsapp_conversations")
-          .select("id")
+          .select("id, queue_key")
           .eq("phone", phone)
           .order("last_message_at", { ascending: false })
           .limit(1)
           .maybeSingle();
-        if (existing?.id) conversationId = existing.id;
-        else {
+        if (existing?.id) {
+          conversationId = existing.id;
+          // Conversas de winback sempre visíveis na fila Comercial do K2Talks.
+          if (existing.queue_key !== "comercial") {
+            await admin.from("whatsapp_conversations")
+              .update({ queue_key: "comercial" })
+              .eq("id", conversationId);
+          }
+        } else {
           const { data: nc } = await admin
             .from("whatsapp_conversations")
-            .insert({ phone, status: "open" })
+            .insert({ phone, status: "open", queue_key: "comercial" })
             .select("id")
             .single();
           conversationId = nc?.id ?? null;
