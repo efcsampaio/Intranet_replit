@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.k2cob-auto-dispatch-all]
 verify_jwt = false
+
+[functions.k2cob-hourly-summary]
+verify_jwt = false
