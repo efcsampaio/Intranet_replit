@@ -889,15 +889,17 @@ Deno.serve(async (req) => {
               //    supervisor abria o card e via só os outbounds, sem entender
               //    o que o cliente disse.
               const inboundCreatedAt = new Date().toISOString();
-              await admin.from("k2cob_messages").insert({
+              const { error: inboundMirrorErr } = await admin.from("k2cob_messages").insert({
                 conversation_id: kconv.id,
                 direction: "inbound",
                 body: text,
                 wa_message_id: (messageMetadata as any)?.message_id ?? null,
                 wa_status: "delivered",
                 created_at: inboundCreatedAt,
-                metadata: { kind: "k2cob_pix_click" },
               } as any);
+              if (inboundMirrorErr) {
+                console.error("[webhook] k2cob inbound mirror failed:", inboundMirrorErr);
+              }
               k2cobPixInboundMirrored = true;
 
               // 2) Outbounds (texto + código PIX) com timestamps posteriores
