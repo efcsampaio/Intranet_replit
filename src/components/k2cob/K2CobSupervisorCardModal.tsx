@@ -47,7 +47,17 @@ const titles: Record<SupervisorBucket, string> = {
   fila: "Fila — Aguardando atendimento",
   em_atendimento: "Em atendimento",
   aguardando_pagamento: "Aguardando pagamento",
-  encerradas_periodo: "Encerradas no período (mês)",
+  encerradas_periodo: "Encerradas no período",
+};
+
+type PeriodKey = "dia" | "semana" | "mes" | "semestre" | "ano";
+
+const periodLabels: Record<PeriodKey, string> = {
+  dia: "Hoje",
+  semana: "Esta semana",
+  mes: "Este mês",
+  semestre: "Últimos 6 meses",
+  ano: "Este ano",
 };
 
 interface ConvRow {
@@ -70,11 +80,32 @@ interface ConvRow {
   origem: string | null;
 }
 
-function startOfMonthSP(): Date {
-  const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-  nowSP.setDate(1);
-  nowSP.setHours(0, 0, 0, 0);
-  return nowSP;
+function nowSP(): Date {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+}
+
+function startOfPeriodSP(period: PeriodKey): Date {
+  const d = nowSP();
+  d.setHours(0, 0, 0, 0);
+  if (period === "dia") return d;
+  if (period === "semana") {
+    const day = d.getDay(); // 0=dom..6=sáb — usa segunda como início
+    const diff = (day + 6) % 7;
+    d.setDate(d.getDate() - diff);
+    return d;
+  }
+  if (period === "mes") {
+    d.setDate(1);
+    return d;
+  }
+  if (period === "semestre") {
+    d.setMonth(d.getMonth() - 6);
+    d.setDate(1);
+    return d;
+  }
+  // ano
+  d.setMonth(0, 1);
+  return d;
 }
 
 export default function K2CobSupervisorCardModal({
