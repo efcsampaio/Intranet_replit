@@ -225,7 +225,7 @@ export default function K2CobSupervisorCardModal({
     return () => {
       cancelled = true;
     };
-  }, [open, bucket]);
+  }, [open, bucket, period]);
 
   const filtered = useMemo(() => {
     const base = !search.trim()
