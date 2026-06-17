@@ -84,6 +84,7 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
           name: name.trim() || undefined,
           role,
           must_change_password: mustChange,
+          queue_keys: queueKeys,
         },
       });
 
