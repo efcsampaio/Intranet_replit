@@ -157,17 +157,35 @@ Deno.serve(async (req) => {
 
     // Carrega blacklist + protegidos por retenção final + contratos que JÁ
     // receberam outreach nesse bucket (evita reenviar e respeita exclusões).
-    const [bl, rf, sentRes] = await Promise.all([
+    // PAGINA o select de outreach — PostgREST corta em 1000 linhas e buckets
+    // como atr_ate_7 facilmente ultrapassam (3k+), o que truncava o Set e
+    // permitia reenvio do mesmo template para o mesmo contrato.
+    const [bl, rf] = await Promise.all([
       loadBlacklist(admin),
       loadRetencaoFinalProtegidos(admin),
-      admin
-        .from("k2cob_outreach")
-        .select("ixc_contract_id")
-        .eq("bucket_key", bucket),
     ]);
-    const alreadySent = new Set<string>(
-      ((sentRes.data ?? []) as any[]).map((r) => String(r.ixc_contract_id)),
-    );
+    const alreadySent = new Set<string>();
+    {
+      const PAGE = 1000;
+      let from = 0;
+      while (true) {
+        const { data, error } = await admin
+          .from("k2cob_outreach")
+          .select("ixc_contract_id")
+          .eq("bucket_key", bucket)
+          .range(from, from + PAGE - 1);
+        if (error) {
+          console.error(`[batch-dispatch][${bucket}] alreadySent query error:`, error.message);
+          break;
+        }
+        const rows = (data ?? []) as any[];
+        for (const r of rows) alreadySent.add(String(r.ixc_contract_id));
+        if (rows.length < PAGE) break;
+        from += PAGE;
+      }
+    }
+    console.log(`[batch-dispatch][${bucket}] alreadySent set size: ${alreadySent.size}`);
+
 
     // Busca candidatos do bucket
     let query = admin
