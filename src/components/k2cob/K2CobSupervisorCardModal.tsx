@@ -260,20 +260,52 @@ export default function K2CobSupervisorCardModal({
     [filtered, page],
   );
 
-  const outcomeStats = useMemo(() => {
-    if (bucket !== "encerradas_periodo") return null;
-    let sucesso = 0;
-    let semSucesso = 0;
-    let outros = 0;
-    let auto = 0;
-    rows.forEach((r) => {
-      if (r.payment_confirmed_at && r.pix_sent_at) auto++;
-      if (r.outcome === "sucesso") sucesso++;
-      else if (r.outcome === "sem_sucesso") semSucesso++;
-      else outros++;
-    });
-    return { sucesso, semSucesso, outros, auto, total: rows.length };
-  }, [rows, bucket]);
+  // Contagens server-side (não dependem do .limit(500) da lista paginada)
+  const [outcomeStats, setOutcomeStats] = useState<{
+    sucesso: number;
+    semSucesso: number;
+    outros: number;
+    auto: number;
+    total: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!open || bucket !== "encerradas_periodo") {
+      setOutcomeStats(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const startISO = startOfPeriodSP(period).toISOString();
+      const base = () =>
+        supabase
+          .from("k2cob_conversations" as any)
+          .select("id", { count: "exact", head: true })
+          .eq("status", "encerrada")
+          .gte("closed_at", startISO);
+      const [totalRes, sucessoRes, semSucessoRes, autoRes] = await Promise.all([
+        base(),
+        base().eq("outcome", "sucesso"),
+        base().eq("outcome", "sem_sucesso"),
+        base().not("pix_sent_at", "is", null).not("payment_confirmed_at", "is", null),
+      ]);
+      if (cancelled) return;
+      const total = totalRes.count ?? 0;
+      const sucesso = sucessoRes.count ?? 0;
+      const semSucesso = semSucessoRes.count ?? 0;
+      const auto = autoRes.count ?? 0;
+      setOutcomeStats({
+        sucesso,
+        semSucesso,
+        outros: Math.max(0, total - sucesso - semSucesso),
+        auto,
+        total,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, bucket, period]);
 
   const selected = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
