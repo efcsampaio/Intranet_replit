@@ -740,6 +740,17 @@ function SupervisorConversationDetail({
               const prev = idx > 0 ? messages[idx - 1] : null;
               const showHistDivider = isImported && !(prev as any)?.imported_from;
               const showEndDivider = !isImported && (prev as any)?.imported_from;
+              const bodyNorm = (m.body || "").trim().toLowerCase();
+              const isPixClick =
+                !out &&
+                !isImported &&
+                (/quero\s*receber\s*o?\s*pix/.test(bodyNorm) ||
+                  /^(me\s*manda|envia|manda|enviar|mandar)\s*(o\s*)?pix/.test(bodyNorm) ||
+                  /desbloque[ia].*pix/.test(bodyNorm) ||
+                  /pix.*desbloque[ia]/.test(bodyNorm) ||
+                  bodyNorm === "pix" ||
+                  bodyNorm === "quero o pix" ||
+                  bodyNorm === "quero pix");
               return (
                 <div key={m.id}>
                   {showHistDivider && (
@@ -764,8 +775,14 @@ function SupervisorConversationDetail({
                           ? "bg-cyan-600/80 text-white"
                           : "bg-slate-800/80 text-slate-100 border border-slate-700/60",
                         isImported && "opacity-70",
+                        isPixClick && "ring-1 ring-emerald-400/60 bg-emerald-900/30 border-emerald-500/40",
                       )}
                     >
+                      {isPixClick && (
+                        <div className="mb-1 inline-flex items-center gap-1 rounded-sm bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-emerald-300">
+                          ✓ Cliente aceitou — pediu o PIX
+                        </div>
+                      )}
                       {m.body || <em className="opacity-70">[mídia]</em>}
                       <div
                         className={cn(
@@ -785,6 +802,13 @@ function SupervisorConversationDetail({
                       </div>
                     </div>
                   </div>
+                  {isPixClick && (
+                    <div className="my-2 flex items-center gap-2 text-[9px] uppercase tracking-wider text-emerald-400/80">
+                      <div className="flex-1 border-t border-emerald-500/30" />
+                      <span>PIX enviado automaticamente após o aceite</span>
+                      <div className="flex-1 border-t border-emerald-500/30" />
+                    </div>
+                  )}
                 </div>
               );
             })
