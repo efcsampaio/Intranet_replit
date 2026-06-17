@@ -883,13 +883,34 @@ Deno.serve(async (req) => {
 
 
             if (kconv?.id) {
-              const outboundMessages = [
+              // 1) Espelha primeiro a MENSAGEM INBOUND do cliente (o clique "Quero
+              //    receber o PIX") para o histórico ficar na ordem correta:
+              //    cliente clicou → IA respondeu → código PIX. Sem isso, o
+              //    supervisor abria o card e via só os outbounds, sem entender
+              //    o que o cliente disse.
+              const inboundCreatedAt = new Date().toISOString();
+              await admin.from("k2cob_messages").insert({
+                conversation_id: kconv.id,
+                direction: "inbound",
+                body: text,
+                wa_message_id: (messageMetadata as any)?.message_id ?? null,
+                wa_status: "delivered",
+                created_at: inboundCreatedAt,
+                metadata: { kind: "k2cob_pix_click" },
+              } as any);
+              k2cobPixInboundMirrored = true;
+
+              // 2) Outbounds (texto + código PIX) com timestamps posteriores
+              //    para garantir a ordenação correta no histórico.
+              const outboundBaseTs = Date.now() + 1;
+              const outboundMessages: any[] = [
                 {
                   conversation_id: kconv.id,
                   direction: "outbound",
                   body: replyText,
                   wa_message_id: waId,
                   wa_status: waId ? "sent" : "failed",
+                  created_at: new Date(outboundBaseTs).toISOString(),
                 },
               ];
               if (pixCodeText) {
@@ -899,6 +920,7 @@ Deno.serve(async (req) => {
                   body: pixCodeText,
                   wa_message_id: pixWaId,
                   wa_status: pixWaId ? "sent" : "failed",
+                  created_at: new Date(outboundBaseTs + 1).toISOString(),
                 });
               }
               await admin.from("k2cob_messages").insert(outboundMessages);
