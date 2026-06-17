@@ -1478,15 +1478,19 @@ Deno.serve(async (req) => {
         }
 
 
-        await admin.from("k2cob_messages").insert({
-          conversation_id: kconv.id,
-          direction: "inbound",
-          body: text,
-          media_url: mediaUrl,
-          media_type: mediaType,
-          wa_message_id: (messageMetadata as any)?.message_id ?? null,
-          wa_status: "delivered",
-        });
+        // Evita duplicar quando o bloco "Quero receber o PIX" já gravou a
+        // mensagem inbound do clique na ordem correta (antes dos outbounds).
+        if (!k2cobPixInboundMirrored) {
+          await admin.from("k2cob_messages").insert({
+            conversation_id: kconv.id,
+            direction: "inbound",
+            body: text,
+            media_url: mediaUrl,
+            media_type: mediaType,
+            wa_message_id: (messageMetadata as any)?.message_id ?? null,
+            wa_status: "delivered",
+          });
+        }
         const patch: Record<string, unknown> = {
           last_message_at: new Date().toISOString(),
           last_inbound_at: new Date().toISOString(),
