@@ -332,6 +332,27 @@ export default function K2CobSupervisorCardModal({
 
         {!selected ? (
           <>
+            {bucket === "encerradas_periodo" && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-1">
+                  Período:
+                </span>
+                {(Object.keys(periodLabels) as PeriodKey[]).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setPeriod(p)}
+                    className={cn(
+                      "px-2 py-1 rounded text-[11px] border transition-colors",
+                      period === p
+                        ? "bg-cyan-500/20 border-cyan-400/60 text-cyan-100"
+                        : "bg-slate-900 border-white/10 text-slate-300 hover:bg-white/5",
+                    )}
+                  >
+                    {periodLabels[p]}
+                  </button>
+                ))}
+              </div>
+            )}
             {outcomeStats && outcomeStats.total > 0 && (
               <div className="rounded-lg border border-white/10 bg-slate-900/60 p-3 space-y-2">
                 <div className="flex items-center justify-between">
