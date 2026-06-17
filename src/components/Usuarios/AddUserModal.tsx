@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UserPlus, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { UserRole } from "@/contexts/AuthContext";
 import { glassCardClass, filterInputClass, pillButtonClass } from "@/lib/theme";
@@ -29,6 +29,25 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
   const [role, setRole] = useState<UserRole>("comercial");
   const [mustChange, setMustChange] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [queueKeys, setQueueKeys] = useState<string[]>([]);
+
+  const { data: queues } = useQuery({
+    queryKey: ["k2talks_queues_active"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("k2talks_queues")
+        .select("key, name")
+        .eq("active", true)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: open,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+  }, [open]);
 
   if (!open) return null;
 
@@ -38,6 +57,11 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
     setPassword("");
     setRole("comercial");
     setMustChange(true);
+    setQueueKeys([]);
+  }
+
+  function toggleQueue(key: string) {
+    setQueueKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -60,6 +84,7 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
           name: name.trim() || undefined,
           role,
           must_change_password: mustChange,
+          queue_keys: queueKeys,
         },
       });
 
@@ -158,6 +183,40 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
               ))}
             </select>
           </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
+              Filas K2Talks
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {(queues ?? []).map((q) => {
+                const active = queueKeys.includes(q.key);
+                return (
+                  <button
+                    type="button"
+                    key={q.key}
+                    onClick={() => toggleQueue(q.key)}
+                    className={
+                      "px-2.5 py-1 text-[11px] rounded-full border transition-colors " +
+                      (active
+                        ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-100"
+                        : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10")
+                    }
+                  >
+                    {q.name}
+                  </button>
+                );
+              })}
+              {!queues?.length && (
+                <span className="text-[11px] text-slate-500">Nenhuma fila ativa.</span>
+              )}
+            </div>
+            <p className="text-[10px] text-slate-500 mt-1">
+              O operador herda as permissões dos perfis atendentes da fila.
+            </p>
+          </div>
+
+
 
           <label className="flex items-center gap-2 text-xs text-slate-300 pt-1">
             <input
