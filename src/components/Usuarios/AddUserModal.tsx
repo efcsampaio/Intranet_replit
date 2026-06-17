@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UserPlus, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { UserRole } from "@/contexts/AuthContext";
 import { glassCardClass, filterInputClass, pillButtonClass } from "@/lib/theme";
@@ -29,6 +29,25 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
   const [role, setRole] = useState<UserRole>("comercial");
   const [mustChange, setMustChange] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [queueKeys, setQueueKeys] = useState<string[]>([]);
+
+  const { data: queues } = useQuery({
+    queryKey: ["k2talks_queues_active"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("k2talks_queues")
+        .select("key, name")
+        .eq("active", true)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: open,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+  }, [open]);
 
   if (!open) return null;
 
@@ -38,6 +57,11 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
     setPassword("");
     setRole("comercial");
     setMustChange(true);
+    setQueueKeys([]);
+  }
+
+  function toggleQueue(key: string) {
+    setQueueKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
   async function handleSubmit(e: React.FormEvent) {
