@@ -171,14 +171,8 @@ Deno.serve(async (req) => {
               valor_aberto: aberto.valor,
               paid_at: nowIso,
             });
-            // Notifica admins via push (fire-and-forget, com throttle por contrato)
-            notifyAdminsPush({
-              title: "K2Cob • Boleto pago",
-              body: `${c.client_name || c.phone || "Cliente"} quitou a dívida no IXC. Encerrar atendimento.`,
-              level: "alto",
-              url: "/k2cob",
-              dedupeKey: `k2cob-paid:${c.ixc_contract_id}`,
-            }).catch(() => {});
+            // Push individual de "Boleto pago" desativado — agora o resumo
+            // horário (k2cob-hourly-summary) consolida pagamentos e envios de PIX.
           }
           // Telemetria de checagem vai p/ tabela separada (fora do realtime)
           // tanto quando pago quanto quando não pago
