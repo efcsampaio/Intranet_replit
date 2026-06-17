@@ -727,12 +727,8 @@ Deno.serve(async (req) => {
               `Oi${firstName ? `, ${firstName}` : ""}! 💙\n` +
               `Vou te transferir agora para um atendente da K2 enviar o seu *PIX atualizado* em instantes. ` +
               `Pode aguardar nesse mesmo chat, tá bom? 🙏`;
-            await notifyAdminsPush({
-              title: "K2Cob: cliente pediu PIX — atendimento manual",
-              body: `${(alvo as any).client_name || phone} · contrato ${(alvo as any).ixc_contract_id} — enviar PIX manualmente`,
-              dedupeKey: `k2cob-pix-handoff:${(alvo as any).ixc_contract_id}`,
-              url: "/k2cob",
-            }).catch(() => {});
+            // Push individual de "cliente pediu PIX" foi desativado.
+            // Eventos entram no resumo horário enviado por k2cob-hourly-summary.
             // Cópia aos masters inscritos em K2Cob (ai_help)
             fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notify-master`, {
               method: "POST",
