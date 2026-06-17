@@ -113,17 +113,39 @@ async function dispatchBucket(
   const rule = BUCKET_RULES[bucket];
 
   // Cooldown: só pula contratos disparados nesse bucket nos últimos N dias.
+  // IMPORTANTE: PostgREST corta `.select()` em 1000 linhas. Buckets de alto
+  // volume (ex.: atr_ate_7 chega a 2k disparos/3 dias) precisam paginar OU
+  // o Set fica incompleto e o cron reenvia template no dia seguinte para o
+  // mesmo contrato. Já aconteceu (ver JOSE CLAILSON / contrato 10486).
   const cutoff = new Date(Date.now() - cooldownDays * 24 * 60 * 60 * 1000).toISOString();
-  const [bl, rf, recentRes] = await Promise.all([
+  const [bl, rf] = await Promise.all([
     loadBlacklist(admin),
     loadRetencaoFinalProtegidos(admin),
-    admin
-      .from("k2cob_outreach")
-      .select("ixc_contract_id")
-      .eq("bucket_key", bucket)
-      .gte("sent_at", cutoff),
   ]);
-  const recentSent = new Set<string>(((recentRes.data ?? []) as any[]).map((r) => String(r.ixc_contract_id)));
+  const recentSent = new Set<string>();
+  {
+    const PAGE = 1000;
+    let from = 0;
+    // Loop até a página vir incompleta (= acabou).
+    while (true) {
+      const { data, error } = await admin
+        .from("k2cob_outreach")
+        .select("ixc_contract_id")
+        .eq("bucket_key", bucket)
+        .gte("sent_at", cutoff)
+        .range(from, from + PAGE - 1);
+      if (error) {
+        console.error(`[auto-dispatch][${bucket}] cooldown query error:`, error.message);
+        break;
+      }
+      const rows = (data ?? []) as any[];
+      for (const r of rows) recentSent.add(String(r.ixc_contract_id));
+      if (rows.length < PAGE) break;
+      from += PAGE;
+    }
+  }
+  console.log(`[auto-dispatch][${bucket}] cooldown set size: ${recentSent.size} (last ${cooldownDays}d)`);
+
 
   let sent = 0, skipped = 0, errors = 0;
   const PAGE = Math.max(50, limit * 3);
