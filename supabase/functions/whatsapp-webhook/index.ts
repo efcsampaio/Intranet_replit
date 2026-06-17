@@ -601,6 +601,10 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Flag: quando o clique "Quero receber o PIX" já espelhou a mensagem
+    // inbound no histórico K2Cob (antes dos outbounds, na ordem correta),
+    // o mirror genérico abaixo deve pular para não duplicar.
+    let k2cobPixInboundMirrored = false;
 
     // === Botões "Quero receber o PIX" / "Me envie o PIX e desbloquei minha conexão" (templates K2Cob D+2 / D+6 / D+7) ===
     // Identifica contrato via k2cob_contratos_alvo (pelo telefone), busca a
