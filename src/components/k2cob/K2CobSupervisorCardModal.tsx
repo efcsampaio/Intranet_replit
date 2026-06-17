@@ -162,7 +162,7 @@ export default function K2CobSupervisorCardModal({
       } else if (bucket === "encerradas_periodo") {
         query = query
           .eq("status", "encerrada")
-          .gte("closed_at", startOfMonthSP().toISOString())
+          .gte("closed_at", startOfPeriodSP(period).toISOString())
           .order("closed_at", { ascending: false });
       }
 
@@ -298,7 +298,7 @@ export default function K2CobSupervisorCardModal({
     else if (bucket === "encerradas_periodo")
       query = query
         .eq("status", "encerrada")
-        .gte("closed_at", startOfMonthSP().toISOString());
+        .gte("closed_at", startOfPeriodSP(period).toISOString());
 
     const { data } = await query;
     setRows(((data as any[]) ?? []) as ConvRow[]);
