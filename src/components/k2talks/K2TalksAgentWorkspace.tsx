@@ -125,8 +125,9 @@ export default function K2TalksAgentWorkspace({
 
   const [acting, setActing] = useState(false);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
-  const [closeOutcome, setCloseOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso">("sucesso");
+  const [closeOutcome, setCloseOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso" | "vencemos" | "perdemos" | "parou_interagir">("sucesso");
   const [closeNote, setCloseNote] = useState("");
+  const [closeKind, setCloseKind] = useState<"k2cob" | "comercial">("k2cob");
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
