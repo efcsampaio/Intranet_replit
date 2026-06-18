@@ -1455,12 +1455,12 @@ export default function K2TalksAgentWorkspace({
             </DialogDescription>
           </DialogHeader>
 
-          {openConv && !!openConv.pix_sent_at && !openConv.payment_confirmed_at && !paidIds.has(openConv.id) && (
+          {closeKind === "k2cob" && openConv && !!openConv.pix_sent_at && !openConv.payment_confirmed_at && !paidIds.has(openConv.id) && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
               PIX enviado e pagamento ainda não confirmado — recomendamos manter como <strong>aguardando pagamento</strong>.
             </div>
           )}
-          {openConv && (paidIds.has(openConv.id) || !!openConv.payment_confirmed_at) && (
+          {closeKind === "k2cob" && openConv && (paidIds.has(openConv.id) || !!openConv.payment_confirmed_at) && (
             <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
               Pagamento confirmado no IXC — encerre como <strong>finalizado com sucesso</strong>.
             </div>
@@ -1473,12 +1473,22 @@ export default function K2TalksAgentWorkspace({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
-                <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
-                <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
-                <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+                {closeKind === "k2cob" ? (
+                  <>
+                    <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
+                    <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
+                    <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+                  </>
+                ) : (
+                  <>
+                    <SelectItem value="vencemos">Vencemos</SelectItem>
+                    <SelectItem value="perdemos">Perdemos</SelectItem>
+                    <SelectItem value="parou_interagir">Parou de interagir</SelectItem>
+                  </>
+                )}
               </SelectContent>
             </Select>
-            {closeOutcome === "aguardando_pagamento" && (
+            {closeKind === "k2cob" && closeOutcome === "aguardando_pagamento" && (
               <p className="text-[11px] text-slate-400">
                 A conversa continua na sua lista com status "aguardando pagamento" para você acompanhar a confirmação e encerrar em definitivo depois.
               </p>
@@ -1504,17 +1514,21 @@ export default function K2TalksAgentWorkspace({
               Cancelar
             </Button>
             <Button
-              onClick={submitCloseK2Cob}
+              onClick={closeKind === "k2cob" ? submitCloseK2Cob : submitCloseComercial}
               disabled={acting}
               className={cn(
                 "text-white",
-                closeOutcome === "aguardando_pagamento" ? "bg-amber-500 hover:bg-amber-600" :
-                closeOutcome === "sucesso" ? "bg-emerald-500 hover:bg-emerald-600" :
-                "bg-rose-500 hover:bg-rose-600",
+                closeKind === "k2cob"
+                  ? (closeOutcome === "aguardando_pagamento" ? "bg-amber-500 hover:bg-amber-600" :
+                     closeOutcome === "sucesso" ? "bg-emerald-500 hover:bg-emerald-600" :
+                     "bg-rose-500 hover:bg-rose-600")
+                  : (closeOutcome === "vencemos" ? "bg-emerald-500 hover:bg-emerald-600" :
+                     closeOutcome === "perdemos" ? "bg-rose-500 hover:bg-rose-600" :
+                     "bg-slate-500 hover:bg-slate-600"),
               )}
             >
               {acting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {closeOutcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
+              {closeKind === "k2cob" && closeOutcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
             </Button>
           </DialogFooter>
         </DialogContent>
