@@ -521,14 +521,19 @@ export default function K2CobSupervisorCardModal({
                             </div>
                             <div className="text-[10px] text-muted-foreground truncate">
                               {c.phone}
-                              {c.assigned_to && (
+                              {c.assigned_to ? (
                                 <>
                                   {" · "}
                                   <span className="text-cyan-300">
                                     {names[c.assigned_to] || c.assigned_to.slice(0, 8)}
                                   </span>
                                 </>
-                              )}
+                              ) : (c.status === "encerrada" && (isAuto || (c.closing_note || "").startsWith("Encerramento automático"))) ? (
+                                <>
+                                  {" · "}
+                                  <span className="text-cyan-300">Isabela (bot)</span>
+                                </>
+                              ) : null}
                               {isPaid && (
                                 <span className="text-emerald-300 ml-1">· clique para encerrar</span>
                               )}
