@@ -182,12 +182,36 @@ Deno.serve(async (req) => {
 
     const nowIso = new Date().toISOString();
     // payment_confirmed_at é mudança real → conversations (dispara realtime)
+    let autoClosed = false;
     if (paid) {
+      const updates: Record<string, unknown> = {
+        payment_confirmed_at: paidAt ?? nowIso,
+      };
+      // Auto-encerramento: cliente pagou e não há agente humano vinculado
+      // (se houvesse dúvida/questão, o bot teria escalado e assigned_to estaria preenchido).
+      const canAutoClose =
+        !(conv as any).assigned_to &&
+        (conv as any).status !== "encerrada";
+      if (canAutoClose) {
+        updates.status = "encerrada";
+        updates.outcome = "sucesso";
+        updates.closed_at = nowIso;
+        updates.closing_note = "Encerramento automático — pagamento confirmado";
+        autoClosed = true;
+      }
       await admin
         .from("k2cob_conversations")
-        .update({ payment_confirmed_at: paidAt ?? nowIso })
+        .update(updates)
         .eq("id", conversation_id);
+      if (autoClosed) {
+        await admin.from("k2cob_conversation_events").insert({
+          conversation_id,
+          event_type: "encerrado",
+          note: "auto: pagamento confirmado [sucesso]",
+        });
+      }
     }
+
     // Telemetria da checagem → tabela separada (fora do realtime)
     await admin
       .from("k2cob_payment_checks")
