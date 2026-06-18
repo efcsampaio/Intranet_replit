@@ -39,7 +39,11 @@ export interface K2CobAlvoStats {
   atr_7_10: BucketStats;
   // Em atraso > 10 dias sem que o IXC tenha bloqueado (anomalia)
   atr_longo_sem_bloq: BucketStats;
+  // Contratos sem título em aberto no fn_areceber (dias_atraso null)
+  atr_sem_titulo: BucketStats;
+  bloq_sem_titulo: BucketStats;
 }
+
 
 const empty = (): BucketStats => ({ count: 0, valor: 0 });
 
