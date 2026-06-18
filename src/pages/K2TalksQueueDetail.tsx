@@ -56,6 +56,7 @@ import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModa
 import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -125,9 +126,12 @@ const K2TalksQueueDetail = () => {
     em_atendimento: number;
     aguardando_pagamento: number;
     encerradas_periodo: number;
+    vencemos: number;
+    perdemos: number;
+    parou_interagir: number;
     tma_min: number | null;
     fr_min: number | null;
-  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, tma_min: null, fr_min: null });
+  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, tma_min: null, fr_min: null });
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
 
@@ -141,7 +145,7 @@ const K2TalksQueueDetail = () => {
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
-  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | null>(null);
+  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | "outcome_vencemos" | "outcome_perdemos" | "outcome_parou" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
 
@@ -272,6 +276,9 @@ const K2TalksQueueDetail = () => {
       let emAt = 0;
       let aguardPag = 0;
       let encerradas = 0;
+      let vencemos = 0;
+      let perdemos = 0;
+      let parouInteragir = 0;
       let tma: number | null = null;
       let fr: number | null = null;
 
@@ -348,6 +355,24 @@ const K2TalksQueueDetail = () => {
             .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
             .filter((m) => m >= 0 && m < 60 * 12),
         );
+
+        // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
+        if (q.key === "comercial") {
+          const baseOutcome = () =>
+            (supabase as any)
+              .from("whatsapp_conversations")
+              .select("id", { count: "exact", head: true })
+              .eq("queue_key", q.key)
+              .gte("closed_at", startOfMonthSP);
+          const [vRes, pRes, sRes] = await Promise.all([
+            baseOutcome().eq("outcome", "vencemos"),
+            baseOutcome().eq("outcome", "perdemos"),
+            baseOutcome().eq("outcome", "parou_interagir"),
+          ]);
+          vencemos = vRes.count ?? 0;
+          perdemos = pRes.count ?? 0;
+          parouInteragir = sRes.count ?? 0;
+        }
       } else if (q.conversations_table === "contratos_renovacao") {
         const { data } = await (supabase as any)
           .from("contratos_renovacao")
@@ -383,6 +408,9 @@ const K2TalksQueueDetail = () => {
         em_atendimento: emAt,
         aguardando_pagamento: aguardPag,
         encerradas_periodo: encerradas,
+        vencemos,
+        perdemos,
+        parou_interagir: parouInteragir,
         tma_min: tma,
         fr_min: fr,
       });
@@ -859,6 +887,7 @@ const K2TalksQueueDetail = () => {
 
               {!isQueueOperator && (() => {
                 const isK2cob = queue.conversations_table === "k2cob_conversations";
+                const isComercial = queue.key === "comercial";
                 const fmtDur = (m: number | null) => {
                   if (m == null) return "—";
                   if (m < 60) return `${m} min`;
@@ -867,7 +896,8 @@ const K2TalksQueueDetail = () => {
                   return r ? `${h}h ${r}m` : `${h}h`;
                 };
                 return (
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-5">
+                  <div className={cn("grid grid-cols-2 md:grid-cols-4 gap-3 mb-5", isComercial ? "lg:grid-cols-9" : "lg:grid-cols-7")}>
+
                     <KpiTile
                       label="Agentes online"
                       value={
@@ -911,6 +941,34 @@ const K2TalksQueueDetail = () => {
                       hint="Finalizadas no mês atual"
                       onClick={() => setBucket("encerradas_periodo")}
                     />
+                    {isComercial && (
+                      <>
+                        <KpiTile
+                          label="Vencemos"
+                          value={queueStats.vencemos}
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="Encerradas como Vencemos (mês)"
+                          onClick={() => setBucket("outcome_vencemos")}
+                        />
+                        <KpiTile
+                          label="Perdemos"
+                          value={queueStats.perdemos}
+                          tone="amber"
+                          icon={<Inbox className="h-4 w-4" />}
+                          hint="Encerradas como Perdemos (mês)"
+                          onClick={() => setBucket("outcome_perdemos")}
+                        />
+                        <KpiTile
+                          label="Parou de interagir"
+                          value={queueStats.parou_interagir}
+                          tone="violet"
+                          icon={<Clock className="h-4 w-4" />}
+                          hint="Encerradas como Parou de interagir (mês)"
+                          onClick={() => setBucket("outcome_parou")}
+                        />
+                      </>
+                    )}
                     <KpiTile
                       label="TMA"
                       value={fmtDur(queueStats.tma_min)}
@@ -1197,9 +1255,9 @@ const K2TalksQueueDetail = () => {
 
       {queue?.conversations_table === "k2cob_conversations" && (
         <K2CobSupervisorCardModal
-          open={bucket !== null}
+          open={bucket !== null && !bucket.startsWith("outcome_")}
           onOpenChange={(o) => !o && setBucket(null)}
-          bucket={bucket}
+          bucket={bucket && !bucket.startsWith("outcome_") ? (bucket as any) : null}
           paidIds={new Set<string>()}
           onPaidActed={() => {}}
         />
@@ -1208,7 +1266,7 @@ const K2TalksQueueDetail = () => {
         <QueueBucketModal
           open={!!bucket}
           onOpenChange={(o) => !o && setBucket(null)}
-          bucket={bucket}
+          bucket={bucket as any}
           queue={queue}
           onOpenConv={(c) => {
             setBucket(null);

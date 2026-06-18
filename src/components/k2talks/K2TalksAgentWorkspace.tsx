@@ -125,8 +125,9 @@ export default function K2TalksAgentWorkspace({
 
   const [acting, setActing] = useState(false);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
-  const [closeOutcome, setCloseOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso">("sucesso");
+  const [closeOutcome, setCloseOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso" | "vencemos" | "perdemos" | "parou_interagir">("sucesso");
   const [closeNote, setCloseNote] = useState("");
+  const [closeKind, setCloseKind] = useState<"k2cob" | "comercial">("k2cob");
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
@@ -784,7 +785,16 @@ export default function K2TalksAgentWorkspace({
     if (openConv.source === "k2cob") {
       const pixPending = !!openConv.pix_sent_at && !openConv.payment_confirmed_at;
       const isPaid = paidIds.has(openConv.id) || !!openConv.payment_confirmed_at;
+      setCloseKind("k2cob");
       setCloseOutcome(isPaid ? "sucesso" : pixPending ? "aguardando_pagamento" : "sucesso");
+      setCloseNote("");
+      setCloseDialogOpen(true);
+      return;
+    }
+    // Para a fila comercial (whatsapp), modal com Vencemos / Perdemos / Parou de interagir
+    if (openConv.source === "whatsapp" && openConv.queue_key === "comercial") {
+      setCloseKind("comercial");
+      setCloseOutcome("vencemos");
       setCloseNote("");
       setCloseDialogOpen(true);
       return;
@@ -797,6 +807,34 @@ export default function K2TalksAgentWorkspace({
         .eq("id", openConv.id);
       if (error) throw error;
       toast.success("Atendimento encerrado.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao encerrar.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const submitCloseComercial = async () => {
+    if (!openConv) return;
+    setActing(true);
+    try {
+      const { error } = await (supabase as any)
+        .from("whatsapp_conversations")
+        .update({
+          status: "encerrada",
+          human_handoff: false,
+          assigned_to: null,
+          outcome: closeOutcome,
+          closed_at: new Date().toISOString(),
+          closed_by: user?.id ?? null,
+          closing_note: closeNote.trim() || null,
+        })
+        .eq("id", openConv.id);
+      if (error) throw error;
+      toast.success("Atendimento encerrado.");
+      setCloseDialogOpen(false);
       setOpenId(null);
       await loadConversations();
     } catch (e: any) {
@@ -1417,12 +1455,12 @@ export default function K2TalksAgentWorkspace({
             </DialogDescription>
           </DialogHeader>
 
-          {openConv && !!openConv.pix_sent_at && !openConv.payment_confirmed_at && !paidIds.has(openConv.id) && (
+          {closeKind === "k2cob" && openConv && !!openConv.pix_sent_at && !openConv.payment_confirmed_at && !paidIds.has(openConv.id) && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
               PIX enviado e pagamento ainda não confirmado — recomendamos manter como <strong>aguardando pagamento</strong>.
             </div>
           )}
-          {openConv && (paidIds.has(openConv.id) || !!openConv.payment_confirmed_at) && (
+          {closeKind === "k2cob" && openConv && (paidIds.has(openConv.id) || !!openConv.payment_confirmed_at) && (
             <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
               Pagamento confirmado no IXC — encerre como <strong>finalizado com sucesso</strong>.
             </div>
@@ -1435,12 +1473,22 @@ export default function K2TalksAgentWorkspace({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
-                <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
-                <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
-                <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+                {closeKind === "k2cob" ? (
+                  <>
+                    <SelectItem value="aguardando_pagamento">Aguardando pagamento</SelectItem>
+                    <SelectItem value="sucesso">Finalizado com sucesso</SelectItem>
+                    <SelectItem value="sem_sucesso">Finalizado sem sucesso</SelectItem>
+                  </>
+                ) : (
+                  <>
+                    <SelectItem value="vencemos">Vencemos</SelectItem>
+                    <SelectItem value="perdemos">Perdemos</SelectItem>
+                    <SelectItem value="parou_interagir">Parou de interagir</SelectItem>
+                  </>
+                )}
               </SelectContent>
             </Select>
-            {closeOutcome === "aguardando_pagamento" && (
+            {closeKind === "k2cob" && closeOutcome === "aguardando_pagamento" && (
               <p className="text-[11px] text-slate-400">
                 A conversa continua na sua lista com status "aguardando pagamento" para você acompanhar a confirmação e encerrar em definitivo depois.
               </p>
@@ -1466,17 +1514,21 @@ export default function K2TalksAgentWorkspace({
               Cancelar
             </Button>
             <Button
-              onClick={submitCloseK2Cob}
+              onClick={closeKind === "k2cob" ? submitCloseK2Cob : submitCloseComercial}
               disabled={acting}
               className={cn(
                 "text-white",
-                closeOutcome === "aguardando_pagamento" ? "bg-amber-500 hover:bg-amber-600" :
-                closeOutcome === "sucesso" ? "bg-emerald-500 hover:bg-emerald-600" :
-                "bg-rose-500 hover:bg-rose-600",
+                closeKind === "k2cob"
+                  ? (closeOutcome === "aguardando_pagamento" ? "bg-amber-500 hover:bg-amber-600" :
+                     closeOutcome === "sucesso" ? "bg-emerald-500 hover:bg-emerald-600" :
+                     "bg-rose-500 hover:bg-rose-600")
+                  : (closeOutcome === "vencemos" ? "bg-emerald-500 hover:bg-emerald-600" :
+                     closeOutcome === "perdemos" ? "bg-rose-500 hover:bg-rose-600" :
+                     "bg-slate-500 hover:bg-slate-600"),
               )}
             >
               {acting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {closeOutcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
+              {closeKind === "k2cob" && closeOutcome === "aguardando_pagamento" ? "Marcar aguardando pagamento" : "Encerrar"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -16,13 +16,19 @@ export type QueueBucket =
   | "fila"
   | "em_atendimento"
   | "aguardando_pagamento"
-  | "encerradas_periodo";
+  | "encerradas_periodo"
+  | "outcome_vencemos"
+  | "outcome_perdemos"
+  | "outcome_parou";
 
 const TITLES: Record<QueueBucket, string> = {
   fila: "Fila — Aguardando atendimento",
   em_atendimento: "Em atendimento",
   aguardando_pagamento: "Aguardando pagamento",
   encerradas_periodo: "Encerradas no período (mês)",
+  outcome_vencemos: "Vencemos (mês)",
+  outcome_perdemos: "Perdemos (mês)",
+  outcome_parou: "Parou de interagir (mês)",
 };
 
 interface Queue {
@@ -103,6 +109,12 @@ export default function QueueBucketModal({
         else if (bucket === "encerradas_periodo")
           q = q.in("status", closedStatuses).gte("last_message_at", monthISO);
         else if (bucket === "aguardando_pagamento") q = q.eq("id", "00000000-0000-0000-0000-000000000000");
+        else if (bucket === "outcome_vencemos")
+          q = q.eq("outcome", "vencemos").gte("closed_at", monthISO).order("closed_at", { ascending: false });
+        else if (bucket === "outcome_perdemos")
+          q = q.eq("outcome", "perdemos").gte("closed_at", monthISO).order("closed_at", { ascending: false });
+        else if (bucket === "outcome_parou")
+          q = q.eq("outcome", "parou_interagir").gte("closed_at", monthISO).order("closed_at", { ascending: false });
         const { data } = await q;
         result = ((data as any[]) ?? []).map((r) => ({
           id: r.id,
