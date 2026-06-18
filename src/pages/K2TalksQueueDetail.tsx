@@ -125,9 +125,12 @@ const K2TalksQueueDetail = () => {
     em_atendimento: number;
     aguardando_pagamento: number;
     encerradas_periodo: number;
+    vencemos: number;
+    perdemos: number;
+    parou_interagir: number;
     tma_min: number | null;
     fr_min: number | null;
-  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, tma_min: null, fr_min: null });
+  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, tma_min: null, fr_min: null });
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
 
@@ -141,7 +144,7 @@ const K2TalksQueueDetail = () => {
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
-  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | null>(null);
+  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | "outcome_vencemos" | "outcome_perdemos" | "outcome_parou" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
 
