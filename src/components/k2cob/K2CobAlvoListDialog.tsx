@@ -325,7 +325,10 @@ export default function K2CobAlvoListDialog({
             name: normalizeName(c.client_name),
           });
         }
-        if (c.assigned_to || ["em_atendimento", "encerrada", "aguardando_pagamento"].includes(c.status)) {
+        // "Encaminhado" só quando existe agente humano atribuído OU em atendimento ativo.
+        // Status "encerrada"/"aguardando_pagamento" sozinhos não caracterizam encaminhamento
+        // (o auto-dispatch encerra a conversa automaticamente após o envio).
+        if (c.assigned_to || c.status === "em_atendimento") {
           const cp = normalizePhone(c.phone);
           const cn = normalizeName(c.client_name);
           if (cp) convPhones.add(cp);
@@ -371,8 +374,8 @@ export default function K2CobAlvoListDialog({
         const sentAt = o?.sent_at ?? m?.sent_at;
         const repliedAt = o?.replied_at ?? m?.replied_at;
         if (!np) status = "sem_dados";
-        else if (convPhones.has(np) || convNames.has(nn)) status = "encaminhado";
         else if (repliedAt) status = "respondeu";
+        else if (convPhones.has(np) || convNames.has(nn)) status = "encaminhado";
         else if (sentAt) status = "enviado";
         else status = "aguardando";
         return { ...r, _status: status, _last_sent_at: sentAt ?? null } as Row;
