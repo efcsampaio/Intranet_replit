@@ -116,7 +116,7 @@ export function useK2CobAlvoStats() {
           if (r.status_label === "bloqueio_auto") {
             bloqueio_auto += 1;
             valor_bloqueio += v;
-            if (!hasD) continue; // sem dias_atraso, não bucketiza
+            if (!hasD) { bloq_sem_titulo.count += 1; bloq_sem_titulo.valor += v; continue; }
             let b: BucketStats;
             // Thresholds incluem o ciclo de 30d "usa e paga" (dias_atraso já soma +30 no sync).
             if (d > 90) b = bloq_mais_60;
