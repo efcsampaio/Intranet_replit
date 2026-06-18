@@ -968,6 +968,7 @@ const K2TalksQueueDetail = () => {
                           onClick={() => setBucket("outcome_parou")}
                         />
                       </>
+                    )}
                     <KpiTile
                       label="TMA"
                       value={fmtDur(queueStats.tma_min)}
