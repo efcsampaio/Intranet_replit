@@ -886,6 +886,7 @@ const K2TalksQueueDetail = () => {
 
               {!isQueueOperator && (() => {
                 const isK2cob = queue.conversations_table === "k2cob_conversations";
+                const isComercial = queue.key === "comercial";
                 const fmtDur = (m: number | null) => {
                   if (m == null) return "—";
                   if (m < 60) return `${m} min`;
@@ -894,7 +895,8 @@ const K2TalksQueueDetail = () => {
                   return r ? `${h}h ${r}m` : `${h}h`;
                 };
                 return (
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-5">
+                  <div className={cn("grid grid-cols-2 md:grid-cols-4 gap-3 mb-5", isComercial ? "lg:grid-cols-9" : "lg:grid-cols-7")}>
+
                     <KpiTile
                       label="Agentes online"
                       value={
