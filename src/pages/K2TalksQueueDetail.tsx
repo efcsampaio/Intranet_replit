@@ -354,6 +354,24 @@ const K2TalksQueueDetail = () => {
             .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
             .filter((m) => m >= 0 && m < 60 * 12),
         );
+
+        // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
+        if (q.key === "comercial") {
+          const baseOutcome = () =>
+            (supabase as any)
+              .from("whatsapp_conversations")
+              .select("id", { count: "exact", head: true })
+              .eq("queue_key", q.key)
+              .gte("closed_at", startOfMonthSP);
+          const [vRes, pRes, sRes] = await Promise.all([
+            baseOutcome().eq("outcome", "vencemos"),
+            baseOutcome().eq("outcome", "perdemos"),
+            baseOutcome().eq("outcome", "parou_interagir"),
+          ]);
+          vencemos = vRes.count ?? 0;
+          perdemos = pRes.count ?? 0;
+          parouInteragir = sRes.count ?? 0;
+        }
       } else if (q.conversations_table === "contratos_renovacao") {
         const { data } = await (supabase as any)
           .from("contratos_renovacao")
