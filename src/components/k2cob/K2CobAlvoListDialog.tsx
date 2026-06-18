@@ -21,6 +21,9 @@ const fmtNum = (n: number) => n.toLocaleString("pt-BR");
 export interface AlvoListFilter {
   statusLabel?: "bloqueio_auto" | "em_atraso";
   orFilter?: string; // expressão .or() crua quando o card combina status diferentes
+  /** Quando true, restringe a contratos sem título em aberto (dias_atraso IS NULL). */
+  semTitulo?: boolean;
+
   minDias?: number;
   maxDias?: number;
   tenure?: "novo" | "fiel";
