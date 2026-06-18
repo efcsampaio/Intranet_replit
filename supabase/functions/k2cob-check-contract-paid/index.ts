@@ -132,7 +132,7 @@ Deno.serve(async (req) => {
 
     const { data: convs } = await admin
       .from("k2cob_conversations")
-      .select("id, status, ixc_contract_id, payment_confirmed_at, phone, client_name")
+      .select("id, status, ixc_contract_id, payment_confirmed_at, phone, client_name, assigned_to")
       .in("id", ids);
 
     const list = (convs as any[]) ?? [];
@@ -161,19 +161,40 @@ Deno.serve(async (req) => {
             .eq("ixc_contract_id", String(c.ixc_contract_id));
           if (aberto.titulos === 0 || aberto.valor <= 0) {
             // Mudança real: dispara realtime (raro)
+            const updates: Record<string, unknown> = {
+              payment_confirmed_at: nowIso,
+            };
+            // Auto-encerramento: cliente pagou e não há agente humano
+            // vinculado (se houvesse dúvida, o bot teria escalado).
+            const canAutoClose = !c.assigned_to && c.status !== "encerrada";
+            if (canAutoClose) {
+              updates.status = "encerrada";
+              updates.outcome = "sucesso";
+              updates.closed_at = nowIso;
+              updates.closing_note = "Encerramento automático — pagamento confirmado";
+            }
             await admin
               .from("k2cob_conversations")
-              .update({ payment_confirmed_at: nowIso })
+              .update(updates)
               .eq("id", c.id);
+            if (canAutoClose) {
+              await admin.from("k2cob_conversation_events").insert({
+                conversation_id: c.id,
+                event_type: "encerrado",
+                note: "auto: pagamento confirmado [sucesso]",
+              });
+            }
             paid.push({
               conversation_id: c.id,
               ixc_contract_id: c.ixc_contract_id,
               valor_aberto: aberto.valor,
               paid_at: nowIso,
+              auto_closed: canAutoClose,
             });
             // Push individual de "Boleto pago" desativado — agora o resumo
             // horário (k2cob-hourly-summary) consolida pagamentos e envios de PIX.
           }
+
           // Telemetria de checagem vai p/ tabela separada (fora do realtime)
           // tanto quando pago quanto quando não pago
           await admin
