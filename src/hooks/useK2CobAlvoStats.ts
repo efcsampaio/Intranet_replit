@@ -142,7 +142,7 @@ export function useK2CobAlvoStats() {
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
             valor_atraso += v;
-            if (!hasD) continue;
+            if (!hasD) { atr_sem_titulo.count += 1; atr_sem_titulo.valor += v; continue; }
             let b: BucketStats | null;
             if (d > 10) b = atr_longo_sem_bloq;
             else if (d >= 7) b = atr_7_10;
