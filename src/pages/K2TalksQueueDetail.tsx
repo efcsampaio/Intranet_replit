@@ -1224,9 +1224,9 @@ const K2TalksQueueDetail = () => {
 
       {queue?.conversations_table === "k2cob_conversations" && (
         <K2CobSupervisorCardModal
-          open={bucket !== null}
+          open={bucket !== null && !bucket.startsWith("outcome_")}
           onOpenChange={(o) => !o && setBucket(null)}
-          bucket={bucket}
+          bucket={bucket && !bucket.startsWith("outcome_") ? (bucket as any) : null}
           paidIds={new Set<string>()}
           onPaidActed={() => {}}
         />
@@ -1235,7 +1235,7 @@ const K2TalksQueueDetail = () => {
         <QueueBucketModal
           open={!!bucket}
           onOpenChange={(o) => !o && setBucket(null)}
-          bucket={bucket}
+          bucket={bucket as any}
           queue={queue}
           onOpenConv={(c) => {
             setBucket(null);
