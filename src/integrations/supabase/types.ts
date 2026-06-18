@@ -3109,12 +3109,16 @@ export type Database = {
         Row: {
           assigned_at: string | null
           assigned_to: string | null
+          closed_at: string | null
+          closed_by: string | null
+          closing_note: string | null
           created_at: string
           human_handoff: boolean
           id: string
           interest_score: number | null
           last_message_at: string
           lead_id: string | null
+          outcome: string | null
           phone: string
           queue_key: string | null
           status: string
@@ -3124,12 +3128,16 @@ export type Database = {
         Insert: {
           assigned_at?: string | null
           assigned_to?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closing_note?: string | null
           created_at?: string
           human_handoff?: boolean
           id?: string
           interest_score?: number | null
           last_message_at?: string
           lead_id?: string | null
+          outcome?: string | null
           phone: string
           queue_key?: string | null
           status?: string
@@ -3139,12 +3147,16 @@ export type Database = {
         Update: {
           assigned_at?: string | null
           assigned_to?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closing_note?: string | null
           created_at?: string
           human_handoff?: boolean
           id?: string
           interest_score?: number | null
           last_message_at?: string
           lead_id?: string | null
+          outcome?: string | null
           phone?: string
           queue_key?: string | null
           status?: string
