@@ -39,7 +39,11 @@ export interface K2CobAlvoStats {
   atr_7_10: BucketStats;
   // Em atraso > 10 dias sem que o IXC tenha bloqueado (anomalia)
   atr_longo_sem_bloq: BucketStats;
+  // Contratos sem título em aberto no fn_areceber (dias_atraso null)
+  atr_sem_titulo: BucketStats;
+  bloq_sem_titulo: BucketStats;
 }
+
 
 const empty = (): BucketStats => ({ count: 0, valor: 0 });
 
@@ -80,6 +84,9 @@ export function useK2CobAlvoStats() {
       const atr_ate_7 = empty();
       const atr_7_10 = empty();
       const atr_longo_sem_bloq = empty();
+      const atr_sem_titulo = empty();
+      const bloq_sem_titulo = empty();
+
 
       const PAGE = 1000;
       const total = totalRes.count ?? 0;
@@ -109,7 +116,7 @@ export function useK2CobAlvoStats() {
           if (r.status_label === "bloqueio_auto") {
             bloqueio_auto += 1;
             valor_bloqueio += v;
-            if (!hasD) continue; // sem dias_atraso, não bucketiza
+            if (!hasD) { bloq_sem_titulo.count += 1; bloq_sem_titulo.valor += v; continue; }
             let b: BucketStats;
             // Thresholds incluem o ciclo de 30d "usa e paga" (dias_atraso já soma +30 no sync).
             if (d > 90) b = bloq_mais_60;
@@ -135,7 +142,7 @@ export function useK2CobAlvoStats() {
           } else if (r.status_label === "em_atraso") {
             em_atraso += 1;
             valor_atraso += v;
-            if (!hasD) continue;
+            if (!hasD) { atr_sem_titulo.count += 1; atr_sem_titulo.valor += v; continue; }
             let b: BucketStats | null;
             if (d > 10) b = atr_longo_sem_bloq;
             else if (d >= 7) b = atr_7_10;
@@ -187,6 +194,9 @@ export function useK2CobAlvoStats() {
         atr_ate_7: attach("atr_ate_7", atr_ate_7),
         atr_7_10: attach("atr_7_10", atr_7_10),
         atr_longo_sem_bloq: attach("atr_longo_sem_bloq", atr_longo_sem_bloq),
+        atr_sem_titulo: atr_sem_titulo,
+        bloq_sem_titulo: bloq_sem_titulo,
+
       });
       setLoading(false);
   }, []);

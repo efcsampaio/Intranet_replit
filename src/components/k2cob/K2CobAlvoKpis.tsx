@@ -125,6 +125,20 @@ export default function K2CobAlvoKpis() {
                 hint: "Contratos em atraso com mais de 10 dias mas ainda ativos no IXC. Pode ser isenção, contrato especial ou falha de auto-bloqueio.",
               }),
           },
+          {
+            label: "Sem título em aberto",
+            data: stats?.atr_sem_titulo,
+            hint: "IXC marca como em atraso mas não há fatura vencida no fn_areceber",
+            template: "humano · auditoria",
+            onClick: () =>
+              openFilter({
+                statusLabel: "em_atraso",
+                semTitulo: true,
+                title: "Em atraso · sem título em aberto",
+                hint: "Contratos com status_internet=FA mas sem fatura vencida no IXC. Investigar isenção, faturamento ou inconsistência.",
+              }),
+          },
+
         ]}
       />
 
@@ -224,7 +238,21 @@ export default function K2CobAlvoKpis() {
                 bucketKey: "bloq_mais_60",
               }),
           },
+          {
+            label: "Sem título em aberto",
+            data: stats?.bloq_sem_titulo,
+            hint: "IXC marca como bloqueado mas não há fatura vencida no fn_areceber",
+            template: "humano · auditoria",
+            onClick: () =>
+              openFilter({
+                statusLabel: "bloqueio_auto",
+                semTitulo: true,
+                title: "Bloqueio automático · sem título em aberto",
+                hint: "Contratos com status_internet=CA mas sem fatura vencida no IXC. Investigar isenção ou inconsistência.",
+              }),
+          },
         ]}
+
       />
 
 

@@ -21,6 +21,9 @@ const fmtNum = (n: number) => n.toLocaleString("pt-BR");
 export interface AlvoListFilter {
   statusLabel?: "bloqueio_auto" | "em_atraso";
   orFilter?: string; // expressão .or() crua quando o card combina status diferentes
+  /** Quando true, restringe a contratos sem título em aberto (dias_atraso IS NULL). */
+  semTitulo?: boolean;
+
   minDias?: number;
   maxDias?: number;
   tenure?: "novo" | "fiel";
@@ -212,6 +215,8 @@ export default function K2CobAlvoListDialog({
         }
         if (filter.minDias != null) q = q.gte("dias_atraso", filter.minDias);
         if (filter.maxDias != null) q = q.lte("dias_atraso", filter.maxDias);
+        if (filter.semTitulo) q = q.is("dias_atraso", null);
+
         if (filter.tenure) {
           const cutoff = new Date();
           cutoff.setMonth(cutoff.getMonth() - 12);
