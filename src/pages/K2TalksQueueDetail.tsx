@@ -407,6 +407,9 @@ const K2TalksQueueDetail = () => {
         em_atendimento: emAt,
         aguardando_pagamento: aguardPag,
         encerradas_periodo: encerradas,
+        vencemos,
+        perdemos,
+        parou_interagir: parouInteragir,
         tma_min: tma,
         fr_min: fr,
       });
