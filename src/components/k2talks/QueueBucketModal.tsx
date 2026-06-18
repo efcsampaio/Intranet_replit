@@ -109,6 +109,12 @@ export default function QueueBucketModal({
         else if (bucket === "encerradas_periodo")
           q = q.in("status", closedStatuses).gte("last_message_at", monthISO);
         else if (bucket === "aguardando_pagamento") q = q.eq("id", "00000000-0000-0000-0000-000000000000");
+        else if (bucket === "outcome_vencemos")
+          q = q.eq("outcome", "vencemos").gte("closed_at", monthISO).order("closed_at", { ascending: false });
+        else if (bucket === "outcome_perdemos")
+          q = q.eq("outcome", "perdemos").gte("closed_at", monthISO).order("closed_at", { ascending: false });
+        else if (bucket === "outcome_parou")
+          q = q.eq("outcome", "parou_interagir").gte("closed_at", monthISO).order("closed_at", { ascending: false });
         const { data } = await q;
         result = ((data as any[]) ?? []).map((r) => ({
           id: r.id,
