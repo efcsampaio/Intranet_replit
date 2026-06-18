@@ -74,7 +74,7 @@ export default function K2CobSupervisorDashboard() {
       <K2CobAlvoKpis />
 
       {/* KPIs operacionais */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
         <KpiCard
           icon={<Inbox className="h-4 w-4" />}
           label="Fila"
@@ -108,6 +108,14 @@ export default function K2CobSupervisorDashboard() {
           tone="emerald"
           hint="Finalizadas no mês atual"
           onClick={() => setBucket("encerradas_periodo")}
+        />
+        <KpiCard
+          icon={<CheckCircle2 className="h-4 w-4" />}
+          label="Encerradas pelo bot hoje"
+          value={s.encerradas_bot_hoje}
+          tone="emerald"
+          hint="PIX confirmado, sem interação humana"
+          onClick={() => setBucket("encerradas_bot_hoje")}
         />
         <KpiCard
           icon={<Timer className="h-4 w-4" />}
