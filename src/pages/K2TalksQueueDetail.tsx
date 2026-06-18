@@ -962,7 +962,7 @@ const K2TalksQueueDetail = () => {
                         <KpiTile
                           label="Parou de interagir"
                           value={queueStats.parou_interagir}
-                          tone="slate"
+                          tone="violet"
                           icon={<Clock className="h-4 w-4" />}
                           hint="Encerradas como Parou de interagir (mês)"
                           onClick={() => setBucket("outcome_parou")}
