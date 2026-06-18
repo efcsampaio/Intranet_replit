@@ -374,8 +374,8 @@ export default function K2CobAlvoListDialog({
         const sentAt = o?.sent_at ?? m?.sent_at;
         const repliedAt = o?.replied_at ?? m?.replied_at;
         if (!np) status = "sem_dados";
-        else if (convPhones.has(np) || convNames.has(nn)) status = "encaminhado";
         else if (repliedAt) status = "respondeu";
+        else if (convPhones.has(np) || convNames.has(nn)) status = "encaminhado";
         else if (sentAt) status = "enviado";
         else status = "aguardando";
         return { ...r, _status: status, _last_sent_at: sentAt ?? null } as Row;
