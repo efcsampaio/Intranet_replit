@@ -785,7 +785,16 @@ export default function K2TalksAgentWorkspace({
     if (openConv.source === "k2cob") {
       const pixPending = !!openConv.pix_sent_at && !openConv.payment_confirmed_at;
       const isPaid = paidIds.has(openConv.id) || !!openConv.payment_confirmed_at;
+      setCloseKind("k2cob");
       setCloseOutcome(isPaid ? "sucesso" : pixPending ? "aguardando_pagamento" : "sucesso");
+      setCloseNote("");
+      setCloseDialogOpen(true);
+      return;
+    }
+    // Para a fila comercial (whatsapp), modal com Vencemos / Perdemos / Parou de interagir
+    if (openConv.source === "whatsapp" && openConv.queue_key === "comercial") {
+      setCloseKind("comercial");
+      setCloseOutcome("vencemos");
       setCloseNote("");
       setCloseDialogOpen(true);
       return;
@@ -798,6 +807,34 @@ export default function K2TalksAgentWorkspace({
         .eq("id", openConv.id);
       if (error) throw error;
       toast.success("Atendimento encerrado.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao encerrar.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const submitCloseComercial = async () => {
+    if (!openConv) return;
+    setActing(true);
+    try {
+      const { error } = await (supabase as any)
+        .from("whatsapp_conversations")
+        .update({
+          status: "encerrada",
+          human_handoff: false,
+          assigned_to: null,
+          outcome: closeOutcome,
+          closed_at: new Date().toISOString(),
+          closed_by: user?.id ?? null,
+          closing_note: closeNote.trim() || null,
+        })
+        .eq("id", openConv.id);
+      if (error) throw error;
+      toast.success("Atendimento encerrado.");
+      setCloseDialogOpen(false);
       setOpenId(null);
       await loadConversations();
     } catch (e: any) {
