@@ -56,6 +56,7 @@ import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModa
 import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
