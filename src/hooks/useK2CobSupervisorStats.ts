@@ -160,6 +160,19 @@ export function useK2CobSupervisorStats(): SupervisorStats {
       };
     });
 
+    // Adiciona Isabela (bot) como agente virtual se houver encerramentos pelo bot hoje
+    if (encerradasBotHojeCount > 0) {
+      breakdown.push({
+        user_id: "isabela-bot",
+        name: "Isabela (bot)",
+        status: "online",
+        last_heartbeat: new Date().toISOString(),
+        entered_at: null,
+        ativas: 0,
+        encerradas_hoje: encerradasBotHojeCount,
+      });
+    }
+
     // Ordena: online primeiro, depois pausa, depois offline
     const ord = { online: 0, pausa: 1, offline: 2 } as const;
     breakdown.sort((a, b) => ord[a.status] - ord[b.status] || a.name.localeCompare(b.name));
