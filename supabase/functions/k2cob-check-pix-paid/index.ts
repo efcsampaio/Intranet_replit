@@ -94,10 +94,11 @@ Deno.serve(async (req) => {
     const { data: conv } = await admin
       .from("k2cob_conversations")
       .select(
-        "id, status, pix_titulo_id, ixc_contract_id, payment_confirmed_at, phone",
+        "id, status, pix_titulo_id, ixc_contract_id, payment_confirmed_at, phone, assigned_to",
       )
       .eq("id", conversation_id)
       .single();
+
 
     if (!conv) {
       return new Response(JSON.stringify({ error: "not_found" }), {
