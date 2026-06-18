@@ -215,6 +215,8 @@ export default function K2CobAlvoListDialog({
         }
         if (filter.minDias != null) q = q.gte("dias_atraso", filter.minDias);
         if (filter.maxDias != null) q = q.lte("dias_atraso", filter.maxDias);
+        if (filter.semTitulo) q = q.is("dias_atraso", null);
+
         if (filter.tenure) {
           const cutoff = new Date();
           cutoff.setMonth(cutoff.getMonth() - 12);
