@@ -941,6 +941,33 @@ const K2TalksQueueDetail = () => {
                       hint="Finalizadas no mês atual"
                       onClick={() => setBucket("encerradas_periodo")}
                     />
+                    {isComercial && (
+                      <>
+                        <KpiTile
+                          label="Vencemos"
+                          value={queueStats.vencemos}
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="Encerradas como Vencemos (mês)"
+                          onClick={() => setBucket("outcome_vencemos")}
+                        />
+                        <KpiTile
+                          label="Perdemos"
+                          value={queueStats.perdemos}
+                          tone="amber"
+                          icon={<Inbox className="h-4 w-4" />}
+                          hint="Encerradas como Perdemos (mês)"
+                          onClick={() => setBucket("outcome_perdemos")}
+                        />
+                        <KpiTile
+                          label="Parou de interagir"
+                          value={queueStats.parou_interagir}
+                          tone="slate"
+                          icon={<Clock className="h-4 w-4" />}
+                          hint="Encerradas como Parou de interagir (mês)"
+                          onClick={() => setBucket("outcome_parou")}
+                        />
+                      </>
                     <KpiTile
                       label="TMA"
                       value={fmtDur(queueStats.tma_min)}
