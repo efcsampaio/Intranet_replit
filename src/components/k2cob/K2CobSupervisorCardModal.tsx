@@ -41,13 +41,15 @@ export type SupervisorBucket =
   | "fila"
   | "em_atendimento"
   | "aguardando_pagamento"
-  | "encerradas_periodo";
+  | "encerradas_periodo"
+  | "encerradas_bot_hoje";
 
 const titles: Record<SupervisorBucket, string> = {
   fila: "Fila — Aguardando atendimento",
   em_atendimento: "Em atendimento",
   aguardando_pagamento: "Aguardando pagamento",
   encerradas_periodo: "Encerradas no período",
+  encerradas_bot_hoje: "Encerradas pelo bot hoje",
 };
 
 type PeriodKey = "dia" | "semana" | "mes" | "semestre" | "ano";
@@ -164,6 +166,12 @@ export default function K2CobSupervisorCardModal({
           .eq("status", "encerrada")
           .gte("closed_at", startOfPeriodSP(period).toISOString())
           .order("closed_at", { ascending: false });
+      } else if (bucket === "encerradas_bot_hoje") {
+        query = query
+          .eq("status", "encerrada")
+          .gte("closed_at", startOfPeriodSP("dia").toISOString())
+          .is("assigned_to", null)
+          .order("closed_at", { ascending: false });
       }
 
       const { data } = await query;
@@ -191,7 +199,7 @@ export default function K2CobSupervisorCardModal({
       }
 
       // Agentes disponíveis para transferência
-      if (bucket !== "encerradas_periodo") {
+      if (bucket !== "encerradas_periodo" && bucket !== "encerradas_bot_hoje") {
         const { data: presence } = await supabase
           .from("k2cob_agent_presence" as any)
           .select("user_id, status, last_heartbeat");
@@ -331,6 +339,11 @@ export default function K2CobSupervisorCardModal({
       query = query
         .eq("status", "encerrada")
         .gte("closed_at", startOfPeriodSP(period).toISOString());
+    else if (bucket === "encerradas_bot_hoje")
+      query = query
+        .eq("status", "encerrada")
+        .gte("closed_at", startOfPeriodSP("dia").toISOString())
+        .is("assigned_to", null);
 
     const { data } = await query;
     setRows(((data as any[]) ?? []) as ConvRow[]);
@@ -522,7 +535,7 @@ export default function K2CobSupervisorCardModal({
                             </div>
                           </div>
                           <div className="text-[10px] text-right text-muted-foreground shrink-0">
-                            {bucket === "encerradas_periodo" && c.closed_at
+                            {(bucket === "encerradas_periodo" || bucket === "encerradas_bot_hoje") && c.closed_at
                               ? new Date(c.closed_at).toLocaleString("pt-BR", {
                                   day: "2-digit",
                                   month: "2-digit",
@@ -537,7 +550,7 @@ export default function K2CobSupervisorCardModal({
                                     minute: "2-digit",
                                   })
                                 : "—"}
-                            {bucket === "encerradas_periodo" && c.outcome && (
+                            {(bucket === "encerradas_periodo" || bucket === "encerradas_bot_hoje") && c.outcome && (
                               <div
                                 className={cn(
                                   "mt-0.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-medium",

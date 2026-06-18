@@ -18,6 +18,7 @@ export interface SupervisorStats {
   aguardando_pagamento: number;
   aguardando_pagamento_ids: string[];
   encerradas_periodo: number;
+  encerradas_bot_hoje: number;
   tempo_medio_min: number | null; // minutos
   tempo_primeira_resposta_min: number | null;
   agentes: AgentBreakdown[];
@@ -45,6 +46,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
   const [aguardandoPagamento, setAguardandoPagamento] = useState(0);
   const [aguardandoPagamentoIds, setAguardandoPagamentoIds] = useState<string[]>([]);
   const [encerradasPeriodo, setEncerradasPeriodo] = useState(0);
+  const [encerradasBotHoje, setEncerradasBotHoje] = useState(0);
   const [tempoMedio, setTempoMedio] = useState<number | null>(null);
   const [tempoFR, setTempoFR] = useState<number | null>(null);
   const [agentes, setAgentes] = useState<AgentBreakdown[]>([]);
@@ -78,6 +80,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
       (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= monthISO,
     );
     const encerradasHoje = encerradasMes.filter((c) => c.closed_at >= todayISO);
+    const encerradasBotHojeCount = encerradasHoje.filter((c) => !c.assigned_to).length;
 
     setFila(aguardando.length);
     setEmAtendimento(ativas.length);
@@ -85,6 +88,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     setAguardandoPagamento(aguardandoPag.length);
     setAguardandoPagamentoIds(aguardandoPag.map((c: any) => c.id));
     setEncerradasPeriodo(encerradasMes.length);
+    setEncerradasBotHoje(encerradasBotHojeCount);
 
     // Tempo médio de atendimento (encerradas hoje, com assigned_at e closed_at)
     const durations = encerradasHoje
@@ -206,6 +210,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     aguardando_pagamento: aguardandoPagamento,
     aguardando_pagamento_ids: aguardandoPagamentoIds,
     encerradas_periodo: encerradasPeriodo,
+    encerradas_bot_hoje: encerradasBotHoje,
     tempo_medio_min: tempoMedio,
     tempo_primeira_resposta_min: tempoFR,
     agentes,
