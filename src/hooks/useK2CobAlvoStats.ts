@@ -194,6 +194,9 @@ export function useK2CobAlvoStats() {
         atr_ate_7: attach("atr_ate_7", atr_ate_7),
         atr_7_10: attach("atr_7_10", atr_7_10),
         atr_longo_sem_bloq: attach("atr_longo_sem_bloq", atr_longo_sem_bloq),
+        atr_sem_titulo: atr_sem_titulo,
+        bloq_sem_titulo: bloq_sem_titulo,
+
       });
       setLoading(false);
   }, []);
