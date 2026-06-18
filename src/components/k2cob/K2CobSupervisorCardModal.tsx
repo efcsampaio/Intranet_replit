@@ -617,7 +617,14 @@ export default function K2CobSupervisorCardModal({
           <SupervisorConversationDetail
             conv={selected}
             agentName={selected.assigned_to ? names[selected.assigned_to] : undefined}
-            closedByName={selected.closed_by ? names[selected.closed_by] : undefined}
+            closedByName={
+              selected.closed_by
+                ? names[selected.closed_by]
+                : selected.status === "encerrada" &&
+                  (selected.closing_note ?? "").startsWith("Encerramento automático")
+                ? "Isabela (bot)"
+                : undefined
+            }
             canAct={canAct}
             agents={agents}
             paid={!!paidIds?.has(selected.id)}
