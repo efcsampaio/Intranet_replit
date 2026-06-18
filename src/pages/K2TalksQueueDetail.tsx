@@ -275,6 +275,9 @@ const K2TalksQueueDetail = () => {
       let emAt = 0;
       let aguardPag = 0;
       let encerradas = 0;
+      let vencemos = 0;
+      let perdemos = 0;
+      let parouInteragir = 0;
       let tma: number | null = null;
       let fr: number | null = null;
 
