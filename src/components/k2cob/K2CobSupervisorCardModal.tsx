@@ -786,7 +786,15 @@ function SupervisorConversationDetail({
       <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
         <div className="p-2 rounded border border-white/10 bg-slate-900/40">
           <div className="text-[10px] text-muted-foreground">Operador atribuído</div>
-          <div className="font-medium">{agentName || (conv.assigned_to ? "—" : "Sem operador")}</div>
+          <div className="font-medium">
+            {agentName ||
+              (conv.assigned_to
+                ? "—"
+                : conv.status === "encerrada" &&
+                  (conv.closing_note ?? "").startsWith("Encerramento automático")
+                ? "Isabela (bot)"
+                : "Sem operador")}
+          </div>
         </div>
         <div className="p-2 rounded border border-white/10 bg-slate-900/40">
           <div className="text-[10px] text-muted-foreground flex items-center gap-1">
