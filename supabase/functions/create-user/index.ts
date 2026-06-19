@@ -22,7 +22,7 @@ serve(async (req) => {
   }
 
   try {
-    const { email, password, name, role, must_change_password, queue_keys } = await req.json();
+    const { email, password, name, role: roleArg, must_change_password, queue_keys, model_user_id } = await req.json();
 
     if (!email || !password) {
       return new Response(
