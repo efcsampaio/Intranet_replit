@@ -403,11 +403,14 @@ export default function K2TalksAgentWorkspace({
   const meus = useMemo(() => conversations.filter((c) => c.assigned_to === user?.id), [conversations, user?.id]);
   const todos = conversations;
 
-  const visible = (tab === "aguardando" ? aguardando : tab === "meus" ? meus : todos).filter((c) => {
-    const s = search.trim().toLowerCase();
-    if (!s) return true;
-    return (c.client_name || "").toLowerCase().includes(s) || c.phone.includes(s);
-  });
+  const visible = (tab === "aguardando" ? aguardando : tab === "meus" ? meus : todos)
+    .filter((c) => {
+      const s = search.trim().toLowerCase();
+      if (!s) return true;
+      return (c.client_name || "").toLowerCase().includes(s) || c.phone.includes(s);
+    })
+    .slice()
+    .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
 
   useEffect(() => {
     if (openId && visible.some((c) => c.id === openId)) return;
