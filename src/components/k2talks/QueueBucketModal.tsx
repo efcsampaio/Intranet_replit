@@ -99,6 +99,38 @@ export default function QueueBucketModal({
   const [operatorFilter, setOperatorFilter] = useState<string>("all");
   const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
 
+  // Reset operator filter on bucket/queue change
+  useEffect(() => {
+    setOperatorFilter("all");
+  }, [bucket, queue.key]);
+
+  // Load queue operators (for filter dropdown)
+  useEffect(() => {
+    if (!open || !showOperatorFilter) return;
+    (async () => {
+      const { data: agRows } = await (supabase as any)
+        .from("k2talks_queue_agents")
+        .select("user_id")
+        .eq("queue_key", queue.key)
+        .eq("active", true);
+      const ids = Array.from(new Set(((agRows as any[]) ?? []).map((a) => a.user_id))).filter(Boolean);
+      if (!ids.length) {
+        setOperators([]);
+        return;
+      }
+      const { data: profs } = await (supabase as any)
+        .from("profiles_public")
+        .select("user_id,name")
+        .in("user_id", ids);
+      const list = ((profs as any[]) ?? []).map((p) => ({
+        user_id: p.user_id,
+        name: p.name || p.user_id.slice(0, 8),
+      }));
+      list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      setOperators(list);
+    })();
+  }, [open, showOperatorFilter, queue.key]);
+
   useEffect(() => {
     if (!open) return;
     setLoading(true);
