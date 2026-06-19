@@ -115,7 +115,7 @@ export function AdminRetencaoFinal() {
     }
   }
 
-  const { rows, stats, loading, reload } = useRetencaoFinal({ motivo, status, search });
+  const { rows, stats, loading, reload, activeCampaign } = useRetencaoFinal({ motivo, status, search, campaignId: campaignFilter });
 
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const pageRows = useMemo(
