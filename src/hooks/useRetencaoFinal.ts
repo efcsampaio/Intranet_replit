@@ -153,7 +153,10 @@ export async function closeRetencaoCampaign(params: { newName: string; newNotes?
   return data;
 }
 
-export async function importRetencaoXlsxRows(rows: Array<{ nome: string; motivo: string; telefone?: string }>, autoDispatch = true) {
+export async function importRetencaoXlsxRows(
+  rows: Array<{ nome: string; motivo: string; ixc_id?: string; cpf?: string; contatos?: string[]; telefone?: string }>,
+  autoDispatch = true,
+) {
   const { data, error } = await supabase.functions.invoke("retencao-final-import", {
     body: { rows, auto_dispatch: autoDispatch },
   });

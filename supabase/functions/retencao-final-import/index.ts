@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const rows: Array<{ nome?: string; motivo?: string; telefone?: string }> = Array.isArray(body?.rows) ? body.rows : [];
+    const rows: Array<{ nome?: string; motivo?: string; telefone?: string; ixc_id?: string; cpf?: string; contatos?: string[] }> = Array.isArray(body?.rows) ? body.rows : [];
     const autoDispatch: boolean = Boolean(body?.auto_dispatch ?? true);
 
     if (rows.length === 0) {
@@ -154,11 +154,17 @@ Deno.serve(async (req) => {
     const normalized = rows.map((r) => {
       const nome = (r.nome || "").trim();
       const motivoRaw = (r.motivo || "").trim();
-      const phoneOverride = digits(r.telefone);
+      const contatos = Array.isArray(r.contatos) && r.contatos.length
+        ? r.contatos.map((c) => digits(c)).filter((p) => p.length >= 10)
+        : (digits(r.telefone) ? [digits(r.telefone)] : []);
       return {
         nome,
         motivoRaw,
-        phoneOverride,
+        ixcIdHint: digits(r.ixc_id) || null,
+        cpf: digits(r.cpf) || null,
+        contatos,
+        phoneOverride: contatos[0] || "",
+        fallbackPhones: contatos.slice(1),
         nomeNorm: normalizeName(nome),
         firstName: normalizeName(nome).split(" ")[0] || "",
         motivo: classifyMotivo(motivoRaw),
@@ -170,23 +176,47 @@ Deno.serve(async (req) => {
       .filter((n) => !n.nome)
       .map((n) => ({ row: n, reason: "nome_vazio" }));
 
-    // === Enrichment em LOTE: 1 query por chunk de primeiros nomes ===
-    // Carrega candidatos do IXC cujos nomes começam com qualquer um dos primeiros nomes únicos.
-    const firstNames = Array.from(new Set(validRows.map((r) => r.firstName).filter(Boolean)));
-    const ixcByNorm = new Map<string, any>();      // match exato por nome normalizado
-    const ixcByFirst = new Map<string, any[]>();   // candidatos por primeiro nome (fuzzy)
+    // === Enrichment: prioriza ID IXC da planilha (resolve homônimos) ===
+    // Linhas com ixc_id viram lookup direto. Linhas sem ixc_id caem no fuzzy por nome.
+    const rowsWithId = validRows.filter((r) => r.ixcIdHint);
+    const rowsWithoutId = validRows.filter((r) => !r.ixcIdHint);
+    const ixcByClientId = new Map<string, any>();
 
-    // Chunks pequenos para evitar estourar o limit de 10k (primeiros nomes
-    // comuns como MARIA/JOSE/ANA, sozinhos, já trazem centenas de linhas;
-    // chunks grandes faziam nomes raros serem cortados pela ausência de order).
+    // Lookup direto por id_cliente (chunks grandes; in-list)
+    const uniqueIds = Array.from(new Set(rowsWithId.map((r) => r.ixcIdHint!).filter(Boolean)));
+    const ID_CHUNK = 500;
+    for (let i = 0; i < uniqueIds.length; i += ID_CHUNK) {
+      const chunk = uniqueIds.slice(i, i + ID_CHUNK);
+      const { data: byIdRows, error: byIdErr } = await admin
+        .from("clientes_ixc")
+        .select("id_cliente, id_contrato, nome, cidade, endereco, status_internet, status_cliente")
+        .in("id_cliente", chunk);
+      if (byIdErr) {
+        console.warn("[retencao-final-import] id lookup error:", byIdErr.message);
+        continue;
+      }
+      for (const c of byIdRows ?? []) {
+        const key = String(c.id_cliente);
+        const prev = ixcByClientId.get(key);
+        // Para múltiplos contratos do mesmo cliente: preferir ativo
+        if (!prev || (prev.status_internet === "C" && c.status_internet !== "C")) {
+          ixcByClientId.set(key, c);
+        }
+      }
+    }
+
+    // Fuzzy por nome apenas para linhas sem ixc_id
+    const firstNames = Array.from(new Set(rowsWithoutId.map((r) => r.firstName).filter(Boolean)));
+    const ixcByNorm = new Map<string, any>();
+    const ixcByFirst = new Map<string, any[]>();
+
     const FETCH_CHUNK = 15;
     for (let i = 0; i < firstNames.length; i += FETCH_CHUNK) {
       const chunk = firstNames
         .slice(i, i + FETCH_CHUNK)
-        .map((f) => f.replace(/[^A-Z0-9]/g, "")) // sanitiza para o regex
+        .map((f) => f.replace(/[^A-Z0-9]/g, ""))
         .filter(Boolean);
       if (!chunk.length) continue;
-      // case-insensitive regex: nome começa com qualquer um dos primeiros nomes
       const pattern = `^(${chunk.join("|")})( |$)`;
       const { data: candidates, error: candErr } = await admin
         .from("clientes_ixc")
@@ -202,7 +232,6 @@ Deno.serve(async (req) => {
       for (const c of candidates ?? []) {
         const norm = normalizeName(c.nome);
         const first = norm.split(" ")[0];
-        // Para match exato: prefere ativo
         const prev = ixcByNorm.get(norm);
         if (!prev || (prev.status_internet === "C" && c.status_internet !== "C")) {
           ixcByNorm.set(norm, c);
@@ -215,15 +244,18 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Monta payloads (primeira passada: resolve ixc match)
+    // Resolve ixc para cada linha
     const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
-    type Pending = {
-      r: typeof validRows[number];
-      ixc: any | null;
-    };
+    type Pending = { r: typeof validRows[number]; ixc: any | null };
     const pendings: Pending[] = [];
     for (const r of validRows) {
-      let ixc: any = ixcByNorm.get(r.nomeNorm) ?? null;
+      let ixc: any = null;
+      if (r.ixcIdHint) {
+        ixc = ixcByClientId.get(r.ixcIdHint) ?? null;
+      }
+      if (!ixc) {
+        ixc = ixcByNorm.get(r.nomeNorm) ?? null;
+      }
       if (!ixc) {
         const candidates = ixcByFirst.get(r.firstName) ?? [];
         const tA = new Set(r.nomeNorm.split(" "));
@@ -241,30 +273,32 @@ Deno.serve(async (req) => {
       pendings.push({ r, ixc });
     }
 
-    // Enriquecimento de TELEFONE via IXC API (em paralelo, por id_cliente único)
+    // Enriquecimento de TELEFONE via IXC API somente quando a planilha NÃO trouxe contato.
+    // (Se veio CONTATO 1, ele tem prioridade absoluta — instrução do usuário.)
     const phoneByClientId = new Map<string, string | null>();
     if (IXC_TOKEN) {
-      const uniqueIds = Array.from(new Set(
-        pendings.map((p) => p.ixc?.id_cliente ? String(p.ixc.id_cliente) : null).filter(Boolean) as string[]
+      const idsNeedingPhone = Array.from(new Set(
+        pendings
+          .filter((p) => !p.r.phoneOverride && p.ixc?.id_cliente)
+          .map((p) => String(p.ixc.id_cliente)),
       ));
       const CONCURRENCY = 6;
-      for (let i = 0; i < uniqueIds.length; i += CONCURRENCY) {
-        const slice = uniqueIds.slice(i, i + CONCURRENCY);
+      for (let i = 0; i < idsNeedingPhone.length; i += CONCURRENCY) {
+        const slice = idsNeedingPhone.slice(i, i + CONCURRENCY);
         const results = await Promise.all(slice.map((id) => fetchPhoneFromIxc(IXC_TOKEN, id)));
         slice.forEach((id, idx) => phoneByClientId.set(id, results[idx]));
       }
-    } else {
-      console.warn("[retencao-final-import] DEVLEM1_API_TOKEN ausente — sem enriquecimento de telefone IXC");
     }
 
     const payloads: any[] = [];
     for (const { r, ixc } of pendings) {
-      const clientIdStr = ixc?.id_cliente ? String(ixc.id_cliente) : null;
+      const clientIdStr = ixc?.id_cliente ? String(ixc.id_cliente) : (r.ixcIdHint || null);
       const ixcPhone = clientIdStr ? (phoneByClientId.get(clientIdStr) ?? null) : null;
       const phone = r.phoneOverride || ixcPhone || "";
 
       payloads.push({
         client_name: r.nome,
+        cpf_cnpj: r.cpf,
         motivo_categoria: r.motivo,
         motivo_raw: r.motivoRaw || null,
         import_batch_id: batchId,
@@ -274,9 +308,12 @@ Deno.serve(async (req) => {
         ixc_contract_id: ixc?.id_contrato ? String(ixc.id_contrato) : null,
         city: ixc?.cidade ?? null,
         phone: phone || null,
+        fallback_phones: r.fallbackPhones,
         status: phone ? "ready" : "pending_enrichment",
         scheduled_send_at: phone && autoDispatch ? new Date().toISOString() : null,
-        enrichment_error: ixc ? (phone ? null : "telefone_nao_encontrado_no_ixc") : "cliente_nao_encontrado_no_ixc",
+        enrichment_error: ixc
+          ? (phone ? null : "telefone_nao_encontrado")
+          : (r.ixcIdHint ? "id_ixc_nao_encontrado" : "cliente_nao_encontrado_no_ixc"),
       });
     }
 
