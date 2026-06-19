@@ -95,6 +95,9 @@ export default function QueueBucketModal({
 }) {
   const [rows, setRows] = useState<ConvRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [operators, setOperators] = useState<{ user_id: string; name: string }[]>([]);
+  const [operatorFilter, setOperatorFilter] = useState<string>("all");
+  const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
 
   useEffect(() => {
     if (!open) return;
