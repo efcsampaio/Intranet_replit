@@ -12,6 +12,7 @@ import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
 import { AdminRemarketing } from "@/components/crm/AdminRemarketing";
 import { AdminBlacklist } from "@/components/crm/AdminBlacklist";
+import { AdminRedirectLog } from "@/components/crm/AdminRedirectLog";
 import { AdminRetencaoFinal } from "@/components/crm/AdminRetencaoFinal";
 import { AdminRenovacaoContratos } from "@/components/crm/AdminRenovacaoContratos";
 
