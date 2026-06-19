@@ -312,6 +312,34 @@ export default function K2TalksAgentWorkspace({
     loadConversations();
   }, [user?.id, selectedQueue, queues.length]);
 
+  const openIdRef = useRef<string | null>(null);
+  useEffect(() => { openIdRef.current = openId; }, [openId]);
+
+  // Aplica nova mensagem inbound localmente: bumpa last_message_at (re-ordena ao topo)
+  // e incrementa unread_count, exceto se o operador já está na tela da conversa.
+  const applyInboundLocal = useCallback((convId: string, createdAt: string | null) => {
+    const ts = createdAt || new Date().toISOString();
+    const isFocused =
+      openIdRef.current === convId &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible";
+    setConversations((prev) => {
+      const found = prev.find((c) => c.id === convId);
+      if (!found) return prev;
+      return prev.map((c) =>
+        c.id === convId
+          ? {
+              ...c,
+              last_message_at: ts,
+              last_inbound_at: ts,
+              unread_count: isFocused ? 0 : (c.unread_count || 0) + 1,
+            }
+          : c,
+      );
+    });
+    return isFocused;
+  }, []);
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const scheduleReload = () => {
@@ -322,14 +350,53 @@ export default function K2TalksAgentWorkspace({
       .channel(`k2talks_workspace_${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_conversations" }, scheduleReload)
       .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_conversations" }, scheduleReload)
-      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "k2cob_messages" }, scheduleReload)
-      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "whatsapp_messages" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "k2cob_messages" }, (payload: any) => {
+        const m = payload?.new || {};
+        if (m.direction === "inbound" && m.conversation_id) {
+          const focused = applyInboundLocal(m.conversation_id, m.created_at);
+          if (focused) {
+            supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", m.conversation_id).then(() => {});
+          }
+        }
+        scheduleReload();
+      })
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "whatsapp_messages" }, (payload: any) => {
+        const m = payload?.new || {};
+        const isInbound = m.role === "user" || m.role === "client";
+        if (isInbound && m.conversation_id) {
+          applyInboundLocal(m.conversation_id, m.created_at);
+        }
+        scheduleReload();
+      })
       .subscribe();
     return () => {
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [user?.id, selectedQueue, queues.length]);
+  }, [user?.id, selectedQueue, queues.length, applyInboundLocal]);
+
+  // Ao abrir uma conversa (ou voltar foco com ela aberta), zera o unread local e no DB (k2cob).
+  useEffect(() => {
+    if (!openConvForReadEffect) return;
+    const conv = openConvForReadEffect;
+    if ((conv.unread_count || 0) > 0) {
+      setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)));
+    }
+    if (conv.source === "k2cob") {
+      supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", conv.id).then(() => {});
+    }
+    const onVis = () => {
+      if (document.visibilityState === "visible" && openIdRef.current === conv.id) {
+        setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)));
+        if (conv.source === "k2cob") {
+          supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", conv.id).then(() => {});
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
 
   const aguardando = useMemo(() => conversations.filter((c) => !c.assigned_to || c.status === "aguardando"), [conversations]);
   const meus = useMemo(() => conversations.filter((c) => c.assigned_to === user?.id), [conversations, user?.id]);
