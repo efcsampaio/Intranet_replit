@@ -1,0 +1,14 @@
+GRANT SELECT, UPDATE ON public.whatsapp_conversations TO authenticated;
+GRANT SELECT ON public.k2talks_queue_agents TO authenticated;
+GRANT SELECT ON public.k2talks_queues TO authenticated;
+GRANT SELECT ON public.leads TO authenticated;
+GRANT SELECT ON public.churn_campaigns TO authenticated;
+GRANT SELECT ON public.installation_contacts TO authenticated;
+GRANT SELECT, UPDATE ON public.whatsapp_messages TO authenticated;
+GRANT ALL ON public.whatsapp_conversations TO service_role;
+GRANT ALL ON public.k2talks_queue_agents TO service_role;
+GRANT ALL ON public.k2talks_queues TO service_role;
+GRANT ALL ON public.leads TO service_role;
+GRANT ALL ON public.churn_campaigns TO service_role;
+GRANT ALL ON public.installation_contacts TO service_role;
+GRANT ALL ON public.whatsapp_messages TO service_role;
