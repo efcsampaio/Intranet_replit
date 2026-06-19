@@ -275,7 +275,7 @@ export default function K2CobSupervisorCardModal({
   }, [open, showOperatorFilter]);
 
   const filtered = useMemo(() => {
-    const base = !search.trim()
+    let base = !search.trim()
       ? rows
       : (() => {
           const s = search.toLowerCase();
@@ -286,6 +286,13 @@ export default function K2CobSupervisorCardModal({
               (r.ixc_contract_id || "").toLowerCase().includes(s),
           );
         })();
+    if (showOperatorFilter && operatorFilter !== "all") {
+      base = base.filter((r) =>
+        operatorFilter === "__unassigned__"
+          ? !r.assigned_to
+          : r.assigned_to === operatorFilter,
+      );
+    }
     if (paidIds && paidIds.size && (bucket === "em_atendimento" || bucket === "aguardando_pagamento")) {
       // conversas pagas primeiro
       return [...base].sort((a, b) => {
@@ -295,11 +302,11 @@ export default function K2CobSupervisorCardModal({
       });
     }
     return base;
-  }, [rows, search, paidIds, bucket]);
+  }, [rows, search, paidIds, bucket, operatorFilter, showOperatorFilter]);
 
   useEffect(() => {
     setPage(1);
-  }, [bucket, search, rows.length]);
+  }, [bucket, search, rows.length, operatorFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paged = useMemo(
