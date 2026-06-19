@@ -297,7 +297,7 @@ export default function K2TalksAgentWorkspace({
           assigned_to: c.assigned_to,
           assigned_at: c.assigned_at,
           last_message_at: c.last_message_at,
-          unread_count: 0,
+          unread_count: waUnreadRef.current[c.id] || 0,
         });
       });
 
