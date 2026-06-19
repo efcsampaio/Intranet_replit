@@ -71,6 +71,10 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
       toast.error("A senha deve ter no mínimo 6 caracteres.");
       return;
     }
+    if (!modelUserId) {
+      toast.error("Selecione um usuário modelo.");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -79,9 +83,8 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
           email: email.trim(),
           password,
           name: name.trim() || undefined,
-          role,
+          model_user_id: modelUserId,
           must_change_password: mustChange,
-          queue_keys: queueKeys,
         },
       });
 
