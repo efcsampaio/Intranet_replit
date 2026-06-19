@@ -338,10 +338,18 @@ const K2Talks = () => {
                             >
                               <Icon className="h-6 w-6" />
                             </div>
-                            <ArrowRight
-                              className="h-4 w-4 text-slate-500 group-hover:translate-x-1 transition-all"
-                              style={{ color: undefined }}
-                            />
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                className="text-[10px] font-semibold border-0 px-2 py-0.5"
+                                style={{ backgroundColor: `${color}26`, color: color, boxShadow: `inset 0 0 0 1px ${color}55` }}
+                                title="Clientes aguardando atendimento"
+                              >
+                                {(filaByQueue[q.key] ?? 0).toLocaleString("pt-BR")} em fila
+                              </Badge>
+                              <ArrowRight
+                                className="h-4 w-4 text-slate-500 group-hover:translate-x-1 transition-all"
+                              />
+                            </div>
                           </div>
 
                           <h3 className="relative text-lg font-bold tracking-tight text-white flex items-center gap-2">
