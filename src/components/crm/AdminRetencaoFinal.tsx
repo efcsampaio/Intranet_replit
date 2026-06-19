@@ -420,6 +420,15 @@ export function AdminRetencaoFinal() {
         retencaoId={convClient?.id ?? null}
         onHandoff={() => reload()}
       />
+
+      <RetencaoFinalCampaignsModal
+        open={!!campaignsModal}
+        onOpenChange={(o) => !o && setCampaignsModal(null)}
+        mode={campaignsModal ?? "history"}
+        activeCampaign={activeCampaign}
+        onSelectCampaign={(id) => { setCampaignFilter(id); setPage(1); }}
+        onClosed={() => { setCampaignFilter("active"); reload(); }}
+      />
     </div>
   );
 }
