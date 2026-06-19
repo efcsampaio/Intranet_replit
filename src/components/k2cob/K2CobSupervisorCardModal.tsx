@@ -238,6 +238,42 @@ export default function K2CobSupervisorCardModal({
     };
   }, [open, bucket, period]);
 
+  // Reset operator filter on bucket change
+  useEffect(() => {
+    setOperatorFilter("all");
+  }, [bucket]);
+
+  // Load queue operators (k2cob queue) for the filter dropdown
+  useEffect(() => {
+    if (!open || !showOperatorFilter) return;
+    let cancelled = false;
+    (async () => {
+      const { data: agRows } = await (supabase as any)
+        .from("k2talks_queue_agents")
+        .select("user_id")
+        .eq("queue_key", "k2cob")
+        .eq("active", true);
+      const ids = Array.from(new Set(((agRows as any[]) ?? []).map((a) => a.user_id))).filter(Boolean);
+      if (!ids.length) {
+        if (!cancelled) setQueueOperators([]);
+        return;
+      }
+      const { data: profs } = await (supabase as any)
+        .from("profiles_public")
+        .select("user_id,name")
+        .in("user_id", ids);
+      const list = ((profs as any[]) ?? []).map((p: any) => ({
+        user_id: p.user_id,
+        name: p.name || p.user_id.slice(0, 8),
+      }));
+      list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      if (!cancelled) setQueueOperators(list);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, showOperatorFilter]);
+
   const filtered = useMemo(() => {
     const base = !search.trim()
       ? rows
