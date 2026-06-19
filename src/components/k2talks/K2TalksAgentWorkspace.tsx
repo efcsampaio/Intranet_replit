@@ -319,7 +319,7 @@ export default function K2TalksAgentWorkspace({
 
   // Aplica nova mensagem inbound localmente: bumpa last_message_at (re-ordena ao topo)
   // e incrementa unread_count, exceto se o operador já está na tela da conversa.
-  const applyInboundLocal = useCallback((convId: string, createdAt: string | null) => {
+  const applyInboundLocal = useCallback((convId: string, source: Source, createdAt: string | null) => {
     const ts = createdAt || new Date().toISOString();
     const isFocused =
       openIdRef.current === convId &&
@@ -328,14 +328,14 @@ export default function K2TalksAgentWorkspace({
     setConversations((prev) => {
       const found = prev.find((c) => c.id === convId);
       if (!found) return prev;
+      const nextUnread = isFocused ? 0 : (found.unread_count || 0) + 1;
+      if (source === "whatsapp") {
+        if (isFocused) delete waUnreadRef.current[convId];
+        else waUnreadRef.current[convId] = nextUnread;
+      }
       return prev.map((c) =>
         c.id === convId
-          ? {
-              ...c,
-              last_message_at: ts,
-              last_inbound_at: ts,
-              unread_count: isFocused ? 0 : (c.unread_count || 0) + 1,
-            }
+          ? { ...c, last_message_at: ts, last_inbound_at: ts, unread_count: nextUnread }
           : c,
       );
     });
