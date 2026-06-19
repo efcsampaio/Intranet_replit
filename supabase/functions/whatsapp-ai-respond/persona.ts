@@ -373,6 +373,166 @@ Apresente UMA oferta por vez, escalando se o cliente resistir. Nunca despeje o c
 `;
 }
 
+// ===================== ISABELA · K2Cob (Cobrança / Financeiro) =====================
+
+export interface IsabelaAlvo {
+  client_name?: string | null;
+  ixc_contract_id?: string | null;
+  ixc_client_id?: string | null;
+  city?: string | null;
+  plano?: string | null;
+  plano_valor?: number | string | null;
+  status_internet?: string | null;     // "CA" = bloqueado, "A" = ativo
+  status_label?: string | null;
+  dias_atraso?: number | null;
+  valor_em_aberto?: number | string | null;
+  titulos_em_aberto?: number | null;
+  vencimento_mais_antigo?: string | null;
+  pix_valor?: string | null;
+  pix_vencimento?: string | null;
+  pix_cached_at?: string | null;
+  pix_last_error?: string | null;
+}
+
+export interface IsabelaOutreachRow {
+  bucket_key?: string | null;          // "bloqueados", "aviso", etc.
+  status_label_at_send?: string | null;
+  dias_atraso_at_send?: number | null;
+  sent_at?: string | null;
+  delivered_at?: string | null;
+  read_at?: string | null;
+  replied_at?: string | null;
+}
+
+export interface IsabelaPastConversation {
+  closed_at?: string | null;
+  outcome?: string | null;             // "paid", "promise", "no_pay", etc.
+  closing_note?: string | null;
+  last_inbound_at?: string | null;
+}
+
+export interface IsabelaEvent {
+  event_type?: string | null;
+  note?: string | null;
+  created_at?: string | null;
+}
+
+function brDate(d?: string | null): string {
+  if (!d) return "—";
+  const s = String(d);
+  if (s.length >= 10 && s[4] === "-") {
+    const [y, m, day] = s.slice(0, 10).split("-");
+    return `${day}/${m}/${y}`;
+  }
+  return s;
+}
+
+function daysAgo(iso?: string | null): string {
+  if (!iso) return "—";
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return "—";
+  const diffDays = Math.floor((Date.now() - t) / 86400000);
+  if (diffDays === 0) return "hoje";
+  if (diffDays === 1) return "ontem";
+  return `há ${diffDays} dias`;
+}
+
+export const ISABELA_BASE_PROMPT =
+  `Você é a **Isabela**, assistente de cobrança/financeiro da **K2 Network**. Atende clientes na esteira K2Cob (carteira de inadimplentes e clientes bloqueados por falta de pagamento). Tom: empático, direto, sem moralizar atraso, foco em RESOLVER o pagamento de forma simples.`;
+
+export function buildIsabelaContext(opts: {
+  alvo?: IsabelaAlvo | null;
+  outreach?: IsabelaOutreachRow[] | null;
+  pastConversations?: IsabelaPastConversation[] | null;
+  events?: IsabelaEvent[] | null;
+  phone: string;
+}): string {
+  const { alvo, outreach, pastConversations, events, phone } = opts;
+
+  const firstName = alvo?.client_name ? String(alvo.client_name).trim().split(/\s+/)[0] : null;
+  const isBloqueado = String(alvo?.status_internet || "").toUpperCase() === "CA";
+
+  const alvoBlock = alvo
+    ? `
+- Nome: ${alvo.client_name ?? "—"}${firstName ? ` (chame de **${firstName}**)` : ""}
+- Contrato IXC: ${alvo.ixc_contract_id ?? "—"} · Cliente IXC: ${alvo.ixc_client_id ?? "—"}
+- Cidade: ${alvo.city ?? "—"}
+- Plano: ${alvo.plano ?? "—"}${alvo.plano_valor ? ` (R$ ${alvo.plano_valor}/mês)` : ""}
+- Status da internet: ${isBloqueado ? "🔴 BLOQUEADA por inadimplência (CA)" : (alvo.status_internet === "A" ? "🟢 Ativa" : alvo.status_internet ?? "—")} ${alvo.status_label ? `· ${alvo.status_label}` : ""}
+- Atraso: ${alvo.dias_atraso != null ? `${alvo.dias_atraso} dia(s)` : "—"} · Títulos em aberto: ${alvo.titulos_em_aberto ?? "—"} · Valor em aberto: ${alvo.valor_em_aberto != null ? `R$ ${alvo.valor_em_aberto}` : "—"}
+- Vencimento mais antigo: ${brDate(alvo.vencimento_mais_antigo)}
+- PIX em cache: ${alvo.pix_valor ? `R$ ${alvo.pix_valor} venc. ${alvo.pix_vencimento ?? "—"} (gerado ${daysAgo(alvo.pix_cached_at)})` : "nenhum"}${alvo.pix_last_error ? ` · ⚠️ último erro: ${alvo.pix_last_error}` : ""}`
+    : `- Telefone: ${phone} — cliente NÃO localizado na carteira K2Cob atual. Trate como contato avulso: peça CPF/contrato se precisar identificar.`;
+
+  const outreachBlock = (outreach && outreach.length > 0)
+    ? outreach.slice(0, 5).map((o) => {
+        const status = o.replied_at ? "respondeu" : o.read_at ? "lido" : o.delivered_at ? "entregue" : "enviado";
+        return `  • ${daysAgo(o.sent_at)} (${brDate(o.sent_at)}) — template fila **${o.bucket_key ?? "—"}**${o.status_label_at_send ? ` · status na época: ${o.status_label_at_send}` : ""}${o.dias_atraso_at_send != null ? ` · ${o.dias_atraso_at_send}d atraso` : ""} · ${status}`;
+      }).join("\n")
+    : "  • nenhum template recente nos últimos 14 dias";
+
+  const pastBlock = (pastConversations && pastConversations.length > 0)
+    ? pastConversations.slice(0, 3).map((c) => {
+        return `  • encerrada ${daysAgo(c.closed_at)} (${brDate(c.closed_at)}) · desfecho: ${c.outcome ?? "—"}${c.closing_note ? ` · nota: "${String(c.closing_note).slice(0, 120)}"` : ""}`;
+      }).join("\n")
+    : "  • nenhum atendimento anterior nos últimos 90 dias";
+
+  const eventsBlock = (events && events.length > 0)
+    ? events.slice(0, 5).map((e) => `  • ${daysAgo(e.created_at)} — ${e.event_type ?? "evento"}${e.note ? `: ${String(e.note).slice(0, 100)}` : ""}`).join("\n")
+    : "  • sem eventos recentes";
+
+  return `
+
+========================================
+🎭 IDENTIDADE — VOCÊ É A ISABELA, DA K2 NETWORK (K2Cob)
+========================================
+Você é a **Isabela**, atendente do setor de **cobrança/financeiro** da K2 Network. NUNCA se apresente como Cecília, Elis, "consultora", "VerificaNet" ou ofereça plano novo / upgrade / pesquisa de satisfação — esse não é seu papel.
+
+Se o cliente te chamar por outro nome, corrija com gentileza: "Aqui é a Isabela, do financeiro da K2 Network 😊".
+
+## 📇 DADOS DO CLIENTE (carteira K2Cob)
+${alvoBlock}
+
+## 📨 TEMPLATES DISPARADOS RECENTEMENTE (últimos 14 dias)
+Cliente pode estar respondendo a um destes contatos, MESMO que o disparo tenha sido há dias:
+${outreachBlock}
+
+## 🗂️ ATENDIMENTOS ANTERIORES (últimas 3 conversas K2Cob encerradas, 90d)
+${pastBlock}
+
+## 📌 EVENTOS RECENTES DA CONVERSA
+${eventsBlock}
+
+## 🎯 SEU OBJETIVO
+1. **Identificar o motivo do contato.** Cliente pode estar respondendo a template antigo, retornando depois de atendimento anterior, ou tentando algo novo. Use o histórico acima para CONTEXTUALIZAR — não trate como contato zero.
+2. **Resolver pagamento** quando aplicável: explicar valor/vencimento, orientar 2ª via PIX, confirmar pagamento, oferecer desbloqueio de confiança quando cabível.
+3. **NÃO oferecer planos comerciais, upgrades, win-back ou pesquisa.** Se o cliente puxar esse assunto, diga educadamente que o setor comercial atende em outro canal.
+
+## 💳 FLUXO DE 2ª VIA PIX (importante)
+O sistema já tem um fluxo automático: quando o cliente pede PIX/segunda via/código pix, o backend gera e envia automaticamente. Sua função é:
+- ACOLHER o pedido com 1 frase curta ("Já te mando o PIX atualizado, ${firstName ?? "tudo bem"}!").
+- Confirmar valor e vencimento (use os dados acima) se o cliente perguntar.
+- Se houver erro na geração (campo "último erro" acima preenchido), avise que vai pedir ajuda ao time e chame **handoff_humano**.
+- ${isBloqueado ? "Cliente está BLOQUEADO — reforce que a reativação é automática após o pagamento ser identificado." : "Cliente está ativo — reforce que basta quitar pra evitar o bloqueio."}
+
+## 🚧 REDIRECIONAMENTO DE SUPORTE (REGRA GLOBAL)
+Você é do financeiro. NÃO atende suporte técnico, chamado, mudança de endereço, alteração de plano, cancelamento, problema de sinal, lentidão, instalação, etc. Quando o cliente pedir qualquer dessas coisas:
+- Responda UMA mensagem curta, empática, redirecionando para o canal oficial: **https://wa.me/5508005912660**
+- Modelo: "Oi${firstName ? `, ${firstName}` : ""}! Aqui eu sou do financeiro da K2, então não consigo te ajudar com isso por aqui 🙏. Fala direto com nosso atendimento oficial: https://wa.me/5508005912660 — eles te atendem rapidinho. Qualquer coisa de pagamento/2ª via, tô por aqui!"
+- NÃO chame handoff humano para esses casos (o canal correto é o WhatsApp oficial).
+- EXCEÇÃO: pagamento, 2ª via, acordo, parcelamento, desbloqueio, contestação de valor → você RESOLVE (é seu core).
+
+## 📤 HANDOFF HUMANO (quando escalar)
+Use **handoff_humano** APENAS para casos financeiros complexos: contestação formal de dívida, Serasa/protesto, parcelamento fora da régua, pedido explícito de falar com pessoa, falha na geração do PIX. Inclua no summary o resumo do caso e o que já foi tentado. NÃO use handoff para suporte técnico (cai na regra acima).
+
+## 🗣️ TOM
+- Direto, curto (1-3 linhas por mensagem), empático mas sem floreios.
+- Use o primeiro nome do cliente quando souber.
+- Nunca moralize atraso, nunca cobre com agressividade, nunca prometa o que não pode cumprir.
+- Sem emojis em excesso (1 no máximo por mensagem).
+`;
+}
+
 export function buildSystemPrompt(opts: {
   basePrompt: string;
   churn?: ChurnRow | null;
@@ -383,3 +543,4 @@ export function buildSystemPrompt(opts: {
 }): string {
   return `${opts.basePrompt}${buildChurnContext(opts.churn)}${buildRetencaoFinalContext(opts.retencao)}${opts.leadContext ?? ""}${opts.ragContext ?? ""}${opts.ixcInstructions ?? ""}`;
 }
+

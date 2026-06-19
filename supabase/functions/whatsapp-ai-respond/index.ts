@@ -1,6 +1,6 @@
 // Gera resposta usando Lovable AI Gateway (Gemini 2.5 Flash) + RAG + Tools (IXC) e envia via Evolution API.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { buildChurnContext, buildRetencaoFinalContext } from "./persona.ts";
+import { buildChurnContext, buildRetencaoFinalContext, buildIsabelaContext, ISABELA_BASE_PROMPT } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
 import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText, sendHandoffMessage } from "../_shared/whatsapp-cloud.ts";
 import { routeConversationToComercialQueue } from "../_shared/route-to-comercial-queue.ts";
@@ -1378,6 +1378,99 @@ Deno.serve(async (req) => {
     churnContext = buildChurnContext(churn as any) + buildRetencaoFinalContext(retencao as any);
     console.log(`[persona] conversation_id=${conversation_id} churn=${churn ? "YES" : "NO"} retencao=${retencao ? "YES" : "NO"}`);
 
+    // ============ ISABELA · K2COB CONTEXT ============
+    // Ativa a persona Isabela quando o telefone pertence à carteira de cobrança
+    // K2Cob (carteira atual OU outreach recente OU conversa K2Cob aberta).
+    // Win-back (Elis) e Retenção Final (Cecilia retenção) têm prioridade — se já
+    // forem detectados acima, NÃO sobrescrevemos.
+    let isabelaContext = "";
+    let isK2CobConversation = false;
+    // Detecção real:
+    if (!churn && !retencao) {
+      try {
+        const phoneDigits = String(phone).replace(/\D/g, "");
+        const phoneVariants = Array.from(new Set([
+          phoneDigits,
+          phoneDigits.replace(/^55/, ""),
+          phoneDigits.startsWith("55") ? phoneDigits : `55${phoneDigits}`,
+        ]));
+        const last8 = phoneDigits.slice(-8);
+
+        // 1) Cliente está na carteira K2Cob? (snapshot mais recente)
+        const { data: alvoRows } = await admin
+          .from("k2cob_contratos_alvo")
+          .select("client_name, ixc_contract_id, ixc_client_id, city, plano, plano_valor, status_internet, status_label, dias_atraso, valor_em_aberto, titulos_em_aberto, vencimento_mais_antigo, pix_valor, pix_vencimento, pix_cached_at, pix_last_error")
+          .or(phoneVariants.map((p) => `phone.eq.${p}`).concat([`phone.ilike.%${last8}`]).join(","))
+          .order("snapshot_em", { ascending: false, nullsFirst: false })
+          .limit(1);
+        const alvo = alvoRows?.[0] ?? null;
+
+        // 2) Conversa K2Cob aberta deste telefone?
+        const { data: openConv } = await admin
+          .from("k2cob_conversations")
+          .select("id, status, ixc_contract_id")
+          .eq("phone", phoneDigits)
+          .neq("status", "encerrada")
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+
+        const ixcContractId = alvo?.ixc_contract_id ?? openConv?.ixc_contract_id ?? null;
+
+        // 3) Outreach recente (14 dias) — via ixc_contract_id
+        let outreach: any[] = [];
+        if (ixcContractId) {
+          const since14d = new Date(Date.now() - 14 * 86400000).toISOString();
+          const { data: outRows } = await admin
+            .from("k2cob_outreach")
+            .select("bucket_key, status_label_at_send, dias_atraso_at_send, sent_at, delivered_at, read_at, replied_at")
+            .eq("ixc_contract_id", ixcContractId)
+            .gte("sent_at", since14d)
+            .order("sent_at", { ascending: false })
+            .limit(5);
+          outreach = outRows ?? [];
+        }
+
+        // 4) Últimas conversas K2Cob encerradas (90 dias)
+        const since90d = new Date(Date.now() - 90 * 86400000).toISOString();
+        const { data: pastConvs } = await admin
+          .from("k2cob_conversations")
+          .select("closed_at, outcome, closing_note, last_inbound_at")
+          .eq("phone", phoneDigits)
+          .eq("status", "encerrada")
+          .gte("closed_at", since90d)
+          .order("closed_at", { ascending: false })
+          .limit(3);
+
+        // 5) Eventos recentes da conversa atual (se houver)
+        let events: any[] = [];
+        if (openConv?.id) {
+          const { data: evRows } = await admin
+            .from("k2cob_conversation_events")
+            .select("event_type, note, created_at")
+            .eq("conversation_id", openConv.id)
+            .order("created_at", { ascending: false })
+            .limit(5);
+          events = evRows ?? [];
+        }
+
+        const hasK2CobSignal = !!alvo || !!openConv || outreach.length > 0 || (pastConvs && pastConvs.length > 0);
+        if (hasK2CobSignal) {
+          isK2CobConversation = true;
+          isabelaContext = buildIsabelaContext({
+            alvo: alvo as any,
+            outreach,
+            pastConversations: pastConvs ?? [],
+            events,
+            phone: phoneDigits,
+          });
+          console.log(`[persona] ISABELA ativada — alvo=${!!alvo} openConv=${!!openConv} outreach=${outreach.length} past=${pastConvs?.length ?? 0}`);
+        }
+      } catch (e) {
+        console.warn("[persona] isabela detect failed:", (e as any)?.message);
+      }
+    }
+
     const ixcInstructions = `\n\n## Ferramentas IXC (ERP K2 Network)
 Você tem acesso ao ERP da K2 Network via tools. Use-as quando o usuário:
 - Falar como cliente atual (suporte, fatura, plano, cancelamento, problema)
@@ -1444,7 +1537,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       ? elisBasePrompt
       : isRetencaoConversation
         ? retencaoBasePrompt
-        : cfg.system_prompt;
+        : isK2CobConversation
+          ? ((cfg as any).isabela_base_prompt || ISABELA_BASE_PROMPT)
+          : cfg.system_prompt;
 
     const humanizationGuide = (cfg as any).humanization_guide
       ? `\n\n${(cfg as any).humanization_guide}`
@@ -1516,7 +1611,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
 
     const systemPrompt = (isK2Campaign
       ? `${activeBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
-      : `${activeBasePrompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote + dateContext + supportRedirectNote;
+      : isK2CobConversation
+        ? `${activeBasePrompt}${isabelaContext}${ragContext}${ixcInstructions}`
+        : `${activeBasePrompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + (isK2CobConversation ? "" : marketingNote) + businessHoursNote + dateContext + supportRedirectNote;
 
 
     // ============ LOOP DE TOOL CALLING ============
@@ -1540,7 +1637,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       Deno.env.get("WHATSAPP_CHURN_MODEL") ||
       "google/gemini-2.5-pro";
     const activeModel = isK2Campaign ? churnModel : cfg.model;
-    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : "CECILIA"} model=${activeModel}`);
+    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : isK2CobConversation ? "ISABELA_K2COB" : "CECILIA"} model=${activeModel}`);
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
