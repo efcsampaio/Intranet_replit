@@ -3628,6 +3628,14 @@ export type Database = {
         }[]
       }
       can_edit_nap_capacity: { Args: { _user_id: string }; Returns: boolean }
+      can_read_k2talks_churn: {
+        Args: { _conversation_id: string; _phone: string; _user_id?: string }
+        Returns: boolean
+      }
+      can_read_k2talks_lead: {
+        Args: { _lead_id: string; _user_id?: string }
+        Returns: boolean
+      }
       expand_bairro_abbrev: { Args: { p: string }; Returns: string }
       extract_nap_prefix: { Args: { login: string }; Returns: string }
       get_monthly_ranking: {
@@ -3664,7 +3672,9 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
-      is_k2talks_queue_member: { Args: { _user_id: string }; Returns: boolean }
+      is_k2talks_queue_member:
+        | { Args: { _queue_key: string; _user_id?: string }; Returns: boolean }
+        | { Args: { _user_id: string }; Returns: boolean }
       is_k2talks_queue_supervisor: {
         Args: { _queue_key: string; _user_id: string }
         Returns: boolean
