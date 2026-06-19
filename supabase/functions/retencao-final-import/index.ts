@@ -268,6 +268,7 @@ Deno.serve(async (req) => {
         motivo_categoria: r.motivo,
         motivo_raw: r.motivoRaw || null,
         import_batch_id: batchId,
+        campaign_id: activeCampaignId,
         imported_by: user.id,
         ixc_client_id: clientIdStr,
         ixc_contract_id: ixc?.id_contrato ? String(ixc.id_contrato) : null,
