@@ -7,7 +7,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
-import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
+import { notifyAdminsPush, sendInfraFallbackWhatsapp } from "../_shared/notify-admins-push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -149,13 +149,17 @@ Deno.serve(async (req) => {
     }
 
     if (!enviado) {
+      // Fallback: envia o texto COMPLETO via Meta Cloud aos celulares fixos da infra
+      // (Meta não envia para grupos, então mandamos individualmente).
+      await sendInfraFallbackWhatsapp(texto);
       await notifyAdminsPush({
         title: `🚨 ${itens.length} NAP(s) lotada(s) com instalação`,
-        body: `${totalInst} instalação(ões) nos próximos ${daysAhead} dias. Falha no WhatsApp do grupo infra.`,
+        body: `${totalInst} instalação(ões) nos próximos ${daysAhead} dias. Evolution falhou — alerta enviado via Meta aos celulares da infra.`,
         dedupeKey: `agenda-nap-100-${hojeBrt}`,
       });
-    } else {
-      // Dedupe: marca instalações como notificadas para a NAP atual
+    }
+    {
+      // Dedupe sempre (envio principal OU fallback Meta) — evita repetição diária.
       const nowIso = new Date().toISOString();
       for (const it of itens) {
         const ids = it.instalacoes.map((i: any) => i.id);
