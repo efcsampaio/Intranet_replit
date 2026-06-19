@@ -276,26 +276,23 @@ const OFFER_LABELS: Record<string, string> = {
   nenhuma: "Sem oferta promocional aplicada",
 };
 
+// ⚠️ Lista DELIBERADAMENTE CURTA — só fechamento inequívoco.
+// Qualquer outro sinal ("pode me ligar", "manda proposta", "quero voltar") deve ser
+// conduzido pela IA primeiro (apresentar planos, condições, KB) — o LLM decide se
+// chama a tool ao final. Auto-nudge agressivo gerava 99% de handoff sem qualificação.
 const COMMERCIAL_HANDOFF_KEYWORDS = [
-  "pode passar meu contato",
-  "passa meu contato",
-  "pode mandar meu contato",
-  "manda meu contato",
-  "quero falar com vendedor",
-  "quero falar com o vendedor",
-  "quero falar com o comercial",
-  "falar com comercial",
-  "manda alguém me chamar",
-  "manda alguem me chamar",
-  "pode me ligar",
-  "quero voltar pra k2",
-  "quero voltar para k2",
-  "quero voltar pra vocês",
-  "pode fechar",
-  "topo fechar",
-  "topo voltar",
-  "manda a proposta",
-  "pode mandar a proposta",
+  "fechado pode instalar",
+  "fechado, pode instalar",
+  "pode agendar a instalação",
+  "pode agendar instalação",
+  "pode agendar a instalacao",
+  "quero fechar agora",
+  "topo fechar agora",
+  "aceito o plano",
+  "aceito esse plano",
+  "fecha esse plano",
+  "fecha o plano",
+  "fechar contrato",
 ];
 
 function detectsCommercialHandoff(text: string): boolean {
