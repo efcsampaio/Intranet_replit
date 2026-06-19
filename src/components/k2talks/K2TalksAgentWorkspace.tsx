@@ -234,13 +234,14 @@ export default function K2TalksAgentWorkspace({
       .filter((q) => q.conversations_table === "whatsapp_conversations")
       .map((q) => q.key);
     if (whatsappKeys.length > 0) {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("whatsapp_conversations")
-        .select("id,phone,status,last_message_at,assigned_to,assigned_at,queue_key,human_handoff,leads(name)")
+        .select("id,phone,status,last_message_at,assigned_to,assigned_at,queue_key,human_handoff")
         .in("queue_key", whatsappKeys)
-        .not("status", "in", "(encerrada,encerrado,closed,finalizada,finalizado)")
+        .in("status", ["open", "handoff", "pending", "waiting"])
         .order("last_message_at", { ascending: false, nullsFirst: false })
         .limit(500);
+      if (error) console.warn("K2Talks whatsapp_conversations load failed", error.message);
       const wcRows = ((data as any[]) ?? []);
       const convIds = wcRows.map((r) => r.id);
       const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
@@ -290,7 +291,6 @@ export default function K2TalksAgentWorkspace({
           queue_name: queueByKey.get(key)?.name ?? key,
           phone: c.phone,
           client_name:
-            c.leads?.name ??
             nameByConv.get(c.id) ??
             nameByPhone.get(c.phone) ??
             nameByLocalPhone.get(local) ??
