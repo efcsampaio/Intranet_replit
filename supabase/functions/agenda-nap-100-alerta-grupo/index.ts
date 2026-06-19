@@ -132,29 +132,22 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Envia para o grupo via Evolution
-    const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
-    const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
-    const evoHint = Deno.env.get("EVOLUTION_INSTANCE") || "";
+    // TEMPORÁRIO: Evolution instável → envia direto pela Meta Cloud aos
+    // celulares fixos da infra (Edson/Danilo/Cleyton).
     let enviado = false;
-    let resp: any = null;
+    const resp: any = { via: "meta_direct" };
     try {
-      const { instance } = await resolveEvolutionInstance({ url: evoUrl, apiKey: evoKey, hint: evoHint });
-      const r = await sendEvolutionText({ url: evoUrl, apiKey: evoKey, instance, phone: INFRA_GROUP_JID, text: texto });
-      resp = { ok: r.ok, status: r.status, response: r.response };
-      enviado = r.ok;
+      await sendInfraFallbackWhatsapp(texto);
+      enviado = true;
     } catch (e) {
-      console.error("[agenda-nap-100-alerta-grupo] evolution fail", e);
-      resp = { error: String((e as any)?.message ?? e) };
+      console.error("[agenda-nap-100-alerta-grupo] meta direct fail", e);
+      resp.error = String((e as any)?.message ?? e);
     }
 
     if (!enviado) {
-      // Fallback: envia o texto COMPLETO via Meta Cloud aos celulares fixos da infra
-      // (Meta não envia para grupos, então mandamos individualmente).
-      await sendInfraFallbackWhatsapp(texto);
       await notifyAdminsPush({
         title: `🚨 ${itens.length} NAP(s) lotada(s) com instalação`,
-        body: `${totalInst} instalação(ões) nos próximos ${daysAhead} dias. Evolution falhou — alerta enviado via Meta aos celulares da infra.`,
+        body: `${totalInst} instalação(ões) nos próximos ${daysAhead} dias. Meta falhou.`,
         dedupeKey: `agenda-nap-100-${hojeBrt}`,
       });
     }
