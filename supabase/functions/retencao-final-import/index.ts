@@ -128,6 +128,28 @@ Deno.serve(async (req) => {
 
     const batchId = crypto.randomUUID();
 
+    // Resolve campanha ativa (cria uma se não existir)
+    let activeCampaignId: string | null = null;
+    {
+      const { data: camp } = await admin
+        .from("retencao_final_campaigns")
+        .select("id")
+        .is("encerrada_em", null)
+        .order("aberta_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (camp?.id) {
+        activeCampaignId = camp.id;
+      } else {
+        const { data: novo } = await admin
+          .from("retencao_final_campaigns")
+          .insert({ nome: `Campanha ${new Date().toISOString().slice(0, 10)}`, aberta_por: user.id })
+          .select("id")
+          .single();
+        activeCampaignId = novo?.id ?? null;
+      }
+    }
+
     // Normaliza linhas, coleta primeiros nomes únicos
     const normalized = rows.map((r) => {
       const nome = (r.nome || "").trim();
@@ -246,6 +268,7 @@ Deno.serve(async (req) => {
         motivo_categoria: r.motivo,
         motivo_raw: r.motivoRaw || null,
         import_batch_id: batchId,
+        campaign_id: activeCampaignId,
         imported_by: user.id,
         ixc_client_id: clientIdStr,
         ixc_contract_id: ixc?.id_contrato ? String(ixc.id_contrato) : null,

@@ -15,7 +15,7 @@ import {
   PaginationNext, PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2, Sparkles, MessagesSquare,
+  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2, Sparkles, MessagesSquare, Archive, History,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -30,6 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useRetencaoFinal, dispatchRetencaoNow, RetencaoMotivo, RetencaoStatus, RetencaoFinalRow } from "@/hooks/useRetencaoFinal";
 import RetencaoFinalImportDialog from "./RetencaoFinalImportDialog";
+import { RetencaoFinalCampaignsModal } from "./RetencaoFinalCampaignsModal";
 import ConversaModal from "@/components/agenda/ConversaModal";
 
 const PAGE_SIZE = 10;
@@ -97,6 +98,8 @@ export function AdminRetencaoFinal() {
   const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
   const [deleting, setDeleting] = useState(false);
   const [convClient, setConvClient] = useState<RetencaoFinalRow | null>(null);
+  const [campaignFilter, setCampaignFilter] = useState<string | "active">("active");
+  const [campaignsModal, setCampaignsModal] = useState<null | "close" | "history">(null);
 
   async function handleEnrich() {
     setEnriching(true);
@@ -112,7 +115,7 @@ export function AdminRetencaoFinal() {
     }
   }
 
-  const { rows, stats, loading, reload } = useRetencaoFinal({ motivo, status, search });
+  const { rows, stats, loading, reload, activeCampaign } = useRetencaoFinal({ motivo, status, search, campaignId: campaignFilter });
 
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const pageRows = useMemo(
@@ -222,6 +225,14 @@ export function AdminRetencaoFinal() {
             <Play className="h-4 w-4 mr-2" />
             Disparar fila ({stats.ready})
           </Button>
+          <Button variant="ghost" onClick={() => setCampaignsModal("history")}
+            className="text-slate-300 hover:text-slate-100 hover:bg-white/5">
+            <History className="h-4 w-4 mr-2" /> Histórico
+          </Button>
+          <Button onClick={() => setCampaignsModal("close")}
+            className="bg-amber-500/20 border border-amber-500/40 text-amber-200 hover:bg-amber-500/30">
+            <Archive className="h-4 w-4 mr-2" /> Encerrar campanha
+          </Button>
           <Button onClick={() => setImportOpen(true)}
             className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
             <Upload className="h-4 w-4 mr-2" /> Importar XLSX
@@ -249,6 +260,25 @@ export function AdminRetencaoFinal() {
           </DropdownMenu>
         </div>
       </header>
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-slate-400">Campanha:</span>
+        {campaignFilter === "active" ? (
+          <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+            {activeCampaign?.nome ?? "Ativa"} (ativa)
+          </Badge>
+        ) : (
+          <>
+            <Badge variant="outline" className="border-amber-500/30 text-amber-300">
+              Visualizando campanha encerrada (somente leitura)
+            </Badge>
+            <Button size="sm" variant="ghost" onClick={() => { setCampaignFilter("active"); setPage(1); }}
+              className="text-emerald-300 hover:bg-emerald-500/10">
+              Voltar para a ativa
+            </Button>
+          </>
+        )}
+      </div>
 
       <AlertDialog open={!!deleteScope} onOpenChange={(o) => !o && setDeleteScope(null)}>
         <AlertDialogContent>
@@ -416,6 +446,15 @@ export function AdminRetencaoFinal() {
         clientName={convClient?.client_name}
         retencaoId={convClient?.id ?? null}
         onHandoff={() => reload()}
+      />
+
+      <RetencaoFinalCampaignsModal
+        open={!!campaignsModal}
+        onOpenChange={(o) => !o && setCampaignsModal(null)}
+        mode={campaignsModal ?? "history"}
+        activeCampaign={activeCampaign}
+        onSelectCampaign={(id) => { setCampaignFilter(id); setPage(1); }}
+        onClosed={() => { setCampaignFilter("active"); reload(); }}
       />
     </div>
   );
