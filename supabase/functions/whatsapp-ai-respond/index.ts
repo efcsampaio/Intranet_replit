@@ -1385,9 +1385,6 @@ Deno.serve(async (req) => {
     // forem detectados acima, NÃO sobrescrevemos.
     let isabelaContext = "";
     let isK2CobConversation = false;
-    if (!isChurnPlaceholder /* always false here, placeholder for readability */) {
-      // não entra
-    }
     // Detecção real:
     if (!churn && !retencao) {
       try {
