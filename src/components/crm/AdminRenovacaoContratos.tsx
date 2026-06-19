@@ -29,6 +29,7 @@ import {
   type RenovacaoBucket, type RenovacaoRow, type RenovacaoStatusNegociacao,
 } from "@/hooks/useRenovacaoContratos";
 import { RenovacaoHero } from "./RenovacaoHero";
+import { RenovacaoBucketChartsModal } from "./RenovacaoBucketChartsModal";
 
 const PAGE_SIZE = 25;
 
