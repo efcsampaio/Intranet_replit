@@ -3749,6 +3749,19 @@ export type Database = {
             }
             Returns: boolean
           }
+      k2talks_list_whatsapp_conversations: {
+        Args: { _limit?: number; _queue_keys: string[] }
+        Returns: {
+          assigned_at: string
+          assigned_to: string
+          human_handoff: boolean
+          id: string
+          last_message_at: string
+          phone: string
+          queue_key: string
+          status: string
+        }[]
+      }
       match_knowledge: {
         Args: {
           match_count?: number
