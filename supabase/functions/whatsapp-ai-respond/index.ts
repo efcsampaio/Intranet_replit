@@ -127,7 +127,7 @@ const IXC_TOOLS = [
     function: {
       name: "handoff_commercial",
       description:
-        "WIN-BACK ONLY: Use quando o ex-cliente AUTORIZAR contato comercial (ex.: 'pode passar meu contato', 'quero falar com vendedor', 'manda alguém me chamar', 'pode fechar', 'topo voltar'). Gera o briefing e notifica o time comercial via WhatsApp. NÃO use em conversas que não sejam de campanha de churn. NÃO chame mais de uma vez por conversa.",
+        "WIN-BACK ONLY — USE COM PARCIMÔNIA. Só chame quando UMA das condições abaixo for INEQUÍVOCA na ÚLTIMA mensagem do cliente: (a) FECHAMENTO EXPLÍCITO de um plano específico já apresentado por você ('fechado, pode instalar', 'topo esse plano X, manda a proposta formal', 'pode agendar instalação'); OU (b) o cliente pediu EXPRESSAMENTE para falar com um vendedor humano DEPOIS de você já ter oferecido planos/condições e ele insistir ('só quero falar com vendedor', 'me liga um humano'); OU (c) você identificou DÚVIDA TÉCNICA/COMERCIAL específica que NÃO está na base de conhecimento e que só um humano resolve (ex.: condição customizada, projeto especial, viabilidade fora de cobertura padrão). NÃO chame em: cliente apenas conversando, perguntando sobre planos pela primeira vez (responda você com KB/send_marketing_material), pedindo informação genérica, dizendo 'vou pensar', 'depois te falo', 'pode mandar mais detalhes', ou autorizando contato sem ter visto/aceitado oferta. Conduza a conversa, apresente planos e ofertas você mesma — handoff é o ÚLTIMO passo, não o primeiro. NUNCA mais de uma vez por conversa.",
       parameters: {
         type: "object",
         properties: {
@@ -276,26 +276,23 @@ const OFFER_LABELS: Record<string, string> = {
   nenhuma: "Sem oferta promocional aplicada",
 };
 
+// ⚠️ Lista DELIBERADAMENTE CURTA — só fechamento inequívoco.
+// Qualquer outro sinal ("pode me ligar", "manda proposta", "quero voltar") deve ser
+// conduzido pela IA primeiro (apresentar planos, condições, KB) — o LLM decide se
+// chama a tool ao final. Auto-nudge agressivo gerava 99% de handoff sem qualificação.
 const COMMERCIAL_HANDOFF_KEYWORDS = [
-  "pode passar meu contato",
-  "passa meu contato",
-  "pode mandar meu contato",
-  "manda meu contato",
-  "quero falar com vendedor",
-  "quero falar com o vendedor",
-  "quero falar com o comercial",
-  "falar com comercial",
-  "manda alguém me chamar",
-  "manda alguem me chamar",
-  "pode me ligar",
-  "quero voltar pra k2",
-  "quero voltar para k2",
-  "quero voltar pra vocês",
-  "pode fechar",
-  "topo fechar",
-  "topo voltar",
-  "manda a proposta",
-  "pode mandar a proposta",
+  "fechado pode instalar",
+  "fechado, pode instalar",
+  "pode agendar a instalação",
+  "pode agendar instalação",
+  "pode agendar a instalacao",
+  "quero fechar agora",
+  "topo fechar agora",
+  "aceito o plano",
+  "aceito esse plano",
+  "fecha esse plano",
+  "fecha o plano",
+  "fechar contrato",
 ];
 
 function detectsCommercialHandoff(text: string): boolean {
@@ -1507,14 +1504,11 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           `Depois responda gentilmente avisando que o time financeiro vai verificar e retornar.`;
       } else if (detectsCommercialHandoff(lastUserMsg.content)) {
         handoffNudge =
-          `\n\n## ⚠️ AÇÃO OBRIGATÓRIA AGORA\nO cliente acabou de autorizar contato comercial nesta última mensagem. ` +
-          `Você DEVE chamar a tool **handoff_commercial** AGORA, antes de responder qualquer outra coisa, ` +
-          `passando suggested_plan, offer_used, interest_level e summary com base no que apurou na conversa. ` +
-          `Depois responda ao cliente confirmando o repasse de forma curta e gentil.`;
+          `\n\n## 🔎 POSSÍVEL SINAL DE FECHAMENTO\nO cliente usou uma expressão que pode indicar fechamento. ANTES de chamar handoff_commercial, confirme: você já apresentou um plano específico? Ele aceitou esse plano de forma clara? Se SIM nas duas, chame **handoff_commercial** com suggested_plan, offer_used, interest_level e summary. Se NÃO, conduza você mesma: apresente plano/condição, tire dúvida, e SÓ encaminhe quando houver aceite real.`;
       }
     }
 
-    const financialPolicyNote = `\n\n[POLÍTICA — ROTEAMENTO DE HANDOFF]\n- Necessidade COMERCIAL (plano novo, voltar a ser cliente, upgrade, oferta): use a tool **handoff_commercial**.\n- Necessidade FINANCEIRA (débito, boleto, 2ª via, negociação, parcelamento, acordo, atraso): use a tool **handoff_financeiro** com subject e summary.\nVocê NÃO precisa se preocupar com template/janela de 24h — o backend decide automaticamente como entregar a mensagem ao time. Apenas escolha a tool correta.`;
+    const financialPolicyNote = `\n\n[POLÍTICA — ROTEAMENTO DE HANDOFF — LEIA COM ATENÇÃO]\nVocê é a interface principal. O handoff humano é EXCEÇÃO, não regra.\n\nANTES de chamar qualquer tool de handoff comercial, você DEVE:\n1. Ter apresentado plano(s) e/ou condição comercial ao cliente (use **send_marketing_material** se ele quer ver opções).\n2. Ter tirado dúvidas dele com base na KB / contexto da conversa.\n3. Ter recebido um sinal INEQUÍVOCO de fechamento ou pedido explícito por humano DEPOIS desse processo.\n\nQuando chamar cada tool:\n- **handoff_commercial** (win-back): SÓ se o cliente (a) aceitou um plano específico que você já apresentou e quer formalizar/instalar, OU (b) explicitamente pediu vendedor humano DEPOIS de você já ter conduzido a oferta, OU (c) tem uma demanda comercial fora do seu alcance (condição customizada, viabilidade especial). Frases como "vou pensar", "depois te falo", "manda mais detalhes", "tô analisando" NÃO são fechamento — continue conduzindo você mesma.\n- **handoff_financeiro**: cliente pede débito, boleto, 2ª via, negociação, parcelamento, acordo. Use subject e summary.\n- **handoff_retencao**: cliente em campanha de retenção final que aceitou proposta.\n\nVocê NÃO precisa se preocupar com template/janela de 24h — o backend decide automaticamente como entregar a mensagem ao time. Apenas escolha a tool correta NO MOMENTO CORRETO. Em dúvida, NÃO chame handoff — pergunte mais ou responda com o que você sabe. É melhor uma conversa a mais com você do que despejar lead frio na fila do comercial.`;
 
     // 🎭 SEPARAÇÃO DE PERSONAS:
     // - Se a conversa pertence a win-back (churn) → persona é ELIS (K2 Network)
