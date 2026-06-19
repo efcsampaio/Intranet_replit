@@ -382,18 +382,17 @@ export default function K2TalksAgentWorkspace({
     if (!openId) return;
     const conv = conversations.find((c) => c.id === openId);
     if (!conv) return;
-    if ((conv.unread_count || 0) > 0) {
+    const clearUnread = () => {
+      delete waUnreadRef.current[conv.id];
       setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)));
-    }
-    if (conv.source === "k2cob") {
-      supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", conv.id).then(() => {});
-    }
+      if (conv.source === "k2cob") {
+        supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", conv.id).then(() => {});
+      }
+    };
+    clearUnread();
     const onVis = () => {
       if (document.visibilityState === "visible" && openIdRef.current === conv.id) {
-        setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)));
-        if (conv.source === "k2cob") {
-          supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", conv.id).then(() => {});
-        }
+        clearUnread();
       }
     };
     document.addEventListener("visibilitychange", onVis);
