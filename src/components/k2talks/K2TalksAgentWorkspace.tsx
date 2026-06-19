@@ -181,6 +181,8 @@ export default function K2TalksAgentWorkspace({
   }, [queues, selectedQueue]);
 
   const didInitialLoadRef = useRef(false);
+  // Unread local p/ whatsapp_conversations (não há coluna persistida no DB).
+  const waUnreadRef = useRef<Record<string, number>>({});
   const loadConversations = async (opts?: { silent?: boolean }) => {
     if (!user?.id || selectedQueues.length === 0) {
       setConversations([]);
