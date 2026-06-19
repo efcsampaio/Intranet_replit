@@ -136,7 +136,7 @@ export function AdminRenovacaoContratos() {
         kpis={kpis}
         loading={kpisLoading}
         activeBucket={bucket}
-        onSelectBucket={(b) => { setBucket(bucket === b ? "todos" : b); setPage(0); }}
+        onSelectBucket={(b) => { setBucket(b); setPage(0); setChartBucket(b); }}
       />
 
       {/* Ações de sync */}
