@@ -144,9 +144,8 @@ Deno.serve(async (req) => {
       resp.error = String((e as any)?.message ?? e);
     }
 
-    // Tenta também enviar para o grupo via Evolution (best-effort).
-    const tryEvo = body?.also_evolution === true || url.searchParams.get("also_evolution") === "1";
-    if (tryEvo) {
+    // Sempre tenta enviar para o grupo via Evolution (best-effort).
+    {
       const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
       const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
       const evoHint = Deno.env.get("EVOLUTION_INSTANCE") || "";
@@ -154,10 +153,13 @@ Deno.serve(async (req) => {
         const { instance } = await resolveEvolutionInstance({ url: evoUrl, apiKey: evoKey, hint: evoHint });
         const r = await sendEvolutionText({ url: evoUrl, apiKey: evoKey, instance, phone: INFRA_GROUP_JID, text: texto });
         resp.evolution = { ok: r.ok, status: r.status, response: r.response };
+        console.log("[agenda-nap-100-alerta-grupo] evolution result", JSON.stringify(resp.evolution));
       } catch (e) {
         resp.evolution = { error: String((e as any)?.message ?? e) };
+        console.error("[agenda-nap-100-alerta-grupo] evolution fail", e);
       }
     }
+
 
     {
       // Dedupe sempre (envio principal OU fallback Meta) — evita repetição diária.
