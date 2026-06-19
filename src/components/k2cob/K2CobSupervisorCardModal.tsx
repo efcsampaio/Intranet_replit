@@ -511,6 +511,42 @@ export default function K2CobSupervisorCardModal({
               </div>
             )}
 
+            {showOperatorFilter && (() => {
+              const map = new Map<string, string>();
+              queueOperators.forEach((o) => map.set(o.user_id, o.name));
+              rows.forEach((r) => {
+                if (r.assigned_to && !map.has(r.assigned_to)) {
+                  map.set(r.assigned_to, names[r.assigned_to] || r.assigned_to.slice(0, 8));
+                }
+              });
+              const options = Array.from(map.entries())
+                .map(([user_id, name]) => ({ user_id, name }))
+                .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+              return (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Operador:
+                  </span>
+                  <Select value={operatorFilter} onValueChange={setOperatorFilter}>
+                    <SelectTrigger className="h-8 w-[240px] bg-slate-900 border-white/10 text-xs">
+                      <SelectValue placeholder="Todos" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-950 border-white/10 text-slate-100">
+                      <SelectItem value="all">Todos os operadores</SelectItem>
+                      {bucket === "encerradas_periodo" && (
+                        <SelectItem value="__unassigned__">Sem responsável (bot)</SelectItem>
+                      )}
+                      {options.map((o) => (
+                        <SelectItem key={o.user_id} value={o.user_id}>
+                          {o.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              );
+            })()}
+
             <div className="relative">
               <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
