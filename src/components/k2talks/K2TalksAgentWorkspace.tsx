@@ -235,12 +235,7 @@ export default function K2TalksAgentWorkspace({
       .map((q) => q.key);
     if (whatsappKeys.length > 0) {
       const { data, error } = await (supabase as any)
-        .from("whatsapp_conversations")
-        .select("id,phone,status,last_message_at,assigned_to,assigned_at,queue_key,human_handoff")
-        .in("queue_key", whatsappKeys)
-        .in("status", ["open", "handoff", "pending", "waiting"])
-        .order("last_message_at", { ascending: false, nullsFirst: false })
-        .limit(500);
+        .rpc("k2talks_list_whatsapp_conversations", { _queue_keys: whatsappKeys, _limit: 500 });
       if (error) console.warn("K2Talks whatsapp_conversations load failed", error.message);
       const wcRows = ((data as any[]) ?? []);
       const convIds = wcRows.map((r) => r.id);
