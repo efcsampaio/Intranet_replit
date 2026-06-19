@@ -181,6 +181,8 @@ export default function K2TalksAgentWorkspace({
   }, [queues, selectedQueue]);
 
   const didInitialLoadRef = useRef(false);
+  // Unread local p/ whatsapp_conversations (não há coluna persistida no DB).
+  const waUnreadRef = useRef<Record<string, number>>({});
   const loadConversations = async (opts?: { silent?: boolean }) => {
     if (!user?.id || selectedQueues.length === 0) {
       setConversations([]);
@@ -295,7 +297,7 @@ export default function K2TalksAgentWorkspace({
           assigned_to: c.assigned_to,
           assigned_at: c.assigned_at,
           last_message_at: c.last_message_at,
-          unread_count: 0,
+          unread_count: waUnreadRef.current[c.id] || 0,
         });
       });
 
@@ -312,6 +314,34 @@ export default function K2TalksAgentWorkspace({
     loadConversations();
   }, [user?.id, selectedQueue, queues.length]);
 
+  const openIdRef = useRef<string | null>(null);
+  useEffect(() => { openIdRef.current = openId; }, [openId]);
+
+  // Aplica nova mensagem inbound localmente: bumpa last_message_at (re-ordena ao topo)
+  // e incrementa unread_count, exceto se o operador já está na tela da conversa.
+  const applyInboundLocal = useCallback((convId: string, source: Source, createdAt: string | null) => {
+    const ts = createdAt || new Date().toISOString();
+    const isFocused =
+      openIdRef.current === convId &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible";
+    setConversations((prev) => {
+      const found = prev.find((c) => c.id === convId);
+      if (!found) return prev;
+      const nextUnread = isFocused ? 0 : (found.unread_count || 0) + 1;
+      if (source === "whatsapp") {
+        if (isFocused) delete waUnreadRef.current[convId];
+        else waUnreadRef.current[convId] = nextUnread;
+      }
+      return prev.map((c) =>
+        c.id === convId
+          ? { ...c, last_message_at: ts, last_inbound_at: ts, unread_count: nextUnread }
+          : c,
+      );
+    });
+    return isFocused;
+  }, []);
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const scheduleReload = () => {
@@ -322,24 +352,66 @@ export default function K2TalksAgentWorkspace({
       .channel(`k2talks_workspace_${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes" as any, { event: "*", schema: "public", table: "k2cob_conversations" }, scheduleReload)
       .on("postgres_changes" as any, { event: "*", schema: "public", table: "whatsapp_conversations" }, scheduleReload)
-      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "k2cob_messages" }, scheduleReload)
-      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "whatsapp_messages" }, scheduleReload)
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "k2cob_messages" }, (payload: any) => {
+        const m = payload?.new || {};
+        if (m.direction === "inbound" && m.conversation_id) {
+          const focused = applyInboundLocal(m.conversation_id, "k2cob", m.created_at);
+          if (focused) {
+            supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", m.conversation_id).then(() => {});
+          }
+        }
+        scheduleReload();
+      })
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "whatsapp_messages" }, (payload: any) => {
+        const m = payload?.new || {};
+        const isInbound = m.role === "user" || m.role === "client";
+        if (isInbound && m.conversation_id) {
+          applyInboundLocal(m.conversation_id, "whatsapp", m.created_at);
+        }
+        scheduleReload();
+      })
       .subscribe();
     return () => {
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [user?.id, selectedQueue, queues.length]);
+  }, [user?.id, selectedQueue, queues.length, applyInboundLocal]);
+
+  // Ao abrir uma conversa (ou voltar foco com ela aberta), zera o unread local e no DB (k2cob).
+  useEffect(() => {
+    if (!openId) return;
+    const conv = conversations.find((c) => c.id === openId);
+    if (!conv) return;
+    const clearUnread = () => {
+      delete waUnreadRef.current[conv.id];
+      setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)));
+      if (conv.source === "k2cob") {
+        supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", conv.id).then(() => {});
+      }
+    };
+    clearUnread();
+    const onVis = () => {
+      if (document.visibilityState === "visible" && openIdRef.current === conv.id) {
+        clearUnread();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
 
   const aguardando = useMemo(() => conversations.filter((c) => !c.assigned_to || c.status === "aguardando"), [conversations]);
   const meus = useMemo(() => conversations.filter((c) => c.assigned_to === user?.id), [conversations, user?.id]);
   const todos = conversations;
 
-  const visible = (tab === "aguardando" ? aguardando : tab === "meus" ? meus : todos).filter((c) => {
-    const s = search.trim().toLowerCase();
-    if (!s) return true;
-    return (c.client_name || "").toLowerCase().includes(s) || c.phone.includes(s);
-  });
+  const visible = (tab === "aguardando" ? aguardando : tab === "meus" ? meus : todos)
+    .filter((c) => {
+      const s = search.trim().toLowerCase();
+      if (!s) return true;
+      return (c.client_name || "").toLowerCase().includes(s) || c.phone.includes(s);
+    })
+    .slice()
+    .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
 
   useEffect(() => {
     if (openId && visible.some((c) => c.id === openId)) return;
@@ -1141,7 +1213,7 @@ export default function K2TalksAgentWorkspace({
                   const isPaid = paidIds.has(c.id) || !!c.payment_confirmed_at;
                   return (
                     <li key={`${c.source}:${c.id}`}>
-                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10", isPaid && "border-l-2 border-emerald-400 bg-emerald-500/10 animate-pulse")}>
+                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10 animate-pulse", isPaid && "border-l-2 border-emerald-400 bg-emerald-500/10 animate-pulse")}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold uppercase truncate text-foreground">{c.client_name || c.phone}</span>
                           {isPaid && <span className="shrink-0 text-[9px] text-emerald-100 rounded-full px-1.5 py-0.5 bg-emerald-600 uppercase tracking-wide">Pago</span>}
