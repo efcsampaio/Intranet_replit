@@ -1506,9 +1506,17 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       return `\n\n[CALENDÁRIO — FONTE ÚNICA DA VERDADE PARA DATAS]\nUse APENAS esta tabela para mapear datas ↔ dias da semana. NUNCA invente, calcule de cabeça ou cite uma data fora desta lista. Se o cliente pedir um dia que não está aqui, ofereça apenas opções da lista.\n${lines.join("\n")}\n\nRegras:\n- Quando o cliente disser "segunda", "terça", etc., procure a PRÓXIMA ocorrência desse dia na tabela e cite a data exata.\n- Quando você citar uma data, SEMPRE diga o dia da semana junto, conforme a tabela.\n- Se o cliente apontar que você errou uma data, releia esta tabela antes de responder.`;
     })();
 
+    // 🚧 REDIRECIONAMENTO DE SUPORTE — regra global para TODAS as personas/filas.
+    // Clientes vinham usando o canal da intranet (originalmente comercial/retenção/win-back)
+    // para abrir chamados técnicos/segunda via/cancelamento/financeiro etc. Este canal
+    // não atende suporte. Quando a IA identificar pedido de suporte, deve devolver UMA
+    // mensagem curta, educada e encerrar — direcionando para o WhatsApp oficial de
+    // atendimento da K2 Network: https://wa.me/5508005912660
+    const supportRedirectNote = `\n\n[REDIRECIONAMENTO DE SUPORTE — REGRA GLOBAL]\nEste canal NÃO atende suporte técnico, chamados, segunda via, financeiro, cancelamento, mudança de endereço, alteração de plano ou qualquer demanda de atendimento ao cliente. Se o cliente pedir qualquer coisa do tipo (ex.: "minha internet caiu", "tô sem sinal", "quero abrir um chamado", "preciso da segunda via", "quero cancelar", "falar com financeiro", "trocar de plano", "mudar de endereço", "atualizar cadastro", "falar com suporte"), responda UMA ÚNICA mensagem curta, educada e empática, redirecionando para o canal oficial de atendimento da K2 Network e ENCERRE o atendimento (sem fazer mais perguntas, sem tentar resolver, sem prometer retorno por aqui).\n\nModelo (adapte o tom à conversa, mas mantenha curto):\n"Oi {primeiro nome}! Aqui esse canal é só pra {contexto: pesquisa de satisfação / retenção / campanha — escolha o que se encaixa}, então não consigo te ajudar com isso por aqui 🙏. Pra esse tipo de demanda, fala direto com nosso atendimento oficial no WhatsApp: https://wa.me/5508005912660 — eles resolvem rapidinho pra você. Qualquer coisa, tô por aqui!"\n\nRegras:\n- SEMPRE inclua o link https://wa.me/5508005912660 na resposta.\n- NÃO chame tools de handoff (handoff_humano / handoff_retencao / handoff_financeiro) nesses casos — o canal correto é o WhatsApp oficial, não a fila interna.\n- Se o cliente insistir, repita a orientação com gentileza e mantenha o link.\n- Se a demanda for ambígua (cliente só reclamou genericamente, sem pedir suporte), faça UMA pergunta de esclarecimento antes de redirecionar.`;
+
     const systemPrompt = (isK2Campaign
       ? `${activeBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
-      : `${activeBasePrompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote + dateContext;
+      : `${activeBasePrompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote + dateContext + supportRedirectNote;
 
 
     // ============ LOOP DE TOOL CALLING ============
