@@ -146,6 +146,52 @@ const K2Talks = () => {
         setAgentsByQueue(map);
         setLoading(false);
       }
+
+      // Carrega contagem de "em fila" por fila (clientes aguardando atendimento)
+      try {
+        const counts: Record<string, number> = {};
+        await Promise.all(
+          qs.map(async (q: any) => {
+            try {
+              if (q.conversations_table === "k2cob_conversations") {
+                const { count } = await (supabase as any)
+                  .from("k2cob_conversations")
+                  .select("id", { count: "exact", head: true })
+                  .is("assigned_to", null)
+                  .in("status", ["em_atendimento", "open", "pending", "waiting", "aguardando"]);
+                counts[q.key] = count ?? 0;
+              } else if (q.conversations_table === "contratos_renovacao") {
+                const { count } = await (supabase as any)
+                  .from("contratos_renovacao")
+                  .select("id", { count: "exact", head: true })
+                  .is("responsavel_user_id", null)
+                  .in("status_negociacao", ["em_negociacao", "pendente", "iniciado"]);
+                counts[q.key] = count ?? 0;
+              } else if (q.conversations_table === "retencao_final_alvo") {
+                const { count } = await (supabase as any)
+                  .from("retencao_final_alvo")
+                  .select("id", { count: "exact", head: true })
+                  .is("assigned_to", null)
+                  .in("status", ["ready", "sent", "responded", "encaminhado"]);
+                counts[q.key] = count ?? 0;
+              } else {
+                const { count } = await (supabase as any)
+                  .from("whatsapp_conversations")
+                  .select("id", { count: "exact", head: true })
+                  .eq("queue_key", q.key)
+                  .is("assigned_to", null)
+                  .in("status", ["open", "handoff", "pending", "waiting"]);
+                counts[q.key] = count ?? 0;
+              }
+            } catch {
+              counts[q.key] = 0;
+            }
+          }),
+        );
+        if (mounted) setFilaByQueue(counts);
+      } catch (e) {
+        console.warn("loadFilaCounts failed", e);
+      }
     })();
     return () => {
       mounted = false;
