@@ -180,6 +180,8 @@ export default function K2TalksAgentWorkspace({
     return queues.filter((q) => q.key === selectedQueue);
   }, [queues, selectedQueue]);
 
+  const selectableQueues = allowQueueFilter ? queues : selectedQueues;
+
   const didInitialLoadRef = useRef(false);
   // Unread local p/ whatsapp_conversations (não há coluna persistida no DB).
   const waUnreadRef = useRef<Record<string, number>>({});
@@ -1171,7 +1173,7 @@ export default function K2TalksAgentWorkspace({
             ))}
           </SelectContent>
         </Select>
-        {allowQueueFilter && queues.length > 1 && (
+        {selectableQueues.length > 1 && (
           <>
             <span className="text-xs text-slate-400 ml-2">Fila</span>
             <Select value={selectedQueue} onValueChange={(v) => { setSelectedQueue(v); setTab("aguardando"); }}>
@@ -1179,8 +1181,8 @@ export default function K2TalksAgentWorkspace({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todas as filas</SelectItem>
-                {queues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
+                {allowQueueFilter && <SelectItem value="all">Todas as filas</SelectItem>}
+                {selectableQueues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </>
