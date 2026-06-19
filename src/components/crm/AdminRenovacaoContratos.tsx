@@ -102,6 +102,7 @@ export function AdminRenovacaoContratos() {
   const [sort, setSort] = useState<"vence_asc" | "vence_desc" | "recente">("vence_asc");
   const [selected, setSelected] = useState<RenovacaoRow | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [chartBucket, setChartBucket] = useState<RenovacaoBucket | null>(null);
 
   const filters = useMemo(() => ({
     bucket, status, search, cidade, plano, page, pageSize: PAGE_SIZE, sort,
