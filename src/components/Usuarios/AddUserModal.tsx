@@ -88,7 +88,14 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
         },
       });
 
-      if (error) throw error;
+      if (error) {
+        const response = (error as any)?.context;
+        if (response?.json) {
+          const body = await response.clone().json().catch(() => null);
+          if (body?.error) throw new Error(body.error);
+        }
+        throw error;
+      }
       if (data?.error) throw new Error(data.error);
 
       toast.success(`Usuário ${email} criado com sucesso.`);
