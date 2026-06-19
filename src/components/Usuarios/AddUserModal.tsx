@@ -1,20 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { UserPlus, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { UserRole } from "@/contexts/AuthContext";
 import { glassCardClass, filterInputClass, pillButtonClass } from "@/lib/theme";
 import ModalCloseButton from "@/components/ModalCloseButton";
-
-const ROLES: { value: UserRole; label: string }[] = [
-  { value: "admin", label: "Admin" },
-  { value: "comercial", label: "Comercial" },
-  { value: "pap", label: "PAP" },
-  { value: "suporte", label: "Suporte" },
-  { value: "financeiro", label: "Financeiro" },
-  { value: "rh", label: "RH" },
-];
 
 interface AddUserModalProps {
   open: boolean;
@@ -26,24 +16,35 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("comercial");
+  const [modelUserId, setModelUserId] = useState<string>("");
+  const [modelSearch, setModelSearch] = useState("");
   const [mustChange, setMustChange] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [queueKeys, setQueueKeys] = useState<string[]>([]);
 
-  const { data: queues } = useQuery({
-    queryKey: ["k2talks_queues_active"],
+  const { data: modelUsers } = useQuery({
+    queryKey: ["profiles_for_model"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("k2talks_queues")
-        .select("key, name")
-        .eq("active", true)
-        .order("name");
+        .from("profiles")
+        .select("user_id, name, email, role")
+        .order("name", { ascending: true });
       if (error) throw error;
       return data ?? [];
     },
     enabled: open,
   });
+
+  const filteredModels = useMemo(() => {
+    const list = modelUsers ?? [];
+    const q = modelSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (u) =>
+        (u.name ?? "").toLowerCase().includes(q) ||
+        (u.email ?? "").toLowerCase().includes(q) ||
+        (u.role ?? "").toLowerCase().includes(q)
+    );
+  }, [modelUsers, modelSearch]);
 
   useEffect(() => {
     if (!open) return;
@@ -55,13 +56,9 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
     setName("");
     setEmail("");
     setPassword("");
-    setRole("comercial");
+    setModelUserId("");
+    setModelSearch("");
     setMustChange(true);
-    setQueueKeys([]);
-  }
-
-  function toggleQueue(key: string) {
-    setQueueKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
   async function handleSubmit(e: React.FormEvent) {
