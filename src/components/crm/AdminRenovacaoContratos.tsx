@@ -29,6 +29,7 @@ import {
   type RenovacaoBucket, type RenovacaoRow, type RenovacaoStatusNegociacao,
 } from "@/hooks/useRenovacaoContratos";
 import { RenovacaoHero } from "./RenovacaoHero";
+import { RenovacaoBucketChartsModal } from "./RenovacaoBucketChartsModal";
 
 const PAGE_SIZE = 25;
 
@@ -101,6 +102,7 @@ export function AdminRenovacaoContratos() {
   const [sort, setSort] = useState<"vence_asc" | "vence_desc" | "recente">("vence_asc");
   const [selected, setSelected] = useState<RenovacaoRow | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [chartBucket, setChartBucket] = useState<RenovacaoBucket | null>(null);
 
   const filters = useMemo(() => ({
     bucket, status, search, cidade, plano, page, pageSize: PAGE_SIZE, sort,
@@ -134,7 +136,7 @@ export function AdminRenovacaoContratos() {
         kpis={kpis}
         loading={kpisLoading}
         activeBucket={bucket}
-        onSelectBucket={(b) => { setBucket(bucket === b ? "todos" : b); setPage(0); }}
+        onSelectBucket={(b) => { setBucket(b); setPage(0); setChartBucket(b); }}
       />
 
       {/* Ações de sync */}
@@ -295,6 +297,11 @@ export function AdminRenovacaoContratos() {
       </Card>
 
       <RenovacaoDetailSheet row={selected} onClose={() => setSelected(null)} />
+      <RenovacaoBucketChartsModal
+        open={chartBucket !== null}
+        onOpenChange={(v) => { if (!v) setChartBucket(null); }}
+        bucket={chartBucket}
+      />
     </div>
   );
 }
