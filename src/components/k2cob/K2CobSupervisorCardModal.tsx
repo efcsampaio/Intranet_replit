@@ -132,6 +132,9 @@ export default function K2CobSupervisorCardModal({
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [period, setPeriod] = useState<PeriodKey>("mes");
+  const [operatorFilter, setOperatorFilter] = useState<string>("all");
+  const [queueOperators, setQueueOperators] = useState<{ user_id: string; name: string }[]>([]);
+  const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
 
   const canAct =
     bucket === "fila" ||
@@ -235,8 +238,44 @@ export default function K2CobSupervisorCardModal({
     };
   }, [open, bucket, period]);
 
+  // Reset operator filter on bucket change
+  useEffect(() => {
+    setOperatorFilter("all");
+  }, [bucket]);
+
+  // Load queue operators (k2cob queue) for the filter dropdown
+  useEffect(() => {
+    if (!open || !showOperatorFilter) return;
+    let cancelled = false;
+    (async () => {
+      const { data: agRows } = await (supabase as any)
+        .from("k2talks_queue_agents")
+        .select("user_id")
+        .eq("queue_key", "k2cob")
+        .eq("active", true);
+      const ids = Array.from(new Set(((agRows as any[]) ?? []).map((a) => a.user_id))).filter(Boolean);
+      if (!ids.length) {
+        if (!cancelled) setQueueOperators([]);
+        return;
+      }
+      const { data: profs } = await (supabase as any)
+        .from("profiles_public")
+        .select("user_id,name")
+        .in("user_id", ids);
+      const list = ((profs as any[]) ?? []).map((p: any) => ({
+        user_id: p.user_id,
+        name: p.name || p.user_id.slice(0, 8),
+      }));
+      list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      if (!cancelled) setQueueOperators(list);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, showOperatorFilter]);
+
   const filtered = useMemo(() => {
-    const base = !search.trim()
+    let base = !search.trim()
       ? rows
       : (() => {
           const s = search.toLowerCase();
@@ -247,6 +286,13 @@ export default function K2CobSupervisorCardModal({
               (r.ixc_contract_id || "").toLowerCase().includes(s),
           );
         })();
+    if (showOperatorFilter && operatorFilter !== "all") {
+      base = base.filter((r) =>
+        operatorFilter === "__unassigned__"
+          ? !r.assigned_to
+          : r.assigned_to === operatorFilter,
+      );
+    }
     if (paidIds && paidIds.size && (bucket === "em_atendimento" || bucket === "aguardando_pagamento")) {
       // conversas pagas primeiro
       return [...base].sort((a, b) => {
@@ -256,11 +302,11 @@ export default function K2CobSupervisorCardModal({
       });
     }
     return base;
-  }, [rows, search, paidIds, bucket]);
+  }, [rows, search, paidIds, bucket, operatorFilter, showOperatorFilter]);
 
   useEffect(() => {
     setPage(1);
-  }, [bucket, search, rows.length]);
+  }, [bucket, search, rows.length, operatorFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paged = useMemo(
@@ -464,6 +510,42 @@ export default function K2CobSupervisorCardModal({
                 </div>
               </div>
             )}
+
+            {showOperatorFilter && (() => {
+              const map = new Map<string, string>();
+              queueOperators.forEach((o) => map.set(o.user_id, o.name));
+              rows.forEach((r) => {
+                if (r.assigned_to && !map.has(r.assigned_to)) {
+                  map.set(r.assigned_to, names[r.assigned_to] || r.assigned_to.slice(0, 8));
+                }
+              });
+              const options = Array.from(map.entries())
+                .map(([user_id, name]) => ({ user_id, name }))
+                .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+              return (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Operador:
+                  </span>
+                  <Select value={operatorFilter} onValueChange={setOperatorFilter}>
+                    <SelectTrigger className="h-8 w-[240px] bg-slate-900 border-white/10 text-xs">
+                      <SelectValue placeholder="Todos" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-950 border-white/10 text-slate-100">
+                      <SelectItem value="all">Todos os operadores</SelectItem>
+                      {bucket === "encerradas_periodo" && (
+                        <SelectItem value="__unassigned__">Sem responsável (bot)</SelectItem>
+                      )}
+                      {options.map((o) => (
+                        <SelectItem key={o.user_id} value={o.user_id}>
+                          {o.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              );
+            })()}
 
             <div className="relative">
               <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
