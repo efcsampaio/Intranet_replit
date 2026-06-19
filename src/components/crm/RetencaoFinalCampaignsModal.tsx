@@ -85,17 +85,17 @@ export function RetencaoFinalCampaignsModal({ open, onOpenChange, onSelectCampai
               <Label className="text-slate-300">Observações do encerramento (opcional)</Label>
               <Textarea value={closeNotes} onChange={(e) => setCloseNotes(e.target.value)}
                 placeholder="Ex.: rodada de inadimplentes de novembro, 38 recuperados…"
-                className="bg-slate-900 border-white/10" />
+                className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500" />
             </div>
             <div className="space-y-1">
               <Label className="text-slate-300">Nome da nova campanha *</Label>
               <Input value={newName} onChange={(e) => setNewName(e.target.value)}
-                className="bg-slate-900 border-white/10" />
+                className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500" />
             </div>
             <div className="space-y-1">
               <Label className="text-slate-300">Notas da nova campanha (opcional)</Label>
               <Textarea value={newNotes} onChange={(e) => setNewNotes(e.target.value)}
-                className="bg-slate-900 border-white/10" />
+                className="bg-slate-900 border-white/10 text-slate-100 placeholder:text-slate-500" />
             </div>
           </div>
           <DialogFooter>
