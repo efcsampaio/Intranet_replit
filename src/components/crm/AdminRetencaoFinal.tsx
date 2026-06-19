@@ -225,6 +225,14 @@ export function AdminRetencaoFinal() {
             <Play className="h-4 w-4 mr-2" />
             Disparar fila ({stats.ready})
           </Button>
+          <Button variant="ghost" onClick={() => setCampaignsModal("history")}
+            className="text-slate-300 hover:text-slate-100 hover:bg-white/5">
+            <History className="h-4 w-4 mr-2" /> Histórico
+          </Button>
+          <Button onClick={() => setCampaignsModal("close")}
+            className="bg-amber-500/20 border border-amber-500/40 text-amber-200 hover:bg-amber-500/30">
+            <Archive className="h-4 w-4 mr-2" /> Encerrar campanha
+          </Button>
           <Button onClick={() => setImportOpen(true)}
             className="bg-k2-cyan/20 border border-k2-cyan/40 text-k2-cyan hover:bg-k2-cyan/30">
             <Upload className="h-4 w-4 mr-2" /> Importar XLSX
