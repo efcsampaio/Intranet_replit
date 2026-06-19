@@ -144,13 +144,21 @@ Deno.serve(async (req) => {
       resp.error = String((e as any)?.message ?? e);
     }
 
-    if (!enviado) {
-      await notifyAdminsPush({
-        title: `🚨 ${itens.length} NAP(s) lotada(s) com instalação`,
-        body: `${totalInst} instalação(ões) nos próximos ${daysAhead} dias. Meta falhou.`,
-        dedupeKey: `agenda-nap-100-${hojeBrt}`,
-      });
+    // Tenta também enviar para o grupo via Evolution (best-effort).
+    const tryEvo = body?.also_evolution === true || url.searchParams.get("also_evolution") === "1";
+    if (tryEvo) {
+      const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
+      const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
+      const evoHint = Deno.env.get("EVOLUTION_INSTANCE") || "";
+      try {
+        const { instance } = await resolveEvolutionInstance({ url: evoUrl, apiKey: evoKey, hint: evoHint });
+        const r = await sendEvolutionText({ url: evoUrl, apiKey: evoKey, instance, phone: INFRA_GROUP_JID, text: texto });
+        resp.evolution = { ok: r.ok, status: r.status, response: r.response };
+      } catch (e) {
+        resp.evolution = { error: String((e as any)?.message ?? e) };
+      }
     }
+
     {
       // Dedupe sempre (envio principal OU fallback Meta) — evita repetição diária.
       const nowIso = new Date().toISOString();
