@@ -261,6 +261,25 @@ export function AdminRetencaoFinal() {
         </div>
       </header>
 
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-slate-400">Campanha:</span>
+        {campaignFilter === "active" ? (
+          <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+            {activeCampaign?.nome ?? "Ativa"} (ativa)
+          </Badge>
+        ) : (
+          <>
+            <Badge variant="outline" className="border-amber-500/30 text-amber-300">
+              Visualizando campanha encerrada (somente leitura)
+            </Badge>
+            <Button size="sm" variant="ghost" onClick={() => { setCampaignFilter("active"); setPage(1); }}
+              className="text-emerald-300 hover:bg-emerald-500/10">
+              Voltar para a ativa
+            </Button>
+          </>
+        )}
+      </div>
+
       <AlertDialog open={!!deleteScope} onOpenChange={(o) => !o && setDeleteScope(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
