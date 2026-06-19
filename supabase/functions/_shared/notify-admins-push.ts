@@ -53,6 +53,28 @@ async function sendMetaFallback(title: string, body: string) {
   }
 }
 
+/**
+ * Envia texto bruto (sem prefixo/título) via Meta Cloud aos números fixos
+ * de fallback (Edson/Danilo/Cleyton). Usado quando o destino original é um
+ * grupo do WhatsApp (Meta não envia para grupos) e a Evolution falhou —
+ * assim a equipe recebe o conteúdo COMPLETO do alerta, não só o resumo do push.
+ */
+export async function sendInfraFallbackWhatsapp(text: string): Promise<void> {
+  try {
+    const creds = getCloudCredentials();
+    if (!creds || !text) return;
+    await Promise.all(
+      META_FALLBACK_PHONES.map((phone) =>
+        sendText({ creds, phone, text }).catch((e) =>
+          console.error("[sendInfraFallbackWhatsapp] fail", phone, e instanceof Error ? e.message : String(e)),
+        ),
+      ),
+    );
+  } catch (e) {
+    console.error("[sendInfraFallbackWhatsapp] error", e instanceof Error ? e.message : String(e));
+  }
+}
+
 
 export async function notifyAdminsPush(opts: {
   title: string;
