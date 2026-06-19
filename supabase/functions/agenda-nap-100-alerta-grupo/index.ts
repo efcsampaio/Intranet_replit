@@ -144,7 +144,8 @@ Deno.serve(async (req) => {
       resp.error = String((e as any)?.message ?? e);
     }
 
-    // Sempre tenta enviar para o grupo via Evolution (best-effort).
+    // Sempre tenta enviar para o grupo via Evolution (best-effort). v2
+    console.log("[agenda-nap-100-alerta-grupo] iniciando tentativa Evolution v2");
     {
       const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
       const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
