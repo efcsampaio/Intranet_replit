@@ -1611,7 +1611,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
 
     const systemPrompt = (isK2Campaign
       ? `${activeBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
-      : `${activeBasePrompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + marketingNote + businessHoursNote + dateContext + supportRedirectNote;
+      : isK2CobConversation
+        ? `${activeBasePrompt}${isabelaContext}${ragContext}${ixcInstructions}`
+        : `${activeBasePrompt}${leadContext}${ragContext}${ixcInstructions}`) + humanizationGuide + audioCapabilityNote + (isK2CobConversation ? "" : marketingNote) + businessHoursNote + dateContext + supportRedirectNote;
 
 
     // ============ LOOP DE TOOL CALLING ============
