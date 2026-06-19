@@ -15,7 +15,7 @@ import {
   PaginationNext, PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2, Sparkles, MessagesSquare,
+  Upload, Download, Play, LifeBuoy, Search, RefreshCcw, Trash2, Sparkles, MessagesSquare, Archive, History,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
