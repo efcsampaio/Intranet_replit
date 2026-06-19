@@ -1637,7 +1637,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       Deno.env.get("WHATSAPP_CHURN_MODEL") ||
       "google/gemini-2.5-pro";
     const activeModel = isK2Campaign ? churnModel : cfg.model;
-    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : "CECILIA"} model=${activeModel}`);
+    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : isK2CobConversation ? "ISABELA_K2COB" : "CECILIA"} model=${activeModel}`);
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
