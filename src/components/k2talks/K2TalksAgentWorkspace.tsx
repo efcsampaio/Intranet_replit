@@ -355,7 +355,7 @@ export default function K2TalksAgentWorkspace({
       .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "k2cob_messages" }, (payload: any) => {
         const m = payload?.new || {};
         if (m.direction === "inbound" && m.conversation_id) {
-          const focused = applyInboundLocal(m.conversation_id, m.created_at);
+          const focused = applyInboundLocal(m.conversation_id, "k2cob", m.created_at);
           if (focused) {
             supabase.from("k2cob_conversations" as any).update({ unread_count: 0 }).eq("id", m.conversation_id).then(() => {});
           }
@@ -366,7 +366,7 @@ export default function K2TalksAgentWorkspace({
         const m = payload?.new || {};
         const isInbound = m.role === "user" || m.role === "client";
         if (isInbound && m.conversation_id) {
-          applyInboundLocal(m.conversation_id, m.created_at);
+          applyInboundLocal(m.conversation_id, "whatsapp", m.created_at);
         }
         scheduleReload();
       })
