@@ -134,6 +134,42 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_support_redirect_log: {
+        Row: {
+          bot_reply: string
+          client_name: string | null
+          context: Json
+          conversation_id: string | null
+          created_at: string
+          id: string
+          persona: string | null
+          phone: string | null
+          user_message: string
+        }
+        Insert: {
+          bot_reply: string
+          client_name?: string | null
+          context?: Json
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          persona?: string | null
+          phone?: string | null
+          user_message: string
+        }
+        Update: {
+          bot_reply?: string
+          client_name?: string | null
+          context?: Json
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          persona?: string | null
+          phone?: string | null
+          user_message?: string
+        }
+        Relationships: []
+      }
       caixas_consultas_log: {
         Row: {
           agendamento_id: number | null

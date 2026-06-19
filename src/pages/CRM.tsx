@@ -1,7 +1,7 @@
 // src/pages/CRM.tsx — Hub CRM (Winback + Configurações)
 import { useState, useMemo } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff, Settings, LifeBuoy, RefreshCw } from "lucide-react";
+import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff, Settings, LifeBuoy, RefreshCw, ExternalLink } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,6 +12,7 @@ import { AdminKnowledgeBase } from "@/components/crm/AdminKnowledgeBase";
 import { AdminChurnCampaign } from "@/components/crm/AdminChurnCampaign";
 import { AdminRemarketing } from "@/components/crm/AdminRemarketing";
 import { AdminBlacklist } from "@/components/crm/AdminBlacklist";
+import { AdminRedirectLog } from "@/components/crm/AdminRedirectLog";
 import { AdminRetencaoFinal } from "@/components/crm/AdminRetencaoFinal";
 import { AdminRenovacaoContratos } from "@/components/crm/AdminRenovacaoContratos";
 
@@ -32,6 +33,7 @@ const CONFIG_SUBTABS = [
   { value: "bot-ia", label: "Bot IA", icon: Bot, Component: AdminBotIA },
   { value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
   { value: "blacklist", label: "Blacklist", icon: ShieldOff, Component: AdminBlacklist },
+  { value: "redirects", label: "Redirecionamentos", icon: ExternalLink, Component: AdminRedirectLog },
 ] as const;
 
 export default function CRM() {
