@@ -11,6 +11,13 @@ import { Loader2, MessageSquare, Phone, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export type QueueBucket =
   | "fila"
@@ -88,6 +95,41 @@ export default function QueueBucketModal({
 }) {
   const [rows, setRows] = useState<ConvRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [operators, setOperators] = useState<{ user_id: string; name: string }[]>([]);
+  const [operatorFilter, setOperatorFilter] = useState<string>("all");
+  const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
+
+  // Reset operator filter on bucket/queue change
+  useEffect(() => {
+    setOperatorFilter("all");
+  }, [bucket, queue.key]);
+
+  // Load queue operators (for filter dropdown)
+  useEffect(() => {
+    if (!open || !showOperatorFilter) return;
+    (async () => {
+      const { data: agRows } = await (supabase as any)
+        .from("k2talks_queue_agents")
+        .select("user_id")
+        .eq("queue_key", queue.key)
+        .eq("active", true);
+      const ids = Array.from(new Set(((agRows as any[]) ?? []).map((a) => a.user_id))).filter(Boolean);
+      if (!ids.length) {
+        setOperators([]);
+        return;
+      }
+      const { data: profs } = await (supabase as any)
+        .from("profiles_public")
+        .select("user_id,name")
+        .in("user_id", ids);
+      const list = ((profs as any[]) ?? []).map((p) => ({
+        user_id: p.user_id,
+        name: p.name || p.user_id.slice(0, 8),
+      }));
+      list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      setOperators(list);
+    })();
+  }, [open, showOperatorFilter, queue.key]);
 
   useEffect(() => {
     if (!open) return;
@@ -237,6 +279,27 @@ export default function QueueBucketModal({
     })();
   }, [open, bucket, queue.key, queue.conversations_table]);
 
+  // Merge operators from queue agents with anyone already responsible (covers users that
+  // attended and were later removed from queue but still appear in encerradas)
+  const operatorOptions = (() => {
+    const map = new Map<string, string>();
+    operators.forEach((o) => map.set(o.user_id, o.name));
+    rows.forEach((r) => {
+      if (r.assigned_to && !map.has(r.assigned_to)) {
+        map.set(r.assigned_to, r.assigned_name || r.assigned_to.slice(0, 8));
+      }
+    });
+    return Array.from(map.entries())
+      .map(([user_id, name]) => ({ user_id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  })();
+
+  const filteredRows = showOperatorFilter && operatorFilter !== "all"
+    ? rows.filter((r) =>
+        operatorFilter === "__unassigned__" ? !r.assigned_to : r.assigned_to === operatorFilter,
+      )
+    : rows;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-slate-950 border-white/10 text-slate-100 max-w-3xl w-[95vw] max-h-[92vh] overflow-hidden flex flex-col p-4 sm:p-6">
@@ -244,13 +307,35 @@ export default function QueueBucketModal({
           <DialogTitle className="flex items-center gap-2">
             {TITLES[bucket]}
             <Badge variant="secondary" className="ml-1 text-[10px]">
-              {rows.length}
+              {filteredRows.length}
+              {filteredRows.length !== rows.length ? ` / ${rows.length}` : ""}
             </Badge>
           </DialogTitle>
           <DialogDescription className="text-slate-400">
-            {queue.name} — {rows.length} {rows.length === 1 ? "conversa" : "conversas"}
+            {queue.name} — {filteredRows.length} {filteredRows.length === 1 ? "conversa" : "conversas"}
           </DialogDescription>
         </DialogHeader>
+        {showOperatorFilter && (
+          <div className="flex items-center gap-2 -mt-1">
+            <span className="text-[11px] text-slate-400 uppercase tracking-wide">Operador</span>
+            <Select value={operatorFilter} onValueChange={setOperatorFilter}>
+              <SelectTrigger className="h-8 w-[220px] bg-white/5 border-white/10 text-xs">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent className="bg-slate-950 border-white/10 text-slate-100">
+                <SelectItem value="all">Todos os operadores</SelectItem>
+                {bucket === "encerradas_periodo" && (
+                  <SelectItem value="__unassigned__">Sem responsável</SelectItem>
+                )}
+                {operatorOptions.map((o) => (
+                  <SelectItem key={o.user_id} value={o.user_id}>
+                    {o.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="overflow-y-auto rounded border border-white/10">
           {loading ? (
             <div className="p-3 space-y-2">
@@ -258,13 +343,13 @@ export default function QueueBucketModal({
                 <div key={i} className="h-12 rounded-md bg-white/5 animate-pulse" />
               ))}
             </div>
-          ) : rows.length === 0 ? (
+          ) : filteredRows.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
               Nenhuma conversa nesta categoria.
             </div>
           ) : (
             <ul className="divide-y divide-white/5">
-              {rows.map((r) => (
+              {filteredRows.map((r) => (
                 <li key={r.id}>
                   <button
                     type="button"
