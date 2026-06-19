@@ -1504,10 +1504,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           `Depois responda gentilmente avisando que o time financeiro vai verificar e retornar.`;
       } else if (detectsCommercialHandoff(lastUserMsg.content)) {
         handoffNudge =
-          `\n\n## ⚠️ AÇÃO OBRIGATÓRIA AGORA\nO cliente acabou de autorizar contato comercial nesta última mensagem. ` +
-          `Você DEVE chamar a tool **handoff_commercial** AGORA, antes de responder qualquer outra coisa, ` +
-          `passando suggested_plan, offer_used, interest_level e summary com base no que apurou na conversa. ` +
-          `Depois responda ao cliente confirmando o repasse de forma curta e gentil.`;
+          `\n\n## 🔎 POSSÍVEL SINAL DE FECHAMENTO\nO cliente usou uma expressão que pode indicar fechamento. ANTES de chamar handoff_commercial, confirme: você já apresentou um plano específico? Ele aceitou esse plano de forma clara? Se SIM nas duas, chame **handoff_commercial** com suggested_plan, offer_used, interest_level e summary. Se NÃO, conduza você mesma: apresente plano/condição, tire dúvida, e SÓ encaminhe quando houver aceite real.`;
       }
     }
 
