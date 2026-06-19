@@ -132,6 +132,9 @@ export default function K2CobSupervisorCardModal({
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [period, setPeriod] = useState<PeriodKey>("mes");
+  const [operatorFilter, setOperatorFilter] = useState<string>("all");
+  const [queueOperators, setQueueOperators] = useState<{ user_id: string; name: string }[]>([]);
+  const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
 
   const canAct =
     bucket === "fila" ||
