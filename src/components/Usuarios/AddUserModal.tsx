@@ -169,50 +169,39 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
 
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
-              Perfil
+              Usuário modelo *
             </label>
+            <input
+              type="text"
+              value={modelSearch}
+              onChange={(e) => setModelSearch(e.target.value)}
+              placeholder="Buscar por nome, e-mail ou perfil..."
+              className={filterInputClass + " w-full px-3 py-2 text-sm mb-2"}
+            />
             <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className={filterInputClass + " w-full px-3 py-2 text-sm"}
+              value={modelUserId}
+              onChange={(e) => setModelUserId(e.target.value)}
+              size={6}
+              required
+              className={
+                filterInputClass +
+                " w-full px-2 py-2 text-sm text-slate-100 [&>option]:bg-slate-900 [&>option]:text-slate-100"
+              }
             >
-              {ROLES.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
+              {filteredModels.map((u) => (
+                <option key={u.user_id} value={u.user_id}>
+                  {(u.name || u.email || u.user_id)} — {u.role}
+                  {u.email ? ` (${u.email})` : ""}
                 </option>
               ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
-              Filas K2Talks
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {(queues ?? []).map((q) => {
-                const active = queueKeys.includes(q.key);
-                return (
-                  <button
-                    type="button"
-                    key={q.key}
-                    onClick={() => toggleQueue(q.key)}
-                    className={
-                      "px-2.5 py-1 text-[11px] rounded-full border transition-colors " +
-                      (active
-                        ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-100"
-                        : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10")
-                    }
-                  >
-                    {q.name}
-                  </button>
-                );
-              })}
-              {!queues?.length && (
-                <span className="text-[11px] text-slate-500">Nenhuma fila ativa.</span>
+              {!filteredModels.length && (
+                <option disabled value="">
+                  Nenhum usuário encontrado
+                </option>
               )}
-            </div>
+            </select>
             <p className="text-[10px] text-slate-500 mt-1">
-              O operador herda as permissões dos perfis atendentes da fila.
+              O novo usuário herdará o perfil, filas K2Talks e permissões do usuário selecionado.
             </p>
           </div>
 
