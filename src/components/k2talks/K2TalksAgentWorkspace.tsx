@@ -1212,7 +1212,7 @@ export default function K2TalksAgentWorkspace({
                   const isPaid = paidIds.has(c.id) || !!c.payment_confirmed_at;
                   return (
                     <li key={`${c.source}:${c.id}`}>
-                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10", isPaid && "border-l-2 border-emerald-400 bg-emerald-500/10 animate-pulse")}>
+                      <button onClick={() => setOpenId(c.id)} className={cn("w-full text-left px-3 py-3 hover:bg-muted/30 transition-colors", selected && "bg-cyan-500/10 border-l-2 border-cyan-400", hasUnread && !selected && "border-l-2 border-amber-400 bg-amber-500/10 animate-pulse", isPaid && "border-l-2 border-emerald-400 bg-emerald-500/10 animate-pulse")}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold uppercase truncate text-foreground">{c.client_name || c.phone}</span>
                           {isPaid && <span className="shrink-0 text-[9px] text-emerald-100 rounded-full px-1.5 py-0.5 bg-emerald-600 uppercase tracking-wide">Pago</span>}
