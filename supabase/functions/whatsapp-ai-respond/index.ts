@@ -127,7 +127,7 @@ const IXC_TOOLS = [
     function: {
       name: "handoff_commercial",
       description:
-        "WIN-BACK ONLY: Use quando o ex-cliente AUTORIZAR contato comercial (ex.: 'pode passar meu contato', 'quero falar com vendedor', 'manda alguém me chamar', 'pode fechar', 'topo voltar'). Gera o briefing e notifica o time comercial via WhatsApp. NÃO use em conversas que não sejam de campanha de churn. NÃO chame mais de uma vez por conversa.",
+        "WIN-BACK ONLY — USE COM PARCIMÔNIA. Só chame quando UMA das condições abaixo for INEQUÍVOCA na ÚLTIMA mensagem do cliente: (a) FECHAMENTO EXPLÍCITO de um plano específico já apresentado por você ('fechado, pode instalar', 'topo esse plano X, manda a proposta formal', 'pode agendar instalação'); OU (b) o cliente pediu EXPRESSAMENTE para falar com um vendedor humano DEPOIS de você já ter oferecido planos/condições e ele insistir ('só quero falar com vendedor', 'me liga um humano'); OU (c) você identificou DÚVIDA TÉCNICA/COMERCIAL específica que NÃO está na base de conhecimento e que só um humano resolve (ex.: condição customizada, projeto especial, viabilidade fora de cobertura padrão). NÃO chame em: cliente apenas conversando, perguntando sobre planos pela primeira vez (responda você com KB/send_marketing_material), pedindo informação genérica, dizendo 'vou pensar', 'depois te falo', 'pode mandar mais detalhes', ou autorizando contato sem ter visto/aceitado oferta. Conduza a conversa, apresente planos e ofertas você mesma — handoff é o ÚLTIMO passo, não o primeiro. NUNCA mais de uma vez por conversa.",
       parameters: {
         type: "object",
         properties: {
