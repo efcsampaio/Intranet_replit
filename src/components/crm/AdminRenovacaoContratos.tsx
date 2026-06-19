@@ -297,6 +297,11 @@ export function AdminRenovacaoContratos() {
       </Card>
 
       <RenovacaoDetailSheet row={selected} onClose={() => setSelected(null)} />
+      <RenovacaoBucketChartsModal
+        open={chartBucket !== null}
+        onOpenChange={(v) => { if (!v) setChartBucket(null); }}
+        bucket={chartBucket}
+      />
     </div>
   );
 }
