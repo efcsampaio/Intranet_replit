@@ -33,6 +33,7 @@ const CONFIG_SUBTABS = [
   { value: "bot-ia", label: "Bot IA", icon: Bot, Component: AdminBotIA },
   { value: "conhecimento", label: "Conhecimento", icon: BookOpen, Component: AdminKnowledgeBase },
   { value: "blacklist", label: "Blacklist", icon: ShieldOff, Component: AdminBlacklist },
+  { value: "redirects", label: "Redirecionamentos", icon: ExternalLink, Component: AdminRedirectLog },
 ] as const;
 
 export default function CRM() {
