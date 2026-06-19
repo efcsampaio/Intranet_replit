@@ -1831,6 +1831,44 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       },
     });
 
+    // === Auditoria: redirecionamento automático para o WhatsApp oficial ===
+    // Quando a regra global dispara (resposta contém o link oficial), grava
+    // em bot_support_redirect_log para o time conferir se está direcionando
+    // corretamente e ajustar a persona caso haja falso positivo.
+    try {
+      if (typeof reply === "string" && reply.includes("wa.me/5508005912660")) {
+        const personaLabel = isChurnConversation
+          ? "ELIS"
+          : isRetencaoConversation
+            ? "CECILIA_RETENCAO"
+            : isK2CobConversation
+              ? "ISABELA_K2COB"
+              : "CECILIA";
+        const clientName =
+          (churn as any)?.client_name ??
+          (retencao as any)?.client_name ??
+          (conv as any)?.client_name ??
+          null;
+        await admin.from("bot_support_redirect_log").insert({
+          conversation_id,
+          phone,
+          client_name: clientName,
+          persona: personaLabel,
+          user_message: String(lastUserMsg?.content ?? "").slice(0, 4000),
+          bot_reply: String(reply).slice(0, 4000),
+          context: {
+            model: activeModel,
+            isK2CobConversation,
+            isChurnConversation,
+            isRetencaoConversation,
+            tool_calls: toolCallsMade?.map?.((t: any) => t?.name).filter(Boolean) ?? [],
+          },
+        });
+      }
+    } catch (logErr) {
+      console.warn("[redirect-log] insert failed:", (logErr as any)?.message);
+    }
+
     await admin
       .from("whatsapp_conversations")
       .update({ last_message_at: new Date().toISOString() })
