@@ -1470,7 +1470,6 @@ Deno.serve(async (req) => {
         console.warn("[persona] isabela detect failed:", (e as any)?.message);
       }
     }
-    const isChurnPlaceholder = false; // (declarado depois apenas para evitar TDZ; ignore)
 
     const ixcInstructions = `\n\n## Ferramentas IXC (ERP K2 Network)
 Você tem acesso ao ERP da K2 Network via tools. Use-as quando o usuário:
