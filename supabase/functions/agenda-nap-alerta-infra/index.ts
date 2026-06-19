@@ -145,11 +145,22 @@ Deno.serve(async (req) => {
     }
 
     if (!enviado) {
+      // Fallback: envia o texto COMPLETO via Meta Cloud aos números fixos da infra
+      // (Meta não envia para grupos, então mandamos individualmente).
+      await sendInfraFallbackWhatsapp(texto);
       await notifyAdminsPush({
         title: `⚠️ NAP ${prefixo} ${pct.toFixed(0)}% com instalação`,
-        body: `Falha no envio Evolution ao grupo infra. OS #${contact.os_id ?? "—"} — ${contact.client_name ?? "Sem nome"}.`,
+        body: `Evolution falhou — alerta enviado via Meta aos celulares da infra. OS #${contact.os_id ?? "—"} — ${contact.client_name ?? "Sem nome"}.`,
         dedupeKey: `nap-alerta-infra-${prefixo}-${installationId}`,
       });
+      // Marca como notificado mesmo via fallback para não repetir.
+      await admin
+        .from("installation_contacts")
+        .update({
+          nap_alert_sent_at: new Date().toISOString(),
+          nap_alert_prefixo: prefixo,
+        })
+        .eq("id", installationId);
     } else {
       await admin
         .from("installation_contacts")
