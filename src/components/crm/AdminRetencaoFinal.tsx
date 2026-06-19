@@ -98,6 +98,8 @@ export function AdminRetencaoFinal() {
   const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
   const [deleting, setDeleting] = useState(false);
   const [convClient, setConvClient] = useState<RetencaoFinalRow | null>(null);
+  const [campaignFilter, setCampaignFilter] = useState<string | "active">("active");
+  const [campaignsModal, setCampaignsModal] = useState<null | "close" | "history">(null);
 
   async function handleEnrich() {
     setEnriching(true);
