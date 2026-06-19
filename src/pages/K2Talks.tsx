@@ -59,6 +59,7 @@ const K2Talks = () => {
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
   const [agentsByQueue, setAgentsByQueue] = useState<Record<string, AgentInfo[]>>({});
+  const [filaByQueue, setFilaByQueue] = useState<Record<string, number>>({});
 
 
   useEffect(() => {
@@ -144,6 +145,52 @@ const K2Talks = () => {
       if (mounted) {
         setAgentsByQueue(map);
         setLoading(false);
+      }
+
+      // Carrega contagem de "em fila" por fila (clientes aguardando atendimento)
+      try {
+        const counts: Record<string, number> = {};
+        await Promise.all(
+          qs.map(async (q: any) => {
+            try {
+              if (q.conversations_table === "k2cob_conversations") {
+                const { count } = await (supabase as any)
+                  .from("k2cob_conversations")
+                  .select("id", { count: "exact", head: true })
+                  .is("assigned_to", null)
+                  .in("status", ["em_atendimento", "open", "pending", "waiting", "aguardando"]);
+                counts[q.key] = count ?? 0;
+              } else if (q.conversations_table === "contratos_renovacao") {
+                const { count } = await (supabase as any)
+                  .from("contratos_renovacao")
+                  .select("id", { count: "exact", head: true })
+                  .is("responsavel_user_id", null)
+                  .in("status_negociacao", ["em_negociacao", "pendente", "iniciado"]);
+                counts[q.key] = count ?? 0;
+              } else if (q.conversations_table === "retencao_final_alvo") {
+                const { count } = await (supabase as any)
+                  .from("retencao_final_alvo")
+                  .select("id", { count: "exact", head: true })
+                  .is("assigned_to", null)
+                  .in("status", ["ready", "sent", "responded", "encaminhado"]);
+                counts[q.key] = count ?? 0;
+              } else {
+                const { count } = await (supabase as any)
+                  .from("whatsapp_conversations")
+                  .select("id", { count: "exact", head: true })
+                  .eq("queue_key", q.key)
+                  .is("assigned_to", null)
+                  .in("status", ["open", "handoff", "pending", "waiting"]);
+                counts[q.key] = count ?? 0;
+              }
+            } catch {
+              counts[q.key] = 0;
+            }
+          }),
+        );
+        if (mounted) setFilaByQueue(counts);
+      } catch (e) {
+        console.warn("loadFilaCounts failed", e);
       }
     })();
     return () => {
@@ -291,10 +338,18 @@ const K2Talks = () => {
                             >
                               <Icon className="h-6 w-6" />
                             </div>
-                            <ArrowRight
-                              className="h-4 w-4 text-slate-500 group-hover:translate-x-1 transition-all"
-                              style={{ color: undefined }}
-                            />
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                className="text-[10px] font-semibold border-0 px-2 py-0.5"
+                                style={{ backgroundColor: `${color}26`, color: color, boxShadow: `inset 0 0 0 1px ${color}55` }}
+                                title="Clientes aguardando atendimento"
+                              >
+                                {(filaByQueue[q.key] ?? 0).toLocaleString("pt-BR")} em fila
+                              </Badge>
+                              <ArrowRight
+                                className="h-4 w-4 text-slate-500 group-hover:translate-x-1 transition-all"
+                              />
+                            </div>
                           </div>
 
                           <h3 className="relative text-lg font-bold tracking-tight text-white flex items-center gap-2">
