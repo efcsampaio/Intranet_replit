@@ -1,20 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { UserPlus, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { UserRole } from "@/contexts/AuthContext";
 import { glassCardClass, filterInputClass, pillButtonClass } from "@/lib/theme";
 import ModalCloseButton from "@/components/ModalCloseButton";
-
-const ROLES: { value: UserRole; label: string }[] = [
-  { value: "admin", label: "Admin" },
-  { value: "comercial", label: "Comercial" },
-  { value: "pap", label: "PAP" },
-  { value: "suporte", label: "Suporte" },
-  { value: "financeiro", label: "Financeiro" },
-  { value: "rh", label: "RH" },
-];
 
 interface AddUserModalProps {
   open: boolean;
@@ -26,24 +16,35 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("comercial");
+  const [modelUserId, setModelUserId] = useState<string>("");
+  const [modelSearch, setModelSearch] = useState("");
   const [mustChange, setMustChange] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [queueKeys, setQueueKeys] = useState<string[]>([]);
 
-  const { data: queues } = useQuery({
-    queryKey: ["k2talks_queues_active"],
+  const { data: modelUsers } = useQuery({
+    queryKey: ["profiles_for_model"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("k2talks_queues")
-        .select("key, name")
-        .eq("active", true)
-        .order("name");
+        .from("profiles")
+        .select("user_id, name, email, role")
+        .order("name", { ascending: true });
       if (error) throw error;
       return data ?? [];
     },
     enabled: open,
   });
+
+  const filteredModels = useMemo(() => {
+    const list = modelUsers ?? [];
+    const q = modelSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (u) =>
+        (u.name ?? "").toLowerCase().includes(q) ||
+        (u.email ?? "").toLowerCase().includes(q) ||
+        (u.role ?? "").toLowerCase().includes(q)
+    );
+  }, [modelUsers, modelSearch]);
 
   useEffect(() => {
     if (!open) return;
@@ -55,13 +56,9 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
     setName("");
     setEmail("");
     setPassword("");
-    setRole("comercial");
+    setModelUserId("");
+    setModelSearch("");
     setMustChange(true);
-    setQueueKeys([]);
-  }
-
-  function toggleQueue(key: string) {
-    setQueueKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -74,6 +71,10 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
       toast.error("A senha deve ter no mínimo 6 caracteres.");
       return;
     }
+    if (!modelUserId) {
+      toast.error("Selecione um usuário modelo.");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -82,9 +83,8 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
           email: email.trim(),
           password,
           name: name.trim() || undefined,
-          role,
+          model_user_id: modelUserId,
           must_change_password: mustChange,
-          queue_keys: queueKeys,
         },
       });
 
@@ -169,50 +169,39 @@ const AddUserModal = ({ open, onClose }: AddUserModalProps) => {
 
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
-              Perfil
+              Usuário modelo *
             </label>
+            <input
+              type="text"
+              value={modelSearch}
+              onChange={(e) => setModelSearch(e.target.value)}
+              placeholder="Buscar por nome, e-mail ou perfil..."
+              className={filterInputClass + " w-full px-3 py-2 text-sm mb-2"}
+            />
             <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className={filterInputClass + " w-full px-3 py-2 text-sm"}
+              value={modelUserId}
+              onChange={(e) => setModelUserId(e.target.value)}
+              size={6}
+              required
+              className={
+                filterInputClass +
+                " w-full px-2 py-2 text-sm text-slate-100 [&>option]:bg-slate-900 [&>option]:text-slate-100"
+              }
             >
-              {ROLES.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
+              {filteredModels.map((u) => (
+                <option key={u.user_id} value={u.user_id}>
+                  {(u.name || u.email || u.user_id)} — {u.role}
+                  {u.email ? ` (${u.email})` : ""}
                 </option>
               ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
-              Filas K2Talks
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {(queues ?? []).map((q) => {
-                const active = queueKeys.includes(q.key);
-                return (
-                  <button
-                    type="button"
-                    key={q.key}
-                    onClick={() => toggleQueue(q.key)}
-                    className={
-                      "px-2.5 py-1 text-[11px] rounded-full border transition-colors " +
-                      (active
-                        ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-100"
-                        : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10")
-                    }
-                  >
-                    {q.name}
-                  </button>
-                );
-              })}
-              {!queues?.length && (
-                <span className="text-[11px] text-slate-500">Nenhuma fila ativa.</span>
+              {!filteredModels.length && (
+                <option disabled value="">
+                  Nenhum usuário encontrado
+                </option>
               )}
-            </div>
+            </select>
             <p className="text-[10px] text-slate-500 mt-1">
-              O operador herda as permissões dos perfis atendentes da fila.
+              O novo usuário herdará o perfil, filas K2Talks e permissões do usuário selecionado.
             </p>
           </div>
 

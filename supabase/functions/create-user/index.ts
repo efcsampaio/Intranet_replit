@@ -22,7 +22,7 @@ serve(async (req) => {
   }
 
   try {
-    const { email, password, name, role, must_change_password, queue_keys } = await req.json();
+    const { email, password, name, role: roleArg, must_change_password, queue_keys, model_user_id } = await req.json();
 
     if (!email || !password) {
       return new Response(
@@ -72,6 +72,43 @@ serve(async (req) => {
       );
     }
 
+    // Resolve model user (if provided) to copy role, sidebar items, permissions and queues
+    let effectiveRole: string = roleArg || "comercial";
+    let modelProfile: any = null;
+    let modelQueueKeys: string[] = Array.isArray(queue_keys)
+      ? queue_keys.filter((k: any) => typeof k === "string" && k.length)
+      : [];
+    let modelExtraRoles: string[] = [];
+
+    if (model_user_id) {
+      const { data: mp, error: mpErr } = await supabaseAdmin
+        .from("profiles")
+        .select("user_id, role, is_leader, team_id, extra_sidebar_items, extra_permissions")
+        .eq("user_id", model_user_id)
+        .maybeSingle();
+      if (mpErr || !mp) {
+        return new Response(
+          JSON.stringify({ error: "Usuário modelo não encontrado." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      modelProfile = mp;
+      effectiveRole = mp.role;
+
+      const { data: mq } = await supabaseAdmin
+        .from("k2talks_queue_agents")
+        .select("queue_key")
+        .eq("user_id", model_user_id)
+        .eq("active", true);
+      modelQueueKeys = (mq ?? []).map((r: any) => r.queue_key);
+
+      const { data: mr } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", model_user_id);
+      modelExtraRoles = (mr ?? []).map((r: any) => r.role);
+    }
+
     // Create user with admin API
     const { data: userData, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email: email.trim(),
@@ -79,7 +116,7 @@ serve(async (req) => {
       email_confirm: true,
       user_metadata: {
         name: name || email.split("@")[0],
-        role: role || "comercial",
+        role: effectiveRole,
         must_change_password: must_change_password ?? false,
       },
     });
@@ -93,8 +130,27 @@ serve(async (req) => {
 
     const newUserId = userData.user.id;
 
-    // Assign queues (k2talks) and inherit permissions from their allowed_roles
-    const keys: string[] = Array.isArray(queue_keys) ? queue_keys.filter((k) => typeof k === "string" && k.length) : [];
+    // If we have a model, mirror role/sidebar/permissions and user_roles
+    if (modelProfile) {
+      await supabaseAdmin
+        .from("profiles")
+        .update({
+          role: modelProfile.role,
+          is_leader: modelProfile.is_leader ?? false,
+          team_id: modelProfile.team_id ?? null,
+          extra_sidebar_items: modelProfile.extra_sidebar_items ?? [],
+          extra_permissions: modelProfile.extra_permissions ?? [],
+        })
+        .eq("user_id", newUserId);
+
+      if (modelExtraRoles.length) {
+        const rows = modelExtraRoles.map((r) => ({ user_id: newUserId, role: r }));
+        await supabaseAdmin.from("user_roles").upsert(rows, { onConflict: "user_id,role" });
+      }
+    }
+
+    // Assign queues (from model or explicit list) and inherit permissions from their allowed_roles
+    const keys: string[] = modelQueueKeys;
     if (keys.length) {
       const { data: queues } = await supabaseAdmin
         .from("k2talks_queues")
@@ -112,30 +168,31 @@ serve(async (req) => {
         }));
         await supabaseAdmin.from("k2talks_queue_agents").upsert(rows, { onConflict: "user_id,queue_key" });
 
-        // Union allowed_roles -> sidebar_items from role_permissions
-        const roleSet = new Set<string>();
-        for (const q of queues) {
-          for (const r of q.allowed_roles ?? []) {
-            if (r && r !== "admin") roleSet.add(r);
+        // Union allowed_roles -> sidebar_items from role_permissions (only when no model provided)
+        if (!modelProfile) {
+          const roleSet = new Set<string>();
+          for (const q of queues) {
+            for (const r of q.allowed_roles ?? []) {
+              if (r && r !== "admin") roleSet.add(r);
+            }
           }
-        }
-        if (roleSet.size) {
-          const { data: perms } = await supabaseAdmin
-            .from("role_permissions")
-            .select("role, sidebar_items")
-            .in("role", Array.from(roleSet));
-          const sidebarSet = new Set<string>();
-          for (const p of perms ?? []) {
-            for (const item of p.sidebar_items ?? []) sidebarSet.add(item);
-          }
-          // Always include the queue route itself
-          for (const k of keys) sidebarSet.add(k);
+          if (roleSet.size) {
+            const { data: perms } = await supabaseAdmin
+              .from("role_permissions")
+              .select("role, sidebar_items")
+              .in("role", Array.from(roleSet));
+            const sidebarSet = new Set<string>();
+            for (const p of perms ?? []) {
+              for (const item of p.sidebar_items ?? []) sidebarSet.add(item);
+            }
+            for (const k of keys) sidebarSet.add(k);
 
-          if (sidebarSet.size) {
-            await supabaseAdmin
-              .from("profiles")
-              .update({ extra_sidebar_items: Array.from(sidebarSet) })
-              .eq("user_id", newUserId);
+            if (sidebarSet.size) {
+              await supabaseAdmin
+                .from("profiles")
+                .update({ extra_sidebar_items: Array.from(sidebarSet) })
+                .eq("user_id", newUserId);
+            }
           }
         }
       }
