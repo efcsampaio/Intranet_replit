@@ -1537,7 +1537,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       ? elisBasePrompt
       : isRetencaoConversation
         ? retencaoBasePrompt
-        : cfg.system_prompt;
+        : isK2CobConversation
+          ? ((cfg as any).isabela_base_prompt || ISABELA_BASE_PROMPT)
+          : cfg.system_prompt;
 
     const humanizationGuide = (cfg as any).humanization_guide
       ? `\n\n${(cfg as any).humanization_guide}`
