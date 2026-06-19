@@ -59,6 +59,7 @@ const K2Talks = () => {
   const [queues, setQueues] = useState<Queue[]>([]);
   const [loading, setLoading] = useState(true);
   const [agentsByQueue, setAgentsByQueue] = useState<Record<string, AgentInfo[]>>({});
+  const [filaByQueue, setFilaByQueue] = useState<Record<string, number>>({});
 
 
   useEffect(() => {
