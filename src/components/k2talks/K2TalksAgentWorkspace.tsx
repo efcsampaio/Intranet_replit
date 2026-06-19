@@ -377,8 +377,9 @@ export default function K2TalksAgentWorkspace({
 
   // Ao abrir uma conversa (ou voltar foco com ela aberta), zera o unread local e no DB (k2cob).
   useEffect(() => {
-    if (!openConvForReadEffect) return;
-    const conv = openConvForReadEffect;
+    if (!openId) return;
+    const conv = conversations.find((c) => c.id === openId);
+    if (!conv) return;
     if ((conv.unread_count || 0) > 0) {
       setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c)));
     }
