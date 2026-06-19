@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const rows: Array<{ nome?: string; motivo?: string; telefone?: string }> = Array.isArray(body?.rows) ? body.rows : [];
+    const rows: Array<{ nome?: string; motivo?: string; telefone?: string; ixc_id?: string; cpf?: string; contatos?: string[] }> = Array.isArray(body?.rows) ? body.rows : [];
     const autoDispatch: boolean = Boolean(body?.auto_dispatch ?? true);
 
     if (rows.length === 0) {
@@ -154,11 +154,17 @@ Deno.serve(async (req) => {
     const normalized = rows.map((r) => {
       const nome = (r.nome || "").trim();
       const motivoRaw = (r.motivo || "").trim();
-      const phoneOverride = digits(r.telefone);
+      const contatos = Array.isArray(r.contatos) && r.contatos.length
+        ? r.contatos.map((c) => digits(c)).filter((p) => p.length >= 10)
+        : (digits(r.telefone) ? [digits(r.telefone)] : []);
       return {
         nome,
         motivoRaw,
-        phoneOverride,
+        ixcIdHint: digits(r.ixc_id) || null,
+        cpf: digits(r.cpf) || null,
+        contatos,
+        phoneOverride: contatos[0] || "",
+        fallbackPhones: contatos.slice(1),
         nomeNorm: normalizeName(nome),
         firstName: normalizeName(nome).split(" ")[0] || "",
         motivo: classifyMotivo(motivoRaw),
