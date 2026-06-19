@@ -108,9 +108,11 @@ const K2Talks = () => {
 
       const onlineSet = new Set(((presence as any[]) ?? []).map((p) => p.user_id));
       const map: Record<string, AgentInfo[]> = {};
+      const explicitAssignedKeys = new Set<string>();
 
       // Explicit assignments
       ((qa as any[]) ?? []).forEach((r) => {
+        if (user?.id && r.user_id === user.id) explicitAssignedKeys.add(r.queue_key);
         const p = profilesById[r.user_id] || { full_name: null, avatar_url: null };
         (map[r.queue_key] ??= []).push({
           user_id: r.user_id,
@@ -150,8 +152,9 @@ const K2Talks = () => {
       // Carrega contagem de "em fila" por fila (clientes aguardando atendimento)
       try {
         const counts: Record<string, number> = {};
+        const countQueues = canManageQueues ? qs : qs.filter((q) => explicitAssignedKeys.has(q.key));
         await Promise.all(
-          qs.map(async (q: any) => {
+          countQueues.map(async (q: any) => {
             try {
               if (q.conversations_table === "k2cob_conversations") {
                 const { count } = await (supabase as any)
@@ -196,7 +199,7 @@ const K2Talks = () => {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [canManageQueues, user?.id]);
 
   const canAccess = (q: Queue) => {
     if (user?.role === "admin") return true;
