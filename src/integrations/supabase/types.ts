@@ -2662,6 +2662,7 @@ export type Database = {
       retencao_final_alvo: {
         Row: {
           assigned_to: string | null
+          campaign_id: string | null
           city: string | null
           client_name: string
           conversation_id: string | null
@@ -2694,6 +2695,7 @@ export type Database = {
         }
         Insert: {
           assigned_to?: string | null
+          campaign_id?: string | null
           city?: string | null
           client_name: string
           conversation_id?: string | null
@@ -2726,6 +2728,7 @@ export type Database = {
         }
         Update: {
           assigned_to?: string | null
+          campaign_id?: string | null
           city?: string | null
           client_name?: string
           conversation_id?: string | null
@@ -2755,6 +2758,53 @@ export type Database = {
           total_tentativas?: number
           updated_at?: string
           valor_em_aberto?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retencao_final_alvo_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "retencao_final_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      retencao_final_campaigns: {
+        Row: {
+          aberta_em: string
+          aberta_por: string | null
+          created_at: string
+          encerrada_em: string | null
+          encerrada_por: string | null
+          id: string
+          nome: string
+          observacoes: string | null
+          stats: Json
+          updated_at: string
+        }
+        Insert: {
+          aberta_em?: string
+          aberta_por?: string | null
+          created_at?: string
+          encerrada_em?: string | null
+          encerrada_por?: string | null
+          id?: string
+          nome: string
+          observacoes?: string | null
+          stats?: Json
+          updated_at?: string
+        }
+        Update: {
+          aberta_em?: string
+          aberta_por?: string | null
+          created_at?: string
+          encerrada_em?: string | null
+          encerrada_por?: string | null
+          id?: string
+          nome?: string
+          observacoes?: string | null
+          stats?: Json
+          updated_at?: string
         }
         Relationships: []
       }
@@ -3667,6 +3717,13 @@ export type Database = {
       resolve_nap_prefixo: {
         Args: { p_numero: string; p_rua: string }
         Returns: string
+      }
+      retencao_final_close_campaign: {
+        Args: { _close_notes?: string; _new_name: string; _notes?: string }
+        Returns: {
+          closed_campaign_id: string
+          new_campaign_id: string
+        }[]
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
