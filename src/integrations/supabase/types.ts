@@ -2666,9 +2666,11 @@ export type Database = {
           city: string | null
           client_name: string
           conversation_id: string | null
+          cpf_cnpj: string | null
           created_at: string
           data_ativacao: string | null
           enrichment_error: string | null
+          fallback_phones: string[] | null
           handoff_briefing: string | null
           handoff_sent_at: string | null
           id: string
@@ -2699,9 +2701,11 @@ export type Database = {
           city?: string | null
           client_name: string
           conversation_id?: string | null
+          cpf_cnpj?: string | null
           created_at?: string
           data_ativacao?: string | null
           enrichment_error?: string | null
+          fallback_phones?: string[] | null
           handoff_briefing?: string | null
           handoff_sent_at?: string | null
           id?: string
@@ -2732,9 +2736,11 @@ export type Database = {
           city?: string | null
           client_name?: string
           conversation_id?: string | null
+          cpf_cnpj?: string | null
           created_at?: string
           data_ativacao?: string | null
           enrichment_error?: string | null
+          fallback_phones?: string[] | null
           handoff_briefing?: string | null
           handoff_sent_at?: string | null
           id?: string
