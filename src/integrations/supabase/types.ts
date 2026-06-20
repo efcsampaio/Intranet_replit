@@ -3039,6 +3039,183 @@ export type Database = {
         }
         Relationships: []
       }
+      torre_performance_diaria: {
+        Row: {
+          aderencia_rota_pct: number | null
+          almoco_minutos: number | null
+          created_at: string
+          dia: string
+          horas_ignicao: number | null
+          id: string
+          km_rodado: number | null
+          nome_tecnico: string | null
+          ociosidade_minutos: number | null
+          os_concluidas: number | null
+          paradas_qtd: number | null
+          tempo_medio_os_min: number | null
+          updated_at: string
+          user_id: string | null
+          vehicle_id: string
+        }
+        Insert: {
+          aderencia_rota_pct?: number | null
+          almoco_minutos?: number | null
+          created_at?: string
+          dia: string
+          horas_ignicao?: number | null
+          id?: string
+          km_rodado?: number | null
+          nome_tecnico?: string | null
+          ociosidade_minutos?: number | null
+          os_concluidas?: number | null
+          paradas_qtd?: number | null
+          tempo_medio_os_min?: number | null
+          updated_at?: string
+          user_id?: string | null
+          vehicle_id: string
+        }
+        Update: {
+          aderencia_rota_pct?: number | null
+          almoco_minutos?: number | null
+          created_at?: string
+          dia?: string
+          horas_ignicao?: number | null
+          id?: string
+          km_rodado?: number | null
+          nome_tecnico?: string | null
+          ociosidade_minutos?: number | null
+          os_concluidas?: number | null
+          paradas_qtd?: number | null
+          tempo_medio_os_min?: number | null
+          updated_at?: string
+          user_id?: string | null
+          vehicle_id?: string
+        }
+        Relationships: []
+      }
+      torre_sync_runs: {
+        Row: {
+          error: string | null
+          eventos_inseridos: number | null
+          eventos_lidos: number | null
+          finished_at: string | null
+          id: string
+          meta: Json | null
+          source: string
+          started_at: string
+          status: string
+          veiculos_atualizados: number | null
+        }
+        Insert: {
+          error?: string | null
+          eventos_inseridos?: number | null
+          eventos_lidos?: number | null
+          finished_at?: string | null
+          id?: string
+          meta?: Json | null
+          source?: string
+          started_at?: string
+          status?: string
+          veiculos_atualizados?: number | null
+        }
+        Update: {
+          error?: string | null
+          eventos_inseridos?: number | null
+          eventos_lidos?: number | null
+          finished_at?: string | null
+          id?: string
+          meta?: Json | null
+          source?: string
+          started_at?: string
+          status?: string
+          veiculos_atualizados?: number | null
+        }
+        Relationships: []
+      }
+      torre_telemetria_eventos: {
+        Row: {
+          created_at: string
+          endereco: string | null
+          event_type: string | null
+          id: number
+          ignition: boolean | null
+          lat: number | null
+          lng: number | null
+          odometer_km: number | null
+          raw: Json | null
+          speed_kmh: number | null
+          ts: string
+          vehicle_id: string
+        }
+        Insert: {
+          created_at?: string
+          endereco?: string | null
+          event_type?: string | null
+          id?: number
+          ignition?: boolean | null
+          lat?: number | null
+          lng?: number | null
+          odometer_km?: number | null
+          raw?: Json | null
+          speed_kmh?: number | null
+          ts: string
+          vehicle_id: string
+        }
+        Update: {
+          created_at?: string
+          endereco?: string | null
+          event_type?: string | null
+          id?: number
+          ignition?: boolean | null
+          lat?: number | null
+          lng?: number | null
+          odometer_km?: number | null
+          raw?: Json | null
+          speed_kmh?: number | null
+          ts?: string
+          vehicle_id?: string
+        }
+        Relationships: []
+      }
+      torre_veiculos_mapeamento: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          ixc_funcionario_id: string | null
+          nome_tecnico: string
+          observacoes: string | null
+          placa: string | null
+          updated_at: string
+          user_id: string | null
+          vehicle_id: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          ixc_funcionario_id?: string | null
+          nome_tecnico: string
+          observacoes?: string | null
+          placa?: string | null
+          updated_at?: string
+          user_id?: string | null
+          vehicle_id: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          ixc_funcionario_id?: string | null
+          nome_tecnico?: string
+          observacoes?: string | null
+          placa?: string | null
+          updated_at?: string
+          user_id?: string | null
+          vehicle_id?: string
+        }
+        Relationships: []
+      }
       user_messages: {
         Row: {
           created_at: string
