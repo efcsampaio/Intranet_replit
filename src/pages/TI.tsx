@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Map } from "lucide-react";
 import { pageBgClass } from "@/lib/theme";
 import DevMonitorNap from "@/pages/DevMonitorNap";
+import TorreControlePanel from "@/components/torre/TorreControlePanel";
+import { Radio } from "lucide-react";
 
 const TI = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -26,6 +28,10 @@ const TI = () => {
         <Tabs defaultValue="naps" className="w-full">
           <TabsList>
             <TabsTrigger value="naps">NAPs</TabsTrigger>
+            <TabsTrigger value="torre">
+              <Radio className="h-3.5 w-3.5 mr-1.5" />
+              Torre de Controle
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="naps" className="mt-4 space-y-4">
@@ -45,6 +51,18 @@ const TI = () => {
             </div>
 
             <DevMonitorNap embedded />
+          </TabsContent>
+
+          <TabsContent value="torre" className="mt-4">
+            <div className="mb-3 rounded-lg border border-cyan-500/30 bg-gradient-to-r from-cyan-500/10 to-blue-500/10 p-4">
+              <h2 className="text-base font-semibold text-cyan-300 flex items-center gap-2">
+                <Radio className="h-4 w-4" /> Torre de Controle
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Monitoramento da equipe técnica em campo — frota Mobiltracker cruzada com OSs do IXC.
+              </p>
+            </div>
+            <TorreControlePanel />
           </TabsContent>
         </Tabs>
       </main>
