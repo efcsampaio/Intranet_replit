@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Activity, Car, Clock, MapPin, RefreshCw, Loader2 } from "lucide-react";
+import TorreMapaFrota from "./TorreMapaFrota";
 
 export default function TorreVisaoGeral() {
   const { toast } = useToast();
@@ -82,6 +83,8 @@ export default function TorreVisaoGeral() {
           </Card>
         ))}
       </div>
+
+      <TorreMapaFrota />
 
       <Card>
         <CardContent className="p-5">
