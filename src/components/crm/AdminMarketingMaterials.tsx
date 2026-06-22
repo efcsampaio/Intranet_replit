@@ -84,6 +84,9 @@ export function AdminMarketingMaterials() {
       if (upErr) throw upErr;
       // Bucket privado: armazenamos apenas o path. Signed URL é gerado na hora do envio/preview.
       const fileUrlValue = path;
+
+      // se vai virar default, desmarca outros antes (evita conflito do índice único)
+      if (defaultPlans) {
         await supabase.from("bot_marketing_materials" as any)
           .update({ is_default_for_plans: false })
           .eq("is_default_for_plans", true);
@@ -93,7 +96,7 @@ export function AdminMarketingMaterials() {
         title: title.trim(),
         description: description.trim() || null,
         kind,
-        file_url: pub.publicUrl,
+        file_url: fileUrlValue,
         mime_type: file.type,
         caption: caption.trim() || null,
         tags: tags.split(",").map(t => t.trim()).filter(Boolean),
