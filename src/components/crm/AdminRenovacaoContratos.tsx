@@ -218,6 +218,9 @@ export function AdminRenovacaoContratos() {
         </div>
       </Card>
 
+      {/* KPIs de disparos da campanha (persona Cecilia) */}
+      <RenovacaoOutreachKpis />
+
       {/* Tabela */}
       <Card className="bg-slate-900/60 border-white/10 overflow-hidden">
         <div className="overflow-x-auto">
