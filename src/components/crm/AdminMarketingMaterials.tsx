@@ -82,10 +82,8 @@ export function AdminMarketingMaterials() {
         contentType: file.type, upsert: false,
       });
       if (upErr) throw upErr;
-      const { data: pub } = supabase.storage.from("bot-marketing").getPublicUrl(path);
-
-      // se vai virar default, desmarca outros antes (evita conflito do índice único)
-      if (defaultPlans) {
+      // Bucket privado: armazenamos apenas o path. Signed URL é gerado na hora do envio/preview.
+      const fileUrlValue = path;
         await supabase.from("bot_marketing_materials" as any)
           .update({ is_default_for_plans: false })
           .eq("is_default_for_plans", true);
