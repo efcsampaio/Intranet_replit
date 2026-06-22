@@ -162,6 +162,41 @@ Deno.serve(async (req) => {
           responsavel_user_id: user.id,
         })
         .eq("id", renovacaoId);
+
+      // Garante uma whatsapp_conversations para que a conversa apareça na
+      // fila "renovacao" do K2Talks (aba Atendimento) mesmo antes de o
+      // cliente responder. Idempotente por telefone.
+      try {
+        const { data: existing } = await admin
+          .from("whatsapp_conversations")
+          .select("id, queue_key")
+          .eq("phone", phone)
+          .order("last_message_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const nowIso = new Date().toISOString();
+        if (existing?.id) {
+          await admin
+            .from("whatsapp_conversations")
+            .update({
+              queue_key: "renovacao",
+              status: "open",
+              last_message_at: nowIso,
+              updated_at: nowIso,
+            })
+            .eq("id", existing.id);
+        } else {
+          await admin.from("whatsapp_conversations").insert({
+            phone,
+            queue_key: "renovacao",
+            status: "open",
+            last_message_at: nowIso,
+          });
+        }
+      } catch (e) {
+        console.warn("[renovacao-send-whatsapp] whatsapp_conversations upsert failed:", e);
+      }
     }
 
     return new Response(JSON.stringify({
