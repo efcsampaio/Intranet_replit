@@ -89,7 +89,7 @@ function defaultMessage(row: RenovacaoRow): string {
   } else {
     urgencia = `Estamos revisando seu contrato${plano} e queremos cuidar da sua renovação.`;
   }
-  return `Olá ${nome}, aqui é a Elis da K2 Network. ${urgencia} Posso te apresentar as condições especiais de renovação? 💙`;
+  return `Olá ${nome}, aqui é a Cecilia da K2 Network. ${urgencia} Posso te apresentar as condições especiais de renovação? 💙`;
 }
 
 export function AdminRenovacaoContratos() {
