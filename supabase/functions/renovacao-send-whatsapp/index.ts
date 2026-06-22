@@ -133,6 +133,21 @@ Deno.serve(async (req) => {
       by: user.id,
     }));
 
+    // Persiste outreach (sucesso ou falha) para KPIs e enriquecimento futuro
+    await admin.from("renovacao_outreach").insert({
+      renovacao_id: row.id,
+      ixc_contrato_id: row.ixc_contrato_id,
+      ixc_cliente_id: row.ixc_cliente_id,
+      phone,
+      persona: "Cecilia",
+      template_name: "renovacao_presente_mega_v1",
+      status: result.ok ? "sent" : "failed",
+      failure_category: result.ok ? null : "meta_error",
+      failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
+      meta_message_id: result.messageId ?? null,
+      triggered_by: user.id,
+    });
+
     if (result.ok) {
       await logOutbound(admin, {
         phone,
