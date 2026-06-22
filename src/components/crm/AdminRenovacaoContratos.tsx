@@ -30,6 +30,7 @@ import {
 } from "@/hooks/useRenovacaoContratos";
 import { RenovacaoHero } from "./RenovacaoHero";
 import { RenovacaoBucketChartsModal } from "./RenovacaoBucketChartsModal";
+import { RenovacaoOutreachKpis } from "./RenovacaoOutreachKpis";
 
 const PAGE_SIZE = 25;
 
@@ -88,7 +89,7 @@ function defaultMessage(row: RenovacaoRow): string {
   } else {
     urgencia = `Estamos revisando seu contrato${plano} e queremos cuidar da sua renovação.`;
   }
-  return `Olá ${nome}, aqui é a Elis da K2 Network. ${urgencia} Posso te apresentar as condições especiais de renovação? 💙`;
+  return `Olá ${nome}, aqui é a Cecilia da K2 Network. ${urgencia} Posso te apresentar as condições especiais de renovação? 💙`;
 }
 
 export function AdminRenovacaoContratos() {
@@ -216,6 +217,9 @@ export function AdminRenovacaoContratos() {
           </Button>
         </div>
       </Card>
+
+      {/* KPIs de disparos da campanha (persona Cecilia) */}
+      <RenovacaoOutreachKpis />
 
       {/* Tabela */}
       <Card className="bg-slate-900/60 border-white/10 overflow-hidden">

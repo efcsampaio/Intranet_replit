@@ -1,5 +1,6 @@
 // renovacao-send-whatsapp: envia mensagem individual de renovação via Meta Cloud
-// (mesmas credenciais do CRM, persona Elis). Respeita crm_blacklist.
+// (mesmas credenciais do CRM, persona Cecilia). Respeita crm_blacklist.
+// Persiste o resultado em `renovacao_outreach` para KPIs e enriquecimento.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
@@ -68,6 +69,17 @@ Deno.serve(async (req) => {
       });
     }
     if (!row.cliente_telefone) {
+      await admin.from("renovacao_outreach").insert({
+        renovacao_id: renovacaoId,
+        ixc_contrato_id: row.ixc_contrato_id,
+        ixc_cliente_id: row.ixc_cliente_id,
+        phone: null,
+        persona: "Cecilia",
+        status: "failed",
+        failure_category: "phone_missing",
+        failure_reason: "Cliente sem telefone cadastrado",
+        triggered_by: user.id,
+      });
       return new Response(JSON.stringify({ error: "no_phone" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -81,6 +93,18 @@ Deno.serve(async (req) => {
       queueKey: "renovacao",
     });
     if (!guard.allowed) {
+      const cat = guard.reason === "optout" ? "optout" : "blocked";
+      await admin.from("renovacao_outreach").insert({
+        renovacao_id: renovacaoId,
+        ixc_contrato_id: row.ixc_contrato_id,
+        ixc_cliente_id: row.ixc_cliente_id,
+        phone: row.cliente_telefone,
+        persona: "Cecilia",
+        status: "failed",
+        failure_category: cat,
+        failure_reason: `${guard.reason}: ${guard.message ?? ""}`.slice(0, 500),
+        triggered_by: user.id,
+      });
       return new Response(
         JSON.stringify({ error: `blocked_${guard.reason}`, message: guard.message }),
         { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -108,6 +132,21 @@ Deno.serve(async (req) => {
       error: result.error ?? null,
       by: user.id,
     }));
+
+    // Persiste outreach (sucesso ou falha) para KPIs e enriquecimento futuro
+    await admin.from("renovacao_outreach").insert({
+      renovacao_id: row.id,
+      ixc_contrato_id: row.ixc_contrato_id,
+      ixc_cliente_id: row.ixc_cliente_id,
+      phone,
+      persona: "Cecilia",
+      template_name: "renovacao_presente_mega_v1",
+      status: result.ok ? "sent" : "failed",
+      failure_category: result.ok ? null : "meta_error",
+      failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
+      meta_message_id: result.messageId ?? null,
+      triggered_by: user.id,
+    });
 
     if (result.ok) {
       await logOutbound(admin, {

@@ -667,6 +667,7 @@ export type Database = {
           ixc_ultima_atualizacao: string | null
           observacoes: string | null
           plano_nome: string | null
+          proxima_tentativa_at: string | null
           raw_ixc: Json | null
           renovacao_automatica: boolean | null
           responsavel_user_id: string | null
@@ -703,6 +704,7 @@ export type Database = {
           ixc_ultima_atualizacao?: string | null
           observacoes?: string | null
           plano_nome?: string | null
+          proxima_tentativa_at?: string | null
           raw_ixc?: Json | null
           renovacao_automatica?: boolean | null
           responsavel_user_id?: string | null
@@ -739,6 +741,7 @@ export type Database = {
           ixc_ultima_atualizacao?: string | null
           observacoes?: string | null
           plano_nome?: string | null
+          proxima_tentativa_at?: string | null
           raw_ixc?: Json | null
           renovacao_automatica?: boolean | null
           responsavel_user_id?: string | null
@@ -2695,6 +2698,92 @@ export type Database = {
         }
         Relationships: []
       }
+      renovacao_outreach: {
+        Row: {
+          attempt: number
+          button_clicked:
+            | Database["public"]["Enums"]["renovacao_outreach_button"]
+            | null
+          created_at: string
+          failure_category:
+            | Database["public"]["Enums"]["renovacao_outreach_failure_category"]
+            | null
+          failure_reason: string | null
+          id: string
+          ixc_cliente_id: string | null
+          ixc_contrato_id: string | null
+          meta_message_id: string | null
+          metadata: Json | null
+          persona: string
+          phone: string | null
+          renovacao_id: string | null
+          replied_at: string | null
+          sent_at: string
+          status: Database["public"]["Enums"]["renovacao_outreach_status"]
+          template_name: string | null
+          triggered_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          attempt?: number
+          button_clicked?:
+            | Database["public"]["Enums"]["renovacao_outreach_button"]
+            | null
+          created_at?: string
+          failure_category?:
+            | Database["public"]["Enums"]["renovacao_outreach_failure_category"]
+            | null
+          failure_reason?: string | null
+          id?: string
+          ixc_cliente_id?: string | null
+          ixc_contrato_id?: string | null
+          meta_message_id?: string | null
+          metadata?: Json | null
+          persona?: string
+          phone?: string | null
+          renovacao_id?: string | null
+          replied_at?: string | null
+          sent_at?: string
+          status?: Database["public"]["Enums"]["renovacao_outreach_status"]
+          template_name?: string | null
+          triggered_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempt?: number
+          button_clicked?:
+            | Database["public"]["Enums"]["renovacao_outreach_button"]
+            | null
+          created_at?: string
+          failure_category?:
+            | Database["public"]["Enums"]["renovacao_outreach_failure_category"]
+            | null
+          failure_reason?: string | null
+          id?: string
+          ixc_cliente_id?: string | null
+          ixc_contrato_id?: string | null
+          meta_message_id?: string | null
+          metadata?: Json | null
+          persona?: string
+          phone?: string | null
+          renovacao_id?: string | null
+          replied_at?: string | null
+          sent_at?: string
+          status?: Database["public"]["Enums"]["renovacao_outreach_status"]
+          template_name?: string | null
+          triggered_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "renovacao_outreach_renovacao_id_fkey"
+            columns: ["renovacao_id"]
+            isOneToOne: false
+            referencedRelation: "contratos_renovacao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       retencao_final_alvo: {
         Row: {
           assigned_to: string | null
@@ -4016,12 +4105,27 @@ export type Database = {
         | "vence_90d"
         | "acima_90d"
         | "sem_vencimento"
+      renovacao_outreach_button: "presente" | "atendente" | "agora_nao"
+      renovacao_outreach_failure_category:
+        | "phone_missing"
+        | "phone_invalid"
+        | "blocked"
+        | "optout"
+        | "meta_error"
+        | "other"
+      renovacao_outreach_status:
+        | "sent"
+        | "delivered"
+        | "read"
+        | "replied"
+        | "failed"
       renovacao_status_negociacao:
         | "pendente"
         | "em_negociacao"
         | "renovado"
         | "recusou_renovar"
         | "perdido"
+        | "aguardando_novo_contato"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -4199,12 +4303,29 @@ export const Constants = {
         "acima_90d",
         "sem_vencimento",
       ],
+      renovacao_outreach_button: ["presente", "atendente", "agora_nao"],
+      renovacao_outreach_failure_category: [
+        "phone_missing",
+        "phone_invalid",
+        "blocked",
+        "optout",
+        "meta_error",
+        "other",
+      ],
+      renovacao_outreach_status: [
+        "sent",
+        "delivered",
+        "read",
+        "replied",
+        "failed",
+      ],
       renovacao_status_negociacao: [
         "pendente",
         "em_negociacao",
         "renovado",
         "recusou_renovar",
         "perdido",
+        "aguardando_novo_contato",
       ],
     },
   },

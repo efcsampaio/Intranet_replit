@@ -1081,6 +1081,112 @@ Deno.serve(async (req) => {
       console.warn("[webhook] k2cob other-pay handling failed:", e);
     }
 
+    // === Botões da campanha de Renovação (template renovacao_presente_mega_v1) ===
+    // Botões: "Quero meu presente" | "Falar com atendente" | "Agora não"
+    // - 1+2 → encerra IA, roteia para fila Renovação (persona Cecilia) em K2Talks
+    // - "Agora não" → reagenda nova tentativa em 60 dias
+    try {
+      const rawNorm = text.trim().toLowerCase();
+      const isPresente = /(quero\s*meu\s*presente|🎁\s*quero|meu\s*presente|quero\s*o\s*presente|aceito\s*o\s*presente|quero\s*ganhar)/.test(rawNorm);
+      const isAtendenteRenov = /(falar\s*com\s*atendente|👨‍?💼?\s*falar|atendente|quero\s*falar)/.test(rawNorm);
+      const isAgoraNao = /(agora\s*n[aã]o|🙅\s*agora|n[aã]o\s*tenho\s*interesse|sem\s*interesse|fica\s*pra\s*depois|talvez\s*depois)/.test(rawNorm);
+
+      if (isPresente || isAtendenteRenov || isAgoraNao) {
+        // Correlaciona com o último outreach de renovação para este telefone (últimos 30 dias).
+        const phoneVariants = Array.from(
+          new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
+        );
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        const { data: outreach } = await admin
+          .from("renovacao_outreach")
+          .select("id, renovacao_id, ixc_contrato_id")
+          .in("phone", phoneVariants)
+          .in("status", ["sent", "delivered", "read"])
+          .gte("sent_at", thirtyDaysAgo)
+          .order("sent_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (outreach?.id) {
+          const nowIso = new Date().toISOString();
+          const button = isPresente ? "presente" : isAtendenteRenov ? "atendente" : "agora_nao";
+
+          await admin.from("renovacao_outreach").update({
+            status: "replied",
+            replied_at: nowIso,
+            button_clicked: button,
+          }).eq("id", outreach.id);
+
+          let replyText = "";
+          if (isPresente || isAtendenteRenov) {
+            // Encerra IA e roteia para fila Renovação (persona Cecilia)
+            await admin
+              .from("whatsapp_conversations")
+              .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+              .eq("id", conversationId);
+            humanHandoff = true;
+
+            if (outreach.renovacao_id) {
+              await admin
+                .from("contratos_renovacao")
+                .update({
+                  status_negociacao: "em_negociacao",
+                  ultimo_contato_at: nowIso,
+                })
+                .eq("id", outreach.renovacao_id);
+            }
+
+            replyText = isPresente
+              ? "Que ótimo! 🎉 Já estou chamando uma especialista da nossa equipe de renovação pra ativar seu presente de +100 Mega. Em instantes alguém te responde por aqui 💙"
+              : "Beleza! 👨‍💼 Já estou direcionando seu atendimento pra equipe de renovação. Em instantes alguém te chama por aqui!";
+          } else {
+            // Agora não → reagenda para +60 dias
+            if (outreach.renovacao_id) {
+              const proxima = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
+              await admin
+                .from("contratos_renovacao")
+                .update({
+                  status_negociacao: "aguardando_novo_contato",
+                  proxima_tentativa_at: proxima,
+                  ultimo_contato_at: nowIso,
+                })
+                .eq("id", outreach.renovacao_id);
+            }
+            replyText = "Tudo bem! 🙏 Vou guardar essa conversa e volto a te procurar mais pra frente com novidades. Se mudar de ideia, é só me chamar por aqui. Até logo! 💙";
+          }
+
+          // Envia resposta automática (janela 24h aberta pela resposta do cliente)
+          try {
+            const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+            const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+            if (WA_TOKEN && WA_PHONE_ID && replyText) {
+              await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ messaging_product: "whatsapp", to: phone, type: "text", text: { body: replyText } }),
+              });
+              await admin.from("whatsapp_messages").insert({
+                conversation_id: conversationId,
+                role: "assistant",
+                content: replyText,
+                metadata: { kind: "renovacao_button_reply", button, outreach_id: outreach.id },
+              });
+            }
+          } catch (e) {
+            console.warn("[webhook] renovacao reply send failed:", e);
+          }
+
+          // Não dispara IA — interação encerrada por botão
+          return new Response(
+            JSON.stringify({ ok: true, renovacao_button: button, conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    } catch (e) {
+      console.warn("[webhook] renovacao button handling failed:", e);
+    }
+
     // === Botões de antecipação (template agenda_antecipacao) ===
 
     try {

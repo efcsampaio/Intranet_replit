@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2 } from "lucide-react";
+import {
+  useRenovacaoOutreachKpis,
+  useRenovacaoFailedOutreach,
+  enrichRenovacaoPhone,
+} from "@/hooks/useRenovacaoContratos";
+import { toast } from "sonner";
+
+const CATEGORY_LABEL: Record<string, { label: string; color: string }> = {
+  phone_missing: { label: "Sem telefone", color: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+  phone_invalid: { label: "Telefone inválido", color: "bg-orange-500/15 text-orange-300 border-orange-500/30" },
+  blocked: { label: "Bloqueado (blacklist)", color: "bg-red-500/15 text-red-300 border-red-500/30" },
+  optout: { label: "Opt-out", color: "bg-purple-500/15 text-purple-300 border-purple-500/30" },
+  meta_error: { label: "Erro Meta", color: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
+  other: { label: "Outro", color: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
+};
+
+function formatDateTime(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+  } catch { return iso; }
+}
+
+function formatPhone(p?: string | null): string {
+  if (!p) return "—";
+  const d = p.replace(/\D/g, "");
+  if (d.length === 13) return `+${d.slice(0,2)} (${d.slice(2,4)}) ${d.slice(4,9)}-${d.slice(9)}`;
+  if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+  return p;
+}
+
+export function RenovacaoOutreachKpis() {
+  const { data: kpis, isLoading } = useRenovacaoOutreachKpis();
+  const [showFailures, setShowFailures] = useState(false);
+
+  const total = kpis?.total ?? 0;
+  const sucesso = kpis?.sucesso ?? 0;
+  const falha = kpis?.falha ?? 0;
+  const reagendados = kpis?.reagendados_60d ?? 0;
+  const successRate = total > 0 ? Math.round((sucesso / total) * 100) : 0;
+
+  return (
+    <>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <KpiBox
+          icon={Send}
+          label="Disparos"
+          value={total}
+          sub="Campanha Cecilia"
+          colorClass="from-cyan-500/20 to-cyan-700/5 border-cyan-500/30 text-cyan-300"
+          loading={isLoading}
+        />
+        <KpiBox
+          icon={CheckCircle2}
+          label="Sucesso"
+          value={sucesso}
+          sub={total > 0 ? `${successRate}% entregues` : "—"}
+          colorClass="from-emerald-500/20 to-emerald-700/5 border-emerald-500/30 text-emerald-300"
+          loading={isLoading}
+        />
+        <KpiBox
+          icon={AlertTriangle}
+          label="Falha"
+          value={falha}
+          sub={falha > 0 ? "Enriquecer →" : "Nenhuma"}
+          colorClass="from-red-500/20 to-red-700/5 border-red-500/30 text-red-300"
+          loading={isLoading}
+          onClick={falha > 0 ? () => setShowFailures(true) : undefined}
+        />
+        <KpiBox
+          icon={CalendarClock}
+          label="Reagendados"
+          value={reagendados}
+          sub="+60 dias"
+          colorClass="from-amber-500/20 to-amber-700/5 border-amber-500/30 text-amber-300"
+          loading={isLoading}
+        />
+      </div>
+
+      <RenovacaoFailuresModal open={showFailures} onClose={() => setShowFailures(false)} />
+    </>
+  );
+}
+
+function KpiBox({
+  icon: Icon, label, value, sub, colorClass, loading, onClick,
+}: {
+  icon: any; label: string; value: number; sub: string;
+  colorClass: string; loading?: boolean; onClick?: () => void;
+}) {
+  return (
+    <Card
+      className={`p-4 bg-gradient-to-br ${colorClass} ${onClick ? "cursor-pointer hover:brightness-110 transition" : ""}`}
+      onClick={onClick}
+    >
+      <div className="flex items-center justify-between">
+        <Icon className="h-5 w-5 opacity-80" />
+        <span className="text-xs uppercase tracking-wide opacity-70">{label}</span>
+      </div>
+      <div className="mt-2 text-3xl font-bold tabular-nums">
+        {loading ? "…" : value.toLocaleString("pt-BR")}
+      </div>
+      <div className="text-xs opacity-80 mt-1">{sub}</div>
+    </Card>
+  );
+}
+
+function RenovacaoFailuresModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data: failures, isLoading, refetch } = useRenovacaoFailedOutreach(open);
+  const [enrichingId, setEnrichingId] = useState<string | null>(null);
+
+  async function handleEnrich(renovacaoId: string | null) {
+    if (!renovacaoId) { toast.error("Sem renovação vinculada"); return; }
+    setEnrichingId(renovacaoId);
+    try {
+      const r = await enrichRenovacaoPhone(renovacaoId);
+      if (r.ok && r.phone) toast.success(`Telefone enriquecido: ${r.phone}`);
+      else toast.warning(r.found_in_ixc ? "Telefone não encontrado no IXC" : "Sem dados para enriquecer");
+      refetch();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enriquecer");
+    } finally {
+      setEnrichingId(null);
+    }
+  }
+
+  const grouped = (failures ?? []).reduce<Record<string, typeof failures>>((acc, f) => {
+    const cat = f.failure_category ?? "other";
+    (acc[cat] ||= [] as any).push(f);
+    return acc;
+  }, {});
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="bg-slate-950 border-white/10 text-slate-100 max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-slate-100">
+            <AlertTriangle className="h-5 w-5 text-red-400" />
+            Falhas de disparo · Enriquecer dados
+          </DialogTitle>
+          <DialogDescription className="text-slate-400">
+            Contratos cujo disparo falhou. Agrupados pela causa para facilitar o enriquecimento.
+          </DialogDescription>
+        </DialogHeader>
+
+        {isLoading && <div className="py-8 text-center text-slate-500">Carregando…</div>}
+
+        {!isLoading && Object.keys(grouped).length === 0 && (
+          <div className="py-8 text-center text-slate-500">Nenhuma falha registrada 🎉</div>
+        )}
+
+        {Object.entries(grouped).map(([cat, items]) => {
+          const meta = CATEGORY_LABEL[cat] ?? CATEGORY_LABEL.other;
+          return (
+            <div key={cat} className="mt-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Badge variant="outline" className={meta.color}>{meta.label}</Badge>
+                <span className="text-xs text-slate-500">{items?.length ?? 0} contrato(s)</span>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-white/10 hover:bg-transparent">
+                    <TableHead className="text-slate-400">Cliente</TableHead>
+                    <TableHead className="text-slate-400">Telefone</TableHead>
+                    <TableHead className="text-slate-400">Motivo</TableHead>
+                    <TableHead className="text-slate-400">Disparo</TableHead>
+                    <TableHead className="text-slate-400 text-right">Ação</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(items ?? []).map((f) => (
+                    <TableRow key={f.id} className="border-white/5 hover:bg-white/5">
+                      <TableCell className="text-slate-200 text-sm">{f.cliente_nome ?? "—"}</TableCell>
+                      <TableCell className="text-slate-300 text-xs">{formatPhone(f.phone)}</TableCell>
+                      <TableCell className="text-slate-400 text-xs truncate max-w-[260px]">{f.failure_reason ?? "—"}</TableCell>
+                      <TableCell className="text-slate-500 text-xs tabular-nums">{formatDateTime(f.sent_at)}</TableCell>
+                      <TableCell className="text-right">
+                        {(cat === "phone_missing" || cat === "phone_invalid") && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={enrichingId === f.renovacao_id}
+                            onClick={() => handleEnrich(f.renovacao_id)}
+                            className="gap-1 h-7 text-xs"
+                          >
+                            {enrichingId === f.renovacao_id
+                              ? <><Loader2 className="h-3 w-3 animate-spin" /> Enriquecendo</>
+                              : "Enriquecer"}
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          );
+        })}
+      </DialogContent>
+    </Dialog>
+  );
+}
