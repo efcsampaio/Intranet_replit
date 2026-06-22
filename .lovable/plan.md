@@ -1,97 +1,78 @@
+
+# Integração completa da fila Renovação no K2Talks Atendimento
+
 ## Objetivo
 
-Na aba **CRM → Renovação**:
-1. Adicionar cards de KPI de disparos (total, sucesso, falha) acima da tabela de clientes.
-2. Falhas ficam separadas para enriquecimento futuro (telefone inválido, opt-out, etc).
-3. Quando o cliente clicar nos botões da campanha, a IA encerra e a conversa vai para a fila **Renovação** no K2Talks (persona **Cecilia**).
-4. Botão "Agora não" reagenda nova tentativa para **60 dias** depois.
+Permitir que admin/supervisor/comercial/cobranca selecionem a fila **Renovação** dentro do `K2TalksAgentWorkspace` (aba *Atendimento*) e atendam os clientes pelo mesmo fluxo unificado já usado por K2Cob, Retenção Final, Comercial e Agenda — claim, transferência, envio de texto/áudio/anexo, realtime, KPIs, etc.
 
----
+## Decisão de modelagem
 
-## 1. Banco de dados
+Hoje, Renovação não tem um modelo próprio de "conversa": o disparo só grava em `renovacao_outreach` e o cliente, ao responder, cai no fluxo geral do `whatsapp-webhook`, que cria/atualiza uma `whatsapp_conversations` com `queue_key='renovacao'`. Isso é exatamente o mesmo padrão das filas **Comercial** e **Agenda** dentro do K2Talks.
 
-### Nova tabela `renovacao_outreach` (log de disparos)
-Cada envio do template gera 1 linha. É a fonte dos KPIs e da fila de enriquecimento.
+**Decisão:** padronizar Renovação sobre `whatsapp_conversations` + `whatsapp_messages` (já suportado pelo workspace via RPC `k2talks_list_whatsapp_conversations`). Não criar nova tabela.
 
-Colunas principais:
-- `renovacao_id` (fk → contratos_renovacao)
-- `ixc_contrato_id`, `ixc_cliente_id`, `phone`, `persona` (Cecilia)
-- `template_name` (renovacao_presente_mega_v1)
-- `status`: `sent` | `delivered` | `read` | `replied` | `failed`
-- `failure_reason` (texto livre — `no_phone`, `invalid_phone`, `blacklist`, `optout`, `meta_error:131026`, etc.)
-- `failure_category` (enum p/ agrupar enriquecimento: `phone_missing`, `phone_invalid`, `blocked`, `meta_error`, `other`)
-- `button_clicked` (`presente` | `atendente` | `agora_nao` | null)
-- `meta_message_id`, `sent_at`, `replied_at`, `attempt` (1 ou 2)
-- RLS: leitura para admin/cobranca/comercial/supervisor; insert/update só service_role.
+Como `k2talks_queues.conversations_table` hoje aponta para `contratos_renovacao` (usado pelo `K2TalksQueueDetail` em `/k2talks/renovacao` para listar contratos a renovar), vamos:
 
-### Alterações em `contratos_renovacao`
-- `proxima_tentativa_at` (timestamptz) — preenchido quando cliente clica em "Agora não" (now + 60 dias).
-- Novo valor no enum `renovacao_status_negociacao`: `aguardando_novo_contato`.
+- Trocar `conversations_table` da fila `renovacao` para `whatsapp_conversations` (alinha com o workspace).
+- Manter a tela `/k2talks/renovacao` (QueueDetail) funcionando para a visão de contratos: ela passa a usar o mesmo path do Comercial/Agenda para listar conversas; a visão de contratos a renovar continua disponível em `CRM → Renovação`.
 
-### Atualização da fila K2Talks
-- `UPDATE k2talks_queues SET persona_name = 'Cecilia' WHERE key = 'renovacao'`.
-- Criar persona `Cecilia` em `k2talks_personas` (tom acolhedor, foco renovação) e vincular `persona_id`.
+## Mudanças
 
----
+### 1. Migration: realinhar a fila renovacao
 
-## 2. Edge functions
-
-### `renovacao-send-whatsapp` (modificar)
-- Persistir 1 linha em `renovacao_outreach` em **todo** caminho:
-  - sucesso → `status=sent`, `meta_message_id`
-  - blacklist/optout/no_phone/meta_error → `status=failed` + `failure_category` apropriada
-- Continua atualizando `status_negociacao=em_negociacao` no sucesso.
-
-### `whatsapp-webhook` (modificar)
-Adicionar tratamento quando a mensagem recebida vier de um telefone com `renovacao_outreach` recente (últimos 30 dias, status sent/delivered/read):
-- Botão **"Quero meu presente"** ou **"Falar com atendente"** →
-  - Marca outreach `status=replied`, `button_clicked=presente|atendente`
-  - Marca `contratos_renovacao.status_negociacao=em_negociacao`
-  - Cria/atualiza conversa no K2Talks fila `renovacao` (persona Cecilia) via mesma rotina já usada em outras filas; encerra IA (`ai_paused=true` na conversa)
-- Botão **"Agora não"** →
-  - `button_clicked=agora_nao`
-  - `contratos_renovacao.proxima_tentativa_at = now() + interval '60 days'`
-  - `status_negociacao=aguardando_novo_contato`
-  - Resposta automática curta agradecendo
-- Resposta em texto livre (não-botão): também roteia para fila Renovação (sem encerrar tentativa).
-
----
-
-## 3. Frontend (`AdminRenovacaoContratos.tsx`)
-
-Novo hook `useRenovacaoOutreachKpis()` lendo `renovacao_outreach`:
-- `total_disparos`, `sucesso` (sent+delivered+read+replied), `falha` (failed), `cliques_presente`, `cliques_atendente`, `cliques_agora_nao`, `aguardando_60d`.
-
-Acima da `<Card>` da tabela, 4 cards compactos:
-
-```text
-┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-│ Disparos     │ │ Sucesso      │ │ Falha        │ │ Reagendados  │
-│ 1.234        │ │ 1.180 (95%)  │ │ 54           │ │ 87           │
-│ últimos 30d  │ │ entregues    │ │ Enriquecer → │ │ +60d         │
-└──────────────┘ └──────────────┘ └──────────────┘ └──────────────┘
+```sql
+update public.k2talks_queues
+   set conversations_table = 'whatsapp_conversations',
+       messages_table = 'whatsapp_messages'
+ where key = 'renovacao';
 ```
 
-- Card "Falha" é clicável → abre modal/sheet listando os contratos que falharam agrupados por `failure_category`, com botão "Enriquecer telefone" (já existe `enrichRenovacaoPhone`).
-- Atualiza junto com refetch após sync/envio.
+Sem mudança em `allowed_roles` (já contém admin/comercial/cobranca/supervisor).
 
-Trocar `defaultMessage` em `AdminRenovacaoContratos.tsx`: assinar como **Cecilia** em vez de Elis (linha 91).
+### 2. Webhook: garantir `queue_key='renovacao'`
 
----
+Em `supabase/functions/whatsapp-webhook/index.ts`, no handler de botão do template de Renovação que já existe, garantir que, ao criar/atualizar a `whatsapp_conversations` correspondente ao telefone do `renovacao_outreach`, o registro receba `queue_key='renovacao'` e `human_handoff=true` para "Quero meu presente" / "Falar com atendente". Para "Agora não", manter o auto-reagendamento e não criar conversa de atendimento.
 
-## 4. Sequência de implementação
+### 3. Disparo: anexar `queue_key` ao criar conversa
 
-1. Migration: tabela `renovacao_outreach`, coluna `proxima_tentativa_at`, novo valor de enum, persona Cecilia, update da fila.
-2. Atualizar `renovacao-send-whatsapp` com persistência no log.
-3. Adicionar handler de botões no `whatsapp-webhook`.
-4. Frontend: hook de KPIs + 4 cards + modal de falhas + trocar Elis→Cecilia na mensagem padrão.
-5. Deploy das edge functions.
+Em `supabase/functions/renovacao-send-whatsapp/index.ts`, após o `messages` da Meta API responder com sucesso, fazer `upsert` em `whatsapp_conversations` por `phone` setando `queue_key='renovacao'` (se não existir) — isso permite que a conversa apareça na fila mesmo antes do cliente responder, com `status='aguardando'` e `assigned_to=null`. Também gravar o telefone normalizado igual ao webhook (com 55).
 
----
+### 4. Frontend: nada a mexer no workspace
 
-## Detalhes técnicos
+`K2TalksAgentWorkspace` já trata qualquer fila com `conversations_table='whatsapp_conversations'` via `k2talks_list_whatsapp_conversations` e `whatsapp_messages`. Trocando a coluna na fila, a Renovação aparece automaticamente:
 
-- **Janela de correlação webhook→outreach**: lookup por `phone` em `renovacao_outreach` últimos 30d, status ∈ (sent, delivered, read). Pega a mais recente.
-- **Reagendamento**: apenas grava `proxima_tentativa_at`; o cron `renovacao-sync-contratos` (ou um novo job futuro) pode disparar a 2ª onda. Por ora não criamos o job — a coluna fica pronta.
-- **Persona Cecilia** vive em `k2talks_personas` (separada de Elis); o front do K2Talks já lê `persona_name` da fila, então o avatar/tom seguem automaticamente.
-- **Roteamento ao K2Talks**: reaproveita o padrão das filas existentes (`whatsapp_conversations` + `queue_key='renovacao'`), sem inventar tabela nova.
+- no dropdown de filas (aba *Atendimento*)
+- no card da aba *Filas* (já aparece hoje)
+- no detalhe `/k2talks/renovacao` — mesma UX de Comercial/Agenda (lista de conversas + modal)
+
+### 5. KPIs de "em fila" em `/k2talks` (Filas tab)
+
+Em `src/pages/K2Talks.tsx` o branch que conta "em fila" para `conversations_table='contratos_renovacao'` deixa de ser usado. O branch `else` (whatsapp_conversations) já cobre — confirmar que o else final faz `count` filtrando `queue_key=q.key`. Se não fizer, adicionar.
+
+### 6. CRM → Renovação (visão de contratos)
+
+Continua intacta — `AdminRenovacaoContratos` lê `contratos_renovacao` direto, sem depender de `k2talks_queues.conversations_table`.
+
+## Resumo técnico
+
+```text
+ANTES:
+  k2talks_queues.renovacao.conversations_table = 'contratos_renovacao'
+  → supportedQueue(q) === false  (workspace ignora)
+  → fila some do dropdown de Atendimento
+
+DEPOIS:
+  k2talks_queues.renovacao.conversations_table = 'whatsapp_conversations'
+  → supportedQueue(q) === true
+  → fila aparece p/ todos com allowed_roles atendido
+  → conversas vêm de whatsapp_conversations WHERE queue_key='renovacao'
+  → mensagens vêm de whatsapp_messages
+  → envio reusa o pipeline whatsapp já existente
+```
+
+## Arquivos afetados
+
+- Migration nova: `supabase/migrations/<timestamp>_renovacao_use_whatsapp_conversations.sql`
+- `supabase/functions/renovacao-send-whatsapp/index.ts` — upsert em `whatsapp_conversations`
+- `supabase/functions/whatsapp-webhook/index.ts` — garantir `queue_key='renovacao'` no handoff
+- `src/pages/K2Talks.tsx` — remover o branch específico de `contratos_renovacao` no contador "em fila"
