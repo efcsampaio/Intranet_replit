@@ -51,7 +51,18 @@ export function AdminMarketingMaterials() {
       .select("*")
       .order("created_at", { ascending: false });
     if (error) toast({ title: "Erro ao carregar", description: error.message, variant: "destructive" });
-    setItems((data as any[] as Material[]) ?? []);
+    const rows = (data as any[] as Material[]) ?? [];
+    // Bucket privado: gerar signed URLs (1h) para preview/copiar
+    const enriched = await Promise.all(rows.map(async (m) => {
+      const raw = m.file_url ?? "";
+      const path = raw.includes("/bot-marketing/")
+        ? raw.split("/bot-marketing/")[1].split("?")[0]
+        : (raw.startsWith("http") ? null : raw.replace(/^\/+/, ""));
+      if (!path) return m;
+      const { data: s } = await supabase.storage.from("bot-marketing").createSignedUrl(path, 60 * 60);
+      return s?.signedUrl ? { ...m, file_url: s.signedUrl } : m;
+    }));
+    setItems(enriched);
     setLoading(false);
   };
 
