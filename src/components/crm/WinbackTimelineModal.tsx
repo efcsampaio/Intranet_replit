@@ -431,12 +431,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                         m.content
                       )}
                       {attach && (
-                        <a href={attach.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-lg overflow-hidden border border-white/10 bg-slate-950/40 hover:border-k2-cyan/40 transition">
-                          <img src={attach.url} alt={attach.label} className="w-full max-h-60 object-cover" loading="lazy" />
-                          <div className="px-2 py-1 text-[10px] text-slate-300 flex items-center gap-1">
-                            <ImageIcon className="w-3 h-3 text-k2-cyan" /> {attach.label}
-                          </div>
-                        </a>
+                        <MarketingAttachment url={attach.url} label={attach.label} />
                       )}
                     </div>
                   </div>
