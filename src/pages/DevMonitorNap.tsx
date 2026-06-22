@@ -429,8 +429,11 @@ const DevMonitorNap = ({ embedded = false }: { embedded?: boolean } = {}) => {
         .from("kmz-imports")
         .upload(path, file, { upsert: true, contentType: "application/vnd.google-earth.kmz" });
       if (upErr) throw upErr;
-      const { data: pub } = supabase.storage.from("kmz-imports").getPublicUrl(path);
-      const publicUrl = `${pub.publicUrl}?t=${Date.now()}`;
+      const { data: signed, error: signErr } = await supabase.storage
+        .from("kmz-imports")
+        .createSignedUrl(path, 60 * 10);
+      if (signErr || !signed?.signedUrl) throw signErr ?? new Error("falha ao gerar signed URL");
+      const publicUrl = `${signed.signedUrl}&t=${Date.now()}`;
       const { data, error } = await supabase.functions.invoke("import-kmz-naps", { body: { url: publicUrl } });
       if (error) throw error;
       toast({
