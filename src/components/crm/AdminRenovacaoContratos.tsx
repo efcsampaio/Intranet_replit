@@ -30,6 +30,7 @@ import {
 } from "@/hooks/useRenovacaoContratos";
 import { RenovacaoHero } from "./RenovacaoHero";
 import { RenovacaoBucketChartsModal } from "./RenovacaoBucketChartsModal";
+import { RenovacaoOutreachKpis } from "./RenovacaoOutreachKpis";
 
 const PAGE_SIZE = 25;
 
