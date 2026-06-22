@@ -988,6 +988,12 @@ const K2TalksQueueDetail = () => {
                 );
               })()}
 
+              {!isQueueOperator && queueKey === "renovacao" && (
+                <div className="mb-5">
+                  <RenovacaoOutreachKpis />
+                </div>
+              )}
+
               {isQueueOperator && (
                 <div className="grid grid-cols-2 gap-3 mb-5">
                   <Card className="p-4 bg-slate-900/70 border border-slate-700/60">
