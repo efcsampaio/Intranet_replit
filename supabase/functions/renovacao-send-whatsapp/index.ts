@@ -69,6 +69,17 @@ Deno.serve(async (req) => {
       });
     }
     if (!row.cliente_telefone) {
+      await admin.from("renovacao_outreach").insert({
+        renovacao_id: renovacaoId,
+        ixc_contrato_id: row.ixc_contrato_id,
+        ixc_cliente_id: row.ixc_cliente_id,
+        phone: null,
+        persona: "Cecilia",
+        status: "failed",
+        failure_category: "phone_missing",
+        failure_reason: "Cliente sem telefone cadastrado",
+        triggered_by: user.id,
+      });
       return new Response(JSON.stringify({ error: "no_phone" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -82,6 +93,18 @@ Deno.serve(async (req) => {
       queueKey: "renovacao",
     });
     if (!guard.allowed) {
+      const cat = guard.reason === "optout" ? "optout" : "blocked";
+      await admin.from("renovacao_outreach").insert({
+        renovacao_id: renovacaoId,
+        ixc_contrato_id: row.ixc_contrato_id,
+        ixc_cliente_id: row.ixc_cliente_id,
+        phone: row.cliente_telefone,
+        persona: "Cecilia",
+        status: "failed",
+        failure_category: cat,
+        failure_reason: `${guard.reason}: ${guard.message ?? ""}`.slice(0, 500),
+        triggered_by: user.id,
+      });
       return new Response(
         JSON.stringify({ error: `blocked_${guard.reason}`, message: guard.message }),
         { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
