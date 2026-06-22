@@ -92,6 +92,83 @@ export function useRenovacaoKpis() {
   });
 }
 
+export interface RenovacaoOutreachKpis {
+  total: number;
+  sucesso: number;
+  falha: number;
+  reagendados_60d: number;
+  cliques_presente: number;
+  cliques_atendente: number;
+  cliques_agora_nao: number;
+}
+
+export function useRenovacaoOutreachKpis() {
+  return useQuery({
+    queryKey: ["renovacao_outreach_kpis"],
+    queryFn: async (): Promise<RenovacaoOutreachKpis> => {
+      const [{ count: total }, { count: sucesso }, { count: falha },
+        { count: cliquesPresente }, { count: cliquesAtendente }, { count: cliquesAgoraNao },
+        { count: reagendados }] = await Promise.all([
+        supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }),
+        supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).in("status", ["sent", "delivered", "read", "replied"]),
+        supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("status", "failed"),
+        supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "presente"),
+        supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "atendente"),
+        supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "agora_nao"),
+        supabase.from("contratos_renovacao").select("id", { count: "exact", head: true }).not("proxima_tentativa_at", "is", null),
+      ]);
+      return {
+        total: total ?? 0,
+        sucesso: sucesso ?? 0,
+        falha: falha ?? 0,
+        reagendados_60d: reagendados ?? 0,
+        cliques_presente: cliquesPresente ?? 0,
+        cliques_atendente: cliquesAtendente ?? 0,
+        cliques_agora_nao: cliquesAgoraNao ?? 0,
+      };
+    },
+    staleTime: 30_000,
+  });
+}
+
+export interface RenovacaoFailedOutreach {
+  id: string;
+  renovacao_id: string | null;
+  ixc_contrato_id: string | null;
+  phone: string | null;
+  failure_category: string | null;
+  failure_reason: string | null;
+  sent_at: string;
+  cliente_nome: string | null;
+}
+
+export function useRenovacaoFailedOutreach(enabled: boolean) {
+  return useQuery({
+    queryKey: ["renovacao_failed_outreach"],
+    enabled,
+    queryFn: async (): Promise<RenovacaoFailedOutreach[]> => {
+      const { data, error } = await supabase
+        .from("renovacao_outreach")
+        .select("id, renovacao_id, ixc_contrato_id, phone, failure_category, failure_reason, sent_at, contratos_renovacao(cliente_nome)")
+        .eq("status", "failed")
+        .order("sent_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      return (data ?? []).map((r: any) => ({
+        id: r.id,
+        renovacao_id: r.renovacao_id,
+        ixc_contrato_id: r.ixc_contrato_id,
+        phone: r.phone,
+        failure_category: r.failure_category,
+        failure_reason: r.failure_reason,
+        sent_at: r.sent_at,
+        cliente_nome: r.contratos_renovacao?.cliente_nome ?? null,
+      }));
+    },
+    staleTime: 30_000,
+  });
+}
+
 export interface RenovacaoListResult {
   rows: RenovacaoRow[];
   total: number;
