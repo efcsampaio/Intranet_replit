@@ -76,7 +76,18 @@ interface WhatsappMsg {
   failed_at?: string | null;
 }
 
-const PLANOS_FOLDER_URL = "https://qzzhdsrerqvbgrenptyo.supabase.co/storage/v1/object/public/bot-marketing/folder-planos-condominios-2026.jpeg";
+// Bucket bot-marketing é privado; fallback aponta para o path no bucket (gerado em runtime via signed URL).
+const PLANOS_FOLDER_PATH = "folder-planos-condominios-2026.jpeg";
+
+function extractBotMarketingPath(url: string): string | null {
+  if (!url) return null;
+  if (url.includes("/bot-marketing/")) {
+    return url.split("/bot-marketing/")[1].split("?")[0];
+  }
+  // path puro armazenado em file_url
+  if (!url.startsWith("http")) return url.replace(/^\/+/, "");
+  return null;
+}
 
 function extractAttachment(m: WhatsappMsg): { url: string; label: string } | null {
   const md = m.metadata;
@@ -88,11 +99,39 @@ function extractAttachment(m: WhatsappMsg): { url: string; label: string } | nul
   const calls = Array.isArray(md.tool_calls) ? md.tool_calls : [];
   const sent = calls.find((c: any) => c?.name === "send_marketing_material" && c?.ok);
   if (sent) {
-    const url = sent.result?.file_url || sent.file_url || PLANOS_FOLDER_URL;
+    const url = sent.result?.file_url || sent.file_url || PLANOS_FOLDER_PATH;
     const title = sent.result?.title || sent.args?.title || "Folder de planos K2";
     return { url, label: title };
   }
   return null;
+}
+
+function MarketingAttachment({ url, label }: { url: string; label: string }) {
+  const [resolved, setResolved] = useState<string>(url.startsWith("http") && !url.includes("/bot-marketing/") ? url : "");
+  useEffect(() => {
+    const path = extractBotMarketingPath(url);
+    if (!path) { setResolved(url); return; }
+    let cancelled = false;
+    supabase.storage.from("bot-marketing").createSignedUrl(path, 60 * 60).then(({ data }) => {
+      if (!cancelled && data?.signedUrl) setResolved(data.signedUrl);
+    });
+    return () => { cancelled = true; };
+  }, [url]);
+  if (!resolved) {
+    return (
+      <div className="mt-2 rounded-lg border border-white/10 bg-slate-950/40 px-2 py-1 text-[10px] text-slate-400 flex items-center gap-1">
+        <ImageIcon className="w-3 h-3 text-k2-cyan" /> Carregando {label}...
+      </div>
+    );
+  }
+  return (
+    <a href={resolved} target="_blank" rel="noreferrer" className="mt-2 block rounded-lg overflow-hidden border border-white/10 bg-slate-950/40 hover:border-k2-cyan/40 transition">
+      <img src={resolved} alt={label} className="w-full max-h-60 object-cover" loading="lazy" />
+      <div className="px-2 py-1 text-[10px] text-slate-300 flex items-center gap-1">
+        <ImageIcon className="w-3 h-3 text-k2-cyan" /> {label}
+      </div>
+    </a>
+  );
 }
 
 function extractAudio(m: WhatsappMsg): { mediaId?: string; mediaUrl?: string; isAudio: boolean } {
@@ -392,12 +431,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                         m.content
                       )}
                       {attach && (
-                        <a href={attach.url} target="_blank" rel="noreferrer" className="mt-2 block rounded-lg overflow-hidden border border-white/10 bg-slate-950/40 hover:border-k2-cyan/40 transition">
-                          <img src={attach.url} alt={attach.label} className="w-full max-h-60 object-cover" loading="lazy" />
-                          <div className="px-2 py-1 text-[10px] text-slate-300 flex items-center gap-1">
-                            <ImageIcon className="w-3 h-3 text-k2-cyan" /> {attach.label}
-                          </div>
-                        </a>
+                        <MarketingAttachment url={attach.url} label={attach.label} />
                       )}
                     </div>
                   </div>
