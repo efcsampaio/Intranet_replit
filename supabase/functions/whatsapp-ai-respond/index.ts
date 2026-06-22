@@ -840,11 +840,24 @@ async function executeSendMarketingMaterial(args: {
   const ext = (mat.mime_type ?? "").split("/")[1] ?? "bin";
   const fileName = `${(mat.title ?? "material").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.${ext}`;
 
+  // Bucket bot-marketing é privado: gerar signed URL de 7 dias antes de enviar à Meta/Evolution.
+  // Aceita tanto file_url completo (formato legado público) quanto apenas o path.
+  const storagePath = mat.file_url.includes("/bot-marketing/")
+    ? mat.file_url.split("/bot-marketing/")[1].split("?")[0]
+    : mat.file_url.replace(/^\/+/, "");
+  const { data: signed, error: signErr } = await admin.storage
+    .from("bot-marketing")
+    .createSignedUrl(storagePath, 60 * 60 * 24 * 7);
+  if (signErr || !signed?.signedUrl) {
+    return { ok: false, reason: `falha ao gerar signed URL: ${signErr?.message ?? "desconhecido"}` };
+  }
+  const mediaUrl = signed.signedUrl;
+
   if (cloudCreds) {
     const sent = await sendCloudMedia({
       creds: cloudCreds,
       phone,
-      mediaUrl: mat.file_url,
+      mediaUrl,
       kind: mediaKind,
       fileName,
       caption: mat.caption ?? "",
@@ -854,7 +867,7 @@ async function executeSendMarketingMaterial(args: {
 
   const instanceName = (await resolveInstanceName(evoUrl, evoKey, evoInstance)) ?? evoInstance;
   const sent = await sendWhatsAppMedia(evoUrl, evoKey, instanceName, phone, {
-    mediaUrl: mat.file_url,
+    mediaUrl,
     kind: mediaKind,
     mimeType: mat.mime_type,
     fileName,
