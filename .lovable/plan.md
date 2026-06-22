@@ -1,58 +1,97 @@
-## Contexto atual (importante)
+## Objetivo
 
-Hoje a "Isabela" do K2Cob só existe como **nome em mensagens scriptadas** (templates, botões de PIX, antecipação, etc.). Quando um cliente da fila K2Cob manda uma mensagem livre (ex.: 2 dias depois do template de bloqueado, sem clicar em botão), a mensagem cai no `whatsapp-ai-respond` e é respondida pela **Cecília VerificaNet** (persona errada para cobrança/financeiro). Não existe uma persona LLM "Isabela" hoje.
+Na aba **CRM → Renovação**:
+1. Adicionar cards de KPI de disparos (total, sucesso, falha) acima da tabela de clientes.
+2. Falhas ficam separadas para enriquecimento futuro (telefone inválido, opt-out, etc).
+3. Quando o cliente clicar nos botões da campanha, a IA encerra e a conversa vai para a fila **Renovação** no K2Talks (persona **Cecilia**).
+4. Botão "Agora não" reagenda nova tentativa para **60 dias** depois.
 
-Este plano cria essa persona, dá contexto histórico a ela, e aplica a mesma regra de redirecionamento de suporte que já existe nas outras filas.
+---
 
-## O que vou construir
+## 1. Banco de dados
 
-### 1. Detecção da persona Isabela (K2Cob)
-No `whatsapp-ai-respond/index.ts`, antes de escolher a persona, verifica se o telefone tem:
-- conversa aberta em `k2cob_conversations` (status ≠ `encerrada`) **ou**
-- registro recente em `k2cob_contratos_alvo` (cliente da carteira de cobrança) **ou**
-- outreach recente em `k2cob_outreach` (últimos 14 dias)
+### Nova tabela `renovacao_outreach` (log de disparos)
+Cada envio do template gera 1 linha. É a fonte dos KPIs e da fila de enriquecimento.
 
-Se sim → persona = **ISABELA** (prioridade acima de Cecília/Elis/Retenção Final, exceto se já houver `retencao_final` em curso).
+Colunas principais:
+- `renovacao_id` (fk → contratos_renovacao)
+- `ixc_contrato_id`, `ixc_cliente_id`, `phone`, `persona` (Cecilia)
+- `template_name` (renovacao_presente_mega_v1)
+- `status`: `sent` | `delivered` | `read` | `replied` | `failed`
+- `failure_reason` (texto livre — `no_phone`, `invalid_phone`, `blacklist`, `optout`, `meta_error:131026`, etc.)
+- `failure_category` (enum p/ agrupar enriquecimento: `phone_missing`, `phone_invalid`, `blocked`, `meta_error`, `other`)
+- `button_clicked` (`presente` | `atendente` | `agora_nao` | null)
+- `meta_message_id`, `sent_at`, `replied_at`, `attempt` (1 ou 2)
+- RLS: leitura para admin/cobranca/comercial/supervisor; insert/update só service_role.
 
-### 2. Persona Isabela (novo bloco em `persona.ts`)
-- Identidade: Isabela, assistente de cobrança/financeiro da K2 Network.
-- Tom: empático, direto, sem moralizar atraso, foco em facilitar pagamento.
-- Capacidades: explicar valor/vencimento, gerar 2ª via PIX (já tem fluxo scriptado — IA orienta o cliente a digitar "PIX" ou similar para acionar), confirmar pagamento, oferecer "desbloqueio de confiança".
-- **NUNCA** se confunde com Cecília/Elis e não oferece planos comerciais nem win-back.
+### Alterações em `contratos_renovacao`
+- `proxima_tentativa_at` (timestamptz) — preenchido quando cliente clica em "Agora não" (now + 60 dias).
+- Novo valor no enum `renovacao_status_negociacao`: `aguardando_novo_contato`.
 
-### 3. Contexto histórico injetado no systemPrompt da Isabela
-Bloco `buildIsabelaContext()` em `persona.ts` que recebe:
-- **Dados do alvo** (de `k2cob_contratos_alvo`): nome, contrato, status internet (CA/A), valor PIX, vencimento, status PIX, observações.
-- **Outreach recente** (de `k2cob_outreach`, últimos 14 dias): templates disparados, datas, status de entrega. Ex.: "há 2 dias enviamos template `cobranca_bloqueado` — cliente está respondendo a esse contato".
-- **Atendimentos anteriores** (de `k2cob_conversations` + `k2cob_messages`): resumo das últimas N conversas encerradas (data, motivo de encerramento, snippet final), para a IA entender que esse cliente já foi atendido antes e não tratar como contato novo.
-- **Pagamentos/eventos** (de `k2cob_conversation_events` / `k2cob_payment_checks`): se já houve quitação, promessa de pagamento etc.
+### Atualização da fila K2Talks
+- `UPDATE k2talks_queues SET persona_name = 'Cecilia' WHERE key = 'renovacao'`.
+- Criar persona `Cecilia` em `k2talks_personas` (tom acolhedor, foco renovação) e vincular `persona_id`.
 
-Tudo determinístico (consultas, sem alucinação) e formatado em texto compacto.
+---
 
-### 4. Regra global de redirecionamento de suporte
-Mesma regra já adicionada às outras personas — incluída no systemPrompt da Isabela:
-- Se cliente pedir suporte técnico, chamado, mudança de plano/endereço, cancelamento, etc. → responder educadamente com link `https://wa.me/5508005912660` e encerrar.
-- **Exceção:** segunda via / acordo / pagamento / desbloqueio → Isabela RESOLVE (é o core dela), não redireciona.
+## 2. Edge functions
 
-### 5. Handoff humano da Isabela
-- Mantém a tool `handoff_humano` existente, mas instruída a usar **apenas** para casos financeiros complexos (Serasa, contestação de valor, parcelamento fora da régua). Encaminha para K2Cob (fila do operador).
-- Não usar handoff para suporte técnico (cai na regra do redirecionamento).
+### `renovacao-send-whatsapp` (modificar)
+- Persistir 1 linha em `renovacao_outreach` em **todo** caminho:
+  - sucesso → `status=sent`, `meta_message_id`
+  - blacklist/optout/no_phone/meta_error → `status=failed` + `failure_category` apropriada
+- Continua atualizando `status_negociacao=em_negociacao` no sucesso.
+
+### `whatsapp-webhook` (modificar)
+Adicionar tratamento quando a mensagem recebida vier de um telefone com `renovacao_outreach` recente (últimos 30 dias, status sent/delivered/read):
+- Botão **"Quero meu presente"** ou **"Falar com atendente"** →
+  - Marca outreach `status=replied`, `button_clicked=presente|atendente`
+  - Marca `contratos_renovacao.status_negociacao=em_negociacao`
+  - Cria/atualiza conversa no K2Talks fila `renovacao` (persona Cecilia) via mesma rotina já usada em outras filas; encerra IA (`ai_paused=true` na conversa)
+- Botão **"Agora não"** →
+  - `button_clicked=agora_nao`
+  - `contratos_renovacao.proxima_tentativa_at = now() + interval '60 days'`
+  - `status_negociacao=aguardando_novo_contato`
+  - Resposta automática curta agradecendo
+- Resposta em texto livre (não-botão): também roteia para fila Renovação (sem encerrar tentativa).
+
+---
+
+## 3. Frontend (`AdminRenovacaoContratos.tsx`)
+
+Novo hook `useRenovacaoOutreachKpis()` lendo `renovacao_outreach`:
+- `total_disparos`, `sucesso` (sent+delivered+read+replied), `falha` (failed), `cliques_presente`, `cliques_atendente`, `cliques_agora_nao`, `aguardando_60d`.
+
+Acima da `<Card>` da tabela, 4 cards compactos:
+
+```text
+┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+│ Disparos     │ │ Sucesso      │ │ Falha        │ │ Reagendados  │
+│ 1.234        │ │ 1.180 (95%)  │ │ 54           │ │ 87           │
+│ últimos 30d  │ │ entregues    │ │ Enriquecer → │ │ +60d         │
+└──────────────┘ └──────────────┘ └──────────────┘ └──────────────┘
+```
+
+- Card "Falha" é clicável → abre modal/sheet listando os contratos que falharam agrupados por `failure_category`, com botão "Enriquecer telefone" (já existe `enrichRenovacaoPhone`).
+- Atualiza junto com refetch após sync/envio.
+
+Trocar `defaultMessage` em `AdminRenovacaoContratos.tsx`: assinar como **Cecilia** em vez de Elis (linha 91).
+
+---
+
+## 4. Sequência de implementação
+
+1. Migration: tabela `renovacao_outreach`, coluna `proxima_tentativa_at`, novo valor de enum, persona Cecilia, update da fila.
+2. Atualizar `renovacao-send-whatsapp` com persistência no log.
+3. Adicionar handler de botões no `whatsapp-webhook`.
+4. Frontend: hook de KPIs + 4 cards + modal de falhas + trocar Elis→Cecilia na mensagem padrão.
+5. Deploy das edge functions.
+
+---
 
 ## Detalhes técnicos
 
-**Arquivos alterados:**
-- `supabase/functions/whatsapp-ai-respond/persona.ts` — exporta `buildIsabelaContext(...)` + `ISABELA_BASE_PROMPT`.
-- `supabase/functions/whatsapp-ai-respond/index.ts`:
-  - nova flag `isK2CobConversation` antes de escolher persona;
-  - busca paralela: alvo, outreach 14d, últimas 3 conversas encerradas, eventos;
-  - `activeBasePrompt` passa a considerar Isabela;
-  - `personaLabel` nos logs/notify atualizado.
-- (Opcional) migration: índice em `k2cob_outreach(phone, sent_at desc)` se ainda não houver, para a query de histórico ser barata.
-
-**Sem mudança de UI.** Tudo no edge function.
-
-## O que preciso confirmar antes de implementar
-
-1. **Escopo do "atendimentos anteriores"**: trago resumo das últimas **3 conversas encerradas** dos últimos **90 dias**, ou prefere outro recorte?
-2. **Handoff humano da Isabela**: quando ela precisar de humano (ex.: cliente contesta dívida), encaminho para a **fila K2Cob → Meus Atendimentos** do operador online (mesma lógica de hoje da Cecília Retenção Final), correto?
-3. **Cliente fora da base K2Cob mas que mandou mensagem**: se o telefone NÃO está em `k2cob_contratos_alvo` nem teve outreach, NÃO ativo Isabela (mantém Cecília atual). OK?
+- **Janela de correlação webhook→outreach**: lookup por `phone` em `renovacao_outreach` últimos 30d, status ∈ (sent, delivered, read). Pega a mais recente.
+- **Reagendamento**: apenas grava `proxima_tentativa_at`; o cron `renovacao-sync-contratos` (ou um novo job futuro) pode disparar a 2ª onda. Por ora não criamos o job — a coluna fica pronta.
+- **Persona Cecilia** vive em `k2talks_personas` (separada de Elis); o front do K2Talks já lê `persona_name` da fila, então o avatar/tom seguem automaticamente.
+- **Roteamento ao K2Talks**: reaproveita o padrão das filas existentes (`whatsapp_conversations` + `queue_key='renovacao'`), sem inventar tabela nova.
