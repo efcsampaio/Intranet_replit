@@ -97,12 +97,20 @@ export default function QueueBucketModal({
   const [loading, setLoading] = useState(true);
   const [operators, setOperators] = useState<{ user_id: string; name: string }[]>([]);
   const [operatorFilter, setOperatorFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
   const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
 
   // Reset operator filter on bucket/queue change
   useEffect(() => {
     setOperatorFilter("all");
+    setPage(1);
   }, [bucket, queue.key]);
+
+  // Reset page when filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [operatorFilter]);
 
   // Load queue operators (for filter dropdown)
   useEffect(() => {
