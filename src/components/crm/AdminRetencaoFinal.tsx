@@ -133,8 +133,9 @@ export function AdminRetencaoFinal() {
   async function handleDispatch() {
     setDispatching(true);
     try {
-      const res: any = await dispatchRetencaoNow(20);
+      const res: any = await dispatchRetencaoNow(20, selectedTemplate);
       toast.success(`Disparados ${res?.processed ?? 0} clientes • ${res?.pending ?? 0} na fila`);
+      setDispatchDialogOpen(false);
       reload();
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao disparar");
