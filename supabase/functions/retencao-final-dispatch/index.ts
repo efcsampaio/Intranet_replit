@@ -51,8 +51,10 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const limit = Math.min(Number((body as any)?.limit ?? 10), 100);
     const force = Boolean((body as any)?.force);
-
-    if (!force && !isWithinBusinessHours(new Date())) {
+    const requestedTemplate = String((body as any)?.template || "").trim();
+    const TEMPLATE_NAME = requestedTemplate && ALLOWED_TEMPLATES.has(requestedTemplate)
+      ? requestedTemplate
+      : DEFAULT_TEMPLATE_NAME;
       return new Response(JSON.stringify({ ok: true, processed: 0, skipped: "outside_business_hours" }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
