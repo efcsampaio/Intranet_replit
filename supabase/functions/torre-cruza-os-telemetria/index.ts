@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
       let osList: any[] = [];
       try {
         const r = await ixcRequest("su_oss_chamado", {
-          qtype: "su_oss_chamado.id_responsavel_tecnico",
+          qtype: "id_responsavel_tecnico",
           query: String(v.ixc_funcionario_id),
           oper: "=",
           page: "1",
