@@ -259,6 +259,13 @@ export default function QueueBucketModal({
               .select("phone,client_name")
               .in("phone", phoneSearch),
           ]);
+        // Renovação: busca extra em contratos_renovacao (cliente_telefone sem 55)
+        const renovacaoRows = queue.key === "renovacao"
+          ? (await (supabase as any)
+              .from("contratos_renovacao")
+              .select("cliente_telefone,cliente_nome")
+              .in("cliente_telefone", phoneSearch)).data
+          : null;
         const addToMap = (phone: string | null | undefined, name: string | null | undefined) => {
           const k = phoneKey(phone);
           if (k && name && !nameMap.has(k)) nameMap.set(k, name);
@@ -267,6 +274,7 @@ export default function QueueBucketModal({
         ((leadRows as any[]) ?? []).forEach((l) => addToMap(l.whatsapp, l.name));
         ((churnRows as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
         ((alvoRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
+        ((renovacaoRows as any[]) ?? []).forEach((r) => addToMap(r.cliente_telefone, r.cliente_nome));
         if (nameMap.size) {
           result = result.map((r) =>
             r.client_name ? r : { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? null },
