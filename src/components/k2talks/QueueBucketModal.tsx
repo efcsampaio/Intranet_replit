@@ -468,7 +468,6 @@ export default function QueueBucketModal({
             </div>
           </div>
         )}
-        </div>
       </DialogContent>
     </Dialog>
   );
