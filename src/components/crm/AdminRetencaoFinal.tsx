@@ -464,6 +464,52 @@ export function AdminRetencaoFinal() {
         onSelectCampaign={(id) => { setCampaignFilter(id); setPage(1); }}
         onClosed={() => { setCampaignFilter("active"); reload(); }}
       />
+
+      <Dialog open={dispatchDialogOpen} onOpenChange={(o) => !dispatching && setDispatchDialogOpen(o)}>
+        <DialogContent className="bg-slate-900 border-white/10">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100">Escolher template do disparo</DialogTitle>
+            <DialogDescription>
+              Selecione qual template aprovado na Meta será usado para abrir as conversas
+              da fila de Retenção Final ({stats.ready} {stats.ready === 1 ? "cliente pronto" : "clientes prontos"}).
+            </DialogDescription>
+          </DialogHeader>
+
+          <RadioGroup value={selectedTemplate} onValueChange={setSelectedTemplate} className="space-y-2">
+            {[
+              { id: "retencaofinalespecial1", label: "retencaofinalespecial1", hint: "Variação 1 — abordagem principal" },
+              { id: "retencaofinalespecial3", label: "retencaofinalespecial3", hint: "Variação 3 — alternativa" },
+              { id: "retencaofinalespecial22", label: "retencaofinalespecial22", hint: "Variação 22 — alternativa" },
+            ].map((t) => (
+              <Label
+                key={t.id}
+                htmlFor={`tpl-${t.id}`}
+                className="flex items-start gap-3 rounded-lg border border-white/10 bg-slate-950/40 p-3 cursor-pointer hover:bg-slate-800/40 transition"
+              >
+                <RadioGroupItem value={t.id} id={`tpl-${t.id}`} className="mt-0.5" />
+                <div className="flex-1">
+                  <div className="text-sm font-medium text-slate-100">{t.label}</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{t.hint}</div>
+                </div>
+              </Label>
+            ))}
+          </RadioGroup>
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDispatchDialogOpen(false)} disabled={dispatching}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleDispatch}
+              disabled={dispatching || !selectedTemplate}
+              className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30"
+            >
+              <Play className="h-4 w-4 mr-2" />
+              {dispatching ? "Disparando…" : `Disparar com ${selectedTemplate}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
