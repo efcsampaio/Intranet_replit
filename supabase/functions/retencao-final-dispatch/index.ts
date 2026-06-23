@@ -18,8 +18,14 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const TEMPLATE_NAME = Deno.env.get("RETENCAO_FINAL_TEMPLATE") || "retencao_final_ultima_chamada";
+const DEFAULT_TEMPLATE_NAME = Deno.env.get("RETENCAO_FINAL_TEMPLATE") || "retencao_final_ultima_chamada";
 const TEMPLATE_LANG = "pt_BR";
+const ALLOWED_TEMPLATES = new Set([
+  "retencao_final_ultima_chamada",
+  "retencaofinalespecial1",
+  "retencaofinalespecial3",
+  "retencaofinalespecial22",
+]);
 
 const MOTIVO_FRIENDLY: Record<string, string> = {
   inadimplencia: "questões financeiras",
