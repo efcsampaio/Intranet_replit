@@ -236,41 +236,75 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
             <div className="py-8 text-center text-slate-500">Nenhum registro.</div>
           )}
 
-          {!loading && rows.length > 0 && (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-white/10 hover:bg-transparent">
-                  <TableHead className="text-slate-400">Cliente</TableHead>
-                  <TableHead className="text-slate-400">Telefone</TableHead>
-                  <TableHead className="text-slate-400">Status</TableHead>
-                  {kind === "reagendados"
-                    ? <TableHead className="text-slate-400">Próxima tentativa</TableHead>
-                    : <TableHead className="text-slate-400">Enviado em</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <TableRow
-                    key={r.id}
-                    className="border-white/5 hover:bg-white/5 cursor-pointer"
-                    onClick={() => r.phone && setOpenPhone({ phone: r.phone, name: r.cliente_nome ?? undefined })}
-                  >
-                    <TableCell className="text-slate-200 text-sm">{r.cliente_nome ?? "—"}</TableCell>
-                    <TableCell className="text-slate-300 text-xs font-mono">{formatPhone(r.phone)}</TableCell>
-                    <TableCell className="text-xs">
-                      <Badge variant="outline" className="text-slate-300 border-slate-600">
-                        {STATUS_LABEL[r.status ?? ""] ?? r.status ?? "—"}
-                        {r.button_clicked ? ` · ${r.button_clicked}` : ""}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-slate-500 text-xs tabular-nums">
-                      {formatDateTime(kind === "reagendados" ? r.proxima_tentativa_at ?? null : r.sent_at)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          {!loading && rows.length > 0 && (() => {
+            const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+            const currentPage = Math.min(page, totalPages);
+            const paged = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+            return (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-white/10 hover:bg-transparent">
+                      <TableHead className="text-slate-400">Cliente</TableHead>
+                      <TableHead className="text-slate-400">Telefone</TableHead>
+                      <TableHead className="text-slate-400">Status</TableHead>
+                      {kind === "reagendados"
+                        ? <TableHead className="text-slate-400">Próxima tentativa</TableHead>
+                        : <TableHead className="text-slate-400">Enviado em</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paged.map((r) => (
+                      <TableRow
+                        key={r.id}
+                        className="border-white/5 hover:bg-white/5 cursor-pointer"
+                        onClick={() => r.phone && setOpenPhone({ phone: r.phone, name: r.cliente_nome ?? undefined })}
+                      >
+                        <TableCell className="text-slate-200 text-sm">{r.cliente_nome ?? "—"}</TableCell>
+                        <TableCell className="text-slate-300 text-xs font-mono">{formatPhone(r.phone)}</TableCell>
+                        <TableCell className="text-xs">
+                          <Badge variant="outline" className="text-slate-300 border-slate-600">
+                            {STATUS_LABEL[r.status ?? ""] ?? r.status ?? "—"}
+                            {r.button_clicked ? ` · ${r.button_clicked}` : ""}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-slate-500 text-xs tabular-nums">
+                          {formatDateTime(kind === "reagendados" ? r.proxima_tentativa_at ?? null : r.sent_at)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {rows.length > PAGE_SIZE && (
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-3">
+                    <span>
+                      {(currentPage - 1) * PAGE_SIZE + 1}–
+                      {Math.min(currentPage * PAGE_SIZE, rows.length)} de {rows.length}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        className="px-2 py-1 rounded border border-white/10 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        ← Anterior
+                      </button>
+                      <span className="tabular-nums">{currentPage} / {totalPages}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                        className="px-2 py-1 rounded border border-white/10 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Próxima →
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 
