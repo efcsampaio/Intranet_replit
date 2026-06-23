@@ -22,30 +22,50 @@ type Row = {
 export default function TorrePerformance() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cruzando, setCruzando] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase
-        .from("torre_performance_diaria" as any)
-        .select("*")
-        .order("dia", { ascending: false })
-        .limit(200);
-      setRows((data as any) ?? []);
-      setLoading(false);
-    })();
-  }, []);
+  const load = async () => {
+    const { data } = await supabase
+      .from("torre_performance_diaria" as any)
+      .select("*")
+      .order("dia", { ascending: false })
+      .limit(200);
+    setRows((data as any) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const cruzar = async () => {
+    setCruzando(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("torre-cruza-os-telemetria");
+      if (error) throw error;
+      const r: any = data;
+      toast.success(`Cruzamento OK — ${r?.veiculos ?? 0} veículos processados`);
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha no cruzamento");
+    } finally {
+      setCruzando(false);
+    }
+  };
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">Performance diária (últimos 200 registros)</CardTitle>
+        <Button size="sm" variant="outline" onClick={cruzar} disabled={cruzando}>
+          {cruzando ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Sparkles className="h-4 w-4 mr-1" />}
+          Cruzar OS × telemetria (hoje)
+        </Button>
       </CardHeader>
       <CardContent>
         {loading ? (
           <div className="py-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground py-8 text-center">
-            Sem dados ainda. A consolidação diária é gerada após a primeira sincronização Mobiltracker + IXC.
+            Sem dados ainda. Rode a sync Mobiltracker + o cruzamento OS × telemetria.
           </p>
         ) : (
           <div className="overflow-x-auto">
