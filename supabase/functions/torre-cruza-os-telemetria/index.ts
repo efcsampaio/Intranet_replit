@@ -34,7 +34,11 @@ async function ixcRequest(endpoint: string, payload: Record<string, unknown>, li
   const r = await fetch(`${IXC_BASE_URL}/${endpoint}`, { method: "POST", headers, body: params.toString() });
   const text = await r.text();
   if (!r.ok) throw new Error(`IXC ${endpoint} ${r.status}: ${text.slice(0, 300)}`);
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`IXC ${endpoint} non-json (HTTP ${r.status}): ${text.slice(0, 400)}`);
+  }
 }
 
 // Haversine — distância em metros
