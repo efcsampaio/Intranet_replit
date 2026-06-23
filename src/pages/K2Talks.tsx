@@ -225,7 +225,7 @@ const K2Talks = () => {
         <main className="md:pl-16 pt-14">
           <div className="max-w-[1800px] mx-auto p-3 md:p-6">
             <K2TalksAgentWorkspace
-              initialQueueKey={assignedQueueKeys[0]}
+              initialQueueKey={assignedQueueKeys.length === 1 ? assignedQueueKeys[0] : undefined}
             />
           </div>
         </main>
