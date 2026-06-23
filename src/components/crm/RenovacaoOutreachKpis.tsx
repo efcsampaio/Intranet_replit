@@ -148,6 +148,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
   const [rows, setRows] = useState<DetailRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [openPhone, setOpenPhone] = useState<{ phone: string; name?: string } | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+  useEffect(() => { setPage(1); }, [kind]);
 
   useEffect(() => {
     if (!kind) { setRows([]); return; }
