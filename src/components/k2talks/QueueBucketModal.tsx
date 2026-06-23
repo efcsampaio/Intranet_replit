@@ -158,7 +158,21 @@ export default function QueueBucketModal({
         else if (bucket === "outcome_parou")
           q = q.eq("outcome", "parou_interagir").gte("closed_at", monthISO).order("closed_at", { ascending: false });
         const { data } = await q;
-        result = ((data as any[]) ?? []).map((r) => ({
+        let wcRows: any[] = (data as any[]) ?? [];
+
+        // Fila Renovação: só conversas em que o cliente já interagiu (mensagem inbound).
+        if (queue.key === "renovacao" && bucket === "fila" && wcRows.length > 0) {
+          const ids = wcRows.map((r) => r.id);
+          const { data: inbound } = await (supabase as any)
+            .from("whatsapp_messages")
+            .select("conversation_id")
+            .in("conversation_id", ids)
+            .eq("role", "user");
+          const withInbound = new Set(((inbound as any[]) ?? []).map((m) => m.conversation_id));
+          wcRows = wcRows.filter((r) => withInbound.has(r.id));
+        }
+
+        result = wcRows.map((r) => ({
           id: r.id,
           client_name: r.leads?.name ?? null,
           phone: r.phone,
@@ -245,6 +259,13 @@ export default function QueueBucketModal({
               .select("phone,client_name")
               .in("phone", phoneSearch),
           ]);
+        // Renovação: busca extra em contratos_renovacao (cliente_telefone sem 55)
+        const renovacaoRows = queue.key === "renovacao"
+          ? (await (supabase as any)
+              .from("contratos_renovacao")
+              .select("cliente_telefone,cliente_nome")
+              .in("cliente_telefone", phoneSearch)).data
+          : null;
         const addToMap = (phone: string | null | undefined, name: string | null | undefined) => {
           const k = phoneKey(phone);
           if (k && name && !nameMap.has(k)) nameMap.set(k, name);
@@ -253,6 +274,7 @@ export default function QueueBucketModal({
         ((leadRows as any[]) ?? []).forEach((l) => addToMap(l.whatsapp, l.name));
         ((churnRows as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
         ((alvoRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
+        ((renovacaoRows as any[]) ?? []).forEach((r) => addToMap(r.cliente_telefone, r.cliente_nome));
         if (nameMap.size) {
           result = result.map((r) =>
             r.client_name ? r : { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? null },
