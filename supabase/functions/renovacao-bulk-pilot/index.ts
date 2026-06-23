@@ -277,9 +277,8 @@ Deno.serve(async (req) => {
           failed++;
           console.error("[renovacao-bulk-pilot] row fail:", row.id, e);
         }
-        await sleep(throttleMs);
       }
-      console.log(`[renovacao-bulk-pilot] run=${runId} DONE sent=${sent} failed=${failed} blocked=${blocked}`);
+      console.log(`[renovacao-bulk-pilot] run=${runId} DONE sent=${sent} failed=${failed} blocked=${blocked} sem_telefone=${noPhone} tentativas=${tentativas}`);
     })();
 
     // @ts-ignore EdgeRuntime existe no Deno deploy do Supabase
@@ -290,14 +289,15 @@ Deno.serve(async (req) => {
       work.catch((e) => console.error("[renovacao-bulk-pilot] bg fail:", e));
     }
 
-    const etaSec = Math.ceil((escolhidos.length * throttleMs) / 1000);
+    const etaSec = Math.ceil((limit * (throttleMs + 1500)) / 1000); // throttle + ~1.5s por IXC/Meta
     return new Response(JSON.stringify({
       ok: true, plano, run_id: runId,
-      attempted: escolhidos.length,
+      attempted: limit,
       pool_size: pool?.length ?? 0,
+      candidatos: candidatos.length,
       ja_enviados_hoje: excluidos.size,
       eta_seconds: etaSec,
-      message: `Piloto iniciado em background — ${escolhidos.length} disparos. Acompanhe os KPIs.`,
+      message: `Piloto iniciado em background — meta de ${limit} envios. Acompanhe os KPIs.`,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("[renovacao-bulk-pilot] error:", e);
