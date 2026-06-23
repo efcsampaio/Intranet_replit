@@ -164,9 +164,9 @@ export async function importRetencaoXlsxRows(
   return data;
 }
 
-export async function dispatchRetencaoNow(limit = 20) {
+export async function dispatchRetencaoNow(limit = 20, template?: string) {
   const { data, error } = await supabase.functions.invoke("retencao-final-dispatch", {
-    body: { limit, force: true },
+    body: { limit, force: true, template },
   });
   if (error) throw error;
   return data;

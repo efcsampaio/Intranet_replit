@@ -18,8 +18,14 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const TEMPLATE_NAME = Deno.env.get("RETENCAO_FINAL_TEMPLATE") || "retencao_final_ultima_chamada";
+const DEFAULT_TEMPLATE_NAME = Deno.env.get("RETENCAO_FINAL_TEMPLATE") || "retencao_final_ultima_chamada";
 const TEMPLATE_LANG = "pt_BR";
+const ALLOWED_TEMPLATES = new Set([
+  "retencao_final_ultima_chamada",
+  "retencaofinalespecial1",
+  "retencaofinalespecial3",
+  "retencaofinalespecial22",
+]);
 
 const MOTIVO_FRIENDLY: Record<string, string> = {
   inadimplencia: "questões financeiras",
@@ -45,6 +51,10 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const limit = Math.min(Number((body as any)?.limit ?? 10), 100);
     const force = Boolean((body as any)?.force);
+    const requestedTemplate = String((body as any)?.template || "").trim();
+    const TEMPLATE_NAME = requestedTemplate && ALLOWED_TEMPLATES.has(requestedTemplate)
+      ? requestedTemplate
+      : DEFAULT_TEMPLATE_NAME;
 
     if (!force && !isWithinBusinessHours(new Date())) {
       return new Response(JSON.stringify({ ok: true, processed: 0, skipped: "outside_business_hours" }), {
