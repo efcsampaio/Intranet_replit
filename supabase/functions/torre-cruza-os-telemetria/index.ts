@@ -87,45 +87,46 @@ Deno.serve(async (req) => {
     const dayStartIso = `${dia}T00:00:00-03:00`;
     const dayEndIso = `${dia}T23:59:59-03:00`;
 
+    // 1.5) Busca TODAS as OS do dia 1x (paginado) e indexa por id_tecnico
+    const allOsDia: any[] = [];
+    {
+      let page = 1;
+      while (true) {
+        const r = await ixcRequest("su_oss_chamado", {
+          qtype: "su_oss_chamado.data_fechamento",
+          query: dia,
+          oper: "L",
+          page: String(page),
+          rp: "500",
+          sortname: "su_oss_chamado.id",
+          sortorder: "desc",
+        });
+        const list: any[] = Array.isArray(r?.registros) ? r.registros : [];
+        allOsDia.push(...list);
+        if (list.length < 500) break;
+        page += 1;
+        if (page > 10) break;
+      }
+    }
+    const osPorTecnico: Record<string, any[]> = {};
+    for (const o of allOsDia) {
+      if (String(o.status ?? "").toUpperCase() !== "F") continue;
+      const d = String(o.data_fechamento ?? o.data_final ?? "").slice(0, 10);
+      if (d !== dia) continue;
+      const tid = String(o.id_tecnico ?? o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? "");
+      if (!tid) continue;
+      (osPorTecnico[tid] ??= []).push(o);
+    }
+
     const result: any[] = [];
 
     for (const v of veiculos ?? []) {
       const detail: any = { vehicle_id: v.vehicle_id, nome_tecnico: v.nome_tecnico };
 
-      // 2) OS finalizadas do dia (paginado) e filtra por id_tecnico do veículo
-      let osList: any[] = [];
-      try {
-        const allList: any[] = [];
-        let page = 1;
-        while (true) {
-          const r = await ixcRequest("su_oss_chamado", {
-            qtype: "su_oss_chamado.data_fechamento",
-            query: dia,
-            oper: "L",
-            page: String(page),
-            rp: "500",
-            sortname: "su_oss_chamado.id",
-            sortorder: "desc",
-          });
-          const list: any[] = Array.isArray(r?.registros) ? r.registros : [];
-          allList.push(...list);
-          if (list.length < 500) break;
-          page += 1;
-          if (page > 10) break; // safeguard
-        }
-        const fid = String(v.ixc_funcionario_id);
-        osList = allList.filter((o) => {
-          if (String(o.status ?? "").toUpperCase() !== "F") return false;
-          const tid = String(o.id_tecnico ?? o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? "");
-          if (tid !== fid) return false;
-          const d = String(o.data_fechamento ?? o.data_final ?? "").slice(0, 10);
-          return d === dia;
-        });
-        detail.os_dia_total = allList.length;
-      } catch (e) {
-        detail.ixc_error = (e as Error).message;
-      }
+      // 2) OS finalizadas do técnico no dia
+      const osList: any[] = osPorTecnico[String(v.ixc_funcionario_id)] ?? [];
       detail.os_total = osList.length;
+
 
 
       // 3) Coordenadas dos clientes das OS (clientes_geolocalizacao)
