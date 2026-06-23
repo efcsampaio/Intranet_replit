@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import {
   useRenovacaoKpis, useRenovacaoList, useUpdateRenovacao,
   triggerRenovacaoSync, sendRenovacaoWhatsApp, enrichRenovacaoPhone,
+  triggerRenovacaoBulkPilot,
   type RenovacaoBucket, type RenovacaoRow, type RenovacaoStatusNegociacao,
 } from "@/hooks/useRenovacaoContratos";
 import { RenovacaoHero } from "./RenovacaoHero";
@@ -103,6 +104,7 @@ export function AdminRenovacaoContratos() {
   const [sort, setSort] = useState<"vence_asc" | "vence_desc" | "recente">("vence_asc");
   const [selected, setSelected] = useState<RenovacaoRow | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [pilotRunning, setPilotRunning] = useState(false);
   const [chartBucket, setChartBucket] = useState<RenovacaoBucket | null>(null);
 
   const filters = useMemo(() => ({
@@ -125,6 +127,31 @@ export function AdminRenovacaoContratos() {
       toast.error(`Falha no sync: ${e?.message ?? e}`);
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function handlePiloto200(dryRun: boolean) {
+    if (!dryRun && !window.confirm("Confirma disparar o piloto de 50 mensagens para '200 MEGAS'?\n\nVai enviar via WhatsApp Cecilia, throttle de 3s entre cada. Sem volta.")) {
+      return;
+    }
+    setPilotRunning(true);
+    try {
+      const res = await triggerRenovacaoBulkPilot({
+        plano_nome: "200 MEGAS",
+        limit: 50,
+        dry_run: dryRun,
+        throttle_ms: 3000,
+      });
+      if (dryRun) {
+        toast.success(`Dry-run · pool ${res.pool_size}, já enviados hoje ${res.ja_enviados_hoje}, sortearia ${res.escolhidos ?? 0}`);
+      } else {
+        toast.success(`Piloto iniciado · ${res.attempted} disparos · ETA ${res.eta_seconds}s`);
+      }
+      refetchKpis();
+    } catch (e: any) {
+      toast.error(`Falha no piloto: ${e?.message ?? e}`);
+    } finally {
+      setPilotRunning(false);
     }
   }
 

@@ -266,3 +266,20 @@ export async function enrichRenovacaoPhone(renovacao_id: string) {
   if (error) throw error;
   return data as { ok: boolean; phone: string | null; cpf_cnpj: string | null; found_in_ixc: boolean };
 }
+
+export async function triggerRenovacaoBulkPilot(input: {
+  plano_nome?: string;
+  limit?: number;
+  dry_run?: boolean;
+  throttle_ms?: number;
+}) {
+  const { data, error } = await supabase.functions.invoke("renovacao-bulk-pilot", {
+    body: input,
+  });
+  if (error) throw error;
+  return data as {
+    ok: boolean; run_id?: string; attempted: number; pool_size: number;
+    ja_enviados_hoje: number; eta_seconds?: number; message?: string;
+    dry_run?: boolean; escolhidos?: number; preview?: any[];
+  };
+}
