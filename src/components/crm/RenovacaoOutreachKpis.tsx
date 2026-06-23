@@ -51,7 +51,7 @@ function formatPhone(p?: string | null): string {
   return p;
 }
 
-type DetailKind = "disparos" | "sucesso" | "reagendados";
+type DetailKind = "disparos" | "sucesso" | "reagendados" | "renovados";
 
 export function RenovacaoOutreachKpis() {
   const { data: kpis, isLoading } = useRenovacaoOutreachKpis();
@@ -62,11 +62,13 @@ export function RenovacaoOutreachKpis() {
   const sucesso = kpis?.sucesso ?? 0;
   const falha = kpis?.falha ?? 0;
   const reagendados = kpis?.reagendados_60d ?? 0;
+  const renovados = kpis?.renovados ?? 0;
   const successRate = total > 0 ? Math.round((sucesso / total) * 100) : 0;
+  const renovRate = sucesso > 0 ? Math.round((renovados / sucesso) * 100) : 0;
 
   return (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <KpiBox
           icon={Send}
           label="Disparos"
@@ -84,6 +86,15 @@ export function RenovacaoOutreachKpis() {
           colorClass="from-emerald-500/20 to-emerald-700/5 border-emerald-500/30 text-emerald-300"
           loading={isLoading}
           onClick={sucesso > 0 ? () => setDetail("sucesso") : undefined}
+        />
+        <KpiBox
+          icon={Sparkles}
+          label="Renovados"
+          value={renovados}
+          sub={sucesso > 0 ? `${renovRate}% dos contatados` : "Pós-disparo"}
+          colorClass="from-fuchsia-500/20 to-fuchsia-700/5 border-fuchsia-500/30 text-fuchsia-300"
+          loading={isLoading}
+          onClick={renovados > 0 ? () => setDetail("renovados") : undefined}
         />
         <KpiBox
           icon={AlertTriangle}
