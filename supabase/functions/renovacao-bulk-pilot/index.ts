@@ -4,7 +4,7 @@
 // Processa em background (EdgeRuntime.waitUntil) e retorna imediatamente.
 // Persona Cecilia, mesmas credenciais Meta Cloud do envio individual.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { getCloudCredentials, sendTemplate, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
@@ -219,8 +219,17 @@ Deno.serve(async (req) => {
           }
 
           const phone = sanitizePhone(phoneRaw);
-          const text = defaultMessage(row.cliente_nome, row.plano_nome, row.dias_para_vencer);
-          const result = await sendText(creds!, phone, text);
+          const firstName = (row.cliente_nome || "").trim().split(/\s+/)[0] || "tudo bem";
+          // Piloto 200MB: presente de +100Mega → 300Mega
+          const velocidadeAtual = "200";
+          const velocidadeNova = "300";
+          const result = await sendTemplate({
+            creds: creds!,
+            phone,
+            templateName: "renovacao_presente_mega_v1",
+            language: "pt_BR",
+            variables: [firstName, velocidadeAtual, velocidadeNova],
+          });
 
           await admin.from("renovacao_outreach").insert({
             renovacao_id: row.id,
@@ -228,13 +237,13 @@ Deno.serve(async (req) => {
             ixc_cliente_id: row.ixc_cliente_id,
             phone,
             persona: "Cecilia",
-            template_name: "renovacao_pilot_200mb_v1",
+            template_name: "renovacao_presente_mega_v1",
             status: result.ok ? "sent" : "failed",
             failure_category: result.ok ? null : "meta_error",
             failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
             meta_message_id: result.messageId ?? null,
             triggered_by: user.id,
-            metadata: { pilot_run_id: runId },
+            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova },
           });
 
           if (result.ok) {
