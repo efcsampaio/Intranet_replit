@@ -114,6 +114,17 @@ Deno.serve(async (req) => {
           return d === dia;
         });
         detail.os_dia_total = allList.length;
+        detail.sample = allList.slice(0, 1).map((o) => ({
+          id: o.id,
+          status: o.status,
+          data_fechamento: o.data_fechamento,
+          data_final: o.data_final,
+          id_responsavel_tecnico: o.id_responsavel_tecnico,
+          id_responsavel: o.id_responsavel,
+          id_funcionario: o.id_funcionario,
+          id_tecnico: o.id_tecnico,
+        }));
+        detail.tec_distintos = [...new Set(allList.map((o) => String(o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? o.id_tecnico ?? "")))].filter(Boolean).slice(0, 20);
       } catch (e) {
         detail.ixc_error = (e as Error).message;
       }
