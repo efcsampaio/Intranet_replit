@@ -96,14 +96,15 @@ Deno.serve(async (req) => {
       let osList: any[] = [];
       try {
         const r = await ixcRequest("su_oss_chamado", {
-          qtype: "id_responsavel_tecnico",
-          query: String(v.ixc_funcionario_id),
-          oper: "=",
+          qtype: "su_oss_chamado.id",
+          query: "",
+          oper: ">",
           page: "1",
           rp: "500",
           sortname: "su_oss_chamado.data_fechamento",
           sortorder: "asc",
           grid_param: JSON.stringify([
+            { TB: "su_oss_chamado.id_responsavel_tecnico", OP: "=", P: String(v.ixc_funcionario_id) },
             { TB: "su_oss_chamado.data_fechamento", OP: ">=", P: dayStart },
             { TB: "su_oss_chamado.data_fechamento", OP: "<=", P: dayEnd },
             { TB: "su_oss_chamado.status", OP: "=", P: "F" },
