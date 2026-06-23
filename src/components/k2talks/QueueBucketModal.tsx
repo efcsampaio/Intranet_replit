@@ -260,12 +260,25 @@ export default function QueueBucketModal({
               .in("phone", phoneSearch),
           ]);
         // Renovação: busca extra em contratos_renovacao (cliente_telefone sem 55)
-        const renovacaoRows = queue.key === "renovacao"
-          ? (await (supabase as any)
+        // e em renovacao_outreach -> contratos_renovacao (caso o telefone da conversa
+        // não esteja igual ao cadastrado, mas tenha sido o destino do disparo).
+        let renovacaoRows: any[] | null = null;
+        let outreachJoinRows: any[] | null = null;
+        if (queue.key === "renovacao") {
+          const [{ data: rr }, { data: oo }] = await Promise.all([
+            (supabase as any)
               .from("contratos_renovacao")
               .select("cliente_telefone,cliente_nome")
-              .in("cliente_telefone", phoneSearch)).data
-          : null;
+              .in("cliente_telefone", phoneSearch),
+            (supabase as any)
+              .from("renovacao_outreach")
+              .select("phone,contratos_renovacao(cliente_nome)")
+              .in("phone", phoneSearch)
+              .not("renovacao_id", "is", null),
+          ]);
+          renovacaoRows = rr as any[];
+          outreachJoinRows = oo as any[];
+        }
         const addToMap = (phone: string | null | undefined, name: string | null | undefined) => {
           const k = phoneKey(phone);
           if (k && name && !nameMap.has(k)) nameMap.set(k, name);
@@ -274,7 +287,10 @@ export default function QueueBucketModal({
         ((leadRows as any[]) ?? []).forEach((l) => addToMap(l.whatsapp, l.name));
         ((churnRows as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
         ((alvoRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
-        ((renovacaoRows as any[]) ?? []).forEach((r) => addToMap(r.cliente_telefone, r.cliente_nome));
+        (renovacaoRows ?? []).forEach((r: any) => addToMap(r.cliente_telefone, r.cliente_nome));
+        (outreachJoinRows ?? []).forEach((o: any) =>
+          addToMap(o.phone, o.contratos_renovacao?.cliente_nome),
+        );
         if (nameMap.size) {
           result = result.map((r) =>
             r.client_name ? r : { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? null },
