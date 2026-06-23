@@ -1,0 +1,308 @@
+// renovacao-bulk-pilot: dispara N mensagens de renovação para um grupo de
+// planos (ex.: "200 MEGAS") como piloto. Sorteia aleatoriamente entre
+// candidatos elegíveis (pendentes, com telefone, ainda não disparados hoje).
+// Processa em background (EdgeRuntime.waitUntil) e retorna imediatamente.
+// Persona Cecilia, mesmas credenciais Meta Cloud do envio individual.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+
+async function ixcRequest(apiToken: string, endpoint: string, payload: Record<string, unknown>) {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Authorization: `Basic ${btoa(apiToken)}`,
+    ixcsoft: "listar",
+  };
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(payload)) params.append(k, String(v));
+  const res = await fetch(`${IXC_BASE_URL}/${endpoint}`, { method: "POST", headers, body: params.toString() });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+function onlyDigits(s: unknown): string {
+  return String(s ?? "").replace(/\D/g, "");
+}
+
+async function enrichPhoneFromIxc(admin: any, ixcToken: string, row: any): Promise<string | null> {
+  if (!ixcToken || !row.ixc_cliente_id) return null;
+  try {
+    const r = await ixcRequest(ixcToken, "cliente", {
+      qtype: "cliente.id", query: String(row.ixc_cliente_id), oper: "=", page: "1", rp: "1",
+    });
+    const rec = Array.isArray(r?.registros) ? r.registros[0] : null;
+    if (!rec) return null;
+    const phone = onlyDigits(rec.telefone_celular) || onlyDigits(rec.whatsapp) || onlyDigits(rec.fone) || onlyDigits(rec.telefone_primario);
+    if (phone && phone.length >= 10) {
+      await admin.from("contratos_renovacao").update({ cliente_telefone: phone }).eq("id", row.id);
+      return phone;
+    }
+  } catch (e) {
+    console.warn("[bulk-pilot] enrich fail", row.id, e);
+  }
+  return null;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function defaultMessage(nome: string | null, plano: string | null, dias: number | null): string {
+  const first = (nome || "").split(" ")[0] || "tudo bem";
+  const planoStr = plano ? ` do plano ${plano.trim()}` : "";
+  let urgencia: string;
+  if (dias == null) {
+    urgencia = `Estamos revisando seu contrato${planoStr} e queremos cuidar da sua renovação.`;
+  } else if (dias < 0) {
+    urgencia = `Seu contrato${planoStr} venceu há ${Math.abs(dias)} dias.`;
+  } else if (dias <= 30) {
+    urgencia = `Seu contrato${planoStr} vence em ${dias} dias.`;
+  } else {
+    urgencia = `Seu contrato${planoStr} vence em ${dias} dias e queremos garantir as melhores condições pra você.`;
+  }
+  return `Olá ${first}, aqui é a Cecilia da K2 Network. ${urgencia} Posso te apresentar as condições especiais de renovação? 💙`;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "method_not_allowed" }), {
+      status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+  const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+  try {
+    // Auth
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user } } = await userClient.auth.getUser();
+    if (!user) {
+      return new Response(JSON.stringify({ error: "unauthenticated" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", user.id);
+    const allowed = (roles ?? []).some((r: any) => ["admin", "supervisor"].includes(String(r.role)));
+    if (!allowed) {
+      return new Response(JSON.stringify({ error: "forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const plano = String(body?.plano_nome ?? "200 MEGAS").trim();
+    const limit = Math.max(1, Math.min(200, Number(body?.limit ?? 50)));
+    const dryRun = body?.dry_run === true;
+    const throttleMs = Math.max(500, Number(body?.throttle_ms ?? 3000));
+
+    const creds = getCloudCredentials();
+    if (!creds && !dryRun) {
+      return new Response(JSON.stringify({ error: "whatsapp_credentials_missing" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 1) Candidatos elegíveis
+    // Exclui quem já recebeu disparo desde 00:00 UTC de hoje (Cecilia/renovação).
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const { data: jaEnviados } = await admin
+      .from("renovacao_outreach")
+      .select("renovacao_id")
+      .gte("sent_at", startOfDay.toISOString())
+      .eq("persona", "Cecilia");
+    const excluidos = new Set((jaEnviados ?? []).map((r: any) => r.renovacao_id));
+
+    // Pool maior porque a maioria não tem telefone cadastrado e precisa enriquecimento via IXC.
+    // Sobreamostra ~10x e enriquece on-the-fly até atingir `limit` envios bem-sucedidos.
+    const poolSize = Math.min(2000, limit * 30);
+    const { data: pool, error: poolErr } = await admin
+      .from("contratos_renovacao")
+      .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao")
+      .eq("plano_nome", plano)
+      .eq("status_negociacao", "pendente")
+      .limit(poolSize);
+    if (poolErr) throw poolErr;
+
+    const candidatos = (pool ?? []).filter((r: any) => !excluidos.has(r.id));
+    // Fisher-Yates shuffle
+    for (let i = candidatos.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidatos[i], candidatos[j]] = [candidatos[j], candidatos[i]];
+    }
+    // Para dry-run, mostra os primeiros candidatos (enriquece os 5 primeiros para o preview)
+    const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+
+    if (dryRun) {
+      // Enriquece os 5 primeiros pra mostrar telefones reais no preview
+      const previewRows = candidatos.slice(0, 5);
+      for (const r of previewRows) {
+        if (!r.cliente_telefone) {
+          r.cliente_telefone = await enrichPhoneFromIxc(admin, IXC_TOKEN, r);
+        }
+      }
+      return new Response(JSON.stringify({
+        ok: true, dry_run: true, plano,
+        pool_size: pool?.length ?? 0,
+        ja_enviados_hoje: excluidos.size,
+        candidatos: candidatos.length,
+        escolhidos: Math.min(limit, candidatos.length),
+        preview: previewRows.map((r: any) => ({
+          renovacao_id: r.id,
+          cliente_nome: r.cliente_nome,
+          telefone: r.cliente_telefone,
+          dias_para_vencer: r.dias_para_vencer,
+        })),
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (candidatos.length === 0) {
+      return new Response(JSON.stringify({
+        ok: true, plano, attempted: 0,
+        message: "Sem candidatos elegíveis (pendentes, não disparados hoje)",
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // 2) Processa em background. Retorna imediatamente.
+    const runId = crypto.randomUUID();
+    const maxTentativas = Math.min(candidatos.length, limit * 6);
+    console.log(`[renovacao-bulk-pilot] run=${runId} plano="${plano}" alvo=${limit} pool=${candidatos.length} throttle=${throttleMs}ms by=${user.id}`);
+
+    const work = (async () => {
+      let sent = 0, failed = 0, blocked = 0, noPhone = 0, tentativas = 0;
+      for (const row of candidatos) {
+        if (sent >= limit || tentativas >= maxTentativas) break;
+        tentativas++;
+        try {
+          // Enriquece telefone se faltar
+          let phoneRaw = row.cliente_telefone;
+          if (!phoneRaw) {
+            phoneRaw = await enrichPhoneFromIxc(admin, IXC_TOKEN, row);
+          }
+          if (!phoneRaw) { noPhone++; continue; }
+
+          const guard = await checkOutbound(admin, {
+            phone: phoneRaw,
+            clientId: row.ixc_cliente_id,
+            contractId: row.ixc_contrato_id,
+            queueKey: "renovacao",
+          });
+          if (!guard.allowed) {
+            blocked++;
+            await admin.from("renovacao_outreach").insert({
+              renovacao_id: row.id,
+              ixc_contrato_id: row.ixc_contrato_id,
+              ixc_cliente_id: row.ixc_cliente_id,
+              phone: phoneRaw,
+              persona: "Cecilia",
+              status: "failed",
+              failure_category: guard.reason === "optout" ? "optout" : "blocked",
+              failure_reason: `${guard.reason}: ${guard.message ?? ""}`.slice(0, 500),
+              triggered_by: user.id,
+              metadata: { pilot_run_id: runId },
+            });
+            continue;
+          }
+
+          const phone = sanitizePhone(phoneRaw);
+          const text = defaultMessage(row.cliente_nome, row.plano_nome, row.dias_para_vencer);
+          const result = await sendText(creds!, phone, text);
+
+          await admin.from("renovacao_outreach").insert({
+            renovacao_id: row.id,
+            ixc_contrato_id: row.ixc_contrato_id,
+            ixc_cliente_id: row.ixc_cliente_id,
+            phone,
+            persona: "Cecilia",
+            template_name: "renovacao_pilot_200mb_v1",
+            status: result.ok ? "sent" : "failed",
+            failure_category: result.ok ? null : "meta_error",
+            failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
+            meta_message_id: result.messageId ?? null,
+            triggered_by: user.id,
+            metadata: { pilot_run_id: runId },
+          });
+
+          if (result.ok) {
+            sent++;
+            await logOutbound(admin, {
+              phone, queueKey: "renovacao", functionName: "renovacao-bulk-pilot",
+            });
+            await admin.from("contratos_renovacao")
+              .update({
+                status_negociacao: "em_negociacao",
+                ultimo_contato_at: new Date().toISOString(),
+                responsavel_user_id: user.id,
+              })
+              .eq("id", row.id);
+
+            try {
+              const { data: existing } = await admin
+                .from("whatsapp_conversations")
+                .select("id")
+                .eq("phone", phone)
+                .order("last_message_at", { ascending: false })
+                .limit(1).maybeSingle();
+              const nowIso = new Date().toISOString();
+              if (existing?.id) {
+                await admin.from("whatsapp_conversations")
+                  .update({ queue_key: "renovacao", status: "open", last_message_at: nowIso, updated_at: nowIso })
+                  .eq("id", existing.id);
+              } else {
+                await admin.from("whatsapp_conversations")
+                  .insert({ phone, queue_key: "renovacao", status: "open", last_message_at: nowIso });
+              }
+            } catch (e) {
+              console.warn("[renovacao-bulk-pilot] convo upsert fail:", e);
+            }
+            await sleep(throttleMs);
+          } else {
+            failed++;
+          }
+        } catch (e) {
+          failed++;
+          console.error("[renovacao-bulk-pilot] row fail:", row.id, e);
+        }
+      }
+      console.log(`[renovacao-bulk-pilot] run=${runId} DONE sent=${sent} failed=${failed} blocked=${blocked} sem_telefone=${noPhone} tentativas=${tentativas}`);
+    })();
+
+    // @ts-ignore EdgeRuntime existe no Deno deploy do Supabase
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) {
+      // @ts-ignore
+      EdgeRuntime.waitUntil(work);
+    } else {
+      work.catch((e) => console.error("[renovacao-bulk-pilot] bg fail:", e));
+    }
+
+    const etaSec = Math.ceil((limit * (throttleMs + 1500)) / 1000); // throttle + ~1.5s por IXC/Meta
+    return new Response(JSON.stringify({
+      ok: true, plano, run_id: runId,
+      attempted: limit,
+      pool_size: pool?.length ?? 0,
+      candidatos: candidatos.length,
+      ja_enviados_hoje: excluidos.size,
+      eta_seconds: etaSec,
+      message: `Piloto iniciado em background — meta de ${limit} envios. Acompanhe os KPIs.`,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e) {
+    console.error("[renovacao-bulk-pilot] error:", e);
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
