@@ -1176,7 +1176,7 @@ export default function K2TalksAgentWorkspace({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {allowQueueFilter && <SelectItem value="all">Todas as filas</SelectItem>}
+                {(allowQueueFilter || selectableQueues.length > 1) && <SelectItem value="all">Todas as filas</SelectItem>}
                 {selectableQueues.map((q) => <SelectItem key={q.key} value={q.key}>{q.name}</SelectItem>)}
               </SelectContent>
             </Select>
