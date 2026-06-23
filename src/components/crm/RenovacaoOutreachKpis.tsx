@@ -298,7 +298,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
                       <TableHead className="text-slate-400">Status</TableHead>
                       {kind === "reagendados"
                         ? <TableHead className="text-slate-400">Próxima tentativa</TableHead>
-                        : <TableHead className="text-slate-400">Enviado em</TableHead>}
+                        : kind === "renovados"
+                          ? <TableHead className="text-slate-400">Renovado em</TableHead>
+                          : <TableHead className="text-slate-400">Enviado em</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -317,7 +319,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
                           </Badge>
                         </TableCell>
                         <TableCell className="text-slate-500 text-xs tabular-nums">
-                          {formatDateTime(kind === "reagendados" ? r.proxima_tentativa_at ?? null : r.sent_at)}
+                          {kind === "renovados"
+                            ? (r.proxima_tentativa_at ? new Date(r.proxima_tentativa_at + "T00:00:00").toLocaleDateString("pt-BR") : "—")
+                            : formatDateTime(kind === "reagendados" ? r.proxima_tentativa_at ?? null : r.sent_at)}
                         </TableCell>
                       </TableRow>
                     ))}
