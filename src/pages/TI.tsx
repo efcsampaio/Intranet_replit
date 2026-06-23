@@ -17,7 +17,7 @@ const TI = () => {
     <div className={pageBgClass}>
       <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
       <DashboardSidebar mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
-      <main className="container mx-auto px-4 py-6 max-w-6xl">
+      <main className="crm-scope container mx-auto px-4 py-6 max-w-6xl">
         <div className="mb-4">
           <h1 className="text-xl font-semibold">TI</h1>
           <p className="text-sm text-muted-foreground">
