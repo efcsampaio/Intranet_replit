@@ -99,6 +99,8 @@ export function AdminRetencaoFinal() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dispatching, setDispatching] = useState(false);
+  const [dispatchDialogOpen, setDispatchDialogOpen] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<string>("retencaofinalespecial1");
   const [enriching, setEnriching] = useState(false);
   const [deleteScope, setDeleteScope] = useState<null | "filtered" | "all">(null);
   const [deleting, setDeleting] = useState(false);
