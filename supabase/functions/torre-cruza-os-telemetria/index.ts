@@ -34,7 +34,11 @@ async function ixcRequest(endpoint: string, payload: Record<string, unknown>, li
   const r = await fetch(`${IXC_BASE_URL}/${endpoint}`, { method: "POST", headers, body: params.toString() });
   const text = await r.text();
   if (!r.ok) throw new Error(`IXC ${endpoint} ${r.status}: ${text.slice(0, 300)}`);
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`IXC ${endpoint} non-json (HTTP ${r.status}): ${text.slice(0, 400)}`);
+  }
 }
 
 // Haversine — distância em metros
@@ -68,48 +72,92 @@ Deno.serve(async (req) => {
   const supa = createClient(SUPABASE_URL, SERVICE_ROLE);
 
   try {
-    // 1) Veículos com técnico IXC mapeado
+    // 1) Veículos ativos (não exige mais ixc_funcionario_id — vamos casar por nome)
     let vq = supa
       .from("torre_veiculos_mapeamento")
       .select("vehicle_id, nome_tecnico, user_id, ixc_funcionario_id")
-      .eq("ativo", true)
-      .not("ixc_funcionario_id", "is", null);
+      .eq("ativo", true);
     if (onlyVehicle) vq = vq.eq("vehicle_id", onlyVehicle);
     const { data: veiculos, error: vErr } = await vq;
     if (vErr) throw vErr;
 
-    const dayStart = `${dia} 00:00:00`;
-    const dayEnd = `${dia} 23:59:59`;
     const dayStartIso = `${dia}T00:00:00-03:00`;
     const dayEndIso = `${dia}T23:59:59-03:00`;
+
+    // helpers de normalização de nome
+    const normalize = (s: string) =>
+      (s ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9 ]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const nameFromVehicle = (s: string) => normalize(String(s ?? "").split(" - ").slice(-1)[0] ?? "");
+
+    // 1.5) Busca TODAS as OS do dia 1x (paginado)
+    const allOsDia: any[] = [];
+    {
+      let page = 1;
+      while (true) {
+        const r = await ixcRequest("su_oss_chamado", {
+          qtype: "su_oss_chamado.data_fechamento",
+          query: dia,
+          oper: "L",
+          page: String(page),
+          rp: "500",
+          sortname: "su_oss_chamado.id",
+          sortorder: "desc",
+        });
+        const list: any[] = Array.isArray(r?.registros) ? r.registros : [];
+        allOsDia.push(...list);
+        if (list.length < 500) break;
+        page += 1;
+        if (page > 10) break;
+      }
+    }
+    const osFinalizadas = allOsDia.filter((o) => {
+      if (String(o.status ?? "").toUpperCase() !== "F") return false;
+      const d = String(o.data_fechamento ?? o.data_final ?? "").slice(0, 10);
+      return d === dia;
+    });
+    const osPorTecnico: Record<string, any[]> = {};
+    for (const o of osFinalizadas) {
+      const tid = String(o.id_tecnico ?? o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? "");
+      if (!tid) continue;
+      (osPorTecnico[tid] ??= []).push(o);
+    }
+
+    // 1.6) Resolve nome do funcionario pra cada id_tecnico distinto
+    const tecnicoNome: Record<string, string> = {};
+    await Promise.all(Object.keys(osPorTecnico).map(async (tid) => {
+      try {
+        const r = await ixcRequest("funcionarios", { qtype: "funcionarios.id", query: tid, oper: "=", page: "1", rp: "1" });
+        const f = r?.registros?.[0];
+        tecnicoNome[tid] = normalize(f?.funcionario ?? f?.nome ?? "");
+      } catch { /* ignore */ }
+    }));
+
+    // 1.7) Casa veículos por nome com id_tecnico
+    const vehicleToTid: Record<string, string> = {};
+    for (const v of veiculos ?? []) {
+      const tokens = nameFromVehicle(v.nome_tecnico ?? "").split(" ").filter((t) => t.length >= 3);
+      if (tokens.length === 0) continue;
+      const hits = Object.entries(tecnicoNome).filter(([, name]) => tokens.every((t) => name.includes(t)));
+      if (hits.length === 1) vehicleToTid[v.vehicle_id] = hits[0][0];
+    }
 
     const result: any[] = [];
 
     for (const v of veiculos ?? []) {
       const detail: any = { vehicle_id: v.vehicle_id, nome_tecnico: v.nome_tecnico };
-
-      // 2) OS finalizadas do técnico no dia (por data_fechamento)
-      let osList: any[] = [];
-      try {
-        const r = await ixcRequest("su_oss_chamado", {
-          qtype: "su_oss_chamado.data_fechamento",
-          query: "",
-          page: "1",
-          rp: "500",
-          sortname: "su_oss_chamado.data_fechamento",
-          sortorder: "asc",
-          grid_param: JSON.stringify([
-            { TB: "su_oss_chamado.data_fechamento", OP: ">=", P: dayStart },
-            { TB: "su_oss_chamado.data_fechamento", OP: "<=", P: dayEnd },
-            { TB: "su_oss_chamado.id_responsavel_tecnico", OP: "=", P: v.ixc_funcionario_id },
-            { TB: "su_oss_chamado.status", OP: "=", P: "F" },
-          ]),
-        });
-        osList = Array.isArray(r?.registros) ? r.registros : [];
-      } catch (e) {
-        detail.ixc_error = (e as Error).message;
-      }
+      const tid = vehicleToTid[v.vehicle_id];
+      const osList: any[] = tid ? (osPorTecnico[tid] ?? []) : [];
+      detail.tecnico_id_ixc = tid ?? null;
       detail.os_total = osList.length;
+
+
+
 
       // 3) Coordenadas dos clientes das OS (clientes_geolocalizacao)
       const clientIds = [...new Set(osList.map((o) => String(o.id_cliente ?? "")).filter(Boolean))];

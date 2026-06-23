@@ -55,7 +55,7 @@ export default function TorrePerformance() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">Performance diária (últimos 200 registros)</CardTitle>
-        <Button size="sm" variant="outline" onClick={cruzar} disabled={cruzando}>
+        <Button size="sm" onClick={cruzar} disabled={cruzando} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold shadow-lg shadow-cyan-500/30">
           {cruzando ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Sparkles className="h-4 w-4 mr-1" />}
           Cruzar OS × telemetria (hoje)
         </Button>
