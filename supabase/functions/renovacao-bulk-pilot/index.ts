@@ -127,23 +127,26 @@ Deno.serve(async (req) => {
       .eq("persona", "Cecilia");
     const excluidos = new Set((jaEnviados ?? []).map((r: any) => r.renovacao_id));
 
-    // Pega um pool maior (10x limit) e sorteia para evitar viés do ORDER BY
-    const poolSize = Math.min(1000, limit * 10);
+    // Pool maior porque a maioria não tem telefone cadastrado e precisa enriquecimento via IXC.
+    // Sobreamostra ~10x e enriquece on-the-fly até atingir `limit` envios bem-sucedidos.
+    const poolSize = Math.min(2000, limit * 30);
     const { data: pool, error: poolErr } = await admin
       .from("contratos_renovacao")
       .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao")
       .eq("plano_nome", plano)
       .eq("status_negociacao", "pendente")
-      .not("cliente_telefone", "is", null)
       .limit(poolSize);
     if (poolErr) throw poolErr;
 
     const candidatos = (pool ?? []).filter((r: any) => !excluidos.has(r.id));
-    // Fisher-Yates shuffle parcial
+    // Fisher-Yates shuffle
     for (let i = candidatos.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [candidatos[i], candidatos[j]] = [candidatos[j], candidatos[i]];
     }
+    // Para dry-run, mostra os primeiros candidatos (enriquece os 5 primeiros para o preview)
+    const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+    const escolhidos = candidatos.slice(0, limit);
     const escolhidos = candidatos.slice(0, limit);
 
     if (dryRun) {
