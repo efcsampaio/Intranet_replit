@@ -267,16 +267,47 @@ Deno.serve(async (req) => {
                 .order("last_message_at", { ascending: false })
                 .limit(1).maybeSingle();
               const nowIso = new Date().toISOString();
-              if (existing?.id) {
+              let convId: string | null = existing?.id ?? null;
+              if (convId) {
                 await admin.from("whatsapp_conversations")
                   .update({ queue_key: "renovacao", status: "open", last_message_at: nowIso, updated_at: nowIso })
-                  .eq("id", existing.id);
+                  .eq("id", convId);
               } else {
-                await admin.from("whatsapp_conversations")
-                  .insert({ phone, queue_key: "renovacao", status: "open", last_message_at: nowIso });
+                const { data: ins } = await admin.from("whatsapp_conversations")
+                  .insert({ phone, queue_key: "renovacao", status: "open", last_message_at: nowIso })
+                  .select("id").maybeSingle();
+                convId = ins?.id ?? null;
+              }
+
+              // Renderiza o corpo aprovado do template para exibição no histórico.
+              const templateBody =
+                `🎁 *Presente exclusivo para você*\n\n` +
+                `Olá ${firstName}! 🎉\n\n` +
+                `Temos uma novidade especial pra você!\n\n` +
+                `Agradecemos por fazer parte da nossa história e confiar na K2 durante todo esse tempo. 💙\n\n` +
+                `Como reconhecimento pela sua parceria, você acaba de ganhar um presente exclusivo: *+100 Mega* na sua conexão, sem nenhum custo adicional! 🚀\n\n` +
+                `De *${velocidadeAtual} Mega* ➡️ *${velocidadeNova} Mega* ✨\n\n` +
+                `Mais velocidade pra você assistir, jogar, trabalhar e aproveitar tudo o que ama, com a qualidade K2 de sempre. ⚡\n\n` +
+                `Esse presente é nosso jeito de dizer: obrigado por caminhar com a gente. 🧡\n\n` +
+                `[ Quero meu presente ]  [ Falar com atendente ]  [ Agora não ]`;
+
+              if (convId) {
+                await admin.from("whatsapp_messages").insert({
+                  conversation_id: convId,
+                  role: "assistant",
+                  content: templateBody,
+                  status: "sent",
+                  wa_message_id: result.messageId ?? null,
+                  metadata: {
+                    source: "renovacao-bulk-pilot",
+                    template: "renovacao_presente_mega_v1",
+                    variables: { nome: firstName, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova },
+                    pilot_run_id: runId,
+                  },
+                });
               }
             } catch (e) {
-              console.warn("[renovacao-bulk-pilot] convo upsert fail:", e);
+              console.warn("[renovacao-bulk-pilot] convo/msg upsert fail:", e);
             }
             await sleep(throttleMs);
           } else {
