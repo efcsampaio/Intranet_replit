@@ -4,7 +4,7 @@
 // Processa em background (EdgeRuntime.waitUntil) e retorna imediatamente.
 // Persona Cecilia, mesmas credenciais Meta Cloud do envio individual.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { getCloudCredentials, sendTemplate, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
