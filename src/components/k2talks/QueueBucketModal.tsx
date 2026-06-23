@@ -399,7 +399,7 @@ export default function QueueBucketModal({
             </div>
           ) : (
             <ul className="divide-y divide-white/5">
-              {filteredRows.map((r) => (
+              {pagedRows.map((r) => (
                 <li key={r.id}>
                   <button
                     type="button"
@@ -438,6 +438,36 @@ export default function QueueBucketModal({
               ))}
             </ul>
           )}
+        </div>
+        {!loading && filteredRows.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2">
+            <span>
+              {(currentPage - 1) * PAGE_SIZE + 1}–
+              {Math.min(currentPage * PAGE_SIZE, filteredRows.length)} de {filteredRows.length}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-2 py-1 rounded border border-white/10 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                ← Anterior
+              </button>
+              <span className="tabular-nums">
+                {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-2 py-1 rounded border border-white/10 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Próxima →
+              </button>
+            </div>
+          </div>
+        )}
         </div>
       </DialogContent>
     </Dialog>
