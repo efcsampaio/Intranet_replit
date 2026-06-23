@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, Route } from "lucide-react";
 import { toast } from "sonner";
 
 type Row = {
@@ -23,6 +23,7 @@ export default function TorrePerformance() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [cruzando, setCruzando] = useState(false);
+  const [importando, setImportando] = useState(false);
 
   const load = async () => {
     const { data } = await supabase
@@ -51,14 +52,34 @@ export default function TorrePerformance() {
     }
   };
 
+  const importarTrilha = async () => {
+    setImportando(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("torre-mobiltracker-trail");
+      if (error) throw error;
+      const r: any = data;
+      toast.success(`Trilha importada — ${r?.inseridos ?? 0} pontos novos (${r?.veiculos ?? 0} veículos)`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao importar trilha");
+    } finally {
+      setImportando(false);
+    }
+  };
+
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
         <CardTitle className="text-base">Performance diária (últimos 200 registros)</CardTitle>
-        <Button size="sm" onClick={cruzar} disabled={cruzando} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold shadow-lg shadow-cyan-500/30">
-          {cruzando ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Sparkles className="h-4 w-4 mr-1" />}
-          Cruzar OS × telemetria (hoje)
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={importarTrilha} disabled={importando} className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold shadow-lg shadow-emerald-500/30">
+            {importando ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Route className="h-4 w-4 mr-1" />}
+            Importar trilha (hoje)
+          </Button>
+          <Button size="sm" onClick={cruzar} disabled={cruzando} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold shadow-lg shadow-cyan-500/30">
+            {cruzando ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Sparkles className="h-4 w-4 mr-1" />}
+            Cruzar OS × telemetria (hoje)
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
