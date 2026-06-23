@@ -1434,12 +1434,76 @@ Deno.serve(async (req) => {
           ackText.length <= 25 &&
           /^(ok|okay|okey|blz|beleza|ciente|certo|combinado|perfeito|show|tranquilo|tranquilow|valeu|vlw|obrigad[oa]|obg|grat[oa]|tá|ta|tá bom|ta bom|tudo bem|👍+|🙏+|✅+|💙+|❤️+|👌+|😊+)$/u.test(ackText);
 
+        // Detecta perguntas comerciais (upgrade de plano, novos canais, valores,
+        // contratação) que NÃO devem ir pra fila de agendamento — devem ser
+        // redirecionadas pro canal oficial comercial 0800 591 2660.
+        const commercialText = (text || "").toLowerCase();
+        const isCommercialIntent =
+          !isSimpleAck &&
+          /(canais?|canal|combo|hbo|premiere|telecine|globoplay|paramount|disney|max\b|netflix|streaming|adicionar|colocar|incluir|upgrade|mudar (de )?plano|trocar (de )?plano|aumentar (a )?velocidade|fazer (um )?upgrade|quanto custa|qual (o )?valor|qual (o )?preço|plano de \d|mega|giga)/i.test(commercialText);
+
         console.log(
           "[webhook] inbound during installation flow — suppressing AI:",
           pendingInstall.id,
           "status=", pendingInstall.status_contato,
           "ack=", isSimpleAck,
+          "commercial=", isCommercialIntent,
         );
+
+        if (isCommercialIntent) {
+          // Responde redirecionando para o canal comercial oficial e NÃO joga
+          // a conversa na fila Agenda (não é demanda do time de instalação).
+          const redirectText =
+            "Oi! 💙 Aqui esse canal é só pra acompanhar sua instalação, então não consigo te passar valores ou mexer no seu plano por aqui 🙏. Pra falar de canais, planos e upgrades, chama nosso comercial direto no WhatsApp: https://wa.me/5508005912660 — eles te atendem rapidinho!";
+          try {
+            const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+            const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+            if (WA_TOKEN && WA_PHONE_ID) {
+              const r = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${WA_TOKEN}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  messaging_product: "whatsapp",
+                  to: phone,
+                  type: "text",
+                  text: { body: redirectText, preview_url: false },
+                }),
+              });
+              const respBody = await r.text().catch(() => "");
+              console.log("[webhook] commercial redirect sent:", r.status, respBody.slice(0, 200));
+              await admin.from("whatsapp_messages").insert({
+                conversation_id: conversationId,
+                role: "assistant",
+                content: redirectText,
+                metadata: { kind: "commercial_redirect_during_installation", installation_contact_id: pendingInstall.id },
+              });
+              try {
+                await admin.from("bot_support_redirect_log").insert({
+                  conversation_id: conversationId,
+                  phone,
+                  client_message: text || null,
+                  bot_reply: redirectText,
+                  trigger: "commercial_during_installation",
+                });
+              } catch (_) { /* tabela opcional */ }
+            }
+          } catch (e) {
+            console.warn("[webhook] commercial redirect send failed:", e);
+          }
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              ai_suppressed: "pending_installation",
+              commercial_redirect: true,
+              installation_contact_id: pendingInstall.id,
+              conversation_id: conversationId,
+            }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
 
         if (!isSimpleAck) {
           await admin
