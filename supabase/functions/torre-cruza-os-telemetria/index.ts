@@ -92,43 +92,41 @@ Deno.serve(async (req) => {
     for (const v of veiculos ?? []) {
       const detail: any = { vehicle_id: v.vehicle_id, nome_tecnico: v.nome_tecnico };
 
-      // 2) OS finalizadas do técnico no dia (filtra por id_responsavel_tecnico + data)
+      // 2) OS finalizadas do dia (paginado) e filtra por id_tecnico do veículo
       let osList: any[] = [];
       try {
-        const r = await ixcRequest("su_oss_chamado", {
-          qtype: "su_oss_chamado.data_fechamento",
-          query: dia,
-          oper: "L",
-          page: "1",
-          rp: "500",
-          sortname: "su_oss_chamado.id",
-          sortorder: "desc",
-        });
-        const allList: any[] = Array.isArray(r?.registros) ? r.registros : [];
+        const allList: any[] = [];
+        let page = 1;
+        while (true) {
+          const r = await ixcRequest("su_oss_chamado", {
+            qtype: "su_oss_chamado.data_fechamento",
+            query: dia,
+            oper: "L",
+            page: String(page),
+            rp: "500",
+            sortname: "su_oss_chamado.id",
+            sortorder: "desc",
+          });
+          const list: any[] = Array.isArray(r?.registros) ? r.registros : [];
+          allList.push(...list);
+          if (list.length < 500) break;
+          page += 1;
+          if (page > 10) break; // safeguard
+        }
         const fid = String(v.ixc_funcionario_id);
         osList = allList.filter((o) => {
           if (String(o.status ?? "").toUpperCase() !== "F") return false;
-          const tid = String(o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? o.id_tecnico ?? "");
+          const tid = String(o.id_tecnico ?? o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? "");
           if (tid !== fid) return false;
-          const d = String(o.data_fechamento ?? o.data_final ?? o.data_hora_final ?? "").slice(0, 10);
+          const d = String(o.data_fechamento ?? o.data_final ?? "").slice(0, 10);
           return d === dia;
         });
         detail.os_dia_total = allList.length;
-        detail.sample = allList.slice(0, 1).map((o) => ({
-          id: o.id,
-          status: o.status,
-          data_fechamento: o.data_fechamento,
-          data_final: o.data_final,
-          id_responsavel_tecnico: o.id_responsavel_tecnico,
-          id_responsavel: o.id_responsavel,
-          id_funcionario: o.id_funcionario,
-          id_tecnico: o.id_tecnico,
-        }));
-        detail.tec_distintos = [...new Set(allList.map((o) => String(o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? o.id_tecnico ?? "")))].filter(Boolean).slice(0, 20);
       } catch (e) {
         detail.ixc_error = (e as Error).message;
       }
       detail.os_total = osList.length;
+
 
       // 3) Coordenadas dos clientes das OS (clientes_geolocalizacao)
       const clientIds = [...new Set(osList.map((o) => String(o.id_cliente ?? "")).filter(Boolean))];
