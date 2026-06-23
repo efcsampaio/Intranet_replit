@@ -334,8 +334,21 @@ const K2TalksQueueDetail = () => {
           .select("id,status,assigned_to,assigned_at,created_at,last_message_at,human_handoff")
           .eq("queue_key", q.key)
           .limit(2000);
-        const list = ((data as any[]) ?? []);
+        let list = ((data as any[]) ?? []);
         const isClosed = (s: string) => ["closed", "encerrada", "encerrado", "finalizado", "finalizada"].includes((s || "").toLowerCase());
+
+        // Fila Renovação: só conta conversas em que o cliente já interagiu (mensagem inbound).
+        if (q.key === "renovacao" && list.length > 0) {
+          const ids = list.map((c) => c.id);
+          const { data: inboundMsgs } = await (supabase as any)
+            .from("whatsapp_messages")
+            .select("conversation_id")
+            .in("conversation_id", ids)
+            .eq("role", "user");
+          const withInbound = new Set(((inboundMsgs as any[]) ?? []).map((m) => m.conversation_id));
+          list = list.filter((c) => withInbound.has(c.id));
+        }
+
         fila = list.filter((c) => !c.assigned_to && !isClosed(c.status)).length;
         emAt = list.filter((c) => c.assigned_to && !isClosed(c.status)).length;
         aguardPag = 0;
@@ -467,8 +480,23 @@ const K2TalksQueueDetail = () => {
           .select("id,phone,status,last_message_at,assigned_to,queue_key,human_handoff,leads(name)")
           .eq("queue_key", q.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
-          .limit(50);
-        const wcRows: any[] = (data as any) ?? [];
+          .limit(200);
+        let wcRows: any[] = (data as any) ?? [];
+
+        // Fila Renovação: só entram conversas em que o cliente já interagiu (mensagem inbound).
+        if (q.key === "renovacao" && wcRows.length > 0) {
+          const ids = wcRows.map((r) => r.id);
+          const { data: inboundMsgs } = await (supabase as any)
+            .from("whatsapp_messages")
+            .select("conversation_id")
+            .in("conversation_id", ids)
+            .eq("role", "user");
+          const withInbound = new Set(((inboundMsgs as any[]) ?? []).map((m) => m.conversation_id));
+          wcRows = wcRows.filter((r) => withInbound.has(r.id)).slice(0, 50);
+        } else {
+          wcRows = wcRows.slice(0, 50);
+        }
+
 
         const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
         const localPhones = Array.from(
