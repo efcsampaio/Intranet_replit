@@ -237,7 +237,47 @@ export default function K2TalksAgentWorkspace({
       const { data, error } = await (supabase as any)
         .rpc("k2talks_list_whatsapp_conversations", { _queue_keys: whatsappKeys, _limit: 500 });
       if (error) console.warn("K2Talks whatsapp_conversations load failed", error.message);
-      const wcRows = ((data as any[]) ?? []);
+      let wcRows = ((data as any[]) ?? []);
+
+      // Renovação: só incluir conversas onde o cliente JÁ INTERAGIU (mensagem inbound).
+      // Também calcula last_inbound_at e contagem inicial de "unread" (inbounds trailing
+      // sem resposta do bot/operador) para acender o badge amarelo na lista.
+      const inboundMetaByConv = new Map<
+        string,
+        { lastInboundAt: string | null; trailingInbound: number }
+      >();
+      const renovacaoConvIds = wcRows
+        .filter((r) => r.queue_key === "renovacao")
+        .map((r) => r.id);
+      if (renovacaoConvIds.length) {
+        const { data: msgs } = await (supabase as any)
+          .from("whatsapp_messages")
+          .select("conversation_id,role,created_at")
+          .in("conversation_id", renovacaoConvIds)
+          .order("created_at", { ascending: true });
+        ((msgs as any[]) ?? []).forEach((m) => {
+          const isInbound = m.role === "user" || m.role === "client";
+          const entry =
+            inboundMetaByConv.get(m.conversation_id) ?? {
+              lastInboundAt: null,
+              trailingInbound: 0,
+            };
+          if (isInbound) {
+            entry.lastInboundAt = m.created_at;
+            entry.trailingInbound += 1;
+          } else {
+            entry.trailingInbound = 0; // operador/bot respondeu → zera badge
+          }
+          inboundMetaByConv.set(m.conversation_id, entry);
+        });
+        // Filtra: só conversas com pelo menos uma inbound
+        wcRows = wcRows.filter((r) =>
+          r.queue_key === "renovacao"
+            ? inboundMetaByConv.get(r.id)?.lastInboundAt
+            : true,
+        );
+      }
+
       const convIds = wcRows.map((r) => r.id);
       const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
       const localPhones = Array.from(
@@ -275,10 +315,38 @@ export default function K2TalksAgentWorkspace({
           if (c.phone && c.client_name) nameByLocalPhone.set(c.phone, c.client_name);
         });
       }
+      // Renovação: nomes vêm de contratos_renovacao (sem 55) e, como fallback,
+      // de renovacao_outreach → contratos_renovacao quando o telefone da conversa
+      // diferir do cadastrado mas tiver sido alvo do disparo.
+      if (enabledKeys.has("renovacao") && (localPhones.length || phones.length)) {
+        const [{ data: rr }, { data: oo }] = await Promise.all([
+          (supabase as any)
+            .from("contratos_renovacao")
+            .select("cliente_telefone,cliente_nome")
+            .in("cliente_telefone", localPhones),
+          (supabase as any)
+            .from("renovacao_outreach")
+            .select("phone,contratos_renovacao(cliente_nome)")
+            .in("phone", phones)
+            .not("renovacao_id", "is", null),
+        ]);
+        ((rr as any[]) ?? []).forEach((r) => {
+          if (r.cliente_telefone && r.cliente_nome && !nameByLocalPhone.has(r.cliente_telefone)) {
+            nameByLocalPhone.set(r.cliente_telefone, r.cliente_nome);
+          }
+        });
+        ((oo as any[]) ?? []).forEach((o: any) => {
+          const nm = o.contratos_renovacao?.cliente_nome;
+          if (o.phone && nm && !nameByPhone.has(o.phone)) nameByPhone.set(o.phone, nm);
+        });
+      }
       wcRows.forEach((c) => {
         const key = c.queue_key;
         if (!enabledKeys.has(key)) return;
         const local = c.phone?.startsWith("55") ? c.phone.slice(2) : c.phone;
+        const inboundMeta = inboundMetaByConv.get(c.id);
+        const initialUnread = inboundMeta?.trailingInbound ?? 0;
+        const trackedUnread = waUnreadRef.current[c.id];
         rows.push({
           id: c.id,
           source: "whatsapp",
@@ -294,7 +362,8 @@ export default function K2TalksAgentWorkspace({
           assigned_to: c.assigned_to,
           assigned_at: c.assigned_at,
           last_message_at: c.last_message_at,
-          unread_count: waUnreadRef.current[c.id] || 0,
+          last_inbound_at: inboundMeta?.lastInboundAt ?? null,
+          unread_count: trackedUnread != null ? trackedUnread : initialUnread,
         });
       });
 
