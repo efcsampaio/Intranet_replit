@@ -96,21 +96,24 @@ Deno.serve(async (req) => {
       let osList: any[] = [];
       try {
         const r = await ixcRequest("su_oss_chamado", {
-          qtype: "su_oss_chamado.id_responsavel_tecnico",
-          query: String(v.ixc_funcionario_id),
-          oper: "=",
+          qtype: "su_oss_chamado.data_fechamento",
+          query: dia,
+          oper: "L",
           page: "1",
           rp: "500",
           sortname: "su_oss_chamado.id",
           sortorder: "desc",
         });
         const allList: any[] = Array.isArray(r?.registros) ? r.registros : [];
-        // filtra localmente por status F e data_fechamento no dia
+        const fid = String(v.ixc_funcionario_id);
         osList = allList.filter((o) => {
           if (String(o.status ?? "").toUpperCase() !== "F") return false;
+          const tid = String(o.id_responsavel_tecnico ?? o.id_responsavel ?? o.id_funcionario ?? o.id_tecnico ?? "");
+          if (tid !== fid) return false;
           const d = String(o.data_fechamento ?? o.data_final ?? o.data_hora_final ?? "").slice(0, 10);
           return d === dia;
         });
+        detail.os_dia_total = allList.length;
       } catch (e) {
         detail.ixc_error = (e as Error).message;
       }
