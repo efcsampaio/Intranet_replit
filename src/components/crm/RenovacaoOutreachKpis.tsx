@@ -186,6 +186,42 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
             sent_at: r.ultimo_contato_at,
             proxima_tentativa_at: r.proxima_tentativa_at,
           })));
+        } else if (kind === "renovados") {
+          // Cruza outreach × contratos com data_renovacao_efetiva
+          const [outreachRes, contratosRes] = await Promise.all([
+            supabase
+              .from("renovacao_outreach")
+              .select("renovacao_id, sent_at")
+              .not("renovacao_id", "is", null)
+              .order("sent_at", { ascending: true })
+              .limit(20000),
+            supabase
+              .from("contratos_renovacao")
+              .select("id, cliente_nome, cliente_telefone, status_negociacao, data_renovacao_efetiva")
+              .not("data_renovacao_efetiva", "is", null)
+              .order("data_renovacao_efetiva", { ascending: false })
+              .limit(20000),
+          ]);
+          if (outreachRes.error) throw outreachRes.error;
+          if (contratosRes.error) throw contratosRes.error;
+          const firstSent = new Map<string, string>();
+          for (const r of (outreachRes.data ?? []) as Array<{ renovacao_id: string; sent_at: string }>) {
+            const prev = firstSent.get(r.renovacao_id);
+            if (!prev || r.sent_at < prev) firstSent.set(r.renovacao_id, r.sent_at);
+          }
+          const filtered = ((contratosRes.data ?? []) as Array<any>)
+            .map((c) => ({ c, sent: firstSent.get(c.id) }))
+            .filter(({ c, sent }) => sent && c.data_renovacao_efetiva && c.data_renovacao_efetiva >= sent.slice(0, 10))
+            .slice(0, 300);
+          if (cancelled) return;
+          setRows(filtered.map(({ c, sent }) => ({
+            id: c.id,
+            cliente_nome: c.cliente_nome,
+            phone: c.cliente_telefone,
+            status: c.status_negociacao,
+            sent_at: sent ?? null,
+            proxima_tentativa_at: c.data_renovacao_efetiva,
+          })));
         } else {
           let q = supabase
             .from("renovacao_outreach")
@@ -219,6 +255,7 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
     disparos: { title: "Disparos da campanha", desc: "Todos os contratos disparados pela Cecilia.", icon: Send, color: "text-cyan-400" },
     sucesso: { title: "Disparos com sucesso", desc: "Mensagens entregues, lidas ou respondidas.", icon: CheckCircle2, color: "text-emerald-400" },
     reagendados: { title: "Reagendados (+60 dias)", desc: "Contratos com próxima tentativa programada.", icon: CalendarClock, color: "text-amber-400" },
+    renovados: { title: "Renovados após disparo", desc: "Clientes que receberam disparo e tiveram a renovação efetivada no IXC depois disso.", icon: Sparkles, color: "text-fuchsia-400" },
   };
   const meta = kind ? titleMap[kind] : null;
   const Icon = meta?.icon;
