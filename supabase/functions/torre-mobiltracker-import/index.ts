@@ -55,22 +55,37 @@ const SEED_RAW: Array<[string, string, string]> = [
 function parseSeedRow(rotulo: string, imeiRaw: string, telRaw: string): Seed {
   const imei = imeiRaw.replace(/\D/g, "");
   const telefone = telRaw.replace(/\D/g, "") || null;
-  // Quando começa com "RASTREADOR " não dá pra extrair placa/modelo/técnico
   if (/^RASTREADOR\s/i.test(rotulo)) {
     return { imei, placa: null, modelo: null, nome_tecnico: rotulo.trim(), telefone };
   }
-  // Formato: "PLACA - MODELO - NOME" (alguns com hífen colado)
-  const limpo = rotulo.replace(/\s*-\s*/g, " - ").replace(/\s+/g, " ").trim();
-  const parts = limpo.split(" - ");
-  if (parts.length >= 3) {
-    const [placa, modelo, ...resto] = parts;
-    return {
-      imei,
-      placa: placa.trim() || null,
-      modelo: modelo.trim() || null,
-      nome_tecnico: resto.join(" - ").trim(),
-      telefone,
-    };
+  // Placa Mercosul/antiga: AAA-NNNN ou AAA-NANN (4 chars alfanum após hífen)
+  const placaMatch = rotulo.match(/^\s*([A-Z]{3}-?[0-9][A-Z0-9][0-9]{2})\s*[- ]\s*(.*)$/i);
+  if (placaMatch) {
+    const placa = placaMatch[1].toUpperCase().replace(/^([A-Z]{3})([0-9])/, "$1-$2");
+    const resto = placaMatch[2].trim();
+    // resto = "MODELO - NOME" (ou só NOME)
+    const idx = resto.indexOf(" - ");
+    if (idx >= 0) {
+      return {
+        imei,
+        placa,
+        modelo: resto.slice(0, idx).trim() || null,
+        nome_tecnico: resto.slice(idx + 3).trim(),
+        telefone,
+      };
+    }
+    // sem hífen: tenta separar primeira palavra como modelo
+    const sp = resto.split(/\s+/);
+    if (sp.length >= 2) {
+      return {
+        imei,
+        placa,
+        modelo: sp[0],
+        nome_tecnico: sp.slice(1).join(" "),
+        telefone,
+      };
+    }
+    return { imei, placa, modelo: null, nome_tecnico: resto, telefone };
   }
   return { imei, placa: null, modelo: null, nome_tecnico: rotulo.trim(), telefone };
 }
