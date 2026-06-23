@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2 } from "lucide-react";
+import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles } from "lucide-react";
 import {
   useRenovacaoOutreachKpis,
   useRenovacaoFailedOutreach,
