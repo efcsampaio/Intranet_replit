@@ -88,12 +88,13 @@ Deno.serve(async (req) => {
     for (const v of veiculos ?? []) {
       const detail: any = { vehicle_id: v.vehicle_id, nome_tecnico: v.nome_tecnico };
 
-      // 2) OS finalizadas do técnico no dia (por data_fechamento)
+      // 2) OS finalizadas do técnico no dia (filtra por id_responsavel_tecnico + data)
       let osList: any[] = [];
       try {
         const r = await ixcRequest("su_oss_chamado", {
-          qtype: "su_oss_chamado.data_fechamento",
-          query: "",
+          qtype: "su_oss_chamado.id_responsavel_tecnico",
+          query: String(v.ixc_funcionario_id),
+          oper: "=",
           page: "1",
           rp: "500",
           sortname: "su_oss_chamado.data_fechamento",
@@ -101,7 +102,6 @@ Deno.serve(async (req) => {
           grid_param: JSON.stringify([
             { TB: "su_oss_chamado.data_fechamento", OP: ">=", P: dayStart },
             { TB: "su_oss_chamado.data_fechamento", OP: "<=", P: dayEnd },
-            { TB: "su_oss_chamado.id_responsavel_tecnico", OP: "=", P: v.ixc_funcionario_id },
             { TB: "su_oss_chamado.status", OP: "=", P: "F" },
           ]),
         });
