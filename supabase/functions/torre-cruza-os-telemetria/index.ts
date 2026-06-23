@@ -96,21 +96,21 @@ Deno.serve(async (req) => {
       let osList: any[] = [];
       try {
         const r = await ixcRequest("su_oss_chamado", {
-          qtype: "su_oss_chamado.id",
-          query: "",
-          oper: ">",
+          qtype: "su_oss_chamado.id_responsavel_tecnico",
+          query: String(v.ixc_funcionario_id),
+          oper: "=",
           page: "1",
           rp: "500",
-          sortname: "su_oss_chamado.data_fechamento",
-          sortorder: "asc",
-          grid_param: JSON.stringify([
-            { TB: "su_oss_chamado.id_responsavel_tecnico", OP: "=", P: String(v.ixc_funcionario_id) },
-            { TB: "su_oss_chamado.data_fechamento", OP: ">=", P: dayStart },
-            { TB: "su_oss_chamado.data_fechamento", OP: "<=", P: dayEnd },
-            { TB: "su_oss_chamado.status", OP: "=", P: "F" },
-          ]),
+          sortname: "su_oss_chamado.id",
+          sortorder: "desc",
         });
-        osList = Array.isArray(r?.registros) ? r.registros : [];
+        const allList: any[] = Array.isArray(r?.registros) ? r.registros : [];
+        // filtra localmente por status F e data_fechamento no dia
+        osList = allList.filter((o) => {
+          if (String(o.status ?? "").toUpperCase() !== "F") return false;
+          const d = String(o.data_fechamento ?? o.data_final ?? o.data_hora_final ?? "").slice(0, 10);
+          return d === dia;
+        });
       } catch (e) {
         detail.ixc_error = (e as Error).message;
       }
