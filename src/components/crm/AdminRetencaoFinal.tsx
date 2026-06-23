@@ -228,7 +228,7 @@ export function AdminRetencaoFinal() {
             <Sparkles className={`h-4 w-4 mr-2 ${enriching ? "animate-pulse" : ""}`} />
             Enriquecer pendentes ({stats.pending})
           </Button>
-          <Button onClick={handleDispatch} disabled={dispatching || !stats.ready}
+          <Button onClick={() => setDispatchDialogOpen(true)} disabled={dispatching || !stats.ready}
             className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30">
             <Play className="h-4 w-4 mr-2" />
             Disparar fila ({stats.ready})
