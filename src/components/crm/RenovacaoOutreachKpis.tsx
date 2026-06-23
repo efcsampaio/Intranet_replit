@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -14,7 +14,9 @@ import {
   useRenovacaoFailedOutreach,
   enrichRenovacaoPhone,
 } from "@/hooks/useRenovacaoContratos";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import AgendaConversaModal from "@/components/agenda/ConversaModal";
 
 const CATEGORY_LABEL: Record<string, { label: string; color: string }> = {
   phone_missing: { label: "Sem telefone", color: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
@@ -25,7 +27,16 @@ const CATEGORY_LABEL: Record<string, { label: string; color: string }> = {
   other: { label: "Outro", color: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
 };
 
-function formatDateTime(iso: string): string {
+const STATUS_LABEL: Record<string, string> = {
+  sent: "Enviada",
+  delivered: "Entregue",
+  read: "Lida",
+  replied: "Respondida",
+  failed: "Falhou",
+};
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return "—";
   try {
     const d = new Date(iso);
     return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -40,9 +51,12 @@ function formatPhone(p?: string | null): string {
   return p;
 }
 
+type DetailKind = "disparos" | "sucesso" | "reagendados";
+
 export function RenovacaoOutreachKpis() {
   const { data: kpis, isLoading } = useRenovacaoOutreachKpis();
   const [showFailures, setShowFailures] = useState(false);
+  const [detail, setDetail] = useState<DetailKind | null>(null);
 
   const total = kpis?.total ?? 0;
   const sucesso = kpis?.sucesso ?? 0;
@@ -60,6 +74,7 @@ export function RenovacaoOutreachKpis() {
           sub="Campanha Cecilia"
           colorClass="from-cyan-500/20 to-cyan-700/5 border-cyan-500/30 text-cyan-300"
           loading={isLoading}
+          onClick={total > 0 ? () => setDetail("disparos") : undefined}
         />
         <KpiBox
           icon={CheckCircle2}
@@ -68,6 +83,7 @@ export function RenovacaoOutreachKpis() {
           sub={total > 0 ? `${successRate}% entregues` : "—"}
           colorClass="from-emerald-500/20 to-emerald-700/5 border-emerald-500/30 text-emerald-300"
           loading={isLoading}
+          onClick={sucesso > 0 ? () => setDetail("sucesso") : undefined}
         />
         <KpiBox
           icon={AlertTriangle}
@@ -85,10 +101,12 @@ export function RenovacaoOutreachKpis() {
           sub="+60 dias"
           colorClass="from-amber-500/20 to-amber-700/5 border-amber-500/30 text-amber-300"
           loading={isLoading}
+          onClick={reagendados > 0 ? () => setDetail("reagendados") : undefined}
         />
       </div>
 
       <RenovacaoFailuresModal open={showFailures} onClose={() => setShowFailures(false)} />
+      <RenovacaoDetailModal kind={detail} onClose={() => setDetail(null)} />
     </>
   );
 }
@@ -113,6 +131,153 @@ function KpiBox({
       </div>
       <div className="text-xs opacity-80 mt-1">{sub}</div>
     </Card>
+  );
+}
+
+interface DetailRow {
+  id: string;
+  cliente_nome: string | null;
+  phone: string | null;
+  status: string | null;
+  sent_at: string | null;
+  proxima_tentativa_at?: string | null;
+  button_clicked?: string | null;
+}
+
+function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onClose: () => void }) {
+  const [rows, setRows] = useState<DetailRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [openPhone, setOpenPhone] = useState<{ phone: string; name?: string } | null>(null);
+
+  useEffect(() => {
+    if (!kind) { setRows([]); return; }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        if (kind === "reagendados") {
+          const { data, error } = await supabase
+            .from("contratos_renovacao")
+            .select("id, cliente_nome, cliente_telefone, status_negociacao, proxima_tentativa_at, ultimo_contato_at")
+            .not("proxima_tentativa_at", "is", null)
+            .order("proxima_tentativa_at", { ascending: true })
+            .limit(300);
+          if (error) throw error;
+          if (cancelled) return;
+          setRows((data ?? []).map((r: any) => ({
+            id: r.id,
+            cliente_nome: r.cliente_nome,
+            phone: r.cliente_telefone,
+            status: r.status_negociacao,
+            sent_at: r.ultimo_contato_at,
+            proxima_tentativa_at: r.proxima_tentativa_at,
+          })));
+        } else {
+          let q = supabase
+            .from("renovacao_outreach")
+            .select("id, phone, status, sent_at, button_clicked, contratos_renovacao(cliente_nome)")
+            .order("sent_at", { ascending: false })
+            .limit(300);
+          if (kind === "sucesso") q = q.in("status", ["sent", "delivered", "read", "replied"]);
+          // 'disparos' = todos
+          const { data, error } = await q;
+          if (error) throw error;
+          if (cancelled) return;
+          setRows((data ?? []).map((r: any) => ({
+            id: r.id,
+            cliente_nome: r.contratos_renovacao?.cliente_nome ?? null,
+            phone: r.phone,
+            status: r.status,
+            sent_at: r.sent_at,
+            button_clicked: r.button_clicked,
+          })));
+        }
+      } catch (e: any) {
+        toast.error(e?.message ?? "Falha ao carregar");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [kind]);
+
+  const titleMap: Record<DetailKind, { title: string; desc: string; icon: any; color: string }> = {
+    disparos: { title: "Disparos da campanha", desc: "Todos os contratos disparados pela Cecilia.", icon: Send, color: "text-cyan-400" },
+    sucesso: { title: "Disparos com sucesso", desc: "Mensagens entregues, lidas ou respondidas.", icon: CheckCircle2, color: "text-emerald-400" },
+    reagendados: { title: "Reagendados (+60 dias)", desc: "Contratos com próxima tentativa programada.", icon: CalendarClock, color: "text-amber-400" },
+  };
+  const meta = kind ? titleMap[kind] : null;
+  const Icon = meta?.icon;
+
+  return (
+    <>
+      <Dialog open={!!kind} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <DialogContent className="bg-slate-950 border-white/10 text-slate-100 max-w-4xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-100">
+              {Icon && <Icon className={`h-5 w-5 ${meta!.color}`} />}
+              {meta?.title}
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              {meta?.desc} Clique em uma linha para ver a conversa.
+            </DialogDescription>
+          </DialogHeader>
+
+          {loading && (
+            <div className="py-8 text-center text-slate-500 flex items-center justify-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+            </div>
+          )}
+
+          {!loading && rows.length === 0 && (
+            <div className="py-8 text-center text-slate-500">Nenhum registro.</div>
+          )}
+
+          {!loading && rows.length > 0 && (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-white/10 hover:bg-transparent">
+                  <TableHead className="text-slate-400">Cliente</TableHead>
+                  <TableHead className="text-slate-400">Telefone</TableHead>
+                  <TableHead className="text-slate-400">Status</TableHead>
+                  {kind === "reagendados"
+                    ? <TableHead className="text-slate-400">Próxima tentativa</TableHead>
+                    : <TableHead className="text-slate-400">Enviado em</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow
+                    key={r.id}
+                    className="border-white/5 hover:bg-white/5 cursor-pointer"
+                    onClick={() => r.phone && setOpenPhone({ phone: r.phone, name: r.cliente_nome ?? undefined })}
+                  >
+                    <TableCell className="text-slate-200 text-sm">{r.cliente_nome ?? "—"}</TableCell>
+                    <TableCell className="text-slate-300 text-xs font-mono">{formatPhone(r.phone)}</TableCell>
+                    <TableCell className="text-xs">
+                      <Badge variant="outline" className="text-slate-300 border-slate-600">
+                        {STATUS_LABEL[r.status ?? ""] ?? r.status ?? "—"}
+                        {r.button_clicked ? ` · ${r.button_clicked}` : ""}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-slate-500 text-xs tabular-nums">
+                      {formatDateTime(kind === "reagendados" ? r.proxima_tentativa_at ?? null : r.sent_at)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AgendaConversaModal
+        open={!!openPhone}
+        onOpenChange={(v) => !v && setOpenPhone(null)}
+        phone={openPhone?.phone ?? null}
+        clientName={openPhone?.name}
+      />
+    </>
   );
 }
 
