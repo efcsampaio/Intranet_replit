@@ -766,13 +766,47 @@ export default function K2TalksAgentWorkspace({
       const result = openConv.source === "k2cob"
         ? await supabase.functions.invoke("k2cob-send-message", { body: { conversation_id: openConv.id, body } })
         : await supabase.functions.invoke("whatsapp-operator-send", { body: { phone: openConv.phone, text: body, client_name: openConv.client_name } });
-      const data: any = result.data;
+      let data: any = result.data;
+      // supabase-js engole o body em respostas não-2xx; recupera manualmente para
+      // mostrar a causa real (outside_24h_window, blocked_*, whatsapp_send_failed...).
+      if (result.error && !data) {
+        try {
+          const ctx = (result.error as any)?.context;
+          if (ctx && typeof ctx.json === "function") {
+            data = await ctx.clone().json();
+          } else if (ctx && typeof ctx.text === "function") {
+            const txt = await ctx.clone().text();
+            try { data = JSON.parse(txt); } catch { data = { error: txt }; }
+          }
+        } catch {/* noop */}
+      }
       if (result.error || data?.error) {
-        toast.error(data?.message || data?.error || "Falha ao enviar mensagem.");
+        const code = data?.error || result.error?.message || "send_failed";
+        const detail =
+          data?.message ||
+          data?.details?.error?.message ||
+          (typeof data?.details === "string" ? data.details : null);
+        const human: Record<string, string> = {
+          outside_24h_window: "Janela de 24h expirou — só é possível continuar via template aprovado.",
+          k2cob_whatsapp_muted: "Envios pausados automaticamente (alerta de spam Meta). Aguarde liberação.",
+          blocked_retencao_final: "Cliente está na esteira de Retenção Final — bloqueado para K2Cob.",
+          blocked_blacklist: "Cliente está na blacklist do CRM.",
+          blocked_optout: "Cliente solicitou opt-out — não é possível contatar.",
+          blocked_throttle: "Limite de envios para este número atingido. Tente em alguns minutos.",
+          whatsapp_cloud_not_configured: "Credenciais do WhatsApp Cloud ausentes. Avise um admin.",
+          not_assigned_to_you: "Esta conversa está com outro atendente.",
+          conversation_not_found: "Conversa não encontrada (recarregue a página).",
+          unauthenticated: "Sessão expirada. Faça login novamente.",
+          forbidden: "Você não tem permissão para enviar nesta fila.",
+        };
+        const msg = human[code] || detail || code || "Falha ao enviar mensagem.";
+        console.error("[send-message failed]", { code, data, error: result.error });
+        toast.error(msg);
         return;
       }
       setDraft("");
     } catch (e: any) {
+      console.error("[send-message exception]", e);
       toast.error(e?.message || "Erro inesperado ao enviar.");
     } finally {
       clearTimeout(safety);
