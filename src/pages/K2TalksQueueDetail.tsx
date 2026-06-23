@@ -510,6 +510,19 @@ const K2TalksQueueDetail = () => {
           });
         }
 
+        // Fallback específico fila Renovação: nomes em contratos_renovacao por telefone local
+        const nameByRenovacaoPhone = new Map<string, string>();
+        if (q.key === "renovacao" && localPhones.length > 0) {
+          const { data: ren } = await (supabase as any)
+            .from("contratos_renovacao")
+            .select("cliente_telefone,cliente_nome")
+            .in("cliente_telefone", localPhones);
+          ((ren as any) ?? []).forEach((c: any) => {
+            if (c.cliente_telefone && c.cliente_nome && !nameByRenovacaoPhone.has(c.cliente_telefone))
+              nameByRenovacaoPhone.set(c.cliente_telefone, c.cliente_nome);
+          });
+        }
+
         rows = wcRows.map((r: any) => {
           const local = r.phone?.startsWith("55") ? r.phone.slice(2) : r.phone;
           return {
@@ -519,6 +532,7 @@ const K2TalksQueueDetail = () => {
               nameByConvId.get(r.id) ??
               nameByPhone.get(local) ??
               nameByPhoneFull.get(r.phone) ??
+              nameByRenovacaoPhone.get(local) ??
               null,
             phone: r.phone,
             status: r.human_handoff ? "handoff" : r.status,
