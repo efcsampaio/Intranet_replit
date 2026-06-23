@@ -146,16 +146,22 @@ Deno.serve(async (req) => {
     }
     // Para dry-run, mostra os primeiros candidatos (enriquece os 5 primeiros para o preview)
     const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
-    const escolhidos = candidatos.slice(0, limit);
-    const escolhidos = candidatos.slice(0, limit);
 
     if (dryRun) {
+      // Enriquece os 5 primeiros pra mostrar telefones reais no preview
+      const previewRows = candidatos.slice(0, 5);
+      for (const r of previewRows) {
+        if (!r.cliente_telefone) {
+          r.cliente_telefone = await enrichPhoneFromIxc(admin, IXC_TOKEN, r);
+        }
+      }
       return new Response(JSON.stringify({
         ok: true, dry_run: true, plano,
         pool_size: pool?.length ?? 0,
         ja_enviados_hoje: excluidos.size,
-        escolhidos: escolhidos.length,
-        preview: escolhidos.slice(0, 5).map((r: any) => ({
+        candidatos: candidatos.length,
+        escolhidos: Math.min(limit, candidatos.length),
+        preview: previewRows.map((r: any) => ({
           renovacao_id: r.id,
           cliente_nome: r.cliente_nome,
           telefone: r.cliente_telefone,
@@ -164,23 +170,33 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    if (escolhidos.length === 0) {
+    if (candidatos.length === 0) {
       return new Response(JSON.stringify({
         ok: true, plano, attempted: 0,
-        message: "Sem candidatos elegíveis (pendentes, com telefone, não disparados hoje)",
+        message: "Sem candidatos elegíveis (pendentes, não disparados hoje)",
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // 2) Processa em background. Retorna imediatamente.
     const runId = crypto.randomUUID();
-    console.log(`[renovacao-bulk-pilot] run=${runId} plano="${plano}" alvo=${escolhidos.length} throttle=${throttleMs}ms by=${user.id}`);
+    const maxTentativas = Math.min(candidatos.length, limit * 6);
+    console.log(`[renovacao-bulk-pilot] run=${runId} plano="${plano}" alvo=${limit} pool=${candidatos.length} throttle=${throttleMs}ms by=${user.id}`);
 
     const work = (async () => {
-      let sent = 0, failed = 0, blocked = 0;
-      for (const row of escolhidos) {
+      let sent = 0, failed = 0, blocked = 0, noPhone = 0, tentativas = 0;
+      for (const row of candidatos) {
+        if (sent >= limit || tentativas >= maxTentativas) break;
+        tentativas++;
         try {
+          // Enriquece telefone se faltar
+          let phoneRaw = row.cliente_telefone;
+          if (!phoneRaw) {
+            phoneRaw = await enrichPhoneFromIxc(admin, IXC_TOKEN, row);
+          }
+          if (!phoneRaw) { noPhone++; continue; }
+
           const guard = await checkOutbound(admin, {
-            phone: row.cliente_telefone!,
+            phone: phoneRaw,
             clientId: row.ixc_cliente_id,
             contractId: row.ixc_contrato_id,
             queueKey: "renovacao",
@@ -191,7 +207,7 @@ Deno.serve(async (req) => {
               renovacao_id: row.id,
               ixc_contrato_id: row.ixc_contrato_id,
               ixc_cliente_id: row.ixc_cliente_id,
-              phone: row.cliente_telefone,
+              phone: phoneRaw,
               persona: "Cecilia",
               status: "failed",
               failure_category: guard.reason === "optout" ? "optout" : "blocked",
@@ -202,7 +218,7 @@ Deno.serve(async (req) => {
             continue;
           }
 
-          const phone = sanitizePhone(row.cliente_telefone!);
+          const phone = sanitizePhone(phoneRaw);
           const text = defaultMessage(row.cliente_nome, row.plano_nome, row.dias_para_vencer);
           const result = await sendText(creds!, phone, text);
 
@@ -234,7 +250,6 @@ Deno.serve(async (req) => {
               })
               .eq("id", row.id);
 
-            // Garante conversation na fila renovacao
             try {
               const { data: existing } = await admin
                 .from("whatsapp_conversations")
@@ -254,6 +269,7 @@ Deno.serve(async (req) => {
             } catch (e) {
               console.warn("[renovacao-bulk-pilot] convo upsert fail:", e);
             }
+            await sleep(throttleMs);
           } else {
             failed++;
           }
