@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2 } from "lucide-react";
+import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles } from "lucide-react";
 import {
   useRenovacaoOutreachKpis,
   useRenovacaoFailedOutreach,
@@ -51,7 +51,7 @@ function formatPhone(p?: string | null): string {
   return p;
 }
 
-type DetailKind = "disparos" | "sucesso" | "reagendados";
+type DetailKind = "disparos" | "sucesso" | "reagendados" | "renovados";
 
 export function RenovacaoOutreachKpis() {
   const { data: kpis, isLoading } = useRenovacaoOutreachKpis();
@@ -62,11 +62,13 @@ export function RenovacaoOutreachKpis() {
   const sucesso = kpis?.sucesso ?? 0;
   const falha = kpis?.falha ?? 0;
   const reagendados = kpis?.reagendados_60d ?? 0;
+  const renovados = kpis?.renovados ?? 0;
   const successRate = total > 0 ? Math.round((sucesso / total) * 100) : 0;
+  const renovRate = sucesso > 0 ? Math.round((renovados / sucesso) * 100) : 0;
 
   return (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <KpiBox
           icon={Send}
           label="Disparos"
@@ -84,6 +86,15 @@ export function RenovacaoOutreachKpis() {
           colorClass="from-emerald-500/20 to-emerald-700/5 border-emerald-500/30 text-emerald-300"
           loading={isLoading}
           onClick={sucesso > 0 ? () => setDetail("sucesso") : undefined}
+        />
+        <KpiBox
+          icon={Sparkles}
+          label="Renovados"
+          value={renovados}
+          sub={sucesso > 0 ? `${renovRate}% dos contatados` : "Pós-disparo"}
+          colorClass="from-fuchsia-500/20 to-fuchsia-700/5 border-fuchsia-500/30 text-fuchsia-300"
+          loading={isLoading}
+          onClick={renovados > 0 ? () => setDetail("renovados") : undefined}
         />
         <KpiBox
           icon={AlertTriangle}
@@ -175,6 +186,42 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
             sent_at: r.ultimo_contato_at,
             proxima_tentativa_at: r.proxima_tentativa_at,
           })));
+        } else if (kind === "renovados") {
+          // Cruza outreach × contratos com data_renovacao_efetiva
+          const [outreachRes, contratosRes] = await Promise.all([
+            supabase
+              .from("renovacao_outreach")
+              .select("renovacao_id, sent_at")
+              .not("renovacao_id", "is", null)
+              .order("sent_at", { ascending: true })
+              .limit(20000),
+            supabase
+              .from("contratos_renovacao")
+              .select("id, cliente_nome, cliente_telefone, status_negociacao, data_renovacao_efetiva")
+              .not("data_renovacao_efetiva", "is", null)
+              .order("data_renovacao_efetiva", { ascending: false })
+              .limit(20000),
+          ]);
+          if (outreachRes.error) throw outreachRes.error;
+          if (contratosRes.error) throw contratosRes.error;
+          const firstSent = new Map<string, string>();
+          for (const r of (outreachRes.data ?? []) as Array<{ renovacao_id: string; sent_at: string }>) {
+            const prev = firstSent.get(r.renovacao_id);
+            if (!prev || r.sent_at < prev) firstSent.set(r.renovacao_id, r.sent_at);
+          }
+          const filtered = ((contratosRes.data ?? []) as Array<any>)
+            .map((c) => ({ c, sent: firstSent.get(c.id) }))
+            .filter(({ c, sent }) => sent && c.data_renovacao_efetiva && c.data_renovacao_efetiva >= sent.slice(0, 10))
+            .slice(0, 300);
+          if (cancelled) return;
+          setRows(filtered.map(({ c, sent }) => ({
+            id: c.id,
+            cliente_nome: c.cliente_nome,
+            phone: c.cliente_telefone,
+            status: c.status_negociacao,
+            sent_at: sent ?? null,
+            proxima_tentativa_at: c.data_renovacao_efetiva,
+          })));
         } else {
           let q = supabase
             .from("renovacao_outreach")
@@ -208,6 +255,7 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
     disparos: { title: "Disparos da campanha", desc: "Todos os contratos disparados pela Cecilia.", icon: Send, color: "text-cyan-400" },
     sucesso: { title: "Disparos com sucesso", desc: "Mensagens entregues, lidas ou respondidas.", icon: CheckCircle2, color: "text-emerald-400" },
     reagendados: { title: "Reagendados (+60 dias)", desc: "Contratos com próxima tentativa programada.", icon: CalendarClock, color: "text-amber-400" },
+    renovados: { title: "Renovados após disparo", desc: "Clientes que receberam disparo e tiveram a renovação efetivada no IXC depois disso.", icon: Sparkles, color: "text-fuchsia-400" },
   };
   const meta = kind ? titleMap[kind] : null;
   const Icon = meta?.icon;
@@ -250,7 +298,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
                       <TableHead className="text-slate-400">Status</TableHead>
                       {kind === "reagendados"
                         ? <TableHead className="text-slate-400">Próxima tentativa</TableHead>
-                        : <TableHead className="text-slate-400">Enviado em</TableHead>}
+                        : kind === "renovados"
+                          ? <TableHead className="text-slate-400">Renovado em</TableHead>
+                          : <TableHead className="text-slate-400">Enviado em</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -269,7 +319,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
                           </Badge>
                         </TableCell>
                         <TableCell className="text-slate-500 text-xs tabular-nums">
-                          {formatDateTime(kind === "reagendados" ? r.proxima_tentativa_at ?? null : r.sent_at)}
+                          {kind === "renovados"
+                            ? (r.proxima_tentativa_at ? new Date(r.proxima_tentativa_at + "T00:00:00").toLocaleDateString("pt-BR") : "—")
+                            : formatDateTime(kind === "reagendados" ? r.proxima_tentativa_at ?? null : r.sent_at)}
                         </TableCell>
                       </TableRow>
                     ))}
