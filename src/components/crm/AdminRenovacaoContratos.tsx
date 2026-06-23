@@ -178,7 +178,15 @@ export function AdminRenovacaoContratos() {
             </Button>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => handlePiloto200(true)} disabled={pilotRunning} className="gap-2 border-cyan-500/30 hover:border-cyan-500/60 text-cyan-200">
+            <Sparkles className={`h-4 w-4 ${pilotRunning ? "animate-pulse" : ""}`} />
+            Prévia piloto 200MB
+          </Button>
+          <Button onClick={() => handlePiloto200(false)} disabled={pilotRunning} className="gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold shadow-lg shadow-emerald-500/30">
+            <Send className={`h-4 w-4 ${pilotRunning ? "animate-pulse" : ""}`} />
+            Disparar piloto 50× (200MB)
+          </Button>
           <Button variant="outline" onClick={() => handleSync("delta")} disabled={syncing} className="gap-2">
             <RefreshCcw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             Sync incremental
