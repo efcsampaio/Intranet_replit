@@ -120,12 +120,19 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Guarda global de compliance (Meta spam alert): blacklist + opt-out + throttle.
+    // Guarda global de compliance (Meta spam alert): blacklist + opt-out.
+    // Throttle desativado (maxPerHour: 0) porque este endpoint é envio MANUAL do
+    // operador dentro de uma conversa já aberta — o throttle de 6/h foi pensado
+    // para outreach proativo (k2cob-auto-dispatch) e estava bloqueando texto em
+    // negociações ativas (áudio continuava funcionando pois k2cob-send-attachment
+    // não passa pelo guard). Sintoma: "Falha ao enviar mensagem" aleatório,
+    // resolvido ao trocar de cliente.
     const guard = await checkOutbound(admin, {
       phone: conv.phone,
       clientId: conv.ixc_client_id,
       contractId: conv.ixc_contract_id,
       queueKey: "k2cob",
+      maxPerHour: 0,
     });
     if (!guard.allowed) {
       return new Response(
