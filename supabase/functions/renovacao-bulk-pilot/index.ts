@@ -13,6 +13,44 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+
+async function ixcRequest(apiToken: string, endpoint: string, payload: Record<string, unknown>) {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Authorization: `Basic ${btoa(apiToken)}`,
+    ixcsoft: "listar",
+  };
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(payload)) params.append(k, String(v));
+  const res = await fetch(`${IXC_BASE_URL}/${endpoint}`, { method: "POST", headers, body: params.toString() });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+function onlyDigits(s: unknown): string {
+  return String(s ?? "").replace(/\D/g, "");
+}
+
+async function enrichPhoneFromIxc(admin: any, ixcToken: string, row: any): Promise<string | null> {
+  if (!ixcToken || !row.ixc_cliente_id) return null;
+  try {
+    const r = await ixcRequest(ixcToken, "cliente", {
+      qtype: "cliente.id", query: String(row.ixc_cliente_id), oper: "=", page: "1", rp: "1",
+    });
+    const rec = Array.isArray(r?.registros) ? r.registros[0] : null;
+    if (!rec) return null;
+    const phone = onlyDigits(rec.telefone_celular) || onlyDigits(rec.whatsapp) || onlyDigits(rec.fone) || onlyDigits(rec.telefone_primario);
+    if (phone && phone.length >= 10) {
+      await admin.from("contratos_renovacao").update({ cliente_telefone: phone }).eq("id", row.id);
+      return phone;
+    }
+  } catch (e) {
+    console.warn("[bulk-pilot] enrich fail", row.id, e);
+  }
+  return null;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function defaultMessage(nome: string | null, plano: string | null, dias: number | null): string {
