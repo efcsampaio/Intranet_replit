@@ -1,0 +1,205 @@
+// renovacao-check-renewals
+// Para cada contrato que recebeu disparo de renovação e ainda não está marcado
+// como 'renovado', consulta o IXC pelo ID do contrato e verifica se a
+// data_renovacao no IXC é >= data do disparo. Se sim, atualiza
+// contratos_renovacao.data_renovacao_ixc / data_expiracao / data_renovacao_efetiva
+// e marca status_negociacao = 'renovado'.
+//
+// POST body: { limit?: number (default 500) }
+// Auth: service_role OU usuário admin/cobranca/comercial/supervisor.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+
+async function ixcRequest(token: string, endpoint: string, payload: Record<string, unknown>): Promise<any> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Authorization: `Basic ${btoa(token)}`,
+    ixcsoft: "listar",
+  };
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(payload)) {
+    params.append(k, typeof v === "string" ? v : JSON.stringify(v));
+  }
+  const res = await fetch(`${IXC_BASE_URL}/${endpoint}`, { method: "POST", headers, body: params.toString() });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { throw new Error(`IXC ${endpoint} non-json: ${text.slice(0, 200)}`); }
+}
+
+function toDate(v: unknown): string | null {
+  const t = String(v ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+  if (t.startsWith("0000")) return null;
+  return t;
+}
+
+function toTimestamp(v: unknown): string | null {
+  const t = String(v ?? "").trim();
+  if (!t || t.startsWith("0000")) return null;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(t)) {
+    return t.replace(" ", "T") + "-03:00";
+  }
+  return null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const IXC_TOKEN = Deno.env.get("IXC_API_TOKEN");
+    if (!IXC_TOKEN) {
+      return new Response(JSON.stringify({ error: "ixc_token_missing" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const isServiceRole = authHeader.includes(SERVICE_ROLE);
+    if (!isServiceRole) {
+      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user) {
+        return new Response(JSON.stringify({ error: "unauthenticated" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const admin0 = createClient(SUPABASE_URL, SERVICE_ROLE);
+      const { data: roles } = await admin0.from("user_roles").select("role").eq("user_id", user.id);
+      const allowed = (roles ?? []).some((r: any) => ["admin", "cobranca", "comercial", "supervisor"].includes(String(r.role)));
+      if (!allowed) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const body = await req.json().catch(() => ({}));
+    const limit = Math.min(Math.max(Number(body?.limit ?? 500), 1), 2000);
+
+    // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
+    const { data: outreachRows, error: outErr } = await admin
+      .from("renovacao_outreach")
+      .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao)")
+      .not("renovacao_id", "is", null)
+      .neq("contratos_renovacao.status_negociacao", "renovado")
+      .order("sent_at", { ascending: true })
+      .limit(20000);
+    if (outErr) throw outErr;
+
+    const firstSentByRenovId = new Map<string, { sent_at: string; ixc_contrato_id: string }>();
+    for (const r of (outreachRows ?? []) as any[]) {
+      const rid = r.renovacao_id as string;
+      const ixcId = r.contratos_renovacao?.ixc_contrato_id as string | undefined;
+      if (!ixcId) continue;
+      const prev = firstSentByRenovId.get(rid);
+      if (!prev || r.sent_at < prev.sent_at) {
+        firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId });
+      }
+    }
+
+    const candidates = Array.from(firstSentByRenovId.entries())
+      .slice(0, limit)
+      .map(([renovId, v]) => ({ renovId, ...v }));
+
+    if (candidates.length === 0) {
+      return new Response(JSON.stringify({ ok: true, checked: 0, renovados: 0, message: "sem candidatos" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 2) Consulta IXC em lotes (IN list)
+    const ixcDataById = new Map<string, any>();
+    const CHUNK = 50;
+    for (let i = 0; i < candidates.length; i += CHUNK) {
+      const slice = candidates.slice(i, i + CHUNK);
+      const idsList = slice.map((c) => c.ixc_contrato_id).join(",");
+      const json = await ixcRequest(IXC_TOKEN, "cliente_contrato", {
+        qtype: "cliente_contrato.id",
+        query: idsList,
+        oper: "I", // IN
+        page: "1",
+        rp: String(slice.length),
+        sortname: "cliente_contrato.id",
+        sortorder: "asc",
+      });
+      const regs: any[] = Array.isArray(json?.registros) ? json.registros : [];
+      for (const rec of regs) {
+        ixcDataById.set(String(rec.id), rec);
+      }
+    }
+
+    // 3) Para cada candidato, compara data_renovacao do IXC com sent_at
+    let renovados = 0;
+    let atualizados = 0;
+    const updates: Array<Promise<any>> = [];
+
+    for (const cand of candidates) {
+      const ixcRec = ixcDataById.get(cand.ixc_contrato_id);
+      if (!ixcRec) continue;
+      const dataRenovIxc = toDate(ixcRec.data_renovacao);
+      const dataExp = toDate(ixcRec.data_expiracao);
+      const dataAtiv = toDate(ixcRec.data_ativacao);
+      const ultAtu = toTimestamp(ixcRec.ultima_atualizacao);
+      const sentDate = cand.sent_at.slice(0, 10);
+
+      // Renovado = data_renovacao_ixc >= sent_date (renovação aconteceu após o disparo)
+      if (dataRenovIxc && dataRenovIxc >= sentDate) {
+        renovados += 1;
+        updates.push(
+          admin.from("contratos_renovacao")
+            .update({
+              data_renovacao_ixc: dataRenovIxc,
+              data_expiracao: dataExp,
+              data_ativacao: dataAtiv,
+              data_renovacao_efetiva: dataRenovIxc,
+              status_negociacao: "renovado",
+              ixc_ultima_atualizacao: ultAtu,
+              synced_at: new Date().toISOString(),
+            })
+            .eq("id", cand.renovId)
+            .then(() => { atualizados += 1; }),
+        );
+      } else if (dataRenovIxc || dataExp) {
+        // Mesmo sem renovar, atualiza os campos vindos do IXC p/ manter base fresca
+        updates.push(
+          admin.from("contratos_renovacao")
+            .update({
+              data_renovacao_ixc: dataRenovIxc,
+              data_expiracao: dataExp,
+              data_ativacao: dataAtiv,
+              ixc_ultima_atualizacao: ultAtu,
+              synced_at: new Date().toISOString(),
+            })
+            .eq("id", cand.renovId),
+        );
+      }
+    }
+
+    await Promise.all(updates);
+
+    return new Response(JSON.stringify({
+      ok: true,
+      checked: candidates.length,
+      ixc_returned: ixcDataById.size,
+      renovados,
+      atualizados,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e: any) {
+    return new Response(JSON.stringify({ error: e?.message ?? String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

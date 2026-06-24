@@ -8,15 +8,18 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles } from "lucide-react";
+import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles, RefreshCw } from "lucide-react";
 import {
   useRenovacaoOutreachKpis,
   useRenovacaoFailedOutreach,
   enrichRenovacaoPhone,
+  triggerRenovacaoCheckRenewals,
 } from "@/hooks/useRenovacaoContratos";
 import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import AgendaConversaModal from "@/components/agenda/ConversaModal";
+
 
 const CATEGORY_LABEL: Record<string, { label: string; color: string }> = {
   phone_missing: { label: "Sem telefone", color: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
@@ -57,6 +60,8 @@ export function RenovacaoOutreachKpis() {
   const { data: kpis, isLoading } = useRenovacaoOutreachKpis();
   const [showFailures, setShowFailures] = useState(false);
   const [detail, setDetail] = useState<DetailKind | null>(null);
+  const [checking, setChecking] = useState(false);
+  const qc = useQueryClient();
 
   const total = kpis?.total ?? 0;
   const sucesso = kpis?.sucesso ?? 0;
@@ -66,8 +71,36 @@ export function RenovacaoOutreachKpis() {
   const successRate = total > 0 ? Math.round((sucesso / total) * 100) : 0;
   const renovRate = sucesso > 0 ? Math.round((renovados / sucesso) * 100) : 0;
 
+  async function handleCheck() {
+    setChecking(true);
+    try {
+      const r = await triggerRenovacaoCheckRenewals(500);
+      toast.success(`Verificação concluída: ${r.renovados} renovados detectados (${r.checked} contratos analisados)`);
+      qc.invalidateQueries({ queryKey: ["renovacao_outreach_kpis"] });
+      qc.invalidateQueries({ queryKey: ["renovacao_list"] });
+      qc.invalidateQueries({ queryKey: ["renovacao_kpis"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao verificar renovações");
+    } finally {
+      setChecking(false);
+    }
+  }
+
   return (
     <>
+      <div className="flex items-center justify-end mb-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleCheck}
+          disabled={checking}
+          className="text-xs gap-2 border-fuchsia-500/30 text-fuchsia-300 hover:bg-fuchsia-500/10"
+        >
+          {checking ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+          Verificar renovados no IXC
+        </Button>
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <KpiBox
           icon={Send}
@@ -187,7 +220,7 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
             proxima_tentativa_at: r.proxima_tentativa_at,
           })));
         } else if (kind === "renovados") {
-          // Cruza outreach × contratos com data_renovacao_efetiva
+          // Contratos com status_negociacao='renovado' que receberam disparo
           const [outreachRes, contratosRes] = await Promise.all([
             supabase
               .from("renovacao_outreach")
@@ -197,9 +230,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
               .limit(20000),
             supabase
               .from("contratos_renovacao")
-              .select("id, cliente_nome, cliente_telefone, status_negociacao, data_renovacao_efetiva")
-              .not("data_renovacao_efetiva", "is", null)
-              .order("data_renovacao_efetiva", { ascending: false })
+              .select("id, cliente_nome, cliente_telefone, status_negociacao, data_renovacao_ixc, data_renovacao_efetiva")
+              .eq("status_negociacao", "renovado")
+              .order("data_renovacao_efetiva", { ascending: false, nullsFirst: false })
               .limit(20000),
           ]);
           if (outreachRes.error) throw outreachRes.error;
@@ -211,7 +244,7 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
           }
           const filtered = ((contratosRes.data ?? []) as Array<any>)
             .map((c) => ({ c, sent: firstSent.get(c.id) }))
-            .filter(({ c, sent }) => sent && c.data_renovacao_efetiva && c.data_renovacao_efetiva >= sent.slice(0, 10))
+            .filter(({ sent }) => !!sent)
             .slice(0, 300);
           if (cancelled) return;
           setRows(filtered.map(({ c, sent }) => ({
@@ -220,8 +253,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
             phone: c.cliente_telefone,
             status: c.status_negociacao,
             sent_at: sent ?? null,
-            proxima_tentativa_at: c.data_renovacao_efetiva,
+            proxima_tentativa_at: c.data_renovacao_ixc ?? c.data_renovacao_efetiva,
           })));
+
         } else {
           let q = supabase
             .from("renovacao_outreach")

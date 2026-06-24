@@ -109,7 +109,7 @@ export function useRenovacaoOutreachKpis() {
     queryFn: async (): Promise<RenovacaoOutreachKpis> => {
       const [{ count: total }, { count: sucesso }, { count: falha },
         { count: cliquesPresente }, { count: cliquesAtendente }, { count: cliquesAgoraNao },
-        { count: reagendados }, outreachListRes, renewedListRes] = await Promise.all([
+        { count: reagendados }, renovadosRes] = await Promise.all([
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).in("status", ["sent", "delivered", "read", "replied"]),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("status", "failed"),
@@ -117,44 +117,18 @@ export function useRenovacaoOutreachKpis() {
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "atendente"),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "agora_nao"),
         supabase.from("contratos_renovacao").select("id", { count: "exact", head: true }).not("proxima_tentativa_at", "is", null),
-        // Disparos com renovacao vinculada (id + sent_at) para cruzar com data_renovacao_efetiva
-        supabase.from("renovacao_outreach")
-          .select("renovacao_id, sent_at")
-          .not("renovacao_id", "is", null)
-          .order("sent_at", { ascending: true })
-          .limit(20000),
-        // Contratos com renovação efetiva registrada
+        // Renovados = status_negociacao='renovado' E recebeu pelo menos 1 disparo
         supabase.from("contratos_renovacao")
-          .select("id, data_renovacao_efetiva, status_negociacao")
-          .not("data_renovacao_efetiva", "is", null)
-          .limit(20000),
+          .select("id, renovacao_outreach!inner(id)", { count: "exact", head: true })
+          .eq("status_negociacao", "renovado"),
       ]);
-
-      // Cruza outreach × contratos renovados: cliente é "renovado" se o contrato
-      // dele recebeu pelo menos 1 disparo cujo sent_at é anterior (ou igual) à
-      // data_renovacao_efetiva — ou seja, a renovação aconteceu depois que
-      // falamos com ele.
-      const firstSentByContract = new Map<string, string>();
-      for (const row of (outreachListRes.data ?? []) as Array<{ renovacao_id: string; sent_at: string }>) {
-        if (!row.renovacao_id) continue;
-        const prev = firstSentByContract.get(row.renovacao_id);
-        if (!prev || row.sent_at < prev) firstSentByContract.set(row.renovacao_id, row.sent_at);
-      }
-      let renovados = 0;
-      for (const c of (renewedListRes.data ?? []) as Array<{ id: string; data_renovacao_efetiva: string | null; status_negociacao: string | null }>) {
-        const first = firstSentByContract.get(c.id);
-        if (!first || !c.data_renovacao_efetiva) continue;
-        // data_renovacao_efetiva (YYYY-MM-DD) >= sent_at::date
-        const sentDate = first.slice(0, 10);
-        if (c.data_renovacao_efetiva >= sentDate) renovados += 1;
-      }
 
       return {
         total: total ?? 0,
         sucesso: sucesso ?? 0,
         falha: falha ?? 0,
         reagendados_60d: reagendados ?? 0,
-        renovados,
+        renovados: renovadosRes.count ?? 0,
         cliques_presente: cliquesPresente ?? 0,
         cliques_atendente: cliquesAtendente ?? 0,
         cliques_agora_nao: cliquesAgoraNao ?? 0,
@@ -163,6 +137,15 @@ export function useRenovacaoOutreachKpis() {
     staleTime: 30_000,
   });
 }
+
+export async function triggerRenovacaoCheckRenewals(limit = 500) {
+  const { data, error } = await supabase.functions.invoke("renovacao-check-renewals", {
+    body: { limit },
+  });
+  if (error) throw error;
+  return data as { ok: boolean; checked: number; ixc_returned: number; renovados: number; atualizados: number };
+}
+
 
 
 export interface RenovacaoFailedOutreach {
