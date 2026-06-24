@@ -30,7 +30,31 @@ const TEMPLATE_RENDERERS: Record<string, (vars: string[]) => string> = {
 
   retencao_final_abertura: ([nome, motivo]) =>
     `Olá, ${nome ?? "cliente"}! Aqui é a Elis, da K2 Network. Vi que você está pensando em encerrar seu plano por ${motivo ?? "motivos pessoais"}. Antes disso, posso te oferecer uma última conversa? Tenho certeza que conseguimos um acordo que faça sentido para você.`,
+
+  retencaofinalespecial1: ([nome]) =>
+    `Temos uma condição especial para você!\n\n` +
+    `Olá ${nome ?? "cliente"},\n` +
+    `✅ Até 80% de desconto nos débitos em aberto\n` +
+    `✅ Reativação do seu plano de internet sem burocracia\n\n` +
+    `Fale com a gente agora para receber uma proposta personalizada para você.`,
+
+  retencaofinalespecial3: ([nome]) =>
+    `Olá, ${nome ?? "cliente"}\n\n` +
+    `Sentimos sua falta e queremos ajudar você a voltar a navegar com a gente.\n\n` +
+    `Preparamos condições especiais para sua reativação:\n\n` +
+    `✔️ Até 80% de desconto para regularização dos débitos\n` +
+    `✔️ Reativação do plano de internet\n` +
+    `✔️ Bônus de TV grátis com mais de 40 canais\n\n` +
+    `Fale conosco e descubra a melhor condição disponível`,
+
+  retencaofinalespecial22: ([nome]) =>
+    `Oi, ${nome ?? "cliente"}, sua internet pode voltar hoje!\n\n` +
+    `Preparamos uma oferta exclusiva para você:\n\n` +
+    `💰 Até 50% de desconto nas faturas em atraso\n` +
+    `📺 Plano de TV GRATUITO com mais de 40 canais\n` +
+    `🌐 Reativação rápida do seu plano de internet`,
 };
+
 
 const TEMPLATE_REGEX = /^\[template:([a-z0-9_]+)\]\s*(.*)$/is;
 
