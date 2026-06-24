@@ -26,6 +26,13 @@ const ALLOWED_TEMPLATES = new Set([
   "retencaofinalespecial3",
   "retencaofinalespecial22",
 ]);
+// Templates aprovados na Meta SEM variáveis (texto fixo, 0 params).
+// Enviar {{1}} para esses templates retorna #132000.
+const ZERO_PARAM_TEMPLATES = new Set([
+  "retencaofinalespecial1",
+  "retencaofinalespecial3",
+  "retencaofinalespecial22",
+]);
 
 const MOTIVO_FRIENDLY: Record<string, string> = {
   inadimplencia: "questões financeiras",
