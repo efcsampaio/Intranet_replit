@@ -9,6 +9,8 @@ import {
 import { Loader2, Bot, User, MessageCircle, UserCheck, ArrowRightLeft, Send, Paperclip, Mic, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { renderTemplatePreview } from "@/lib/whatsappTemplatePreview";
+
 
 
 interface Msg {
