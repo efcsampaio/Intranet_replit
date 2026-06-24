@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const IXC_TOKEN = Deno.env.get("IXC_API_TOKEN");
+    const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN");
     if (!IXC_TOKEN) {
       return new Response(JSON.stringify({ error: "ixc_token_missing" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
