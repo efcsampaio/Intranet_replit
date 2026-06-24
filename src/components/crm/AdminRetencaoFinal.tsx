@@ -267,10 +267,12 @@ export function AdminRetencaoFinal() {
             <Sparkles className={`h-4 w-4 mr-2 ${enriching ? "animate-pulse" : ""}`} />
             Enriquecer pendentes ({stats.pending})
           </Button>
-          <Button onClick={() => setDispatchDialogOpen(true)} disabled={dispatching || !stats.ready}
+          <Button onClick={openDispatchDialog} disabled={dispatching || (!stats.ready && selectedReadyIds.length === 0)}
             className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30">
             <Play className="h-4 w-4 mr-2" />
-            Disparar fila ({stats.ready})
+            {selectedReadyIds.length > 0
+              ? `Disparar selecionados (${selectedReadyIds.length})`
+              : `Disparar fila (${stats.ready})`}
           </Button>
           <Button variant="ghost" onClick={() => setCampaignsModal("history")}
             className="text-slate-300 hover:text-slate-100 hover:bg-white/5">
