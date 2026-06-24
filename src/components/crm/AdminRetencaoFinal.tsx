@@ -403,10 +403,42 @@ export function AdminRetencaoFinal() {
           </Select>
         </div>
 
+        {selectedReadyIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-200">
+            <span>
+              {selectedReadyIds.length} cliente(s) selecionado(s) para disparo
+            </span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={clearSelection} className="text-emerald-200 hover:bg-emerald-500/10">
+                Limpar seleção
+              </Button>
+              <Button size="sm" onClick={openDispatchDialog}
+                className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/30">
+                <Play className="h-4 w-4 mr-2" /> Disparar selecionados
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-lg border border-white/10 overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="border-white/10 hover:bg-transparent">
+                <TableHead className="w-10 text-slate-400">
+                  {(() => {
+                    const visibleReady = pageRows.filter((r) => r.status === "ready");
+                    const allChecked = visibleReady.length > 0 && visibleReady.every((r) => selectedIds.has(r.id));
+                    const someChecked = visibleReady.some((r) => selectedIds.has(r.id));
+                    return (
+                      <Checkbox
+                        checked={allChecked ? true : someChecked ? "indeterminate" : false}
+                        disabled={visibleReady.length === 0}
+                        onCheckedChange={(c) => toggleAllVisible(Boolean(c))}
+                        aria-label="Selecionar todos prontos desta página"
+                      />
+                    );
+                  })()}
+                </TableHead>
                 <TableHead className="text-slate-400">Cliente</TableHead>
                 <TableHead className="text-slate-400">Telefone</TableHead>
                 <TableHead className="text-slate-400">Cidade</TableHead>
@@ -417,39 +449,53 @@ export function AdminRetencaoFinal() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={6} className="text-center text-slate-500 py-8">Carregando…</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center text-slate-500 py-8">Carregando…</TableCell></TableRow>
               ) : pageRows.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center text-slate-500 py-8">
+                <TableRow><TableCell colSpan={7} className="text-center text-slate-500 py-8">
                   Nenhum cliente. Importe um XLSX para começar.
                 </TableCell></TableRow>
-              ) : pageRows.map((r) => (
-                <TableRow
-                  key={r.id}
-                  className="border-white/5 hover:bg-white/5 cursor-pointer"
-                  onClick={() => setConvClient(r)}
-                  title="Ver conversa"
-                >
-                  <TableCell className="font-medium text-slate-200 underline-offset-2 hover:underline">{r.client_name}</TableCell>
-                  <TableCell className="text-slate-400">{formatPhone(r.phone)}</TableCell>
-                  <TableCell className="text-slate-400">{r.city ?? "—"}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={MOTIVO_COLOR[r.motivo_categoria] ?? ""}>
-                      {MOTIVO_LABEL[r.motivo_categoria] ?? r.motivo_categoria}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={STATUS_COLOR[r.status] ?? ""}>
-                      {STATUS_LABEL[r.status] ?? r.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-slate-400 text-sm">
-                    {r.sent_at ? new Date(r.sent_at).toLocaleString("pt-BR") : "—"}
-                  </TableCell>
-                </TableRow>
-              ))}
+              ) : pageRows.map((r) => {
+                const isReady = r.status === "ready";
+                const checked = selectedIds.has(r.id);
+                return (
+                  <TableRow
+                    key={r.id}
+                    className="border-white/5 hover:bg-white/5 cursor-pointer"
+                    onClick={() => setConvClient(r)}
+                    title="Ver conversa"
+                  >
+                    <TableCell onClick={(e) => e.stopPropagation()} className="w-10">
+                      <Checkbox
+                        checked={checked}
+                        disabled={!isReady}
+                        onCheckedChange={(c) => toggleOne(r.id, Boolean(c))}
+                        aria-label={`Selecionar ${r.client_name}`}
+                        title={isReady ? "Selecionar para disparo" : "Apenas clientes 'Aguardando' podem ser disparados"}
+                      />
+                    </TableCell>
+                    <TableCell className="font-medium text-slate-200 underline-offset-2 hover:underline">{r.client_name}</TableCell>
+                    <TableCell className="text-slate-400">{formatPhone(r.phone)}</TableCell>
+                    <TableCell className="text-slate-400">{r.city ?? "—"}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={MOTIVO_COLOR[r.motivo_categoria] ?? ""}>
+                        {MOTIVO_LABEL[r.motivo_categoria] ?? r.motivo_categoria}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={STATUS_COLOR[r.status] ?? ""}>
+                        {STATUS_LABEL[r.status] ?? r.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-slate-400 text-sm">
+                      {r.sent_at ? new Date(r.sent_at).toLocaleString("pt-BR") : "—"}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
+
 
         {totalPages > 1 && (
           <Pagination>
