@@ -28,13 +28,8 @@ const ALLOWED_TEMPLATES = new Set([
 ]);
 // Templates aprovados na Meta SEM variáveis (texto fixo, 0 params).
 // Enviar {{1}} para esses templates retorna #132000.
-// Atualizar conforme homologação na Meta:
-// - retencaofinalespecial1: tem {{1}} (corpo "Olá {{1}},") → NÃO entra aqui
-// - retencaofinalespecial3 e retencaofinalespecial22: confirmar se ainda têm "Cleyton" hardcoded
-const ZERO_PARAM_TEMPLATES = new Set<string>([
-  "retencaofinalespecial3",
-  "retencaofinalespecial22",
-]);
+// Todos os 3 templates (especial1/3/22) agora têm {{1}} no cabeçalho/corpo → set vazio.
+const ZERO_PARAM_TEMPLATES = new Set<string>([]);
 
 const MOTIVO_FRIENDLY: Record<string, string> = {
   inadimplencia: "questões financeiras",
