@@ -133,12 +133,48 @@ export function AdminRetencaoFinal() {
     [rows, page],
   );
 
+  // IDs selecionáveis = somente os que estão "ready" (prontos para envio)
+  const readyIds = useMemo(
+    () => rows.filter((r) => r.status === "ready").map((r) => r.id),
+    [rows],
+  );
+  const selectedReadyIds = useMemo(
+    () => readyIds.filter((id) => selectedIds.has(id)),
+    [readyIds, selectedIds],
+  );
+
+  function toggleOne(id: string, checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+  function toggleAllVisible(checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const r of pageRows) {
+        if (r.status !== "ready") continue;
+        if (checked) next.add(r.id); else next.delete(r.id);
+      }
+      return next;
+    });
+  }
+  function clearSelection() { setSelectedIds(new Set()); }
+
+  function openDispatchDialog() {
+    setDispatchScope(selectedReadyIds.length > 0 ? "selected" : "queue");
+    setDispatchDialogOpen(true);
+  }
+
   async function handleDispatch() {
     setDispatching(true);
     try {
-      const res: any = await dispatchRetencaoNow(20, selectedTemplate);
+      const ids = dispatchScope === "selected" ? selectedReadyIds : undefined;
+      const res: any = await dispatchRetencaoNow(ids?.length ?? 20, selectedTemplate, ids);
       toast.success(`Disparados ${res?.processed ?? 0} clientes • ${res?.pending ?? 0} na fila`);
       setDispatchDialogOpen(false);
+      if (dispatchScope === "selected") clearSelection();
       reload();
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao disparar");
