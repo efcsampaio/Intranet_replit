@@ -555,32 +555,78 @@ export function AdminRetencaoFinal() {
       <Dialog open={dispatchDialogOpen} onOpenChange={(o) => !dispatching && setDispatchDialogOpen(o)}>
         <DialogContent className="bg-slate-900 border-white/10">
           <DialogHeader>
-            <DialogTitle className="text-slate-100">Escolher template do disparo</DialogTitle>
+            <DialogTitle className="text-slate-100">Disparar Retenção Final</DialogTitle>
             <DialogDescription>
-              Selecione qual template aprovado na Meta será usado para abrir as conversas
-              da fila de Retenção Final ({stats.ready} {stats.ready === 1 ? "cliente pronto" : "clientes prontos"}).
+              Escolha o público e o template aprovado na Meta para abrir as conversas.
             </DialogDescription>
           </DialogHeader>
 
-          <RadioGroup value={selectedTemplate} onValueChange={setSelectedTemplate} className="space-y-2">
-            {[
-              { id: "retencaofinalespecial1", label: "retencaofinalespecial1", hint: "Variação 1 — abordagem principal" },
-              { id: "retencaofinalespecial3", label: "retencaofinalespecial3", hint: "Variação 3 — alternativa" },
-              { id: "retencaofinalespecial22", label: "retencaofinalespecial22", hint: "Variação 22 — alternativa" },
-            ].map((t) => (
-              <Label
-                key={t.id}
-                htmlFor={`tpl-${t.id}`}
-                className="flex items-start gap-3 rounded-lg border border-white/10 bg-slate-950/40 p-3 cursor-pointer hover:bg-slate-800/40 transition"
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="text-xs uppercase tracking-wide text-slate-400">Público</div>
+              <RadioGroup
+                value={dispatchScope}
+                onValueChange={(v) => setDispatchScope(v as "selected" | "queue")}
+                className="space-y-2"
               >
-                <RadioGroupItem value={t.id} id={`tpl-${t.id}`} className="mt-0.5" />
-                <div className="flex-1">
-                  <div className="text-sm font-medium text-slate-100">{t.label}</div>
-                  <div className="text-xs text-slate-400 mt-0.5">{t.hint}</div>
-                </div>
-              </Label>
-            ))}
-          </RadioGroup>
+                <Label
+                  htmlFor="scope-selected"
+                  className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition ${
+                    selectedReadyIds.length === 0
+                      ? "border-white/5 bg-slate-950/20 opacity-50 cursor-not-allowed"
+                      : "border-white/10 bg-slate-950/40 hover:bg-slate-800/40"
+                  }`}
+                >
+                  <RadioGroupItem value="selected" id="scope-selected" className="mt-0.5" disabled={selectedReadyIds.length === 0} />
+                  <div className="flex-1">
+                    <div className="text-sm font-medium text-slate-100">
+                      Apenas selecionados ({selectedReadyIds.length})
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      Dispara só os clientes marcados na tabela.
+                    </div>
+                  </div>
+                </Label>
+                <Label
+                  htmlFor="scope-queue"
+                  className="flex items-start gap-3 rounded-lg border border-white/10 bg-slate-950/40 p-3 cursor-pointer hover:bg-slate-800/40 transition"
+                >
+                  <RadioGroupItem value="queue" id="scope-queue" className="mt-0.5" />
+                  <div className="flex-1">
+                    <div className="text-sm font-medium text-slate-100">
+                      Toda a fila ({stats.ready})
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      Dispara em lote os próximos 20 clientes prontos por horário.
+                    </div>
+                  </div>
+                </Label>
+              </RadioGroup>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs uppercase tracking-wide text-slate-400">Template</div>
+              <RadioGroup value={selectedTemplate} onValueChange={setSelectedTemplate} className="space-y-2">
+                {[
+                  { id: "retencaofinalespecial1", label: "retencaofinalespecial1", hint: "Variação 1 — abordagem principal" },
+                  { id: "retencaofinalespecial3", label: "retencaofinalespecial3", hint: "Variação 3 — alternativa" },
+                  { id: "retencaofinalespecial22", label: "retencaofinalespecial22", hint: "Variação 22 — alternativa" },
+                ].map((t) => (
+                  <Label
+                    key={t.id}
+                    htmlFor={`tpl-${t.id}`}
+                    className="flex items-start gap-3 rounded-lg border border-white/10 bg-slate-950/40 p-3 cursor-pointer hover:bg-slate-800/40 transition"
+                  >
+                    <RadioGroupItem value={t.id} id={`tpl-${t.id}`} className="mt-0.5" />
+                    <div className="flex-1">
+                      <div className="text-sm font-medium text-slate-100">{t.label}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">{t.hint}</div>
+                    </div>
+                  </Label>
+                ))}
+              </RadioGroup>
+            </div>
+          </div>
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDispatchDialogOpen(false)} disabled={dispatching}>
@@ -588,11 +634,20 @@ export function AdminRetencaoFinal() {
             </Button>
             <Button
               onClick={handleDispatch}
-              disabled={dispatching || !selectedTemplate}
+              disabled={
+                dispatching ||
+                !selectedTemplate ||
+                (dispatchScope === "selected" && selectedReadyIds.length === 0) ||
+                (dispatchScope === "queue" && !stats.ready)
+              }
               className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30"
             >
               <Play className="h-4 w-4 mr-2" />
-              {dispatching ? "Disparando…" : `Disparar com ${selectedTemplate}`}
+              {dispatching
+                ? "Disparando…"
+                : dispatchScope === "selected"
+                ? `Disparar ${selectedReadyIds.length} selecionado(s)`
+                : `Disparar fila (${stats.ready})`}
             </Button>
           </DialogFooter>
         </DialogContent>
