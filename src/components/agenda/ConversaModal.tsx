@@ -365,7 +365,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
                         : "bg-k2-cyan/15 border border-k2-cyan/30 text-slate-50"
                     }`}
                   >
-                    <div>{m.content}</div>
+                    <div>{renderTemplatePreview(m.content)}</div>
                     <div className="text-[10px] text-slate-400 mt-1 flex gap-2">
                       <span>{fmt(m.created_at)}</span>
                       {m.status && <span>· {m.status}</span>}
