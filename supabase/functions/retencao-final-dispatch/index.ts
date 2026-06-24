@@ -26,6 +26,13 @@ const ALLOWED_TEMPLATES = new Set([
   "retencaofinalespecial3",
   "retencaofinalespecial22",
 ]);
+// Templates aprovados na Meta SEM variáveis (texto fixo, 0 params).
+// Enviar {{1}} para esses templates retorna #132000.
+const ZERO_PARAM_TEMPLATES = new Set([
+  "retencaofinalespecial1",
+  "retencaofinalespecial3",
+  "retencaofinalespecial22",
+]);
 
 const MOTIVO_FRIENDLY: Record<string, string> = {
   inadimplencia: "questões financeiras",
@@ -118,16 +125,21 @@ Deno.serve(async (req) => {
       }
 
       const nomeStr = firstName(row.client_name) || "tudo bem";
+      const isZeroParam = ZERO_PARAM_TEMPLATES.has(TEMPLATE_NAME);
+      const tplVariables = isZeroParam ? [] : [nomeStr];
 
       const sent = await sendTemplate({
         creds,
         phone,
         templateName: TEMPLATE_NAME,
         language: TEMPLATE_LANG,
-        variables: [nomeStr],
+        variables: tplVariables,
       });
-      const preview = renderTemplatePreview(TEMPLATE_NAME, [nomeStr]) ||
-        `Oi ${nomeStr}, aqui é a Cecília da K2 Network. Vi que você solicitou o cancelamento e, antes de tudo seguir, queria uma última conversa com você. Você é um cliente importante pra gente. 🙏\n\nTenho autorização da diretoria pra chegar no melhor acordo possível — desconto, upgrade de plano, parcelamento de débito, o que for preciso pra você ficar. Tudo está na mesa.\n\nPode me dar 2 minutos?`;
+      const preview = renderTemplatePreview(TEMPLATE_NAME, tplVariables) ||
+        (isZeroParam
+          ? `[${TEMPLATE_NAME}] Mensagem de retenção final enviada via template homologado.`
+          : `Oi ${nomeStr}, aqui é a Cecília da K2 Network. Vi que você solicitou o cancelamento e, antes de tudo seguir, queria uma última conversa com você. Você é um cliente importante pra gente. 🙏\n\nTenho autorização da diretoria pra chegar no melhor acordo possível — desconto, upgrade de plano, parcelamento de débito, o que for preciso pra você ficar. Tudo está na mesa.\n\nPode me dar 2 minutos?`);
+
 
       if (sent.ok && conversationId) {
         await admin.from("whatsapp_messages").insert({
