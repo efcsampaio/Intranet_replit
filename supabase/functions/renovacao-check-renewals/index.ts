@@ -120,26 +120,34 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2) Consulta IXC em lotes (IN list)
+    // 2) Consulta IXC contrato a contrato (oper "I" com lista grande retorna HTML de erro).
+    // Concorrência limitada para não estourar o IXC.
     const ixcDataById = new Map<string, any>();
-    const CHUNK = 50;
-    for (let i = 0; i < candidates.length; i += CHUNK) {
-      const slice = candidates.slice(i, i + CHUNK);
-      const idsList = slice.map((c) => c.ixc_contrato_id).join(",");
-      const json = await ixcRequest(IXC_TOKEN, "cliente_contrato", {
-        qtype: "cliente_contrato.id",
-        query: idsList,
-        oper: "I", // IN
-        page: "1",
-        rp: String(slice.length),
-        sortname: "cliente_contrato.id",
-        sortorder: "asc",
-      });
-      const regs: any[] = Array.isArray(json?.registros) ? json.registros : [];
-      for (const rec of regs) {
-        ixcDataById.set(String(rec.id), rec);
+    const CONCURRENCY = 5;
+    let idx = 0;
+    async function worker() {
+      while (idx < candidates.length) {
+        const my = idx++;
+        const c = candidates[my];
+        try {
+          const json = await ixcRequest(IXC_TOKEN, "cliente_contrato", {
+            qtype: "cliente_contrato.id",
+            query: c.ixc_contrato_id,
+            oper: "=",
+            page: "1",
+            rp: "1",
+            sortname: "cliente_contrato.id",
+            sortorder: "asc",
+          });
+          const regs: any[] = Array.isArray(json?.registros) ? json.registros : [];
+          if (regs[0]) ixcDataById.set(String(regs[0].id), regs[0]);
+        } catch (err) {
+          console.error(`[renovacao-check-renewals] ixc fail id=${c.ixc_contrato_id}:`, (err as any)?.message || err);
+        }
       }
     }
+    await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+
 
     // 3) Para cada candidato, compara data_renovacao do IXC com sent_at
     let renovados = 0;
