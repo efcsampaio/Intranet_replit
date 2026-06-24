@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
-    const limit = Math.min(Math.max(Number(body?.limit ?? 500), 1), 2000);
+    const limit = Math.min(Math.max(Number(body?.limit ?? 150), 1), 500);
 
     // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
     const { data: outreachRows, error: outErr } = await admin
