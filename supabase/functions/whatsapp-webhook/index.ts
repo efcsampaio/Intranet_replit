@@ -1187,6 +1187,79 @@ Deno.serve(async (req) => {
       console.warn("[webhook] renovacao button handling failed:", e);
     }
 
+    // === Resposta em TEXTO LIVRE durante janela de campanha de Renovação ===
+    // Se houve outreach de renovação recente (≤7 dias) e o cliente NÃO clicou
+    // em nenhum botão, NÃO podemos deixar a IA Elis (win-back) assumir — ela
+    // trataria um cliente ATIVO como ex-cliente. Roteia direto pra fila
+    // Renovação (persona Cecilia) e encerra a IA.
+    try {
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const phoneVariants = Array.from(
+        new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
+      );
+      const { data: recentRenov } = await admin
+        .from("renovacao_outreach")
+        .select("id, renovacao_id, sent_at")
+        .in("phone", phoneVariants)
+        .in("status", ["sent", "delivered", "read", "replied"])
+        .gte("sent_at", sevenDaysAgo)
+        .order("sent_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (recentRenov?.id) {
+        const nowIso = new Date().toISOString();
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+          .eq("id", conversationId);
+        humanHandoff = true;
+
+        await admin.from("renovacao_outreach").update({
+          status: "replied",
+          replied_at: nowIso,
+        }).eq("id", recentRenov.id);
+
+        if (recentRenov.renovacao_id) {
+          await admin
+            .from("contratos_renovacao")
+            .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+            .eq("id", recentRenov.renovacao_id);
+        }
+
+        const replyText = "Recebi sua mensagem! 💙 Já estou chamando uma especialista da nossa equipe de renovação pra te atender por aqui. Só um instante!";
+        try {
+          const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+          const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+          if (WA_TOKEN && WA_PHONE_ID) {
+            await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ messaging_product: "whatsapp", to: phone, type: "text", text: { body: replyText } }),
+            });
+            await admin.from("whatsapp_messages").insert({
+              conversation_id: conversationId,
+              role: "assistant",
+              content: replyText,
+              metadata: { kind: "renovacao_freetext_handoff", outreach_id: recentRenov.id },
+            });
+          }
+        } catch (e) {
+          console.warn("[webhook] renovacao freetext reply send failed:", e);
+        }
+
+        console.log("[webhook] renovacao freetext → handoff Cecilia", { conversationId, outreachId: recentRenov.id });
+        return new Response(
+          JSON.stringify({ ok: true, renovacao_freetext_handoff: true, conversation_id: conversationId }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+    } catch (e) {
+      console.warn("[webhook] renovacao freetext handoff failed:", e);
+    }
+
+
+
     // === Botões de antecipação (template agenda_antecipacao) ===
 
     try {
