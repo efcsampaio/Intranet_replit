@@ -198,6 +198,7 @@ Deno.serve(async (req) => {
       atualizados,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e: any) {
+    console.error("[renovacao-check-renewals] error:", e?.stack || e?.message || String(e));
     return new Response(JSON.stringify({ error: e?.message ?? String(e) }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
