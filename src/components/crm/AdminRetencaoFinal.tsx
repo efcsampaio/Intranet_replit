@@ -108,6 +108,8 @@ export function AdminRetencaoFinal() {
   const [convClient, setConvClient] = useState<RetencaoFinalRow | null>(null);
   const [campaignFilter, setCampaignFilter] = useState<string | "active">("active");
   const [campaignsModal, setCampaignsModal] = useState<null | "close" | "history">(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [dispatchScope, setDispatchScope] = useState<"selected" | "queue">("queue");
 
   async function handleEnrich() {
     setEnriching(true);
