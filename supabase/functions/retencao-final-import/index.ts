@@ -334,20 +334,13 @@ Deno.serve(async (req) => {
       inserted.push(...(ins ?? []));
     }
 
-    // Dispara o drain de forma fire-and-forget se houver auto_dispatch
+    // Auto-dispatch DESABILITADO: o usuário precisa escolher o template aprovado
+    // no modal da UI (botão "Disparar fila"). Disparar sem template caía no
+    // template legado `retencao_final_ultima_chamada` e a Meta rejeitava.
     if (autoDispatch) {
-      try {
-        fetch(`${SUPABASE_URL}/functions/v1/retencao-final-dispatch`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${SERVICE_ROLE}`,
-            apikey: SERVICE_ROLE,
-          },
-          body: JSON.stringify({ limit: 20, force: false }),
-        }).catch(() => {});
-      } catch { /* noop */ }
+      console.log("[retencao-final-import] auto_dispatch ignorado: disparo precisa ser manual com template escolhido");
     }
+
 
     return new Response(
       JSON.stringify({
