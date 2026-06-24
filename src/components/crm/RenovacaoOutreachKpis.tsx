@@ -8,15 +8,18 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles } from "lucide-react";
+import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles, RefreshCw } from "lucide-react";
 import {
   useRenovacaoOutreachKpis,
   useRenovacaoFailedOutreach,
   enrichRenovacaoPhone,
+  triggerRenovacaoCheckRenewals,
 } from "@/hooks/useRenovacaoContratos";
 import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import AgendaConversaModal from "@/components/agenda/ConversaModal";
+
 
 const CATEGORY_LABEL: Record<string, { label: string; color: string }> = {
   phone_missing: { label: "Sem telefone", color: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
