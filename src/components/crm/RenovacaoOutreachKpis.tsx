@@ -187,7 +187,7 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
             proxima_tentativa_at: r.proxima_tentativa_at,
           })));
         } else if (kind === "renovados") {
-          // Cruza outreach × contratos com data_renovacao_efetiva
+          // Contratos com status_negociacao='renovado' que receberam disparo
           const [outreachRes, contratosRes] = await Promise.all([
             supabase
               .from("renovacao_outreach")
@@ -197,9 +197,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
               .limit(20000),
             supabase
               .from("contratos_renovacao")
-              .select("id, cliente_nome, cliente_telefone, status_negociacao, data_renovacao_efetiva")
-              .not("data_renovacao_efetiva", "is", null)
-              .order("data_renovacao_efetiva", { ascending: false })
+              .select("id, cliente_nome, cliente_telefone, status_negociacao, data_renovacao_ixc, data_renovacao_efetiva")
+              .eq("status_negociacao", "renovado")
+              .order("data_renovacao_efetiva", { ascending: false, nullsFirst: false })
               .limit(20000),
           ]);
           if (outreachRes.error) throw outreachRes.error;
@@ -211,7 +211,7 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
           }
           const filtered = ((contratosRes.data ?? []) as Array<any>)
             .map((c) => ({ c, sent: firstSent.get(c.id) }))
-            .filter(({ c, sent }) => sent && c.data_renovacao_efetiva && c.data_renovacao_efetiva >= sent.slice(0, 10))
+            .filter(({ sent }) => !!sent)
             .slice(0, 300);
           if (cancelled) return;
           setRows(filtered.map(({ c, sent }) => ({
@@ -220,8 +220,9 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
             phone: c.cliente_telefone,
             status: c.status_negociacao,
             sent_at: sent ?? null,
-            proxima_tentativa_at: c.data_renovacao_efetiva,
+            proxima_tentativa_at: c.data_renovacao_ixc ?? c.data_renovacao_efetiva,
           })));
+
         } else {
           let q = supabase
             .from("renovacao_outreach")
