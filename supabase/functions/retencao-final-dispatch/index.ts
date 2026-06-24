@@ -53,12 +53,14 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
-    const limit = Math.min(Number((body as any)?.limit ?? 10), 100);
+    const limit = Math.min(Number((body as any)?.limit ?? 10), 500);
     const force = Boolean((body as any)?.force);
     const requestedTemplate = String((body as any)?.template || "").trim();
     const TEMPLATE_NAME = requestedTemplate && ALLOWED_TEMPLATES.has(requestedTemplate)
       ? requestedTemplate
       : DEFAULT_TEMPLATE_NAME;
+    const rawIds = Array.isArray((body as any)?.ids) ? (body as any).ids : [];
+    const selectedIds: string[] = rawIds.filter((x: unknown) => typeof x === "string" && x.length > 0);
 
     if (!force && !isWithinBusinessHours(new Date())) {
       return new Response(JSON.stringify({ ok: true, processed: 0, skipped: "outside_business_hours" }), {
@@ -66,13 +68,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: due, error } = await admin
+    let dueQuery = admin
       .from("retencao_final_alvo")
       .select("id, client_name, phone, motivo_categoria, ixc_client_id, ixc_contract_id")
-      .eq("status", "ready")
-      .or(`scheduled_send_at.is.null,scheduled_send_at.lte.${new Date().toISOString()}`)
-      .order("created_at", { ascending: true })
-      .limit(limit);
+      .eq("status", "ready");
+
+    if (selectedIds.length > 0) {
+      dueQuery = dueQuery.in("id", selectedIds).limit(Math.min(selectedIds.length, 500));
+    } else {
+      dueQuery = dueQuery
+        .or(`scheduled_send_at.is.null,scheduled_send_at.lte.${new Date().toISOString()}`)
+        .order("created_at", { ascending: true })
+        .limit(limit);
+    }
+
+    const { data: due, error } = await dueQuery;
 
     if (error) {
       return new Response(JSON.stringify({ ok: false, error: error.message }), {

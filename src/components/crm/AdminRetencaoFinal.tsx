@@ -30,6 +30,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -107,6 +108,8 @@ export function AdminRetencaoFinal() {
   const [convClient, setConvClient] = useState<RetencaoFinalRow | null>(null);
   const [campaignFilter, setCampaignFilter] = useState<string | "active">("active");
   const [campaignsModal, setCampaignsModal] = useState<null | "close" | "history">(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [dispatchScope, setDispatchScope] = useState<"selected" | "queue">("queue");
 
   async function handleEnrich() {
     setEnriching(true);
@@ -130,12 +133,48 @@ export function AdminRetencaoFinal() {
     [rows, page],
   );
 
+  // IDs selecionáveis = somente os que estão "ready" (prontos para envio)
+  const readyIds = useMemo(
+    () => rows.filter((r) => r.status === "ready").map((r) => r.id),
+    [rows],
+  );
+  const selectedReadyIds = useMemo(
+    () => readyIds.filter((id) => selectedIds.has(id)),
+    [readyIds, selectedIds],
+  );
+
+  function toggleOne(id: string, checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+  function toggleAllVisible(checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const r of pageRows) {
+        if (r.status !== "ready") continue;
+        if (checked) next.add(r.id); else next.delete(r.id);
+      }
+      return next;
+    });
+  }
+  function clearSelection() { setSelectedIds(new Set()); }
+
+  function openDispatchDialog() {
+    setDispatchScope(selectedReadyIds.length > 0 ? "selected" : "queue");
+    setDispatchDialogOpen(true);
+  }
+
   async function handleDispatch() {
     setDispatching(true);
     try {
-      const res: any = await dispatchRetencaoNow(20, selectedTemplate);
+      const ids = dispatchScope === "selected" ? selectedReadyIds : undefined;
+      const res: any = await dispatchRetencaoNow(ids?.length ?? 20, selectedTemplate, ids);
       toast.success(`Disparados ${res?.processed ?? 0} clientes • ${res?.pending ?? 0} na fila`);
       setDispatchDialogOpen(false);
+      if (dispatchScope === "selected") clearSelection();
       reload();
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao disparar");
@@ -228,10 +267,12 @@ export function AdminRetencaoFinal() {
             <Sparkles className={`h-4 w-4 mr-2 ${enriching ? "animate-pulse" : ""}`} />
             Enriquecer pendentes ({stats.pending})
           </Button>
-          <Button onClick={() => setDispatchDialogOpen(true)} disabled={dispatching || !stats.ready}
+          <Button onClick={openDispatchDialog} disabled={dispatching || (!stats.ready && selectedReadyIds.length === 0)}
             className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30">
             <Play className="h-4 w-4 mr-2" />
-            Disparar fila ({stats.ready})
+            {selectedReadyIds.length > 0
+              ? `Disparar selecionados (${selectedReadyIds.length})`
+              : `Disparar fila (${stats.ready})`}
           </Button>
           <Button variant="ghost" onClick={() => setCampaignsModal("history")}
             className="text-slate-300 hover:text-slate-100 hover:bg-white/5">
@@ -362,10 +403,42 @@ export function AdminRetencaoFinal() {
           </Select>
         </div>
 
+        {selectedReadyIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-200">
+            <span>
+              {selectedReadyIds.length} cliente(s) selecionado(s) para disparo
+            </span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={clearSelection} className="text-emerald-200 hover:bg-emerald-500/10">
+                Limpar seleção
+              </Button>
+              <Button size="sm" onClick={openDispatchDialog}
+                className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/30">
+                <Play className="h-4 w-4 mr-2" /> Disparar selecionados
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-lg border border-white/10 overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="border-white/10 hover:bg-transparent">
+                <TableHead className="w-10 text-slate-400">
+                  {(() => {
+                    const visibleReady = pageRows.filter((r) => r.status === "ready");
+                    const allChecked = visibleReady.length > 0 && visibleReady.every((r) => selectedIds.has(r.id));
+                    const someChecked = visibleReady.some((r) => selectedIds.has(r.id));
+                    return (
+                      <Checkbox
+                        checked={allChecked ? true : someChecked ? "indeterminate" : false}
+                        disabled={visibleReady.length === 0}
+                        onCheckedChange={(c) => toggleAllVisible(Boolean(c))}
+                        aria-label="Selecionar todos prontos desta página"
+                      />
+                    );
+                  })()}
+                </TableHead>
                 <TableHead className="text-slate-400">Cliente</TableHead>
                 <TableHead className="text-slate-400">Telefone</TableHead>
                 <TableHead className="text-slate-400">Cidade</TableHead>
@@ -376,39 +449,53 @@ export function AdminRetencaoFinal() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={6} className="text-center text-slate-500 py-8">Carregando…</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center text-slate-500 py-8">Carregando…</TableCell></TableRow>
               ) : pageRows.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center text-slate-500 py-8">
+                <TableRow><TableCell colSpan={7} className="text-center text-slate-500 py-8">
                   Nenhum cliente. Importe um XLSX para começar.
                 </TableCell></TableRow>
-              ) : pageRows.map((r) => (
-                <TableRow
-                  key={r.id}
-                  className="border-white/5 hover:bg-white/5 cursor-pointer"
-                  onClick={() => setConvClient(r)}
-                  title="Ver conversa"
-                >
-                  <TableCell className="font-medium text-slate-200 underline-offset-2 hover:underline">{r.client_name}</TableCell>
-                  <TableCell className="text-slate-400">{formatPhone(r.phone)}</TableCell>
-                  <TableCell className="text-slate-400">{r.city ?? "—"}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={MOTIVO_COLOR[r.motivo_categoria] ?? ""}>
-                      {MOTIVO_LABEL[r.motivo_categoria] ?? r.motivo_categoria}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={STATUS_COLOR[r.status] ?? ""}>
-                      {STATUS_LABEL[r.status] ?? r.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-slate-400 text-sm">
-                    {r.sent_at ? new Date(r.sent_at).toLocaleString("pt-BR") : "—"}
-                  </TableCell>
-                </TableRow>
-              ))}
+              ) : pageRows.map((r) => {
+                const isReady = r.status === "ready";
+                const checked = selectedIds.has(r.id);
+                return (
+                  <TableRow
+                    key={r.id}
+                    className="border-white/5 hover:bg-white/5 cursor-pointer"
+                    onClick={() => setConvClient(r)}
+                    title="Ver conversa"
+                  >
+                    <TableCell onClick={(e) => e.stopPropagation()} className="w-10">
+                      <Checkbox
+                        checked={checked}
+                        disabled={!isReady}
+                        onCheckedChange={(c) => toggleOne(r.id, Boolean(c))}
+                        aria-label={`Selecionar ${r.client_name}`}
+                        title={isReady ? "Selecionar para disparo" : "Apenas clientes 'Aguardando' podem ser disparados"}
+                      />
+                    </TableCell>
+                    <TableCell className="font-medium text-slate-200 underline-offset-2 hover:underline">{r.client_name}</TableCell>
+                    <TableCell className="text-slate-400">{formatPhone(r.phone)}</TableCell>
+                    <TableCell className="text-slate-400">{r.city ?? "—"}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={MOTIVO_COLOR[r.motivo_categoria] ?? ""}>
+                        {MOTIVO_LABEL[r.motivo_categoria] ?? r.motivo_categoria}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={STATUS_COLOR[r.status] ?? ""}>
+                        {STATUS_LABEL[r.status] ?? r.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-slate-400 text-sm">
+                      {r.sent_at ? new Date(r.sent_at).toLocaleString("pt-BR") : "—"}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
+
 
         {totalPages > 1 && (
           <Pagination>
@@ -468,32 +555,78 @@ export function AdminRetencaoFinal() {
       <Dialog open={dispatchDialogOpen} onOpenChange={(o) => !dispatching && setDispatchDialogOpen(o)}>
         <DialogContent className="bg-slate-900 border-white/10">
           <DialogHeader>
-            <DialogTitle className="text-slate-100">Escolher template do disparo</DialogTitle>
+            <DialogTitle className="text-slate-100">Disparar Retenção Final</DialogTitle>
             <DialogDescription>
-              Selecione qual template aprovado na Meta será usado para abrir as conversas
-              da fila de Retenção Final ({stats.ready} {stats.ready === 1 ? "cliente pronto" : "clientes prontos"}).
+              Escolha o público e o template aprovado na Meta para abrir as conversas.
             </DialogDescription>
           </DialogHeader>
 
-          <RadioGroup value={selectedTemplate} onValueChange={setSelectedTemplate} className="space-y-2">
-            {[
-              { id: "retencaofinalespecial1", label: "retencaofinalespecial1", hint: "Variação 1 — abordagem principal" },
-              { id: "retencaofinalespecial3", label: "retencaofinalespecial3", hint: "Variação 3 — alternativa" },
-              { id: "retencaofinalespecial22", label: "retencaofinalespecial22", hint: "Variação 22 — alternativa" },
-            ].map((t) => (
-              <Label
-                key={t.id}
-                htmlFor={`tpl-${t.id}`}
-                className="flex items-start gap-3 rounded-lg border border-white/10 bg-slate-950/40 p-3 cursor-pointer hover:bg-slate-800/40 transition"
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="text-xs uppercase tracking-wide text-slate-400">Público</div>
+              <RadioGroup
+                value={dispatchScope}
+                onValueChange={(v) => setDispatchScope(v as "selected" | "queue")}
+                className="space-y-2"
               >
-                <RadioGroupItem value={t.id} id={`tpl-${t.id}`} className="mt-0.5" />
-                <div className="flex-1">
-                  <div className="text-sm font-medium text-slate-100">{t.label}</div>
-                  <div className="text-xs text-slate-400 mt-0.5">{t.hint}</div>
-                </div>
-              </Label>
-            ))}
-          </RadioGroup>
+                <Label
+                  htmlFor="scope-selected"
+                  className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition ${
+                    selectedReadyIds.length === 0
+                      ? "border-white/5 bg-slate-950/20 opacity-50 cursor-not-allowed"
+                      : "border-white/10 bg-slate-950/40 hover:bg-slate-800/40"
+                  }`}
+                >
+                  <RadioGroupItem value="selected" id="scope-selected" className="mt-0.5" disabled={selectedReadyIds.length === 0} />
+                  <div className="flex-1">
+                    <div className="text-sm font-medium text-slate-100">
+                      Apenas selecionados ({selectedReadyIds.length})
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      Dispara só os clientes marcados na tabela.
+                    </div>
+                  </div>
+                </Label>
+                <Label
+                  htmlFor="scope-queue"
+                  className="flex items-start gap-3 rounded-lg border border-white/10 bg-slate-950/40 p-3 cursor-pointer hover:bg-slate-800/40 transition"
+                >
+                  <RadioGroupItem value="queue" id="scope-queue" className="mt-0.5" />
+                  <div className="flex-1">
+                    <div className="text-sm font-medium text-slate-100">
+                      Toda a fila ({stats.ready})
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      Dispara em lote os próximos 20 clientes prontos por horário.
+                    </div>
+                  </div>
+                </Label>
+              </RadioGroup>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs uppercase tracking-wide text-slate-400">Template</div>
+              <RadioGroup value={selectedTemplate} onValueChange={setSelectedTemplate} className="space-y-2">
+                {[
+                  { id: "retencaofinalespecial1", label: "retencaofinalespecial1", hint: "Variação 1 — abordagem principal" },
+                  { id: "retencaofinalespecial3", label: "retencaofinalespecial3", hint: "Variação 3 — alternativa" },
+                  { id: "retencaofinalespecial22", label: "retencaofinalespecial22", hint: "Variação 22 — alternativa" },
+                ].map((t) => (
+                  <Label
+                    key={t.id}
+                    htmlFor={`tpl-${t.id}`}
+                    className="flex items-start gap-3 rounded-lg border border-white/10 bg-slate-950/40 p-3 cursor-pointer hover:bg-slate-800/40 transition"
+                  >
+                    <RadioGroupItem value={t.id} id={`tpl-${t.id}`} className="mt-0.5" />
+                    <div className="flex-1">
+                      <div className="text-sm font-medium text-slate-100">{t.label}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">{t.hint}</div>
+                    </div>
+                  </Label>
+                ))}
+              </RadioGroup>
+            </div>
+          </div>
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDispatchDialogOpen(false)} disabled={dispatching}>
@@ -501,11 +634,20 @@ export function AdminRetencaoFinal() {
             </Button>
             <Button
               onClick={handleDispatch}
-              disabled={dispatching || !selectedTemplate}
+              disabled={
+                dispatching ||
+                !selectedTemplate ||
+                (dispatchScope === "selected" && selectedReadyIds.length === 0) ||
+                (dispatchScope === "queue" && !stats.ready)
+              }
               className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30"
             >
               <Play className="h-4 w-4 mr-2" />
-              {dispatching ? "Disparando…" : `Disparar com ${selectedTemplate}`}
+              {dispatching
+                ? "Disparando…"
+                : dispatchScope === "selected"
+                ? `Disparar ${selectedReadyIds.length} selecionado(s)`
+                : `Disparar fila (${stats.ready})`}
             </Button>
           </DialogFooter>
         </DialogContent>
