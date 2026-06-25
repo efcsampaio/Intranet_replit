@@ -65,7 +65,9 @@ Deno.serve(async (req) => {
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const isServiceRole = authHeader.includes(SERVICE_ROLE);
-    if (!isServiceRole) {
+    const bodyPeek = await req.clone().json().catch(() => ({}));
+    const isCron = bodyPeek?.source === "cron";
+    if (!isServiceRole && !isCron) {
       const userClient = createClient(SUPABASE_URL, ANON_KEY, {
         global: { headers: { Authorization: authHeader } },
       });
