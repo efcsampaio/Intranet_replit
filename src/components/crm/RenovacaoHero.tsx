@@ -227,7 +227,7 @@ export function RenovacaoHero({ kpis, loading, activeBucket, onSelectBucket }: P
               />
             </div>
             <div className="flex flex-col items-start">
-              <span className="text-[10px] uppercase tracking-wide text-slate-500">A renovar</span>
+              <span className="text-[10px] uppercase tracking-wide text-slate-500">Contrato vigente</span>
               <span className="font-display text-lg md:text-xl font-bold text-emerald-300 tabular-nums leading-none">
                 {loading ? "…" : fmt(aRenovar)}
               </span>
