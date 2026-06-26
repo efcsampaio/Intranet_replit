@@ -168,23 +168,40 @@ export function useRenovacaoFailedOutreach(enabled: boolean) {
     queryKey: ["renovacao_failed_outreach"],
     enabled,
     queryFn: async (): Promise<RenovacaoFailedOutreach[]> => {
-      const { data, error } = await supabase
-        .from("renovacao_outreach")
-        .select("id, renovacao_id, ixc_contrato_id, phone, failure_category, failure_reason, sent_at, contratos_renovacao(cliente_nome)")
-        .eq("status", "failed")
-        .order("sent_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return (data ?? []).map((r: any) => ({
+      const staleCutoff = new Date(Date.now() - 7 * 86400_000).toISOString();
+      const [failedRes, staleRes] = await Promise.all([
+        supabase
+          .from("renovacao_outreach")
+          .select("id, renovacao_id, ixc_contrato_id, phone, failure_category, failure_reason, sent_at, contratos_renovacao(cliente_nome)")
+          .eq("status", "failed")
+          .order("sent_at", { ascending: false })
+          .limit(200),
+        supabase
+          .from("renovacao_outreach")
+          .select("id, renovacao_id, ixc_contrato_id, phone, failure_category, failure_reason, sent_at, contratos_renovacao(cliente_nome)")
+          .eq("status", "delivered")
+          .lt("sent_at", staleCutoff)
+          .order("sent_at", { ascending: false })
+          .limit(200),
+      ]);
+      if (failedRes.error) throw failedRes.error;
+      if (staleRes.error) throw staleRes.error;
+      const map = (r: any, stale: boolean): RenovacaoFailedOutreach => ({
         id: r.id,
         renovacao_id: r.renovacao_id,
         ixc_contrato_id: r.ixc_contrato_id,
         phone: r.phone,
-        failure_category: r.failure_category,
-        failure_reason: r.failure_reason,
+        failure_category: stale ? "unreachable" : r.failure_category,
+        failure_reason: stale ? "Entregue há mais de 7 dias sem leitura — número provavelmente inativo" : r.failure_reason,
         sent_at: r.sent_at,
         cliente_nome: r.contratos_renovacao?.cliente_nome ?? null,
-      }));
+      });
+      const all = [
+        ...(failedRes.data ?? []).map((r: any) => map(r, false)),
+        ...(staleRes.data ?? []).map((r: any) => map(r, true)),
+      ];
+      all.sort((a, b) => (b.sent_at ?? "").localeCompare(a.sent_at ?? ""));
+      return all;
     },
     staleTime: 30_000,
   });
