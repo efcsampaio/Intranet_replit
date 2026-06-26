@@ -149,15 +149,20 @@ export async function checkOutboundAndLog(
 
 
 // Detecta intenção de opt-out em mensagens inbound.
-// Use no webhook ao receber mensagens do cliente.
+// Regra: só considera opt-out quando a mensagem é CURTA (≤ 4 palavras) e composta
+// essencialmente pelas palavras-chave. Evita falso positivo em frases como
+// "não quero mais esse boleto" ou "cancelar minha fatura de junho".
 export function isOptOutMessage(text: string): boolean {
   const t = (text || "").trim().toLowerCase();
   if (!t) return false;
-  // Match palavras isoladas ou no início da mensagem.
-  return /^(sair|parar|cancelar|cancela|descadastrar|remover|stop|unsubscribe|nao quero mais|não quero mais)\b/i.test(
-    t,
-  );
+  const wordCount = t.split(/\s+/).filter(Boolean).length;
+  if (wordCount > 4) return false;
+  // Remove pontuação para casar "parar.", "sair!", "cancelar,"
+  const clean = t.replace(/[.,!?;:]+$/g, "").trim();
+  return /^(sair|parar|cancelar|cancela|descadastrar|descadastrar-me|remover|stop|unsubscribe|nao quero mais|não quero mais|nao quero receber mais|não quero receber mais|nao quero mais receber|não quero mais receber)$/i
+    .test(clean);
 }
+
 
 export async function registerOptOut(
   admin: ReturnType<typeof createClient>,
