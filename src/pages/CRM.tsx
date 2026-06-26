@@ -43,9 +43,33 @@ export default function CRM() {
     () => (winbackOnly ? TOP_TABS.filter((t) => t.value === "winback") : [...TOP_TABS]),
     [winbackOnly]
   );
-  const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>("winback");
-  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("campanha");
-  const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>("whatsapp");
+  const readPersisted = <T extends string>(key: string, fallback: T, allowed: readonly T[]): T => {
+    if (typeof window === "undefined") return fallback;
+    const v = window.localStorage.getItem(key) as T | null;
+    return v && (allowed as readonly string[]).includes(v) ? v : fallback;
+  };
+  const topAllowed = visibleTopTabs.map((t) => t.value) as typeof TOP_TABS[number]["value"][];
+  const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>(() =>
+    readPersisted("crm:tab", "winback" as typeof TOP_TABS[number]["value"], topAllowed)
+  );
+  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>(() =>
+    readPersisted("crm:winbackTab", "campanha", WINBACK_SUBTABS.map((t) => t.value))
+  );
+  const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>(() =>
+    readPersisted("crm:configTab", "whatsapp", CONFIG_SUBTABS.map((t) => t.value))
+  );
+  const setTabPersist = (v: typeof TOP_TABS[number]["value"]) => {
+    setTab(v);
+    try { window.localStorage.setItem("crm:tab", v); } catch {}
+  };
+  const setWinbackTabPersist = (v: typeof WINBACK_SUBTABS[number]["value"]) => {
+    setWinbackTab(v);
+    try { window.localStorage.setItem("crm:winbackTab", v); } catch {}
+  };
+  const setConfigTabPersist = (v: typeof CONFIG_SUBTABS[number]["value"]) => {
+    setConfigTab(v);
+    try { window.localStorage.setItem("crm:configTab", v); } catch {}
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const subTabsTriggerClass =
