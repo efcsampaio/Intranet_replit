@@ -26,10 +26,15 @@ const ALLOWED_TEMPLATES = new Set([
   "retencaofinalespecial3",
   "retencaofinalespecial22",
 ]);
-// Templates aprovados na Meta SEM variáveis (texto fixo, 0 params).
-// Enviar {{1}} para esses templates retorna #132000.
-// Todos os 3 templates (especial1/3/22) agora têm {{1}} no cabeçalho/corpo → set vazio.
+// Templates aprovados na Meta SEM variáveis no body (texto fixo, 0 params no corpo).
+// Enviar {{1}} no body para esses templates retorna #132000.
 const ZERO_PARAM_TEMPLATES = new Set<string>([]);
+// Templates cujo {{1}} fica no HEADER (não no body). Precisamos enviar
+// o nome como parâmetro de header, e o body sem variáveis.
+const HEADER_PARAM_TEMPLATES = new Set<string>([
+  "retencaofinalespecial3",
+  "retencaofinalespecial22",
+]);
 
 const MOTIVO_FRIENDLY: Record<string, string> = {
   inadimplencia: "questões financeiras",
