@@ -46,8 +46,10 @@ const BUCKET_RULES: Record<
   BucketKey,
   { status: "em_atraso" | "bloqueio_auto"; min?: number; max?: number; defaultTemplate?: string }
 > = {
-  atr_ate_7:    { status: "em_atraso",     min: 0,  max: 6 },
-  atr_7_10:     { status: "em_atraso",     min: 7,  max: 10, defaultTemplate: "k2cob_corte_d7" },
+  // atr_ate_7: range alargado p/ contemplar D+1..D+7 — pickTemplate decide o template certo
+  // (lembrete em D+1/D+2 e aviso 1 dia antes do bloqueio, com regra de fim de semana).
+  atr_ate_7:    { status: "em_atraso",     min: 1,  max: 7 },
+  atr_7_10:     { status: "em_atraso",     min: 8,  max: 10, defaultTemplate: "k2cob_corte_d7" },
   bloq_11_20:   { status: "bloqueio_auto", min: 41, max: 50, defaultTemplate: "k2cob_reengajamento_d11" },
   bloq_21_30:   { status: "bloqueio_auto", min: 51, max: 60, defaultTemplate: "k2cob_retencao_d21" },
   bloq_31_60:   { status: "bloqueio_auto", min: 61, max: 90 },
@@ -76,8 +78,63 @@ function isNovoCliente(dataAtivacao: string | null | undefined): boolean {
   return diasCasa <= TENURE_NOVO_DIAS;
 }
 
-function pickTemplate(bucket: BucketKey, dias: number, dataAtivacao: string | null | undefined): string | null {
-  if (bucket === "atr_ate_7") return dias <= 3 ? "k2cob_lembrete_suave_d2" : "k2cob_aviso_corte_d6";
+// --- Calendário em America/Sao_Paulo ------------------------------------------
+function todayInSaoPaulo(): Date {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  const [y, m, d] = fmt.format(new Date()).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+function addDaysUTC(d: Date, n: number): Date {
+  const r = new Date(d); r.setUTCDate(r.getUTCDate() + n); return r;
+}
+function dowUTC(d: Date): number { return d.getUTCDay(); } // 0=dom..6=sáb
+function sameYMD(a: Date, b: Date): boolean {
+  return a.getUTCFullYear() === b.getUTCFullYear()
+    && a.getUTCMonth() === b.getUTCMonth()
+    && a.getUTCDate() === b.getUTCDate();
+}
+function parseVencimento(v: string | null | undefined): Date | null {
+  if (!v) return null;
+  const s = String(v).slice(0, 10);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+
+/**
+ * Regra atr_ate_7 (regras do negócio):
+ *  - k2cob_lembrete_suave_d2: enviar em D+1; D+2 só como fallback se D+1 não saiu.
+ *  - k2cob_aviso_corte_d6: enviar 1 dia útil antes do bloqueio.
+ *      Bloqueio: D+7 do vencimento; se cair sáb/dom, vai para a próxima segunda.
+ *      Aviso = bloqueio - 1; se cair em domingo, antecipa para sábado.
+ *      (A notificação pode ser enviada até sábado.)
+ */
+function pickAtrAte7Template(vencimento: string | null | undefined, today: Date): string | null {
+  const venc = parseVencimento(vencimento);
+  if (!venc) return null;
+  const dias = Math.floor((today.getTime() - venc.getTime()) / 86400000);
+
+  if (dias === 1 || dias === 2) return "k2cob_lembrete_suave_d2";
+
+  let block = addDaysUTC(venc, 7);
+  while (dowUTC(block) === 0 || dowUTC(block) === 6) block = addDaysUTC(block, 1);
+  let notice = addDaysUTC(block, -1);
+  if (dowUTC(notice) === 0) notice = addDaysUTC(notice, -1);
+  if (sameYMD(today, notice)) return "k2cob_aviso_corte_d6";
+  return null;
+}
+
+function pickTemplate(
+  bucket: BucketKey,
+  _dias: number,
+  dataAtivacao: string | null | undefined,
+  vencimento: string | null | undefined,
+  today: Date,
+): string | null {
+  if (bucket === "atr_ate_7") return pickAtrAte7Template(vencimento, today);
   if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d31_novo" : "k2cob_perdao_d31_fiel";
   if (bucket === "bloq_mais_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
   return BUCKET_RULES[bucket].defaultTemplate ?? null;
