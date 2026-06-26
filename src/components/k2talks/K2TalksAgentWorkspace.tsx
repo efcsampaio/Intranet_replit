@@ -246,16 +246,40 @@ export default function K2TalksAgentWorkspace({
         string,
         { lastInboundAt: string | null; trailingInbound: number }
       >();
-      const renovacaoConvIds = wcRows
-        .filter((r) => r.queue_key === "renovacao")
-        .map((r) => r.id);
+      const renovacaoConvs = wcRows.filter((r) => r.queue_key === "renovacao");
+      const renovacaoConvIds = renovacaoConvs.map((r) => r.id);
+      const renovacaoPhones = renovacaoConvs.map((r) => r.phone).filter(Boolean) as string[];
+
+      // Cutoff por telefone = sent_at mais recente da campanha de renovação.
+      // Inbounds anteriores a esse cutoff são de fluxos antigos (ex.: K2Cob) e
+      // não devem qualificar a conversa para a fila de Renovação.
+      const renovCutoffByPhone = new Map<string, string>();
+      if (renovacaoPhones.length) {
+        const { data: outs } = await (supabase as any)
+          .from("renovacao_outreach")
+          .select("phone,sent_at")
+          .in("phone", renovacaoPhones)
+          .order("sent_at", { ascending: false });
+        ((outs as any[]) ?? []).forEach((o) => {
+          if (o.phone && o.sent_at && !renovCutoffByPhone.has(o.phone)) {
+            renovCutoffByPhone.set(o.phone, o.sent_at);
+          }
+        });
+      }
+
       if (renovacaoConvIds.length) {
         const { data: msgs } = await (supabase as any)
           .from("whatsapp_messages")
           .select("conversation_id,role,created_at")
           .in("conversation_id", renovacaoConvIds)
           .order("created_at", { ascending: true });
+        const convPhone = new Map(renovacaoConvs.map((r) => [r.id, r.phone]));
         ((msgs as any[]) ?? []).forEach((m) => {
+          const phoneForConv = convPhone.get(m.conversation_id);
+          const cutoff = phoneForConv ? renovCutoffByPhone.get(phoneForConv) : null;
+          // Mensagens anteriores ao disparo de renovação são de outro fluxo:
+          // não contam como inbound da Renovação nem zeram o badge.
+          if (cutoff && m.created_at < cutoff) return;
           const isInbound = m.role === "user" || m.role === "client";
           const entry =
             inboundMetaByConv.get(m.conversation_id) ?? {
@@ -266,11 +290,11 @@ export default function K2TalksAgentWorkspace({
             entry.lastInboundAt = m.created_at;
             entry.trailingInbound += 1;
           } else {
-            entry.trailingInbound = 0; // operador/bot respondeu → zera badge
+            entry.trailingInbound = 0;
           }
           inboundMetaByConv.set(m.conversation_id, entry);
         });
-        // Filtra: só conversas com pelo menos uma inbound
+        // Filtra: só conversas com pelo menos uma inbound POSTERIOR ao disparo
         wcRows = wcRows.filter((r) =>
           r.queue_key === "renovacao"
             ? inboundMetaByConv.get(r.id)?.lastInboundAt
