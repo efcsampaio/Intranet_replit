@@ -58,7 +58,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
 
     // conversas atuais — divide em duas queries server-side filtradas
     // (usa idx_k2cob_conv_open_lastmsg e idx_k2cob_conv_closed_month)
-    const [{ data: abertasRaw }, { data: encerradasRaw }] = await Promise.all([
+    const [{ data: abertasRaw }, { data: encerradasHojeRaw }, { count: encerradasMesCount }] = await Promise.all([
       supabase
         .from("k2cob_conversations" as any)
         .select("id, status, assigned_to, assigned_at, closed_at, last_inbound_at, last_message_at, created_at")
@@ -68,18 +68,22 @@ export function useK2CobSupervisorStats(): SupervisorStats {
         .from("k2cob_conversations" as any)
         .select("id, status, assigned_to, assigned_at, closed_at, last_inbound_at, last_message_at, created_at")
         .eq("status", "encerrada")
-        .gte("closed_at", monthISO)
+        .gte("closed_at", todayISO)
         .limit(5000),
+      supabase
+        .from("k2cob_conversations" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("status", "encerrada")
+        .gte("closed_at", monthISO),
     ]);
 
-    const list = [...((abertasRaw as any[]) ?? []), ...((encerradasRaw as any[]) ?? [])];
+    const list = [...((abertasRaw as any[]) ?? []), ...((encerradasHojeRaw as any[]) ?? [])];
     const aguardando = list.filter((c) => c.status === "aguardando");
     const ativas = list.filter((c) => c.status === "em_atendimento");
     const aguardandoPag = list.filter((c) => c.status === "aguardando_pagamento");
-    const encerradasMes = list.filter(
-      (c) => c.status === "encerrada" && c.closed_at && c.closed_at >= monthISO,
+    const encerradasHoje = ((encerradasHojeRaw as any[]) ?? []).filter(
+      (c) => c.closed_at && c.closed_at >= todayISO,
     );
-    const encerradasHoje = encerradasMes.filter((c) => c.closed_at >= todayISO);
     const encerradasBotHojeCount = encerradasHoje.filter((c) => !c.assigned_to).length;
 
     setFila(aguardando.length);
@@ -87,7 +91,7 @@ export function useK2CobSupervisorStats(): SupervisorStats {
     setEmAtendimentoIds(ativas.map((c: any) => c.id));
     setAguardandoPagamento(aguardandoPag.length);
     setAguardandoPagamentoIds(aguardandoPag.map((c: any) => c.id));
-    setEncerradasPeriodo(encerradasMes.length);
+    setEncerradasPeriodo(encerradasMesCount ?? 0);
     setEncerradasBotHoje(encerradasBotHojeCount);
 
     // Tempo médio de atendimento (encerradas hoje, com assigned_at e closed_at)
