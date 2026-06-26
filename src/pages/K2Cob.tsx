@@ -142,7 +142,7 @@ const K2Cob = () => {
             <div>
               <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-3">
                 <Headset className="h-7 w-7 text-cyan-400" />
-                K2Cob
+                Cobrança
                 {isSupervisorView && (
                   <Badge variant="secondary" className="text-[10px] uppercase tracking-wide">
                     Supervisão

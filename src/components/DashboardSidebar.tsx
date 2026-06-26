@@ -27,7 +27,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },
   { id: "agenda-instalacoes", icon: CalendarRange, label: "Agenda", route: "/agenda-instalacoes" },
   { id: "ti", icon: MonitorCog, label: "TI", configurable: true, route: "/ti" },
-  { id: "k2cob", icon: Headset, label: "K2Cob", configurable: true, route: "/k2cob" },
+  { id: "k2cob", icon: Headset, label: "Cobrança", configurable: true, route: "/k2cob" },
   { id: "k2talks", icon: MessagesSquare, label: "K2Talks", configurable: true, route: "/k2talks" },
   { id: "rh", icon: Users, label: "RH", configurable: true, route: "/rh" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
