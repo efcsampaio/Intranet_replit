@@ -1382,7 +1382,7 @@ export default function K2TalksAgentWorkspace({
                   })()}
                 </div>
               </div>
-              <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-[#02060f]">
+              <div ref={messagesScrollRef} className="flex-1 overflow-y-auto p-4 space-y-2 bg-[#02060f]">
                 {loadingMessages ? (
                   <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />)}</div>
                 ) : messages.length === 0 ? (
