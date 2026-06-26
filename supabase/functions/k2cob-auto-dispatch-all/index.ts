@@ -216,6 +216,8 @@ async function dispatchBucket(
   let offset = 0;
   // Pagina alvos até preencher o limite ou esgotar a base.
   // Ordena pelos mais antigos em atraso primeiro, mas continua descendo a fila.
+  const today = todayInSaoPaulo();
+
   outer: while (sent < limit) {
     let query = admin
       .from("k2cob_contratos_alvo")
@@ -239,12 +241,21 @@ async function dispatchBucket(
       const rawPhone = String(alvo.phone ?? "").replace(/\D/g, "");
       const phoneE164 = normalizeBlacklistPhone(rawPhone);
       if (!rawPhone) { skipped++; continue; }
-      if (recentSent.has(contractId)) { skipped++; continue; }
       if (bl.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId })) { skipped++; continue; }
       if (rf.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId })) { skipped++; continue; }
 
-      const templateName = pickTemplate(bucket, Number(alvo.dias_atraso ?? 0), alvo.data_ativacao);
+      const templateName = pickTemplate(
+        bucket,
+        Number(alvo.dias_atraso ?? 0),
+        alvo.data_ativacao,
+        alvo.vencimento_mais_antigo as unknown as string,
+        today,
+      );
       if (!templateName || !ALLOWED_TEMPLATES.has(templateName)) { skipped++; continue; }
+
+      // Cooldown por template (com fallback para registros legados sem template_name).
+      const sentThisTpl = recentSentByTemplate.get(templateName) ?? new Set<string>();
+      if (sentThisTpl.has(contractId) || legacyAll.has(contractId)) { skipped++; continue; }
 
       const phone = phoneE164.startsWith("55") ? phoneE164 : `55${phoneE164}`;
       const vars = [
