@@ -107,26 +107,30 @@ export function useRenovacaoOutreachKpis() {
   return useQuery({
     queryKey: ["renovacao_outreach_kpis"],
     queryFn: async (): Promise<RenovacaoOutreachKpis> => {
-      const [{ count: total }, { count: sucesso }, { count: falha },
+      const staleCutoff = new Date(Date.now() - 7 * 86400_000).toISOString();
+      const [{ count: total }, { count: sucessoRaw }, { count: falhaRaw }, { count: staleDelivered },
         { count: cliquesPresente }, { count: cliquesAtendente }, { count: cliquesAgoraNao },
         { count: reagendados }, renovadosRes] = await Promise.all([
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).in("status", ["sent", "delivered", "read", "replied"]),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("status", "failed"),
+        // Entregue há mais de 7 dias = considerado inalcançável → falha
+        supabase.from("renovacao_outreach").select("id", { count: "exact", head: true })
+          .eq("status", "delivered").lt("sent_at", staleCutoff),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "presente"),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "atendente"),
         supabase.from("renovacao_outreach").select("id", { count: "exact", head: true }).eq("button_clicked", "agora_nao"),
         supabase.from("contratos_renovacao").select("id", { count: "exact", head: true }).not("proxima_tentativa_at", "is", null),
-        // Renovados = status_negociacao='renovado' E recebeu pelo menos 1 disparo
         supabase.from("contratos_renovacao")
           .select("id, renovacao_outreach!inner(id)", { count: "exact", head: true })
           .eq("status_negociacao", "renovado"),
       ]);
 
+      const stale = staleDelivered ?? 0;
       return {
         total: total ?? 0,
-        sucesso: sucesso ?? 0,
-        falha: falha ?? 0,
+        sucesso: Math.max(0, (sucessoRaw ?? 0) - stale),
+        falha: (falhaRaw ?? 0) + stale,
         reagendados_60d: reagendados ?? 0,
         renovados: renovadosRes.count ?? 0,
         cliques_presente: cliquesPresente ?? 0,
@@ -164,23 +168,40 @@ export function useRenovacaoFailedOutreach(enabled: boolean) {
     queryKey: ["renovacao_failed_outreach"],
     enabled,
     queryFn: async (): Promise<RenovacaoFailedOutreach[]> => {
-      const { data, error } = await supabase
-        .from("renovacao_outreach")
-        .select("id, renovacao_id, ixc_contrato_id, phone, failure_category, failure_reason, sent_at, contratos_renovacao(cliente_nome)")
-        .eq("status", "failed")
-        .order("sent_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return (data ?? []).map((r: any) => ({
+      const staleCutoff = new Date(Date.now() - 7 * 86400_000).toISOString();
+      const [failedRes, staleRes] = await Promise.all([
+        supabase
+          .from("renovacao_outreach")
+          .select("id, renovacao_id, ixc_contrato_id, phone, failure_category, failure_reason, sent_at, contratos_renovacao(cliente_nome)")
+          .eq("status", "failed")
+          .order("sent_at", { ascending: false })
+          .limit(200),
+        supabase
+          .from("renovacao_outreach")
+          .select("id, renovacao_id, ixc_contrato_id, phone, failure_category, failure_reason, sent_at, contratos_renovacao(cliente_nome)")
+          .eq("status", "delivered")
+          .lt("sent_at", staleCutoff)
+          .order("sent_at", { ascending: false })
+          .limit(200),
+      ]);
+      if (failedRes.error) throw failedRes.error;
+      if (staleRes.error) throw staleRes.error;
+      const map = (r: any, stale: boolean): RenovacaoFailedOutreach => ({
         id: r.id,
         renovacao_id: r.renovacao_id,
         ixc_contrato_id: r.ixc_contrato_id,
         phone: r.phone,
-        failure_category: r.failure_category,
-        failure_reason: r.failure_reason,
+        failure_category: stale ? "unreachable" : r.failure_category,
+        failure_reason: stale ? "Entregue há mais de 7 dias sem leitura — número provavelmente inativo" : r.failure_reason,
         sent_at: r.sent_at,
         cliente_nome: r.contratos_renovacao?.cliente_nome ?? null,
-      }));
+      });
+      const all = [
+        ...(failedRes.data ?? []).map((r: any) => map(r, false)),
+        ...(staleRes.data ?? []).map((r: any) => map(r, true)),
+      ];
+      all.sort((a, b) => (b.sent_at ?? "").localeCompare(a.sent_at ?? ""));
+      return all;
     },
     staleTime: 30_000,
   });
