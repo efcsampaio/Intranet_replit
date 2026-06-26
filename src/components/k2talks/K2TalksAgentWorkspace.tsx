@@ -682,12 +682,13 @@ export default function K2TalksAgentWorkspace({
   };
 
   // Lista de agentes ONLINE/EM PAUSA para transferência (filtra por janela de heartbeat)
+  // Usa allQueues (todas as filas suportadas) para que um agente que pertence a várias
+  // filas apareça associado a TODAS elas — mesmo que o usuário atual não seja membro.
   useEffect(() => {
-    if (!user?.id || queues.length === 0) return;
+    if (!user?.id || allQueues.length === 0) return;
     let cancelled = false;
     const load = async () => {
       const sinceIso = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
-      // 1) presença recente (online ou pausa)
       const { data: presence } = await supabase
         .from("k2cob_agent_presence" as any)
         .select("user_id,status,last_heartbeat")
@@ -701,15 +702,16 @@ export default function K2TalksAgentWorkspace({
         if (!cancelled) { setOnlineAgents([]); setAgentsByQueue({}); setPresenceStatusById({}); }
         return;
       }
-      // 2) memberships de fila para esses agentes
-      const queueKeys = queues.map((q) => q.key);
+      // memberships em TODAS as filas suportadas (não só as do usuário atual),
+      // para que o tag "queue_keys" reflita corretamente todas as filas do agente
+      // e para que a transferência para outras filas liste os agentes corretos.
+      const queueKeys = allQueues.map((q) => q.key);
       const { data: members } = await supabase
         .from("k2talks_queue_agents" as any)
         .select("queue_key,user_id")
         .in("user_id", activeIds)
         .in("queue_key", queueKeys)
         .eq("active", true);
-      // 3) profiles
       const { data: profs } = await supabase
         .from("profiles_public" as any)
         .select("user_id,name")
@@ -741,7 +743,7 @@ export default function K2TalksAgentWorkspace({
     load();
     const t = setInterval(load, 30000);
     return () => { cancelled = true; clearInterval(t); };
-  }, [user?.id, queues.map((q) => q.key).join(",")]);
+  }, [user?.id, allQueues.map((q) => q.key).join(",")]);
 
   // Lista de TODOS os agentes ativos por fila (online ou não) — usada no modal
   // "Transferir para outra fila" para permitir atribuir mesmo agentes offline.
