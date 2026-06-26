@@ -428,12 +428,40 @@ Deno.serve(async (req) => {
     const summary: Record<string, any> = {};
     let totalSent = 0, totalSkipped = 0, totalErrors = 0;
 
+    // PRIORIDADE: no dia do aviso_corte_d6 (atr_ate_7), gastamos o cap do
+    // bucket primeiro com o aviso. O lembrete_d2 só consome o restante.
+    // Aviso só vai para um subconjunto pequeno (vencimentos cujo notice é hoje),
+    // então a sobra vira lembrete normalmente.
+    const aviso = await dispatchBucket(
+      admin, creds, "atr_ate_7",
+      Math.max(0, Math.min(50, Number(perRound["atr_ate_7"] ?? 0))),
+      cooldownDays,
+      "k2cob_aviso_corte_d6",
+    );
+
     for (const bucket of BUCKET_ORDER) {
-      const limit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
-      if (limit === 0) { summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 }; continue; }
+      const baseLimit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
+      const limit = bucket === "atr_ate_7" ? Math.max(0, baseLimit - aviso.sent) : baseLimit;
+      if (limit === 0 && bucket !== "atr_ate_7") {
+        summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 };
+        continue;
+      }
       const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays);
-      summary[bucket] = { ...r, limit };
-      totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
+      if (bucket === "atr_ate_7") {
+        summary[bucket] = {
+          sent: r.sent + aviso.sent,
+          skipped: r.skipped + aviso.skipped,
+          errors: r.errors + aviso.errors,
+          limit: baseLimit,
+          priority_aviso_d6: aviso,
+        };
+        totalSent += r.sent + aviso.sent;
+        totalSkipped += r.skipped + aviso.skipped;
+        totalErrors += r.errors + aviso.errors;
+      } else {
+        summary[bucket] = { ...r, limit };
+        totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
+      }
     }
 
 
