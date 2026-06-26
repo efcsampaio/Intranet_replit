@@ -118,7 +118,7 @@ export default function CRM() {
             </TabsList>
 
             <TabsContent value="winback" className="mt-0 animate-fade-in">
-              <Tabs value={winbackTab} onValueChange={(v) => setWinbackTab(v as any)}>
+              <Tabs value={winbackTab} onValueChange={(v) => setWinbackTabPersist(v as any)}>
                 <TabsList className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
                   {WINBACK_SUBTABS.map(({ value, label, icon: Icon }) => (
                     <TabsTrigger key={value} value={value} className={subTabsTriggerClass}>
