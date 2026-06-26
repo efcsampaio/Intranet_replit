@@ -330,6 +330,7 @@ async function dispatchBucket(
           message_id: messageId,
           wa_message_id: result.messageId ?? null,
           bucket_key: bucket,
+          template_name: templateName,
           status_label_at_send: alvo.status_label,
           dias_atraso_at_send: Number(alvo.dias_atraso ?? 0),
         });
@@ -339,7 +340,8 @@ async function dispatchBucket(
           console.warn(`[auto-dispatch][${bucket}] outreach insert error:`, outreachErr.message);
         }
 
-        recentSent.add(contractId);
+        if (!recentSentByTemplate.has(templateName)) recentSentByTemplate.set(templateName, new Set());
+        recentSentByTemplate.get(templateName)!.add(contractId);
 
         // Pré-gera PIX (copia-e-cola) no IXC e cacheia em k2cob_contratos_alvo
         // para que, quando o cliente clicar em "Quero receber o PIX", o bot
