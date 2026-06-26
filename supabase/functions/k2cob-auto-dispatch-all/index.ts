@@ -179,15 +179,17 @@ async function dispatchBucket(
     loadBlacklist(admin),
     loadRetencaoFinalProtegidos(admin),
   ]);
-  const recentSent = new Set<string>();
+  // Cooldown agora é por (contrato, template_name): assim o mesmo contrato no
+  // bucket atr_ate_7 pode receber lembrete_d2 em D+1 E aviso_d6 em D+6 sem
+  // colidir. Para buckets de template único, o efeito prático é o mesmo de antes.
+  const recentSentByTemplate = new Map<string, Set<string>>();
   {
     const PAGE = 1000;
     let from = 0;
-    // Loop até a página vir incompleta (= acabou).
     while (true) {
       const { data, error } = await admin
         .from("k2cob_outreach")
-        .select("ixc_contract_id")
+        .select("ixc_contract_id, template_name")
         .eq("bucket_key", bucket)
         .gte("sent_at", cutoff)
         .range(from, from + PAGE - 1);
@@ -196,12 +198,17 @@ async function dispatchBucket(
         break;
       }
       const rows = (data ?? []) as any[];
-      for (const r of rows) recentSent.add(String(r.ixc_contract_id));
+      for (const r of rows) {
+        const tpl = String(r.template_name ?? "__legacy__");
+        if (!recentSentByTemplate.has(tpl)) recentSentByTemplate.set(tpl, new Set());
+        recentSentByTemplate.get(tpl)!.add(String(r.ixc_contract_id));
+      }
       if (rows.length < PAGE) break;
       from += PAGE;
     }
   }
-  console.log(`[auto-dispatch][${bucket}] cooldown set size: ${recentSent.size} (last ${cooldownDays}d)`);
+  const legacyAll = recentSentByTemplate.get("__legacy__") ?? new Set<string>();
+  console.log(`[auto-dispatch][${bucket}] cooldown templates:`, Array.from(recentSentByTemplate.keys()).map((k) => `${k}:${recentSentByTemplate.get(k)!.size}`).join(", "));
 
 
   let sent = 0, skipped = 0, errors = 0;
