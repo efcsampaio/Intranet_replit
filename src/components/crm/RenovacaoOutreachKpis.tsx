@@ -388,10 +388,20 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
                         <TableCell className="text-slate-200 text-sm">{r.cliente_nome ?? "—"}</TableCell>
                         <TableCell className="text-slate-300 text-xs font-mono">{formatPhone(r.phone)}</TableCell>
                         <TableCell className="text-xs">
-                          <Badge variant="outline" className="text-slate-300 border-slate-600">
-                            {STATUS_LABEL[r.status ?? ""] ?? r.status ?? "—"}
-                            {r.button_clicked ? ` · ${r.button_clicked}` : ""}
-                          </Badge>
+                          {(() => {
+                            const t = statusToTickState(r.status, r.sent_at);
+                            return (
+                              <div className="flex items-center gap-2" title={t.label}>
+                                <WhatsAppTicks state={t.tick} />
+                                <span className={t.stale ? "text-amber-300" : "text-slate-300"}>
+                                  {t.label}
+                                </span>
+                                {r.button_clicked && (
+                                  <span className="text-emerald-300">· {r.button_clicked}</span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </TableCell>
                         <TableCell className="text-slate-500 text-xs tabular-nums">
                           {kind === "renovados"
