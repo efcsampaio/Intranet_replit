@@ -388,7 +388,7 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
                         <TableCell className="text-slate-200 text-sm">{r.cliente_nome ?? "—"}</TableCell>
                         <TableCell className="text-slate-300 text-xs font-mono">{formatPhone(r.phone)}</TableCell>
                         <TableCell className="text-xs">
-                          {(() => {
+                          {(kind === "disparos" || kind === "sucesso") ? (() => {
                             const t = statusToTickState(r.status, r.sent_at);
                             return (
                               <div className="flex items-center gap-2" title={t.label}>
@@ -401,7 +401,11 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
                                 )}
                               </div>
                             );
-                          })()}
+                          })() : (
+                            <Badge variant="outline" className="text-slate-300 border-slate-600">
+                              {STATUS_LABEL[r.status ?? ""] ?? r.status ?? "—"}
+                            </Badge>
+                          )}
                         </TableCell>
                         <TableCell className="text-slate-500 text-xs tabular-nums">
                           {kind === "renovados"
