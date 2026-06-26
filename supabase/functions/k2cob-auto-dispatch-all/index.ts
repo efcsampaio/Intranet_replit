@@ -106,18 +106,20 @@ function parseVencimento(v: string | null | undefined): Date | null {
 
 /**
  * Regra atr_ate_7 (regras do negócio):
- *  - k2cob_lembrete_suave_d2: enviar em D+1; D+2 só como fallback se D+1 não saiu.
- *  - k2cob_aviso_corte_d6: enviar 1 dia útil antes do bloqueio.
+ *  - k2cob_lembrete_suave_d2: enviar em D+1; D+2 e D+3 servem como fallback se
+ *    o lembrete ainda não saiu (cap diário / volume). O cooldown por template
+ *    em k2cob_outreach garante que o mesmo contrato não recebe duas vezes.
+ *  - k2cob_aviso_corte_d6: enviar EXATAMENTE 1 dia útil antes do bloqueio.
  *      Bloqueio: D+7 do vencimento; se cair sáb/dom, vai para a próxima segunda.
  *      Aviso = bloqueio - 1; se cair em domingo, antecipa para sábado.
- *      (A notificação pode ser enviada até sábado.)
+ *      Sem fallback — fora dessa data o aviso perde o sentido.
  */
 function pickAtrAte7Template(vencimento: string | null | undefined, today: Date): string | null {
   const venc = parseVencimento(vencimento);
   if (!venc) return null;
   const dias = Math.floor((today.getTime() - venc.getTime()) / 86400000);
 
-  if (dias === 1 || dias === 2) return "k2cob_lembrete_suave_d2";
+  if (dias >= 1 && dias <= 3) return "k2cob_lembrete_suave_d2";
 
   let block = addDaysUTC(venc, 7);
   while (dowUTC(block) === 0 || dowUTC(block) === 6) block = addDaysUTC(block, 1);
