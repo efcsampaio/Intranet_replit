@@ -255,6 +255,8 @@ async function dispatchBucket(
         today,
       );
       if (!templateName || !ALLOWED_TEMPLATES.has(templateName)) { skipped++; continue; }
+      if (forceTemplate && templateName !== forceTemplate) { skipped++; continue; }
+
 
       // Cooldown por template (com fallback para registros legados sem template_name).
       const sentThisTpl = recentSentByTemplate.get(templateName) ?? new Set<string>();
