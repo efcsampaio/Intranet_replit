@@ -43,9 +43,33 @@ export default function CRM() {
     () => (winbackOnly ? TOP_TABS.filter((t) => t.value === "winback") : [...TOP_TABS]),
     [winbackOnly]
   );
-  const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>("winback");
-  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>("campanha");
-  const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>("whatsapp");
+  const readPersisted = <T extends string>(key: string, fallback: T, allowed: readonly T[]): T => {
+    if (typeof window === "undefined") return fallback;
+    const v = window.localStorage.getItem(key) as T | null;
+    return v && (allowed as readonly string[]).includes(v) ? v : fallback;
+  };
+  const topAllowed = visibleTopTabs.map((t) => t.value) as typeof TOP_TABS[number]["value"][];
+  const [tab, setTab] = useState<typeof TOP_TABS[number]["value"]>(() =>
+    readPersisted("crm:tab", "winback" as typeof TOP_TABS[number]["value"], topAllowed)
+  );
+  const [winbackTab, setWinbackTab] = useState<typeof WINBACK_SUBTABS[number]["value"]>(() =>
+    readPersisted("crm:winbackTab", "campanha", WINBACK_SUBTABS.map((t) => t.value))
+  );
+  const [configTab, setConfigTab] = useState<typeof CONFIG_SUBTABS[number]["value"]>(() =>
+    readPersisted("crm:configTab", "whatsapp", CONFIG_SUBTABS.map((t) => t.value))
+  );
+  const setTabPersist = (v: typeof TOP_TABS[number]["value"]) => {
+    setTab(v);
+    try { window.localStorage.setItem("crm:tab", v); } catch {}
+  };
+  const setWinbackTabPersist = (v: typeof WINBACK_SUBTABS[number]["value"]) => {
+    setWinbackTab(v);
+    try { window.localStorage.setItem("crm:winbackTab", v); } catch {}
+  };
+  const setConfigTabPersist = (v: typeof CONFIG_SUBTABS[number]["value"]) => {
+    setConfigTab(v);
+    try { window.localStorage.setItem("crm:configTab", v); } catch {}
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const subTabsTriggerClass =
@@ -80,7 +104,7 @@ export default function CRM() {
             </p>
           </header>
 
-          <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+          <Tabs value={tab} onValueChange={(v) => setTabPersist(v as any)}>
             <TabsList
               className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/60 border border-white/10 backdrop-blur rounded-2xl animate-fade-in"
               style={{ animationDelay: "0.05s" }}
@@ -94,7 +118,7 @@ export default function CRM() {
             </TabsList>
 
             <TabsContent value="winback" className="mt-0 animate-fade-in">
-              <Tabs value={winbackTab} onValueChange={(v) => setWinbackTab(v as any)}>
+              <Tabs value={winbackTab} onValueChange={(v) => setWinbackTabPersist(v as any)}>
                 <TabsList className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
                   {WINBACK_SUBTABS.map(({ value, label, icon: Icon }) => (
                     <TabsTrigger key={value} value={value} className={subTabsTriggerClass}>
@@ -123,7 +147,7 @@ export default function CRM() {
 
 
             <TabsContent value="configuracoes" className="mt-0 animate-fade-in">
-              <Tabs value={configTab} onValueChange={(v) => setConfigTab(v as any)}>
+              <Tabs value={configTab} onValueChange={(v) => setConfigTabPersist(v as any)}>
                 <TabsList className="inline-flex w-auto mb-6 h-auto p-1.5 gap-1 bg-slate-900/40 border border-white/10 backdrop-blur rounded-2xl">
                   {CONFIG_SUBTABS.map(({ value, label, icon: Icon }) => (
                     <TabsTrigger key={value} value={value} className={subTabsTriggerClass}>
