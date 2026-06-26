@@ -354,9 +354,33 @@ export function renderTemplatePreview(
         `Posso te enviar o PIX agora pra encerrarmos isso hoje?\n` +
         `K2 Network · Mensagem automática`
       );
+    case "retencaofinalespecial1":
+      return (
+        `*Temos uma condição especial para você!*\n\n` +
+        `Olá ${v[0] || ""},\n` +
+        `✅ Até 80% de desconto nos débitos em aberto\n` +
+        `✅ Reativação do seu plano de internet sem burocracia\n\n` +
+        `Fale com a gente agora para receber uma proposta personalizada para você.`
+      );
+    case "retencaofinalespecial3":
+      return (
+        `*Olá, ${v[0] || ""}*\n\n` +
+        `Sentimos sua falta! Preparamos uma oportunidade especial para você voltar a aproveitar nossa internet.\n\n` +
+        `Fale com a gente agora e descubra a melhor condição para o seu perfil.`
+      );
+    case "retencaofinalespecial22":
+      return (
+        `*Oi, ${v[0] || ""}, sua internet pode voltar hoje!*\n\n` +
+        `Preparamos uma oferta exclusiva para você:\n\n` +
+        `💰 Até 50% de desconto nas faturas em atraso\n` +
+        `📺 Plano de TV GRATUITO com mais de 40 canais\n` +
+        `🌐 Reativação rápida do seu plano de internet\n\n` +
+        `_Condição por tempo limitado._`
+      );
     default:
       return `[template:${templateName}] ${v.join(" | ")}`;
   }
+
 }
 
 // =====================================================================
