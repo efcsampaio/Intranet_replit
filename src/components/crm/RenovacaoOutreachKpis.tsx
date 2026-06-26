@@ -38,6 +38,47 @@ const STATUS_LABEL: Record<string, string> = {
   failed: "Falhou",
 };
 
+// WhatsApp-style ticks: 1 cinza = enviado, 2 cinza = entregue, 2 azul = lida
+function WhatsAppTicks({ state }: { state: "sent" | "delivered" | "read" | "failed" }) {
+  if (state === "failed") {
+    return (
+      <svg width="18" height="14" viewBox="0 0 18 14" className="text-red-400" fill="none" aria-label="Falhou">
+        <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  const color = state === "read" ? "text-sky-400" : "text-slate-400";
+  const showSecond = state === "delivered" || state === "read";
+  return (
+    <svg width="22" height="14" viewBox="0 0 22 14" className={color} fill="none" aria-label={state}>
+      <path d="M1 7.5l3.2 3.2L10.5 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      {showSecond && (
+        <path d="M6.5 10.7L7.7 11.9 16.5 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+    </svg>
+  );
+}
+
+function statusToTickState(status: string | null, sentAtIso: string | null): {
+  tick: "sent" | "delivered" | "read" | "failed";
+  label: string;
+  stale: boolean;
+} {
+  const s = (status ?? "").toLowerCase();
+  if (s === "failed") return { tick: "failed", label: "Falhou", stale: false };
+  if (s === "replied") return { tick: "read", label: "Respondida", stale: false };
+  if (s === "read") return { tick: "read", label: "Lida", stale: false };
+  if (s === "delivered") {
+    let stale = false;
+    if (sentAtIso) {
+      const ageDays = (Date.now() - new Date(sentAtIso).getTime()) / 86400000;
+      stale = ageDays > 7;
+    }
+    return { tick: "delivered", label: stale ? "Entregue · inalcançável (>7d)" : "Entregue", stale };
+  }
+  return { tick: "sent", label: "Enviada", stale: false };
+}
+
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
   try {
