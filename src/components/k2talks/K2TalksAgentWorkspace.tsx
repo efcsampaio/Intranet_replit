@@ -111,6 +111,8 @@ export default function K2TalksAgentWorkspace({
   const [tab, setTab] = useState<Tab>("aguardando");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null);
+  const lastScrolledConvRef = useRef<string | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [claiming, setClaiming] = useState(false);
@@ -603,6 +605,21 @@ export default function K2TalksAgentWorkspace({
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [openConv?.id, openConv?.source, loadMessages]);
+
+  // Mantém o painel rolado para a última mensagem.
+  // - Ao trocar de conversa: rola instantaneamente para o fim (jump).
+  // - Ao chegar nova mensagem na conversa já aberta: rola suave para o fim.
+  useEffect(() => {
+    const el = messagesScrollRef.current;
+    if (!el || loadingMessages) return;
+    const convId = openConv?.id ?? null;
+    const isNewConv = convId !== lastScrolledConvRef.current;
+    lastScrolledConvRef.current = convId;
+    // Usa rAF para garantir que o DOM já pintou as mensagens antes de medir.
+    requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior: isNewConv ? "auto" : "smooth" });
+    });
+  }, [openConv?.id, messages.length, loadingMessages]);
 
   const handleClaim = async () => {
     if (!openConv || !user?.id) return;
@@ -1380,7 +1397,7 @@ export default function K2TalksAgentWorkspace({
                   })()}
                 </div>
               </div>
-              <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-[#02060f]">
+              <div ref={messagesScrollRef} className="flex-1 overflow-y-auto p-4 space-y-2 bg-[#02060f]">
                 {loadingMessages ? (
                   <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />)}</div>
                 ) : messages.length === 0 ? (
