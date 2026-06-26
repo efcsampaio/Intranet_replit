@@ -21,26 +21,26 @@ interface Regra {
 
 const REGRAS: Regra[] = [
   {
-    dia: "D+2",
-    titulo: "Lembrete suave",
+    dia: "D+1",
+    titulo: "Lembrete suave (1 dia após vencimento)",
     template: "k2cob_lembrete_suave_d2",
     status: "dev",
     icon: <CalendarClock className="h-4 w-4" />,
     accent: "text-sky-400 border-sky-500/30 bg-sky-500/10",
     descricao:
-      "2 dias após o vencimento, antes de qualquer bloqueio. Tom leve, sem cobrança agressiva — só lembra com carinho e oferece PIX/2ª via.",
+      "Disparado no dia seguinte ao vencimento, caso o boleto ainda não conste como pago (ex.: venc. dia 23 → envia dia 24). Se houver limite diário de envio ou volume muito alto e o disparo não couber no D+1, é reagendado para o dia seguinte (D+2). Tom leve, sem cobrança agressiva — só lembra com carinho e oferece PIX/2ª via.",
     preview:
       "Oi, {nome}! Aqui é a Isabela, da K2 Network 💙\n\nPassando rapidinho porque vi que o boleto de R${valor} (venc. {vencimento}) ainda está em aberto — e a gente sabe que, na correria do dia a dia, é super comum uma conta escapar.\n\nSua internet segue 100% liberada, viu? Só queria te lembrar com carinho. Se já pagou, é só desconsiderar 🙏\n\nPosso te mandar o PIX aqui mesmo pra facilitar?",
   },
   {
-    dia: "D+6",
-    titulo: "Aviso de corte amanhã",
+    dia: "D-1 do bloqueio",
+    titulo: "Aviso de corte (1 dia antes do bloqueio)",
     template: "k2cob_aviso_corte_d6",
     status: "dev",
     icon: <AlertTriangle className="h-4 w-4" />,
     accent: "text-amber-400 border-amber-500/30 bg-amber-500/10",
     descricao:
-      "6 dias após o vencimento, último contato antes do bloqueio automático no D+7. Tom transparente e empático, deixando claro que o corte é automático do sistema.",
+      "Enviado exatamente 1 dia útil antes do bloqueio. O bloqueio ocorre no 7º dia após o vencimento; se o 7º dia cair em sábado ou domingo, é postergado para o próximo dia útil (segunda-feira). Como notificação, podemos enviar até sábado — se o aviso ideal cair em domingo, ele é antecipado para sábado. Tom transparente e empático, deixando claro que o corte é automático do sistema.",
     preview:
       "Oi, {nome}! É a Isabela de novo, da K2 Network 💙\n\nVoltei aqui só pra te avisar com transparência: o boleto de R${valor} (venc. {vencimento}) segue em aberto e, se não for quitado até amanhã, sua conexão precisará ser pausada automaticamente pelo sistema.\n\nA gente sabe que ninguém quer ficar sem internet, então quero muito evitar isso com você. Se precisar, posso te enviar o PIX ou a 2ª via agora mesmo — é rapidinho, ou se preferir, posso te transferir para um atendente. 🙏\n\nK2 Network · Mensagem automática",
     buttons: ["Quero receber o PIX", "Falar com um atendente"],
