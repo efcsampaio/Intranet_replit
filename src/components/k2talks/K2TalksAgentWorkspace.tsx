@@ -606,6 +606,21 @@ export default function K2TalksAgentWorkspace({
     return () => { supabase.removeChannel(channel); };
   }, [openConv?.id, openConv?.source, loadMessages]);
 
+  // Mantém o painel rolado para a última mensagem.
+  // - Ao trocar de conversa: rola instantaneamente para o fim (jump).
+  // - Ao chegar nova mensagem na conversa já aberta: rola suave para o fim.
+  useEffect(() => {
+    const el = messagesScrollRef.current;
+    if (!el || loadingMessages) return;
+    const convId = openConv?.id ?? null;
+    const isNewConv = convId !== lastScrolledConvRef.current;
+    lastScrolledConvRef.current = convId;
+    // Usa rAF para garantir que o DOM já pintou as mensagens antes de medir.
+    requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior: isNewConv ? "auto" : "smooth" });
+    });
+  }, [openConv?.id, messages.length, loadingMessages]);
+
   const handleClaim = async () => {
     if (!openConv || !user?.id) return;
     setClaiming(true);
