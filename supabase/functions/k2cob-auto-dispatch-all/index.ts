@@ -167,6 +167,7 @@ async function dispatchBucket(
   bucket: BucketKey,
   limit: number,
   cooldownDays: number,
+  forceTemplate?: string,
 ): Promise<{ sent: number; skipped: number; errors: number }> {
   if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0 };
   const rule = BUCKET_RULES[bucket];
