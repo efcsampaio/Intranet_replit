@@ -309,14 +309,23 @@ function RenovacaoDetailModal({ kind, onClose }: { kind: DetailKind | null; onCl
           const { data, error } = await q;
           if (error) throw error;
           if (cancelled) return;
-          setRows((data ?? []).map((r: any) => ({
+          const staleCutoffMs = Date.now() - 7 * 86400_000;
+          let mapped = (data ?? []).map((r: any) => ({
             id: r.id,
             cliente_nome: r.contratos_renovacao?.cliente_nome ?? null,
             phone: r.phone,
             status: r.status,
             sent_at: r.sent_at,
             button_clicked: r.button_clicked,
-          })));
+          }));
+          // Sucesso não inclui entregues há >7d (reclassificadas como falha)
+          if (kind === "sucesso") {
+            mapped = mapped.filter((r) => {
+              if (r.status !== "delivered") return true;
+              return !r.sent_at || new Date(r.sent_at).getTime() >= staleCutoffMs;
+            });
+          }
+          setRows(mapped);
         }
       } catch (e: any) {
         toast.error(e?.message ?? "Falha ao carregar");
