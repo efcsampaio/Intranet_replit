@@ -1906,6 +1906,7 @@ export type Database = {
           replied_at: string | null
           sent_at: string
           status_label_at_send: string
+          template_name: string | null
           wa_message_id: string | null
         }
         Insert: {
@@ -1921,6 +1922,7 @@ export type Database = {
           replied_at?: string | null
           sent_at?: string
           status_label_at_send: string
+          template_name?: string | null
           wa_message_id?: string | null
         }
         Update: {
@@ -1936,6 +1938,7 @@ export type Database = {
           replied_at?: string | null
           sent_at?: string
           status_label_at_send?: string
+          template_name?: string | null
           wa_message_id?: string | null
         }
         Relationships: [

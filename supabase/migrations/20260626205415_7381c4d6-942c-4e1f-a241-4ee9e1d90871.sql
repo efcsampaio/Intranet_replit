@@ -1,0 +1,2 @@
+ALTER TABLE public.k2cob_outreach ADD COLUMN IF NOT EXISTS template_name text;
+CREATE INDEX IF NOT EXISTS idx_k2cob_outreach_contract_template ON public.k2cob_outreach (ixc_contract_id, template_name, sent_at DESC);
