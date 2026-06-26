@@ -748,10 +748,10 @@ export default function K2TalksAgentWorkspace({
   // Lista de TODOS os agentes ativos por fila (online ou não) — usada no modal
   // "Transferir para outra fila" para permitir atribuir mesmo agentes offline.
   useEffect(() => {
-    if (queues.length === 0) return;
+    if (allQueues.length === 0) return;
     let cancelled = false;
     (async () => {
-      const queueKeys = queues.map((q) => q.key);
+      const queueKeys = allQueues.map((q) => q.key);
       const { data: members } = await supabase
         .from("k2talks_queue_agents" as any)
         .select("queue_key,user_id")
@@ -775,7 +775,7 @@ export default function K2TalksAgentWorkspace({
       if (!cancelled) setAllMembersByQueue(byQueue);
     })();
     return () => { cancelled = true; };
-  }, [queues.map((q) => q.key).join(",")]);
+  }, [allQueues.map((q) => q.key).join(",")]);
 
   const handleSend = async () => {
     const body = draft.trim();
