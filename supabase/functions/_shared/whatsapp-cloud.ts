@@ -365,9 +365,14 @@ export function renderTemplatePreview(
     case "retencaofinalespecial3":
       return (
         `*Olá, ${v[0] || ""}*\n\n` +
-        `Sentimos sua falta! Preparamos uma oportunidade especial para você voltar a aproveitar nossa internet.\n\n` +
-        `Fale com a gente agora e descubra a melhor condição para o seu perfil.`
+        `Sentimos sua falta e queremos ajudar você a voltar a navegar com a gente.\n\n` +
+        `Preparamos condições especiais para sua reativação:\n\n` +
+        `✔️ Até 80% de desconto para regularização dos débitos\n` +
+        `✔️ Reativação do plano de internet\n` +
+        `✔️ Bônus de TV grátis com mais de 40 canais\n\n` +
+        `_Fale conosco e descubra a melhor condição disponível._`
       );
+
     case "retencaofinalespecial22":
       return (
         `*Oi, ${v[0] || ""}, sua internet pode voltar hoje!*\n\n` +
