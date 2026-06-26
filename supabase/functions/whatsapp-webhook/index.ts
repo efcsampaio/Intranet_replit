@@ -223,6 +223,32 @@ Deno.serve(async (req) => {
         if (Object.keys(outreachPatch).length) {
           await admin.from("k2cob_outreach").update(outreachPatch).eq("wa_message_id", waId);
         }
+        // Renovação: propaga status real da Meta para renovacao_outreach (via meta_message_id)
+        try {
+          const { data: renRow } = await admin
+            .from("renovacao_outreach")
+            .select("id, status")
+            .eq("meta_message_id", waId)
+            .maybeSingle();
+          if (renRow) {
+            const cur = String(renRow.status ?? "");
+            // ordem: failed/replied são terminais; não rebaixar read→delivered→sent
+            const rank: Record<string, number> = { sent: 1, delivered: 2, read: 3, replied: 4, failed: 5 };
+            const renPatch: Record<string, any> = {};
+            if (stName === "failed") {
+              renPatch.status = "failed";
+              renPatch.failure_category = "meta_delivery_failed";
+              renPatch.failure_reason = errorDetail ?? "Meta delivery failed";
+            } else if (stName === "delivered" || stName === "read") {
+              if ((rank[stName] ?? 0) > (rank[cur] ?? 0)) renPatch.status = stName;
+            }
+            if (Object.keys(renPatch).length) {
+              await admin.from("renovacao_outreach").update(renPatch).eq("id", renRow.id);
+            }
+          }
+        } catch (e) {
+          console.warn("[webhook] renovacao_outreach status propagate failed", waId, e);
+        }
       }
       return new Response(JSON.stringify({ ok: true, statuses: statuses.length }), {
         status: 200,
