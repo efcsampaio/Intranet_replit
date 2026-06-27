@@ -874,7 +874,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     return "";
   };
 
-  const vendasPeriodoNovoLista = atendimentos.filter((a) => {
+  let vendasPeriodoNovoLista = atendimentos.filter((a) => {
     if (!matchInstalacao(a)) return false;
     if (!isStatusValido(a)) return false;
     const d = getDataAbertura(a);
@@ -886,7 +886,7 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     if (!isStatusValido(a)) return false;
     return getDataAbertura(a) === hojeStr;
   }).length;
-  const vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
+  let vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
 
   const mapaPeriodo = new Map<string, Record<string, unknown>>();
   for (const c of preContratos) {
