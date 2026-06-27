@@ -847,10 +847,12 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const byText = normalizarTexto(a.assunto ?? a.titulo ?? a.descricao_assunto ?? "") === "instalacao";
     return byId || byText;
   };
+  const STATUS_CANCELADOS = new Set(["c", "can", "cancelado", "cancelada", "oscan", "oscancelado"]);
   const isStatusValido = (a: Record<string, unknown>) => {
     const raw = String(a.novo_status ?? a.su_status ?? a.status ?? "");
     const label = normalizarTexto(STATUS_LABELS[raw] ?? raw);
     const cod = normalizarTexto(a.status_os_cod ?? a.status_os ?? a.su_status ?? a.status ?? "");
+    if (STATUS_CANCELADOS.has(label) || STATUS_CANCELADOS.has(cod)) return false;
     return STATUS_VALIDOS.has(label) || STATUS_COD_VALIDOS.has(cod);
   };
   const getDataAbertura = (a: Record<string, unknown>) => {
