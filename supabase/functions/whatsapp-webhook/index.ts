@@ -1213,16 +1213,12 @@ Deno.serve(async (req) => {
                 const j = await r.json().catch(() => ({}));
                 aiHandled = !!j?.ok && j?.action !== "handoff";
                 if (!aiHandled) {
-                  await admin.from("whatsapp_conversations")
-                    .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-                    .eq("id", conversationId);
+                  await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
                   humanHandoff = true;
                 }
               } catch (e) {
                 console.warn("[webhook] cecilia ai (button) falhou:", e);
-                await admin.from("whatsapp_conversations")
-                  .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-                  .eq("id", conversationId);
+                await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
                 humanHandoff = true;
               }
               if (outreach.renovacao_id) {
@@ -1232,10 +1228,7 @@ Deno.serve(async (req) => {
               }
             } else {
               // Fallback: handoff humano clássico
-              await admin
-                .from("whatsapp_conversations")
-                .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-                .eq("id", conversationId);
+              await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
               humanHandoff = true;
 
               if (outreach.renovacao_id) {
@@ -1363,9 +1356,7 @@ Deno.serve(async (req) => {
             console.log("[webhook] cecilia ai (freetext) →", { action: j?.action, used_tools: (j?.used_tools ?? []).map((t: any) => t.tool) });
           } catch (e) {
             console.warn("[webhook] cecilia ai (freetext) falhou:", e);
-            await admin.from("whatsapp_conversations")
-              .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-              .eq("id", conversationId);
+            await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
             humanHandoff = true;
           }
 
@@ -1376,10 +1367,7 @@ Deno.serve(async (req) => {
         }
 
         // Fallback: handoff humano clássico (AI desligada)
-        await admin
-          .from("whatsapp_conversations")
-          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-          .eq("id", conversationId);
+        await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
         humanHandoff = true;
 
         const replyText = "Recebi sua mensagem! 💙 Já estou chamando uma especialista da nossa equipe de renovação pra te atender por aqui. Só um instante!";
