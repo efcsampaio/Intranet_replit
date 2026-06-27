@@ -142,14 +142,19 @@ export async function sendText(opts: {
   creds: CloudCredentials;
   phone: string;
   text: string;
+  previewUrl?: boolean;
 }): Promise<SendResult> {
   const phone = sanitizePhone(opts.phone);
   if (!phone) return { ok: false, status: 0, response: {}, error: "phone vazio" };
+  // Default: gerar preview de URL quando o texto contiver um link — deixa o
+  // link visivelmente clicável (com card) no WhatsApp.
+  const hasUrl = /https?:\/\//i.test(opts.text);
+  const preview = opts.previewUrl ?? hasUrl;
   const body = {
     messaging_product: "whatsapp",
     to: phone,
     type: "text",
-    text: { body: opts.text, preview_url: false },
+    text: { body: opts.text, preview_url: preview },
   };
   return await postGraph(opts.creds, body);
 }
