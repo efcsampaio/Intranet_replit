@@ -384,6 +384,40 @@ Deno.serve(async (req) => {
       }
     }
 
+    // === Comando do supervisor: "upgrade <fone> [novo plano]" ===
+    // Permite ao supervisor confirmar a aplicação do upgrade pra que a Cecília
+    // envie a mensagem final ao cliente. Só responde ao número configurado.
+    try {
+      const SUPERVISOR = Deno.env.get("RENOVACAO_AI_SUPERVISOR_PHONE") || "5511981969605";
+      if (phone === SUPERVISOR) {
+        const m = String(text).trim().match(/^upgrade\s+(\d{10,13})(?:\s+(.+))?$/i);
+        if (m) {
+          const target = m[1].replace(/\D/g, "");
+          const planoOverride = (m[2] || "").trim() || null;
+          const SB_URL = Deno.env.get("SUPABASE_URL")!;
+          const SB_SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+          try {
+            const r = await fetch(`${SB_URL}/functions/v1/renovacao-ai-respond`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+              body: JSON.stringify({ supervisor_confirm: true, target_phone: target, plano_nome: planoOverride }),
+            });
+            const j = await r.json().catch(() => ({}));
+            console.log("[webhook] supervisor upgrade trigger →", j);
+          } catch (e) {
+            console.warn("[webhook] supervisor upgrade trigger falhou:", e);
+          }
+          return new Response(
+            JSON.stringify({ ok: true, supervisor_upgrade_for: target }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    } catch (e) {
+      console.warn("[webhook] supervisor command handling failed:", e);
+    }
+
+
 
     // Encontra ou cria conversa
     const { data: existing } = await admin
