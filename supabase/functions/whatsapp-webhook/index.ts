@@ -1310,11 +1310,7 @@ Deno.serve(async (req) => {
 
       if (recentRenov?.id) {
         const nowIso = new Date().toISOString();
-        await admin
-          .from("whatsapp_conversations")
-          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-          .eq("id", conversationId);
-        humanHandoff = true;
+        const AI_ON = (Deno.env.get("RENOVACAO_AI_ENABLED") || "").toLowerCase() === "true";
 
         await admin.from("renovacao_outreach").update({
           status: "replied",
@@ -1327,6 +1323,51 @@ Deno.serve(async (req) => {
             .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
             .eq("id", recentRenov.renovacao_id);
         }
+
+        if (AI_ON) {
+          // Cecília IA conduz a conversa. Persiste mensagem inbound primeiro,
+          // depois chama a função (que fará a resposta e o relay pro supervisor).
+          try {
+            await admin.from("whatsapp_messages").insert({
+              conversation_id: conversationId,
+              role: "user",
+              content: text,
+              metadata: { kind: "renovacao_freetext_inbound" },
+            });
+          } catch (e) {
+            console.warn("[webhook] persist inbound renovacao falhou:", e);
+          }
+
+          try {
+            const SB_URL = Deno.env.get("SUPABASE_URL")!;
+            const SB_SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+            const r = await fetch(`${SB_URL}/functions/v1/renovacao-ai-respond`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+              body: JSON.stringify({ conversation_id: conversationId, phone, user_text: text }),
+            });
+            const j = await r.json().catch(() => ({}));
+            console.log("[webhook] cecilia ai (freetext) →", { action: j?.action, used_tools: (j?.used_tools ?? []).map((t: any) => t.tool) });
+          } catch (e) {
+            console.warn("[webhook] cecilia ai (freetext) falhou:", e);
+            await admin.from("whatsapp_conversations")
+              .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+              .eq("id", conversationId);
+            humanHandoff = true;
+          }
+
+          return new Response(
+            JSON.stringify({ ok: true, renovacao_ai_freetext: true, conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+
+        // Fallback: handoff humano clássico (AI desligada)
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+          .eq("id", conversationId);
+        humanHandoff = true;
 
         const replyText = "Recebi sua mensagem! 💙 Já estou chamando uma especialista da nossa equipe de renovação pra te atender por aqui. Só um instante!";
         try {
@@ -1349,12 +1390,13 @@ Deno.serve(async (req) => {
           console.warn("[webhook] renovacao freetext reply send failed:", e);
         }
 
-        console.log("[webhook] renovacao freetext → handoff Cecilia", { conversationId, outreachId: recentRenov.id });
+        console.log("[webhook] renovacao freetext → handoff Cecilia (humano)", { conversationId, outreachId: recentRenov.id });
         return new Response(
           JSON.stringify({ ok: true, renovacao_freetext_handoff: true, conversation_id: conversationId }),
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
+
     } catch (e) {
       console.warn("[webhook] renovacao freetext handoff failed:", e);
     }
