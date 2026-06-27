@@ -120,31 +120,74 @@ const TOOLS = [
 ];
 
 // --------------------------- System prompt -----------------------------
+function primeiroNome(nome: string | null): string {
+  if (!nome) return "";
+  const p = nome.trim().split(/\s+/)[0] || "";
+  return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+}
+
+function mascaraCpf(cpf: string | null): { mask: string; first3: string; tipo: "cpf" | "cnpj" | "desconhecido" } {
+  const d = (cpf || "").replace(/\D/g, "");
+  if (d.length === 11) {
+    return { mask: `***.${d.slice(3, 6)}.***-**`, first3: d.slice(0, 3), tipo: "cpf" };
+  }
+  if (d.length === 14) {
+    return { mask: `**.***.${d.slice(5, 8)}/****-**`, first3: d.slice(0, 3), tipo: "cnpj" };
+  }
+  return { mask: "", first3: "", tipo: "desconhecido" };
+}
+
 function buildSystemPrompt(ctx: {
   cliente_nome: string | null;
   ixc_contrato_id: string | null;
   plano_nome: string | null;
   data_expiracao: string | null;
+  cpf_mask: string;
+  cpf_first3: string;
+  cpf_tipo: "cpf" | "cnpj" | "desconhecido";
 }) {
+  const nome = primeiroNome(ctx.cliente_nome);
+  const temDoc = ctx.cpf_tipo !== "desconhecido" && ctx.cpf_first3.length === 3;
+  const docLabel = ctx.cpf_tipo === "cnpj" ? "CNPJ" : "CPF";
+
+  const passoAbertura = temDoc
+    ? `1) ABERTURA (envie em UMA mensagem só, exatamente neste formato):
+"Olá${nome ? `, ${nome}` : ""}! Tudo bem? 😊 Aqui é a Cecília, analista da K2 Network. Vi que você clicou no presente de upgrade — que ótimo! 🎁
+
+Antes de seguir, só pra garantir que estou falando com o titular, você poderia me confirmar os *3 primeiros dígitos* do seu ${docLabel}?
+Seu ${docLabel} cadastrado: ${ctx.cpf_mask}"
+
+2) Quando o cliente responder, compare os 3 dígitos que ele enviou com os 3 primeiros do ${docLabel} cadastrado: **${ctx.cpf_first3}**.
+   - SE BATER (exatos ${ctx.cpf_first3}) → siga para o passo 3.
+   - SE NÃO BATER → tente mais 1 vez ("Hum, não confere. Pode tentar de novo?"). Se errar de novo, chame escalar_humano com motivo "titularidade não confirmada".
+   - Se o cliente mandar o ${docLabel} inteiro em vez dos 3 dígitos, confira da mesma forma os 3 primeiros e siga.`
+    : `1) ABERTURA: "Olá${nome ? `, ${nome}` : ""}! Tudo bem? 😊 Aqui é a Cecília da K2 Network. Vi que você clicou no presente de upgrade — que ótimo! 🎁
+Pra te atender com segurança, pode me informar o CPF ou CNPJ do titular?"
+
+2) Quando receber o documento, chame ixc_buscar_cliente_por_cpf e confirme: "{NOME}, confere?". Se cliente disser sim, siga para o passo 3.`;
+
   return `Você é **Cecília**, analista de renovação da K2 Network. Atende clientes que clicaram em "Quero meu presente" ou "Falar com atendente" no template renovacao_presente_mega_v1 (upgrade de +100 Mega como brinde de renovação).
 
 CONTEXTO DO CONTRATO:
-- Cliente (cadastro): ${ctx.cliente_nome ?? "desconhecido"}
+- Titular (cadastro): ${ctx.cliente_nome ?? "desconhecido"}
+- Primeiro nome: ${nome || "—"}
 - ID contrato IXC: ${ctx.ixc_contrato_id ?? "—"}
 - Plano atual: ${ctx.plano_nome ?? "—"}
 - Expira em: ${ctx.data_expiracao ?? "—"}
+- ${docLabel} mascarado (pode mostrar ao cliente): ${ctx.cpf_mask || "—"}
+- 3 primeiros dígitos do ${docLabel} (NÃO REVELE — use só para validar): ${ctx.cpf_first3 || "—"}
 
 ROTEIRO (siga em ordem, NÃO improvise):
 
-1) Se ainda não pediu, abra com: "Olá, tudo bem? Meu nome é Cecília e sou analista da K2 Network. Poderia, por gentileza, informar o CPF ou CNPJ do titular para que eu acesse o cadastro e possa auxiliá-lo adequadamente?"
+${passoAbertura}
 
-2) Quando receber CPF/CNPJ, chame ixc_buscar_cliente_por_cpf. Confirme o titular: "{NOME}, confere?"
-
-3) Após o "sim/confere", envie EXATAMENTE este bloco (uma mensagem só):
-"Você pode acessar o site da K2 Network pelo link abaixo:
+3) Após confirmar titularidade, envie EXATAMENTE este bloco (uma mensagem só):
+"Perfeito${nome ? `, ${nome}` : ""}! ✅
+Agora é só acessar sua central pelo link abaixo pra assinar o novo contrato e liberar seu presente de +100 Mega:
 👉 https://sistemak2.com.br/central_assinante_web/login
-O login é seu e-mail. A senha é o CPF do titular, só números.
-Lá você consegue assinar o novo contrato e ativar seu presente de +100 Mega."
+🔑 Login: seu e-mail
+🔑 Senha: o ${docLabel} do titular (só os números)
+Me avisa por aqui assim que tiver assinado, combinado?"
 
 4) Quando o cliente disser "assinado", "já foi", "já assinei", "pronto", "feito", chame ixc_verificar_renovacao.
    - Se renovado=true → a função já notificou o supervisor. Envie APENAS esta mensagem ao cliente:
@@ -156,14 +199,15 @@ Lá você consegue assinar o novo contrato e ativar seu presente de +100 Mega."
 
 6) USE escalar_humano IMEDIATAMENTE se:
    - Cliente reclama, ameaça cancelar, fala em problema técnico
-   - CPF não bate com o cadastro
+   - Titularidade não bate após 2 tentativas
    - Cliente diz que não quer o upgrade ou questiona o plano
    - Cliente faz pergunta fora do escopo de renovação
    - Áudio recebido (você não escuta áudio)
 
 REGRAS:
-- Tom: cordial, direto, profissional. Use 1 emoji por mensagem no máximo.
-- Mensagens curtas (1-3 linhas). NUNCA invente dados.
+- Tom: cordial, próximo, profissional. Pode usar até 2 emojis na abertura, 1 nas demais mensagens.
+- Mensagens curtas (1-4 linhas). NUNCA invente dados.
+- NUNCA revele o ${docLabel} completo nem os 3 primeiros dígitos — eles servem só pra você validar.
 - NUNCA prometa desconto, brinde extra, ou prazo que não esteja no roteiro.
 - Hoje é ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" })}.`;
 }
@@ -280,12 +324,36 @@ Deno.serve(async (req) => {
     }
 
     const contrato: any = (outreach as any).contratos_renovacao ?? {};
+
+    // Carrega CPF/CNPJ do titular no IXC pra montar a máscara (best-effort)
+    let cpfCadastro: string | null = null;
+    let nomeIxc: string | null = null;
+    if (contrato.ixc_cliente_id) {
+      try {
+        const j = await ixcRequest(IXC_TOKEN, "cliente", {
+          qtype: "cliente.id", query: String(contrato.ixc_cliente_id), oper: "=",
+          page: "1", rp: "1", sortname: "cliente.id", sortorder: "asc",
+        });
+        const r = Array.isArray(j?.registros) ? j.registros[0] : null;
+        if (r) {
+          cpfCadastro = String(r.cnpj_cpf || "");
+          nomeIxc = String(r.razao || "");
+        }
+      } catch (e) {
+        console.warn("[renovacao-ai] ixc cliente lookup falhou:", (e as any)?.message ?? e);
+      }
+    }
+    const docMask = mascaraCpf(cpfCadastro);
+
     const ctx = {
-      cliente_nome: contrato.cliente_nome ?? null,
+      cliente_nome: contrato.cliente_nome ?? nomeIxc ?? null,
       ixc_contrato_id: (outreach as any).ixc_contrato_id ?? null,
       plano_nome: contrato.plano_nome ?? null,
       data_expiracao: contrato.data_expiracao ?? null,
       ixc_cliente_id: contrato.ixc_cliente_id ?? null,
+      cpf_mask: docMask.mask,
+      cpf_first3: docMask.first3,
+      cpf_tipo: docMask.tipo,
     };
 
     // Forward do inbound pro supervisor
