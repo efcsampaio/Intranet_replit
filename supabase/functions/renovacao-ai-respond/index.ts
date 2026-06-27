@@ -324,12 +324,36 @@ Deno.serve(async (req) => {
     }
 
     const contrato: any = (outreach as any).contratos_renovacao ?? {};
+
+    // Carrega CPF/CNPJ do titular no IXC pra montar a máscara (best-effort)
+    let cpfCadastro: string | null = null;
+    let nomeIxc: string | null = null;
+    if (contrato.ixc_cliente_id) {
+      try {
+        const j = await ixcRequest(IXC_TOKEN, "cliente", {
+          qtype: "cliente.id", query: String(contrato.ixc_cliente_id), oper: "=",
+          page: "1", rp: "1", sortname: "cliente.id", sortorder: "asc",
+        });
+        const r = Array.isArray(j?.registros) ? j.registros[0] : null;
+        if (r) {
+          cpfCadastro = String(r.cnpj_cpf || "");
+          nomeIxc = String(r.razao || "");
+        }
+      } catch (e) {
+        console.warn("[renovacao-ai] ixc cliente lookup falhou:", (e as any)?.message ?? e);
+      }
+    }
+    const docMask = mascaraCpf(cpfCadastro);
+
     const ctx = {
-      cliente_nome: contrato.cliente_nome ?? null,
+      cliente_nome: contrato.cliente_nome ?? nomeIxc ?? null,
       ixc_contrato_id: (outreach as any).ixc_contrato_id ?? null,
       plano_nome: contrato.plano_nome ?? null,
       data_expiracao: contrato.data_expiracao ?? null,
       ixc_cliente_id: contrato.ixc_cliente_id ?? null,
+      cpf_mask: docMask.mask,
+      cpf_first3: docMask.first3,
+      cpf_tipo: docMask.tipo,
     };
 
     // Forward do inbound pro supervisor
