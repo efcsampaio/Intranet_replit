@@ -61,7 +61,7 @@ function toDate(v: unknown) {
 async function relayToSupervisor(creds: any, text: string) {
   if (!creds || !text) return;
   try {
-    await sendText({ creds, to: SUPERVISOR_PHONE, body: text.slice(0, 3500) });
+    await sendText({ creds, phone: SUPERVISOR_PHONE, text: text.slice(0, 3500) });
   } catch (e) {
     console.warn("[renovacao-ai] relay supervisor falhou:", (e as any)?.message ?? e);
   }
@@ -266,7 +266,7 @@ Deno.serve(async (req) => {
 
       let sentId: string | null = null;
       if (creds && !body.dry_run) {
-        const r = await sendText({ creds, to: target, body: msg });
+        const r = await sendText({ creds, phone: target, text: msg });
         if (r.ok) sentId = r.messageId ?? null;
       }
       if (conv?.id && !body.dry_run) {
@@ -500,7 +500,7 @@ Deno.serve(async (req) => {
     // Envia mensagem ao cliente
     let sentMessageId: string | null = null;
     if (reply && !dry_run && creds) {
-      const r = await sendText({ creds, to: phone, body: reply });
+      const r = await sendText({ creds, phone: phone, text: reply });
       if (r.ok) sentMessageId = r.messageId ?? null;
       await admin.from("whatsapp_messages").insert({
         conversation_id,
