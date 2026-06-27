@@ -122,6 +122,18 @@ export default function K2CobConversaModal({
     if (conversationId) setResolvedConvId(conversationId);
   }, [conversationId]);
 
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loading) return;
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    // Rola para a última mensagem assim que a lista carrega/atualiza
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, [loading, messages.length, open]);
+
+
   const activeConvId = resolvedConvId || conversationId || null;
 
   const handleSend = async () => {
@@ -275,7 +287,7 @@ export default function K2CobConversaModal({
           <div className="flex flex-wrap gap-2 -mt-1 pb-1 border-b border-white/5 mb-1">{headerActions}</div>
         )}
 
-        <div className="max-h-[55vh] overflow-y-auto space-y-3 pr-2">
+        <div ref={messagesScrollRef} className="max-h-[55vh] overflow-y-auto space-y-3 pr-2">
           {loading && (
             <div className="flex items-center justify-center py-12 text-slate-400">
               <Loader2 className="h-5 w-5 animate-spin mr-2" /> Carregando conversa…
