@@ -108,6 +108,10 @@ Deno.serve(async (req) => {
     const limit = Math.max(1, Math.min(200, Number(body?.limit ?? 50)));
     const dryRun = body?.dry_run === true;
     const throttleMs = Math.max(500, Number(body?.throttle_ms ?? 3000));
+    // AI pilot: conversas vão para a fila renov_ia (invisível para agentes humanos).
+    // Padrão true — todo disparo de renovação agora é exclusivo da Cecília IA.
+    const aiPilot = body?.ai_pilot !== false;
+    const queueKey = aiPilot ? "renov_ia" : "renovacao";
 
     const creds = getCloudCredentials();
     if (!creds && !dryRun) {
