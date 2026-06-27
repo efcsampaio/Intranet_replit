@@ -448,24 +448,28 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Atualiza status da conversa
+    // Atualiza status da conversa — NÃO sobrescreve queue_key (preserva renov_ia / renovacao conforme origem).
+    // Para conversas renov_ia (piloto IA), handoff é via WhatsApp do supervisor, não pra fila de agentes:
+    // mantemos human_handoff=false sempre, mesmo em escalada, para não vazar pra UI dos operadores.
     if (!dry_run) {
+      const { data: convNow } = await admin
+        .from("whatsapp_conversations")
+        .select("queue_key")
+        .eq("id", conversation_id)
+        .maybeSingle();
+      const isAiPilot = convNow?.queue_key === "renov_ia";
+
       if (action === "handoff") {
         await admin.from("whatsapp_conversations")
-          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+          .update({ human_handoff: isAiPilot ? false : true, status: "open" })
           .eq("id", conversation_id);
         await relayToSupervisor(
           creds,
-          `[Renovação · ${ctx.cliente_nome ?? phone}] ⚠️ Cecília escalou pra humano. Motivo: ${handoffMotivo}`,
+          `[${isAiPilot ? "Renov_IA" : "Renovação"} · ${ctx.cliente_nome ?? phone}] ⚠️ Cecília escalou. Motivo: ${handoffMotivo}${isAiPilot ? "\n(piloto IA — NÃO vai pra fila de agente, trate manualmente)" : ""}`,
         );
-      } else if (action === "aguardando_upgrade") {
-        await admin.from("whatsapp_conversations")
-          .update({ human_handoff: false, queue_key: "renovacao", status: "open" })
-          .eq("id", conversation_id);
       } else {
-        // continue: garante que conversa fica marcada como gerida pela IA
         await admin.from("whatsapp_conversations")
-          .update({ queue_key: "renovacao", human_handoff: false, status: "open" })
+          .update({ human_handoff: false, status: "open" })
           .eq("id", conversation_id);
       }
     }

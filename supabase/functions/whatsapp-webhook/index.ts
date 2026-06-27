@@ -14,6 +14,19 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Atualiza conversa de renovação preservando queue_key='renov_ia' (piloto IA, invisível para agentes).
+// Quando a conversa for renov_ia, NÃO setamos human_handoff=true para não vazar pra fila dos operadores.
+async function updateRenovConvSafe(admin: any, conversationId: string, opts: { wantHandoff?: boolean }) {
+  const { data: cv } = await admin.from("whatsapp_conversations").select("queue_key").eq("id", conversationId).maybeSingle();
+  const isAiPilot = cv?.queue_key === "renov_ia";
+  const patch: Record<string, unknown> = { status: "open" };
+  if (!isAiPilot) patch.queue_key = "renovacao";
+  patch.human_handoff = isAiPilot ? false : !!opts.wantHandoff;
+  await admin.from("whatsapp_conversations").update(patch).eq("id", conversationId);
+  return { isAiPilot };
+}
+
+
 
 function extractText(msg: any): string {
   if (!msg) return "";
@@ -1200,16 +1213,12 @@ Deno.serve(async (req) => {
                 const j = await r.json().catch(() => ({}));
                 aiHandled = !!j?.ok && j?.action !== "handoff";
                 if (!aiHandled) {
-                  await admin.from("whatsapp_conversations")
-                    .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-                    .eq("id", conversationId);
+                  await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
                   humanHandoff = true;
                 }
               } catch (e) {
                 console.warn("[webhook] cecilia ai (button) falhou:", e);
-                await admin.from("whatsapp_conversations")
-                  .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-                  .eq("id", conversationId);
+                await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
                 humanHandoff = true;
               }
               if (outreach.renovacao_id) {
@@ -1219,10 +1228,7 @@ Deno.serve(async (req) => {
               }
             } else {
               // Fallback: handoff humano clássico
-              await admin
-                .from("whatsapp_conversations")
-                .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-                .eq("id", conversationId);
+              await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
               humanHandoff = true;
 
               if (outreach.renovacao_id) {
@@ -1350,9 +1356,7 @@ Deno.serve(async (req) => {
             console.log("[webhook] cecilia ai (freetext) →", { action: j?.action, used_tools: (j?.used_tools ?? []).map((t: any) => t.tool) });
           } catch (e) {
             console.warn("[webhook] cecilia ai (freetext) falhou:", e);
-            await admin.from("whatsapp_conversations")
-              .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-              .eq("id", conversationId);
+            await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
             humanHandoff = true;
           }
 
@@ -1363,10 +1367,7 @@ Deno.serve(async (req) => {
         }
 
         // Fallback: handoff humano clássico (AI desligada)
-        await admin
-          .from("whatsapp_conversations")
-          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-          .eq("id", conversationId);
+        await updateRenovConvSafe(admin, conversationId, { wantHandoff: true });
         humanHandoff = true;
 
         const replyText = "Recebi sua mensagem! 💙 Já estou chamando uma especialista da nossa equipe de renovação pra te atender por aqui. Só um instante!";

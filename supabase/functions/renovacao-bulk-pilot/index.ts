@@ -108,6 +108,10 @@ Deno.serve(async (req) => {
     const limit = Math.max(1, Math.min(200, Number(body?.limit ?? 50)));
     const dryRun = body?.dry_run === true;
     const throttleMs = Math.max(500, Number(body?.throttle_ms ?? 3000));
+    // AI pilot: conversas vão para a fila renov_ia (invisível para agentes humanos).
+    // Padrão true — todo disparo de renovação agora é exclusivo da Cecília IA.
+    const aiPilot = body?.ai_pilot !== false;
+    const queueKey = aiPilot ? "renov_ia" : "renovacao";
 
     const creds = getCloudCredentials();
     if (!creds && !dryRun) {
@@ -243,13 +247,13 @@ Deno.serve(async (req) => {
             failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
             meta_message_id: result.messageId ?? null,
             triggered_by: user.id,
-            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova },
+            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova, ai_pilot: aiPilot, queue_key: queueKey },
           });
 
           if (result.ok) {
             sent++;
             await logOutbound(admin, {
-              phone, queueKey: "renovacao", functionName: "renovacao-bulk-pilot",
+              phone, queueKey, functionName: "renovacao-bulk-pilot",
             });
             await admin.from("contratos_renovacao")
               .update({
@@ -270,11 +274,11 @@ Deno.serve(async (req) => {
               let convId: string | null = existing?.id ?? null;
               if (convId) {
                 await admin.from("whatsapp_conversations")
-                  .update({ queue_key: "renovacao", status: "open", last_message_at: nowIso, updated_at: nowIso })
+                  .update({ queue_key: queueKey, status: "open", last_message_at: nowIso, updated_at: nowIso })
                   .eq("id", convId);
               } else {
                 const { data: ins } = await admin.from("whatsapp_conversations")
-                  .insert({ phone, queue_key: "renovacao", status: "open", last_message_at: nowIso })
+                  .insert({ phone, queue_key: queueKey, status: "open", last_message_at: nowIso })
                   .select("id").maybeSingle();
                 convId = ins?.id ?? null;
               }
