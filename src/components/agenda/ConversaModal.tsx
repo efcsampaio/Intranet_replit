@@ -343,7 +343,7 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
         )}
 
 
-        <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
+        <div ref={messagesScrollRef} className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
           {loading && (
             <div className="flex items-center justify-center py-12 text-slate-400">
               <Loader2 className="h-5 w-5 animate-spin mr-2" /> Carregando conversa…
