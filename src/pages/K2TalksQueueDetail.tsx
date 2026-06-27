@@ -338,24 +338,35 @@ const K2TalksQueueDetail = () => {
         const isClosed = (s: string) => ["closed", "encerrada", "encerrado", "finalizado", "finalizada"].includes((s || "").toLowerCase());
 
         // Fila Renovação: só conta conversas em que o cliente já interagiu (mensagem inbound).
-        if (q.key === "renovacao" && list.length > 0) {
+        // renov_ia: separa por inbound — fila=sem inbound, em_atendimento=com inbound (bot conduz).
+        const isRenovIA = q.key === "renov_ia";
+        let inboundSet: Set<string> | null = null;
+        if ((q.key === "renovacao" || isRenovIA) && list.length > 0) {
           const ids = list.map((c) => c.id);
           const { data: inboundMsgs } = await (supabase as any)
             .from("whatsapp_messages")
             .select("conversation_id")
             .in("conversation_id", ids)
             .eq("role", "user");
-          const withInbound = new Set(((inboundMsgs as any[]) ?? []).map((m) => m.conversation_id));
-          list = list.filter((c) => withInbound.has(c.id));
+          inboundSet = new Set(((inboundMsgs as any[]) ?? []).map((m) => m.conversation_id));
+          if (q.key === "renovacao") {
+            list = list.filter((c) => inboundSet!.has(c.id));
+          }
         }
 
-        fila = list.filter((c) => !c.assigned_to && !isClosed(c.status)).length;
-        emAt = list.filter((c) => c.assigned_to && !isClosed(c.status)).length;
+        if (isRenovIA) {
+          fila = list.filter((c) => !isClosed(c.status) && !inboundSet!.has(c.id)).length;
+          emAt = list.filter((c) => !isClosed(c.status) && inboundSet!.has(c.id)).length;
+        } else {
+          fila = list.filter((c) => !c.assigned_to && !isClosed(c.status)).length;
+          emAt = list.filter((c) => c.assigned_to && !isClosed(c.status)).length;
+        }
         aguardPag = 0;
         const encerradasMes = list.filter(
           (c) => isClosed(c.status) && c.last_message_at && c.last_message_at >= startOfMonthSP,
         );
         encerradas = encerradasMes.length;
+
         const encerradasHoje = encerradasMes.filter((c) => c.last_message_at >= startOfTodaySP);
         tma = computeAvg(
           encerradasHoje
