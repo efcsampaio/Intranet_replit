@@ -169,7 +169,7 @@ export default function QueueBucketModal({
         let wcRows: any[] = (data as any[]) ?? [];
 
         // Fila Renovação: só conversas em que o cliente já interagiu (mensagem inbound).
-        if (queue.key === "renovacao" && bucket === "fila" && wcRows.length > 0) {
+        if ((queue.key === "renovacao" || queue.key === "renov_ia") && bucket === "fila" && wcRows.length > 0) {
           const ids = wcRows.map((r) => r.id);
           const { data: inbound } = await (supabase as any)
             .from("whatsapp_messages")
@@ -272,7 +272,7 @@ export default function QueueBucketModal({
         // não esteja igual ao cadastrado, mas tenha sido o destino do disparo).
         let renovacaoRows: any[] | null = null;
         let outreachJoinRows: any[] | null = null;
-        if (queue.key === "renovacao") {
+        if (queue.key === "renovacao" || queue.key === "renov_ia") {
           const [{ data: rr }, { data: oo }] = await Promise.all([
             (supabase as any)
               .from("contratos_renovacao")
