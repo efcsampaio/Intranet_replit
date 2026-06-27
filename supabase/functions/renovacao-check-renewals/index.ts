@@ -235,8 +235,43 @@ Deno.serve(async (req) => {
       try {
         const { data: renovDetails } = await admin
           .from("contratos_renovacao")
-          .select("id, cliente_nome, plano_nome, ixc_contrato_id")
+          .select("id, cliente_nome, cliente_telefone, plano_nome, ixc_contrato_id")
           .in("id", renovadosIds);
+
+        // Handoff automático: migra conversa Renov_IA → Renovação humana
+        let handoffCount = 0;
+        for (const r of (renovDetails ?? []) as any[]) {
+          const phone = String(r.cliente_telefone ?? "").replace(/\D/g, "");
+          if (!phone) continue;
+          const { data: conv } = await admin
+            .from("whatsapp_conversations")
+            .select("id, queue_key")
+            .eq("phone", phone)
+            .order("last_message_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!conv?.id) continue;
+          if (conv.queue_key === "renov_ia" || !conv.queue_key) {
+            await admin.from("whatsapp_conversations").update({
+              queue_key: "renovacao",
+              human_handoff: true,
+              assigned_to: null,
+              assigned_at: null,
+              status: "open",
+            }).eq("id", conv.id);
+            await admin.from("whatsapp_messages").insert({
+              conversation_id: conv.id,
+              role: "system",
+              direction: "internal",
+              content: `📝 **Cliente assinou o contrato.**\nVerifique no IXC (contrato ${r.ixc_contrato_id}) e altere para o novo plano.\nQuando concluir, digite **/plano-ok** para a Cecília finalizar com o cliente.`,
+              status: "sent",
+              metadata: { kind: "renovacao_assinado_handoff", ixc_contrato_id: r.ixc_contrato_id, plano_atual: r.plano_nome },
+            });
+            handoffCount += 1;
+          }
+        }
+        console.log(`[renovacao-check-renewals] handoff Renov_IA→Renovação: ${handoffCount}`);
+
 
         const { data: adminRoles } = await admin
           .from("user_roles")
