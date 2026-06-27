@@ -1,26 +1,23 @@
 // renovacao-ai-respond
 // =====================================================================
-// Agente IA para fila de Renovação (persona "Rita Crispim" — analista K2).
-// Roteiro extraído de ~28 conversas renovadas com sucesso:
+// Agente IA para a fila de Renovação — persona **Cecília** (analista K2).
+// Roteiro extraído das ~28 conversas renovadas com sucesso:
 //   1. Pedir CPF/CNPJ
 //   2. Validar no IXC → confirmar titular
-//   3. Enviar link da central + instruções de senha
+//   3. Enviar link da central + instruções de senha (login = e-mail, senha = CPF)
 //   4. Aguardar "assinado / já foi" e confirmar renovação no IXC
-//   5. (opcional) verificar fatura em aberto
-//   6. Enviar protocolo + encerramento padrão
-//   7. Escalar p/ humano em qualquer desvio (reclamação, cancelamento,
-//      dúvida técnica, objeção ao plano, problema cadastral).
+//   5. Renovação confirmada → mensagem interina + **pausa pra supervisor aplicar upgrade**
+//   6. Supervisor confirma upgrade (comando "upgrade <fone>") → bot avisa cliente e encerra
+//   7. Escala humano em qualquer desvio (reclamação, cancelamento, dúvida técnica, áudio, etc.)
 //
-// ⚠️ DORMENTE: esta função NÃO está cabeada ao whatsapp-webhook.
-// Para ativar:
-//   1. Setar secret RENOVACAO_AI_ENABLED=true (gate de segurança).
-//   2. No whatsapp-webhook, no bloco "renovacao freetext handoff" e nos
-//      handlers de botões "presente"/"atendente", em vez de marcar
-//      human_handoff=true imediatamente, invocar esta função e só fazer
-//      handoff se ela retornar { handoff: true }.
+// Gate de segurança: secret RENOVACAO_AI_ENABLED=true. Senão, modo dry-run.
+// Cópia em tempo real (inbound + outbound) é encaminhada pro WhatsApp do supervisor.
 //
-// Endpoint:
-//   POST { conversation_id, phone, user_text, dry_run? } → { reply, action, handoff, used_tools[] }
+// Endpoints:
+//   POST { conversation_id, phone, user_text, dry_run? }
+//     → resposta padrão da IA
+//   POST { supervisor_confirm: true, target_phone, plano_nome? }
+//     → bot envia mensagem final de upgrade aplicado e encerra a conversa do cliente
 // =====================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -34,7 +31,8 @@ const corsHeaders = {
 
 const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const MAX_ITERATIONS = 6;
-const MODEL = Deno.env.get("RENOVACAO_AI_MODEL") || "google/gemini-2.5-flash-lite";
+const MODEL = Deno.env.get("RENOVACAO_AI_MODEL") || "google/gemini-2.5-flash";
+const SUPERVISOR_PHONE = Deno.env.get("RENOVACAO_AI_SUPERVISOR_PHONE") || "5511981969605";
 
 // ----------------------------- IXC helpers -----------------------------
 async function ixcRequest(token: string, endpoint: string, payload: Record<string, unknown>) {
@@ -59,6 +57,16 @@ function toDate(v: unknown) {
   return t;
 }
 
+// --------------------------- Supervisor relay --------------------------
+async function relayToSupervisor(creds: any, text: string) {
+  if (!creds || !text) return;
+  try {
+    await sendText({ creds, to: SUPERVISOR_PHONE, body: text.slice(0, 3500) });
+  } catch (e) {
+    console.warn("[renovacao-ai] relay supervisor falhou:", (e as any)?.message ?? e);
+  }
+}
+
 // --------------------------- Tool definitions --------------------------
 const TOOLS = [
   {
@@ -77,7 +85,7 @@ const TOOLS = [
     type: "function",
     function: {
       name: "ixc_verificar_renovacao",
-      description: "Consulta o contrato no IXC e devolve datas de renovação/expiração. Use após o cliente dizer que assinou.",
+      description: "Consulta o contrato no IXC e devolve datas de renovação/expiração. Use APÓS o cliente confirmar que assinou. Se renovado=true, a função automaticamente notifica o supervisor para aplicar o upgrade — você só precisa enviar a mensagem interina ao cliente.",
       parameters: {
         type: "object",
         properties: { ixc_contrato_id: { type: "string" } },
@@ -100,16 +108,8 @@ const TOOLS = [
   {
     type: "function",
     function: {
-      name: "encerrar_atendimento",
-      description: "Encerra o atendimento com protocolo. Use APÓS confirmar renovação (status_negociacao=renovado).",
-      parameters: { type: "object", properties: { motivo: { type: "string" } } },
-    },
-  },
-  {
-    type: "function",
-    function: {
       name: "escalar_humano",
-      description: "Transfere para operador humano. Use em QUALQUER desvio do roteiro: reclamação, cancelamento, dúvida técnica, objeção, problema cadastral, cliente confuso após 2 tentativas.",
+      description: "Transfere para operador humano. Use em QUALQUER desvio do roteiro: reclamação, cancelamento, dúvida técnica, objeção, problema cadastral, áudio recebido, ou cliente confuso após 2 tentativas.",
       parameters: {
         type: "object",
         properties: { motivo: { type: "string", description: "Resumo curto do motivo" } },
@@ -126,7 +126,7 @@ function buildSystemPrompt(ctx: {
   plano_nome: string | null;
   data_expiracao: string | null;
 }) {
-  return `Você é Rita Crispim, analista de renovação da K2 Network. Atende clientes que clicaram em "Quero meu presente" ou "Falar com atendente" no template renovacao_presente_mega_v1 (upgrade de +100 Mega como brinde de renovação).
+  return `Você é **Cecília**, analista de renovação da K2 Network. Atende clientes que clicaram em "Quero meu presente" ou "Falar com atendente" no template renovacao_presente_mega_v1 (upgrade de +100 Mega como brinde de renovação).
 
 CONTEXTO DO CONTRATO:
 - Cliente (cadastro): ${ctx.cliente_nome ?? "desconhecido"}
@@ -136,7 +136,7 @@ CONTEXTO DO CONTRATO:
 
 ROTEIRO (siga em ordem, NÃO improvise):
 
-1) Se ainda não pediu, abra com: "Olá, tudo bem? Meu nome é Rita Crispim e sou analista da K2 Network. Poderia, por gentileza, informar o CPF ou CNPJ do titular para que eu acesse o cadastro e possa auxiliá-lo adequadamente?"
+1) Se ainda não pediu, abra com: "Olá, tudo bem? Meu nome é Cecília e sou analista da K2 Network. Poderia, por gentileza, informar o CPF ou CNPJ do titular para que eu acesse o cadastro e possa auxiliá-lo adequadamente?"
 
 2) Quando receber CPF/CNPJ, chame ixc_buscar_cliente_por_cpf. Confirme o titular: "{NOME}, confere?"
 
@@ -146,7 +146,11 @@ ROTEIRO (siga em ordem, NÃO improvise):
 O login é seu e-mail. A senha é o CPF do titular, só números.
 Lá você consegue assinar o novo contrato e ativar seu presente de +100 Mega."
 
-4) Quando o cliente disser "assinado", "já foi", "já assinei", "pronto", chame ixc_verificar_renovacao. Se data_renovacao_ixc avançou → renovado com sucesso → agradeça e chame encerrar_atendimento. Se ainda não → peça pra aguardar 1 minuto e tentar de novo (máximo 2 tentativas, depois escale).
+4) Quando o cliente disser "assinado", "já foi", "já assinei", "pronto", "feito", chame ixc_verificar_renovacao.
+   - Se renovado=true → a função já notificou o supervisor. Envie APENAS esta mensagem ao cliente:
+     "Renovação confirmada! ✅ Já estou solicitando ao nosso time técnico a ativação do seu upgrade de +100 Mega. Assim que estiver liberado eu te aviso por aqui, geralmente em alguns minutos."
+     **NÃO encerre o atendimento. NÃO chame nenhuma outra tool. Apenas responda essa mensagem e pare.**
+   - Se renovado=false → peça pra aguardar 1 minuto e tentar de novo (máximo 2 tentativas, depois escale).
 
 5) Se o cliente perguntar sobre fatura/boleto/mensalidade, use ixc_buscar_fatura_em_aberto e responda objetivo (data, valor).
 
@@ -180,20 +184,86 @@ Deno.serve(async (req) => {
       });
     }
 
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const creds = getCloudCredentials();
     const body = await req.json();
+
+    // =================================================================
+    // MODO 1: Confirmação de upgrade pelo supervisor
+    // =================================================================
+    if (body.supervisor_confirm === true) {
+      const target = String(body.target_phone || "").replace(/\D/g, "");
+      if (!target) {
+        return new Response(JSON.stringify({ error: "target_phone_obrigatorio" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const variants = Array.from(new Set([target, target.replace(/^55/, ""), `55${target.replace(/^55/, "")}`]));
+      const { data: conv } = await admin
+        .from("whatsapp_conversations")
+        .select("id")
+        .in("phone", variants)
+        .eq("queue_key", "renovacao")
+        .order("last_message_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const { data: outreach } = await admin
+        .from("renovacao_outreach")
+        .select("id, renovacao_id, contratos_renovacao(cliente_nome, plano_nome)")
+        .in("phone", variants)
+        .order("sent_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const contrato: any = (outreach as any)?.contratos_renovacao ?? {};
+      const planoNovo = body.plano_nome || (contrato.plano_nome ? `${contrato.plano_nome} + 100 Mega` : "plano com +100 Mega");
+      const msg = `Tudo certo! 🚀 Seu upgrade já está ativo. Você agora está navegando com o ${planoNovo}. Pode testar a velocidade aí e qualquer coisa é só me chamar. Obrigada pela parceria com a K2! 💙`;
+
+      let sentId: string | null = null;
+      if (creds && !body.dry_run) {
+        const r = await sendText({ creds, to: target, body: msg });
+        if (r.ok) sentId = r.messageId ?? null;
+      }
+      if (conv?.id && !body.dry_run) {
+        await admin.from("whatsapp_messages").insert({
+          conversation_id: conv.id,
+          role: "assistant",
+          content: msg,
+          wa_message_id: sentId,
+          metadata: { kind: "renovacao_ai_upgrade_confirmado" },
+        });
+        await admin.from("whatsapp_conversations")
+          .update({ status: "encerrada", human_handoff: false })
+          .eq("id", conv.id);
+      }
+      if (outreach?.renovacao_id && !body.dry_run) {
+        await admin.from("contratos_renovacao").update({
+          status_negociacao: "renovado",
+          ultimo_contato_at: new Date().toISOString(),
+        }).eq("id", outreach.renovacao_id);
+      }
+      await relayToSupervisor(creds, `[Renovação · ${contrato.cliente_nome ?? target}] ✅ Mensagem final de upgrade enviada ao cliente. Conversa encerrada.`);
+
+      return new Response(JSON.stringify({ ok: true, mode: "supervisor_confirm", sent_message_id: sentId }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // =================================================================
+    // MODO 2: Resposta normal ao cliente
+    // =================================================================
     const conversation_id: string = body.conversation_id;
     const phone: string = body.phone;
     const user_text: string = String(body.user_text ?? "").trim();
-    const dry_run: boolean = body.dry_run === true || !ENABLED; // se desativado globalmente, força dry-run
+    const dry_run: boolean = body.dry_run === true || !ENABLED;
     if (!conversation_id || !phone) {
       return new Response(JSON.stringify({ error: "conversation_id_e_phone_obrigatorios" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
-
-    // ---- Carrega contexto: outreach de renovação + contrato ----
+    // Carrega contexto: outreach + contrato
     const phoneVariants = Array.from(new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]));
     const { data: outreach } = await admin
       .from("renovacao_outreach")
@@ -218,7 +288,15 @@ Deno.serve(async (req) => {
       ixc_cliente_id: contrato.ixc_cliente_id ?? null,
     };
 
-    // ---- Histórico da conversa (últimas 30 msgs) ----
+    // Forward do inbound pro supervisor
+    if (user_text && !dry_run) {
+      await relayToSupervisor(
+        creds,
+        `[Renovação · ${ctx.cliente_nome ?? phone} (${phone})]\n👤 ${user_text}`,
+      );
+    }
+
+    // Histórico (últimas 30 msgs)
     const { data: hist } = await admin
       .from("whatsapp_messages")
       .select("role, content, created_at")
@@ -235,11 +313,12 @@ Deno.serve(async (req) => {
     ];
     if (user_text) chatMessages.push({ role: "user", content: user_text });
 
-    // ---- Loop tool-calling ----
+    // Loop tool-calling
     let reply = "";
-    let action: "continue" | "encerrar" | "handoff" = "continue";
+    let action: "continue" | "aguardando_upgrade" | "handoff" = "continue";
     let handoffMotivo = "";
     const usedTools: any[] = [];
+    let renovacaoConfirmada = false;
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -289,15 +368,33 @@ Deno.serve(async (req) => {
                 const sentDate = String((outreach as any).sent_at || "").slice(0, 10);
                 const renovado = !!(dRenov && sentDate && dRenov >= sentDate);
                 result = { ok: true, data_renovacao: dRenov, data_expiracao: toDate(r.data_expiracao), renovado };
-                if (renovado && outreach.renovacao_id) {
-                  await admin.from("contratos_renovacao").update({
-                    status_negociacao: "renovado",
-                    data_renovacao_ixc: dRenov,
-                    data_renovacao_efetiva: dRenov,
-                    data_expiracao: toDate(r.data_expiracao),
-                    ultimo_contato_at: new Date().toISOString(),
-                    synced_at: new Date().toISOString(),
-                  }).eq("id", outreach.renovacao_id);
+                if (renovado) {
+                  renovacaoConfirmada = true;
+                  action = "aguardando_upgrade";
+                  if (outreach.renovacao_id && !dry_run) {
+                    await admin.from("contratos_renovacao").update({
+                      status_negociacao: "aguardando_upgrade",
+                      data_renovacao_ixc: dRenov,
+                      data_renovacao_efetiva: dRenov,
+                      data_expiracao: toDate(r.data_expiracao),
+                      ultimo_contato_at: new Date().toISOString(),
+                      synced_at: new Date().toISOString(),
+                    }).eq("id", outreach.renovacao_id);
+                  }
+                  // Notifica supervisor (relay especial)
+                  if (!dry_run) {
+                    await relayToSupervisor(
+                      creds,
+                      `🎉 *RENOVAÇÃO CONFIRMADA*\n` +
+                      `Cliente: ${ctx.cliente_nome ?? phone}\n` +
+                      `Telefone: ${phone}\n` +
+                      `Plano atual: ${ctx.plano_nome ?? "—"}\n` +
+                      `Renovado em: ${dRenov}\n\n` +
+                      `👉 Aplique o *upgrade de +100 Mega* no IXC e responda aqui:\n` +
+                      `\`upgrade ${phone}\`\n` +
+                      `(ou \`upgrade ${phone} Plano 500 Mega\` pra customizar o nome do novo plano)`,
+                    );
+                  }
                 }
               }
             } else if (fname === "ixc_buscar_fatura_em_aberto") {
@@ -309,10 +406,6 @@ Deno.serve(async (req) => {
               });
               const regs = Array.isArray(j?.registros) ? j.registros : [];
               result = { ok: true, faturas: regs.map((r: any) => ({ valor: r.valor, vencimento: r.data_vencimento })) };
-            } else if (fname === "encerrar_atendimento") {
-              action = "encerrar";
-              const proto = `2026${String(Date.now()).slice(-7)}`;
-              result = { ok: true, protocolo: proto };
             } else if (fname === "escalar_humano") {
               action = "handoff";
               handoffMotivo = String(args.motivo || "desvio");
@@ -329,40 +422,52 @@ Deno.serve(async (req) => {
             content: JSON.stringify(result),
           });
         }
-        continue; // próximo turno do modelo
+        continue;
       }
 
       reply = String(choice.content ?? "").trim();
       break;
     }
 
-    // ---- Envia mensagem (a menos que dry_run / handoff sem texto) ----
+    // Envia mensagem ao cliente
     let sentMessageId: string | null = null;
-    if (reply && !dry_run) {
-      const creds = getCloudCredentials();
-      if (creds) {
-        const r = await sendText({ creds, to: phone, body: reply });
-        if (r.ok) sentMessageId = r.messageId ?? null;
-      }
+    if (reply && !dry_run && creds) {
+      const r = await sendText({ creds, to: phone, body: reply });
+      if (r.ok) sentMessageId = r.messageId ?? null;
       await admin.from("whatsapp_messages").insert({
         conversation_id,
         role: "assistant",
         content: reply,
         wa_message_id: sentMessageId,
-        metadata: { kind: "renovacao_ai", action, used_tools: usedTools.map(t => t.tool) },
+        metadata: { kind: "renovacao_ai", persona: "cecilia", action, used_tools: usedTools.map((t) => t.tool) },
       });
+      // Forward outbound ao supervisor
+      await relayToSupervisor(
+        creds,
+        `[Renovação · ${ctx.cliente_nome ?? phone} (${phone})]\n🤖 Cecília: ${reply}`,
+      );
     }
 
-    // ---- Marca handoff se necessário ----
-    if (action === "handoff" && !dry_run) {
-      await admin.from("whatsapp_conversations")
-        .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-        .eq("id", conversation_id);
-    }
-    if (action === "encerrar" && !dry_run) {
-      await admin.from("whatsapp_conversations")
-        .update({ status: "encerrada", human_handoff: false })
-        .eq("id", conversation_id);
+    // Atualiza status da conversa
+    if (!dry_run) {
+      if (action === "handoff") {
+        await admin.from("whatsapp_conversations")
+          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+          .eq("id", conversation_id);
+        await relayToSupervisor(
+          creds,
+          `[Renovação · ${ctx.cliente_nome ?? phone}] ⚠️ Cecília escalou pra humano. Motivo: ${handoffMotivo}`,
+        );
+      } else if (action === "aguardando_upgrade") {
+        await admin.from("whatsapp_conversations")
+          .update({ human_handoff: false, queue_key: "renovacao", status: "open" })
+          .eq("id", conversation_id);
+      } else {
+        // continue: garante que conversa fica marcada como gerida pela IA
+        await admin.from("whatsapp_conversations")
+          .update({ queue_key: "renovacao", human_handoff: false, status: "open" })
+          .eq("id", conversation_id);
+      }
     }
 
     return new Response(JSON.stringify({
@@ -371,6 +476,7 @@ Deno.serve(async (req) => {
       action,
       handoff: action === "handoff",
       handoff_motivo: handoffMotivo || undefined,
+      renovacao_confirmada: renovacaoConfirmada,
       used_tools: usedTools,
       dry_run,
       enabled: ENABLED,
