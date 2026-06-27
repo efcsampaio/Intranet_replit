@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
       try {
         let sentId: string | null = null;
         if (creds) {
-          const r = await sendText({ creds, to: conv.phone, body: message });
+          const r = await sendText({ creds, phone: conv.phone, text: message });
           if (r.ok) sentId = r.messageId ?? null;
           else { results.push({ phone: conv.phone, status: "send_error", error: r.error || "send_failed" }); continue; }
         }
