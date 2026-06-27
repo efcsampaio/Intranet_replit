@@ -936,6 +936,26 @@ async function aggregate(apiToken: string, input: AggregateInput) {
   })();
   const instaladasAguardandoCount = instaladasMes.length + aguardandoOs.length;
 
+  // Regra de negócio: só conta como "venda" o atendimento que efetivamente virou
+  // contrato ativo (status A) no período OU tem OS de instalação agendada no mês.
+  // Atendimento aberto sem efetivação e sem agendamento NÃO é venda.
+  {
+    const clientesEfetivosOuAgendados = new Set<string>();
+    for (const c of vendasEfetivadas) {
+      const id = String(c.id_cliente ?? "").trim();
+      if (id) clientesEfetivosOuAgendados.add(id);
+    }
+    for (const os of aguardandoOs) {
+      const id = String(os.id_cliente ?? "").trim();
+      if (id) clientesEfetivosOuAgendados.add(id);
+    }
+    vendasPeriodoNovoLista = vendasPeriodoNovoLista.filter((a) => {
+      const id = String(a.id_cliente ?? "").trim();
+      return id && clientesEfetivosOuAgendados.has(id);
+    });
+    vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
+  }
+
   const instaladasAguardandoBase = [...instaladasMes, ...aguardandoOs];
   const instaladasSourceHash = await sha256(JSON.stringify(
     instaladasAguardandoBase
