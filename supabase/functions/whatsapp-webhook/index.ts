@@ -14,6 +14,19 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Atualiza conversa de renovação preservando queue_key='renov_ia' (piloto IA, invisível para agentes).
+// Quando a conversa for renov_ia, NÃO setamos human_handoff=true para não vazar pra fila dos operadores.
+async function updateRenovConvSafe(admin: any, conversationId: string, opts: { wantHandoff?: boolean }) {
+  const { data: cv } = await admin.from("whatsapp_conversations").select("queue_key").eq("id", conversationId).maybeSingle();
+  const isAiPilot = cv?.queue_key === "renov_ia";
+  const patch: Record<string, unknown> = { status: "open" };
+  if (!isAiPilot) patch.queue_key = "renovacao";
+  patch.human_handoff = isAiPilot ? false : !!opts.wantHandoff;
+  await admin.from("whatsapp_conversations").update(patch).eq("id", conversationId);
+  return { isAiPilot };
+}
+
+
 
 function extractText(msg: any): string {
   if (!msg) return "";
