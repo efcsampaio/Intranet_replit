@@ -384,6 +384,40 @@ Deno.serve(async (req) => {
       }
     }
 
+    // === Comando do supervisor: "upgrade <fone> [novo plano]" ===
+    // Permite ao supervisor confirmar a aplicação do upgrade pra que a Cecília
+    // envie a mensagem final ao cliente. Só responde ao número configurado.
+    try {
+      const SUPERVISOR = Deno.env.get("RENOVACAO_AI_SUPERVISOR_PHONE") || "5511981969605";
+      if (phone === SUPERVISOR) {
+        const m = String(text).trim().match(/^upgrade\s+(\d{10,13})(?:\s+(.+))?$/i);
+        if (m) {
+          const target = m[1].replace(/\D/g, "");
+          const planoOverride = (m[2] || "").trim() || null;
+          const SB_URL = Deno.env.get("SUPABASE_URL")!;
+          const SB_SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+          try {
+            const r = await fetch(`${SB_URL}/functions/v1/renovacao-ai-respond`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+              body: JSON.stringify({ supervisor_confirm: true, target_phone: target, plano_nome: planoOverride }),
+            });
+            const j = await r.json().catch(() => ({}));
+            console.log("[webhook] supervisor upgrade trigger →", j);
+          } catch (e) {
+            console.warn("[webhook] supervisor upgrade trigger falhou:", e);
+          }
+          return new Response(
+            JSON.stringify({ ok: true, supervisor_upgrade_for: target }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    } catch (e) {
+      console.warn("[webhook] supervisor command handling failed:", e);
+    }
+
+
 
     // Encontra ou cria conversa
     const { data: existing } = await admin
@@ -1143,28 +1177,65 @@ Deno.serve(async (req) => {
             button_clicked: button,
           }).eq("id", outreach.id);
 
+          const AI_ON = (Deno.env.get("RENOVACAO_AI_ENABLED") || "").toLowerCase() === "true";
           let replyText = "";
+          let aiHandled = false;
+
           if (isPresente || isAtendenteRenov) {
-            // Encerra IA e roteia para fila Renovação (persona Cecilia)
-            await admin
-              .from("whatsapp_conversations")
-              .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-              .eq("id", conversationId);
-            humanHandoff = true;
-
-            if (outreach.renovacao_id) {
+            if (AI_ON) {
+              // Cecília IA assume direto. Não envia texto estático aqui — a função
+              // gera a primeira mensagem (pedido de CPF) e já registra/encaminha.
+              try {
+                const SB_URL = Deno.env.get("SUPABASE_URL")!;
+                const SB_SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+                const r = await fetch(`${SB_URL}/functions/v1/renovacao-ai-respond`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+                  body: JSON.stringify({
+                    conversation_id: conversationId,
+                    phone,
+                    user_text: isPresente ? "[BOTÃO] Quero meu presente" : "[BOTÃO] Falar com atendente",
+                  }),
+                });
+                const j = await r.json().catch(() => ({}));
+                aiHandled = !!j?.ok && j?.action !== "handoff";
+                if (!aiHandled) {
+                  await admin.from("whatsapp_conversations")
+                    .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+                    .eq("id", conversationId);
+                  humanHandoff = true;
+                }
+              } catch (e) {
+                console.warn("[webhook] cecilia ai (button) falhou:", e);
+                await admin.from("whatsapp_conversations")
+                  .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+                  .eq("id", conversationId);
+                humanHandoff = true;
+              }
+              if (outreach.renovacao_id) {
+                await admin.from("contratos_renovacao")
+                  .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+                  .eq("id", outreach.renovacao_id);
+              }
+            } else {
+              // Fallback: handoff humano clássico
               await admin
-                .from("contratos_renovacao")
-                .update({
-                  status_negociacao: "em_negociacao",
-                  ultimo_contato_at: nowIso,
-                })
-                .eq("id", outreach.renovacao_id);
-            }
+                .from("whatsapp_conversations")
+                .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+                .eq("id", conversationId);
+              humanHandoff = true;
 
-            replyText = isPresente
-              ? "Que ótimo! 🎉 Já estou chamando uma especialista da nossa equipe de renovação pra ativar seu presente de +100 Mega. Em instantes alguém te responde por aqui 💙"
-              : "Beleza! 👨‍💼 Já estou direcionando seu atendimento pra equipe de renovação. Em instantes alguém te chama por aqui!";
+              if (outreach.renovacao_id) {
+                await admin
+                  .from("contratos_renovacao")
+                  .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+                  .eq("id", outreach.renovacao_id);
+              }
+
+              replyText = isPresente
+                ? "Que ótimo! 🎉 Já estou chamando uma especialista da nossa equipe de renovação pra ativar seu presente de +100 Mega. Em instantes alguém te responde por aqui 💙"
+                : "Beleza! 👨‍💼 Já estou direcionando seu atendimento pra equipe de renovação. Em instantes alguém te chama por aqui!";
+            }
           } else {
             // Agora não → reagenda para +60 dias
             if (outreach.renovacao_id) {
@@ -1180,6 +1251,10 @@ Deno.serve(async (req) => {
             }
             replyText = "Tudo bem! 🙏 Vou guardar essa conversa e volto a te procurar mais pra frente com novidades. Se mudar de ideia, é só me chamar por aqui. Até logo! 💙";
           }
+
+          // Skip envio estático se a IA já respondeu
+          if (aiHandled) replyText = "";
+
 
           // Envia resposta automática (janela 24h aberta pela resposta do cliente)
           try {
@@ -1235,11 +1310,7 @@ Deno.serve(async (req) => {
 
       if (recentRenov?.id) {
         const nowIso = new Date().toISOString();
-        await admin
-          .from("whatsapp_conversations")
-          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-          .eq("id", conversationId);
-        humanHandoff = true;
+        const AI_ON = (Deno.env.get("RENOVACAO_AI_ENABLED") || "").toLowerCase() === "true";
 
         await admin.from("renovacao_outreach").update({
           status: "replied",
@@ -1252,6 +1323,51 @@ Deno.serve(async (req) => {
             .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
             .eq("id", recentRenov.renovacao_id);
         }
+
+        if (AI_ON) {
+          // Cecília IA conduz a conversa. Persiste mensagem inbound primeiro,
+          // depois chama a função (que fará a resposta e o relay pro supervisor).
+          try {
+            await admin.from("whatsapp_messages").insert({
+              conversation_id: conversationId,
+              role: "user",
+              content: text,
+              metadata: { kind: "renovacao_freetext_inbound" },
+            });
+          } catch (e) {
+            console.warn("[webhook] persist inbound renovacao falhou:", e);
+          }
+
+          try {
+            const SB_URL = Deno.env.get("SUPABASE_URL")!;
+            const SB_SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+            const r = await fetch(`${SB_URL}/functions/v1/renovacao-ai-respond`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+              body: JSON.stringify({ conversation_id: conversationId, phone, user_text: text }),
+            });
+            const j = await r.json().catch(() => ({}));
+            console.log("[webhook] cecilia ai (freetext) →", { action: j?.action, used_tools: (j?.used_tools ?? []).map((t: any) => t.tool) });
+          } catch (e) {
+            console.warn("[webhook] cecilia ai (freetext) falhou:", e);
+            await admin.from("whatsapp_conversations")
+              .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+              .eq("id", conversationId);
+            humanHandoff = true;
+          }
+
+          return new Response(
+            JSON.stringify({ ok: true, renovacao_ai_freetext: true, conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+
+        // Fallback: handoff humano clássico (AI desligada)
+        await admin
+          .from("whatsapp_conversations")
+          .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+          .eq("id", conversationId);
+        humanHandoff = true;
 
         const replyText = "Recebi sua mensagem! 💙 Já estou chamando uma especialista da nossa equipe de renovação pra te atender por aqui. Só um instante!";
         try {
@@ -1274,12 +1390,13 @@ Deno.serve(async (req) => {
           console.warn("[webhook] renovacao freetext reply send failed:", e);
         }
 
-        console.log("[webhook] renovacao freetext → handoff Cecilia", { conversationId, outreachId: recentRenov.id });
+        console.log("[webhook] renovacao freetext → handoff Cecilia (humano)", { conversationId, outreachId: recentRenov.id });
         return new Response(
           JSON.stringify({ ok: true, renovacao_freetext_handoff: true, conversation_id: conversationId }),
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
+
     } catch (e) {
       console.warn("[webhook] renovacao freetext handoff failed:", e);
     }
