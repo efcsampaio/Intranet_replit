@@ -40,7 +40,13 @@ function buildLinkBlock(): string {
 🔑 *Login:* seu e-mail cadastrado
 🔑 *Senha:* CPF/CNPJ do titular (só os números)
 
-Me avisa por aqui assim que tiver assinado, combinado? 😊`;
+📍 *Como chegar na renovação depois do login:*
+1️⃣ No menu lateral, toque em *Meus Contratos*
+2️⃣ Abra o contrato ativo
+3️⃣ Toque em *Renovar / Assinar Contrato* e confirme
+
+Me avisa por aqui assim que tiver assinado, combinado? 😊
+(Se não aparecer a opção, é só me avisar que eu chamo um especialista pra liberar.)`;
 }
 
 Deno.serve(async (req) => {
