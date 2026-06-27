@@ -274,11 +274,11 @@ Deno.serve(async (req) => {
               let convId: string | null = existing?.id ?? null;
               if (convId) {
                 await admin.from("whatsapp_conversations")
-                  .update({ queue_key: "renovacao", status: "open", last_message_at: nowIso, updated_at: nowIso })
+                  .update({ queue_key: queueKey, status: "open", last_message_at: nowIso, updated_at: nowIso })
                   .eq("id", convId);
               } else {
                 const { data: ins } = await admin.from("whatsapp_conversations")
-                  .insert({ phone, queue_key: "renovacao", status: "open", last_message_at: nowIso })
+                  .insert({ phone, queue_key: queueKey, status: "open", last_message_at: nowIso })
                   .select("id").maybeSingle();
                 convId = ins?.id ?? null;
               }
