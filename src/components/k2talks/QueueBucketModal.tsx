@@ -154,7 +154,13 @@ export default function QueueBucketModal({
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(200);
         const closedStatuses = ["closed", "encerrada", "encerrado", "finalizado", "finalizada"];
-        if (bucket === "fila") q = q.is("assigned_to", null).not("status", "in", `(${closedStatuses.join(",")})`);
+        const isRenovIA = queue.key === "renov_ia";
+        // renov_ia: bot IA atende — não há assigned_to humano. Tratamos:
+        //   - fila = ainda SEM interação inbound do cliente
+        //   - em_atendimento = JÁ interagiu (bot/operador conduzindo)
+        if (isRenovIA && (bucket === "fila" || bucket === "em_atendimento")) {
+          q = q.not("status", "in", `(${closedStatuses.join(",")})`);
+        } else if (bucket === "fila") q = q.is("assigned_to", null).not("status", "in", `(${closedStatuses.join(",")})`);
         else if (bucket === "em_atendimento") q = q.not("assigned_to", "is", null).not("status", "in", `(${closedStatuses.join(",")})`);
         else if (bucket === "encerradas_periodo")
           q = q.in("status", closedStatuses).gte("last_message_at", monthISO);
@@ -168,8 +174,9 @@ export default function QueueBucketModal({
         const { data } = await q;
         let wcRows: any[] = (data as any[]) ?? [];
 
-        // Fila Renovação: só conversas em que o cliente já interagiu (mensagem inbound).
-        if ((queue.key === "renovacao" || queue.key === "renov_ia") && bucket === "fila" && wcRows.length > 0) {
+        // Renovação humana: fila só com inbound.
+        // renov_ia: separa por inbound (fila = sem inbound, em_atendimento = com inbound).
+        if ((queue.key === "renovacao" || isRenovIA) && (bucket === "fila" || (isRenovIA && bucket === "em_atendimento")) && wcRows.length > 0) {
           const ids = wcRows.map((r) => r.id);
           const { data: inbound } = await (supabase as any)
             .from("whatsapp_messages")
@@ -177,7 +184,13 @@ export default function QueueBucketModal({
             .in("conversation_id", ids)
             .eq("role", "user");
           const withInbound = new Set(((inbound as any[]) ?? []).map((m) => m.conversation_id));
-          wcRows = wcRows.filter((r) => withInbound.has(r.id));
+          if (isRenovIA && bucket === "em_atendimento") {
+            wcRows = wcRows.filter((r) => withInbound.has(r.id));
+          } else {
+            // fila (renovacao ou renov_ia): sem inbound para renov_ia, com inbound para renovacao humana
+            if (isRenovIA) wcRows = wcRows.filter((r) => !withInbound.has(r.id));
+            else wcRows = wcRows.filter((r) => withInbound.has(r.id));
+          }
         }
 
         result = wcRows.map((r) => ({
