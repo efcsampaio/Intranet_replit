@@ -247,13 +247,13 @@ Deno.serve(async (req) => {
             failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
             meta_message_id: result.messageId ?? null,
             triggered_by: user.id,
-            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova },
+            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova, ai_pilot: aiPilot, queue_key: queueKey },
           });
 
           if (result.ok) {
             sent++;
             await logOutbound(admin, {
-              phone, queueKey: "renovacao", functionName: "renovacao-bulk-pilot",
+              phone, queueKey, functionName: "renovacao-bulk-pilot",
             });
             await admin.from("contratos_renovacao")
               .update({
