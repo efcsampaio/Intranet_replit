@@ -1,78 +1,67 @@
-
-# Integração completa da fila Renovação no K2Talks Atendimento
+# Detecção rápida + handoff automático Renov_IA → Renovação
 
 ## Objetivo
 
-Permitir que admin/supervisor/comercial/cobranca selecionem a fila **Renovação** dentro do `K2TalksAgentWorkspace` (aba *Atendimento*) e atendam os clientes pelo mesmo fluxo unificado já usado por K2Cob, Retenção Final, Comercial e Agenda — claim, transferência, envio de texto/áudio/anexo, realtime, KPIs, etc.
+Reduzir o tempo entre o cliente assinar o contrato no portal e o atendente confirmar a troca de plano, sem sobrecarregar o banco nem o IXC.
 
-## Decisão de modelagem
+## Fluxo final
 
-Hoje, Renovação não tem um modelo próprio de "conversa": o disparo só grava em `renovacao_outreach` e o cliente, ao responder, cai no fluxo geral do `whatsapp-webhook`, que cria/atualiza uma `whatsapp_conversations` com `queue_key='renovacao'`. Isso é exatamente o mesmo padrão das filas **Comercial** e **Agenda** dentro do K2Talks.
-
-**Decisão:** padronizar Renovação sobre `whatsapp_conversations` + `whatsapp_messages` (já suportado pelo workspace via RPC `k2talks_list_whatsapp_conversations`). Não criar nova tabela.
-
-Como `k2talks_queues.conversations_table` hoje aponta para `contratos_renovacao` (usado pelo `K2TalksQueueDetail` em `/k2talks/renovacao` para listar contratos a renovar), vamos:
-
-- Trocar `conversations_table` da fila `renovacao` para `whatsapp_conversations` (alinha com o workspace).
-- Manter a tela `/k2talks/renovacao` (QueueDetail) funcionando para a visão de contratos: ela passa a usar o mesmo path do Comercial/Agenda para listar conversas; a visão de contratos a renovar continua disponível em `CRM → Renovação`.
+```text
+Cecília envia link → cliente assina no portal
+   ↓ (cron 5/5 min, só candidatos com inbound recente)
+renovacao-check-renewals detecta data_renovacao_ixc atualizada
+   ↓
+1. marca contrato como 'renovado'
+2. push para admins (já existe)
+3. NOVO: conversa migra de queue_key 'renov_ia' → 'renovacao'
+4. NOVO: bot pausa (human_handoff = true) e cria nota "Cliente assinou, alterar plano no IXC (contrato X, plano atual Y)"
+   ↓
+Atendente verifica IXC, altera plano e digita comando no chat:
+   /plano-ok    (ou clica botão "Plano alterado")
+   ↓
+NOVO edge function 'renovacao-ai-finalizar':
+- Cecília envia ao cliente: "✅ Plano atualizado! A nova velocidade já está disponível. Qualquer coisa, é só chamar. Obrigada!"
+- fecha conversa (status='closed', outcome='renovado_sucesso', closed_at=now)
+```
 
 ## Mudanças
 
-### 1. Migration: realinhar a fila renovacao
+### 1. Cron mais rápido e leve
+- Trocar `*/30 * * * *` por `*/5 * * * *` no job `renovacao-check-renewals-30min` (renomear para `-5min`).
+- Em `renovacao-check-renewals`: restringir candidatos aos contratos com **inbound nas últimas 6h** (join com whatsapp_messages) OU `sent_at` < 7 dias, para evitar varrer toda a base toda execução.
+- Manter `CONCURRENCY=5` e `limit` padrão menor (50) quando vier do cron.
 
-```sql
-update public.k2talks_queues
-   set conversations_table = 'whatsapp_conversations',
-       messages_table = 'whatsapp_messages'
- where key = 'renovacao';
-```
+### 2. Handoff automático ao detectar renovado
+Em `renovacao-check-renewals`, para cada `renovId` recém-marcado renovado:
+- Localizar `whatsapp_conversations` pelo telefone do contrato (já temos `cliente_telefone`).
+- Se `queue_key = 'renov_ia'`:
+  - `UPDATE` para `queue_key='renovacao'`, `human_handoff=true`, `assigned_to=null`, `assigned_at=null`.
+  - Inserir mensagem de sistema (whatsapp_messages tipo internal/note): "📝 Cliente assinou o contrato. Verificar no IXC (contrato {ixc_contrato_id}) e alterar para o plano novo. Quando concluído, digite /plano-ok".
 
-Sem mudança em `allowed_roles` (já contém admin/comercial/cobranca/supervisor).
+### 3. Comando `/plano-ok` no chat do atendente
+Nova edge function `renovacao-ai-finalizar` (POST `{ conversation_id }`):
+- Valida auth do atendente (roles: renovacao, supervisor, admin).
+- Envia via Cecília: "✅ Tudo certo, {nome}! Seu plano já foi atualizado e a nova velocidade está liberada. Obrigada pela confiança! 💙".
+- `UPDATE whatsapp_conversations SET status='closed', outcome='renovado_sucesso', closed_at=now(), closed_by=auth.uid()`.
 
-### 2. Webhook: garantir `queue_key='renovacao'`
+Hook do webhook (`whatsapp-webhook` outbound do operador): se mensagem do agente começar com `/plano-ok`, intercepta, NÃO envia o texto cru ao cliente e chama `renovacao-ai-finalizar`.
 
-Em `supabase/functions/whatsapp-webhook/index.ts`, no handler de botão do template de Renovação que já existe, garantir que, ao criar/atualizar a `whatsapp_conversations` correspondente ao telefone do `renovacao_outreach`, o registro receba `queue_key='renovacao'` e `human_handoff=true` para "Quero meu presente" / "Falar com atendente". Para "Agora não", manter o auto-reagendamento e não criar conversa de atendimento.
+### 4. UI (mínima)
+Em `K2TalksAgentWorkspace.tsx`, quando `queue_key='renovacao'` e existe nota de "cliente assinou", mostrar botão **"Plano alterado — finalizar"** que dispara `/plano-ok`. (Comando textual continua funcionando como fallback.)
 
-### 3. Disparo: anexar `queue_key` ao criar conversa
+## Impacto / performance
 
-Em `supabase/functions/renovacao-send-whatsapp/index.ts`, após o `messages` da Meta API responder com sucesso, fazer `upsert` em `whatsapp_conversations` por `phone` setando `queue_key='renovacao'` (se não existir) — isso permite que a conversa apareça na fila mesmo antes do cliente responder, com `status='aguardando'` e `assigned_to=null`. Também gravar o telefone normalizado igual ao webhook (com 55).
+- Cron a cada 5 min: 12 execuções/hora. Cada execução filtra por inbound recente → tipicamente 0–10 candidatos. Custo IXC: ≤ 50 requisições/hora no pior caso (vs ~150 a cada 30 min hoje).
+- Sem nova tabela, sem migração.
+- Bot da Cecília fica fora da conversa após handoff (já respeita `human_handoff=true`).
 
-### 4. Frontend: nada a mexer no workspace
+## Detalhes técnicos
 
-`K2TalksAgentWorkspace` já trata qualquer fila com `conversations_table='whatsapp_conversations'` via `k2talks_list_whatsapp_conversations` e `whatsapp_messages`. Trocando a coluna na fila, a Renovação aparece automaticamente:
+Arquivos afetados:
+- `supabase/functions/renovacao-check-renewals/index.ts` — filtro de candidatos + handoff
+- `supabase/functions/renovacao-ai-finalizar/index.ts` — **novo**
+- `supabase/functions/whatsapp-webhook/index.ts` — interceptar `/plano-ok` do agente
+- `src/components/k2talks/K2TalksAgentWorkspace.tsx` — botão "Plano alterado"
+- `cron.job` — re-agendar para `*/5 * * * *` via `supabase--insert`
 
-- no dropdown de filas (aba *Atendimento*)
-- no card da aba *Filas* (já aparece hoje)
-- no detalhe `/k2talks/renovacao` — mesma UX de Comercial/Agenda (lista de conversas + modal)
-
-### 5. KPIs de "em fila" em `/k2talks` (Filas tab)
-
-Em `src/pages/K2Talks.tsx` o branch que conta "em fila" para `conversations_table='contratos_renovacao'` deixa de ser usado. O branch `else` (whatsapp_conversations) já cobre — confirmar que o else final faz `count` filtrando `queue_key=q.key`. Se não fizer, adicionar.
-
-### 6. CRM → Renovação (visão de contratos)
-
-Continua intacta — `AdminRenovacaoContratos` lê `contratos_renovacao` direto, sem depender de `k2talks_queues.conversations_table`.
-
-## Resumo técnico
-
-```text
-ANTES:
-  k2talks_queues.renovacao.conversations_table = 'contratos_renovacao'
-  → supportedQueue(q) === false  (workspace ignora)
-  → fila some do dropdown de Atendimento
-
-DEPOIS:
-  k2talks_queues.renovacao.conversations_table = 'whatsapp_conversations'
-  → supportedQueue(q) === true
-  → fila aparece p/ todos com allowed_roles atendido
-  → conversas vêm de whatsapp_conversations WHERE queue_key='renovacao'
-  → mensagens vêm de whatsapp_messages
-  → envio reusa o pipeline whatsapp já existente
-```
-
-## Arquivos afetados
-
-- Migration nova: `supabase/migrations/<timestamp>_renovacao_use_whatsapp_conversations.sql`
-- `supabase/functions/renovacao-send-whatsapp/index.ts` — upsert em `whatsapp_conversations`
-- `supabase/functions/whatsapp-webhook/index.ts` — garantir `queue_key='renovacao'` no handoff
-- `src/pages/K2Talks.tsx` — remover o branch específico de `contratos_renovacao` no contador "em fila"
+Confirma para eu implementar?

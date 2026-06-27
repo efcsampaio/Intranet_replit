@@ -95,23 +95,43 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
-    const limit = Math.min(Math.max(Number(body?.limit ?? 150), 1), 500);
+    const fast = isCron || body?.mode === "fast";
+    const limit = Math.min(Math.max(Number(body?.limit ?? (fast ? 50 : 150)), 1), 500);
 
     // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
     const { data: outreachRows, error: outErr } = await admin
       .from("renovacao_outreach")
-      .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao)")
+      .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao, cliente_telefone)")
       .not("renovacao_id", "is", null)
       .neq("contratos_renovacao.status_negociacao", "renovado")
       .order("sent_at", { ascending: true })
       .limit(20000);
     if (outErr) throw outErr;
 
+    // Modo rápido (cron): só considera contratos cujo telefone teve inbound nas últimas 6h
+    let recentPhones: Set<string> | null = null;
+    if (fast) {
+      const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+      const { data: recentInbound } = await admin
+        .from("whatsapp_messages")
+        .select("conversation_id, whatsapp_conversations!inner(phone)")
+        .eq("direction", "inbound")
+        .gte("created_at", since)
+        .limit(5000);
+      recentPhones = new Set<string>();
+      for (const m of (recentInbound ?? []) as any[]) {
+        const p = m?.whatsapp_conversations?.phone;
+        if (p) recentPhones.add(String(p).replace(/\D/g, ""));
+      }
+    }
+
     const firstSentByRenovId = new Map<string, { sent_at: string; ixc_contrato_id: string }>();
     for (const r of (outreachRows ?? []) as any[]) {
       const rid = r.renovacao_id as string;
       const ixcId = r.contratos_renovacao?.ixc_contrato_id as string | undefined;
+      const tel = String(r.contratos_renovacao?.cliente_telefone ?? "").replace(/\D/g, "");
       if (!ixcId) continue;
+      if (recentPhones && (!tel || !recentPhones.has(tel))) continue;
       const prev = firstSentByRenovId.get(rid);
       if (!prev || r.sent_at < prev.sent_at) {
         firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId });
@@ -121,6 +141,7 @@ Deno.serve(async (req) => {
     const candidates = Array.from(firstSentByRenovId.entries())
       .slice(0, limit)
       .map(([renovId, v]) => ({ renovId, ...v }));
+
 
     if (candidates.length === 0) {
       return new Response(JSON.stringify({ ok: true, checked: 0, renovados: 0, message: "sem candidatos" }), {
@@ -214,8 +235,43 @@ Deno.serve(async (req) => {
       try {
         const { data: renovDetails } = await admin
           .from("contratos_renovacao")
-          .select("id, cliente_nome, plano_nome, ixc_contrato_id")
+          .select("id, cliente_nome, cliente_telefone, plano_nome, ixc_contrato_id")
           .in("id", renovadosIds);
+
+        // Handoff automático: migra conversa Renov_IA → Renovação humana
+        let handoffCount = 0;
+        for (const r of (renovDetails ?? []) as any[]) {
+          const phone = String(r.cliente_telefone ?? "").replace(/\D/g, "");
+          if (!phone) continue;
+          const { data: conv } = await admin
+            .from("whatsapp_conversations")
+            .select("id, queue_key")
+            .eq("phone", phone)
+            .order("last_message_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (!conv?.id) continue;
+          if (conv.queue_key === "renov_ia" || !conv.queue_key) {
+            await admin.from("whatsapp_conversations").update({
+              queue_key: "renovacao",
+              human_handoff: true,
+              assigned_to: null,
+              assigned_at: null,
+              status: "open",
+            }).eq("id", conv.id);
+            await admin.from("whatsapp_messages").insert({
+              conversation_id: conv.id,
+              role: "system",
+              direction: "internal",
+              content: `📝 **Cliente assinou o contrato.**\nVerifique no IXC (contrato ${r.ixc_contrato_id}) e altere para o novo plano.\nQuando concluir, digite **/plano-ok** para a Cecília finalizar com o cliente.`,
+              status: "sent",
+              metadata: { kind: "renovacao_assinado_handoff", ixc_contrato_id: r.ixc_contrato_id, plano_atual: r.plano_nome },
+            });
+            handoffCount += 1;
+          }
+        }
+        console.log(`[renovacao-check-renewals] handoff Renov_IA→Renovação: ${handoffCount}`);
+
 
         const { data: adminRoles } = await admin
           .from("user_roles")
