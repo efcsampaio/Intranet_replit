@@ -847,10 +847,12 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     const byText = normalizarTexto(a.assunto ?? a.titulo ?? a.descricao_assunto ?? "") === "instalacao";
     return byId || byText;
   };
+  const STATUS_CANCELADOS = new Set(["c", "can", "cancelado", "cancelada", "oscan", "oscancelado"]);
   const isStatusValido = (a: Record<string, unknown>) => {
     const raw = String(a.novo_status ?? a.su_status ?? a.status ?? "");
     const label = normalizarTexto(STATUS_LABELS[raw] ?? raw);
     const cod = normalizarTexto(a.status_os_cod ?? a.status_os ?? a.su_status ?? a.status ?? "");
+    if (STATUS_CANCELADOS.has(label) || STATUS_CANCELADOS.has(cod)) return false;
     return STATUS_VALIDOS.has(label) || STATUS_COD_VALIDOS.has(cod);
   };
   const getDataAbertura = (a: Record<string, unknown>) => {
@@ -935,26 +937,6 @@ async function aggregate(apiToken: string, input: AggregateInput) {
     return out;
   })();
   const instaladasAguardandoCount = instaladasMes.length + aguardandoOs.length;
-
-  // Regra de negócio: só conta como "venda" o atendimento que efetivamente virou
-  // contrato ativo (status A) no período OU tem OS de instalação agendada no mês.
-  // Atendimento aberto sem efetivação e sem agendamento NÃO é venda.
-  {
-    const clientesEfetivosOuAgendados = new Set<string>();
-    for (const c of vendasEfetivadas) {
-      const id = String(c.id_cliente ?? "").trim();
-      if (id) clientesEfetivosOuAgendados.add(id);
-    }
-    for (const os of aguardandoOs) {
-      const id = String(os.id_cliente ?? "").trim();
-      if (id) clientesEfetivosOuAgendados.add(id);
-    }
-    vendasPeriodoNovoLista = vendasPeriodoNovoLista.filter((a) => {
-      const id = String(a.id_cliente ?? "").trim();
-      return id && clientesEfetivosOuAgendados.has(id);
-    });
-    vendasPeriodoNovoCount = vendasPeriodoNovoLista.length;
-  }
 
   const instaladasAguardandoBase = [...instaladasMes, ...aguardandoOs];
   const instaladasSourceHash = await sha256(JSON.stringify(
