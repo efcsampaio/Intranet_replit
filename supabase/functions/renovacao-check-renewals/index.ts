@@ -154,6 +154,7 @@ Deno.serve(async (req) => {
     // 3) Para cada candidato, compara data_renovacao do IXC com sent_at
     let renovados = 0;
     let atualizados = 0;
+    const renovadosIds: string[] = [];
     const updates: Array<Promise<any>> = [];
 
     for (const cand of candidates) {
@@ -168,6 +169,7 @@ Deno.serve(async (req) => {
       // Renovado = data_renovacao_ixc >= sent_date (renovação aconteceu após o disparo)
       if (dataRenovIxc && dataRenovIxc >= sentDate) {
         renovados += 1;
+        renovadosIds.push(cand.renovId);
         updates.push(
           admin.from("contratos_renovacao")
             .update({
@@ -200,13 +202,64 @@ Deno.serve(async (req) => {
 
     await Promise.all(updates);
 
+    // Notifica admins via push para cada cliente que assinou (renovou)
+    let pushSent = 0;
+    if (renovadosIds.length > 0) {
+      try {
+        const { data: renovDetails } = await admin
+          .from("contratos_renovacao")
+          .select("id, cliente_nome, plano_nome, ixc_contrato_id, ixc_cliente_id")
+          .in("id", renovadosIds);
+
+        const { data: adminRoles } = await admin
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", "admin");
+        const adminIds = (adminRoles ?? []).map((r: any) => r.user_id);
+
+        for (const r of (renovDetails ?? []) as any[]) {
+          const nome = (r.cliente_nome || "Cliente").toString().split(" ").slice(0, 3).join(" ");
+          const plano = r.plano_nome ? ` (plano atual: ${r.plano_nome})` : "";
+          const title = "✍️ Contrato assinado — alterar plano";
+          const body = `${nome} assinou a renovação${plano}. Atualize o plano no IXC.`;
+          const url = `/crm?tab=renovacao`;
+          try {
+            const resp = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${SERVICE_ROLE}`,
+                apikey: SERVICE_ROLE,
+                "x-internal-bypass": "renovacao-check-renewals",
+              },
+              body: JSON.stringify({
+                title,
+                body,
+                level: "alto",
+                url,
+                user_ids: adminIds,
+              }),
+            });
+            if (resp.ok) pushSent += 1;
+            else console.warn("[renovacao-check-renewals] send-push falhou", resp.status, await resp.text());
+          } catch (err) {
+            console.warn("[renovacao-check-renewals] send-push erro", err);
+          }
+        }
+      } catch (err) {
+        console.warn("[renovacao-check-renewals] notify admins falhou", err);
+      }
+    }
+
     return new Response(JSON.stringify({
       ok: true,
       checked: candidates.length,
       ixc_returned: ixcDataById.size,
       renovados,
       atualizados,
+      push_sent: pushSent,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
   } catch (e: any) {
     console.error("[renovacao-check-renewals] error:", e?.stack || e?.message || String(e));
     return new Response(JSON.stringify({ error: e?.message ?? String(e) }), {
