@@ -95,7 +95,9 @@ Deno.serve(async (req) => {
     return json(200, { ok: true, finalized: true, ...out });
   }
 
+  const phone = sanitizePhone(phoneRaw);
   if (!phone) return json(400, { error: "invalid_phone" });
+
 
   const creds = getCloudCredentials();
   if (!creds) return json(500, { error: "whatsapp_credentials_missing" });
