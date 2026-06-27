@@ -181,7 +181,7 @@ ROTEIRO (siga em ordem, NÃO improvise):
 
 ${passoAbertura}
 
-4) Após confirmar titularidade, envie EXATAMENTE este bloco (uma mensagem só, mantendo o link em uma linha isolada para ficar clicável):
+3) Após confirmar titularidade, envie EXATAMENTE este bloco (uma mensagem só, mantendo o link em uma linha isolada para ficar clicável):
 "Perfeito${nome ? `, ${nome}` : ""}! ✅
 Pra liberar o seu presente de +100 Mega, é necessário fazer a renovação do contrato — mas pode ficar tranquilo(a): *não tem nenhum custo adicional*, sua mensalidade segue igual. 💙
 
