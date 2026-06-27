@@ -1177,28 +1177,65 @@ Deno.serve(async (req) => {
             button_clicked: button,
           }).eq("id", outreach.id);
 
+          const AI_ON = (Deno.env.get("RENOVACAO_AI_ENABLED") || "").toLowerCase() === "true";
           let replyText = "";
+          let aiHandled = false;
+
           if (isPresente || isAtendenteRenov) {
-            // Encerra IA e roteia para fila Renovação (persona Cecilia)
-            await admin
-              .from("whatsapp_conversations")
-              .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
-              .eq("id", conversationId);
-            humanHandoff = true;
-
-            if (outreach.renovacao_id) {
+            if (AI_ON) {
+              // Cecília IA assume direto. Não envia texto estático aqui — a função
+              // gera a primeira mensagem (pedido de CPF) e já registra/encaminha.
+              try {
+                const SB_URL = Deno.env.get("SUPABASE_URL")!;
+                const SB_SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+                const r = await fetch(`${SB_URL}/functions/v1/renovacao-ai-respond`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+                  body: JSON.stringify({
+                    conversation_id: conversationId,
+                    phone,
+                    user_text: isPresente ? "[BOTÃO] Quero meu presente" : "[BOTÃO] Falar com atendente",
+                  }),
+                });
+                const j = await r.json().catch(() => ({}));
+                aiHandled = !!j?.ok && j?.action !== "handoff";
+                if (!aiHandled) {
+                  await admin.from("whatsapp_conversations")
+                    .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+                    .eq("id", conversationId);
+                  humanHandoff = true;
+                }
+              } catch (e) {
+                console.warn("[webhook] cecilia ai (button) falhou:", e);
+                await admin.from("whatsapp_conversations")
+                  .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+                  .eq("id", conversationId);
+                humanHandoff = true;
+              }
+              if (outreach.renovacao_id) {
+                await admin.from("contratos_renovacao")
+                  .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+                  .eq("id", outreach.renovacao_id);
+              }
+            } else {
+              // Fallback: handoff humano clássico
               await admin
-                .from("contratos_renovacao")
-                .update({
-                  status_negociacao: "em_negociacao",
-                  ultimo_contato_at: nowIso,
-                })
-                .eq("id", outreach.renovacao_id);
-            }
+                .from("whatsapp_conversations")
+                .update({ human_handoff: true, queue_key: "renovacao", status: "open" })
+                .eq("id", conversationId);
+              humanHandoff = true;
 
-            replyText = isPresente
-              ? "Que ótimo! 🎉 Já estou chamando uma especialista da nossa equipe de renovação pra ativar seu presente de +100 Mega. Em instantes alguém te responde por aqui 💙"
-              : "Beleza! 👨‍💼 Já estou direcionando seu atendimento pra equipe de renovação. Em instantes alguém te chama por aqui!";
+              if (outreach.renovacao_id) {
+                await admin
+                  .from("contratos_renovacao")
+                  .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+                  .eq("id", outreach.renovacao_id);
+              }
+
+              replyText = isPresente
+                ? "Que ótimo! 🎉 Já estou chamando uma especialista da nossa equipe de renovação pra ativar seu presente de +100 Mega. Em instantes alguém te responde por aqui 💙"
+                : "Beleza! 👨‍💼 Já estou direcionando seu atendimento pra equipe de renovação. Em instantes alguém te chama por aqui!";
+            }
           } else {
             // Agora não → reagenda para +60 dias
             if (outreach.renovacao_id) {
@@ -1214,6 +1251,10 @@ Deno.serve(async (req) => {
             }
             replyText = "Tudo bem! 🙏 Vou guardar essa conversa e volto a te procurar mais pra frente com novidades. Se mudar de ideia, é só me chamar por aqui. Até logo! 💙";
           }
+
+          // Skip envio estático se a IA já respondeu
+          if (aiHandled) replyText = "";
+
 
           // Envia resposta automática (janela 24h aberta pela resposta do cliente)
           try {
