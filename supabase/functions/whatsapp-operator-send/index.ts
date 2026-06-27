@@ -78,7 +78,23 @@ Deno.serve(async (req) => {
   if (!phoneRaw || !text) return json(400, { error: "phone_and_text_required" });
   if (text.length > 4000) return json(400, { error: "text_too_long" });
 
-  const phone = sanitizePhone(phoneRaw);
+  // Comando especial: /plano-ok → encaminha p/ renovacao-ai-finalizar (Cecília fecha)
+  if (/^\/plano-?ok\b/i.test(text)) {
+    const phoneSan = sanitizePhone(phoneRaw);
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/renovacao-ai-finalizar`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: authHeader,
+        apikey: ANON,
+      },
+      body: JSON.stringify({ phone: phoneSan }),
+    });
+    const out = await resp.json().catch(() => ({}));
+    if (!resp.ok) return json(resp.status, { error: "finalizar_failed", detail: out });
+    return json(200, { ok: true, finalized: true, ...out });
+  }
+
   if (!phone) return json(400, { error: "invalid_phone" });
 
   const creds = getCloudCredentials();
