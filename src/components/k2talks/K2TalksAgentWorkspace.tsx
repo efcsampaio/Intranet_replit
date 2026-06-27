@@ -1418,6 +1418,38 @@ export default function K2TalksAgentWorkspace({
                 })}
               </div>
               <div className="border-t border-border/40 p-3">
+                {openConv?.queue_key === "renovacao" && canSend && (
+                  <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
+                    <span>
+                      ✍️ Cliente assinou. Confirme a troca no IXC e clique em <strong>Plano alterado</strong> — a Cecília avisa o cliente e encerra.
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-7 bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+                      disabled={sending}
+                      onClick={async () => {
+                        if (!openConv) return;
+                        if (!confirm("Confirmar: plano já foi alterado no IXC?")) return;
+                        setSending(true);
+                        try {
+                          const { data, error } = await supabase.functions.invoke("whatsapp-operator-send", {
+                            body: { phone: openConv.phone, text: "/plano-ok", client_name: openConv.client_name },
+                          });
+                          if (error || (data as any)?.error) {
+                            toast.error("Falha ao finalizar: " + ((data as any)?.error || error?.message));
+                          } else {
+                            toast.success("Cecília enviou a confirmação e encerrou o atendimento.");
+                          }
+                        } finally {
+                          setSending(false);
+                        }
+                      }}
+                    >
+                      Plano alterado — finalizar
+                    </Button>
+                  </div>
+                )}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1430,6 +1462,7 @@ export default function K2TalksAgentWorkspace({
                     <RecordingWaveform stream={recStream} seconds={recSeconds} />
                   </div>
                 )}
+
                 <div className="flex items-end gap-2">
                   <Button
                     type="button"
