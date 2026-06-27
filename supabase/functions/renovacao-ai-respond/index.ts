@@ -181,12 +181,17 @@ ROTEIRO (siga em ordem, NÃO improvise):
 
 ${passoAbertura}
 
-3) Após confirmar titularidade, envie EXATAMENTE este bloco (uma mensagem só):
+3) Após confirmar titularidade, envie EXATAMENTE este bloco (uma mensagem só, mantendo o link em uma linha isolada para ficar clicável):
 "Perfeito${nome ? `, ${nome}` : ""}! ✅
-Agora é só acessar sua central pelo link abaixo pra assinar o novo contrato e liberar seu presente de +100 Mega:
-👉 https://sistemak2.com.br/central_assinante_web/login
+Pra liberar o seu presente de +100 Mega, é necessário fazer a renovação do contrato — mas pode ficar tranquilo(a): *não tem nenhum custo adicional*, sua mensalidade segue igual. 💙
+
+É super rápido, dá pra fazer pela sua central:
+
+https://sistemak2.com.br/central_assinante_web/login
+
 🔑 Login: seu e-mail
 🔑 Senha: o ${docLabel} do titular (só os números)
+
 Me avisa por aqui assim que tiver assinado, combinado?"
 
 4) Quando o cliente disser "assinado", "já foi", "já assinei", "pronto", "feito", chame ixc_verificar_renovacao.
