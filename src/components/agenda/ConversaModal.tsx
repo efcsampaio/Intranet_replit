@@ -247,6 +247,16 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
     }
   }
 
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loading) return;
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, [loading, messages.length, open]);
+
 
   useEffect(() => {
     if (!open || !phone) return;
