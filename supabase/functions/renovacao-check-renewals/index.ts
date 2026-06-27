@@ -210,52 +210,58 @@ Deno.serve(async (req) => {
 
     // Notifica admins via push para cada cliente que assinou (renovou)
     let pushSent = 0;
-    if (renovadosIds.length > 0) {
+    if (renovadosIds.length > 0 && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
       try {
         const { data: renovDetails } = await admin
           .from("contratos_renovacao")
-          .select("id, cliente_nome, plano_nome, ixc_contrato_id, ixc_cliente_id")
+          .select("id, cliente_nome, plano_nome, ixc_contrato_id")
           .in("id", renovadosIds);
 
         const { data: adminRoles } = await admin
           .from("user_roles")
           .select("user_id")
           .eq("role", "admin");
-        const adminIds = (adminRoles ?? []).map((r: any) => r.user_id);
+        const adminIds = Array.from(new Set((adminRoles ?? []).map((r: any) => r.user_id)));
 
+        let subs: any[] = [];
+        if (adminIds.length > 0) {
+          const { data: subRows } = await admin
+            .from("push_subscriptions")
+            .select("endpoint, p256dh, auth")
+            .in("user_id", adminIds);
+          subs = subRows ?? [];
+        }
+
+        const stale: string[] = [];
         for (const r of (renovDetails ?? []) as any[]) {
           const nome = (r.cliente_nome || "Cliente").toString().split(" ").slice(0, 3).join(" ");
           const plano = r.plano_nome ? ` (plano atual: ${r.plano_nome})` : "";
-          const title = "✍️ Contrato assinado — alterar plano";
-          const body = `${nome} assinou a renovação${plano}. Atualize o plano no IXC.`;
-          const url = `/crm?tab=renovacao`;
-          try {
-            const resp = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${SERVICE_ROLE}`,
-                apikey: SERVICE_ROLE,
-                "x-internal-bypass": "renovacao-check-renewals",
-              },
-              body: JSON.stringify({
-                title,
-                body,
-                level: "alto",
-                url,
-                user_ids: adminIds,
-              }),
-            });
-            if (resp.ok) pushSent += 1;
-            else console.warn("[renovacao-check-renewals] send-push falhou", resp.status, await resp.text());
-          } catch (err) {
-            console.warn("[renovacao-check-renewals] send-push erro", err);
-          }
+          const payload = JSON.stringify({
+            title: "✍️ Contrato assinado — alterar plano",
+            body: `${nome} assinou a renovação${plano}. Atualize o plano no IXC (contrato ${r.ixc_contrato_id}).`,
+            level: "alto",
+            url: "/crm?tab=renovacao",
+            tag: `renov-assinado-${r.id}`,
+          });
+          await Promise.all(subs.map(async (s) => {
+            try {
+              await webpush.sendNotification(
+                { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+                payload,
+              );
+              pushSent += 1;
+            } catch (err: any) {
+              if (err?.statusCode === 404 || err?.statusCode === 410) stale.push(s.endpoint);
+              else console.warn("[renovacao-check-renewals] webpush", err?.statusCode, err?.body);
+            }
+          }));
         }
+        if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
       } catch (err) {
         console.warn("[renovacao-check-renewals] notify admins falhou", err);
       }
     }
+
 
     return new Response(JSON.stringify({
       ok: true,
