@@ -171,8 +171,8 @@ Deno.serve(async (req) => {
         });
         // relay supervisor (resumido)
         if (creds) {
-          await sendText({ creds, to: SUPERVISOR_PHONE,
-            body: `[Renov_IA · ${nome || conv.phone}] 🔄 Reengajamento enviado (CPF mascarado).` })
+          await sendText({ creds, phone: SUPERVISOR_PHONE,
+            text: `[Renov_IA · ${nome || conv.phone}] 🔄 Reengajamento enviado (CPF mascarado).` })
             .catch(() => {});
         }
         results.push({ phone: conv.phone, status: "sent", message_id: sentId });
