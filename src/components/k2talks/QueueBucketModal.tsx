@@ -272,7 +272,7 @@ export default function QueueBucketModal({
         // não esteja igual ao cadastrado, mas tenha sido o destino do disparo).
         let renovacaoRows: any[] | null = null;
         let outreachJoinRows: any[] | null = null;
-        if (queue.key === "renovacao") {
+        if (queue.key === "renovacao" || queue.key === "renov_ia") {
           const [{ data: rr }, { data: oo }] = await Promise.all([
             (supabase as any)
               .from("contratos_renovacao")
