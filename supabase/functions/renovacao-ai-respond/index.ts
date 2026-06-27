@@ -541,9 +541,8 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Atualiza status da conversa — NÃO sobrescreve queue_key (preserva renov_ia / renovacao conforme origem).
-    // Para conversas renov_ia (piloto IA), handoff é via WhatsApp do supervisor, não pra fila de agentes:
-    // mantemos human_handoff=false sempre, mesmo em escalada, para não vazar pra UI dos operadores.
+    // Atualiza status da conversa.
+    // Em handoff de conversas renov_ia, migra para a fila humana 'renovacao' (assim o atendente vê).
     if (!dry_run) {
       const { data: convNow } = await admin
         .from("whatsapp_conversations")
@@ -553,12 +552,23 @@ Deno.serve(async (req) => {
       const isAiPilot = convNow?.queue_key === "renov_ia";
 
       if (action === "handoff") {
-        await admin.from("whatsapp_conversations")
-          .update({ human_handoff: isAiPilot ? false : true, status: "open" })
-          .eq("id", conversation_id);
+        const updates: Record<string, unknown> = { human_handoff: true, status: "open" };
+        if (isAiPilot) {
+          updates.queue_key = "renovacao";
+          updates.assigned_to = null;
+          updates.assigned_at = null;
+        }
+        await admin.from("whatsapp_conversations").update(updates).eq("id", conversation_id);
+        await admin.from("whatsapp_messages").insert({
+          conversation_id,
+          role: "system",
+          content: `🔁 **Handoff da Cecília (Renov_IA → Renovação).** Motivo: ${handoffMotivo}.${isAiPilot ? " Verifique no IXC se o contrato de renovação foi gerado (contrato " + (ctx.ixc_contrato_id ?? "?") + ")." : ""}`,
+          status: "sent",
+          metadata: { kind: "renov_ia_handoff_auto", motivo: handoffMotivo, from_queue: convNow?.queue_key ?? null },
+        });
         await relayToSupervisor(
           creds,
-          `[${isAiPilot ? "Renov_IA" : "Renovação"} · ${ctx.cliente_nome ?? phone}] ⚠️ Cecília escalou. Motivo: ${handoffMotivo}${isAiPilot ? "\n(piloto IA — NÃO vai pra fila de agente, trate manualmente)" : ""}`,
+          `[${isAiPilot ? "Renov_IA→Renovação" : "Renovação"} · ${ctx.cliente_nome ?? phone}] ⚠️ Cecília escalou. Motivo: ${handoffMotivo}`,
         );
       } else {
         await admin.from("whatsapp_conversations")
