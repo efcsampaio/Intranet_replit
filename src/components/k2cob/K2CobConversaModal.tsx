@@ -122,6 +122,18 @@ export default function K2CobConversaModal({
     if (conversationId) setResolvedConvId(conversationId);
   }, [conversationId]);
 
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loading) return;
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    // Rola para a última mensagem assim que a lista carrega/atualiza
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, [loading, messages.length, open]);
+
+
   const activeConvId = resolvedConvId || conversationId || null;
 
   const handleSend = async () => {
