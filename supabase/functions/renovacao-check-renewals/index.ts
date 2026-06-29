@@ -194,11 +194,16 @@ Deno.serve(async (req) => {
       const dataAtiv = toDate(ixcRec.data_ativacao);
       const ultAtu = toTimestamp(ixcRec.ultima_atualizacao);
       const sentDate = cand.sent_at.slice(0, 10);
+      // Data de hoje em America/Sao_Paulo (TZ do IXC)
+      const todaySP = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
       // Renovado = data_renovacao_ixc >= sent_date (renovação aconteceu após o disparo)
       if (dataRenovIxc && dataRenovIxc >= sentDate) {
         renovados += 1;
-        renovadosIds.push(cand.renovId);
+        // Push/handoff somente quando a renovação aconteceu HOJE (TZ SP).
+        // Renovações antigas descobertas tardiamente apenas atualizam o banco.
+        const renovouHoje = dataRenovIxc === todaySP;
+        if (renovouHoje) renovadosIds.push(cand.renovId);
         updates.push(
           admin.from("contratos_renovacao")
             .update({
