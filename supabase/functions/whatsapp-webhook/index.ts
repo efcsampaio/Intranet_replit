@@ -324,6 +324,28 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Idempotência: Meta reentrega o mesmo webhook quando demora > 20s.
+    // Se já persistimos esta mensagem (mesmo wa_message_id), ignora para evitar
+    // duplicar inbound e disparar a IA duas vezes.
+    const incomingMsgId = (messageMetadata as any)?.message_id ?? key?.id ?? null;
+    if (incomingMsgId) {
+      const { data: dup } = await admin
+        .from("whatsapp_messages")
+        .select("id")
+        .eq("wa_message_id", incomingMsgId)
+        .limit(1)
+        .maybeSingle();
+      if (dup?.id) {
+        console.log("[webhook] duplicate inbound ignored:", incomingMsgId);
+        return new Response(JSON.stringify({ ignored: "duplicate", wa_message_id: incomingMsgId }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+
+
 
     // Detecta mídia inbound do Meta Cloud (image/document/video/audio/sticker/voice)
     // — quando não há caption, text fica vazio, mas precisamos continuar
@@ -539,7 +561,7 @@ Deno.serve(async (req) => {
     }
 
     // Persiste mensagem do usuário
-    const waMsgId = (messageMetadata as any)?.wa_message_id ?? null;
+    const waMsgId = (messageMetadata as any)?.wa_message_id ?? (messageMetadata as any)?.message_id ?? key?.id ?? null;
     await admin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
       role: "user",
@@ -1331,18 +1353,9 @@ Deno.serve(async (req) => {
         }
 
         if (AI_ON) {
-          // Cecília IA conduz a conversa. Persiste mensagem inbound primeiro,
-          // depois chama a função (que fará a resposta e o relay pro supervisor).
-          try {
-            await admin.from("whatsapp_messages").insert({
-              conversation_id: conversationId,
-              role: "user",
-              content: text,
-              metadata: { kind: "renovacao_freetext_inbound" },
-            });
-          } catch (e) {
-            console.warn("[webhook] persist inbound renovacao falhou:", e);
-          }
+          // Mensagem inbound já foi persistida acima (uma única vez, com wa_message_id).
+          // Apenas chama a IA Cecília para responder.
+
 
           try {
             const SB_URL = Deno.env.get("SUPABASE_URL")!;
