@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
     const { data: outreachRows, error: outErr } = await admin
       .from("renovacao_outreach")
-      .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao, cliente_telefone)")
+      .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao, cliente_telefone, data_expiracao)")
       .not("renovacao_id", "is", null)
       .neq("contratos_renovacao.status_negociacao", "renovado")
       .order("sent_at", { ascending: true })
@@ -127,16 +127,17 @@ Deno.serve(async (req) => {
       }
     }
 
-    const firstSentByRenovId = new Map<string, { sent_at: string; ixc_contrato_id: string }>();
+    const firstSentByRenovId = new Map<string, { sent_at: string; ixc_contrato_id: string; prev_data_expiracao: string | null }>();
     for (const r of (outreachRows ?? []) as any[]) {
       const rid = r.renovacao_id as string;
       const ixcId = r.contratos_renovacao?.ixc_contrato_id as string | undefined;
       const tel = String(r.contratos_renovacao?.cliente_telefone ?? "").replace(/\D/g, "");
+      const prevExp = r.contratos_renovacao?.data_expiracao ?? null;
       if (!ixcId) continue;
       if (recentPhones && (!tel || !recentPhones.has(tel))) continue;
       const prev = firstSentByRenovId.get(rid);
       if (!prev || r.sent_at < prev.sent_at) {
-        firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId });
+        firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId, prev_data_expiracao: prevExp });
       }
     }
 
@@ -197,12 +198,15 @@ Deno.serve(async (req) => {
       // Data de hoje em America/Sao_Paulo (TZ do IXC)
       const todaySP = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-      // Renovado = data_renovacao_ixc >= sent_date (renovação aconteceu após o disparo)
-      if (dataRenovIxc && dataRenovIxc >= sentDate) {
+      // Assinou = data_expiracao do IXC AVANÇOU em relação à última conhecida.
+      // (data_renovacao não serve: a função prepare-contract já a seta como hoje
+      // antes do cliente assinar, gerando falso positivo.)
+      const prevExp = cand.prev_data_expiracao;
+      const expAdvanced = !!(dataExp && (!prevExp || dataExp > prevExp));
+      if (expAdvanced) {
         renovados += 1;
-        // Push/handoff somente quando a renovação aconteceu HOJE (TZ SP).
-        // Renovações antigas descobertas tardiamente apenas atualizam o banco.
-        const renovouHoje = dataRenovIxc === todaySP;
+        // Push/handoff somente quando a expiração nova é >= hoje (renovação fresca).
+        const renovouHoje = !!(dataExp && dataExp >= todaySP);
         if (renovouHoje) renovadosIds.push(cand.renovId);
         updates.push(
           admin.from("contratos_renovacao")
