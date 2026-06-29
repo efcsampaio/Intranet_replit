@@ -44,24 +44,39 @@ async function ixcListar(token: string, endpoint: string, payload: Record<string
   try { return JSON.parse(t); } catch { return null; }
 }
 
-async function ixcPut(token: string, endpoint: string, id: string, fullRecord: Record<string, unknown>) {
-  const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(fullRecord)) {
-    params.append(k, v === null || v === undefined ? "" : String(v));
+// PUT no IXC EXIGE JSON (Content-Type: application/json). Form-encoded é silenciosamente
+// ignorado para a maioria dos campos e o servidor responde "Preencha …".
+// Datas precisam estar em DD/MM/YYYY no payload de escrita.
+function convertDates(rec: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const dateRe = /^(\d{4})-(\d{2})-(\d{2})$/;
+  for (const [k, v] of Object.entries(rec)) {
+    if (typeof v === "string") {
+      if (v === "0000-00-00") { out[k] = ""; continue; }
+      const m = v.match(dateRe);
+      if (m) { out[k] = `${m[3]}/${m[2]}/${m[1]}`; continue; }
+    }
+    out[k] = v;
   }
+  return out;
+}
+
+async function ixcPutJson(token: string, endpoint: string, id: string, fullRecord: Record<string, unknown>) {
   const r = await fetch(`${IXC_BASE}/${endpoint}/${id}`, {
     method: "PUT",
     headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
+      "Content-Type": "application/json",
       "Authorization": `Basic ${btoa(token)}`,
     },
-    body: params.toString(),
+    body: JSON.stringify(fullRecord),
   });
   const text = await r.text();
   let parsed: any = null;
   try { parsed = JSON.parse(text); } catch {}
   return { status: r.status, body: parsed ?? text };
 }
+
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -127,9 +142,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2) Monta o registro completo com sobrescrita dos 3 campos
-    const updated: Record<string, unknown> = { ...current, ...changes };
-    const putRes = await ixcPut(IXC_TOKEN, "cliente_contrato", contratoId, updated);
+    // 2) PUT JSON com o registro completo + datas em DD/MM/YYYY (IXC só aceita JSON nesse endpoint).
+    const merged: Record<string, unknown> = { ...current, ...changes };
+    const payload = convertDates(merged);
+    const putRes = await ixcPutJson(IXC_TOKEN, "cliente_contrato", contratoId, payload);
     const okPut = putRes.status >= 200 && putRes.status < 300 &&
       (typeof putRes.body !== "object" || putRes.body?.type !== "error");
 
@@ -139,6 +155,9 @@ Deno.serve(async (req) => {
         ok: false, error: "ixc_put_failed", status: putRes.status, body: putRes.body, before, changes,
       }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+    console.log("[ixc-prepare-contract] sucesso contrato", contratoId, JSON.stringify(changes));
+
+
 
     // 3) Log em contratos_renovacao via observacoes (append) e raw_ixc.prepare_contract
     try {
