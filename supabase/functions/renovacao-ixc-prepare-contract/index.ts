@@ -213,6 +213,10 @@ Deno.serve(async (req) => {
       (aaPayload as any).id_produto_ativ = "1";
     }
     (aaPayload as any).motivo_inclusao = "U";
+    // Força o status alvo no próprio payload (a ação aguardando_assinatura
+    // só efetiva a troca quando o registro enviado já reflete o destino).
+    (aaPayload as any).status_internet = "AA";
+    (aaPayload as any).forca_status_acesso = "S";
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
     const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
       (typeof aaRes.body !== "object" || aaRes.body?.type !== "error");
