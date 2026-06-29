@@ -130,9 +130,10 @@ const K2TalksQueueDetail = () => {
     vencemos: number;
     perdemos: number;
     parou_interagir: number;
+    ia_renovados: number;
     tma_min: number | null;
     fr_min: number | null;
-  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, tma_min: null, fr_min: null });
+  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, ia_renovados: 0, tma_min: null, fr_min: null });
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
 
@@ -282,6 +283,7 @@ const K2TalksQueueDetail = () => {
       let parouInteragir = 0;
       let tma: number | null = null;
       let fr: number | null = null;
+      let iaRenovados = 0;
 
       const computeAvg = (vals: number[]) =>
         vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
@@ -354,6 +356,23 @@ const K2TalksQueueDetail = () => {
           }
         }
 
+        // Conversas atribuídas à Renov_IA (passaram pelo handoff IA→humano após assinatura).
+        // Marcador: whatsapp_messages.metadata->>kind='renovacao_assinado_doublecheck'.
+        let iaHandoffConvIds = new Set<string>();
+        let iaHandoffConvIdsMonth = new Set<string>();
+        if (q.key === "renov_ia" || q.key === "renovacao") {
+          const { data: iaMsgs } = await (supabase as any)
+            .from("whatsapp_messages")
+            .select("conversation_id, created_at")
+            .eq("metadata->>kind", "renovacao_assinado_doublecheck");
+          ((iaMsgs as any[]) ?? []).forEach((m) => {
+            iaHandoffConvIds.add(m.conversation_id);
+            if (m.created_at && m.created_at >= startOfMonthSP) {
+              iaHandoffConvIdsMonth.add(m.conversation_id);
+            }
+          });
+        }
+
         if (isRenovIA) {
           fila = list.filter((c) => !isClosed(c.status) && !inboundSet!.has(c.id)).length;
           emAt = list.filter((c) => !isClosed(c.status) && inboundSet!.has(c.id)).length;
@@ -365,7 +384,10 @@ const K2TalksQueueDetail = () => {
         const encerradasMes = list.filter(
           (c) => isClosed(c.status) && c.last_message_at && c.last_message_at >= startOfMonthSP,
         );
-        encerradas = encerradasMes.length;
+        // Para renovacao: exclui as conversas atribuídas à Renov_IA (já contam no card da IA).
+        encerradas = q.key === "renovacao"
+          ? encerradasMes.filter((c) => !iaHandoffConvIds.has(c.id)).length
+          : encerradasMes.length;
 
         const encerradasHoje = encerradasMes.filter((c) => c.last_message_at >= startOfTodaySP);
         tma = computeAvg(
@@ -380,6 +402,10 @@ const K2TalksQueueDetail = () => {
             .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
             .filter((m) => m >= 0 && m < 60 * 12),
         );
+
+        if (isRenovIA) {
+          iaRenovados = iaHandoffConvIdsMonth.size;
+        }
 
         // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
         if (q.key === "comercial") {
@@ -436,6 +462,7 @@ const K2TalksQueueDetail = () => {
         vencemos,
         perdemos,
         parou_interagir: parouInteragir,
+        ia_renovados: iaRenovados,
         tma_min: tma,
         fr_min: fr,
       });
@@ -944,6 +971,7 @@ const K2TalksQueueDetail = () => {
               {!isQueueOperator && (() => {
                 const isK2cob = queue.conversations_table === "k2cob_conversations";
                 const isComercial = queue.key === "comercial";
+                const isRenovIaQueue = queue.key === "renov_ia";
                 const fmtDur = (m: number | null) => {
                   if (m == null) return "—";
                   if (m < 60) return `${m} min`;
@@ -952,7 +980,7 @@ const K2TalksQueueDetail = () => {
                   return r ? `${h}h ${r}m` : `${h}h`;
                 };
                 return (
-                  <div className={cn("grid grid-cols-2 md:grid-cols-4 gap-3 mb-5", isComercial ? "lg:grid-cols-9" : "lg:grid-cols-7")}>
+                  <div className={cn("grid grid-cols-2 md:grid-cols-4 gap-3 mb-5", isComercial ? "lg:grid-cols-9" : isRenovIaQueue ? "lg:grid-cols-8" : "lg:grid-cols-7")}>
 
                     <KpiTile
                       label="Agentes online"
@@ -997,6 +1025,15 @@ const K2TalksQueueDetail = () => {
                       hint="Finalizadas no mês atual"
                       onClick={() => setBucket("encerradas_periodo")}
                     />
+                    {isRenovIaQueue && (
+                      <KpiTile
+                        label="Renovados (IA)"
+                        value={queueStats.ia_renovados}
+                        tone="emerald"
+                        icon={<CheckCircle2 className="h-4 w-4" />}
+                        hint="Clientes 100% IA que assinaram (mês). Conferência humana feita na fila Renovação."
+                      />
+                    )}
                     {isComercial && (
                       <>
                         <KpiTile
