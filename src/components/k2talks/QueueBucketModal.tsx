@@ -26,7 +26,8 @@ export type QueueBucket =
   | "encerradas_periodo"
   | "outcome_vencemos"
   | "outcome_perdemos"
-  | "outcome_parou";
+  | "outcome_parou"
+  | "ia_renovados";
 
 const TITLES: Record<QueueBucket, string> = {
   fila: "Fila — Aguardando atendimento",
@@ -36,6 +37,7 @@ const TITLES: Record<QueueBucket, string> = {
   outcome_vencemos: "Vencemos (mês)",
   outcome_perdemos: "Perdemos (mês)",
   outcome_parou: "Parou de interagir (mês)",
+  ia_renovados: "Renovados pela IA (mês)",
 };
 
 interface Queue {
