@@ -108,6 +108,18 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "ixc_preparar_contrato_renovacao",
+      description: "Prepara o contrato no IXC para o cliente conseguir assinar a renovação: troca o plano de venda para o plano do piloto (id 98 = 300 MEGAS), ajusta o modelo de impressão (id 9) e seta a data_renovacao para hoje. Chame UMA VEZ logo após a titularidade ser confirmada (passo 2), ANTES de enviar o link da central (passo 3). Não chame de novo.",
+      parameters: {
+        type: "object",
+        properties: { ixc_contrato_id: { type: "string" } },
+        required: ["ixc_contrato_id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "escalar_humano",
       description: "Transfere para operador humano. Use em QUALQUER desvio do roteiro: reclamação, cancelamento, dúvida técnica, objeção, problema cadastral, áudio recebido, ou cliente confuso após 2 tentativas.",
       parameters: {
