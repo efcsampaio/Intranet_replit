@@ -248,9 +248,11 @@ export default function K2TalksAgentWorkspace({
         string,
         { lastInboundAt: string | null; trailingInbound: number }
       >();
-      const renovacaoConvs = wcRows.filter((r) => r.queue_key === "renovacao");
+      const isRenovQueue = (k: string) => k === "renovacao" || k === "renov_ia";
+      const renovacaoConvs = wcRows.filter((r) => isRenovQueue(r.queue_key));
       const renovacaoConvIds = renovacaoConvs.map((r) => r.id);
       const renovacaoPhones = renovacaoConvs.map((r) => r.phone).filter(Boolean) as string[];
+
 
       // Cutoff por telefone = sent_at mais recente da campanha de renovação.
       // Inbounds anteriores a esse cutoff são de fluxos antigos (ex.: K2Cob) e
