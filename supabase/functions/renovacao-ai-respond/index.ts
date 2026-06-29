@@ -193,7 +193,11 @@ ROTEIRO (siga em ordem, NÃO improvise):
 
 ${passoAbertura}
 
-3) Após confirmar titularidade, envie EXATAMENTE este bloco (uma mensagem só, mantendo o link em uma linha isolada para ficar clicável):
+2.5) **Preparar o contrato no IXC** — Assim que a titularidade for confirmada (passo 2 OK), chame **ixc_preparar_contrato_renovacao** com o ixc_contrato_id ${ctx.ixc_contrato_id ?? "—"}. Essa tool ajusta plano/modelo/data_renovacao no IXC para o cliente conseguir assinar. NÃO escreva nada ao cliente entre o passo 2 e o passo 3 — chame a tool primeiro, sem comentar, e depois envie o passo 3.
+   - Se a tool devolver ok=true (ou sem_mudanca=true), siga para o passo 3.
+   - Se devolver ok=false, chame escalar_humano com motivo "falha ao preparar contrato no IXC" e PARE.
+
+3) Após o passo 2.5, envie EXATAMENTE este bloco (uma mensagem só, mantendo o link em uma linha isolada para ficar clicável):
 "Perfeito${nome ? `, ${nome}` : ""}! ✅
 Pra liberar o seu presente de +100 Mega, é necessário fazer a renovação do contrato — mas pode ficar tranquilo(a): *não tem nenhum custo adicional*, sua mensalidade segue igual. 💙
 
