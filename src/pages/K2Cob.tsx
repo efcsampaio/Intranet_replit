@@ -255,7 +255,22 @@ const K2Cob = () => {
           </div>
 
           {isSupervisorView ? (
-            <K2CobSupervisorDashboard />
+            (user?.role === "admin" || user?.email?.toLowerCase() === DEV_USER_EMAIL) ? (
+              <Tabs defaultValue="supervisao" className="w-full">
+                <TabsList className="mb-3">
+                  <TabsTrigger value="supervisao">Supervisão</TabsTrigger>
+                  <TabsTrigger value="analytics">Analytics</TabsTrigger>
+                </TabsList>
+                <TabsContent value="supervisao" className="mt-0">
+                  <K2CobSupervisorDashboard />
+                </TabsContent>
+                <TabsContent value="analytics" className="mt-0">
+                  <K2CobAnalyticsDashboard />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <K2CobSupervisorDashboard />
+            )
           ) : !sessionActive ? (
             <div className="flex items-center justify-center min-h-[60vh]">
               <Card className="p-8 w-full max-w-md">
