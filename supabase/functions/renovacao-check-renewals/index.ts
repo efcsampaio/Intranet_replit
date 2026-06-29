@@ -241,7 +241,12 @@ Deno.serve(async (req) => {
           .in("id", renovadosIds);
 
         // Handoff automático: migra conversa Renov_IA → Renovação humana
+        // Como o contrato já foi preparado (plano 98 + modelo 9) ANTES da assinatura
+        // via renovacao-ixc-prepare-contract, a Cecília já avisa o cliente que
+        // tudo está liberado e pede para o humano apenas conferir.
+        const creds = getCloudCredentials();
         let handoffCount = 0;
+        let clientNotified = 0;
         for (const r of (renovDetails ?? []) as any[]) {
           const phone = String(r.cliente_telefone ?? "").replace(/\D/g, "");
           if (!phone) continue;
@@ -254,25 +259,47 @@ Deno.serve(async (req) => {
             .maybeSingle();
           if (!conv?.id) continue;
           if (conv.queue_key === "renov_ia" || !conv.queue_key) {
+            // 1) Cecília confirma ao cliente que tudo está pronto
+            const primeiroNome = (r.cliente_nome || "tudo bem").toString().split(" ")[0];
+            const msgCliente = `✅ ${primeiroNome}, tudo certo por aqui! Seu upgrade já foi confirmado e a nova velocidade está liberada. 🚀\n\nQualquer coisa é só me chamar. Obrigada pela confiança! 💙`;
+            if (creds) {
+              try {
+                const sendRes = await sendText({ creds, phone, text: msgCliente });
+                if (sendRes.ok) {
+                  await admin.from("whatsapp_messages").insert({
+                    conversation_id: conv.id, role: "assistant", content: msgCliente,
+                    wa_message_id: sendRes.messageId ?? null,
+                    metadata: { kind: "renovacao_ai_confirma_upgrade", persona: "cecilia" },
+                  });
+                  clientNotified += 1;
+                }
+              } catch (err) {
+                console.warn("[renovacao-check-renewals] notify client falhou", err);
+              }
+            }
+
+            // 2) Transfere pra fila de Renovação para double-check humano
             await admin.from("whatsapp_conversations").update({
               queue_key: "renovacao",
               human_handoff: true,
               assigned_to: null,
               assigned_at: null,
               status: "open",
+              last_message_at: new Date().toISOString(),
             }).eq("id", conv.id);
             await admin.from("whatsapp_messages").insert({
               conversation_id: conv.id,
               role: "system",
               direction: "internal",
-              content: `📝 **Cliente assinou o contrato.**\nVerifique no IXC (contrato ${r.ixc_contrato_id}) e altere para o novo plano.\nQuando concluir, digite **/plano-ok** para a Cecília finalizar com o cliente.`,
+              content: `🔎 **Double-check renovação**\nCliente assinou no portal e o contrato ${r.ixc_contrato_id} já foi preparado pela Cecília (plano novo + modelo + data de hoje).\nA Cecília já notificou o cliente que a nova velocidade está liberada.\nFavor conferir no IXC se está tudo certo e encerrar o atendimento.`,
               status: "sent",
-              metadata: { kind: "renovacao_assinado_handoff", ixc_contrato_id: r.ixc_contrato_id, plano_atual: r.plano_nome },
+              metadata: { kind: "renovacao_assinado_doublecheck", ixc_contrato_id: r.ixc_contrato_id, plano_atual: r.plano_nome },
             });
             handoffCount += 1;
           }
         }
-        console.log(`[renovacao-check-renewals] handoff Renov_IA→Renovação: ${handoffCount}`);
+        console.log(`[renovacao-check-renewals] handoff Renov_IA→Renovação: ${handoffCount} | cliente_notificado: ${clientNotified}`);
+
 
 
         const { data: adminRoles } = await admin
