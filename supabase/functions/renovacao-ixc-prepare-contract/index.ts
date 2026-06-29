@@ -44,18 +44,31 @@ async function ixcListar(token: string, endpoint: string, payload: Record<string
   try { return JSON.parse(t); } catch { return null; }
 }
 
-async function ixcPut(token: string, endpoint: string, id: string, fullRecord: Record<string, unknown>) {
-  const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(fullRecord)) {
-    params.append(k, v === null || v === undefined ? "" : String(v));
+// PUT no IXC EXIGE JSON (Content-Type: application/json). Form-encoded é silenciosamente
+// ignorado para a maioria dos campos e o servidor responde "Preencha …".
+// Datas precisam estar em DD/MM/YYYY no payload de escrita.
+function convertDates(rec: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const dateRe = /^(\d{4})-(\d{2})-(\d{2})$/;
+  for (const [k, v] of Object.entries(rec)) {
+    if (typeof v === "string") {
+      if (v === "0000-00-00") { out[k] = ""; continue; }
+      const m = v.match(dateRe);
+      if (m) { out[k] = `${m[3]}/${m[2]}/${m[1]}`; continue; }
+    }
+    out[k] = v;
   }
+  return out;
+}
+
+async function ixcPutJson(token: string, endpoint: string, id: string, fullRecord: Record<string, unknown>) {
   const r = await fetch(`${IXC_BASE}/${endpoint}/${id}`, {
     method: "PUT",
     headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
+      "Content-Type": "application/json",
       "Authorization": `Basic ${btoa(token)}`,
     },
-    body: params.toString(),
+    body: JSON.stringify(fullRecord),
   });
   const text = await r.text();
   let parsed: any = null;
@@ -63,32 +76,6 @@ async function ixcPut(token: string, endpoint: string, id: string, fullRecord: R
   return { status: r.status, body: parsed ?? text };
 }
 
-// Edição parcial via header ixcsoft: alterar (não exige todos os obrigatórios).
-async function ixcAlterarParcial(
-  token: string,
-  endpoint: string,
-  id: string,
-  campos: Record<string, unknown>,
-) {
-  const params = new URLSearchParams();
-  params.append("id", id);
-  for (const [k, v] of Object.entries(campos)) {
-    params.append(k, v === null || v === undefined ? "" : String(v));
-  }
-  const r = await fetch(`${IXC_BASE}/${endpoint}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      "Authorization": `Basic ${btoa(token)}`,
-      "ixcsoft": "alterar",
-    },
-    body: params.toString(),
-  });
-  const text = await r.text();
-  let parsed: any = null;
-  try { parsed = JSON.parse(text); } catch {}
-  return { status: r.status, body: parsed ?? text };
-}
 
 
 Deno.serve(async (req) => {
