@@ -135,7 +135,10 @@ Deno.serve(async (req) => {
       before.status_acesso === changes.status_acesso;
 
     if (dryRun) {
-      return new Response(JSON.stringify({ ok: true, dry_run: true, before, changes, sem_mudanca: semMudanca }), {
+      const keysWithStatus = Object.keys(current).filter(k => /status|acesso|assin/i.test(k));
+      const debug: Record<string, unknown> = {};
+      for (const k of keysWithStatus) debug[k] = (current as any)[k];
+      return new Response(JSON.stringify({ ok: true, dry_run: true, before, changes, sem_mudanca: semMudanca, debug_status_fields: debug }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
