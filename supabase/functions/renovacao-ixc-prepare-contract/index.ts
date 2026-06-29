@@ -76,6 +76,24 @@ async function ixcPutJson(token: string, endpoint: string, id: string, fullRecor
   return { status: r.status, body: parsed ?? text };
 }
 
+// Aciona a ação "Aguardando Assinatura" (mesmo botão da UI: Status acesso → Aguardando assinatura)
+// Endpoint: POST /cliente_contrato com header ixcsoft=aguardando_assinatura e o registro completo.
+async function ixcAguardandoAssinatura(token: string, fullRecord: Record<string, unknown>) {
+  const r = await fetch(`${IXC_BASE}/cliente_contrato`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Basic ${btoa(token)}`,
+      "ixcsoft": "aguardando_assinatura",
+    },
+    body: JSON.stringify(fullRecord),
+  });
+  const text = await r.text();
+  let parsed: any = null;
+  try { parsed = JSON.parse(text); } catch {}
+  return { status: r.status, body: parsed ?? text };
+}
+
 
 
 Deno.serve(async (req) => {
