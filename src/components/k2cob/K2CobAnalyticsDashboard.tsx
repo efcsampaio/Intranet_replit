@@ -190,7 +190,7 @@ export default function K2CobAnalyticsDashboard() {
           <VariationBadge value={churnVar} />
         </div>
         <ResponsiveContainer width="100%" height={280}>
-          <BarChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <ComposedChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
             <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
             <YAxis yAxisId="left" stroke="#64748b" fontSize={11} />
@@ -213,7 +213,7 @@ export default function K2CobAnalyticsDashboard() {
               stroke="#fbbf24"
               strokeWidth={2}
             />
-          </BarChart>
+          </ComposedChart>
         </ResponsiveContainer>
       </Card>
 
