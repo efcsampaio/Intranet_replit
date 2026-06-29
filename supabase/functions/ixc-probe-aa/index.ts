@@ -18,7 +18,7 @@ async function call(token: string, method: string, path: string, body: any, ixcH
   });
   const txt = await r.text();
   let parsed: any = null; try { parsed = JSON.parse(txt); } catch {}
-  return { path, method, ixcHeader, status: r.status, body: (parsed ?? txt).toString?.().slice?.(0, 400) ?? parsed };
+  return { path, method, ixcHeader, status: r.status, body: parsed ?? txt.slice(0, 400) };
 }
 
 Deno.serve(async (req) => {
