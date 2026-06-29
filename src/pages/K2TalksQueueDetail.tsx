@@ -1025,6 +1025,15 @@ const K2TalksQueueDetail = () => {
                       hint="Finalizadas no mês atual"
                       onClick={() => setBucket("encerradas_periodo")}
                     />
+                    {isRenovIaQueue && (
+                      <KpiTile
+                        label="Renovados (IA)"
+                        value={queueStats.ia_renovados}
+                        tone="emerald"
+                        icon={<CheckCircle2 className="h-4 w-4" />}
+                        hint="Clientes 100% IA que assinaram (mês). Conferência humana feita na fila Renovação."
+                      />
+                    )}
                     {isComercial && (
                       <>
                         <KpiTile
