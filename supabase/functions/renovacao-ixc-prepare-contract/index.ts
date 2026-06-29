@@ -205,10 +205,15 @@ Deno.serve(async (req) => {
       const v = (aaPayload as any)[k];
       if (v === undefined || v === null || v === "" || v === "0") delete (aaPayload as any)[k];
     }
-    // Sem mexer em campos de taxa de ativação: mantemos exatamente o que veio
-    // do IXC. Em vez disso, mudamos motivo_inclusao para "U" (renovação/upgrade),
-    // que evita as validações estritas de Implantação/contrato novo aplicadas
-    // pela ação "Aguardando Assinatura".
+    const idProdAtiv = String((aaPayload as any).id_produto_ativ ?? "0");
+    if (idProdAtiv === "" || idProdAtiv === "0") {
+      // Desliga a "taxa de ativação fantasma" (parcelas>0 + produto=0) sem
+      // limpar tipo_doc/condicao_pag/vendedor, que IXC exige preenchidos
+      // quando esses campos vieram populados em contratos antigos.
+      (aaPayload as any).ativacao_numero_parcelas = "";
+      (aaPayload as any).ativacao_valor_parcela = "0.00";
+      (aaPayload as any).ativacao_vencimentos = "";
+    }
     (aaPayload as any).motivo_inclusao = "U";
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
     const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
