@@ -26,7 +26,8 @@ export type QueueBucket =
   | "encerradas_periodo"
   | "outcome_vencemos"
   | "outcome_perdemos"
-  | "outcome_parou";
+  | "outcome_parou"
+  | "ia_renovados";
 
 const TITLES: Record<QueueBucket, string> = {
   fila: "Fila — Aguardando atendimento",
@@ -36,6 +37,7 @@ const TITLES: Record<QueueBucket, string> = {
   outcome_vencemos: "Vencemos (mês)",
   outcome_perdemos: "Perdemos (mês)",
   outcome_parou: "Parou de interagir (mês)",
+  ia_renovados: "Renovados pela IA (mês)",
 };
 
 interface Queue {
@@ -147,6 +149,66 @@ export default function QueueBucketModal({
       let result: ConvRow[] = [];
 
       if (queue.conversations_table === "whatsapp_conversations") {
+        // Bucket especial: Renovados pela IA — cruza contratos renovados no mês com conversas que tiveram persona Cecília
+        if (bucket === "ia_renovados") {
+          const monthDate = monthISO.slice(0, 10);
+          const { data: cecMsgs } = await (supabase as any)
+            .from("whatsapp_messages")
+            .select("conversation_id")
+            .eq("metadata->>persona", "cecilia")
+            .limit(20000);
+          const cecConvIds = Array.from(
+            new Set(((cecMsgs as any[]) ?? []).map((m) => m.conversation_id).filter(Boolean)),
+          );
+          let convIds: string[] = [];
+          if (cecConvIds.length > 0) {
+            const { data: cecConvs } = await (supabase as any)
+              .from("whatsapp_conversations")
+              .select("id, phone")
+              .in("id", cecConvIds);
+            const tel11ToConvIds = new Map<string, string[]>();
+            ((cecConvs as any[]) ?? []).forEach((c) => {
+              const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
+              if (!t11) return;
+              const arr = tel11ToConvIds.get(t11) ?? [];
+              arr.push(c.id);
+              tel11ToConvIds.set(t11, arr);
+            });
+            const { data: renovs } = await (supabase as any)
+              .from("contratos_renovacao")
+              .select("cliente_telefone")
+              .eq("status_negociacao", "renovado")
+              .gte("data_renovacao_efetiva", monthDate)
+              .limit(5000);
+            const setIds = new Set<string>();
+            ((renovs as any[]) ?? []).forEach((r) => {
+              const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+              const ids = tel11ToConvIds.get(t11);
+              if (ids) ids.forEach((id) => setIds.add(id));
+            });
+            convIds = Array.from(setIds);
+          }
+          if (convIds.length === 0) {
+            setRows([]);
+            setLoading(false);
+            return;
+          }
+          const { data: convData } = await (supabase as any)
+            .from("whatsapp_conversations")
+            .select("id,phone,status,assigned_to,last_message_at,leads(name)")
+            .in("id", convIds)
+            .order("last_message_at", { ascending: false, nullsFirst: false });
+          const result0: ConvRow[] = ((convData as any[]) ?? []).map((r) => ({
+            id: r.id,
+            client_name: r.leads?.name ?? null,
+            phone: r.phone,
+            status: r.status,
+            assigned_to: r.assigned_to,
+            last_message_at: r.last_message_at,
+          }));
+          // pula direto para o fallback de nomes abaixo
+          result = result0;
+        } else {
         let q = (supabase as any)
           .from("whatsapp_conversations")
           .select("id,phone,status,assigned_to,last_message_at,leads(name)")
@@ -201,6 +263,7 @@ export default function QueueBucketModal({
           assigned_to: r.assigned_to,
           last_message_at: r.last_message_at,
         }));
+        }
       } else if (queue.conversations_table === "contratos_renovacao") {
         let q = (supabase as any)
           .from("contratos_renovacao")

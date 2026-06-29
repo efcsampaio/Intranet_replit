@@ -147,7 +147,7 @@ const K2TalksQueueDetail = () => {
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [transferTarget, setTransferTarget] = useState<ConvRow | null>(null);
-  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | "outcome_vencemos" | "outcome_perdemos" | "outcome_parou" | null>(null);
+  const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | "outcome_vencemos" | "outcome_perdemos" | "outcome_parou" | "ia_renovados" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
 
@@ -1062,6 +1062,7 @@ const K2TalksQueueDetail = () => {
                         tone="emerald"
                         icon={<CheckCircle2 className="h-4 w-4" />}
                         hint="Clientes 100% IA que assinaram (mês). Conferência humana feita na fila Renovação."
+                        onClick={() => setBucket("ia_renovados")}
                       />
                     )}
                     {isComercial && (
