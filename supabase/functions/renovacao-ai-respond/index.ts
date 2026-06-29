@@ -108,6 +108,18 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "ixc_preparar_contrato_renovacao",
+      description: "Prepara o contrato no IXC para o cliente conseguir assinar a renovação: troca o plano de venda para o plano do piloto (id 98 = 300 MEGAS), ajusta o modelo de impressão (id 9) e seta a data_renovacao para hoje. Chame UMA VEZ logo após a titularidade ser confirmada (passo 2), ANTES de enviar o link da central (passo 3). Não chame de novo.",
+      parameters: {
+        type: "object",
+        properties: { ixc_contrato_id: { type: "string" } },
+        required: ["ixc_contrato_id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "escalar_humano",
       description: "Transfere para operador humano. Use em QUALQUER desvio do roteiro: reclamação, cancelamento, dúvida técnica, objeção, problema cadastral, áudio recebido, ou cliente confuso após 2 tentativas.",
       parameters: {
@@ -181,7 +193,11 @@ ROTEIRO (siga em ordem, NÃO improvise):
 
 ${passoAbertura}
 
-3) Após confirmar titularidade, envie EXATAMENTE este bloco (uma mensagem só, mantendo o link em uma linha isolada para ficar clicável):
+2.5) **Preparar o contrato no IXC** — Assim que a titularidade for confirmada (passo 2 OK), chame **ixc_preparar_contrato_renovacao** com o ixc_contrato_id ${ctx.ixc_contrato_id ?? "—"}. Essa tool ajusta plano/modelo/data_renovacao no IXC para o cliente conseguir assinar. NÃO escreva nada ao cliente entre o passo 2 e o passo 3 — chame a tool primeiro, sem comentar, e depois envie o passo 3.
+   - Se a tool devolver ok=true (ou sem_mudanca=true), siga para o passo 3.
+   - Se devolver ok=false, chame escalar_humano com motivo "falha ao preparar contrato no IXC" e PARE.
+
+3) Após o passo 2.5, envie EXATAMENTE este bloco (uma mensagem só, mantendo o link em uma linha isolada para ficar clicável):
 "Perfeito${nome ? `, ${nome}` : ""}! ✅
 Pra liberar o seu presente de +100 Mega, é necessário fazer a renovação do contrato — mas pode ficar tranquilo(a): *não tem nenhum custo adicional*, sua mensalidade segue igual. 💙
 
@@ -499,6 +515,28 @@ Deno.serve(async (req) => {
               });
               const regs = Array.isArray(j?.registros) ? j.registros : [];
               result = { ok: true, faturas: regs.map((r: any) => ({ valor: r.valor, vencimento: r.data_vencimento })) };
+            } else if (fname === "ixc_preparar_contrato_renovacao") {
+              const cid = String(args.ixc_contrato_id || ctx.ixc_contrato_id || "");
+              if (!cid) {
+                result = { ok: false, error: "missing_ixc_contrato_id" };
+              } else {
+                const prepRes = await fetch(`${SUPABASE_URL}/functions/v1/renovacao-ixc-prepare-contract`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}` },
+                  body: JSON.stringify({ ixc_contrato_id: cid }),
+                });
+                const prepJson = await prepRes.json().catch(() => ({}));
+                result = prepRes.ok ? prepJson : { ok: false, ...prepJson };
+                if (!dry_run && prepRes.ok) {
+                  await relayToSupervisor(
+                    creds,
+                    `[Renov_IA · ${ctx.cliente_nome ?? phone}] 🔧 Contrato ${cid} preparado no IXC ` +
+                    `(plano ${prepJson?.before?.id_vd_contrato} → ${prepJson?.changes?.id_vd_contrato}, ` +
+                    `modelo ${prepJson?.before?.id_modelo} → ${prepJson?.changes?.id_modelo}, ` +
+                    `data_renov ${prepJson?.before?.data_renovacao} → ${prepJson?.changes?.data_renovacao}).`,
+                  );
+                }
+              }
             } else if (fname === "escalar_humano") {
               action = "handoff";
               handoffMotivo = String(args.motivo || "desvio");
