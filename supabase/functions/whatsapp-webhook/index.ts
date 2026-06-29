@@ -324,6 +324,28 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Idempotência: Meta reentrega o mesmo webhook quando demora > 20s.
+    // Se já persistimos esta mensagem (mesmo wa_message_id), ignora para evitar
+    // duplicar inbound e disparar a IA duas vezes.
+    const incomingMsgId = (messageMetadata as any)?.message_id ?? key?.id ?? null;
+    if (incomingMsgId) {
+      const { data: dup } = await admin
+        .from("whatsapp_messages")
+        .select("id")
+        .eq("wa_message_id", incomingMsgId)
+        .limit(1)
+        .maybeSingle();
+      if (dup?.id) {
+        console.log("[webhook] duplicate inbound ignored:", incomingMsgId);
+        return new Response(JSON.stringify({ ignored: "duplicate", wa_message_id: incomingMsgId }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+
+
 
     // Detecta mídia inbound do Meta Cloud (image/document/video/audio/sticker/voice)
     // — quando não há caption, text fica vazio, mas precisamos continuar
