@@ -207,12 +207,13 @@ Deno.serve(async (req) => {
     }
     const idProdAtiv = String((aaPayload as any).id_produto_ativ ?? "0");
     if (idProdAtiv === "" || idProdAtiv === "0") {
+      // Sem produto de taxa de ativação: precisamos "desligar" a taxa para
+      // a validação do Aguardando Assinatura passar.
       (aaPayload as any).ativacao_numero_parcelas = "0";
       (aaPayload as any).ativacao_valor_parcela = "0.00";
       (aaPayload as any).ativacao_vencimentos = "";
       (aaPayload as any).id_cond_pag_ativ = "0";
-      (aaPayload as any).id_tipo_doc_ativ = "0";
-      (aaPayload as any).id_vendedor_ativ = "0";
+      // mantém id_tipo_doc_ativ e id_vendedor_ativ originais para não quebrar outras validações
     }
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
     const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
