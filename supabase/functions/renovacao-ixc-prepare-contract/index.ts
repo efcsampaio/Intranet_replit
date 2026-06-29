@@ -197,6 +197,11 @@ Deno.serve(async (req) => {
     });
     const refreshed = Array.isArray(refreshedList?.registros) ? refreshedList.registros[0] : current;
     const aaPayload = convertDates({ ...refreshed });
+    // IXC rejeita avalistas duplicados quando ambos estão vazios/0; remove esses campos.
+    for (const k of ["id_avalista", "id_avalista2", "avalista_1", "avalista_2"]) {
+      const v = (aaPayload as any)[k];
+      if (v === undefined || v === null || v === "" || v === "0") delete (aaPayload as any)[k];
+    }
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
     const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
       (typeof aaRes.body !== "object" || aaRes.body?.type !== "error");
