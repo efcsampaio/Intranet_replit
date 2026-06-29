@@ -494,8 +494,8 @@ const K2TalksQueueDetail = () => {
           .limit(200);
         let wcRows: any[] = (data as any) ?? [];
 
-        // Fila Renovação: só entram conversas em que o cliente já interagiu (mensagem inbound).
-        if (q.key === "renovacao" && wcRows.length > 0) {
+        // Filas Renovação e Renov_IA: só entram conversas em que o cliente já interagiu (mensagem inbound).
+        if ((q.key === "renovacao" || q.key === "renov_ia") && wcRows.length > 0) {
           const ids = wcRows.map((r) => r.id);
           const { data: inboundMsgs } = await (supabase as any)
             .from("whatsapp_messages")
@@ -507,6 +507,7 @@ const K2TalksQueueDetail = () => {
         } else {
           wcRows = wcRows.slice(0, 50);
         }
+
 
 
         const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
