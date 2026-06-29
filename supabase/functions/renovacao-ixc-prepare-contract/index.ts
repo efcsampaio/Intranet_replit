@@ -214,6 +214,8 @@ Deno.serve(async (req) => {
       (aaPayload as any).ativacao_valor_parcela = "0.00";
       (aaPayload as any).ativacao_vencimentos = "";
       (aaPayload as any).id_cond_pag_ativ = "0";
+      (aaPayload as any).id_tipo_doc_ativ = "0";
+      (aaPayload as any).id_vendedor_ativ = "0";
     }
     (aaPayload as any).motivo_inclusao = "U";
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
