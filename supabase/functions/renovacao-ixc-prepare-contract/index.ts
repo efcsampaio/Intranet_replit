@@ -63,6 +63,34 @@ async function ixcPut(token: string, endpoint: string, id: string, fullRecord: R
   return { status: r.status, body: parsed ?? text };
 }
 
+// Edição parcial via header ixcsoft: alterar (não exige todos os obrigatórios).
+async function ixcAlterarParcial(
+  token: string,
+  endpoint: string,
+  id: string,
+  campos: Record<string, unknown>,
+) {
+  const params = new URLSearchParams();
+  params.append("id", id);
+  for (const [k, v] of Object.entries(campos)) {
+    params.append(k, v === null || v === undefined ? "" : String(v));
+  }
+  const r = await fetch(`${IXC_BASE}/${endpoint}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Authorization": `Basic ${btoa(token)}`,
+      "ixcsoft": "alterar",
+    },
+    body: params.toString(),
+  });
+  const text = await r.text();
+  let parsed: any = null;
+  try { parsed = JSON.parse(text); } catch {}
+  return { status: r.status, body: parsed ?? text };
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
