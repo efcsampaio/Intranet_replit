@@ -186,7 +186,28 @@ Deno.serve(async (req) => {
         ok: false, error: "ixc_put_failed", status: putRes.status, body: putRes.body, before, changes,
       }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    console.log("[ixc-prepare-contract] sucesso contrato", contratoId, JSON.stringify(changes));
+    console.log("[ixc-prepare-contract] PUT ok contrato", contratoId, JSON.stringify(changes));
+
+    // 2.1) Acionar "Aguardando Assinatura" (única forma de o contrato aparecer
+    // para o cliente na Central). A UI usa esse mesmo endpoint quando se clica
+    // em Status acesso → Aguardando assinatura. O PUT no /cliente_contrato
+    // ignora silenciosamente status_internet=AA, então o passo é obrigatório.
+    const refreshedList = await ixcListar(IXC_TOKEN, "cliente_contrato", {
+      qtype: "cliente_contrato.id", query: contratoId, oper: "=", page: "1", rp: "1",
+    });
+    const refreshed = Array.isArray(refreshedList?.registros) ? refreshedList.registros[0] : current;
+    const aaPayload = convertDates({ ...refreshed });
+    const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
+    const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
+      (typeof aaRes.body !== "object" || aaRes.body?.type !== "error");
+    if (!okAa) {
+      console.error("[ixc-prepare-contract] aguardando_assinatura falhou", aaRes.status, JSON.stringify(aaRes.body).slice(0, 500));
+      return new Response(JSON.stringify({
+        ok: false, error: "ixc_aguardando_assinatura_failed", status: aaRes.status, body: aaRes.body, before, changes,
+      }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    console.log("[ixc-prepare-contract] aguardando_assinatura ok contrato", contratoId);
+
 
 
 
