@@ -355,6 +355,23 @@ const K2TalksQueueDetail = () => {
           }
         }
 
+        // Conversas atribuídas à Renov_IA (passaram pelo handoff IA→humano após assinatura).
+        // Marcador: whatsapp_messages.metadata->>kind='renovacao_assinado_doublecheck'.
+        let iaHandoffConvIds = new Set<string>();
+        let iaHandoffConvIdsMonth = new Set<string>();
+        if (q.key === "renov_ia" || q.key === "renovacao") {
+          const { data: iaMsgs } = await (supabase as any)
+            .from("whatsapp_messages")
+            .select("conversation_id, created_at")
+            .eq("metadata->>kind", "renovacao_assinado_doublecheck");
+          ((iaMsgs as any[]) ?? []).forEach((m) => {
+            iaHandoffConvIds.add(m.conversation_id);
+            if (m.created_at && m.created_at >= startOfMonthSP) {
+              iaHandoffConvIdsMonth.add(m.conversation_id);
+            }
+          });
+        }
+
         if (isRenovIA) {
           fila = list.filter((c) => !isClosed(c.status) && !inboundSet!.has(c.id)).length;
           emAt = list.filter((c) => !isClosed(c.status) && inboundSet!.has(c.id)).length;
@@ -366,7 +383,10 @@ const K2TalksQueueDetail = () => {
         const encerradasMes = list.filter(
           (c) => isClosed(c.status) && c.last_message_at && c.last_message_at >= startOfMonthSP,
         );
-        encerradas = encerradasMes.length;
+        // Para renovacao: exclui as conversas atribuídas à Renov_IA (já contam no card da IA).
+        encerradas = q.key === "renovacao"
+          ? encerradasMes.filter((c) => !iaHandoffConvIds.has(c.id)).length
+          : encerradasMes.length;
 
         const encerradasHoje = encerradasMes.filter((c) => c.last_message_at >= startOfTodaySP);
         tma = computeAvg(
@@ -381,6 +401,10 @@ const K2TalksQueueDetail = () => {
             .map((c) => (new Date(c.assigned_at).getTime() - new Date(c.created_at).getTime()) / 60000)
             .filter((m) => m >= 0 && m < 60 * 12),
         );
+
+        if (isRenovIA) {
+          iaRenovados = iaHandoffConvIdsMonth.size;
+        }
 
         // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
         if (q.key === "comercial") {
