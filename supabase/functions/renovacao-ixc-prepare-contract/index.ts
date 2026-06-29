@@ -142,31 +142,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2) Edição parcial: enviar APENAS os 3 campos alterados.
-    // O PUT /{endpoint}/{id} exige reenviar todos os obrigatórios com nomes diferentes do listar
-    // (ex.: id_filial vs filial), o que quebra. O endpoint ixcsoft:alterar aceita parcial.
-    let putRes = await ixcAlterarParcial(IXC_TOKEN, "cliente_contrato", contratoId, changes);
-    let okPut = putRes.status >= 200 && putRes.status < 300 &&
+    // 2) PUT JSON com o registro completo + datas em DD/MM/YYYY (IXC só aceita JSON nesse endpoint).
+    const merged: Record<string, unknown> = { ...current, ...changes };
+    const payload = convertDates(merged);
+    const putRes = await ixcPutJson(IXC_TOKEN, "cliente_contrato", contratoId, payload);
+    const okPut = putRes.status >= 200 && putRes.status < 300 &&
       (typeof putRes.body !== "object" || putRes.body?.type !== "error");
-    let modo = "alterar_parcial";
-
-    // Fallback: PUT completo (tentativa best-effort) caso parcial falhe
-    if (!okPut) {
-      console.warn("[ixc-prepare-contract] parcial falhou, tentando PUT completo", putRes.status, JSON.stringify(putRes.body).slice(0, 300));
-      const updated: Record<string, unknown> = { ...current, ...changes };
-      putRes = await ixcPut(IXC_TOKEN, "cliente_contrato", contratoId, updated);
-      okPut = putRes.status >= 200 && putRes.status < 300 &&
-        (typeof putRes.body !== "object" || putRes.body?.type !== "error");
-      modo = "put_completo";
-    }
 
     if (!okPut) {
-      console.error("[ixc-prepare-contract] todas as tentativas falharam", putRes.status, JSON.stringify(putRes.body).slice(0, 500));
+      console.error("[ixc-prepare-contract] PUT falhou", putRes.status, JSON.stringify(putRes.body).slice(0, 500));
       return new Response(JSON.stringify({
         ok: false, error: "ixc_put_failed", status: putRes.status, body: putRes.body, before, changes,
       }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    console.log("[ixc-prepare-contract] sucesso via", modo, "contrato", contratoId);
+    console.log("[ixc-prepare-contract] sucesso contrato", contratoId, JSON.stringify(changes));
+
 
 
     // 3) Log em contratos_renovacao via observacoes (append) e raw_ixc.prepare_contract
