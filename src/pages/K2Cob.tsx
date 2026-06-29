@@ -39,6 +39,9 @@ import K2CobSupervisorDashboard from "@/components/k2cob/K2CobSupervisorDashboar
 import K2CobRegrasNegocioDialog from "@/components/k2cob/K2CobRegrasNegocioDialog";
 import K2CobAutoDispatchToggle from "@/components/k2cob/K2CobAutoDispatchToggle";
 import K2CobDispatchFlowModal from "@/components/k2cob/K2CobDispatchFlowModal";
+import K2CobAnalyticsDashboard from "@/components/k2cob/K2CobAnalyticsDashboard";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { DEV_USER_EMAIL } from "@/config/devFlags";
 
 const agentStatusMeta: Record<AgentStatus, { label: string; dot: string; text: string }> = {
   online: { label: "Online", dot: "bg-emerald-500", text: "text-emerald-400" },
