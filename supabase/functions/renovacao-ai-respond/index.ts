@@ -515,6 +515,28 @@ Deno.serve(async (req) => {
               });
               const regs = Array.isArray(j?.registros) ? j.registros : [];
               result = { ok: true, faturas: regs.map((r: any) => ({ valor: r.valor, vencimento: r.data_vencimento })) };
+            } else if (fname === "ixc_preparar_contrato_renovacao") {
+              const cid = String(args.ixc_contrato_id || ctx.ixc_contrato_id || "");
+              if (!cid) {
+                result = { ok: false, error: "missing_ixc_contrato_id" };
+              } else {
+                const prepRes = await fetch(`${SUPABASE_URL}/functions/v1/renovacao-ixc-prepare-contract`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}` },
+                  body: JSON.stringify({ ixc_contrato_id: cid }),
+                });
+                const prepJson = await prepRes.json().catch(() => ({}));
+                result = prepRes.ok ? prepJson : { ok: false, ...prepJson };
+                if (!dry_run && prepRes.ok) {
+                  await relayToSupervisor(
+                    creds,
+                    `[Renov_IA · ${ctx.cliente_nome ?? phone}] 🔧 Contrato ${cid} preparado no IXC ` +
+                    `(plano ${prepJson?.before?.id_vd_contrato} → ${prepJson?.changes?.id_vd_contrato}, ` +
+                    `modelo ${prepJson?.before?.id_modelo} → ${prepJson?.changes?.id_modelo}, ` +
+                    `data_renov ${prepJson?.before?.data_renovacao} → ${prepJson?.changes?.data_renovacao}).`,
+                  );
+                }
+              }
             } else if (fname === "escalar_humano") {
               action = "handoff";
               handoffMotivo = String(args.motivo || "desvio");
