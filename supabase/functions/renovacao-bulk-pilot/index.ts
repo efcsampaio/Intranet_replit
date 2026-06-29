@@ -134,13 +134,22 @@ Deno.serve(async (req) => {
     // Pool maior porque a maioria não tem telefone cadastrado e precisa enriquecimento via IXC.
     // Sobreamostra ~10x e enriquece on-the-fly até atingir `limit` envios bem-sucedidos.
     const poolSize = Math.min(2000, limit * 30);
+    // Elegibilidade: plano + pendente + CONTRATO VENCIDO + ATIVO + NÃO BLOQUEADO.
+    // Bloqueado (status_internet != 'A') ou contrato não-ativo NÃO interessa.
+    // Vencido: data_expiracao já passou (dias_para_vencer <= 0).
+    const hojeISO = new Date().toISOString().slice(0, 10);
     const { data: pool, error: poolErr } = await admin
       .from("contratos_renovacao")
-      .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao")
+      .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao")
       .eq("plano_nome", plano)
       .eq("status_negociacao", "pendente")
+      .eq("status_contrato", "A")
+      .eq("status_internet", "A")
+      .not("data_expiracao", "is", null)
+      .lte("data_expiracao", hojeISO)
       .limit(poolSize);
     if (poolErr) throw poolErr;
+
 
     const candidatos = (pool ?? []).filter((r: any) => !excluidos.has(r.id));
     // Fisher-Yates shuffle
