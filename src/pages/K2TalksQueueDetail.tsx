@@ -1062,6 +1062,7 @@ const K2TalksQueueDetail = () => {
                         tone="emerald"
                         icon={<CheckCircle2 className="h-4 w-4" />}
                         hint="Clientes 100% IA que assinaram (mês). Conferência humana feita na fila Renovação."
+                        onClick={() => setBucket("ia_renovados")}
                       />
                     )}
                     {isComercial && (
