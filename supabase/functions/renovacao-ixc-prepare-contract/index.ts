@@ -76,23 +76,121 @@ async function ixcPutJson(token: string, endpoint: string, id: string, fullRecor
   return { status: r.status, body: parsed ?? text };
 }
 
-// Aciona a ação "Aguardando Assinatura" (mesmo botão da UI: Status acesso → Aguardando assinatura)
-// Endpoint: POST /cliente_contrato com header ixcsoft=aguardando_assinatura e o registro completo.
-async function ixcAguardandoAssinatura(token: string, fullRecord: Record<string, unknown>) {
-  const r = await fetch(`${IXC_BASE}/cliente_contrato`, {
+// ============================================================================
+// Admin UI session (cookie-based) — único caminho que aciona "Aguardando
+// Assinatura" sem exigir taxa de ativação. Replica botaoAjax_23529 da UI.
+// ============================================================================
+const IXC_HOST = "https://sistemak2.com.br";
+
+function mergeCookies(existing: string, addRaw: string): string {
+  const jar: Record<string, string> = {};
+  for (const part of existing.split(";").map((s) => s.trim()).filter(Boolean)) {
+    const eq = part.indexOf("=");
+    if (eq > 0) jar[part.slice(0, eq)] = part.slice(eq + 1);
+  }
+  if (addRaw) {
+    const parts = addRaw.split(/,(?=\s*[A-Za-z0-9_\-]+=)/);
+    for (const p of parts) {
+      const seg = p.trim().split(";")[0];
+      const eq = seg.indexOf("=");
+      if (eq > 0) jar[seg.slice(0, eq)] = seg.slice(eq + 1);
+    }
+  }
+  return Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+async function postLoginFD(fields: Record<string, string>, cookie: string) {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  const res = await fetch(`${IXC_HOST}/api-module/auth/login`, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Basic ${btoa(token)}`,
-      "ixcsoft": "aguardando_assinatura",
+      "User-Agent": "Mozilla/5.0 K2RenovBot/1.0",
+      "Accept": "application/json, text/plain, */*",
+      "X-Requested-With": "XMLHttpRequest",
+      "Referer": `${IXC_HOST}/adm.php`,
+      ...(cookie ? { "Cookie": cookie } : {}),
     },
-    body: JSON.stringify(fullRecord),
+    body: fd,
+    redirect: "manual",
   });
-  const text = await r.text();
-  let parsed: any = null;
-  try { parsed = JSON.parse(text); } catch {}
-  return { status: r.status, body: parsed ?? text };
+  const setCookie = res.headers.get("set-cookie") || "";
+  const newCookie = mergeCookies(cookie, setCookie);
+  const text = await res.text().catch(() => "");
+  let json: any = null;
+  try { json = JSON.parse(text); } catch {}
+  return { status: res.status, cookie: newCookie, json, text };
 }
+
+async function adminLogin(email: string, password: string) {
+  let cookie = "";
+  try {
+    const seed = await fetch(`${IXC_HOST}/adm.php`, { method: "GET", redirect: "manual" });
+    cookie = mergeCookies("", seed.headers.get("set-cookie") || "");
+  } catch {}
+  const s1 = await postLoginFD({ email, forceSession: "1" }, cookie);
+  cookie = s1.cookie;
+  let s2 = await postLoginFD({ password, forceSession: "1" }, cookie);
+  cookie = s2.cookie;
+  const sessionConflict = s2.json?.messages?.some?.((m: any) =>
+    /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+  );
+  if (sessionConflict) {
+    for (const extra of [
+      { forcaSessao: "1" }, { encerrar_sessao: "1" }, { forcar: "1" },
+      { forceSession: "1", forcaSessao: "1", encerrar_sessao: "1" },
+    ]) {
+      s2 = await postLoginFD({ password, ...extra }, cookie);
+      cookie = s2.cookie;
+      const still = s2.json?.messages?.some?.((m: any) =>
+        /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+      );
+      if (!still) break;
+    }
+  }
+  const ok = s2.json?.type === "success" || s2.json?.data?.type === "success" ||
+    s2.json?.data?.type === "redirect" || s2.json?.success === true || !!s2.json?.goto;
+  if (ok) {
+    try {
+      const warm = await fetch(`${IXC_HOST}/adm.php`, {
+        method: "GET",
+        headers: { "Cookie": cookie, "User-Agent": "Mozilla/5.0 K2RenovBot/1.0" },
+        redirect: "manual",
+      });
+      const newRaw = warm.headers.get("set-cookie") || "";
+      if (newRaw) cookie = mergeCookies(cookie, newRaw);
+    } catch {}
+  }
+  return { ok, cookie, loginJson: s2.json };
+}
+
+async function acionarAguardandoAssinatura(adminUser: string, adminPass: string, contratoId: string) {
+  const login = await adminLogin(adminUser, adminPass);
+  if (!login.ok) return { ok: false, stage: "login", loginJson: login.loginJson };
+
+  const url = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=botaoAjax_23529`;
+  const body = new URLSearchParams({ id_contrato: String(contratoId) }).toString();
+  const r = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Cookie": login.cookie,
+      "User-Agent": "Mozilla/5.0 K2RenovBot/1.0",
+      "Accept": "application/json, text/javascript, */*; q=0.01",
+      "X-Requested-With": "XMLHttpRequest",
+      "Referer": `${IXC_HOST}/adm.php`,
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+      "Origin": IXC_HOST,
+    },
+    body,
+  });
+  const txt = await r.text();
+  let json: any = null;
+  try { json = JSON.parse(txt); } catch {}
+  const ok = r.status === 200 && (json?.type === "success" || json?.status_internet === "AA");
+  return { ok, status: r.status, json, textPreview: json ? null : txt.slice(0, 600) };
+}
+
+
 
 
 
@@ -188,39 +286,34 @@ Deno.serve(async (req) => {
     }
     console.log("[ixc-prepare-contract] PUT ok contrato", contratoId, JSON.stringify(changes));
 
-    // 2.1) Acionar "Aguardando Assinatura" (única forma de o contrato aparecer
-    // para o cliente na Central). A UI usa esse mesmo endpoint quando se clica
-    // em Status acesso → Aguardando assinatura. O PUT no /cliente_contrato
-    // ignora silenciosamente status_internet=AA, então o passo é obrigatório.
-    const refreshedList = await ixcListar(IXC_TOKEN, "cliente_contrato", {
-      qtype: "cliente_contrato.id", query: contratoId, oper: "=", page: "1", rp: "1",
-    });
-    const refreshed = Array.isArray(refreshedList?.registros) ? refreshedList.registros[0] : current;
-    const aaPayload = convertDates({ ...refreshed });
-    // Saneamento para passar pelas validações do "Aguardando Assinatura":
-    //  - avalistas duplicados (ambos "0") são recusados → removemos
-    //  - taxa de ativação inexistente (id_produto_ativ=0) com parcelas>0 dispara
-    //    "Preencha o campo de produto da taxa de ativação!" → zeramos as parcelas
-    for (const k of ["id_avalista", "id_avalista2", "avalista_1", "avalista_2"]) {
-      const v = (aaPayload as any)[k];
-      if (v === undefined || v === null || v === "" || v === "0") delete (aaPayload as any)[k];
+    // 2.1) Acionar "Aguardando Assinatura" via UI admin (botão botaoAjax_23529).
+    // O endpoint /webservice/v1 NÃO expõe essa ação — só a UI admin (cookie de sessão).
+    // Login via /api-module/auth/login em 2 etapas (email, depois senha) e
+    // POST em /aplicativo/cliente_contrato/action/action.php?action=botaoAjax_23529
+    // com body "id_contrato={contratoId}". Resposta esperada:
+    //   {"type":"success","status_internet":"AA",...}
+    const adminUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+    const adminPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+    let aaResult: any = { skipped: true, reason: "missing_admin_credentials" };
+
+    if (adminUser && adminPass) {
+      try {
+        aaResult = await acionarAguardandoAssinatura(adminUser, adminPass, contratoId);
+        if (!aaResult.ok) {
+          console.error("[ixc-prepare-contract] aguardando_assinatura falhou", JSON.stringify(aaResult).slice(0, 800));
+          return new Response(JSON.stringify({
+            ok: false, error: "ixc_aa_failed", before, changes,
+            put_status: putRes.status, aa: aaResult,
+          }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        console.log("[ixc-prepare-contract] aguardando_assinatura ok contrato", contratoId);
+      } catch (e: any) {
+        console.error("[ixc-prepare-contract] aguardando_assinatura exception", e?.message || e);
+        aaResult = { ok: false, error: e?.message || String(e) };
+      }
+    } else {
+      console.warn("[ixc-prepare-contract] IXC_ADMIN_USERNAME/PASSWORD não configurados — pulando aguardando_assinatura");
     }
-    // PAUSADO: a ação aguardando_assinatura via API exige id_produto_ativ válido
-    // (taxa de ativação) que nenhum contrato de renovação tem. Estamos aguardando
-    // a captura da chamada da UI (DevTools) para identificar o endpoint correto.
-    // Até lá, NÃO disparamos a segunda chamada — apenas o PUT inicial.
-    return new Response(JSON.stringify({
-      ok: true,
-      before, changes,
-      put_status: putRes.status, put_body: putRes.body,
-      pending_action: "aguardando_assinatura_via_ui",
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    // (bloco abaixo desabilitado — será reabilitado quando tivermos o endpoint correto da UI)
-    void aaPayload;
-
-
-
-
 
     // 3) Log em contratos_renovacao via observacoes (append) e raw_ixc.prepare_contract
     try {
@@ -231,9 +324,9 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (row?.id) {
         const stamp = new Date().toISOString();
-        const note = `[${stamp.slice(0, 19).replace("T", " ")}] IXC preparado: plano ${before.id_vd_contrato} -> ${changes.id_vd_contrato}, modelo ${before.id_modelo} -> ${changes.id_modelo}, data_renovacao ${before.data_renovacao} -> ${changes.data_renovacao}, status_internet ${before.status_internet} -> ${changes.status_internet}, forca_status_acesso ${before.forca_status_acesso} -> ${changes.forca_status_acesso}`;
+        const note = `[${stamp.slice(0, 19).replace("T", " ")}] IXC preparado: plano ${before.id_vd_contrato} -> ${changes.id_vd_contrato}, modelo ${before.id_modelo} -> ${changes.id_modelo}, data_renovacao ${before.data_renovacao} -> ${changes.data_renovacao}; AA=${aaResult?.ok ? "ok" : "skip/fail"}`;
         const newObs = (row.observacoes ? row.observacoes + "\n" : "") + note;
-        const rawNext = { ...(row.raw_ixc as any || {}), prepare_contract: { before, changes, applied_at: stamp } };
+        const rawNext = { ...(row.raw_ixc as any || {}), prepare_contract: { before, changes, aa: aaResult, applied_at: stamp } };
         await admin.from("contratos_renovacao").update({
           observacoes: newObs.slice(0, 4000),
           raw_ixc: rawNext,
@@ -244,9 +337,12 @@ Deno.serve(async (req) => {
       console.warn("[ixc-prepare-contract] log no DB falhou:", (e as any)?.message ?? e);
     }
 
-    return new Response(JSON.stringify({ ok: true, before, changes, put_status: putRes.status, put_body: putRes.body }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return new Response(JSON.stringify({
+      ok: true, before, changes,
+      put_status: putRes.status, put_body: putRes.body,
+      aa: aaResult,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
   } catch (e: any) {
     console.error("[ixc-prepare-contract]", e?.stack || e?.message || String(e));
     return new Response(JSON.stringify({ error: e?.message ?? String(e) }), {
