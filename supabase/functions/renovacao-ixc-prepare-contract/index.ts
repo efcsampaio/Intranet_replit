@@ -116,6 +116,7 @@ Deno.serve(async (req) => {
       id_vd_contrato: String(current.id_vd_contrato ?? ""),
       id_modelo: String(current.id_modelo ?? ""),
       data_renovacao: String(current.data_renovacao ?? ""),
+      status_acesso: String(current.status_acesso ?? ""),
     };
     const hoje = todayInSP();
     const novoModelo = String(current.id_modelo ?? "") === MODELO_IMPRESSAO_DEFAULT
@@ -125,11 +126,13 @@ Deno.serve(async (req) => {
       id_vd_contrato: planoNovoId,
       id_modelo: novoModelo,
       data_renovacao: hoje,
+      status_acesso: "AS", // Aguardando Assinatura - torna o contrato visível para o cliente assinar
     };
     const semMudanca =
       before.id_vd_contrato === changes.id_vd_contrato &&
       before.id_modelo === changes.id_modelo &&
-      before.data_renovacao === changes.data_renovacao;
+      before.data_renovacao === changes.data_renovacao &&
+      before.status_acesso === changes.status_acesso;
 
     if (dryRun) {
       return new Response(JSON.stringify({ ok: true, dry_run: true, before, changes, sem_mudanca: semMudanca }), {
