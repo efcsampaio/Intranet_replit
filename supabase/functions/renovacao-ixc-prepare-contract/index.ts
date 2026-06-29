@@ -215,16 +215,9 @@ Deno.serve(async (req) => {
       put_status: putRes.status, put_body: putRes.body,
       pending_action: "aguardando_assinatura_via_ui",
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
-    const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
-      (typeof aaRes.body !== "object" || aaRes.body?.type !== "error");
-    if (!okAa) {
-      console.error("[ixc-prepare-contract] aguardando_assinatura falhou", aaRes.status, JSON.stringify(aaRes.body).slice(0, 500));
-      return new Response(JSON.stringify({
-        ok: false, error: "ixc_aguardando_assinatura_failed", status: aaRes.status, body: aaRes.body, before, changes,
-      }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    console.log("[ixc-prepare-contract] aguardando_assinatura ok contrato", contratoId);
+    // (bloco abaixo desabilitado — será reabilitado quando tivermos o endpoint correto da UI)
+    void aaPayload;
+
 
 
 
