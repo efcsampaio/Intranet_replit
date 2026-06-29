@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
     const { data: outreachRows, error: outErr } = await admin
       .from("renovacao_outreach")
-      .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao, cliente_telefone)")
+      .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao, cliente_telefone, data_expiracao)")
       .not("renovacao_id", "is", null)
       .neq("contratos_renovacao.status_negociacao", "renovado")
       .order("sent_at", { ascending: true })
