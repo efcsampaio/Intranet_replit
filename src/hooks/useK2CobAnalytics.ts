@@ -19,7 +19,7 @@ export function useK2CobAnalytics(months: number) {
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const { data, error } = await supabase.rpc("k2cob_analytics_mensal", {
+    const { data, error } = await (supabase.rpc as any)("k2cob_analytics_mensal", {
       p_months: months,
     });
     if (error) {
