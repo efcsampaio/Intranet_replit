@@ -300,11 +300,12 @@ export default function K2TalksAgentWorkspace({
         });
         // Filtra: só conversas com pelo menos uma inbound POSTERIOR ao disparo
         wcRows = wcRows.filter((r) =>
-          r.queue_key === "renovacao"
+          isRenovQueue(r.queue_key)
             ? inboundMetaByConv.get(r.id)?.lastInboundAt
             : true,
         );
       }
+
 
       const convIds = wcRows.map((r) => r.id);
       const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
