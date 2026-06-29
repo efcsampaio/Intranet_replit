@@ -20,6 +20,7 @@ const META_FALLBACK_PHONES = [
   "5511981969605", // Edson
   "5511953571064", // Danilo
   "5511992497924", // Cleyton
+  "5511963611460", // Janiel
 ];
 
 
