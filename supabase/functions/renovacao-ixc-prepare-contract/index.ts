@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
       id_vd_contrato: String(current.id_vd_contrato ?? ""),
       id_modelo: String(current.id_modelo ?? ""),
       data_renovacao: String(current.data_renovacao ?? ""),
-      status_acesso: String(current.status_acesso ?? ""),
+      status_internet: String(current.status_internet ?? ""),
     };
     const hoje = todayInSP();
     const novoModelo = String(current.id_modelo ?? "") === MODELO_IMPRESSAO_DEFAULT
@@ -126,19 +126,18 @@ Deno.serve(async (req) => {
       id_vd_contrato: planoNovoId,
       id_modelo: novoModelo,
       data_renovacao: hoje,
-      status_acesso: "AS", // Aguardando Assinatura - torna o contrato visível para o cliente assinar
+      // status_internet "AA" = Aguardando Assinatura — torna o contrato visível
+      // para o cliente assinar na Central do Assinante.
+      status_internet: "AA",
     };
     const semMudanca =
       before.id_vd_contrato === changes.id_vd_contrato &&
       before.id_modelo === changes.id_modelo &&
       before.data_renovacao === changes.data_renovacao &&
-      before.status_acesso === changes.status_acesso;
+      before.status_internet === changes.status_internet;
 
     if (dryRun) {
-      const keysWithStatus = Object.keys(current).filter(k => /status|acesso|assin/i.test(k));
-      const debug: Record<string, unknown> = {};
-      for (const k of keysWithStatus) debug[k] = (current as any)[k];
-      return new Response(JSON.stringify({ ok: true, dry_run: true, before, changes, sem_mudanca: semMudanca, debug_status_fields: debug }), {
+      return new Response(JSON.stringify({ ok: true, dry_run: true, before, changes, sem_mudanca: semMudanca }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
