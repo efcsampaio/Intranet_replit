@@ -3952,6 +3952,18 @@ export type Database = {
         Args: { _leader_id: string; _target_user_id: string }
         Returns: boolean
       }
+      k2cob_analytics_mensal: {
+        Args: { p_months?: number }
+        Returns: {
+          base_ativa_inicio_mes: number
+          bloqueados_qtd: number
+          churn_pct: number
+          churn_qtd: number
+          inadimplentes_qtd: number
+          mes: string
+          pagaram_em_dia_qtd: number
+        }[]
+      }
       k2cob_assign_next: { Args: { _conversation_id: string }; Returns: string }
       k2cob_bucket_key: {
         Args: { p_dias: number; p_status: string }
