@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
       console.warn("[ixc-prepare-contract] log no DB falhou:", (e as any)?.message ?? e);
     }
 
-    return new Response(JSON.stringify({ ok: true, before, changes }), {
+    return new Response(JSON.stringify({ ok: true, before, changes, put_status: putRes.status, put_body: putRes.body }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e: any) {
