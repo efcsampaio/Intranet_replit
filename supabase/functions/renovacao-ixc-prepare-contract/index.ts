@@ -210,6 +210,9 @@ Deno.serve(async (req) => {
       (aaPayload as any).ativacao_numero_parcelas = "0";
       (aaPayload as any).ativacao_valor_parcela = "0.00";
       (aaPayload as any).ativacao_vencimentos = "";
+      (aaPayload as any).id_cond_pag_ativ = "0";
+      (aaPayload as any).id_tipo_doc_ativ = "0";
+      (aaPayload as any).id_vendedor_ativ = "0";
     }
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
     const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
