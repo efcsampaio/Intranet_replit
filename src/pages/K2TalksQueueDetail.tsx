@@ -356,21 +356,51 @@ const K2TalksQueueDetail = () => {
           }
         }
 
-        // Conversas atribuídas à Renov_IA (passaram pelo handoff IA→humano após assinatura).
-        // Marcador: whatsapp_messages.metadata->>kind='renovacao_assinado_doublecheck'.
+        // Renovados pela IA (Cecília): cliente assinou após interação com a persona,
+        // mesmo que o atendimento tenha sido encerrado na fila Renovação (humano só fez double-check).
+        // Critério: contrato renovado no mês + conversa do mesmo telefone que teve mensagem com persona='cecilia'.
         let iaHandoffConvIds = new Set<string>();
         let iaHandoffConvIdsMonth = new Set<string>();
         if (q.key === "renov_ia" || q.key === "renovacao") {
-          const { data: iaMsgs } = await (supabase as any)
+          // 1) Conversas que tiveram interação da Cecília (qualquer tempo)
+          const { data: cecMsgs } = await (supabase as any)
             .from("whatsapp_messages")
-            .select("conversation_id, created_at")
-            .eq("metadata->>kind", "renovacao_assinado_doublecheck");
-          ((iaMsgs as any[]) ?? []).forEach((m) => {
-            iaHandoffConvIds.add(m.conversation_id);
-            if (m.created_at && m.created_at >= startOfMonthSP) {
-              iaHandoffConvIdsMonth.add(m.conversation_id);
-            }
-          });
+            .select("conversation_id")
+            .eq("metadata->>persona", "cecilia")
+            .limit(20000);
+          const cecConvIds = new Set<string>(((cecMsgs as any[]) ?? []).map((m) => m.conversation_id));
+          if (cecConvIds.size > 0) {
+            // 2) Telefones dessas conversas
+            const cecIdsArr = Array.from(cecConvIds);
+            const { data: cecConvs } = await (supabase as any)
+              .from("whatsapp_conversations")
+              .select("id, phone")
+              .in("id", cecIdsArr);
+            const tel11ToConvIds = new Map<string, string[]>();
+            ((cecConvs as any[]) ?? []).forEach((c) => {
+              const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
+              if (!t11) return;
+              const arr = tel11ToConvIds.get(t11) ?? [];
+              arr.push(c.id);
+              tel11ToConvIds.set(t11, arr);
+            });
+            // 3) Contratos renovados no mês
+            const { data: renovs } = await (supabase as any)
+              .from("contratos_renovacao")
+              .select("cliente_telefone, data_renovacao_efetiva, status_negociacao")
+              .eq("status_negociacao", "renovado")
+              .gte("data_renovacao_efetiva", startOfMonthSP.slice(0, 10))
+              .limit(5000);
+            ((renovs as any[]) ?? []).forEach((r) => {
+              const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+              const ids = tel11ToConvIds.get(t11);
+              if (!ids) return;
+              ids.forEach((cid) => {
+                iaHandoffConvIds.add(cid);
+                iaHandoffConvIdsMonth.add(cid);
+              });
+            });
+          }
         }
 
         if (isRenovIA) {
