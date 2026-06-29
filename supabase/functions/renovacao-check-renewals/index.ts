@@ -127,16 +127,17 @@ Deno.serve(async (req) => {
       }
     }
 
-    const firstSentByRenovId = new Map<string, { sent_at: string; ixc_contrato_id: string }>();
+    const firstSentByRenovId = new Map<string, { sent_at: string; ixc_contrato_id: string; prev_data_expiracao: string | null }>();
     for (const r of (outreachRows ?? []) as any[]) {
       const rid = r.renovacao_id as string;
       const ixcId = r.contratos_renovacao?.ixc_contrato_id as string | undefined;
       const tel = String(r.contratos_renovacao?.cliente_telefone ?? "").replace(/\D/g, "");
+      const prevExp = r.contratos_renovacao?.data_expiracao ?? null;
       if (!ixcId) continue;
       if (recentPhones && (!tel || !recentPhones.has(tel))) continue;
       const prev = firstSentByRenovId.get(rid);
       if (!prev || r.sent_at < prev.sent_at) {
-        firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId });
+        firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId, prev_data_expiracao: prevExp });
       }
     }
 
