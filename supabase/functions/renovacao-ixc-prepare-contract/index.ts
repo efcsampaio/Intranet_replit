@@ -116,6 +116,7 @@ Deno.serve(async (req) => {
       id_vd_contrato: String(current.id_vd_contrato ?? ""),
       id_modelo: String(current.id_modelo ?? ""),
       data_renovacao: String(current.data_renovacao ?? ""),
+      status_internet: String(current.status_internet ?? ""),
     };
     const hoje = todayInSP();
     const novoModelo = String(current.id_modelo ?? "") === MODELO_IMPRESSAO_DEFAULT
@@ -125,11 +126,15 @@ Deno.serve(async (req) => {
       id_vd_contrato: planoNovoId,
       id_modelo: novoModelo,
       data_renovacao: hoje,
+      // status_internet "AA" = Aguardando Assinatura — torna o contrato visível
+      // para o cliente assinar na Central do Assinante.
+      status_internet: "AA",
     };
     const semMudanca =
       before.id_vd_contrato === changes.id_vd_contrato &&
       before.id_modelo === changes.id_modelo &&
-      before.data_renovacao === changes.data_renovacao;
+      before.data_renovacao === changes.data_renovacao &&
+      before.status_internet === changes.status_internet;
 
     if (dryRun) {
       return new Response(JSON.stringify({ ok: true, dry_run: true, before, changes, sem_mudanca: semMudanca }), {
@@ -168,7 +173,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (row?.id) {
         const stamp = new Date().toISOString();
-        const note = `[${stamp.slice(0, 19).replace("T", " ")}] IXC preparado: plano ${before.id_vd_contrato} -> ${changes.id_vd_contrato}, modelo ${before.id_modelo} -> ${changes.id_modelo}, data_renovacao ${before.data_renovacao} -> ${changes.data_renovacao}`;
+        const note = `[${stamp.slice(0, 19).replace("T", " ")}] IXC preparado: plano ${before.id_vd_contrato} -> ${changes.id_vd_contrato}, modelo ${before.id_modelo} -> ${changes.id_modelo}, data_renovacao ${before.data_renovacao} -> ${changes.data_renovacao}, status_internet ${before.status_internet} -> ${changes.status_internet}`;
         const newObs = (row.observacoes ? row.observacoes + "\n" : "") + note;
         const rawNext = { ...(row.raw_ixc as any || {}), prepare_contract: { before, changes, applied_at: stamp } };
         await admin.from("contratos_renovacao").update({
