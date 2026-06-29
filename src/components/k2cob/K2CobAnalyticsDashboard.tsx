@@ -1,0 +1,283 @@
+import { useMemo, useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from "recharts";
+import {
+  TrendingDown,
+  TrendingUp,
+  AlertTriangle,
+  CheckCircle2,
+  Ban,
+  Loader2,
+  Info,
+} from "lucide-react";
+import { useK2CobAnalytics } from "@/hooks/useK2CobAnalytics";
+
+const fmtMonth = (iso: string) => {
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
+};
+
+const variation = (current: number, prev: number) => {
+  if (!prev) return null;
+  return ((current - prev) / prev) * 100;
+};
+
+const VariationBadge = ({ value, invertGood = true }: { value: number | null; invertGood?: boolean }) => {
+  if (value === null) return <span className="text-xs text-slate-500">—</span>;
+  const isGood = invertGood ? value < 0 : value > 0;
+  const Icon = value < 0 ? TrendingDown : TrendingUp;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-xs font-medium ${
+        isGood ? "text-emerald-400" : "text-red-400"
+      }`}
+    >
+      <Icon className="h-3 w-3" />
+      {value > 0 ? "+" : ""}
+      {value.toFixed(1)}%
+    </span>
+  );
+};
+
+export default function K2CobAnalyticsDashboard() {
+  const [months, setMonths] = useState(12);
+  const { rows, loading, error } = useK2CobAnalytics(months);
+
+  const chartData = useMemo(
+    () => rows.map((r) => ({ ...r, label: fmtMonth(r.mes) })),
+    [rows],
+  );
+
+  const current = rows[rows.length - 1];
+  const previous = rows[rows.length - 2];
+
+  const churnVar = current && previous ? variation(current.churn_qtd, previous.churn_qtd) : null;
+  const inadVar =
+    current && previous ? variation(current.inadimplentes_qtd, previous.inadimplentes_qtd) : null;
+  const bloqVar =
+    current && previous ? variation(current.bloqueados_qtd, previous.bloqueados_qtd) : null;
+
+  const hasPagamentosReais = rows.some((r) => r.pagaram_em_dia_qtd > 0);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="p-6 border-red-500/40 bg-red-500/5">
+        <p className="text-sm text-red-300">Erro ao carregar analytics: {error}</p>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">Analytics K2Cob</h2>
+          <p className="text-xs text-muted-foreground">
+            Indicadores agregados de churn, inadimplência e bloqueios
+          </p>
+        </div>
+        <Select value={String(months)} onValueChange={(v) => setMonths(Number(v))}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="6">Últimos 6 meses</SelectItem>
+            <SelectItem value="12">Últimos 12 meses</SelectItem>
+            <SelectItem value="24">Últimos 24 meses</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* KPI cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+        <Card className="p-4 border-red-500/30 bg-red-500/5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-red-200">Churn do mês</span>
+            <Ban className="h-4 w-4 text-red-400" />
+          </div>
+          <div className="text-2xl font-bold text-red-100">{current?.churn_qtd ?? 0}</div>
+          <div className="text-xs text-red-200/70 mt-1">
+            {current?.churn_pct ?? 0}% da base ativa
+          </div>
+        </Card>
+
+        <Card className="p-4 border-emerald-500/30 bg-emerald-500/5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-emerald-200">Pagaram em dia</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          </div>
+          <div className="text-2xl font-bold text-emerald-100">
+            {current?.pagaram_em_dia_qtd ?? 0}
+          </div>
+          <div className="text-xs text-emerald-200/70 mt-1">no mês atual</div>
+        </Card>
+
+        <Card className="p-4 border-amber-500/30 bg-amber-500/5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-amber-200">Atrasaram</span>
+            <AlertTriangle className="h-4 w-4 text-amber-400" />
+          </div>
+          <div className="text-2xl font-bold text-amber-100">
+            {current?.inadimplentes_qtd ?? 0}
+          </div>
+          <div className="text-xs text-amber-200/70 mt-1">no mês atual</div>
+        </Card>
+
+        <Card className="p-4 border-red-500/30 bg-red-500/5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-red-200">Bloqueados</span>
+            <Ban className="h-4 w-4 text-red-400" />
+          </div>
+          <div className="text-2xl font-bold text-red-100">
+            {current?.bloqueados_qtd ?? 0}
+          </div>
+          <div className="text-xs text-red-200/70 mt-1">≥ 7 dias de atraso</div>
+        </Card>
+
+        <Card className="p-4 border-cyan-500/30 bg-cyan-500/5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-cyan-200">Var. bloqueios</span>
+          </div>
+          <div className="mt-1"><VariationBadge value={bloqVar} /></div>
+          <div className="text-xs text-cyan-200/70 mt-1">vs mês anterior</div>
+        </Card>
+
+        <Card className="p-4 border-cyan-500/30 bg-cyan-500/5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-cyan-200">Var. inadimplência</span>
+          </div>
+          <div className="mt-1"><VariationBadge value={inadVar} /></div>
+          <div className="text-xs text-cyan-200/70 mt-1">vs mês anterior</div>
+        </Card>
+      </div>
+
+      {/* Churn chart */}
+      <Card className="p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Churn mês a mês</h3>
+            <p className="text-xs text-muted-foreground">
+              Cancelamentos e percentual sobre a base ativa do início do mês
+            </p>
+          </div>
+          <VariationBadge value={churnVar} />
+        </div>
+        <ResponsiveContainer width="100%" height={280}>
+          <BarChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+            <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
+            <YAxis yAxisId="left" stroke="#64748b" fontSize={11} />
+            <YAxis yAxisId="right" orientation="right" stroke="#64748b" fontSize={11} unit="%" />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: "#0f172a",
+                border: "1px solid #334155",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+            />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            <Bar yAxisId="left" dataKey="churn_qtd" name="Cancelados" fill="#ef4444" radius={[4, 4, 0, 0]} />
+            <Line
+              yAxisId="right"
+              type="monotone"
+              dataKey="churn_pct"
+              name="% Churn"
+              stroke="#fbbf24"
+              strokeWidth={2}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </Card>
+
+      {/* Inadimplencia chart */}
+      <Card className="p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Evolução da inadimplência</h3>
+            <p className="text-xs text-muted-foreground">
+              Pagamentos em dia, inadimplentes e bloqueios por mês
+            </p>
+          </div>
+        </div>
+        {!hasPagamentosReais && (
+          <div className="mb-3 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-200">
+            <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+            <span>
+              Pagamentos em dia dependem da sincronização histórica dos títulos do IXC (ainda não
+              disponível).
+            </span>
+          </div>
+        )}
+        <ResponsiveContainer width="100%" height={300}>
+          <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+            <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
+            <YAxis stroke="#64748b" fontSize={11} />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: "#0f172a",
+                border: "1px solid #334155",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+            />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            <Line
+              type="monotone"
+              dataKey="pagaram_em_dia_qtd"
+              name="Pagaram em dia"
+              stroke="#10b981"
+              strokeWidth={2}
+            />
+            <Line
+              type="monotone"
+              dataKey="inadimplentes_qtd"
+              name="Inadimplentes"
+              stroke="#f59e0b"
+              strokeWidth={2}
+            />
+            <Line
+              type="monotone"
+              dataKey="bloqueados_qtd"
+              name="Bloqueados (≥7d)"
+              stroke="#ef4444"
+              strokeWidth={2}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </Card>
+
+      <p className="text-[11px] text-muted-foreground">
+        Dados agregados. Nenhuma informação individual de cliente é exibida nesta tela.
+      </p>
+    </div>
+  );
+}
