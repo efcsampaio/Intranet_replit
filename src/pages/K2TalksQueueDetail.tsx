@@ -283,6 +283,7 @@ const K2TalksQueueDetail = () => {
       let parouInteragir = 0;
       let tma: number | null = null;
       let fr: number | null = null;
+      let iaRenovados = 0;
 
       const computeAvg = (vals: number[]) =>
         vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
