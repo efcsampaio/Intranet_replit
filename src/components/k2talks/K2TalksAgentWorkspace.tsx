@@ -248,9 +248,11 @@ export default function K2TalksAgentWorkspace({
         string,
         { lastInboundAt: string | null; trailingInbound: number }
       >();
-      const renovacaoConvs = wcRows.filter((r) => r.queue_key === "renovacao");
+      const isRenovQueue = (k: string) => k === "renovacao" || k === "renov_ia";
+      const renovacaoConvs = wcRows.filter((r) => isRenovQueue(r.queue_key));
       const renovacaoConvIds = renovacaoConvs.map((r) => r.id);
       const renovacaoPhones = renovacaoConvs.map((r) => r.phone).filter(Boolean) as string[];
+
 
       // Cutoff por telefone = sent_at mais recente da campanha de renovação.
       // Inbounds anteriores a esse cutoff são de fluxos antigos (ex.: K2Cob) e
@@ -298,11 +300,12 @@ export default function K2TalksAgentWorkspace({
         });
         // Filtra: só conversas com pelo menos uma inbound POSTERIOR ao disparo
         wcRows = wcRows.filter((r) =>
-          r.queue_key === "renovacao"
+          isRenovQueue(r.queue_key)
             ? inboundMetaByConv.get(r.id)?.lastInboundAt
             : true,
         );
       }
+
 
       const convIds = wcRows.map((r) => r.id);
       const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
@@ -344,7 +347,7 @@ export default function K2TalksAgentWorkspace({
       // Renovação: nomes vêm de contratos_renovacao (sem 55) e, como fallback,
       // de renovacao_outreach → contratos_renovacao quando o telefone da conversa
       // diferir do cadastrado mas tiver sido alvo do disparo.
-      if (enabledKeys.has("renovacao") && (localPhones.length || phones.length)) {
+      if ((enabledKeys.has("renovacao") || enabledKeys.has("renov_ia")) && (localPhones.length || phones.length)) {
         const [{ data: rr }, { data: oo }] = await Promise.all([
           (supabase as any)
             .from("contratos_renovacao")
