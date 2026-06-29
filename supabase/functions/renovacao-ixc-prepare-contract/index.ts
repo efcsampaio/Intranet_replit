@@ -76,23 +76,121 @@ async function ixcPutJson(token: string, endpoint: string, id: string, fullRecor
   return { status: r.status, body: parsed ?? text };
 }
 
-// Aciona a ação "Aguardando Assinatura" (mesmo botão da UI: Status acesso → Aguardando assinatura)
-// Endpoint: POST /cliente_contrato com header ixcsoft=aguardando_assinatura e o registro completo.
-async function ixcAguardandoAssinatura(token: string, fullRecord: Record<string, unknown>) {
-  const r = await fetch(`${IXC_BASE}/cliente_contrato`, {
+// ============================================================================
+// Admin UI session (cookie-based) — único caminho que aciona "Aguardando
+// Assinatura" sem exigir taxa de ativação. Replica botaoAjax_23529 da UI.
+// ============================================================================
+const IXC_HOST = "https://sistemak2.com.br";
+
+function mergeCookies(existing: string, addRaw: string): string {
+  const jar: Record<string, string> = {};
+  for (const part of existing.split(";").map((s) => s.trim()).filter(Boolean)) {
+    const eq = part.indexOf("=");
+    if (eq > 0) jar[part.slice(0, eq)] = part.slice(eq + 1);
+  }
+  if (addRaw) {
+    const parts = addRaw.split(/,(?=\s*[A-Za-z0-9_\-]+=)/);
+    for (const p of parts) {
+      const seg = p.trim().split(";")[0];
+      const eq = seg.indexOf("=");
+      if (eq > 0) jar[seg.slice(0, eq)] = seg.slice(eq + 1);
+    }
+  }
+  return Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+async function postLoginFD(fields: Record<string, string>, cookie: string) {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  const res = await fetch(`${IXC_HOST}/api-module/auth/login`, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Basic ${btoa(token)}`,
-      "ixcsoft": "aguardando_assinatura",
+      "User-Agent": "Mozilla/5.0 K2RenovBot/1.0",
+      "Accept": "application/json, text/plain, */*",
+      "X-Requested-With": "XMLHttpRequest",
+      "Referer": `${IXC_HOST}/adm.php`,
+      ...(cookie ? { "Cookie": cookie } : {}),
     },
-    body: JSON.stringify(fullRecord),
+    body: fd,
+    redirect: "manual",
   });
-  const text = await r.text();
-  let parsed: any = null;
-  try { parsed = JSON.parse(text); } catch {}
-  return { status: r.status, body: parsed ?? text };
+  const setCookie = res.headers.get("set-cookie") || "";
+  const newCookie = mergeCookies(cookie, setCookie);
+  const text = await res.text().catch(() => "");
+  let json: any = null;
+  try { json = JSON.parse(text); } catch {}
+  return { status: res.status, cookie: newCookie, json, text };
 }
+
+async function adminLogin(email: string, password: string) {
+  let cookie = "";
+  try {
+    const seed = await fetch(`${IXC_HOST}/adm.php`, { method: "GET", redirect: "manual" });
+    cookie = mergeCookies("", seed.headers.get("set-cookie") || "");
+  } catch {}
+  const s1 = await postLoginFD({ email, forceSession: "1" }, cookie);
+  cookie = s1.cookie;
+  let s2 = await postLoginFD({ password, forceSession: "1" }, cookie);
+  cookie = s2.cookie;
+  const sessionConflict = s2.json?.messages?.some?.((m: any) =>
+    /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+  );
+  if (sessionConflict) {
+    for (const extra of [
+      { forcaSessao: "1" }, { encerrar_sessao: "1" }, { forcar: "1" },
+      { forceSession: "1", forcaSessao: "1", encerrar_sessao: "1" },
+    ]) {
+      s2 = await postLoginFD({ password, ...extra }, cookie);
+      cookie = s2.cookie;
+      const still = s2.json?.messages?.some?.((m: any) =>
+        /sess(ã|a)o ativa/i.test(String(m?.body || "")),
+      );
+      if (!still) break;
+    }
+  }
+  const ok = s2.json?.type === "success" || s2.json?.data?.type === "success" ||
+    s2.json?.data?.type === "redirect" || s2.json?.success === true || !!s2.json?.goto;
+  if (ok) {
+    try {
+      const warm = await fetch(`${IXC_HOST}/adm.php`, {
+        method: "GET",
+        headers: { "Cookie": cookie, "User-Agent": "Mozilla/5.0 K2RenovBot/1.0" },
+        redirect: "manual",
+      });
+      const newRaw = warm.headers.get("set-cookie") || "";
+      if (newRaw) cookie = mergeCookies(cookie, newRaw);
+    } catch {}
+  }
+  return { ok, cookie, loginJson: s2.json };
+}
+
+async function acionarAguardandoAssinatura(adminUser: string, adminPass: string, contratoId: string) {
+  const login = await adminLogin(adminUser, adminPass);
+  if (!login.ok) return { ok: false, stage: "login", loginJson: login.loginJson };
+
+  const url = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=botaoAjax_23529`;
+  const body = new URLSearchParams({ id_contrato: String(contratoId) }).toString();
+  const r = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Cookie": login.cookie,
+      "User-Agent": "Mozilla/5.0 K2RenovBot/1.0",
+      "Accept": "application/json, text/javascript, */*; q=0.01",
+      "X-Requested-With": "XMLHttpRequest",
+      "Referer": `${IXC_HOST}/adm.php`,
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+      "Origin": IXC_HOST,
+    },
+    body,
+  });
+  const txt = await r.text();
+  let json: any = null;
+  try { json = JSON.parse(txt); } catch {}
+  const ok = r.status === 200 && (json?.type === "success" || json?.status_internet === "AA");
+  return { ok, status: r.status, json, textPreview: json ? null : txt.slice(0, 600) };
+}
+
+
 
 
 
