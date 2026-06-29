@@ -205,28 +205,19 @@ Deno.serve(async (req) => {
       const v = (aaPayload as any)[k];
       if (v === undefined || v === null || v === "" || v === "0") delete (aaPayload as any)[k];
     }
-    // Ação "Aguardando Assinatura" re-valida o formulário inteiro. Sem produto
-    // da taxa de ativação válido, IXC reclama. Mantemos os campos originais e
-    // apenas sobrescrevemos id_produto_ativ com o produto padrão (ID 1).
-    const idProdAtiv = String((aaPayload as any).id_produto_ativ ?? "0");
-    if (idProdAtiv === "" || idProdAtiv === "0") {
-      (aaPayload as any).id_produto_ativ = "1";
-    }
-    (aaPayload as any).motivo_inclusao = "U";
-    // Força o status alvo no próprio payload (a ação aguardando_assinatura
-    // só efetiva a troca quando o registro enviado já reflete o destino).
-    (aaPayload as any).status_internet = "AA";
-    (aaPayload as any).forca_status_acesso = "S";
-    const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
-    const okAa = aaRes.status >= 200 && aaRes.status < 300 &&
-      (typeof aaRes.body !== "object" || aaRes.body?.type !== "error");
-    if (!okAa) {
-      console.error("[ixc-prepare-contract] aguardando_assinatura falhou", aaRes.status, JSON.stringify(aaRes.body).slice(0, 500));
-      return new Response(JSON.stringify({
-        ok: false, error: "ixc_aguardando_assinatura_failed", status: aaRes.status, body: aaRes.body, before, changes,
-      }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    console.log("[ixc-prepare-contract] aguardando_assinatura ok contrato", contratoId);
+    // PAUSADO: a ação aguardando_assinatura via API exige id_produto_ativ válido
+    // (taxa de ativação) que nenhum contrato de renovação tem. Estamos aguardando
+    // a captura da chamada da UI (DevTools) para identificar o endpoint correto.
+    // Até lá, NÃO disparamos a segunda chamada — apenas o PUT inicial.
+    return new Response(JSON.stringify({
+      ok: true,
+      before, changes,
+      put_status: putRes.status, put_body: putRes.body,
+      pending_action: "aguardando_assinatura_via_ui",
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    // (bloco abaixo desabilitado — será reabilitado quando tivermos o endpoint correto da UI)
+    void aaPayload;
+
 
 
 
