@@ -117,6 +117,7 @@ Deno.serve(async (req) => {
       id_modelo: String(current.id_modelo ?? ""),
       data_renovacao: String(current.data_renovacao ?? ""),
       status_internet: String(current.status_internet ?? ""),
+      forca_status_acesso: String(current.forca_status_acesso ?? ""),
     };
     const hoje = todayInSP();
     const novoModelo = String(current.id_modelo ?? "") === MODELO_IMPRESSAO_DEFAULT
@@ -129,12 +130,19 @@ Deno.serve(async (req) => {
       // status_internet "AA" = Aguardando Assinatura — torna o contrato visível
       // para o cliente assinar na Central do Assinante.
       status_internet: "AA",
+      // Sem "Forçar status acesso = S", a rotina automática do IXC reverte
+      // status_internet de "AA" para "A" minutos após o PUT, e o contrato
+      // some da Central. Travamos manualmente até o cliente assinar — o
+      // cron de detecção (renovacao-check-renewals) reabre a automação.
+      forca_status_acesso: "S",
     };
     const semMudanca =
       before.id_vd_contrato === changes.id_vd_contrato &&
       before.id_modelo === changes.id_modelo &&
       before.data_renovacao === changes.data_renovacao &&
-      before.status_internet === changes.status_internet;
+      before.status_internet === changes.status_internet &&
+      before.forca_status_acesso === changes.forca_status_acesso;
+
 
     if (dryRun) {
       return new Response(JSON.stringify({ ok: true, dry_run: true, before, changes, sem_mudanca: semMudanca }), {
