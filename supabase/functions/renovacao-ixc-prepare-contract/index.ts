@@ -207,12 +207,13 @@ Deno.serve(async (req) => {
     }
     const idProdAtiv = String((aaPayload as any).id_produto_ativ ?? "0");
     if (idProdAtiv === "" || idProdAtiv === "0") {
-      // Desliga a "taxa de ativação fantasma" (parcelas>0 + produto=0) sem
-      // limpar tipo_doc/condicao_pag/vendedor, que IXC exige preenchidos
-      // quando esses campos vieram populados em contratos antigos.
+      // Zera os campos que disparam validação cruzada quando id_produto_ativ=0:
+      // id_cond_pag_ativ preenchido obriga produto; parcelas>0 também.
+      // Mantemos id_tipo_doc_ativ original (IXC exige preenchido quando havia).
       (aaPayload as any).ativacao_numero_parcelas = "";
       (aaPayload as any).ativacao_valor_parcela = "0.00";
       (aaPayload as any).ativacao_vencimentos = "";
+      (aaPayload as any).id_cond_pag_ativ = "0";
     }
     (aaPayload as any).motivo_inclusao = "U";
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
