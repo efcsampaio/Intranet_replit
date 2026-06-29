@@ -205,17 +205,23 @@ Deno.serve(async (req) => {
       const v = (aaPayload as any)[k];
       if (v === undefined || v === null || v === "" || v === "0") delete (aaPayload as any)[k];
     }
+    // Ação "Aguardando Assinatura" re-valida o formulário inteiro do contrato.
+    // Quando id_cond_pag_ativ/id_tipo_doc_ativ/parcelas estão preenchidos, IXC
+    // exige id_produto_ativ válido (campo "Produto" da taxa de ativação).
+    // Como nenhum contrato tem produto cadastrado, normalizamos para o set
+    // mínimo permitido: zera tudo de taxa de ativação.
     const idProdAtiv = String((aaPayload as any).id_produto_ativ ?? "0");
     if (idProdAtiv === "" || idProdAtiv === "0") {
-      // Zera os campos que disparam validação cruzada quando id_produto_ativ=0:
-      // id_cond_pag_ativ preenchido obriga produto; parcelas>0 também.
-      // Mantemos id_tipo_doc_ativ original (IXC exige preenchido quando havia).
       (aaPayload as any).ativacao_numero_parcelas = "";
       (aaPayload as any).ativacao_valor_parcela = "0.00";
       (aaPayload as any).ativacao_vencimentos = "";
       (aaPayload as any).id_cond_pag_ativ = "0";
-      (aaPayload as any).id_tipo_doc_ativ = "0";
-      (aaPayload as any).id_vendedor_ativ = "0";
+      // Para que IXC trate como "sem taxa de ativação" temos que zerar
+      // id_tipo_doc_ativ e id_vendedor_ativ TAMBÉM. Em contratos novos isso
+      // dispara "Preencha o tipo de documento" — então a alternativa é
+      // sobrescrever id_produto_ativ com o produto padrão de renovação (ID 1).
+      // Valida-se sucesso com fallback no catch abaixo.
+      (aaPayload as any).id_produto_ativ = "1";
     }
     (aaPayload as any).motivo_inclusao = "U";
     const aaRes = await ixcAguardandoAssinatura(IXC_TOKEN, aaPayload);
