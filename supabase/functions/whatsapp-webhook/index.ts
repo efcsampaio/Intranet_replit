@@ -1336,6 +1336,35 @@ Deno.serve(async (req) => {
         .limit(1)
         .maybeSingle();
 
+      // Guarda: se um humano já finalizou uma conversa de renovação deste
+      // telefone APÓS o disparo do outreach, não reativar a Cecília. O agente
+      // encerrou o atendimento intencionalmente — qualquer "Obrigado"/"OK"
+      // posterior do cliente não deve reabrir o fluxo da IA.
+      let renovEncerradaPorHumano = false;
+      if (recentRenov?.id) {
+        try {
+          const { data: lastClosed } = await admin
+            .from("whatsapp_conversations")
+            .select("id, status, updated_at")
+            .eq("phone", phone)
+            .in("status", ["closed", "encerrada", "encerrado", "finalizado", "finalizada"])
+            .gte("updated_at", recentRenov.sent_at)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          renovEncerradaPorHumano = !!lastClosed?.id;
+        } catch (e) {
+          console.warn("[webhook] check renov closed by human failed:", e);
+        }
+        if (renovEncerradaPorHumano) {
+          console.log("[webhook] renovacao freetext IGNORADO — conversa já encerrada por humano", { phone, conversationId });
+          return new Response(
+            JSON.stringify({ ok: true, renovacao_skipped: "closed_by_human", conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+
       if (recentRenov?.id) {
         const nowIso = new Date().toISOString();
         const AI_ON = (Deno.env.get("RENOVACAO_AI_ENABLED") || "").toLowerCase() === "true";
