@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (row?.id) {
         const stamp = new Date().toISOString();
-        const note = `[${stamp.slice(0, 19).replace("T", " ")}] IXC preparado: plano ${before.id_vd_contrato} -> ${changes.id_vd_contrato}, modelo ${before.id_modelo} -> ${changes.id_modelo}, data_renovacao ${before.data_renovacao} -> ${changes.data_renovacao}, status_acesso ${before.status_acesso} -> ${changes.status_acesso}`;
+        const note = `[${stamp.slice(0, 19).replace("T", " ")}] IXC preparado: plano ${before.id_vd_contrato} -> ${changes.id_vd_contrato}, modelo ${before.id_modelo} -> ${changes.id_modelo}, data_renovacao ${before.data_renovacao} -> ${changes.data_renovacao}, status_internet ${before.status_internet} -> ${changes.status_internet}`;
         const newObs = (row.observacoes ? row.observacoes + "\n" : "") + note;
         const rawNext = { ...(row.raw_ixc as any || {}), prepare_contract: { before, changes, applied_at: stamp } };
         await admin.from("contratos_renovacao").update({
