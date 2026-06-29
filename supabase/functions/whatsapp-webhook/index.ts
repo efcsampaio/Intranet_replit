@@ -561,7 +561,7 @@ Deno.serve(async (req) => {
     }
 
     // Persiste mensagem do usuário
-    const waMsgId = (messageMetadata as any)?.wa_message_id ?? null;
+    const waMsgId = (messageMetadata as any)?.wa_message_id ?? (messageMetadata as any)?.message_id ?? key?.id ?? null;
     await admin.from("whatsapp_messages").insert({
       conversation_id: conversationId,
       role: "user",
