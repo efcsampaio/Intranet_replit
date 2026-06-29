@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  BarChart,
+  ComposedChart,
   Bar,
   LineChart,
   Line,
