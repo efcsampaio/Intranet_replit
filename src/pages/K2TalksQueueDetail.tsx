@@ -494,8 +494,8 @@ const K2TalksQueueDetail = () => {
           .limit(200);
         let wcRows: any[] = (data as any) ?? [];
 
-        // Fila Renovação: só entram conversas em que o cliente já interagiu (mensagem inbound).
-        if (q.key === "renovacao" && wcRows.length > 0) {
+        // Filas Renovação e Renov_IA: só entram conversas em que o cliente já interagiu (mensagem inbound).
+        if ((q.key === "renovacao" || q.key === "renov_ia") && wcRows.length > 0) {
           const ids = wcRows.map((r) => r.id);
           const { data: inboundMsgs } = await (supabase as any)
             .from("whatsapp_messages")
@@ -507,6 +507,7 @@ const K2TalksQueueDetail = () => {
         } else {
           wcRows = wcRows.slice(0, 50);
         }
+
 
 
         const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
@@ -549,9 +550,9 @@ const K2TalksQueueDetail = () => {
           });
         }
 
-        // Fallback específico fila Renovação: nomes em contratos_renovacao por telefone local
+        // Fallback específico filas Renovação/Renov_IA: nomes em contratos_renovacao por telefone local
         const nameByRenovacaoPhone = new Map<string, string>();
-        if (q.key === "renovacao" && localPhones.length > 0) {
+        if ((q.key === "renovacao" || q.key === "renov_ia") && localPhones.length > 0) {
           const { data: ren } = await (supabase as any)
             .from("contratos_renovacao")
             .select("cliente_telefone,cliente_nome")
@@ -561,6 +562,7 @@ const K2TalksQueueDetail = () => {
               nameByRenovacaoPhone.set(c.cliente_telefone, c.cliente_nome);
           });
         }
+
 
         rows = wcRows.map((r: any) => {
           const local = r.phone?.startsWith("55") ? r.phone.slice(2) : r.phone;
