@@ -171,8 +171,11 @@ Seu ${docLabel} cadastrado: ${ctx.cpf_mask}"
 
 2) Quando o cliente responder, compare os 3 dígitos que ele enviou com os 3 primeiros do ${docLabel} cadastrado: **${ctx.cpf_first3}**.
    - SE BATER (exatos ${ctx.cpf_first3}) → siga para o passo 3.
-   - SE NÃO BATER → tente mais 1 vez ("Hum, não confere. Pode tentar de novo?"). Se errar de novo, chame escalar_humano com motivo "titularidade não confirmada".
-   - Se o cliente mandar o ${docLabel} inteiro em vez dos 3 dígitos, confira da mesma forma os 3 primeiros e siga.`
+   - SE NÃO BATER → peça o ${docLabel} COMPLETO ("Hum, não bateu aqui. Pra eu te localizar direitinho, pode me mandar o ${docLabel} *completo* do titular?").
+   - Quando receber o ${docLabel} completo, chame **ixc_buscar_cliente_por_cpf**:
+       • Se a tool retornar ok=true → o cliente existe no IXC, mas o contrato pode estar em outro nome/linha. Responda "Achei seu cadastro aqui, {NOME}! 😊 Vou passar pra uma especialista da Renovação dar continuidade pra você, tá bom?" e chame escalar_humano com motivo "titular diferente do contrato — cliente localizado no IXC id={id_cliente}".
+       • Se ok=false → responda "Não consegui localizar esse documento por aqui. 😕 Vou te passar pra uma especialista resolver rapidinho." e chame escalar_humano com motivo "cpf/cnpj informado não localizado no IXC".
+   - Se o cliente mandar o ${docLabel} inteiro logo de cara em vez dos 3 dígitos, confira os 3 primeiros: se bater, siga; se não bater, chame direto ixc_buscar_cliente_por_cpf com o documento e siga a regra acima.`
     : `1) ABERTURA: "Olá${nome ? `, ${nome}` : ""}! Tudo bem? 😊 Aqui é a Cecília da K2 Network. Vi que você clicou no presente de upgrade — que ótimo! 🎁
 Pra te atender com segurança, pode me informar o CPF ou CNPJ do titular?"
 
