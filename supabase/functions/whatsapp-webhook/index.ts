@@ -1353,18 +1353,9 @@ Deno.serve(async (req) => {
         }
 
         if (AI_ON) {
-          // Cecília IA conduz a conversa. Persiste mensagem inbound primeiro,
-          // depois chama a função (que fará a resposta e o relay pro supervisor).
-          try {
-            await admin.from("whatsapp_messages").insert({
-              conversation_id: conversationId,
-              role: "user",
-              content: text,
-              metadata: { kind: "renovacao_freetext_inbound" },
-            });
-          } catch (e) {
-            console.warn("[webhook] persist inbound renovacao falhou:", e);
-          }
+          // Mensagem inbound já foi persistida acima (uma única vez, com wa_message_id).
+          // Apenas chama a IA Cecília para responder.
+
 
           try {
             const SB_URL = Deno.env.get("SUPABASE_URL")!;
