@@ -83,25 +83,33 @@ Deno.serve(async (req) => {
   const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
   try {
-    // Auth
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: { user } } = await userClient.auth.getUser();
-    if (!user) {
-      return new Response(JSON.stringify({ error: "unauthenticated" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // Auth — aceita JWT de admin/supervisor OU header x-cron-secret (modo automático)
+    const cronSecret = Deno.env.get("RENOV_CRON_SECRET") || "";
+    const headerCron = req.headers.get("x-cron-secret") || "";
+    const isCron = !!cronSecret && headerCron === cronSecret;
 
+    let actorId: string | null = null;
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
-    const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", user.id);
-    const allowed = (roles ?? []).some((r: any) => ["admin", "supervisor"].includes(String(r.role)));
-    if (!allowed) {
-      return new Response(JSON.stringify({ error: "forbidden" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+
+    if (!isCron) {
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
       });
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user) {
+        return new Response(JSON.stringify({ error: "unauthenticated" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", user.id);
+      const allowed = (roles ?? []).some((r: any) => ["admin", "supervisor"].includes(String(r.role)));
+      if (!allowed) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      actorId = user.id;
     }
 
     const body = await req.json().catch(() => ({}));
@@ -211,7 +219,7 @@ Deno.serve(async (req) => {
     // 3) Processa em background. Retorna imediatamente.
     const runId = crypto.randomUUID();
     const maxTentativas = Math.min(candidatos.length, limit * 6);
-    console.log(`[renovacao-bulk-pilot] run=${runId} plano="${plano}" alvo=${limit} pool=${candidatos.length} reciclagem=${reciclagemPct}% throttle=${throttleMs}ms by=${user.id}`);
+    console.log(`[renovacao-bulk-pilot] run=${runId} plano="${plano}" alvo=${limit} pool=${candidatos.length} reciclagem=${reciclagemPct}% throttle=${throttleMs}ms by=${actorId ?? "cron"}`);
 
     const work = (async () => {
       let sent = 0, failed = 0, blocked = 0, noPhone = 0, tentativas = 0;
@@ -243,7 +251,7 @@ Deno.serve(async (req) => {
               status: "failed",
               failure_category: guard.reason === "optout" ? "optout" : "blocked",
               failure_reason: `${guard.reason}: ${guard.message ?? ""}`.slice(0, 500),
-              triggered_by: user.id,
+              triggered_by: actorId,
               metadata: { pilot_run_id: runId },
             });
             continue;
@@ -273,7 +281,7 @@ Deno.serve(async (req) => {
             failure_category: result.ok ? null : "meta_error",
             failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
             meta_message_id: result.messageId ?? null,
-            triggered_by: user.id,
+            triggered_by: actorId,
             metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova, ai_pilot: aiPilot, queue_key: queueKey },
           });
 
@@ -286,7 +294,7 @@ Deno.serve(async (req) => {
               .update({
                 status_negociacao: "em_negociacao",
                 ultimo_contato_at: new Date().toISOString(),
-                responsavel_user_id: user.id,
+                responsavel_user_id: actorId,
               })
               .eq("id", row.id);
 
