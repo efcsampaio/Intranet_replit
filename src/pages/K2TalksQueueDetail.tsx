@@ -396,6 +396,7 @@ const K2TalksQueueDetail = () => {
               .limit(5000);
             ((renovs as any[]) ?? []).forEach((r) => {
               const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+              if (t11) iaRenovPhones11.add(t11);
               const ids = tel11ToConvIds.get(t11);
               if (!ids) return;
               ids.forEach((cid) => {
@@ -404,6 +405,24 @@ const K2TalksQueueDetail = () => {
               });
             });
           }
+        }
+
+        // Renovados pela equipe humana (fila renovacao): contratos renovados no mês
+        // cujo telefone NÃO esteja entre os renovados via Cecília (já contabilizados em Renov_IA).
+        if (q.key === "renovacao") {
+          const { data: renovsAll } = await (supabase as any)
+            .from("contratos_renovacao")
+            .select("cliente_telefone")
+            .eq("status_negociacao", "renovado")
+            .gte("data_renovacao_efetiva", startOfMonthSP.slice(0, 10))
+            .limit(5000);
+          const seen = new Set<string>();
+          ((renovsAll as any[]) ?? []).forEach((r) => {
+            const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+            if (!t11 || iaRenovPhones11.has(t11) || seen.has(t11)) return;
+            seen.add(t11);
+            renovadosHumanos++;
+          });
         }
 
         if (isRenovIA) {
