@@ -1,10 +1,9 @@
-// Envia ao contato master (crm_master_contact) um resumo das instalações de
-// amanhã cujas NAPs estão em status CRÍTICO conforme limites por capacidade:
+// Envia resumo das instalações de amanhã cujas NAPs estão em status CRÍTICO:
 //   8p: >6 ativos | 16p: >14 ativos | 24p: >23 ativos
-// Envia via Evolution API (handoff-sender).
+// Destinatários fixos via Meta Cloud (NAP_NOTIFY_PHONES).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { sendHandoffText, evolutionConfigured } from "../_shared/handoff-sender.ts";
+import { sendNapNotify, NAP_NOTIFY_PHONES } from "../_shared/nap-notify.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -47,26 +46,10 @@ Deno.serve(async (req) => {
       targetDate = brt.toISOString().slice(0, 10);
     }
 
-    // destinatário: override por body.phone, senão contato master ativo
-    let destPhone: string | undefined = body.phone;
-    let destName = "destino custom";
-    if (!destPhone) {
-      const { data: master } = await admin
-        .from("crm_master_contact")
-        .select("phone, name")
-        .eq("active", true)
-        .limit(1)
-        .maybeSingle();
-      destPhone = master?.phone;
-      destName = master?.name ?? "master";
-    }
-
-    if (!destPhone) {
-      return new Response(JSON.stringify({ error: "destinatário não encontrado" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // destinatários: lista fixa dedicada para NAP (override opcional via body.phones=[...])
+    const destinos = Array.isArray(body.phones) && body.phones.length
+      ? body.phones.map((p: string) => ({ name: "custom", phone: String(p) }))
+      : NAP_NOTIFY_PHONES;
 
     // instalações do dia alvo em janela BRT (00:00-23:59 BRT => 03:00 UTC do dia até 03:00 UTC do próximo)
     const ini = `${targetDate}T03:00:00.000Z`;
@@ -133,14 +116,14 @@ Deno.serve(async (req) => {
       ].join("\n");
     }
 
-    const r = await sendHandoffText({ phone: destPhone, text: texto });
+    const r = await sendNapNotify(texto);
 
     return new Response(
       JSON.stringify({
         ok: r.ok,
         target_date: targetDate,
         criticas_count: criticas.length,
-        sent_to: destPhone,
+        sent_to: destinos.map((d) => d.phone),
         send_result: r,
         texto,
       }),
