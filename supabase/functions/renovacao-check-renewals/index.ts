@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
           if (conv.queue_key === "renov_ia" || !conv.queue_key) {
             // 1) Cecília confirma ao cliente que tudo está pronto
             const primeiroNome = (r.cliente_nome || "tudo bem").toString().split(" ")[0];
-            const msgCliente = `✅ ${primeiroNome}, tudo certo por aqui! Seu upgrade já foi confirmado e a nova velocidade está liberada. 🚀\n\nQualquer coisa é só me chamar. Obrigada pela confiança! 💙`;
+            const msgCliente = `✅ ${primeiroNome}, tudo certo por aqui! Seu upgrade já foi confirmado e a nova velocidade *já está liberada*. 🚀\n\n💡 Se notar que a velocidade não subiu, basta *desligar o roteador da tomada por 30 segundos e religar* — ele assume as novas configurações na hora.\n\nQualquer coisa é só me chamar. Obrigada pela confiança! 💙`;
             if (creds) {
               try {
                 const sendRes = await sendText({ creds, phone, text: msgCliente });
