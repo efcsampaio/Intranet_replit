@@ -11,7 +11,7 @@ import {
 import {
   ComposedChart,
   Bar,
-  LineChart,
+  BarChart,
   Line,
   XAxis,
   YAxis,
