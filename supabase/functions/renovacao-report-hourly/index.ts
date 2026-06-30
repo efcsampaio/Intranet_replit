@@ -42,13 +42,15 @@ Deno.serve(async (req) => {
       .gte("sent_at", startISO)
       .eq("persona", "Cecilia");
 
-    const primeira = (outs ?? []).filter((o: any) => o.status === "sent" && o.template_name === "renovacao_presente_mega_v1").length;
-    const segunda  = (outs ?? []).filter((o: any) => o.status === "sent" && o.template_name === "renovacao_segunda_chamada_v1").length;
+    // Considera enviado tudo que NÃO falhou (Meta evolui status para sent → delivered → read → replied).
+    const enviadosOk = (outs ?? []).filter((o: any) => o.status && o.status !== "failed" && o.status !== "pending");
+    const primeira = enviadosOk.filter((o: any) => o.template_name === "renovacao_presente_mega_v1").length;
+    const segunda  = enviadosOk.filter((o: any) => o.template_name === "renovacao_segunda_chamada_v1").length;
     const falhas   = (outs ?? []).filter((o: any) => o.status === "failed").length;
     const totalEnviados = primeira + segunda;
 
     // 2) Telefones com inbound hoje (interação) na fila renov_ia
-    const phonesEnviadosHoje = Array.from(new Set((outs ?? []).filter((o: any) => o.status === "sent").map((o: any) => o.phone))).filter(Boolean);
+    const phonesEnviadosHoje = Array.from(new Set(enviadosOk.map((o: any) => o.phone))).filter(Boolean);
     let interagiram = 0;
     if (phonesEnviadosHoje.length) {
       const { data: convs } = await admin
