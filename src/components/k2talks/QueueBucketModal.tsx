@@ -433,11 +433,28 @@ export default function QueueBucketModal({
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   })();
 
-  const filteredRows = showOperatorFilter && operatorFilter !== "all"
-    ? rows.filter((r) =>
+  const filteredRows = (() => {
+    let arr = rows;
+    if (showOperatorFilter && operatorFilter !== "all") {
+      arr = arr.filter((r) =>
         operatorFilter === "__unassigned__" ? !r.assigned_to : r.assigned_to === operatorFilter,
-      )
-    : rows;
+      );
+    }
+    if (showReasonFilter && reasonFilter !== "all") {
+      arr = arr.filter((r) => {
+        const isSemInt = r.outcome === "sem_interacao_renov_ia";
+        return reasonFilter === "sem_interacao" ? isSemInt : !isSemInt;
+      });
+    }
+    if (showSearch && search.trim()) {
+      const q = search.trim().toLowerCase();
+      arr = arr.filter((r) =>
+        (r.client_name ?? "").toLowerCase().includes(q) ||
+        normalizePhone(r.phone).includes(normalizePhone(q)),
+      );
+    }
+    return arr;
+  })();
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
