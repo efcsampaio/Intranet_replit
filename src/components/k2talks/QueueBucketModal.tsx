@@ -54,6 +54,7 @@ interface ConvRow {
   assigned_to: string | null;
   assigned_name?: string | null;
   last_message_at: string | null;
+  outcome?: string | null;
 }
 
 function startOfMonthSP() {
@@ -99,20 +100,26 @@ export default function QueueBucketModal({
   const [loading, setLoading] = useState(true);
   const [operators, setOperators] = useState<{ user_id: string; name: string }[]>([]);
   const [operatorFilter, setOperatorFilter] = useState<string>("all");
+  const [reasonFilter, setReasonFilter] = useState<"all" | "sem_interacao" | "outros">("all");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
   const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
+  const showReasonFilter = bucket === "encerradas_periodo" && queue.key === "renov_ia";
+  const showSearch = bucket === "encerradas_periodo" || bucket === "ia_renovados";
 
   // Reset operator filter on bucket/queue change
   useEffect(() => {
     setOperatorFilter("all");
+    setReasonFilter("all");
+    setSearch("");
     setPage(1);
   }, [bucket, queue.key]);
 
   // Reset page when filter changes
   useEffect(() => {
     setPage(1);
-  }, [operatorFilter]);
+  }, [operatorFilter, reasonFilter, search]);
 
   // Load queue operators (for filter dropdown)
   useEffect(() => {
@@ -220,7 +227,7 @@ export default function QueueBucketModal({
         } else {
         let q = (supabase as any)
           .from("whatsapp_conversations")
-          .select("id,phone,status,assigned_to,last_message_at,leads(name)")
+          .select("id,phone,status,assigned_to,last_message_at,outcome,leads(name)")
           .eq("queue_key", queue.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(200);
@@ -271,6 +278,7 @@ export default function QueueBucketModal({
           status: r.status,
           assigned_to: r.assigned_to,
           last_message_at: r.last_message_at,
+          outcome: r.outcome ?? null,
         }));
         }
       } else if (queue.conversations_table === "contratos_renovacao") {
@@ -425,11 +433,28 @@ export default function QueueBucketModal({
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   })();
 
-  const filteredRows = showOperatorFilter && operatorFilter !== "all"
-    ? rows.filter((r) =>
+  const filteredRows = (() => {
+    let arr = rows;
+    if (showOperatorFilter && operatorFilter !== "all") {
+      arr = arr.filter((r) =>
         operatorFilter === "__unassigned__" ? !r.assigned_to : r.assigned_to === operatorFilter,
-      )
-    : rows;
+      );
+    }
+    if (showReasonFilter && reasonFilter !== "all") {
+      arr = arr.filter((r) => {
+        const isSemInt = r.outcome === "sem_interacao_renov_ia";
+        return reasonFilter === "sem_interacao" ? isSemInt : !isSemInt;
+      });
+    }
+    if (showSearch && search.trim()) {
+      const q = search.trim().toLowerCase();
+      arr = arr.filter((r) =>
+        (r.client_name ?? "").toLowerCase().includes(q) ||
+        normalizePhone(r.phone).includes(normalizePhone(q)),
+      );
+    }
+    return arr;
+  })();
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -471,6 +496,33 @@ export default function QueueBucketModal({
             </Select>
           </div>
         )}
+        {showReasonFilter && (
+          <div className="flex items-center gap-2 -mt-1">
+            <span className="text-[11px] text-slate-400 uppercase tracking-wide">Motivo</span>
+            <Select value={reasonFilter} onValueChange={(v) => setReasonFilter(v as any)}>
+              <SelectTrigger className="h-8 w-[220px] bg-white/5 border-white/10 text-xs">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent className="bg-slate-950 border-white/10 text-slate-100">
+                <SelectItem value="all">Todos os motivos</SelectItem>
+                <SelectItem value="sem_interacao">Sem interação (48h)</SelectItem>
+                <SelectItem value="outros">Outros</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {showSearch && (
+          <div className="flex items-center gap-2 -mt-1">
+            <span className="text-[11px] text-slate-400 uppercase tracking-wide">Buscar</span>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Nome ou telefone..."
+              className="h-8 w-[260px] rounded-md bg-white/5 border border-white/10 text-xs px-2 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/40"
+            />
+          </div>
+        )}
         <div className="overflow-y-auto rounded border border-white/10">
           {loading ? (
             <div className="p-3 space-y-2">
@@ -496,6 +548,17 @@ export default function QueueBucketModal({
                         <div className="text-xs font-semibold uppercase truncate flex items-center gap-1.5 text-slate-100">
                           <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                           {r.client_name || `Cliente ${r.phone}`}
+                          {showReasonFilter && (
+                            r.outcome === "sem_interacao_renov_ia" ? (
+                              <Badge variant="outline" className="text-[9px] border-amber-500/40 text-amber-300 normal-case">
+                                Sem interação
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[9px] border-slate-500/40 text-slate-300 normal-case">
+                                {r.outcome || "Outro"}
+                              </Badge>
+                            )
+                          )}
                         </div>
                         <div className="text-[10px] text-muted-foreground truncate mt-0.5 flex items-center gap-2">
                           <span className="inline-flex items-center gap-1">
