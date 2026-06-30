@@ -65,7 +65,26 @@ const VariationBadge = ({ value, invertGood = true }: { value: number | null; in
 
 export default function K2CobAnalyticsDashboard() {
   const [months, setMonths] = useState(12);
-  const { rows, loading, error } = useK2CobAnalytics(months);
+  const { rows, loading, error, refresh } = useK2CobAnalytics(months);
+  const [selectedMes, setSelectedMes] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  const handleSyncTitulos = async () => {
+    setSyncing(true);
+    toast.info("Sincronizando títulos do IXC. Pode levar alguns minutos…");
+    try {
+      const { data, error } = await supabase.functions.invoke("k2cob-sync-titulos", {
+        body: { months },
+      });
+      if (error) throw error;
+      toast.success(`Sync concluído: ${data?.upserted ?? 0} títulos atualizados.`);
+      refresh();
+    } catch (e: any) {
+      toast.error(`Falha no sync: ${e?.message ?? e}`);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const chartData = useMemo(
     () => rows.map((r) => ({ ...r, label: fmtMonth(r.mes) })),
