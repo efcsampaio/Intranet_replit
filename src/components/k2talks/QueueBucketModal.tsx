@@ -548,6 +548,17 @@ export default function QueueBucketModal({
                         <div className="text-xs font-semibold uppercase truncate flex items-center gap-1.5 text-slate-100">
                           <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                           {r.client_name || `Cliente ${r.phone}`}
+                          {showReasonFilter && (
+                            r.outcome === "sem_interacao_renov_ia" ? (
+                              <Badge variant="outline" className="text-[9px] border-amber-500/40 text-amber-300 normal-case">
+                                Sem interação
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[9px] border-slate-500/40 text-slate-300 normal-case">
+                                {r.outcome || "Outro"}
+                              </Badge>
+                            )
+                          )}
                         </div>
                         <div className="text-[10px] text-muted-foreground truncate mt-0.5 flex items-center gap-2">
                           <span className="inline-flex items-center gap-1">
