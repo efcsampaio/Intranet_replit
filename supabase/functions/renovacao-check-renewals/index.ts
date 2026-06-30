@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
-    const fast = isCron || body?.mode === "fast";
+    const fast = body?.mode === "full" ? false : (isCron || body?.mode === "fast");
     const limit = Math.min(Math.max(Number(body?.limit ?? (fast ? 50 : 150)), 1), 500);
 
     // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
@@ -257,12 +257,18 @@ Deno.serve(async (req) => {
         let handoffCount = 0;
         let clientNotified = 0;
         for (const r of (renovDetails ?? []) as any[]) {
-          const phone = String(r.cliente_telefone ?? "").replace(/\D/g, "");
-          if (!phone) continue;
+          const phoneDigits = String(r.cliente_telefone ?? "").replace(/\D/g, "");
+          if (!phoneDigits) continue;
+          // Variantes de telefone (com/sem 55) — DB às vezes salva sem DDI.
+          const phoneVariants = Array.from(new Set([
+            phoneDigits,
+            phoneDigits.startsWith("55") ? phoneDigits.slice(2) : `55${phoneDigits}`,
+          ]));
+          const phone = phoneDigits.startsWith("55") ? phoneDigits : `55${phoneDigits}`;
           const { data: conv } = await admin
             .from("whatsapp_conversations")
             .select("id, queue_key")
-            .eq("phone", phone)
+            .in("phone", phoneVariants)
             .order("last_message_at", { ascending: false })
             .limit(1)
             .maybeSingle();
