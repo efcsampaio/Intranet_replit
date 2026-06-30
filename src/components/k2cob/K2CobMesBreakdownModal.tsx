@@ -61,7 +61,7 @@ export default function K2CobMesBreakdownModal({ mes, onClose }: Props) {
 
   return (
     <Dialog open={!!mes} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl bg-slate-950 border-slate-800 text-slate-100">
         <DialogHeader>
           <DialogTitle>
             Breakdown por data de pagamento — {mes ? fmtMonth(mes) : ""}
