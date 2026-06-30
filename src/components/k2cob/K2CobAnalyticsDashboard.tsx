@@ -259,7 +259,7 @@ export default function K2CobAnalyticsDashboard() {
           <div>
             <h3 className="text-sm font-semibold text-foreground">Evolução da inadimplência</h3>
             <p className="text-xs text-muted-foreground">
-              Pagamentos em dia, inadimplentes e bloqueios por mês
+              Clique em um mês para ver o detalhamento por data de pagamento (5, 10, 15, 23, 30)
             </p>
           </div>
         </div>
@@ -267,13 +267,23 @@ export default function K2CobAnalyticsDashboard() {
           <div className="mb-3 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-200">
             <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
             <span>
-              Pagamentos em dia dependem da sincronização histórica dos títulos do IXC (ainda não
-              disponível).
+              Pagamentos em dia dependem da sincronização histórica do IXC. Clique em "Sincronizar
+              títulos IXC" acima para popular o histórico.
             </span>
           </div>
         )}
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <LineChart
+            data={chartData}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+            onClick={(state: any) => {
+              const idx = state?.activeTooltipIndex;
+              if (typeof idx === "number" && chartData[idx]) {
+                setSelectedMes(chartData[idx].mes);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
             <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
             <YAxis stroke="#64748b" fontSize={11} />
