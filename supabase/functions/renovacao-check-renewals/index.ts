@@ -267,13 +267,17 @@ Deno.serve(async (req) => {
           const phone = phoneDigits.startsWith("55") ? phoneDigits : `55${phoneDigits}`;
           const { data: conv } = await admin
             .from("whatsapp_conversations")
-            .select("id, queue_key")
+            .select("id, queue_key, status")
             .in("phone", phoneVariants)
             .order("last_message_at", { ascending: false })
             .limit(1)
             .maybeSingle();
           if (!conv?.id) continue;
-          if (conv.queue_key === "renov_ia" || !conv.queue_key) {
+          // Sempre migra para a fila de Renovação humana — mesmo se a conversa
+          // estiver encerrada ou em outra fila — para garantir double-check.
+          // Idempotente: se já está em 'renovacao' e aberta, só pula.
+          const jaNaRenovacao = conv.queue_key === "renovacao" && conv.status === "open";
+          if (!jaNaRenovacao) {
             // 1) Cecília confirma ao cliente que tudo está pronto
             const primeiroNome = (r.cliente_nome || "tudo bem").toString().split(" ")[0];
             const msgCliente = `✅ ${primeiroNome}, tudo certo por aqui! Seu upgrade já foi confirmado e a nova velocidade *já está liberada*. 🚀\n\n💡 Se notar que a velocidade não subiu, basta *desligar o roteador da tomada por 30 segundos e religar* — ele assume as novas configurações na hora.\n\nQualquer coisa é só me chamar. Obrigada pela confiança! 💙`;
