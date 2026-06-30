@@ -30,6 +30,11 @@ import {
   Info,
 } from "lucide-react";
 import { useK2CobAnalytics } from "@/hooks/useK2CobAnalytics";
+import K2CobMesBreakdownModal from "./K2CobMesBreakdownModal";
+import { Button } from "@/components/ui/button";
+import { Download } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 const fmtMonth = (iso: string) => {
   const d = new Date(iso + "T00:00:00");
@@ -60,7 +65,26 @@ const VariationBadge = ({ value, invertGood = true }: { value: number | null; in
 
 export default function K2CobAnalyticsDashboard() {
   const [months, setMonths] = useState(12);
-  const { rows, loading, error } = useK2CobAnalytics(months);
+  const { rows, loading, error, refresh } = useK2CobAnalytics(months);
+  const [selectedMes, setSelectedMes] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  const handleSyncTitulos = async () => {
+    setSyncing(true);
+    toast.info("Sincronizando títulos do IXC. Pode levar alguns minutos…");
+    try {
+      const { data, error } = await supabase.functions.invoke("k2cob-sync-titulos", {
+        body: { months },
+      });
+      if (error) throw error;
+      toast.success(`Sync concluído: ${data?.upserted ?? 0} títulos atualizados.`);
+      refresh();
+    } catch (e: any) {
+      toast.error(`Falha no sync: ${e?.message ?? e}`);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const chartData = useMemo(
     () => rows.map((r) => ({ ...r, label: fmtMonth(r.mes) })),
@@ -103,16 +127,28 @@ export default function K2CobAnalyticsDashboard() {
             Indicadores agregados de churn, inadimplência e bloqueios
           </p>
         </div>
-        <Select value={String(months)} onValueChange={(v) => setMonths(Number(v))}>
-          <SelectTrigger className="w-[180px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="6">Últimos 6 meses</SelectItem>
-            <SelectItem value="12">Últimos 12 meses</SelectItem>
-            <SelectItem value="24">Últimos 24 meses</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleSyncTitulos}
+            disabled={syncing}
+            className="gap-2"
+          >
+            {syncing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+            Sincronizar títulos IXC
+          </Button>
+          <Select value={String(months)} onValueChange={(v) => setMonths(Number(v))}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="6">Últimos 6 meses</SelectItem>
+              <SelectItem value="12">Últimos 12 meses</SelectItem>
+              <SelectItem value="24">Últimos 24 meses</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* KPI cards */}
@@ -223,7 +259,7 @@ export default function K2CobAnalyticsDashboard() {
           <div>
             <h3 className="text-sm font-semibold text-foreground">Evolução da inadimplência</h3>
             <p className="text-xs text-muted-foreground">
-              Pagamentos em dia, inadimplentes e bloqueios por mês
+              Clique em um mês para ver o detalhamento por data de pagamento (5, 10, 15, 23, 30)
             </p>
           </div>
         </div>
@@ -231,13 +267,23 @@ export default function K2CobAnalyticsDashboard() {
           <div className="mb-3 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-200">
             <Info className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
             <span>
-              Pagamentos em dia dependem da sincronização histórica dos títulos do IXC (ainda não
-              disponível).
+              Pagamentos em dia dependem da sincronização histórica do IXC. Clique em "Sincronizar
+              títulos IXC" acima para popular o histórico.
             </span>
           </div>
         )}
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <LineChart
+            data={chartData}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+            onClick={(state: any) => {
+              const idx = state?.activeTooltipIndex;
+              if (typeof idx === "number" && chartData[idx]) {
+                setSelectedMes(chartData[idx].mes);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
             <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
             <YAxis stroke="#64748b" fontSize={11} />
@@ -278,6 +324,8 @@ export default function K2CobAnalyticsDashboard() {
       <p className="text-[11px] text-muted-foreground">
         Dados agregados. Nenhuma informação individual de cliente é exibida nesta tela.
       </p>
+
+      <K2CobMesBreakdownModal mes={selectedMes} onClose={() => setSelectedMes(null)} />
     </div>
   );
 }
