@@ -273,7 +273,7 @@ export default function K2CobAnalyticsDashboard() {
           </div>
         )}
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart
+          <BarChart
             data={chartData}
             margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
             onClick={(state: any) => {
@@ -294,30 +294,28 @@ export default function K2CobAnalyticsDashboard() {
                 borderRadius: 8,
                 fontSize: 12,
               }}
+              cursor={{ fill: "rgba(148,163,184,0.08)" }}
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Line
-              type="monotone"
+            <Bar
               dataKey="pagaram_em_dia_qtd"
               name="Pagaram em dia"
-              stroke="#10b981"
-              strokeWidth={2}
+              fill="#10b981"
+              radius={[4, 4, 0, 0]}
             />
-            <Line
-              type="monotone"
+            <Bar
               dataKey="inadimplentes_qtd"
               name="Inadimplentes"
-              stroke="#f59e0b"
-              strokeWidth={2}
+              fill="#f59e0b"
+              radius={[4, 4, 0, 0]}
             />
-            <Line
-              type="monotone"
+            <Bar
               dataKey="bloqueados_qtd"
               name="Bloqueados (≥7d)"
-              stroke="#ef4444"
-              strokeWidth={2}
+              fill="#ef4444"
+              radius={[4, 4, 0, 0]}
             />
-          </LineChart>
+          </BarChart>
         </ResponsiveContainer>
       </Card>
 
