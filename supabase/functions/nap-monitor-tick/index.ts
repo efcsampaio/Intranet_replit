@@ -5,6 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
+import { sendNapNotify } from "../_shared/nap-notify.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -242,20 +243,13 @@ Deno.serve(async (req) => {
 
         let enviado = false;
         const respostas: any[] = [];
-        if (instance && evoUrl && evoKey) {
-          try {
-            const r = await sendEvolutionText({
-              url: evoUrl, apiKey: evoKey, instance,
-              phone: INFRA_GROUP_JID, text: texto,
-            });
-            respostas.push({ dest: INFRA_GROUP_JID, ok: r.ok, status: r.status, response: r.response });
-            if (r.ok) enviado = true;
-          } catch (e) {
-            console.error("[nap-monitor] evolution fail", e);
-            respostas.push({ dest: INFRA_GROUP_JID, error: String(e) });
-          }
-        } else {
-          respostas.push({ dest: INFRA_GROUP_JID, error: "Evolution não configurada" });
+        try {
+          const r = await sendNapNotify(texto);
+          enviado = r.ok;
+          respostas.push({ via: "nap_notify", ok: r.ok, results: r.results });
+        } catch (e) {
+          console.error("[nap-monitor] nap_notify fail", e);
+          respostas.push({ via: "nap_notify", error: String(e) });
         }
 
 

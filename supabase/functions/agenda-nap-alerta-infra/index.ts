@@ -6,7 +6,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
-import { notifyAdminsPush, sendInfraFallbackWhatsapp } from "../_shared/notify-admins-push.ts";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
+import { sendNapNotify } from "../_shared/nap-notify.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -131,13 +132,15 @@ Deno.serve(async (req) => {
     // TEMPORÁRIO: Evolution instável → envia direto pela Meta Cloud aos
     // celulares fixos da infra (Edson/Danilo/Cleyton). Meta não envia para
     // grupos, então mandamos individualmente.
+    // Envia para a lista fixa dedicada de NAP via Meta Cloud
     let enviado = false;
-    const resp: any = { via: "meta_direct" };
+    const resp: any = { via: "nap_notify" };
     try {
-      await sendInfraFallbackWhatsapp(texto);
-      enviado = true;
+      const r = await sendNapNotify(texto);
+      enviado = r.ok;
+      resp.results = r.results;
     } catch (e) {
-      console.error("[nap-alerta-infra] meta direct fail", e);
+      console.error("[nap-alerta-infra] nap_notify fail", e);
       resp.error = String((e as any)?.message ?? e);
     }
 
