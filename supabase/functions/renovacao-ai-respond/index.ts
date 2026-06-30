@@ -309,7 +309,7 @@ Deno.serve(async (req) => {
 
       const contrato: any = (outreach as any)?.contratos_renovacao ?? {};
       const planoNovo = body.plano_nome || (contrato.plano_nome ? `${contrato.plano_nome} + 100 Mega` : "plano com +100 Mega");
-      const msg = `Tudo certo! 🚀 Seu upgrade já está ativo. Você agora está navegando com o ${planoNovo}. Pode testar a velocidade aí e qualquer coisa é só me chamar. Obrigada pela parceria com a K2! 💙`;
+      const msg = `Tudo certo! 🚀 Seu upgrade *já está ativo* e você agora navega com o ${planoNovo}.\n\n💡 Se a velocidade não subir de cara, *desligue o roteador da tomada por 30 segundos e religue* — ele puxa as novas configurações na hora.\n\nPode testar aí e qualquer coisa é só me chamar. Obrigada pela parceria com a K2! 💙`;
 
       let sentId: string | null = null;
       if (creds && !body.dry_run) {
