@@ -136,29 +136,15 @@ Deno.serve(async (req) => {
     // celulares fixos da infra (Edson/Danilo/Cleyton).
     let enviado = false;
     const resp: any = { via: "meta_direct" };
+    let enviado = false;
+    const resp: any = { via: "nap_notify" };
     try {
-      await sendInfraFallbackWhatsapp(texto);
-      enviado = true;
+      const r = await sendNapNotify(texto);
+      enviado = r.ok;
+      resp.results = r.results;
     } catch (e) {
-      console.error("[agenda-nap-100-alerta-grupo] meta direct fail", e);
+      console.error("[agenda-nap-100-alerta-grupo] nap_notify fail", e);
       resp.error = String((e as any)?.message ?? e);
-    }
-
-    // Sempre tenta enviar para o grupo via Evolution (best-effort). v2
-    console.log("[agenda-nap-100-alerta-grupo] iniciando tentativa Evolution v2");
-    {
-      const evoUrl = Deno.env.get("EVOLUTION_API_URL") || "";
-      const evoKey = Deno.env.get("EVOLUTION_API_KEY") || "";
-      const evoHint = Deno.env.get("EVOLUTION_INSTANCE") || "";
-      try {
-        const { instance } = await resolveEvolutionInstance({ url: evoUrl, apiKey: evoKey, hint: evoHint });
-        const r = await sendEvolutionText({ url: evoUrl, apiKey: evoKey, instance, phone: INFRA_GROUP_JID, text: texto });
-        resp.evolution = { ok: r.ok, status: r.status, response: r.response };
-        console.log("[agenda-nap-100-alerta-grupo] evolution result", JSON.stringify(resp.evolution));
-      } catch (e) {
-        resp.evolution = { error: String((e as any)?.message ?? e) };
-        console.error("[agenda-nap-100-alerta-grupo] evolution fail", e);
-      }
     }
 
 
