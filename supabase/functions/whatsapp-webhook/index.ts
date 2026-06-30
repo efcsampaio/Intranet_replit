@@ -111,6 +111,42 @@ async function transcribeAudio(
   }
 }
 
+// Baixa um áudio inbound do WhatsApp Cloud (Meta) e devolve {base64, mimetype}.
+// Usa o token Cloud já configurado para a Graph API.
+async function fetchCloudAudioBase64(
+  mediaId: string,
+): Promise<{ base64: string; mimetype: string } | null> {
+  try {
+    const creds = getCloudCredentials();
+    if (!creds) return null;
+    const metaResp = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaId)}`, {
+      headers: { Authorization: `Bearer ${creds.token}` },
+    });
+    if (!metaResp.ok) {
+      console.error("cloud audio meta lookup fail:", metaResp.status, (await metaResp.text()).slice(0, 200));
+      return null;
+    }
+    const meta = await metaResp.json();
+    if (!meta?.url) return null;
+    const fileResp = await fetch(meta.url, {
+      headers: { Authorization: `Bearer ${creds.token}` },
+    });
+    if (!fileResp.ok) {
+      console.error("cloud audio download fail:", fileResp.status);
+      return null;
+    }
+    const buf = new Uint8Array(await fileResp.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+    return { base64: btoa(bin), mimetype: meta.mime_type || "audio/ogg" };
+  } catch (e) {
+    console.error("fetchCloudAudioBase64 exception:", e);
+    return null;
+  }
+}
+
+
+
 function normalizePhone(jid: string): string {
   // 5511999999999@s.whatsapp.net -> 5511999999999
   return (jid || "").replace(/@.*$/, "").replace(/\D/g, "");
