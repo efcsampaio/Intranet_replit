@@ -64,7 +64,7 @@ const VariationBadge = ({ value, invertGood = true }: { value: number | null; in
 };
 
 export default function K2CobAnalyticsDashboard() {
-  const [months, setMonths] = useState(12);
+  const [months, setMonths] = useState(6);
   const { rows, loading, error, refresh } = useK2CobAnalytics(months);
   const [selectedMes, setSelectedMes] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
