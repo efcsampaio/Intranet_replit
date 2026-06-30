@@ -111,6 +111,42 @@ async function transcribeAudio(
   }
 }
 
+// Baixa um áudio inbound do WhatsApp Cloud (Meta) e devolve {base64, mimetype}.
+// Usa o token Cloud já configurado para a Graph API.
+async function fetchCloudAudioBase64(
+  mediaId: string,
+): Promise<{ base64: string; mimetype: string } | null> {
+  try {
+    const creds = getCloudCredentials();
+    if (!creds) return null;
+    const metaResp = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaId)}`, {
+      headers: { Authorization: `Bearer ${creds.token}` },
+    });
+    if (!metaResp.ok) {
+      console.error("cloud audio meta lookup fail:", metaResp.status, (await metaResp.text()).slice(0, 200));
+      return null;
+    }
+    const meta = await metaResp.json();
+    if (!meta?.url) return null;
+    const fileResp = await fetch(meta.url, {
+      headers: { Authorization: `Bearer ${creds.token}` },
+    });
+    if (!fileResp.ok) {
+      console.error("cloud audio download fail:", fileResp.status);
+      return null;
+    }
+    const buf = new Uint8Array(await fileResp.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+    return { base64: btoa(bin), mimetype: meta.mime_type || "audio/ogg" };
+  } catch (e) {
+    console.error("fetchCloudAudioBase64 exception:", e);
+    return null;
+  }
+}
+
+
+
 function normalizePhone(jid: string): string {
   // 5511999999999@s.whatsapp.net -> 5511999999999
   return (jid || "").replace(/@.*$/, "").replace(/\D/g, "");
@@ -401,16 +437,33 @@ Deno.serve(async (req) => {
           });
         }
       } else if (hasCloudMedia) {
-        // Anexo Meta Cloud sem caption — usa marcador para que o registro/mirror
-        // sigam adiante. O download/upload do arquivo ocorre no bloco K2Cob.
-        const kindLabel =
-          cloudRaw.image ? "imagem" :
-          cloudRaw.sticker ? "figurinha" :
-          cloudRaw.audio || cloudRaw.voice ? "áudio" :
-          cloudRaw.video ? "vídeo" :
-          cloudRaw.document ? "documento" : (cloudMsgType ?? "anexo");
-        text = `[${kindLabel}]`;
-        console.log("cloud media inbound sem caption:", kindLabel);
+        // Áudio Meta Cloud: baixa via Graph API e transcreve com Gemini multimodal
+        // para que a Cecília (e demais bots) possam responder normalmente.
+        const cloudAudioId: string | undefined =
+          cloudRaw.audio?.id || cloudRaw.voice?.id;
+        if (cloudAudioId) {
+          const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+          const dl = await fetchCloudAudioBase64(cloudAudioId);
+          if (dl && LOVABLE_API_KEY) {
+            const transcript = await transcribeAudio(LOVABLE_API_KEY, dl.base64, dl.mimetype);
+            if (transcript) {
+              text = transcript;
+              audioTranscribed = true;
+              console.log("cloud audio transcrito (len):", transcript.length);
+            }
+          }
+        }
+        if (!text.trim()) {
+          const kindLabel =
+            cloudRaw.image ? "imagem" :
+            cloudRaw.sticker ? "figurinha" :
+            cloudRaw.audio || cloudRaw.voice ? "áudio" :
+            cloudRaw.video ? "vídeo" :
+            cloudRaw.document ? "documento" : (cloudMsgType ?? "anexo");
+          text = `[${kindLabel}]`;
+          console.log("cloud media inbound sem transcrição:", kindLabel);
+        }
+
       } else {
         return new Response(JSON.stringify({ ignored: "empty" }), {
           status: 200,
