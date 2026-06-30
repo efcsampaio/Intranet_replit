@@ -324,6 +324,8 @@ export default function K2CobAnalyticsDashboard() {
       <p className="text-[11px] text-muted-foreground">
         Dados agregados. Nenhuma informação individual de cliente é exibida nesta tela.
       </p>
+
+      <K2CobMesBreakdownModal mes={selectedMes} onClose={() => setSelectedMes(null)} />
     </div>
   );
 }
