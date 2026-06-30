@@ -1090,6 +1090,15 @@ const K2TalksQueueDetail = () => {
                         onClick={() => setBucket("ia_renovados")}
                       />
                     )}
+                    {isRenovacaoQueue && (
+                      <KpiTile
+                        label="Renovados"
+                        value={queueStats.renovados_humanos}
+                        tone="emerald"
+                        icon={<CheckCircle2 className="h-4 w-4" />}
+                        hint="Contratos renovados no mês conduzidos pelo humano (exclui os processados pela Cecília)."
+                      />
+                    )}
                     {isComercial && (
                       <>
                         <KpiTile
