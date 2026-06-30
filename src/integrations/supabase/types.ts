@@ -2137,6 +2137,69 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_titulos_historico: {
+        Row: {
+          created_at: string
+          data_baixa: string | null
+          data_pagamento: string | null
+          data_vencimento: string | null
+          dia_vencimento: number | null
+          dia_vencimento_grupo: number | null
+          dias_atraso: number | null
+          filial_id: string | null
+          id: number
+          ixc_cliente_id: string | null
+          ixc_contract_id: string | null
+          ixc_titulo_id: string
+          pago_em_dia: boolean | null
+          raw: Json | null
+          status: string | null
+          synced_at: string
+          updated_at: string
+          valor: number | null
+        }
+        Insert: {
+          created_at?: string
+          data_baixa?: string | null
+          data_pagamento?: string | null
+          data_vencimento?: string | null
+          dia_vencimento?: number | null
+          dia_vencimento_grupo?: number | null
+          dias_atraso?: number | null
+          filial_id?: string | null
+          id?: number
+          ixc_cliente_id?: string | null
+          ixc_contract_id?: string | null
+          ixc_titulo_id: string
+          pago_em_dia?: boolean | null
+          raw?: Json | null
+          status?: string | null
+          synced_at?: string
+          updated_at?: string
+          valor?: number | null
+        }
+        Update: {
+          created_at?: string
+          data_baixa?: string | null
+          data_pagamento?: string | null
+          data_vencimento?: string | null
+          dia_vencimento?: number | null
+          dia_vencimento_grupo?: number | null
+          dias_atraso?: number | null
+          filial_id?: string | null
+          id?: number
+          ixc_cliente_id?: string | null
+          ixc_contract_id?: string | null
+          ixc_titulo_id?: string
+          pago_em_dia?: boolean | null
+          raw?: Json | null
+          status?: string | null
+          synced_at?: string
+          updated_at?: string
+          valor?: number | null
+        }
+        Relationships: []
+      }
       k2talks_personas: {
         Row: {
           active: boolean
@@ -3962,6 +4025,16 @@ export type Database = {
           inadimplentes_qtd: number
           mes: string
           pagaram_em_dia_qtd: number
+        }[]
+      }
+      k2cob_analytics_mes_breakdown: {
+        Args: { p_mes: string }
+        Returns: {
+          bloqueados_qtd: number
+          dia_grupo: number
+          inadimplentes_qtd: number
+          pagaram_em_dia_qtd: number
+          titulos_total: number
         }[]
       }
       k2cob_assign_next: { Args: { _conversation_id: string }; Returns: string }
