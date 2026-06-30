@@ -221,7 +221,7 @@ export default function QueueBucketModal({
         } else {
         let q = (supabase as any)
           .from("whatsapp_conversations")
-          .select("id,phone,status,assigned_to,last_message_at,leads(name)")
+          .select("id,phone,status,assigned_to,last_message_at,outcome,leads(name)")
           .eq("queue_key", queue.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(200);
