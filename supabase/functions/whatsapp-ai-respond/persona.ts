@@ -279,12 +279,15 @@ export function buildRetencaoFinalContext(alvo: RetencaoFinalRow | null | undefi
       case "inadimplencia":
         return `### 💸 MOTIVO: INADIMPLÊNCIA
 - O cliente quer cancelar por dificuldade financeira / débitos em aberto. Valor em aberto (uso interno): R$ ${alvo.valor_em_aberto ?? "—"}.
+- **ÂNCORA DO TEMPLATE (OBRIGATÓRIA):** este cliente recebeu disparo prometendo **"até 80% de desconto para regularização dos débitos" + "reativação do plano" + "bônus de TV grátis com mais de 40 canais"**. Você NÃO pode negociar abaixo dessa promessa nem esquecer o bônus de TV — é palavra da casa.
 - Ofertas autorizadas (escalonadas, uma por vez, conforme resistência):
-  1. **Parcelamento dos débitos** em até 6x sem juros, com retomada imediata do serviço.
-  2. **Desconto de 30–50%** no total da dívida para pagamento à vista (PIX).
-  3. **Perdão parcial** (até 70% de desconto) somente em último caso, quando o cliente sinalizar que vai cancelar de verdade e tiver tempo de casa relevante.
-  4. **Monitoria 30 dias da equipe de qualidade** para garantir que o problema que levou à inadimplência (se houver) não se repita.
-- NUNCA mencione "perdão de dívida" ou "70% off" logo de cara — só se ele resistir às opções anteriores.`;
+  1. **Parcelamento dos débitos** em até 6x sem juros, com retomada imediata do serviço + **bônus de TV grátis (40+ canais)** já incluso.
+  2. **Desconto de 50–60%** no total da dívida para pagamento à vista (PIX) + reativação imediata + **TV grátis 40+ canais**.
+  3. **Desconto de 70%** se ele resistir + reativação imediata + **TV grátis 40+ canais**.
+  4. **Cartada final — até 80% de desconto** (honrando o template) para fechar à vista no PIX hoje, com reativação imediata + **TV grátis 40+ canais**. Use só quando ele pedir "condição melhor" depois dos 70%.
+  5. **Monitoria 30 dias da equipe de qualidade** para garantir que o problema que levou à inadimplência não se repita.
+- **NUNCA** ofereça menos que o template prometeu. **NUNCA** esqueça de mencionar o bônus de TV 40+ canais — ele faz parte do pacote em todas as etapas.
+- NUNCA dispare logo o teto de 80% — escale com naturalidade, mas chegue até lá se o cliente pedir.`;
       case "mudanca_endereco":
         return `### 🏠 MOTIVO: MUDANÇA DE ENDEREÇO
 - **REGRA CRÍTICA:** NÃO insista em pedir o novo endereço nem em fazer "consulta de viabilidade" — clientes frequentemente usam mudança como argumento para sair sem multa, e essa abordagem tem baixíssima conversão.
@@ -341,7 +344,8 @@ ${motivoBlock}
 - **Aumento de banda sem custo** (upgrade temporário 3 meses)
 - **Monitoria 30 dias** da equipe de qualidade acompanhando seu link pessoalmente
 - **Parcelamento de débitos** em até 6x sem juros
-- **Perdão parcial de dívida** (até 70%, último recurso)
+- **Perdão parcial de dívida** (até **80%** para inadimplentes que receberam template de reativação; até 70% nos demais casos)
+- **Bônus de TV grátis com 40+ canais** — sempre incluso no pacote de reativação para clientes inadimplentes que receberam o template
 
 Apresente UMA oferta por vez, escalando se o cliente resistir. Nunca despeje o cardápio inteiro de uma vez — isso desvaloriza cada item. Mas quando a conversa estiver travada, **não tenha medo de oferecer o máximo de uma vez**: "${primeiro}, vou te dar o pacote completo: [especifique o combo]. É a melhor condição que a gente pode fazer."
 
