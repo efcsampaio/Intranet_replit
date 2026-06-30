@@ -140,23 +140,22 @@ Deno.serve(async (req) => {
     const hojeISO = new Date().toISOString().slice(0, 10);
     const { data: pool, error: poolErr } = await admin
       .from("contratos_renovacao")
-      .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao")
+      .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao, ultimo_contato_at")
       .eq("plano_nome", plano)
       .eq("status_negociacao", "pendente")
       .eq("status_contrato", "A")
       .eq("status_internet", "A")
       .not("data_expiracao", "is", null)
       .lte("data_expiracao", hojeISO)
+      .order("ultimo_contato_at", { ascending: true, nullsFirst: true })
       .limit(poolSize);
     if (poolErr) throw poolErr;
 
 
+    // Mantém ordem por ultimo_contato_at: quem nunca foi contatado vem primeiro,
+    // quem foi contatado recentemente (ex.: segunda chamada encerrada sem
+    // interação) vai para o FINAL da fila de mailing.
     const candidatos = (pool ?? []).filter((r: any) => !excluidos.has(r.id));
-    // Fisher-Yates shuffle
-    for (let i = candidatos.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [candidatos[i], candidatos[j]] = [candidatos[j], candidatos[i]];
-    }
     // Para dry-run, mostra os primeiros candidatos (enriquece os 5 primeiros para o preview)
     const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
 
