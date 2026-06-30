@@ -131,9 +131,10 @@ const K2TalksQueueDetail = () => {
     perdemos: number;
     parou_interagir: number;
     ia_renovados: number;
+    renovados_humanos: number;
     tma_min: number | null;
     fr_min: number | null;
-  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, ia_renovados: 0, tma_min: null, fr_min: null });
+  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, ia_renovados: 0, renovados_humanos: 0, tma_min: null, fr_min: null });
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
 
