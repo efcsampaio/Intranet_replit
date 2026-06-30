@@ -272,6 +272,7 @@ export default function QueueBucketModal({
           status: r.status,
           assigned_to: r.assigned_to,
           last_message_at: r.last_message_at,
+          outcome: r.outcome ?? null,
         }));
         }
       } else if (queue.conversations_table === "contratos_renovacao") {
