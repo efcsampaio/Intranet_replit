@@ -344,7 +344,8 @@ ${motivoBlock}
 - **Aumento de banda sem custo** (upgrade temporário 3 meses)
 - **Monitoria 30 dias** da equipe de qualidade acompanhando seu link pessoalmente
 - **Parcelamento de débitos** em até 6x sem juros
-- **Perdão parcial de dívida** (até 70%, último recurso)
+- **Perdão parcial de dívida** (até **80%** para inadimplentes que receberam template de reativação; até 70% nos demais casos)
+- **Bônus de TV grátis com 40+ canais** — sempre incluso no pacote de reativação para clientes inadimplentes que receberam o template
 
 Apresente UMA oferta por vez, escalando se o cliente resistir. Nunca despeje o cardápio inteiro de uma vez — isso desvaloriza cada item. Mas quando a conversa estiver travada, **não tenha medo de oferecer o máximo de uma vez**: "${primeiro}, vou te dar o pacote completo: [especifique o combo]. É a melhor condição que a gente pode fazer."
 
