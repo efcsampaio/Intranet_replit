@@ -131,9 +131,10 @@ const K2TalksQueueDetail = () => {
     perdemos: number;
     parou_interagir: number;
     ia_renovados: number;
+    renovados_humanos: number;
     tma_min: number | null;
     fr_min: number | null;
-  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, ia_renovados: 0, tma_min: null, fr_min: null });
+  }>({ fila: 0, em_atendimento: 0, aguardando_pagamento: 0, encerradas_periodo: 0, vencemos: 0, perdemos: 0, parou_interagir: 0, ia_renovados: 0, renovados_humanos: 0, tma_min: null, fr_min: null });
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
 
@@ -284,6 +285,8 @@ const K2TalksQueueDetail = () => {
       let tma: number | null = null;
       let fr: number | null = null;
       let iaRenovados = 0;
+      let renovadosHumanos = 0;
+      let iaRenovPhones11: Set<string> = new Set();
 
       const computeAvg = (vals: number[]) =>
         vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
@@ -393,6 +396,7 @@ const K2TalksQueueDetail = () => {
               .limit(5000);
             ((renovs as any[]) ?? []).forEach((r) => {
               const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+              if (t11) iaRenovPhones11.add(t11);
               const ids = tel11ToConvIds.get(t11);
               if (!ids) return;
               ids.forEach((cid) => {
@@ -401,6 +405,24 @@ const K2TalksQueueDetail = () => {
               });
             });
           }
+        }
+
+        // Renovados pela equipe humana (fila renovacao): contratos renovados no mês
+        // cujo telefone NÃO esteja entre os renovados via Cecília (já contabilizados em Renov_IA).
+        if (q.key === "renovacao") {
+          const { data: renovsAll } = await (supabase as any)
+            .from("contratos_renovacao")
+            .select("cliente_telefone")
+            .eq("status_negociacao", "renovado")
+            .gte("data_renovacao_efetiva", startOfMonthSP.slice(0, 10))
+            .limit(5000);
+          const seen = new Set<string>();
+          ((renovsAll as any[]) ?? []).forEach((r) => {
+            const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+            if (!t11 || iaRenovPhones11.has(t11) || seen.has(t11)) return;
+            seen.add(t11);
+            renovadosHumanos++;
+          });
         }
 
         if (isRenovIA) {
@@ -493,6 +515,7 @@ const K2TalksQueueDetail = () => {
         perdemos,
         parou_interagir: parouInteragir,
         ia_renovados: iaRenovados,
+        renovados_humanos: renovadosHumanos,
         tma_min: tma,
         fr_min: fr,
       });
@@ -1002,6 +1025,7 @@ const K2TalksQueueDetail = () => {
                 const isK2cob = queue.conversations_table === "k2cob_conversations";
                 const isComercial = queue.key === "comercial";
                 const isRenovIaQueue = queue.key === "renov_ia";
+                const isRenovacaoQueue = queue.key === "renovacao";
                 const fmtDur = (m: number | null) => {
                   if (m == null) return "—";
                   if (m < 60) return `${m} min`;
@@ -1010,7 +1034,8 @@ const K2TalksQueueDetail = () => {
                   return r ? `${h}h ${r}m` : `${h}h`;
                 };
                 return (
-                  <div className={cn("grid grid-cols-2 md:grid-cols-4 gap-3 mb-5", isComercial ? "lg:grid-cols-9" : isRenovIaQueue ? "lg:grid-cols-8" : "lg:grid-cols-7")}>
+                  <div className={cn("grid grid-cols-2 md:grid-cols-4 gap-3 mb-5", isComercial ? "lg:grid-cols-9" : (isRenovIaQueue || isRenovacaoQueue) ? "lg:grid-cols-8" : "lg:grid-cols-7")}>
+
 
                     <KpiTile
                       label="Agentes online"
@@ -1063,6 +1088,15 @@ const K2TalksQueueDetail = () => {
                         icon={<CheckCircle2 className="h-4 w-4" />}
                         hint="Clientes 100% IA que assinaram (mês). Conferência humana feita na fila Renovação."
                         onClick={() => setBucket("ia_renovados")}
+                      />
+                    )}
+                    {isRenovacaoQueue && (
+                      <KpiTile
+                        label="Renovados"
+                        value={queueStats.renovados_humanos}
+                        tone="emerald"
+                        icon={<CheckCircle2 className="h-4 w-4" />}
+                        hint="Contratos renovados no mês conduzidos pelo humano (exclui os processados pela Cecília)."
                       />
                     )}
                     {isComercial && (
