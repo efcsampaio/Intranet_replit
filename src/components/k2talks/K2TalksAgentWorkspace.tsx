@@ -378,6 +378,8 @@ export default function K2TalksAgentWorkspace({
           if (o.phone && nm && !nameByPhone.has(o.phone)) nameByPhone.set(o.phone, nm);
         });
       }
+      const now = Date.now();
+      const STALE_MS = 48 * 60 * 60 * 1000;
       wcRows.forEach((c) => {
         const key = c.queue_key;
         if (!enabledKeys.has(key)) return;
@@ -385,6 +387,13 @@ export default function K2TalksAgentWorkspace({
         const inboundMeta = inboundMetaByConv.get(c.id);
         const initialUnread = inboundMeta?.trailingInbound ?? 0;
         const trackedUnread = waUnreadRef.current[c.id];
+        // Renov_IA/Renovação: conversas que receberam segunda chamada e estão
+        // sem interação do cliente há mais de 48h vão para o fim da fila.
+        const segundaAt = c.phone ? segundaChamadaByPhone.get(c.phone) : null;
+        const lastInbound = inboundMeta?.lastInboundAt ?? null;
+        const inboundIsStale = !lastInbound || (now - new Date(lastInbound).getTime() > STALE_MS);
+        const segundaIsOld = segundaAt && (now - new Date(segundaAt).getTime() > STALE_MS);
+        const deprioritized = isRenovQueue(key) && !!segundaIsOld && inboundIsStale;
         rows.push({
           id: c.id,
           source: "whatsapp",
@@ -402,12 +411,18 @@ export default function K2TalksAgentWorkspace({
           last_message_at: c.last_message_at,
           last_inbound_at: inboundMeta?.lastInboundAt ?? null,
           unread_count: trackedUnread != null ? trackedUnread : initialUnread,
-        });
+          _deprioritized: deprioritized,
+        } as any);
       });
 
     }
 
-    rows.sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
+    rows.sort((a, b) => {
+      const ad = (a as any)._deprioritized ? 1 : 0;
+      const bd = (b as any)._deprioritized ? 1 : 0;
+      if (ad !== bd) return ad - bd;
+      return new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime();
+    });
     setConversations(rows);
     setLoading(false);
     didInitialLoadRef.current = true;
