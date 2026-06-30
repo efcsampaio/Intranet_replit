@@ -54,6 +54,7 @@ interface ConvRow {
   assigned_to: string | null;
   assigned_name?: string | null;
   last_message_at: string | null;
+  outcome?: string | null;
 }
 
 function startOfMonthSP() {
