@@ -103,7 +103,6 @@ Deno.serve(async (req) => {
     }
 
     let actorId: string | null = null;
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
     if (!isCron) {
       const authHeader = req.headers.get("Authorization") ?? "";
