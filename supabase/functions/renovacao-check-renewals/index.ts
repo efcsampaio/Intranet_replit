@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
-    const fast = isCron || body?.mode === "fast";
+    const fast = body?.mode === "full" ? false : (isCron || body?.mode === "fast");
     const limit = Math.min(Math.max(Number(body?.limit ?? (fast ? 50 : 150)), 1), 500);
 
     // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
