@@ -258,24 +258,15 @@ export default function K2TalksAgentWorkspace({
       // Inbounds anteriores a esse cutoff são de fluxos antigos (ex.: K2Cob) e
       // não devem qualificar a conversa para a fila de Renovação.
       const renovCutoffByPhone = new Map<string, string>();
-      // Telefones que receberam o template de SEGUNDA CHAMADA há >48h e não
-      // responderam → vão para o final da fila Renov_IA.
-      const segundaChamadaByPhone = new Map<string, string>();
       if (renovacaoPhones.length) {
         const { data: outs } = await (supabase as any)
           .from("renovacao_outreach")
-          .select("phone,sent_at,template_name,metadata")
+          .select("phone,sent_at")
           .in("phone", renovacaoPhones)
           .order("sent_at", { ascending: false });
         ((outs as any[]) ?? []).forEach((o) => {
           if (o.phone && o.sent_at && !renovCutoffByPhone.has(o.phone)) {
             renovCutoffByPhone.set(o.phone, o.sent_at);
-          }
-          const isSegunda =
-            o.template_name === "renovacao_segunda_chamada_v1" ||
-            o?.metadata?.kind === "segunda_chamada";
-          if (isSegunda && o.phone && o.sent_at && !segundaChamadaByPhone.has(o.phone)) {
-            segundaChamadaByPhone.set(o.phone, o.sent_at);
           }
         });
       }
