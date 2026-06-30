@@ -3991,6 +3991,7 @@ export type Database = {
           rua: string
         }[]
       }
+      get_renov_cron_secret: { Args: never; Returns: string }
       get_user_month_points: {
         Args: { _month: number; _user_id: string; _year: number }
         Returns: number

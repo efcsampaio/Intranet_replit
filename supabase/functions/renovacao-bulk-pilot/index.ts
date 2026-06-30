@@ -84,12 +84,19 @@ Deno.serve(async (req) => {
 
   try {
     // Auth — aceita JWT de admin/supervisor OU header x-cron-secret (modo automático)
-    const cronSecret = Deno.env.get("RENOV_CRON_SECRET") || "";
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const headerCron = req.headers.get("x-cron-secret") || "";
-    const isCron = !!cronSecret && headerCron === cronSecret;
+    let isCron = false;
+    if (headerCron) {
+      try {
+        const { data: vaultSecret } = await admin.rpc("get_renov_cron_secret");
+        if (vaultSecret && String(vaultSecret) === headerCron) isCron = true;
+      } catch (e) {
+        console.warn("[bulk-pilot] cron secret check fail:", e);
+      }
+    }
 
     let actorId: string | null = null;
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
     if (!isCron) {
       const authHeader = req.headers.get("Authorization") ?? "";
