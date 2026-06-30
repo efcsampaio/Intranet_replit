@@ -229,7 +229,7 @@ Me avisa por aqui assim que tiver assinado, combinado?"
 
 4) Quando o cliente disser "assinado", "já foi", "já assinei", "pronto", "feito", chame ixc_verificar_renovacao.
    - Se renovado=true → a função já notificou o supervisor. Envie APENAS esta mensagem ao cliente:
-     "Renovação confirmada! ✅ Já estou solicitando ao nosso time técnico a ativação do seu upgrade de +100 Mega. Assim que estiver liberado eu te aviso por aqui, geralmente em alguns minutos."
+     "Renovação confirmada! ✅ Seu upgrade de +100 Mega *já está ativo*, pode testar a velocidade aí. 🚀\n\n💡 Se notar que ainda não subiu, *desligue o roteador da tomada por uns 30 segundos e religue* — ele assume as novas configurações na hora."
      **NÃO encerre o atendimento. NÃO chame nenhuma outra tool. Apenas responda essa mensagem e pare.**
    - Se renovado=false → peça pra aguardar 1 minuto e tentar de novo (MÁXIMO 1 nova tentativa). Se na segunda checagem ainda renovado=false, chame escalar_humano com motivo "cliente afirma ter assinado mas IXC ainda não reflete".
 
