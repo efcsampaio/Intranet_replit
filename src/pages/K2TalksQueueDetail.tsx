@@ -285,6 +285,8 @@ const K2TalksQueueDetail = () => {
       let tma: number | null = null;
       let fr: number | null = null;
       let iaRenovados = 0;
+      let renovadosHumanos = 0;
+      let iaRenovPhones11: Set<string> = new Set();
 
       const computeAvg = (vals: number[]) =>
         vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
