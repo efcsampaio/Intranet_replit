@@ -72,15 +72,23 @@ Deno.serve(async (req) => {
   const supa = createClient(supabaseUrl, serviceKey);
 
   let months = 12;
+  let fromOverride: string | null = null;
+  let toOverride: string | null = null;
   try {
     const body = await req.json().catch(() => ({}));
     if (body?.months && Number.isFinite(+body.months)) months = +body.months;
+    if (typeof body?.from === "string") fromOverride = body.from;
+    if (typeof body?.to === "string") toOverride = body.to;
   } catch { /* sem body */ }
 
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth() - (months - 1), 1);
-  const startISO = `${start.toISOString().slice(0, 10)} 00:00:00`;
-  const endISO = `${today.toISOString().slice(0, 10)} 23:59:59`;
+  const startISO = fromOverride
+    ? `${fromOverride} 00:00:00`
+    : `${start.toISOString().slice(0, 10)} 00:00:00`;
+  const endISO = toOverride
+    ? `${toOverride} 23:59:59`
+    : `${today.toISOString().slice(0, 10)} 23:59:59`;
 
   const grid = JSON.stringify([
     { TB: "fn_areceber.data_vencimento", OP: ">=", P: startISO },
