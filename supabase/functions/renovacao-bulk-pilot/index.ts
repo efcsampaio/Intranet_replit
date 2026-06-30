@@ -84,21 +84,15 @@ Deno.serve(async (req) => {
 
   try {
     // Auth — aceita JWT de admin/supervisor OU header x-cron-secret (modo automático)
-    // O segredo é lido do Vault (compartilhado com pg_cron).
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const headerCron = req.headers.get("x-cron-secret") || "";
     let isCron = false;
     if (headerCron) {
       try {
-        const { data: vs } = await admin.schema("vault" as any)
-          .from("decrypted_secrets")
-          .select("decrypted_secret")
-          .eq("name", "RENOV_CRON_SECRET")
-          .maybeSingle();
-        const vaultSecret = (vs as any)?.decrypted_secret as string | undefined;
-        if (vaultSecret && vaultSecret === headerCron) isCron = true;
+        const { data: vaultSecret } = await admin.rpc("get_renov_cron_secret");
+        if (vaultSecret && String(vaultSecret) === headerCron) isCron = true;
       } catch (e) {
-        console.warn("[bulk-pilot] vault read fail:", e);
+        console.warn("[bulk-pilot] cron secret check fail:", e);
       }
     }
 
