@@ -100,20 +100,26 @@ export default function QueueBucketModal({
   const [loading, setLoading] = useState(true);
   const [operators, setOperators] = useState<{ user_id: string; name: string }[]>([]);
   const [operatorFilter, setOperatorFilter] = useState<string>("all");
+  const [reasonFilter, setReasonFilter] = useState<"all" | "sem_interacao" | "outros">("all");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
   const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
+  const showReasonFilter = bucket === "encerradas_periodo" && queue.key === "renov_ia";
+  const showSearch = bucket === "encerradas_periodo" || bucket === "ia_renovados";
 
   // Reset operator filter on bucket/queue change
   useEffect(() => {
     setOperatorFilter("all");
+    setReasonFilter("all");
+    setSearch("");
     setPage(1);
   }, [bucket, queue.key]);
 
   // Reset page when filter changes
   useEffect(() => {
     setPage(1);
-  }, [operatorFilter]);
+  }, [operatorFilter, reasonFilter, search]);
 
   // Load queue operators (for filter dropdown)
   useEffect(() => {
