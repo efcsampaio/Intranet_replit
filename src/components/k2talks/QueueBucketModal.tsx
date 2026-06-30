@@ -198,15 +198,24 @@ export default function QueueBucketModal({
             .select("id,phone,status,assigned_to,last_message_at,leads(name)")
             .in("id", convIds)
             .order("last_message_at", { ascending: false, nullsFirst: false });
-          const result0: ConvRow[] = ((convData as any[]) ?? []).map((r) => ({
-            id: r.id,
-            client_name: r.leads?.name ?? null,
-            phone: r.phone,
-            status: r.status,
-            assigned_to: r.assigned_to,
-            last_message_at: r.last_message_at,
-          }));
-          // pula direto para o fallback de nomes abaixo
+          // Dedupe por telefone (tel11) — mantém a conversa mais recente.
+          // Vários conversation_ids podem existir para o mesmo cliente; sem isso a lista duplica nomes.
+          const seenTel = new Set<string>();
+          const result0: ConvRow[] = [];
+          ((convData as any[]) ?? []).forEach((r) => {
+            const t11 = String(r.phone || "").replace(/\D/g, "").slice(-11);
+            const key = t11 || r.id;
+            if (seenTel.has(key)) return;
+            seenTel.add(key);
+            result0.push({
+              id: r.id,
+              client_name: r.leads?.name ?? null,
+              phone: r.phone,
+              status: r.status,
+              assigned_to: r.assigned_to,
+              last_message_at: r.last_message_at,
+            });
+          });
           result = result0;
         } else {
         let q = (supabase as any)
