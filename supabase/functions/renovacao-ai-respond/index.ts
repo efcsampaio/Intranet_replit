@@ -480,9 +480,14 @@ Deno.serve(async (req) => {
               if (!r) { result = { ok: false }; }
               else {
                 const dRenov = toDate(r.data_renovacao);
-                const sentDate = String((outreach as any).sent_at || "").slice(0, 10);
-                const renovado = !!(dRenov && sentDate && dRenov >= sentDate);
-                result = { ok: true, data_renovacao: dRenov, data_expiracao: toDate(r.data_expiracao), renovado };
+                const dExp = toDate(r.data_expiracao);
+                // IMPORTANTE: data_renovacao é setada por renovacao-ixc-prepare-contract
+                // ANTES do cliente assinar, então causa falso positivo.
+                // Só confirma renovação quando a data_expiracao AVANÇOU em relação
+                // à última conhecida no nosso banco.
+                const prevExp = ctx.data_expiracao ?? null;
+                const renovado = !!(dExp && (!prevExp || dExp > prevExp));
+                result = { ok: true, data_renovacao: dRenov, data_expiracao: dExp, renovado };
                 if (renovado) {
                   renovacaoConfirmada = true;
                   action = "aguardando_upgrade";
@@ -491,23 +496,38 @@ Deno.serve(async (req) => {
                       status_negociacao: "aguardando_upgrade",
                       data_renovacao_ixc: dRenov,
                       data_renovacao_efetiva: dRenov,
-                      data_expiracao: toDate(r.data_expiracao),
+                      data_expiracao: dExp,
                       ultimo_contato_at: new Date().toISOString(),
                       synced_at: new Date().toISOString(),
                     }).eq("id", outreach.renovacao_id);
                   }
-                  // Notifica supervisor (relay especial)
+                  // Migra a conversa Renov_IA → fila humana de Renovação p/ double-check
                   if (!dry_run) {
+                    await admin.from("whatsapp_conversations").update({
+                      queue_key: "renovacao",
+                      human_handoff: true,
+                      assigned_to: null,
+                      assigned_at: null,
+                      status: "open",
+                      last_message_at: new Date().toISOString(),
+                    }).eq("id", conversation_id);
+                    await admin.from("whatsapp_messages").insert({
+                      conversation_id,
+                      role: "system",
+                      direction: "internal",
+                      content: `🔎 **Double-check renovação (Cecília)**\nCliente assinou no portal. Contrato ${cid} já foi preparado (plano novo + modelo + data). Por favor confira no IXC e encerre.`,
+                      status: "sent",
+                      metadata: { kind: "renovacao_assinado_doublecheck", ixc_contrato_id: cid },
+                    });
+                    // Notifica supervisor (relay especial)
                     await relayToSupervisor(
                       creds,
                       `🎉 *RENOVAÇÃO CONFIRMADA*\n` +
                       `Cliente: ${ctx.cliente_nome ?? phone}\n` +
                       `Telefone: ${phone}\n` +
                       `Plano atual: ${ctx.plano_nome ?? "—"}\n` +
-                      `Renovado em: ${dRenov}\n\n` +
-                      `👉 Aplique o *upgrade de +100 Mega* no IXC e responda aqui:\n` +
-                      `\`upgrade ${phone}\`\n` +
-                      `(ou \`upgrade ${phone} Plano 500 Mega\` pra customizar o nome do novo plano)`,
+                      `Nova data de expiração: ${dExp}\n\n` +
+                      `↪️ Conversa migrada para a fila *Renovação* para double-check humano.`,
                     );
                   }
                 }
