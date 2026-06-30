@@ -437,16 +437,33 @@ Deno.serve(async (req) => {
           });
         }
       } else if (hasCloudMedia) {
-        // Anexo Meta Cloud sem caption — usa marcador para que o registro/mirror
-        // sigam adiante. O download/upload do arquivo ocorre no bloco K2Cob.
-        const kindLabel =
-          cloudRaw.image ? "imagem" :
-          cloudRaw.sticker ? "figurinha" :
-          cloudRaw.audio || cloudRaw.voice ? "áudio" :
-          cloudRaw.video ? "vídeo" :
-          cloudRaw.document ? "documento" : (cloudMsgType ?? "anexo");
-        text = `[${kindLabel}]`;
-        console.log("cloud media inbound sem caption:", kindLabel);
+        // Áudio Meta Cloud: baixa via Graph API e transcreve com Gemini multimodal
+        // para que a Cecília (e demais bots) possam responder normalmente.
+        const cloudAudioId: string | undefined =
+          cloudRaw.audio?.id || cloudRaw.voice?.id;
+        if (cloudAudioId) {
+          const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+          const dl = await fetchCloudAudioBase64(cloudAudioId);
+          if (dl && LOVABLE_API_KEY) {
+            const transcript = await transcribeAudio(LOVABLE_API_KEY, dl.base64, dl.mimetype);
+            if (transcript) {
+              text = transcript;
+              audioTranscribed = true;
+              console.log("cloud audio transcrito (len):", transcript.length);
+            }
+          }
+        }
+        if (!text.trim()) {
+          const kindLabel =
+            cloudRaw.image ? "imagem" :
+            cloudRaw.sticker ? "figurinha" :
+            cloudRaw.audio || cloudRaw.voice ? "áudio" :
+            cloudRaw.video ? "vídeo" :
+            cloudRaw.document ? "documento" : (cloudMsgType ?? "anexo");
+          text = `[${kindLabel}]`;
+          console.log("cloud media inbound sem transcrição:", kindLabel);
+        }
+
       } else {
         return new Response(JSON.stringify({ ignored: "empty" }), {
           status: 200,
