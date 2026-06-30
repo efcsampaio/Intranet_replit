@@ -496,6 +496,33 @@ export default function QueueBucketModal({
             </Select>
           </div>
         )}
+        {showReasonFilter && (
+          <div className="flex items-center gap-2 -mt-1">
+            <span className="text-[11px] text-slate-400 uppercase tracking-wide">Motivo</span>
+            <Select value={reasonFilter} onValueChange={(v) => setReasonFilter(v as any)}>
+              <SelectTrigger className="h-8 w-[220px] bg-white/5 border-white/10 text-xs">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent className="bg-slate-950 border-white/10 text-slate-100">
+                <SelectItem value="all">Todos os motivos</SelectItem>
+                <SelectItem value="sem_interacao">Sem interação (48h)</SelectItem>
+                <SelectItem value="outros">Outros</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {showSearch && (
+          <div className="flex items-center gap-2 -mt-1">
+            <span className="text-[11px] text-slate-400 uppercase tracking-wide">Buscar</span>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Nome ou telefone..."
+              className="h-8 w-[260px] rounded-md bg-white/5 border border-white/10 text-xs px-2 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/40"
+            />
+          </div>
+        )}
         <div className="overflow-y-auto rounded border border-white/10">
           {loading ? (
             <div className="p-3 space-y-2">
