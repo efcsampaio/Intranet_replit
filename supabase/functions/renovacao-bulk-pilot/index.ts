@@ -6,6 +6,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendTemplate, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
+import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -189,10 +190,28 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // 2) Processa em background. Retorna imediatamente.
+    // 2) Detecção de "volta completa da fila": se os escolhidos para este lote
+    //    já receberam outreach Cecilia anteriormente (ultimo_contato_at != null),
+    //    significa que o mailing virgem acabou e estamos reciclando contatos.
+    const escolhidosPreview = candidatos.slice(0, limit);
+    const reciclados = escolhidosPreview.filter((r: any) => r.ultimo_contato_at).length;
+    const reciclagemPct = escolhidosPreview.length
+      ? Math.round((reciclados / escolhidosPreview.length) * 100)
+      : 0;
+    if (reciclagemPct >= 80) {
+      await notifyAdminsPush({
+        title: "🔁 Renov_IA: fila de mailing deu a volta",
+        body: `Lote piloto "${plano}" está reciclando contatos (${reciclados}/${escolhidosPreview.length} já abordados). Considere pausar para evitar looping.`,
+        level: "alto",
+        url: "/crm?tab=renovacao",
+        dedupeKey: `renov-mailing-loop-${plano}`,
+      }).catch(() => {});
+    }
+
+    // 3) Processa em background. Retorna imediatamente.
     const runId = crypto.randomUUID();
     const maxTentativas = Math.min(candidatos.length, limit * 6);
-    console.log(`[renovacao-bulk-pilot] run=${runId} plano="${plano}" alvo=${limit} pool=${candidatos.length} throttle=${throttleMs}ms by=${user.id}`);
+    console.log(`[renovacao-bulk-pilot] run=${runId} plano="${plano}" alvo=${limit} pool=${candidatos.length} reciclagem=${reciclagemPct}% throttle=${throttleMs}ms by=${user.id}`);
 
     const work = (async () => {
       let sent = 0, failed = 0, blocked = 0, noPhone = 0, tentativas = 0;
