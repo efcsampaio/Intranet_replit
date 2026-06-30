@@ -515,6 +515,7 @@ const K2TalksQueueDetail = () => {
         perdemos,
         parou_interagir: parouInteragir,
         ia_renovados: iaRenovados,
+        renovados_humanos: renovadosHumanos,
         tma_min: tma,
         fr_min: fr,
       });
