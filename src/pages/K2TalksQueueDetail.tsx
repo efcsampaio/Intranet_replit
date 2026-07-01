@@ -1023,39 +1023,41 @@ const K2TalksQueueDetail = () => {
                       </div>
                     </div>
                   </div>
-                  {queue.route_path && (
-                    <div className="flex flex-col gap-2">
-                      <Button asChild variant="default" size="sm" className="gap-2 relative">
-                        <Link to={queue.route_path}>
-                          Abrir workspace
-                          <ExternalLink className="h-4 w-4" />
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-2 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
-                        onClick={() => load()}
-                        disabled={loading}
-                      >
-                        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                        Atualizar
-                      </Button>
-                      {showPeriodFilter && (
-                        <Select value={periodKey} onValueChange={(v) => setPeriodKey(v as any)}>
-                          <SelectTrigger className="h-8 text-xs bg-slate-900/70 border-slate-700 text-slate-200">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="mes">Mês atual</SelectItem>
-                            <SelectItem value="3m">Últimos 3 meses</SelectItem>
-                            <SelectItem value="6m">Últimos 6 meses</SelectItem>
-                            <SelectItem value="ano">Este ano</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </div>
-                  )}
+                  <div className="flex flex-col gap-2">
+                    {queue.route_path && (
+                      <>
+                        <Button asChild variant="default" size="sm" className="gap-2 relative">
+                          <Link to={queue.route_path}>
+                            Abrir workspace
+                            <ExternalLink className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="gap-2 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
+                          onClick={() => load()}
+                          disabled={loading}
+                        >
+                          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                          Atualizar
+                        </Button>
+                      </>
+                    )}
+                    {showPeriodFilter && (
+                      <Select value={periodKey} onValueChange={(v) => setPeriodKey(v as any)}>
+                        <SelectTrigger className="h-8 text-xs bg-slate-900/70 border-slate-700 text-slate-200">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="mes">Mês atual</SelectItem>
+                          <SelectItem value="3m">Últimos 3 meses</SelectItem>
+                          <SelectItem value="6m">Últimos 6 meses</SelectItem>
+                          <SelectItem value="ano">Este ano</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
                 </div>
               </Card>
 
