@@ -32,6 +32,7 @@ export default function K2CobProjecoesCards() {
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [syncingRetidos, setSyncingRetidos] = useState(false);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
@@ -72,6 +73,22 @@ export default function K2CobProjecoesCards() {
       description: `Mudança: ${cls.mudanca_endereco ?? 0} · Insatisfação: ${cls.insatisfacao ?? 0} · Outros: ${cls.outros ?? 0}`,
     });
     await next.reload();
+  };
+
+  const syncRetidos = async () => {
+    setSyncingRetidos(true);
+    const { data, error } = await supabase.functions.invoke("k2cob-sync-retidos-mes-atual", { body: {} });
+    setSyncingRetidos(false);
+    if (error) {
+      toast.error("Falha ao sincronizar OS de retidos", { description: String((error as any)?.message ?? error) });
+      return;
+    }
+    const total = Number((data as any)?.total_os ?? 0);
+    const cls = (data as any)?.classificacao ?? {};
+    toast.success(`Retidos sincronizados: ${total} OS analisadas`, {
+      description: `Mudança: ${cls.mudanca_endereco ?? 0} · Insatisfação: ${cls.insatisfacao ?? 0} · Outros: ${cls.outros ?? 0}`,
+    });
+    await current.reload();
   };
 
   return (
@@ -115,6 +132,19 @@ export default function K2CobProjecoesCards() {
           totalProj={current.totals.projetado_retido}
           totalReal={current.totals.real_retido}
           onOpenInadimplencia={() => openInadimplencia("retido")}
+          headerExtra={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={syncRetidos}
+              disabled={syncingRetidos}
+              className="h-6 px-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20 hover:text-emerald-100 text-[11px]"
+              title="Ler OS 'Abordagem Inicial do Cancelamento' com diagnóstico 'Cliente retido' e classificar por motivo"
+            >
+              <RefreshCw className={`h-3 w-3 mr-1 ${syncingRetidos ? "animate-spin" : ""}`} />
+              Sincronizar
+            </Button>
+          }
         />
         <ProjecaoCard
           title="Projeção próximo mês"
