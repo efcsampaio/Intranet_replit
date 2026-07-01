@@ -1,84 +1,146 @@
 
-# Campanha "Lembrete D-1" + Sorteio Adimplentes
+## Objetivo
 
-## Visão geral
+Criar uma aba **Last Mile** dentro de `/ti` com um panorama dos equipamentos em comodato na casa do cliente (ONT, roteador, ONU) — o que temos instalado, quais modelos concentram problemas, e correlação com chamados/reclamações/cancelamentos. Sincronização pesada roda de madrugada; o painel só consulta a base local (rápido).
 
-1. **Segundo número WhatsApp** dentro da WABA "K2 Network", exclusivo para lembrete de vencimento (~23k contratos/mês em 5 datas). Compartilha o limite de 100k/dia da WABA sem interferir no número do OPA/IXC.
-2. **Template HSM** (você já vai criar) disparado **exatamente 1 dia antes** do vencimento, com botão **"Receber PIX"**, **"Não reconheço"** e **"Falar com atendente"**.
-3. **IA de triagem** (nova persona, ex.: *Sofia*) responde as interações, envia PIX na hora e roteia para K2Cob (cobrança) ou fila Suporte (problema técnico) quando não conseguir resolver.
-4. **Campanha "Pague em Dia & Concorra"**: cada mês pago em dia gera vouchers cumulativos para sorteio mensal de PIX. Menção do voucher entra no próprio template.
+## Fonte dos dados no IXC
 
----
+Baseado no print (Relatórios contratos → Comodato):
+- Endpoint principal: `/cliente_contrato_comodato` (ou similar) — traz `id_cliente`, `id_contrato`, `id_produto`, `mac`, `serial`, `status` (Emprestado/Devolvido/Baixa), `data_comodato`.
+- Filtrar `status = 'E'` (Emprestado) para pegar apenas equipamento **na casa do cliente**.
+- `/produto` para obter modelo/descrição/marca.
+- Cruzar `id_cliente/id_contrato` com:
+  - OS: `su_oss_chamado` (assuntos técnicos) — abertos e finalizados nos últimos 30/60/90 dias.
+  - Atendimentos: `su_ticket` (reclamações via canal).
+  - Cancelamentos: contratos com status `D`/`I` ou OS "Abordagem Inicial do Cancelamento" — reaproveita cache que o K2Cob já sincroniza.
 
-## Etapas de implementação
+Descoberta prévia: rodar `ixc-list-any` para confirmar o endpoint exato de comodato e os campos disponíveis antes de finalizar o schema (endpoints candidatos: `cliente_contrato_comodato`, `comodato`, `fn_areceber` não; provavelmente `cliente_contrato_comodato`).
 
-### 1. Infra do segundo número
-- Cadastrar o novo `phone_number_id` na WABA K2 Network (feito no BSP/Meta Business).
-- Adicionar secrets: `WHATSAPP_LEMBRETE_PHONE_ID`, `WHATSAPP_LEMBRETE_DISPLAY_NUMBER`. Token da WABA é o mesmo (`WHATSAPP_CLOUD_TOKEN`).
-- Estender `_shared/whatsapp-cloud.ts` para aceitar `phone_id` override em `sendTemplate` / `sendMessage` (default continua o número atual). Sem quebrar chamadas existentes.
-- **Webhook único**: o webhook da Meta continua o mesmo (`whatsapp-webhook`). Adicionar roteamento por `metadata.phone_number_id` recebido no payload → decide se é fluxo K2Cob/K2Talks já existente ou o novo fluxo Lembrete D-1.
+## Schema (migração)
 
-### 2. Template HSM (você aprova na Meta)
-Sugestão de estrutura para eu já parametrizar no código:
-- Nome: `lembrete_vencimento_d1`
-- Vars: `{{1}}` nome, `{{2}}` valor, `{{3}}` data venc., `{{4}}` nº vouchers acumulados
-- Botões (quick reply): `Receber PIX` · `Não reconheço` · `Falar com atendente`
+```sql
+-- Cadastro de modelos consolidados (15-20 modelos)
+create table public.last_mile_equipamento_modelo (
+  id uuid primary key default gen_random_uuid(),
+  ixc_produto_id text unique,        -- id do produto no IXC
+  descricao text not null,
+  categoria text,                    -- 'ONT' | 'ROTEADOR' | 'ONU' | 'OUTRO' (classificação automática por regex + override manual)
+  fabricante text,
+  ativo boolean default true,
+  created_at timestamptz default now()
+);
 
-Me confirme os nomes exatos dos botões e o corpo final quando aprovar.
+-- Snapshot atual do parque instalado (1 linha por equipamento na casa do cliente)
+create table public.last_mile_equipamento (
+  id uuid primary key default gen_random_uuid(),
+  ixc_comodato_id text unique not null,
+  ixc_cliente_id text not null,
+  ixc_contrato_id text,
+  ixc_produto_id text,
+  modelo_id uuid references public.last_mile_equipamento_modelo(id),
+  mac text,
+  serial text,
+  status_comodato text,              -- E/D/B
+  data_comodato date,
+  contrato_status text,              -- A/D/I do contrato (para saber se cliente segue ativo)
+  cliente_nome text,
+  cliente_telefone text,
+  -- métricas pré-calculadas pelo cron para o painel ficar barato:
+  os_abertas_30d int default 0,
+  os_totais_90d int default 0,
+  atendimentos_90d int default 0,
+  cancelamento_flag boolean default false,
+  ultima_os_at timestamptz,
+  synced_at timestamptz default now()
+);
+create index on public.last_mile_equipamento (modelo_id);
+create index on public.last_mile_equipamento (ixc_cliente_id);
 
-### 3. Schedule dos disparos (D-1)
-- Nova tabela `lembrete_vencimento_alvo` (snapshot diário puxado do IXC de títulos com `data_vencimento = hoje+1` e status em aberto). Campos: `id, ixc_client_id, ixc_contract_id, phone, client_name, valor, data_vencimento, vouchers_ate_o_mes, dispatch_status, wa_message_id, created_at`.
-- Nova tabela `lembrete_vencimento_outreach` (log de envios) — mesmo padrão de `k2cob_outreach`.
-- Edge function `lembrete-vencimento-sync` — roda 1x/dia (cron 06:00) para popular o alvo.
-- Edge function `lembrete-vencimento-dispatch` — roda em batches de 40 msg/min (respeita rate limit da WABA) entre 08h e 18h. Filtra `crm_blacklist`, opt-out, contratos já cobertos por K2Cob (evita conflito de mensagens).
+grant select on public.last_mile_equipamento_modelo to authenticated;
+grant select on public.last_mile_equipamento to authenticated;
+grant all on public.last_mile_equipamento_modelo to service_role;
+grant all on public.last_mile_equipamento to service_role;
 
-### 4. IA de triagem (persona "Sofia")
-- Nova função `lembrete-vencimento-ai-respond` (padrão da Cecília). Persona objetiva: confirma dívida, envia PIX (reaproveita `ixc-pix.ts`), informa sobre sorteio.
-- Tools:
-  - `enviar_pix(contract_id)` — gera EMV via IXC.
-  - `handoff_cobranca()` → move conversa para fila K2Cob (`assigned_queue = 'k2cob'`) com nota interna.
-  - `handoff_suporte()` → move para fila Suporte do K2Talks.
-  - `escalar_humano()` — só em impasse.
-- Botão **"Receber PIX"** dispara direto o EMV (sem passar pela LLM) — mesmo padrão do K2Cob atual.
-- Cliente que não interage em 24h: encerra silencioso; a IA não persegue (D-1 é evento único).
+alter table public.last_mile_equipamento_modelo enable row level security;
+alter table public.last_mile_equipamento enable row level security;
 
-### 5. Fila `lembrete_d1` no K2Talks
-- Nova fila para visibilidade das conversas em andamento. Cards padrão: Disparados, Interagiram, PIX enviado, Pago, Handoff cobrança, Handoff suporte, Encerrados.
-- Reutiliza `QueueBucketModal` com paginação/busca já implementados.
-- Notificação push para admins quando taxa de handoff-suporte ultrapassar limiar (indica problema massivo de rede).
+create policy "TI/admin lê modelos" on public.last_mile_equipamento_modelo
+  for select to authenticated
+  using (public.has_role(auth.uid(),'admin') or public.has_role(auth.uid(),'ti') or public.has_role(auth.uid(),'supervisor'));
 
-### 6. Campanha "Pague em Dia & Concorra"
-- Tabela `adimplente_vouchers`: `user_id_ixc, contract_id, mes_referencia (YYYY-MM), qtd_vouchers, pago_em_dia (bool), created_at`.
-- Job mensal (dia 1º): varre títulos do mês anterior e credita **1 voucher acumulado + bônus de streak** (ex.: +1 por mês consecutivo em dia) para cada contrato pago até o vencimento.
-- Tabela `adimplente_sorteios`: `mes_referencia, ganhador_contract_id, valor_pix, sorteado_em`.
-- Edge function `adimplente-sortear` (manual/admin) — escolhe ganhador ponderado pela soma de vouchers do contrato.
-- **Cronograma da comunicação**:
-  - No template D-1: linha "🎁 Pagando em dia você concorre a R$X — você tem {{4}} vouchers acumulados".
-  - Após confirmação de pagamento (via watcher existente do K2Cob): mensagem opcional "Recebemos seu pagamento! +1 voucher para o sorteio de {{mes}}".
-  - No dia do sorteio: envio HSM ao ganhador + post interno para admins.
+create policy "TI/admin lê parque" on public.last_mile_equipamento
+  for select to authenticated
+  using (public.has_role(auth.uid(),'admin') or public.has_role(auth.uid(),'ti') or public.has_role(auth.uid(),'supervisor'));
 
-### 7. Roteamento de webhook (crítico)
-Toda mensagem recebida pela Meta chega no mesmo `whatsapp-webhook`. Nova regra logo no início:
-
-```text
-if metadata.phone_number_id == WHATSAPP_LEMBRETE_PHONE_ID:
-    → lembrete-vencimento-ai-respond
-else if número do OPA/IXC:
-    → repassar payload para webhook do OPA (fan-out opcional futuro)
-else:
-    → fluxo atual (K2Talks/K2Cob/Cecília)
+-- run log
+create table public.last_mile_sync_runs (
+  id uuid primary key default gen_random_uuid(),
+  started_at timestamptz default now(),
+  finished_at timestamptz,
+  status text,                       -- running/success/error
+  processados int default 0,
+  novos int default 0,
+  atualizados int default 0,
+  erros int default 0,
+  mensagem text
+);
+grant select on public.last_mile_sync_runs to authenticated;
+grant all on public.last_mile_sync_runs to service_role;
+alter table public.last_mile_sync_runs enable row level security;
+create policy "TI lê runs" on public.last_mile_sync_runs
+  for select to authenticated
+  using (public.has_role(auth.uid(),'admin') or public.has_role(auth.uid(),'ti'));
 ```
 
-Isso isola completamente o novo número dos fluxos existentes.
+## Edge functions
 
----
+1. `last-mile-sync-parque` — full sync noturno.
+   - Paginação em `cliente_contrato_comodato` (rp=500) filtrando `status=E`.
+   - Upsert em `last_mile_equipamento_modelo` (categoria auto por regex sobre descrição: `/ONT/i`, `/ROTEADOR|WIFI|MESH/i`, `/ONU/i`).
+   - Upsert em `last_mile_equipamento`.
+   - Complementa `cliente_nome/telefone` via join com `clientes_ixc` (evita chamada extra).
+   - Grava `last_mile_sync_runs`.
 
-## Perguntas antes de implementar
+2. `last-mile-sync-metricas` — roda logo depois.
+   - Para cada `ixc_cliente_id/contrato_id`, agrega `su_oss_chamado` (30/90d) e `su_ticket` (90d) a partir do IXC (batched).
+   - Marca `cancelamento_flag` se `contrato_status in ('D','I')` ou existe OS "Abordagem Inicial do Cancelamento" finalizada.
+   - Atualiza colunas pré-calculadas.
 
-1. **Datas de vencimento**: você citou 5 datas (5, 10, 15, 23, 30). Confirmo D-1 para todas (então disparos nos dias 4, 9, 14, 22 e 29)?
-2. **Valor do sorteio mensal**: valor fixo (ex.: R$ 500) ou percentual da arrecadação? E quantos ganhadores/mês?
-3. **Fórmula de vouchers**: `+1 por mês em dia` linear, ou com bônus de streak (ex.: 2º mês consecutivo = +2, 3º = +3)?
-4. **Handoff Suporte**: qual fila K2Talks existente devo usar (nome exato) ou crio `suporte_d1` nova?
-5. **Contrato já em atraso**: se um contrato entrou em atraso e o D-1 do próximo mês chega, disparo mesmo assim ou pulo enquanto houver título vencido em aberto?
+3. Cron via `pg_cron` diário 03:00 SP → dispara `last-mile-sync-parque` e, na sequência, `last-mile-sync-metricas`.
 
-Assim que você responder eu já começo pela infra do segundo número + tabelas + a função de sync (etapas 1 e 3), depois a IA e a campanha de sorteio.
+4. `last-mile-sync-now` (opcional, botão manual): dispara os dois em foreground para uso do TI.
+
+## UI
+
+Arquivos novos:
+- `src/hooks/useLastMile.ts` — queries agregadas.
+- `src/components/lastmile/LastMilePanel.tsx` — container.
+- `src/components/lastmile/LastMileKpis.tsx` — cards: Total instalado, ONTs, Roteadores, Modelos ativos, Última sync.
+- `src/components/lastmile/LastMileModelosTable.tsx` — tabela por modelo: qtd instalada, % OS abertas, taxa de cancelamento; ordenável.
+- `src/components/lastmile/LastMileEquipamentosModal.tsx` — drilldown por modelo (paginação 20, busca por MAC/serial/cliente, export CSV).
+- `src/components/lastmile/LastMileSyncBadge.tsx` — status + botão "Sincronizar agora" (admin/TI).
+
+Alteração em `src/pages/TI.tsx`:
+- Adicionar `<TabsTrigger value="last-mile">` com ícone `Router`/`Cable`.
+- `<TabsContent value="last-mile">` renderiza `<LastMilePanel />`.
+
+Layout segue o padrão `crm-scope` já usado na página.
+
+## Passos de execução
+
+1. Descobrir endpoint/campos reais de comodato via `ixc-list-any` (`ep=cliente_contrato_comodato`).
+2. Migração das 3 tabelas + policies + grants.
+3. Implementar `last-mile-sync-parque` e testar com `rp=50` limitando 1 página.
+4. Implementar `last-mile-sync-metricas` (batches de 200 clientes por vez).
+5. UI (aba + KPIs + tabela por modelo + drilldown).
+6. Cron 03:00 SP.
+7. Rodar sync manual, validar números, ajustar categorização de modelos.
+
+## Notas técnicas
+
+- Base grande (~15-20k contratos ativos): tudo pré-agregado por cron, front só faz `select ... group by modelo` com índices.
+- Nada pesado é chamado ao abrir a aba.
+- Categorização inicial dos modelos é automática, mas deixamos campo `categoria` editável (fase 2 opcional — admin de modelos).
+- Reaproveitamos `has_role` e `clientes_ixc` já existentes.
+
+Pronto para prosseguir?

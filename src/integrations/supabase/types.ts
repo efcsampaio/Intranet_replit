@@ -2345,6 +2345,167 @@ export type Database = {
           },
         ]
       }
+      last_mile_equipamento: {
+        Row: {
+          atendimentos_90d: number | null
+          cancelamento_flag: boolean | null
+          cliente_nome: string | null
+          cliente_telefone: string | null
+          contrato_status: string | null
+          contrato_status_internet: string | null
+          data_comodato: string | null
+          descricao: string | null
+          filial_id: string | null
+          id: string
+          ixc_cliente_id: string | null
+          ixc_comodato_id: string
+          ixc_contrato_id: string | null
+          ixc_produto_id: string | null
+          mac: string | null
+          metricas_synced_at: string | null
+          modelo_id: string | null
+          os_abertas_30d: number | null
+          os_totais_90d: number | null
+          patrimonio: string | null
+          serial: string | null
+          status_comodato: string | null
+          synced_at: string | null
+          ultima_os_at: string | null
+        }
+        Insert: {
+          atendimentos_90d?: number | null
+          cancelamento_flag?: boolean | null
+          cliente_nome?: string | null
+          cliente_telefone?: string | null
+          contrato_status?: string | null
+          contrato_status_internet?: string | null
+          data_comodato?: string | null
+          descricao?: string | null
+          filial_id?: string | null
+          id?: string
+          ixc_cliente_id?: string | null
+          ixc_comodato_id: string
+          ixc_contrato_id?: string | null
+          ixc_produto_id?: string | null
+          mac?: string | null
+          metricas_synced_at?: string | null
+          modelo_id?: string | null
+          os_abertas_30d?: number | null
+          os_totais_90d?: number | null
+          patrimonio?: string | null
+          serial?: string | null
+          status_comodato?: string | null
+          synced_at?: string | null
+          ultima_os_at?: string | null
+        }
+        Update: {
+          atendimentos_90d?: number | null
+          cancelamento_flag?: boolean | null
+          cliente_nome?: string | null
+          cliente_telefone?: string | null
+          contrato_status?: string | null
+          contrato_status_internet?: string | null
+          data_comodato?: string | null
+          descricao?: string | null
+          filial_id?: string | null
+          id?: string
+          ixc_cliente_id?: string | null
+          ixc_comodato_id?: string
+          ixc_contrato_id?: string | null
+          ixc_produto_id?: string | null
+          mac?: string | null
+          metricas_synced_at?: string | null
+          modelo_id?: string | null
+          os_abertas_30d?: number | null
+          os_totais_90d?: number | null
+          patrimonio?: string | null
+          serial?: string | null
+          status_comodato?: string | null
+          synced_at?: string | null
+          ultima_os_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "last_mile_equipamento_modelo_id_fkey"
+            columns: ["modelo_id"]
+            isOneToOne: false
+            referencedRelation: "last_mile_equipamento_modelo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      last_mile_equipamento_modelo: {
+        Row: {
+          ativo: boolean | null
+          categoria: string | null
+          created_at: string | null
+          descricao: string
+          fabricante: string | null
+          id: string
+          ixc_produto_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          ativo?: boolean | null
+          categoria?: string | null
+          created_at?: string | null
+          descricao: string
+          fabricante?: string | null
+          id?: string
+          ixc_produto_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          ativo?: boolean | null
+          categoria?: string | null
+          created_at?: string | null
+          descricao?: string
+          fabricante?: string | null
+          id?: string
+          ixc_produto_id?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      last_mile_sync_runs: {
+        Row: {
+          atualizados: number | null
+          erros: number | null
+          finished_at: string | null
+          id: string
+          mensagem: string | null
+          novos: number | null
+          processados: number | null
+          started_at: string | null
+          status: string | null
+          tipo: string
+        }
+        Insert: {
+          atualizados?: number | null
+          erros?: number | null
+          finished_at?: string | null
+          id?: string
+          mensagem?: string | null
+          novos?: number | null
+          processados?: number | null
+          started_at?: string | null
+          status?: string | null
+          tipo: string
+        }
+        Update: {
+          atualizados?: number | null
+          erros?: number | null
+          finished_at?: string | null
+          id?: string
+          mensagem?: string | null
+          novos?: number | null
+          processados?: number | null
+          started_at?: string | null
+          status?: string | null
+          tipo?: string
+        }
+        Relationships: []
+      }
       leads: {
         Row: {
           cdn_disney: boolean | null
