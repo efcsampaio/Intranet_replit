@@ -271,7 +271,6 @@ Deno.serve(async (req) => {
           continue;
         }
       }
-      }
 
       const nome = firstName(c.cliente_nome);
       const text = buildNudgeMessage(nome, nudgesEnviados + 1);
