@@ -127,12 +127,15 @@ Deno.serve(async (req) => {
     //    Isso cobre clientes que já saíram da fila renov_ia (foram para "Renovação"
     //    após handoff) mas continuam pendentes de assinatura no IXC.
     const since30d = new Date(Date.now() - 30 * 24 * 3600_000).toISOString();
-    const { data: outreachRows, error: outreachErr } = await admin
+    let outreachQuery = admin
       .from("renovacao_outreach")
-      .select("ixc_contrato_id, phone, sent_at")
+      .select("ixc_contrato_id, phone, sent_at, status")
       .gte("sent_at", since30d)
       .not("ixc_contrato_id", "is", null)
-      .order("sent_at", { ascending: false });
+      .order("sent_at", { ascending: false })
+      .limit(2000);
+    if (only_replied) outreachQuery = outreachQuery.eq("status", "replied");
+    const { data: outreachRows, error: outreachErr } = await outreachQuery;
     if (outreachErr) throw outreachErr;
 
     // dedup por contrato — mantém phone do outreach mais recente como fallback
