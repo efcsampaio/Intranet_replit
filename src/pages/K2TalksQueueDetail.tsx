@@ -282,12 +282,14 @@ const K2TalksQueueDetail = () => {
         d.setHours(0, 0, 0, 0);
         return d.toISOString();
       })();
-      const startOfMonthSP = (() => {
-        const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-        d.setDate(1);
-        d.setHours(0, 0, 0, 0);
-        return d.toISOString();
-      })();
+      const startOfMonthSP = (q.key === "renovacao" || q.key === "renov_ia")
+        ? periodStartISO
+        : (() => {
+            const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+            d.setDate(1);
+            d.setHours(0, 0, 0, 0);
+            return d.toISOString();
+          })();
 
       let fila = 0;
       let emAt = 0;
