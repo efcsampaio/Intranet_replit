@@ -421,19 +421,28 @@ const K2TalksQueueDetail = () => {
           if (iaPhonesInPeriod.size > 0) {
             const { data: convs } = await (supabase as any)
               .from("whatsapp_conversations")
-              .select("id, phone, queue_key")
+              .select("id, phone, queue_key, human_handoff, assigned_to")
               .in("queue_key", ["renov_ia", "renovacao"])
               .limit(20000);
+            // Agrupa por telefone para saber se houve toque humano em qualquer conversa daquele cliente
+            const humanTouchByPhone = new Map<string, boolean>();
             ((convs as any[]) ?? []).forEach((c) => {
               const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
-              if (iaPhonesInPeriod.has(t11)) {
-                iaHandoffConvIds.add(c.id);
-                iaHandoffConvIdsMonth.add(c.id);
-              }
+              if (!iaPhonesInPeriod.has(t11)) return;
+              iaHandoffConvIds.add(c.id);
+              iaHandoffConvIdsMonth.add(c.id);
+              const touched = !!c.human_handoff || !!c.assigned_to;
+              humanTouchByPhone.set(t11, (humanTouchByPhone.get(t11) || false) || touched);
             });
-            iaRenovados = iaPhonesInPeriod.size;
+            // Card "Renovados (IA)" mostra apenas os 100% IA (sem handoff nem atribuição humana)
+            let only100IA = 0;
+            iaPhonesInPeriod.forEach((t11) => {
+              if (!humanTouchByPhone.get(t11)) only100IA++;
+            });
+            iaRenovados = only100IA;
           }
         }
+
 
 
         if (isRenovIA) {
