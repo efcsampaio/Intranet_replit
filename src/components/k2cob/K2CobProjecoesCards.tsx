@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { TrendingDown, ShieldCheck, Lock, ExternalLink, History } from "lucide-react";
+import { TrendingDown, ShieldCheck, Lock, ExternalLink, History, CalendarClock, RefreshCw } from "lucide-react";
 import {
   useK2CobProjecoes,
   FONTE_LABELS,
@@ -12,6 +12,8 @@ import {
   type ProjecaoRow,
 } from "@/hooks/useK2CobProjecoes";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 import K2CobProjecoesHistoricoModal from "./K2CobProjecoesHistoricoModal";
 
@@ -23,35 +25,53 @@ const MES_LABELS = [
 ];
 
 export default function K2CobProjecoesCards() {
-  const { rows, loading, ano, mes, totals, save, inadimplenciaMinDias } = useK2CobProjecoes();
+  const current = useK2CobProjecoes(0);
+  const next = useK2CobProjecoes(1);
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
       setFilter({
         statusLabel: "bloqueio_auto",
-        minDias: inadimplenciaMinDias,
-        title: `Projeção de cancelamentos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
+        minDias: current.inadimplenciaMinDias,
+        title: `Projeção de cancelamentos · Inadimplência (${MES_LABELS[current.mes - 1]}/${current.ano})`,
         hint: `Contratos projetados a cruzar 90 dias de atraso até o fim do mês (mais os que já cancelaram no período).`,
-        projecao: { ano, mes },
+        projecao: { ano: current.ano, mes: current.mes },
         projViews: ["projetados", "cancelados", "retidos"],
         defaultProjView: "projetados",
       });
     } else {
       setFilter({
         statusLabel: "em_atraso",
-        minDias: inadimplenciaMinDias,
+        minDias: current.inadimplenciaMinDias,
         maxDias: 89,
-        title: `Retidos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
+        title: `Retidos · Inadimplência (${MES_LABELS[current.mes - 1]}/${current.ano})`,
         hint: `Contratos da projeção que voltaram a ficar ativos (retidos).`,
-        projecao: { ano, mes },
+        projecao: { ano: current.ano, mes: current.mes },
         projViews: ["projetados", "cancelados", "retidos"],
         defaultProjView: "retidos",
       });
     }
+  };
+
+  const syncNextMonth = async () => {
+    setSyncing(true);
+    const { data, error } = await supabase.functions.invoke("k2cob-sync-cancelamentos-proximo-mes", { body: {} });
+    setSyncing(false);
+    if (error) {
+      toast.error("Falha ao sincronizar OS de cancelamento", { description: String((error as any)?.message ?? error) });
+      return;
+    }
+    const total = Number((data as any)?.total_os ?? 0);
+    const cls = (data as any)?.classificacao ?? {};
+    toast.success(`Sincronizado: ${total} OS analisadas`, {
+      description: `Mudança: ${cls.mudanca_endereco ?? 0} · Insatisfação: ${cls.insatisfacao ?? 0} · Outros: ${cls.outros ?? 0}`,
+    });
+    await next.reload();
   };
 
   return (
@@ -67,34 +87,71 @@ export default function K2CobProjecoesCards() {
           Histórico
         </Button>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <ProjecaoCard
           title="Projeção de cancelamentos"
-          subtitle={`${MES_LABELS[mes - 1]}/${ano}`}
+          subtitle={`${MES_LABELS[current.mes - 1]}/${current.ano}`}
           icon={<TrendingDown className="h-4 w-4" />}
           tone="rose"
           mode="cancel"
-          rows={rows}
-          loading={loading}
+          rows={current.rows}
+          loading={current.loading}
           canEdit={canEdit}
-          save={save}
-          totalProj={totals.projetado_cancel}
-          totalReal={totals.real_cancel}
+          save={current.save}
+          totalProj={current.totals.projetado_cancel}
+          totalReal={current.totals.real_cancel}
           onOpenInadimplencia={() => openInadimplencia("cancel")}
         />
         <ProjecaoCard
           title="Retidos"
-          subtitle={`${MES_LABELS[mes - 1]}/${ano}`}
+          subtitle={`${MES_LABELS[current.mes - 1]}/${current.ano}`}
           icon={<ShieldCheck className="h-4 w-4" />}
           tone="emerald"
           mode="retido"
-          rows={rows}
-          loading={loading}
+          rows={current.rows}
+          loading={current.loading}
           canEdit={canEdit}
-          save={save}
-          totalProj={totals.projetado_retido}
-          totalReal={totals.real_retido}
+          save={current.save}
+          totalProj={current.totals.projetado_retido}
+          totalReal={current.totals.real_retido}
           onOpenInadimplencia={() => openInadimplencia("retido")}
+        />
+        <ProjecaoCard
+          title="Projeção próximo mês"
+          subtitle={`${MES_LABELS[next.mes - 1]}/${next.ano}`}
+          icon={<CalendarClock className="h-4 w-4" />}
+          tone="amber"
+          mode="cancel"
+          rows={next.rows}
+          loading={next.loading}
+          canEdit={false}
+          save={next.save}
+          totalProj={next.totals.projetado_cancel}
+          totalReal={next.totals.real_cancel}
+          onOpenInadimplencia={() => {
+            setFilter({
+              statusLabel: "bloqueio_auto",
+              minDias: next.inadimplenciaMinDias,
+              title: `Projeção próximo mês · Inadimplência (${MES_LABELS[next.mes - 1]}/${next.ano})`,
+              hint: `Contratos projetados a cruzar 90 dias de atraso no próximo mês.`,
+              projecao: { ano: next.ano, mes: next.mes },
+              projViews: ["projetados", "cancelados", "retidos"],
+              defaultProjView: "projetados",
+            });
+          }}
+          headerExtra={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={syncNextMonth}
+              disabled={syncing}
+              className="h-6 px-2 border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 hover:text-amber-100 text-[11px]"
+              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês e classificar por motivo"
+            >
+              <RefreshCw className={`h-3 w-3 mr-1 ${syncing ? "animate-spin" : ""}`} />
+              Sincronizar
+            </Button>
+          }
         />
       </div>
       <K2CobAlvoListDialog
@@ -106,6 +163,7 @@ export default function K2CobProjecoesCards() {
     </>
   );
 }
+
 
 function ProjecaoCard({
   title,
