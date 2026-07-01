@@ -3,7 +3,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { TrendingDown, ShieldCheck, Lock, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TrendingDown, ShieldCheck, Lock, ExternalLink, History } from "lucide-react";
 import {
   useK2CobProjecoes,
   FONTE_LABELS,
@@ -12,6 +13,7 @@ import {
 } from "@/hooks/useK2CobProjecoes";
 import { useAuth } from "@/contexts/AuthContext";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
+import K2CobProjecoesHistoricoModal from "./K2CobProjecoesHistoricoModal";
 
 type Mode = "cancel" | "retido";
 
@@ -25,6 +27,7 @@ export default function K2CobProjecoesCards() {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
@@ -53,6 +56,17 @@ export default function K2CobProjecoesCards() {
 
   return (
     <>
+      <div className="flex items-center justify-end mb-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setHistoryOpen(true)}
+          className="border-cyan-500/30 bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200 h-7"
+        >
+          <History className="h-3.5 w-3.5 mr-1" />
+          Histórico
+        </Button>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <ProjecaoCard
           title="Projeção de cancelamentos"
@@ -88,6 +102,7 @@ export default function K2CobProjecoesCards() {
         onOpenChange={(v) => !v && setFilter(null)}
         filter={filter}
       />
+      <K2CobProjecoesHistoricoModal open={historyOpen} onOpenChange={setHistoryOpen} />
     </>
   );
 }
