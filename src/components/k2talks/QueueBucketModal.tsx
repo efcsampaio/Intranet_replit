@@ -420,7 +420,7 @@ export default function QueueBucketModal({
       setRows(result);
       setLoading(false);
     })();
-  }, [open, bucket, queue.key, queue.conversations_table]);
+  }, [open, bucket, queue.key, queue.conversations_table, periodStartISO]);
 
   // Merge operators from queue agents with anyone already responsible (covers users that
   // attended and were later removed from queue but still appear in encerradas)
