@@ -660,6 +660,22 @@ const K2TalksQueueDetail = () => {
           });
         }
 
+        // Fallback filas Lembrete D-1 / Suporte HD1: nomes em lembrete_vencimento_alvo por telefone
+        const nameByLembretePhone = new Map<string, string>();
+        if ((q.key === "lembrete_d1" || q.key === "suporte_hd1") && phones.length > 0) {
+          try {
+            const { data: lemb } = await (supabase as any)
+              .from("lembrete_vencimento_alvo")
+              .select("phone,cliente_nome")
+              .in("phone", phones);
+            ((lemb as any) ?? []).forEach((c: any) => {
+              if (c.phone && c.cliente_nome && !nameByLembretePhone.has(c.phone))
+                nameByLembretePhone.set(c.phone, c.cliente_nome);
+            });
+          } catch { /* tabela pode não existir ainda */ }
+        }
+
+
 
         rows = wcRows.map((r: any) => {
           const local = r.phone?.startsWith("55") ? r.phone.slice(2) : r.phone;
@@ -671,7 +687,9 @@ const K2TalksQueueDetail = () => {
               nameByPhone.get(local) ??
               nameByPhoneFull.get(r.phone) ??
               nameByRenovacaoPhone.get(local) ??
+              nameByLembretePhone.get(r.phone) ??
               null,
+
             phone: r.phone,
             status: r.human_handoff ? "handoff" : r.status,
             last_message_at: r.last_message_at,
