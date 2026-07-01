@@ -139,7 +139,7 @@ export function K2TalksDashboard() {
         return { data: all };
       };
 
-      const [logRes, optRes, k2cobMsgsRes, waMsgsRes, k2cobTplRes, waTplRes] = await Promise.all([
+      const [logRes, optRes, k2cobMsgsRes, waMsgsRes, k2cobTplRes, waTplRes, renovTplRes] = await Promise.all([
         // Compliance log (motivos de bloqueio)
         fetchAll((from, to) =>
           supabase
@@ -188,6 +188,16 @@ export function K2TalksDashboard() {
             .from("whatsapp_outreach" as any)
             .select("id, sent_at, phone, status")
             .eq("status", "success")
+            .gte("sent_at", since)
+            .order("sent_at", { ascending: false })
+            .range(from, to),
+        ),
+        // Templates Meta Renovação IA (renovacao_outreach)
+        fetchAll((from, to) =>
+          supabase
+            .from("renovacao_outreach" as any)
+            .select("id, sent_at, phone, status, template_name")
+            .in("status", ["sent", "delivered", "read", "replied"])
             .gte("sent_at", since)
             .order("sent_at", { ascending: false })
             .range(from, to),
@@ -275,9 +285,23 @@ export function K2TalksDashboard() {
         });
       });
 
+      // Templates Meta — Renovação IA (renovacao_outreach)
+      const renovTpls = (renovTplRes.data as any[]) ?? [];
+      renovTpls.forEach((t: any) => {
+        merged.push({
+          id: seq++,
+          phone: t.phone ?? "",
+          queue_key: "renov_ia",
+          function_name: "template-meta",
+          status: "sent",
+          reason: null,
+          sent_at: t.sent_at,
+        });
+      });
+
       setRows(merged);
       setOptouts(((optRes.data as any) ?? []) as { created_at: string }[]);
-      setTemplatesCount(k2cobTpls.length + waTpls.length);
+      setTemplatesCount(k2cobTpls.length + waTpls.length + renovTpls.length);
 
       // Distribuição por template (deriva do bucket_key + dias_atraso_at_send)
       const tplMap = new Map<string, number>();
@@ -288,6 +312,10 @@ export function K2TalksDashboard() {
       if (waTpls.length > 0) {
         tplMap.set("crm/retenção (whatsapp_outreach)", (tplMap.get("crm/retenção (whatsapp_outreach)") ?? 0) + waTpls.length);
       }
+      renovTpls.forEach((t: any) => {
+        const name = t.template_name || "renovacao (sem nome)";
+        tplMap.set(name, (tplMap.get(name) ?? 0) + 1);
+      });
       const breakdown = Array.from(tplMap.entries())
         .map(([template, count]) => ({ template, count }))
         .sort((a, b) => b.count - a.count);
