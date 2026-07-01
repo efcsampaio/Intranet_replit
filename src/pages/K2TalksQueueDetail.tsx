@@ -412,9 +412,10 @@ const K2TalksQueueDetail = () => {
               .limit(5000);
             ((renovs as any[]) ?? []).forEach((r) => {
               const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
-              if (t11) iaRenovPhones11.add(t11);
               const ids = tel11ToConvIds.get(t11);
               if (!ids) return;
+              // Só marca como "via Cecília" quando o telefone renovado bate com uma conversa da persona.
+              if (t11) iaRenovPhones11.add(t11);
               ids.forEach((cid) => {
                 iaHandoffConvIds.add(cid);
                 iaHandoffConvIdsMonth.add(cid);
