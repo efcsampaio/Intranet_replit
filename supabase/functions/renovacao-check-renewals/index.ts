@@ -329,11 +329,20 @@ Deno.serve(async (req) => {
 
         let subs: any[] = [];
         if (adminIds.length > 0) {
+          // Ordena por updated_at desc para pegar o endpoint mais recente por usuário.
           const { data: subRows } = await admin
             .from("push_subscriptions")
-            .select("endpoint, p256dh, auth")
-            .in("user_id", adminIds);
-          subs = subRows ?? [];
+            .select("endpoint, p256dh, auth, user_id, updated_at")
+            .in("user_id", adminIds)
+            .order("updated_at", { ascending: false });
+          // Dedup: 1 push por admin (dispositivo mais recente), evitando flood
+          // quando o usuário tem múltiplos navegadores/celulares registrados.
+          const seenUsers = new Set<string>();
+          subs = (subRows ?? []).filter((s: any) => {
+            if (seenUsers.has(s.user_id)) return false;
+            seenUsers.add(s.user_id);
+            return true;
+          });
         }
 
         const stale: string[] = [];
