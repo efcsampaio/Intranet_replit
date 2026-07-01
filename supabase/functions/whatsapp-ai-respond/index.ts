@@ -1760,6 +1760,21 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       if (finalContent) {
         reply = finalContent;
       } else if (!reply && !sideEffectSent) {
+        console.warn("[ai] resposta vazia", {
+          iter,
+          finishReason,
+          hasToolCalls: !!choice.tool_calls?.length,
+          usage: aiJson.usage,
+          model: activeModel,
+        });
+        // Retry uma vez SEM tools para forçar texto — só se ainda não estivermos no last iter.
+        if (!isLastIter) {
+          chatMessages.push({
+            role: "user",
+            content: "Continue a conversa respondendo em texto agora, de forma natural e curta.",
+          });
+          continue;
+        }
         reply = "Desculpe, não consegui gerar uma resposta agora. Pode reformular? 🙏";
       }
       break;
