@@ -111,6 +111,8 @@ export function RenovacaoOutreachKpis() {
   const falha = kpis?.falha ?? 0;
   const reagendados = kpis?.reagendados_60d ?? 0;
   const renovados = kpis?.renovados ?? 0;
+  const renov100 = kpis?.renovados_100_ia ?? 0;
+  const renovHumano = kpis?.renovados_com_humano ?? 0;
   const successRate = total > 0 ? Math.round((sucesso / total) * 100) : 0;
   const renovRate = sucesso > 0 ? Math.round((renovados / sucesso) * 100) : 0;
 
@@ -144,7 +146,7 @@ export function RenovacaoOutreachKpis() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         <KpiBox
           icon={Send}
           label="Disparos"
@@ -165,10 +167,19 @@ export function RenovacaoOutreachKpis() {
         />
         <KpiBox
           icon={Sparkles}
-          label="Renovados"
-          value={renovados}
-          sub={sucesso > 0 ? `${renovRate}% dos contatados` : "Pós-disparo"}
+          label="Renovados · 100% IA"
+          value={renov100}
+          sub={renovados > 0 ? `${Math.round((renov100 / renovados) * 100)}% do total` : "Sem intervenção humana"}
           colorClass="from-fuchsia-500/20 to-fuchsia-700/5 border-fuchsia-500/30 text-fuchsia-300"
+          loading={isLoading}
+          onClick={renovados > 0 ? () => setDetail("renovados") : undefined}
+        />
+        <KpiBox
+          icon={Sparkles}
+          label="Renovados · c/ humano"
+          value={renovHumano}
+          sub={renovados > 0 ? `${Math.round((renovHumano / renovados) * 100)}% do total · ${renovados} no piloto` : "IA + operador"}
+          colorClass="from-violet-500/20 to-violet-700/5 border-violet-500/30 text-violet-300"
           loading={isLoading}
           onClick={renovados > 0 ? () => setDetail("renovados") : undefined}
         />
@@ -191,6 +202,12 @@ export function RenovacaoOutreachKpis() {
           onClick={reagendados > 0 ? () => setDetail("reagendados") : undefined}
         />
       </div>
+
+      <div className="mt-2 text-xs text-slate-400 text-right">
+        Total renovado no piloto: <span className="text-fuchsia-300 font-semibold">{renovados}</span>
+        {" "}({renov100} 100% IA + {renovHumano} c/ humano{renov100 + renovHumano !== renovados ? ` · ${renovados - renov100 - renovHumano} sem match de conversa` : ""})
+      </div>
+
 
       <div className="mt-3">
         <RenovacaoHourlyTrend />
