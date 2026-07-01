@@ -108,6 +108,8 @@ Deno.serve(async (req) => {
     const dry_run: boolean = body.dry_run === true;
     const force: boolean = body.force === true;
     const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
+    const limit: number = Math.min(Math.max(Number(body.limit ?? 120), 1), 500);
+    const only_replied: boolean = body.only_replied !== false; // default true
 
     if (!force && !insideBusinessWindow()) {
       return new Response(JSON.stringify({ ok: true, skipped: "fora_do_horario_comercial" }), {
