@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
   // 1) Discovery: explorar /desbloqueio_confianca (existe) com vários formatos
   if (discover) {
     const cid = String(ixc_contrato_id ?? "1");
-    const tries: Array<[string, string, any, string?, boolean]> = [
+    const tries: Array<[string, string, any, string | undefined, boolean]> = [
       // FORM ENCODED (padrão IXC)
       ["POST", "/desbloqueio_confianca", { page: "1", rp: "5" }, "listar", true],
       ["POST", "/desbloqueio_confianca", { qtype: "id_cliente_contrato", query: cid, oper: "=", page: "1", rp: "5" }, "listar", true],
