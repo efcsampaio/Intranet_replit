@@ -687,7 +687,9 @@ const K2TalksQueueDetail = () => {
               nameByPhone.get(local) ??
               nameByPhoneFull.get(r.phone) ??
               nameByRenovacaoPhone.get(local) ??
+              nameByLembretePhone.get(r.phone) ??
               null,
+
             phone: r.phone,
             status: r.human_handoff ? "handoff" : r.status,
             last_message_at: r.last_message_at,
