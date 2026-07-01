@@ -240,12 +240,11 @@ export default function K2CobProjecoesHistoricoModal({
                   </div>
 
                   <BaseInadimplenciaSection
-                    ano={mesSelecionado.ano}
-                    mes={mesSelecionado.mes}
-                    projetado={mesSelecionado.breakdown.inadimplencia.projetado_cancel}
-                    retidos={mesSelecionado.breakdown.inadimplencia.real_retido}
-                    cancelados={mesSelecionado.breakdown.inadimplencia.real_cancel}
+                    meses={dados}
+                    initialAno={mesSelecionado.ano}
+                    initialMes={mesSelecionado.mes}
                   />
+
                 </>
               )}
             </section>
