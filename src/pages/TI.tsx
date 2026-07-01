@@ -69,6 +69,18 @@ const TI = () => {
             </div>
             <TorreControlePanel />
           </TabsContent>
+
+          <TabsContent value="last-mile" className="mt-4">
+            <div className="mb-3 rounded-lg border border-cyan-500/30 bg-gradient-to-r from-cyan-500/10 to-blue-500/10 p-4">
+              <h2 className="text-base font-semibold text-cyan-300 flex items-center gap-2">
+                <Cable className="h-4 w-4" /> Last Mile
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Parque de equipamentos em comodato na casa do cliente (ONT, roteador) cruzado com OS, atendimentos e cancelamentos. Sincronização automática às 03:00 SP.
+              </p>
+            </div>
+            <LastMilePanel />
+          </TabsContent>
         </Tabs>
       </main>
     </div>
