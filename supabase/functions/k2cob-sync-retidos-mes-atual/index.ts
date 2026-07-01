@@ -23,9 +23,22 @@ async function ixcRequest(endpoint: string, payload: Record<string, unknown>, li
     Authorization: `Basic ${btoa(API_TOKEN)}`,
   };
   if (listAll) headers["ixcsoft"] = "listar";
-  const res = await fetch(`${IXC_BASE_URL}/${endpoint}`, { method: "POST", headers, body: params.toString() });
-  const text = await res.text();
-  try { return JSON.parse(text); } catch { throw new Error(`IXC ${endpoint} non-json: ${text.slice(0, 200)}`); }
+  let lastErr: unknown = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(`${IXC_BASE_URL}/${endpoint}`, { method: "POST", headers, body: params.toString() });
+      const text = await res.text();
+      try { return JSON.parse(text); } catch {
+        lastErr = new Error(`IXC ${endpoint} non-json (attempt ${attempt}): ${text.slice(0, 160)}`);
+        console.warn(String(lastErr));
+      }
+    } catch (e) {
+      lastErr = e;
+      console.warn(`IXC ${endpoint} fetch failed (attempt ${attempt}):`, e);
+    }
+    if (attempt < 3) await new Promise((r) => setTimeout(r, 800 * attempt));
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
 async function findAbordagemAssuntoId(): Promise<string[]> {
