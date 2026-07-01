@@ -334,7 +334,7 @@ function FonteRow({
             value={real}
             disabled={!canEdit || realAuto}
             onChange={(v) => save(row.fonte, { [realField]: v } as any)}
-            tone={tone === "rose" ? "text-rose-300" : "text-emerald-300"}
+            tone={accentText}
             label="real"
           />
           <span className="text-white/60">/</span>
