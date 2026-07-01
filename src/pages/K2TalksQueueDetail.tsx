@@ -151,6 +151,20 @@ const K2TalksQueueDetail = () => {
   const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | "outcome_vencemos" | "outcome_perdemos" | "outcome_parou" | "ia_renovados" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
+  // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
+  const [periodKey, setPeriodKey] = useState<"mes" | "3m" | "6m" | "ano">("mes");
+  const showPeriodFilter = queueKey === "renovacao" || queueKey === "renov_ia";
+  const periodStartISO = useMemo(() => {
+    const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+    const d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    if (periodKey === "mes") d.setDate(1);
+    else if (periodKey === "3m") { d.setMonth(now.getMonth() - 2); d.setDate(1); }
+    else if (periodKey === "6m") { d.setMonth(now.getMonth() - 5); d.setDate(1); }
+    else if (periodKey === "ano") { d.setMonth(0); d.setDate(1); }
+    return d.toISOString();
+  }, [periodKey]);
+  const periodLabel = periodKey === "mes" ? "mês atual" : periodKey === "3m" ? "últimos 3 meses" : periodKey === "6m" ? "últimos 6 meses" : "este ano";
 
   const isAdmin = user?.role === "admin";
   const isGlobalSupervisor = (user?.role as string) === "supervisor";
@@ -268,12 +282,14 @@ const K2TalksQueueDetail = () => {
         d.setHours(0, 0, 0, 0);
         return d.toISOString();
       })();
-      const startOfMonthSP = (() => {
-        const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-        d.setDate(1);
-        d.setHours(0, 0, 0, 0);
-        return d.toISOString();
-      })();
+      const startOfMonthSP = (q.key === "renovacao" || q.key === "renov_ia")
+        ? periodStartISO
+        : (() => {
+            const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+            d.setDate(1);
+            d.setHours(0, 0, 0, 0);
+            return d.toISOString();
+          })();
 
       let fila = 0;
       let emAt = 0;
@@ -696,6 +712,14 @@ const K2TalksQueueDetail = () => {
     load();
   }, [queueKey]);
 
+  // Recarrega apenas os KPIs quando o período muda (evita reload total da fila).
+  useEffect(() => {
+    if (!queue) return;
+    if (queue.key !== "renovacao" && queue.key !== "renov_ia") return;
+    loadQueueStats(queue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodKey, queue?.key]);
+
   // tick para "tempo desde"
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15_000);
@@ -1016,6 +1040,19 @@ const K2TalksQueueDetail = () => {
                         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                         Atualizar
                       </Button>
+                      {showPeriodFilter && (
+                        <Select value={periodKey} onValueChange={(v) => setPeriodKey(v as any)}>
+                          <SelectTrigger className="h-8 text-xs bg-slate-900/70 border-slate-700 text-slate-200">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="mes">Mês atual</SelectItem>
+                            <SelectItem value="3m">Últimos 3 meses</SelectItem>
+                            <SelectItem value="6m">Últimos 6 meses</SelectItem>
+                            <SelectItem value="ano">Este ano</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1432,6 +1469,8 @@ const K2TalksQueueDetail = () => {
           onOpenChange={(o) => !o && setBucket(null)}
           bucket={bucket as any}
           queue={queue}
+          periodStartISO={showPeriodFilter ? periodStartISO : undefined}
+          periodLabel={showPeriodFilter ? periodLabel : undefined}
           onOpenConv={(c) => {
             setBucket(null);
             setOpenedConv(c);

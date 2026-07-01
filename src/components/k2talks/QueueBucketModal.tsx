@@ -89,12 +89,16 @@ export default function QueueBucketModal({
   bucket,
   queue,
   onOpenConv,
+  periodStartISO,
+  periodLabel,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   bucket: QueueBucket;
   queue: Queue;
   onOpenConv?: (c: ConvRow) => void;
+  periodStartISO?: string;
+  periodLabel?: string;
 }) {
   const [rows, setRows] = useState<ConvRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -152,7 +156,7 @@ export default function QueueBucketModal({
     if (!open) return;
     setLoading(true);
     (async () => {
-      const monthISO = startOfMonthSP();
+      const monthISO = periodStartISO ?? startOfMonthSP();
       let result: ConvRow[] = [];
 
       if (queue.conversations_table === "whatsapp_conversations") {
@@ -416,7 +420,7 @@ export default function QueueBucketModal({
       setRows(result);
       setLoading(false);
     })();
-  }, [open, bucket, queue.key, queue.conversations_table]);
+  }, [open, bucket, queue.key, queue.conversations_table, periodStartISO]);
 
   // Merge operators from queue agents with anyone already responsible (covers users that
   // attended and were later removed from queue but still appear in encerradas)
@@ -473,6 +477,7 @@ export default function QueueBucketModal({
           </DialogTitle>
           <DialogDescription className="text-slate-400">
             {queue.name} — {filteredRows.length} {filteredRows.length === 1 ? "conversa" : "conversas"}
+            {periodLabel ? ` · período: ${periodLabel}` : ""}
           </DialogDescription>
         </DialogHeader>
         {showOperatorFilter && (
