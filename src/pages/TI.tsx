@@ -8,7 +8,8 @@ import { Map } from "lucide-react";
 import { pageBgClass } from "@/lib/theme";
 import DevMonitorNap from "@/pages/DevMonitorNap";
 import TorreControlePanel from "@/components/torre/TorreControlePanel";
-import { Radio } from "lucide-react";
+import LastMilePanel from "@/components/lastmile/LastMilePanel";
+import { Radio, Cable } from "lucide-react";
 
 const TI = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
