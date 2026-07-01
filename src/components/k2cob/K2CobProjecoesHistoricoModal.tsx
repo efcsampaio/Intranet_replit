@@ -153,9 +153,11 @@ export default function K2CobProjecoesHistoricoModal({
       }))
     : [];
 
+  const tooltipCursor = { fill: "rgba(148,163,184,0.08)" } as const;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl bg-[#0a0f1d] border-white/10 text-white">
+      <DialogContent className="max-w-5xl bg-[#0a0f1d] border-white/10 text-white max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-white">
             Histórico de projeções · Cancelamentos vs Retidos
@@ -175,6 +177,7 @@ export default function K2CobProjecoesHistoricoModal({
                     <XAxis dataKey="label" stroke="#ffffff80" fontSize={11} />
                     <YAxis stroke="#ffffff80" fontSize={11} />
                     <Tooltip
+                      cursor={tooltipCursor}
                       contentStyle={{
                         background: "#0a0f1d",
                         border: "1px solid #ffffff20",
@@ -220,6 +223,7 @@ export default function K2CobProjecoesHistoricoModal({
                         <XAxis dataKey="fonte" stroke="#ffffff80" fontSize={11} />
                         <YAxis stroke="#ffffff80" fontSize={11} />
                         <Tooltip
+                          cursor={tooltipCursor}
                           contentStyle={{
                             background: "#0a0f1d",
                             border: "1px solid #ffffff20",
@@ -233,6 +237,14 @@ export default function K2CobProjecoesHistoricoModal({
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
+
+                  <BaseInadimplenciaSection
+                    ano={mesSelecionado.ano}
+                    mes={mesSelecionado.mes}
+                    projetado={mesSelecionado.breakdown.inadimplencia.projetado_cancel}
+                    retidos={mesSelecionado.breakdown.inadimplencia.real_retido}
+                    cancelados={mesSelecionado.breakdown.inadimplencia.real_cancel}
+                  />
                 </>
               )}
             </section>
@@ -240,6 +252,174 @@ export default function K2CobProjecoesHistoricoModal({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+type BaseRow = {
+  ixc_contract_id: string;
+  nome: string | null;
+  dias_atraso_snapshot: number | null;
+  dias_atraso_atual: number | null;
+  status_atual: string | null;
+  categoria: "cancelado" | "retido" | "em_aberto";
+  data_cancelamento: string | null;
+};
+
+function BaseInadimplenciaSection({
+  ano,
+  mes,
+  projetado,
+  retidos,
+  cancelados,
+}: {
+  ano: number;
+  mes: number;
+  projetado: number;
+  retidos: number;
+  cancelados: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [rows, setRows] = useState<BaseRow[]>([]);
+  const [filtro, setFiltro] = useState<"todos" | "cancelado" | "retido" | "em_aberto">("todos");
+  const [busca, setBusca] = useState("");
+
+  useEffect(() => {
+    if (!open || rows.length > 0) return;
+    let cancel = false;
+    (async () => {
+      setLoading(true);
+      const { data, error } = await supabase.rpc(
+        "k2cob_projecao_inadimplencia_lista" as any,
+        { p_ano: ano, p_mes: mes }
+      );
+      if (cancel) return;
+      if (!error && data) setRows(data as BaseRow[]);
+      setLoading(false);
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, [open, ano, mes, rows.length]);
+
+  // Reset ao trocar de mês
+  useEffect(() => {
+    setRows([]);
+    setOpen(false);
+  }, [ano, mes]);
+
+  const filtered = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (filtro !== "todos" && r.categoria !== filtro) return false;
+      if (q && !(r.nome ?? "").toLowerCase().includes(q) && !r.ixc_contract_id.includes(q)) return false;
+      return true;
+    });
+  }, [rows, filtro, busca]);
+
+  return (
+    <div className="mt-4 rounded-md border border-white/10 bg-white/[0.02]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-3 py-2 text-sm text-white/80 hover:bg-white/[0.03]"
+      >
+        <span className="font-medium">Base de inadimplência do mês</span>
+        <span className="text-xs text-white/60">
+          Projetados: <b className="text-slate-200">{projetado}</b> · Cancelados:{" "}
+          <b className="text-rose-300">{cancelados}</b> · Retidos:{" "}
+          <b className="text-emerald-300">{retidos}</b> · {open ? "ocultar" : "ver"}
+        </span>
+      </button>
+
+      {open && (
+        <div className="p-3 border-t border-white/10 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {(["todos", "em_aberto", "cancelado", "retido"] as const).map((f) => (
+              <Button
+                key={f}
+                size="sm"
+                variant={filtro === f ? "default" : "outline"}
+                onClick={() => setFiltro(f)}
+                className="h-7 text-xs"
+              >
+                {f === "todos"
+                  ? "Todos"
+                  : f === "em_aberto"
+                    ? "Em aberto"
+                    : f === "cancelado"
+                      ? "Cancelados"
+                      : "Retidos"}
+              </Button>
+            ))}
+            <input
+              placeholder="Buscar por nome ou contrato…"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              className="flex-1 min-w-[200px] bg-[#0a0f1d] border border-white/20 rounded-md px-2 py-1 text-sm text-white placeholder:text-white/40"
+            />
+          </div>
+
+          {loading ? (
+            <div className="h-24 flex items-center justify-center text-white/60">
+              <Loader2 className="h-4 w-4 animate-spin mr-2" /> Carregando base…
+            </div>
+          ) : (
+            <div className="max-h-72 overflow-y-auto rounded border border-white/10">
+              <table className="w-full text-xs">
+                <thead className="bg-white/[0.04] text-white/70 sticky top-0">
+                  <tr>
+                    <th className="text-left px-2 py-1.5">Contrato</th>
+                    <th className="text-left px-2 py-1.5">Cliente</th>
+                    <th className="text-right px-2 py-1.5">Dias atraso (snap)</th>
+                    <th className="text-right px-2 py-1.5">Dias atraso (hoje)</th>
+                    <th className="text-left px-2 py-1.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((r) => (
+                    <tr key={r.ixc_contract_id} className="border-t border-white/5 hover:bg-white/[0.03]">
+                      <td className="px-2 py-1.5 text-white/70">{r.ixc_contract_id}</td>
+                      <td className="px-2 py-1.5 text-white/90">{r.nome ?? "—"}</td>
+                      <td className="px-2 py-1.5 text-right text-white/70">
+                        {r.dias_atraso_snapshot ?? "—"}
+                      </td>
+                      <td className="px-2 py-1.5 text-right text-white/70">
+                        {r.dias_atraso_atual ?? "—"}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <span
+                          className={
+                            r.categoria === "retido"
+                              ? "text-emerald-300"
+                              : r.categoria === "cancelado"
+                                ? "text-rose-300"
+                                : "text-slate-300"
+                          }
+                        >
+                          {r.categoria === "retido"
+                            ? "Retido"
+                            : r.categoria === "cancelado"
+                              ? "Cancelado"
+                              : "Em aberto"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {filtered.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-2 py-6 text-center text-white/50">
+                        Nenhum contrato encontrado.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
