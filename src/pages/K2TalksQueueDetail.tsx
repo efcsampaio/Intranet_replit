@@ -1469,6 +1469,8 @@ const K2TalksQueueDetail = () => {
           onOpenChange={(o) => !o && setBucket(null)}
           bucket={bucket as any}
           queue={queue}
+          periodStartISO={showPeriodFilter ? periodStartISO : undefined}
+          periodLabel={showPeriodFilter ? periodLabel : undefined}
           onOpenConv={(c) => {
             setBucket(null);
             setOpenedConv(c);
