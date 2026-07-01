@@ -152,19 +152,25 @@ function normalizePhone(jid: string): string {
   return (jid || "").replace(/@.*$/, "").replace(/\D/g, "");
 }
 
-function extractMetaCloudIncoming(payload: any): null | { ignored?: string; phone?: string; text?: string; key?: any; pushName?: string; metadata?: Record<string, unknown> } {
+function extractMetaCloudIncoming(payload: any): null | { ignored?: string; phone?: string; text?: string; key?: any; pushName?: string; metadata?: Record<string, unknown>; phoneNumberId?: string; buttonPayload?: string } {
   if (payload?.object !== "whatsapp_business_account" && !Array.isArray(payload?.entry)) return null;
   const changes = (payload.entry || []).flatMap((entry: any) => entry?.changes || []);
   const value = changes.find((change: any) => change?.field === "messages" || change?.value?.messaging_product === "whatsapp")?.value;
   const msg = value?.messages?.[0];
   const statuses = Array.isArray(value?.statuses) ? value.statuses : [];
+  const phoneNumberId = value?.metadata?.phone_number_id ? String(value.metadata.phone_number_id) : undefined;
   if (!msg && statuses.length > 0) {
-    return { ignored: "meta_status_batch", statuses } as any;
+    return { ignored: "meta_status_batch", statuses, phoneNumberId } as any;
   }
-  if (!msg) return { ignored: "meta_status_or_empty" };
+  if (!msg) return { ignored: "meta_status_or_empty", phoneNumberId };
 
   const phone = normalizePhone(msg.from || "");
   const pushName = value?.contacts?.[0]?.profile?.name;
+  const buttonPayload =
+    msg.button?.payload ??
+    msg.interactive?.button_reply?.id ??
+    msg.interactive?.list_reply?.id ??
+    undefined;
   const text =
     msg.text?.body ??
     msg.button?.text ??
@@ -179,8 +185,10 @@ function extractMetaCloudIncoming(payload: any): null | { ignored?: string; phon
     phone,
     text,
     pushName,
+    phoneNumberId,
+    buttonPayload,
     key: { id: msg.id, remoteJid: `${phone}@s.whatsapp.net`, fromMe: false },
-    metadata: { provider: "whatsapp_cloud", message_id: msg.id, message_type: msg.type, raw: msg },
+    metadata: { provider: "whatsapp_cloud", message_id: msg.id, message_type: msg.type, phone_number_id: phoneNumberId, raw: msg },
   };
 }
 
