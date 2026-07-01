@@ -290,9 +290,10 @@ function BaseInadimplenciaSection({
     (async () => {
       setLoading(true);
       const { data, error } = await supabase.rpc(
-        "k2cob_projecao_inadimplencia_lista" as any,
+        "k2cob_projecao_inadimplencia_base_lista" as any,
         { p_ano: ano, p_mes: mes }
       );
+      if (error) console.error("[base inadimplência]", error);
       if (cancel) return;
       if (!error && data) setRows(data as BaseRow[]);
       setLoading(false);
