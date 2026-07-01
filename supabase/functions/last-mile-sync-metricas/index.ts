@@ -60,35 +60,33 @@ Deno.serve(async (req) => {
     const clientes = Array.from(new Set((equips ?? []).map(e => e.ixc_cliente_id).filter(Boolean))) as string[];
     const contratos = Array.from(new Set((equips ?? []).map(e => e.ixc_contrato_id).filter(Boolean))) as string[];
 
-    // Busca dados dos clientes de clientes_ixc (nome, telefone)
-    const clienteMap = new Map<string, { nome: string | null; telefone: string | null }>();
+    // Nome do cliente via clientes_ixc (id_cliente)
+    const clienteMap = new Map<string, { nome: string | null }>();
     for (let i = 0; i < clientes.length; i += 500) {
       const batch = clientes.slice(i, i + 500);
       const { data: cliRows } = await admin
         .from("clientes_ixc")
-        .select("id_ixc, cliente_nome, cliente_telefone_celular, cliente_telefone_primario")
-        .in("id_ixc", batch);
+        .select("id_cliente, nome")
+        .in("id_cliente", batch);
       for (const c of cliRows ?? []) {
-        clienteMap.set(String((c as any).id_ixc), {
-          nome: (c as any).cliente_nome ?? null,
-          telefone: onlyDigits((c as any).cliente_telefone_celular || (c as any).cliente_telefone_primario) || null,
-        });
+        clienteMap.set(String((c as any).id_cliente), { nome: (c as any).nome ?? null });
       }
     }
 
-    // Busca status do contrato no IXC (batched via contratos_renovacao ou via API)
-    // Para simplicidade usamos contratos_renovacao (já sincronizado) para status.
-    const contratoMap = new Map<string, { status: string | null; statusInternet: string | null }>();
+    // Status contrato + telefone via contratos_renovacao (quando existir)
+    const contratoMap = new Map<string, { status: string | null; statusInternet: string | null; telefone: string | null; nome: string | null }>();
     for (let i = 0; i < contratos.length; i += 500) {
       const batch = contratos.slice(i, i + 500);
       const { data: ctRows } = await admin
         .from("contratos_renovacao")
-        .select("ixc_contrato_id, contrato_status, contrato_status_internet")
+        .select("ixc_contrato_id, status_contrato, status_internet, cliente_telefone, cliente_nome")
         .in("ixc_contrato_id", batch);
       for (const c of ctRows ?? []) {
         contratoMap.set(String((c as any).ixc_contrato_id), {
-          status: (c as any).contrato_status ?? null,
-          statusInternet: (c as any).contrato_status_internet ?? null,
+          status: (c as any).status_contrato ?? null,
+          statusInternet: (c as any).status_internet ?? null,
+          telefone: onlyDigits((c as any).cliente_telefone) || null,
+          nome: (c as any).cliente_nome ?? null,
         });
       }
     }
