@@ -235,6 +235,32 @@ Deno.serve(async (req) => {
     let audioTranscribed = false;
 
     const metaCloudIncoming = extractMetaCloudIncoming(payload);
+
+    // ── Roteamento por phone_number_id (2º número WABA: Lembrete D-1 / Sofia)
+    // Todas as mensagens que chegam pelo número dedicado do lembrete de vencimento
+    // são tratadas pela função lembrete-vencimento-ai-respond e não passam pelo
+    // fluxo padrão do webhook.
+    const LEMBRETE_PHONE_ID = Deno.env.get("WHATSAPP_LEMBRETE_PHONE_ID") || "";
+    if (LEMBRETE_PHONE_ID && metaCloudIncoming?.phoneNumberId === LEMBRETE_PHONE_ID && !metaCloudIncoming?.ignored) {
+      try {
+        const supaUrl = Deno.env.get("SUPABASE_URL")!;
+        const svcKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        await fetch(`${supaUrl}/functions/v1/lembrete-vencimento-ai-respond`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${svcKey}` },
+          body: JSON.stringify({
+            phone: metaCloudIncoming.phone,
+            text: metaCloudIncoming.text,
+            button_payload: metaCloudIncoming.buttonPayload || metaCloudIncoming.text,
+          }),
+        }).catch((e) => console.warn("[lembrete-d1 route] invoke fail:", String(e)));
+      } catch (e) {
+        console.error("[lembrete-d1 route] error:", e);
+      }
+      return new Response(JSON.stringify({ ok: true, routed: "lembrete_d1" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (metaCloudIncoming?.ignored === "meta_status_batch") {
       const statuses = (metaCloudIncoming as any).statuses as any[];
       for (const st of statuses) {
