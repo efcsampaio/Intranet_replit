@@ -273,6 +273,28 @@ Deno.serve(async (req) => {
           }
           if (!phoneRaw) { noPhone++; continue; }
 
+          // Verificação LIVE no IXC: contrato ainda está ativo/não bloqueado?
+          // Base local pode estar defasada (sync só puxa A/A e nunca "vê" quem
+          // saiu desse estado). Sem esse check, disparamos para clientes
+          // cancelados/bloqueados.
+          const liveCheck = await verifyContractActiveLive(admin, IXC_TOKEN, row);
+          if (!liveCheck.ok) {
+            blocked++;
+            await admin.from("renovacao_outreach").insert({
+              renovacao_id: row.id,
+              ixc_contrato_id: row.ixc_contrato_id,
+              ixc_cliente_id: row.ixc_cliente_id,
+              phone: phoneRaw,
+              persona: "Cecilia",
+              status: "failed",
+              failure_category: "blocked",
+              failure_reason: `ixc_live_check: ${liveCheck.reason ?? "not_active"}`,
+              triggered_by: actorId,
+              metadata: { pilot_run_id: runId, ixc_status: liveCheck.status, ixc_status_internet: liveCheck.statusInternet },
+            });
+            continue;
+          }
+
           const guard = await checkOutbound(admin, {
             phone: phoneRaw,
             clientId: row.ixc_cliente_id,
