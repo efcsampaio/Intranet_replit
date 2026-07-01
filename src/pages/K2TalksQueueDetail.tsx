@@ -385,7 +385,7 @@ const K2TalksQueueDetail = () => {
           const { data: cecMsgs } = await (supabase as any)
             .from("whatsapp_messages")
             .select("conversation_id")
-            .eq("metadata->>persona", "cecilia")
+            .filter("metadata->>persona", "eq", "cecilia")
             .limit(20000);
           const cecConvIds = new Set<string>(((cecMsgs as any[]) ?? []).map((m) => m.conversation_id));
           if (cecConvIds.size > 0) {
