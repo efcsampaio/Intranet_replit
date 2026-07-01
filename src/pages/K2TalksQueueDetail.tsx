@@ -404,6 +404,7 @@ const K2TalksQueueDetail = () => {
             .gte("data_renovacao_efetiva", startOfMonthSP.slice(0, 10))
             .limit(5000);
           const iaPhonesInPeriod = new Set<string>();
+          const foraDaIA = new Set<string>();
           const seenAll = new Set<string>();
           ((renovs as any[]) ?? []).forEach((r) => {
             const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
@@ -413,11 +414,12 @@ const K2TalksQueueDetail = () => {
               iaRenovPhones11.add(t11);
               iaPhonesInPeriod.add(t11);
             } else {
-              renovadosHumanos++;
+              foraDaIA.add(t11);
             }
           });
 
           // 3) Mapear conversas dos telefones IA para o modal e para excluir de "encerradas"
+          let iaComHumano = 0;
           if (iaPhonesInPeriod.size > 0) {
             const { data: convs } = await (supabase as any)
               .from("whatsapp_conversations")
@@ -437,10 +439,14 @@ const K2TalksQueueDetail = () => {
             // Card "Renovados (IA)" mostra apenas os 100% IA (sem handoff nem atribuição humana)
             let only100IA = 0;
             iaPhonesInPeriod.forEach((t11) => {
-              if (!humanTouchByPhone.get(t11)) only100IA++;
+              if (humanTouchByPhone.get(t11)) iaComHumano++;
+              else only100IA++;
             });
             iaRenovados = only100IA;
           }
+          // Card "Renovados (c/ humano)": IA + toque humano na conversa (double-check da equipe)
+          // + eventuais renovações fora do fluxo IA (raro).
+          renovadosHumanos = iaComHumano + foraDaIA.size;
         }
 
 
@@ -1141,14 +1147,30 @@ const K2TalksQueueDetail = () => {
                       onClick={() => setBucket("encerradas_periodo")}
                     />
                     {isRenovIaQueue && (
-                      <KpiTile
-                        label="Renovados (IA)"
-                        value={queueStats.ia_renovados}
-                        tone="emerald"
-                        icon={<CheckCircle2 className="h-4 w-4" />}
-                        hint="Clientes 100% IA que assinaram (mês). Conferência humana feita na fila Renovação."
-                        onClick={() => setBucket("ia_renovados")}
-                      />
+                      <>
+                        <KpiTile
+                          label="Renovados (IA)"
+                          value={queueStats.ia_renovados}
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="100% IA — sem intervenção humana (mês)."
+                          onClick={() => setBucket("ia_renovados")}
+                        />
+                        <KpiTile
+                          label="Renovados (c/ humano)"
+                          value={queueStats.renovados_humanos}
+                          tone="cyan"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="IA + double-check humano na fila Renovação (mês)."
+                        />
+                        <KpiTile
+                          label="Total renovados"
+                          value={queueStats.ia_renovados + queueStats.renovados_humanos}
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="Soma real do piloto no mês (IA + com humano)."
+                        />
+                      </>
                     )}
                     {isRenovacaoQueue && (
                       <KpiTile
@@ -1156,7 +1178,7 @@ const K2TalksQueueDetail = () => {
                         value={queueStats.renovados_humanos}
                         tone="emerald"
                         icon={<CheckCircle2 className="h-4 w-4" />}
-                        hint="Contratos renovados no mês conduzidos pelo humano (exclui os processados pela Cecília)."
+                        hint="Contratos renovados no mês com toque humano (double-check ou condução manual)."
                       />
                     )}
                     {isComercial && (
