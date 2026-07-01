@@ -89,12 +89,16 @@ export default function QueueBucketModal({
   bucket,
   queue,
   onOpenConv,
+  periodStartISO,
+  periodLabel,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   bucket: QueueBucket;
   queue: Queue;
   onOpenConv?: (c: ConvRow) => void;
+  periodStartISO?: string;
+  periodLabel?: string;
 }) {
   const [rows, setRows] = useState<ConvRow[]>([]);
   const [loading, setLoading] = useState(true);
