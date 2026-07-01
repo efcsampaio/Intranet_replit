@@ -1432,14 +1432,17 @@ Deno.serve(async (req) => {
         try {
           const { data: lastClosed } = await admin
             .from("whatsapp_conversations")
-            .select("id, status, updated_at")
+            .select("id, status, outcome, updated_at")
             .eq("phone", phone)
             .in("status", ["closed", "encerrada", "encerrado", "finalizado", "finalizada"])
             .gte("updated_at", recentRenov.sent_at)
             .order("updated_at", { ascending: false })
             .limit(1)
             .maybeSingle();
-          renovEncerradaPorHumano = !!lastClosed?.id;
+          // outcomes automáticos do fluxo Renov_IA NÃO contam como "encerrado por humano" —
+          // o cliente respondendo ao template deve reabrir e a Cecília voltar a atender.
+          const AUTO_OUTCOMES = new Set(["devolvido_mailing", "encerrado_sem_interacao"]);
+          renovEncerradaPorHumano = !!lastClosed?.id && !AUTO_OUTCOMES.has(String(lastClosed?.outcome ?? ""));
         } catch (e) {
           console.warn("[webhook] check renov closed by human failed:", e);
         }
