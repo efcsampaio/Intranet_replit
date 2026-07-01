@@ -68,6 +68,13 @@ function normalizePhone(p: string | null | undefined): string {
   return (p || "").replace(/\D/g, "");
 }
 
+function normalizeSearchText(value: string | null | undefined): string {
+  return (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 // Chave canônica = últimos 11 dígitos (DDD + número), evitando divergência por prefixo 55.
 function phoneKey(p: string | null | undefined): string {
   const d = normalizePhone(p);
@@ -451,10 +458,11 @@ export default function QueueBucketModal({
       });
     }
     if (showSearch && search.trim()) {
-      const q = search.trim().toLowerCase();
+      const q = normalizeSearchText(search.trim());
+      const phoneQuery = normalizePhone(search);
       arr = arr.filter((r) =>
-        (r.client_name ?? "").toLowerCase().includes(q) ||
-        normalizePhone(r.phone).includes(normalizePhone(q)),
+        normalizeSearchText(r.client_name).includes(q) ||
+        (phoneQuery.length > 0 && normalizePhone(r.phone).includes(phoneQuery)),
       );
     }
     return arr;
