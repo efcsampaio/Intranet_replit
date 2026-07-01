@@ -57,6 +57,16 @@ function toTimestamp(v: unknown): string | null {
   return null;
 }
 
+function cleanText(v: unknown): string | null {
+  const t = String(v ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return !t || t === "0" ? null : t;
+}
+
+function addYears(dateIso: string, years: number): string {
+  const [y, m, d] = dateIso.split("-").map(Number);
+  return new Date(Date.UTC(y + years, m - 1, d)).toISOString().slice(0, 10);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -178,6 +188,8 @@ Deno.serve(async (req) => {
       const dataExp = toDate(ixcRec.data_expiracao);
       const dataAtiv = toDate(ixcRec.data_ativacao);
       const ultAtu = toTimestamp(ixcRec.ultima_atualizacao);
+      const statusContrato = cleanText(ixcRec.status);
+      const statusInternet = cleanText(ixcRec.status_internet);
       const sentDate = cand.sent_at.slice(0, 10);
       // Data de hoje em America/Sao_Paulo (TZ do IXC)
       const todaySP = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -187,7 +199,9 @@ Deno.serve(async (req) => {
       // antes do cliente assinar, gerando falso positivo.)
       const prevExp = cand.prev_data_expiracao;
       const expAdvanced = !!(dataExp && (!prevExp || dataExp > prevExp));
-      if (expAdvanced) {
+      const expRenovada = !!(dataRenovIxc && dataExp && dataExp >= addYears(dataRenovIxc, 1));
+      const renovacaoConfirmada = expAdvanced || (statusInternet === "A" && expRenovada);
+      if (renovacaoConfirmada) {
         renovados += 1;
         // Push/handoff somente quando a expiração nova é >= hoje (renovação fresca).
         const renovouHoje = !!(dataExp && dataExp >= todaySP);
@@ -198,6 +212,8 @@ Deno.serve(async (req) => {
               data_renovacao_ixc: dataRenovIxc,
               data_expiracao: dataExp,
               data_ativacao: dataAtiv,
+              status_contrato: statusContrato,
+              status_internet: statusInternet,
               data_renovacao_efetiva: dataRenovIxc,
               status_negociacao: "renovado",
               ixc_ultima_atualizacao: ultAtu,
@@ -214,6 +230,8 @@ Deno.serve(async (req) => {
               data_renovacao_ixc: dataRenovIxc,
               data_expiracao: dataExp,
               data_ativacao: dataAtiv,
+              status_contrato: statusContrato,
+              status_internet: statusInternet,
               ixc_ultima_atualizacao: ultAtu,
               synced_at: new Date().toISOString(),
             })

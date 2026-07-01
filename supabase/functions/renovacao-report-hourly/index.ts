@@ -93,46 +93,29 @@ Deno.serve(async (req) => {
     const interDia  = await computeInter(dia.ok, startDayISO, endDayISO);
     const interHora = isAdhoc ? 0 : await computeInter(hora.ok, startHourISO);
 
-    // 3) Renovações confirmadas — MESMA lógica do card "Renovados (IA)":
-    // cliente que passou pela Cecília (renovacao_outreach) E teve
-    // data_renovacao_efetiva no período. Usamos updated_at para recortar hora,
-    // já que data_renovacao_efetiva é DATE (sem hora).
+    // 3) Renovações confirmadas — mesma fonte do card Renov_IA:
+    // IXC com data_renovacao do dia e status_acesso=A.
     const dayDateSP = startDayISO.slice(0, 10);
-    const cecPhones11 = new Set<string>();
-    {
-      const pageSize = 1000;
-      for (let from = 0; from < 20000; from += pageSize) {
-        const { data: batch } = await admin
-          .from("renovacao_outreach")
-          .select("phone")
-          .range(from, from + pageSize - 1);
-        const rows = (batch as any[]) ?? [];
-        rows.forEach((r) => {
-          const t11 = String(r.phone || "").replace(/\D/g, "").slice(-11);
-          if (t11) cecPhones11.add(t11);
-        });
-        if (rows.length < pageSize) break;
-      }
-    }
     const { data: renovsDia } = await admin
       .from("contratos_renovacao")
-      .select("cliente_telefone, updated_at")
-      .eq("status_negociacao", "renovado")
-      .gte("data_renovacao_efetiva", dayDateSP)
-      .lte("data_renovacao_efetiva", dayDateSP)
+      .select("ixc_contrato_id, updated_at")
+      .eq("status_internet", "A")
+      .in("status_contrato", ["A", "I", "N"])
+      .gte("data_renovacao_ixc", dayDateSP)
+      .lte("data_renovacao_ixc", dayDateSP)
       .limit(5000);
-    const iaPhonesDia = new Set<string>();
-    const iaPhonesHora = new Set<string>();
+    const iaContratosDia = new Set<string>();
+    const iaContratosHora = new Set<string>();
     ((renovsDia as any[]) ?? []).forEach((r) => {
-      const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
-      if (!t11 || !cecPhones11.has(t11)) return;
-      iaPhonesDia.add(t11);
+      const cid = String(r.ixc_contrato_id || "").trim();
+      if (!cid) return;
+      iaContratosDia.add(cid);
       if (!isAdhoc && r.updated_at && r.updated_at >= startHourISO) {
-        iaPhonesHora.add(t11);
+        iaContratosHora.add(cid);
       }
     });
-    const renovDia = iaPhonesDia.size;
-    const renovHora = isAdhoc ? 0 : iaPhonesHora.size;
+    const renovDia = iaContratosDia.size;
+    const renovHora = isAdhoc ? 0 : iaContratosHora.size;
 
     // 4) Pool elegível restante (virgens) plano 200 MEGAS — sempre "agora"
     const hojeISO = new Date().toISOString().slice(0, 10);

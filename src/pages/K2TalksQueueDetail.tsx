@@ -375,11 +375,46 @@ const K2TalksQueueDetail = () => {
           }
         }
 
-        // Renovados pela IA (Cecília): cliente que teve disparo em renovacao_outreach
-        // (fonte confiável — a Cecília só atua via essa tabela).
+        // Renovados Renov_IA: fonte de verdade é o IXC — data_renovacao no período
+        // e status_acesso=A. Isso evita subcontagem por status interno/local.
         let iaHandoffConvIds = new Set<string>();
         let iaHandoffConvIdsMonth = new Set<string>();
-        if (q.key === "renov_ia" || q.key === "renovacao") {
+        if (q.key === "renov_ia") {
+          const { data: renovs } = await (supabase as any)
+            .from("contratos_renovacao")
+            .select("ixc_contrato_id, cliente_telefone")
+            .eq("status_internet", "A")
+            .in("status_contrato", ["A", "I", "N"])
+            .gte("data_renovacao_ixc", startOfMonthSP.slice(0, 10))
+            .not("data_renovacao_ixc", "is", null)
+            .limit(5000);
+          const contractIds = new Set<string>();
+          const phonesInPeriod = new Set<string>();
+          ((renovs as any[]) ?? []).forEach((r) => {
+            const cid = String(r.ixc_contrato_id || "").trim();
+            if (cid) contractIds.add(cid);
+            const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+            if (t11) {
+              iaRenovPhones11.add(t11);
+              phonesInPeriod.add(t11);
+            }
+          });
+          iaRenovados = contractIds.size;
+
+          if (phonesInPeriod.size > 0) {
+            const { data: convs } = await (supabase as any)
+              .from("whatsapp_conversations")
+              .select("id, phone, queue_key")
+              .in("queue_key", ["renov_ia", "renovacao"])
+              .limit(20000);
+            ((convs as any[]) ?? []).forEach((c) => {
+              const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
+              if (!phonesInPeriod.has(t11)) return;
+              iaHandoffConvIds.add(c.id);
+              iaHandoffConvIdsMonth.add(c.id);
+            });
+          }
+        } else if (q.key === "renovacao") {
           // 1) Telefones alcançados pela Cecília (qualquer tempo)
           const cecPhones11 = new Set<string>();
           const pageSize = 1000;
