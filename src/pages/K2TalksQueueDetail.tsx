@@ -712,6 +712,14 @@ const K2TalksQueueDetail = () => {
     load();
   }, [queueKey]);
 
+  // Recarrega apenas os KPIs quando o período muda (evita reload total da fila).
+  useEffect(() => {
+    if (!queue) return;
+    if (queue.key !== "renovacao" && queue.key !== "renov_ia") return;
+    loadQueueStats(queue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodKey, queue?.key]);
+
   // tick para "tempo desde"
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15_000);
