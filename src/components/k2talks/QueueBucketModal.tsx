@@ -110,7 +110,7 @@ export default function QueueBucketModal({
   const PAGE_SIZE = 10;
   const showOperatorFilter = bucket === "em_atendimento" || bucket === "encerradas_periodo";
   const showReasonFilter = bucket === "encerradas_periodo" && queue.key === "renov_ia";
-  const showSearch = bucket === "encerradas_periodo" || bucket === "ia_renovados";
+  const showSearch = true;
 
   // Reset operator filter on bucket/queue change
   useEffect(() => {
