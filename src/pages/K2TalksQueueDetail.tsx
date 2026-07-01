@@ -383,6 +383,7 @@ const K2TalksQueueDetail = () => {
           const { data: renovs } = await (supabase as any)
             .from("contratos_renovacao")
             .select("ixc_contrato_id, cliente_telefone")
+            .eq("status_negociacao", "renovado")
             .eq("status_internet", "A")
             .in("status_contrato", ["A", "I", "N"])
             .gte("data_renovacao_ixc", startOfMonthSP.slice(0, 10))

@@ -298,6 +298,7 @@ Deno.serve(async (req) => {
     let lastPageDone = paginaInicial - 1;
     let stopped = false;
     let incompleto = false;
+    const renovadosPeriodoIds = new Set<string>();
 
     let paginasNesteInvoke = 0;
     while (true) {
@@ -341,6 +342,9 @@ Deno.serve(async (req) => {
           row.status_negociacao = base.data_renovacao_ixc && base.status_internet === "A"
             ? "renovado"
             : "em_negociacao";
+          if (row.status_negociacao === "renovado" && base.ixc_contrato_id) {
+            renovadosPeriodoIds.add(base.ixc_contrato_id);
+          }
         }
         return row;
       });
@@ -366,6 +370,28 @@ Deno.serve(async (req) => {
       if (total != null && processed >= total) { stopped = true; break; }
 
       pagina += 1;
+    }
+
+    let renewedMarked = 0;
+    let staleDemoted = 0;
+    if (mode === "renovados_periodo" && !incompleto && renovadosPeriodoIds.size > 0) {
+      const ids = Array.from(renovadosPeriodoIds);
+      const stamp = new Date().toISOString();
+      const { count: markCount } = await admin
+        .from("contratos_renovacao")
+        .update({ status_negociacao: "renovado", synced_at: stamp }, { count: "exact" })
+        .in("ixc_contrato_id", ids);
+      renewedMarked = markCount ?? 0;
+
+      const notIn = `(${ids.map((id) => `"${String(id).replace(/"/g, "")}"`).join(",")})`;
+      const { count: demoteCount } = await admin
+        .from("contratos_renovacao")
+        .update({ status_negociacao: "em_negociacao", synced_at: stamp }, { count: "exact" })
+        .eq("status_negociacao", "renovado")
+        .gte("data_renovacao_ixc", dataInicioRenov)
+        .lte("data_renovacao_ixc", dataFimRenov)
+        .not("ixc_contrato_id", "in", notIn);
+      staleDemoted = demoteCount ?? 0;
     }
 
     // Auto-chain: dispara próximo invoke em background se ainda há trabalho
@@ -411,6 +437,8 @@ Deno.serve(async (req) => {
       data_fim: mode === "renovados_periodo" ? dataFimRenov : undefined,
       processed,
       upserted,
+      renovados_marcados: renewedMarked,
+      obsoletos_rebaixados: staleDemoted,
       ultima_pagina_processada: lastPageDone,
       proxima_pagina: incompleto ? lastPageDone + 1 : null,
       total_ixc: total,

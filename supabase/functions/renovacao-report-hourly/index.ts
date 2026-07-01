@@ -99,6 +99,7 @@ Deno.serve(async (req) => {
     const { data: renovsDia } = await admin
       .from("contratos_renovacao")
       .select("ixc_contrato_id, updated_at")
+      .eq("status_negociacao", "renovado")
       .eq("status_internet", "A")
       .in("status_contrato", ["A", "I", "N"])
       .gte("data_renovacao_ixc", dayDateSP)
