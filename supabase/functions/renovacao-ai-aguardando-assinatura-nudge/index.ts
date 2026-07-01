@@ -1,0 +1,266 @@
+// renovacao-ai-aguardando-assinatura-nudge
+// Nudge conversacional (free-form, dentro da janela Meta de 24h) para clientes
+// com contrato "Aguardando Assinatura" no IXC (assinatura_digital='P').
+//
+// Regras:
+//  - Janela horária: 08:00–20:00 America/Sao_Paulo, seg-sáb (domingo pausa).
+//  - Cadência: 1 nudge a cada 2h; primeiro só depois de 2h da última mensagem.
+//  - Limite: máx. 5 nudges por contrato.
+//  - Skip se cliente respondeu nos últimos 30 min.
+//  - Skip se contrato já saiu de "Aguardando Assinatura" (assinou).
+//  - Skip se último inbound do cliente > 24h (fora da janela Meta).
+//
+// POST { dry_run?: boolean, only_phones?: string[], force?: boolean }
+//   - force=true ignora janela horária e cadência (uso manual / teste)
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const SUPERVISOR_PHONE = Deno.env.get("RENOVACAO_AI_SUPERVISOR_PHONE") || "5511981969605";
+const LINK = "https://sistemak2.com.br/central_assinante_web/login";
+const KIND = "renovacao_ai_aguardando_assinatura_nudge";
+
+function firstName(nome: string | null): string {
+  if (!nome) return "";
+  const p = nome.trim().split(/\s+/)[0] || "";
+  return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+}
+
+// hora corrente em São Paulo (0-23) e dia da semana (0=Dom, 6=Sáb)
+function nowInSP() {
+  const s = new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" });
+  const d = new Date(s);
+  return { hour: d.getHours(), dow: d.getDay() };
+}
+
+function insideBusinessWindow(): boolean {
+  const { hour, dow } = nowInSP();
+  if (dow === 0) return false;           // domingo pausa
+  return hour >= 8 && hour < 20;
+}
+
+// Escolhe o texto conforme o índice do nudge (1-based)
+function buildNudgeMessage(nome: string, nudgeIndex: number): string {
+  const ola = nome ? `${nome}, ` : "";
+  if (nudgeIndex === 1) {
+    // Mensagem 1 (após ~2h): lembrete gentil com link + passo a passo
+    return `Oi${nome ? ", " + nome : ""}! Aqui é a Cecília da K2 Network 💙
+
+Passei rapidinho pra te lembrar que o seu *presente de +100 Mega* 🎁 já está reservado — falta só a *assinatura do contrato* pra liberar (sem custo adicional, viu? sua mensalidade continua igual).
+
+${LINK}
+
+📍 Depois de entrar:
+1️⃣ Menu lateral → *Meus Contratos*
+2️⃣ Abra o contrato ativo
+3️⃣ Toque em *Renovar / Assinar Contrato* e confirme
+
+Login: e-mail cadastrado · Senha: CPF/CNPJ só números
+Qualquer dúvida me chama por aqui, tá bom? 😊`;
+  }
+  if (nudgeIndex === 2) {
+    // Mensagem 2 (após 4h): reforço curto — upgrade é automático
+    return `${ola}só passando aqui de novo 😊
+
+Assim que você concluir a assinatura do contrato, o *upgrade de +100 Mega* entra automaticamente — não precisa fazer mais nada do seu lado.
+
+${LINK}
+
+Se travar em alguma etapa, me avisa que eu te ajudo. 🙌`;
+  }
+  // A partir do 3º nudge, rotaciona entre 3 variações
+  const rot = ((nudgeIndex - 3) % 3);
+  if (rot === 0) {
+    return `${ola}deu algum probleminha pra assinar? 🤔
+
+Me conta o que apareceu na tela (pode até mandar um print) que eu te oriento na hora. Estou aqui pra facilitar. 💙
+
+${LINK}`;
+  }
+  if (rot === 1) {
+    return `${ola}se preferir, posso te guiar passo a passo por aqui mesmo — é bem rapidinho, uns 2 minutinhos. 🕐
+
+Me avisa se quer que a gente faça juntos, ou se prefere tentar sozinho:
+${LINK}`;
+  }
+  return `${ola}seu *presente de +100 Mega* 🎁 continua reservado por aqui!
+
+Só um lembrete carinhoso pra não perder a oportunidade. Quando puder assinar, o upgrade é automático. 💙
+
+${LINK}`;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const creds = getCloudCredentials();
+
+    const body = await req.json().catch(() => ({}));
+    const dry_run: boolean = body.dry_run === true;
+    const force: boolean = body.force === true;
+    const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
+
+    if (!force && !insideBusinessWindow()) {
+      return new Response(JSON.stringify({ ok: true, skipped: "fora_do_horario_comercial" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const MAX_NUDGES = 5;
+    const MIN_GAP_HOURS = 2;
+    const META_WINDOW_HOURS = 23;   // margem
+    const MIN_QUIET_AFTER_INBOUND_MIN = 30;
+
+    // 1) Contratos com Aguardando Assinatura no IXC
+    const { data: contratos, error: contratosErr } = await admin
+      .from("contratos_renovacao")
+      .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, raw_ixc")
+      .not("cliente_telefone", "is", null);
+    if (contratosErr) throw contratosErr;
+
+    const aguardando = (contratos || []).filter((c: any) => {
+      const raw = c.raw_ixc || {};
+      const ad = String(raw.assinatura_digital || "").toUpperCase();
+      const da = String(raw.data_assinatura || "").trim();
+      const semData = !da || da === "0000-00-00";
+      return ad === "P" && semData;
+    });
+
+    if (aguardando.length === 0) {
+      return new Response(JSON.stringify({ ok: true, results: [], total_aguardando: 0 }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const results: any[] = [];
+    const now = Date.now();
+
+    for (const c of aguardando) {
+      const rawPhone = String(c.cliente_telefone || "").replace(/\D/g, "");
+      if (!rawPhone) continue;
+      // normaliza p/ variantes (com/sem 55)
+      const digits11 = rawPhone.slice(-11);
+      const variants = Array.from(new Set([digits11, `55${digits11}`, rawPhone]));
+
+      if (only_phones && !variants.some((v) => only_phones.includes(v))) continue;
+
+      // 2) Conversa
+      const { data: conv } = await admin
+        .from("whatsapp_conversations")
+        .select("id, phone")
+        .in("phone", variants)
+        .order("last_message_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!conv) { results.push({ contrato: c.ixc_contrato_id, status: "sem_conversa" }); continue; }
+
+      // 3) Mensagens recentes
+      const { data: msgs } = await admin
+        .from("whatsapp_messages")
+        .select("role, created_at, metadata")
+        .eq("conversation_id", conv.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      const lastIn = (msgs || []).find((m: any) => m.role === "user");
+      const lastOut = (msgs || []).find((m: any) => m.role === "assistant");
+
+      if (!lastIn) { results.push({ contrato: c.ixc_contrato_id, status: "sem_inbound" }); continue; }
+
+      const lastInMs = new Date(lastIn.created_at).getTime();
+      const hoursSinceIn = (now - lastInMs) / 3_600_000;
+      if (hoursSinceIn > META_WINDOW_HOURS) {
+        results.push({ contrato: c.ixc_contrato_id, status: "fora_janela_meta" });
+        continue;
+      }
+      if (!force && (now - lastInMs) < MIN_QUIET_AFTER_INBOUND_MIN * 60_000) {
+        results.push({ contrato: c.ixc_contrato_id, status: "cliente_respondeu_recente" });
+        continue;
+      }
+
+      // Se cliente foi o último e faz < 30min, deixa a IA principal responder
+      if (!force && lastOut && new Date(lastOut.created_at).getTime() < lastInMs
+          && (now - lastInMs) < 30 * 60_000) {
+        results.push({ contrato: c.ixc_contrato_id, status: "aguarda_ia_principal" });
+        continue;
+      }
+
+      // Cadência mínima desde última msg de qualquer origem nossa
+      if (!force && lastOut) {
+        const gapH = (now - new Date(lastOut.created_at).getTime()) / 3_600_000;
+        if (gapH < MIN_GAP_HOURS) {
+          results.push({ contrato: c.ixc_contrato_id, status: "cadencia_curta", gap_h: gapH.toFixed(2) });
+          continue;
+        }
+      }
+
+      // Conta nudges já enviados
+      const nudgesEnviados = (msgs || []).filter((m: any) =>
+        m.role === "assistant" && m?.metadata?.kind === KIND
+      ).length;
+      if (nudgesEnviados >= MAX_NUDGES) {
+        results.push({ contrato: c.ixc_contrato_id, status: "limite_atingido", nudges: nudgesEnviados });
+        continue;
+      }
+
+      const nome = firstName(c.cliente_nome);
+      const text = buildNudgeMessage(nome, nudgesEnviados + 1);
+
+      if (dry_run) {
+        results.push({ contrato: c.ixc_contrato_id, phone: conv.phone, status: "dry_run", nudge_idx: nudgesEnviados + 1, preview: text.slice(0, 120) });
+        continue;
+      }
+      if (!creds) { results.push({ contrato: c.ixc_contrato_id, status: "no_creds" }); continue; }
+
+      const r = await sendText({ creds, phone: conv.phone, text, previewUrl: true });
+      if (!r.ok) {
+        results.push({ contrato: c.ixc_contrato_id, status: "send_error", error: r.error || "send_failed" });
+        continue;
+      }
+      await admin.from("whatsapp_messages").insert({
+        conversation_id: conv.id,
+        role: "assistant",
+        content: text,
+        wa_message_id: r.messageId ?? null,
+        metadata: { kind: KIND, persona: "cecilia", nudge_idx: nudgesEnviados + 1 },
+      });
+
+      results.push({
+        contrato: c.ixc_contrato_id, phone: conv.phone, status: "sent",
+        nudge_idx: nudgesEnviados + 1, message_id: r.messageId ?? null,
+      });
+    }
+
+    const sent = results.filter((r) => r.status === "sent").length;
+    const dry = results.filter((r) => r.status === "dry_run").length;
+
+    // Relay resumido pro supervisor (só quando houve envios reais)
+    if (!dry_run && sent > 0 && creds) {
+      await sendText({
+        creds, phone: SUPERVISOR_PHONE,
+        text: `[Renov_IA · Nudge Assinatura] ✉️ ${sent} enviados nesta rodada (base aguardando: ${aguardando.length}).`,
+      }).catch(() => {});
+    }
+
+    return new Response(JSON.stringify({
+      ok: true,
+      total_aguardando: aguardando.length,
+      total_processados: results.length,
+      sent, dry_run: dry,
+      results,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e: any) {
+    console.error("[renovacao-ai-aguardando-assinatura-nudge]", e?.stack || e?.message || String(e));
+    return new Response(JSON.stringify({ error: e?.message ?? String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
