@@ -56,6 +56,17 @@ export default function K2CobProjecoesCards() {
 
   return (
     <>
+      <div className="flex items-center justify-end mb-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setHistoryOpen(true)}
+          className="border-cyan-500/30 bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200 h-7"
+        >
+          <History className="h-3.5 w-3.5 mr-1" />
+          Histórico
+        </Button>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <ProjecaoCard
           title="Projeção de cancelamentos"
