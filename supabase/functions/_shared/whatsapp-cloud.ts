@@ -14,13 +14,26 @@ export function sanitizePhone(raw: string): string {
 export interface CloudCredentials {
   token: string;
   phoneNumberId: string;
+  flavor?: "default" | "lembrete";
 }
 
 export function getCloudCredentials(): CloudCredentials | null {
   const token = Deno.env.get("WHATSAPP_ACCESS_TOKEN") || "";
   const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") || "";
   if (!token || !phoneNumberId) return null;
-  return { token, phoneNumberId };
+  return { token, phoneNumberId, flavor: "default" };
+}
+
+/**
+ * Credenciais do 2º número (Lembrete D-1). Compartilha o mesmo token da WABA
+ * K2 Network, apenas troca o phone_number_id para o novo número exclusivo de
+ * cobrança preventiva.
+ */
+export function getLembreteCredentials(): CloudCredentials | null {
+  const token = Deno.env.get("WHATSAPP_ACCESS_TOKEN") || "";
+  const phoneNumberId = Deno.env.get("WHATSAPP_LEMBRETE_PHONE_ID") || "";
+  if (!token || !phoneNumberId) return null;
+  return { token, phoneNumberId, flavor: "lembrete" };
 }
 
 export interface SendResult {
