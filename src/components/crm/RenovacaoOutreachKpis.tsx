@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import AgendaConversaModal from "@/components/agenda/ConversaModal";
+import { RenovacaoHourlyTrend } from "@/components/crm/RenovacaoHourlyTrend";
 
 
 const CATEGORY_LABEL: Record<string, { label: string; color: string }> = {
@@ -189,6 +190,10 @@ export function RenovacaoOutreachKpis() {
           loading={isLoading}
           onClick={reagendados > 0 ? () => setDetail("reagendados") : undefined}
         />
+      </div>
+
+      <div className="mt-3">
+        <RenovacaoHourlyTrend />
       </div>
 
       <RenovacaoFailuresModal open={showFailures} onClose={() => setShowFailures(false)} />
