@@ -139,7 +139,7 @@ export function K2TalksDashboard() {
         return { data: all };
       };
 
-      const [logRes, optRes, k2cobMsgsRes, waMsgsRes, k2cobTplRes, waTplRes] = await Promise.all([
+      const [logRes, optRes, k2cobMsgsRes, waMsgsRes, k2cobTplRes, waTplRes, renovTplRes] = await Promise.all([
         // Compliance log (motivos de bloqueio)
         fetchAll((from, to) =>
           supabase
