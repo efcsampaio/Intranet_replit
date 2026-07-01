@@ -1040,6 +1040,19 @@ const K2TalksQueueDetail = () => {
                         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                         Atualizar
                       </Button>
+                      {showPeriodFilter && (
+                        <Select value={periodKey} onValueChange={(v) => setPeriodKey(v as any)}>
+                          <SelectTrigger className="h-8 text-xs bg-slate-900/70 border-slate-700 text-slate-200">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="mes">Mês atual</SelectItem>
+                            <SelectItem value="3m">Últimos 3 meses</SelectItem>
+                            <SelectItem value="6m">Últimos 6 meses</SelectItem>
+                            <SelectItem value="ano">Este ano</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
                     </div>
                   )}
                 </div>
