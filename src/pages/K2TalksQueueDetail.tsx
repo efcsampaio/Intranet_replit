@@ -1147,14 +1147,30 @@ const K2TalksQueueDetail = () => {
                       onClick={() => setBucket("encerradas_periodo")}
                     />
                     {isRenovIaQueue && (
-                      <KpiTile
-                        label="Renovados (IA)"
-                        value={queueStats.ia_renovados}
-                        tone="emerald"
-                        icon={<CheckCircle2 className="h-4 w-4" />}
-                        hint="Clientes 100% IA que assinaram (mês). Conferência humana feita na fila Renovação."
-                        onClick={() => setBucket("ia_renovados")}
-                      />
+                      <>
+                        <KpiTile
+                          label="Renovados (IA)"
+                          value={queueStats.ia_renovados}
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="100% IA — sem intervenção humana (mês)."
+                          onClick={() => setBucket("ia_renovados")}
+                        />
+                        <KpiTile
+                          label="Renovados (c/ humano)"
+                          value={queueStats.renovados_humanos}
+                          tone="cyan"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="IA + double-check humano na fila Renovação (mês)."
+                        />
+                        <KpiTile
+                          label="Total renovados"
+                          value={queueStats.ia_renovados + queueStats.renovados_humanos}
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint="Soma real do piloto no mês (IA + com humano)."
+                        />
+                      </>
                     )}
                     {isRenovacaoQueue && (
                       <KpiTile
@@ -1162,7 +1178,7 @@ const K2TalksQueueDetail = () => {
                         value={queueStats.renovados_humanos}
                         tone="emerald"
                         icon={<CheckCircle2 className="h-4 w-4" />}
-                        hint="Contratos renovados no mês conduzidos pelo humano (exclui os processados pela Cecília)."
+                        hint="Contratos renovados no mês com toque humano (double-check ou condução manual)."
                       />
                     )}
                     {isComercial && (
