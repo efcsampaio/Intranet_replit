@@ -93,20 +93,46 @@ Deno.serve(async (req) => {
     const interDia  = await computeInter(dia.ok, startDayISO, endDayISO);
     const interHora = isAdhoc ? 0 : await computeInter(hora.ok, startHourISO);
 
-    // 3) Renovações confirmadas (detectadas pelo cron renovacao-check-renewals,
-    // que marca status='renovado' e grava synced_at no momento da confirmação).
-    // ultimo_contato_at não é atualizado nesse fluxo, então usamos synced_at.
-    const { count: renovDia } = await admin
+    // 3) Renovações confirmadas — MESMA lógica do card "Renovados (IA)":
+    // cliente que passou pela Cecília (renovacao_outreach) E teve
+    // data_renovacao_efetiva no período. Usamos updated_at para recortar hora,
+    // já que data_renovacao_efetiva é DATE (sem hora).
+    const dayDateSP = startDayISO.slice(0, 10);
+    const cecPhones11 = new Set<string>();
+    {
+      const pageSize = 1000;
+      for (let from = 0; from < 20000; from += pageSize) {
+        const { data: batch } = await admin
+          .from("renovacao_outreach")
+          .select("phone")
+          .range(from, from + pageSize - 1);
+        const rows = (batch as any[]) ?? [];
+        rows.forEach((r) => {
+          const t11 = String(r.phone || "").replace(/\D/g, "").slice(-11);
+          if (t11) cecPhones11.add(t11);
+        });
+        if (rows.length < pageSize) break;
+      }
+    }
+    const { data: renovsDia } = await admin
       .from("contratos_renovacao")
-      .select("id", { count: "exact", head: true })
+      .select("cliente_telefone, updated_at")
       .eq("status_negociacao", "renovado")
-      .gte("synced_at", startDayISO)
-      .lt("synced_at", endDayISO);
-    const { count: renovHora } = isAdhoc ? { count: 0 } : await admin
-      .from("contratos_renovacao")
-      .select("id", { count: "exact", head: true })
-      .eq("status_negociacao", "renovado")
-      .gte("synced_at", startHourISO);
+      .gte("data_renovacao_efetiva", dayDateSP)
+      .lte("data_renovacao_efetiva", dayDateSP)
+      .limit(5000);
+    const iaPhonesDia = new Set<string>();
+    const iaPhonesHora = new Set<string>();
+    ((renovsDia as any[]) ?? []).forEach((r) => {
+      const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
+      if (!t11 || !cecPhones11.has(t11)) return;
+      iaPhonesDia.add(t11);
+      if (!isAdhoc && r.updated_at && r.updated_at >= startHourISO) {
+        iaPhonesHora.add(t11);
+      }
+    });
+    const renovDia = iaPhonesDia.size;
+    const renovHora = isAdhoc ? 0 : iaPhonesHora.size;
 
     // 4) Pool elegível restante (virgens) plano 200 MEGAS — sempre "agora"
     const hojeISO = new Date().toISOString().slice(0, 10);
