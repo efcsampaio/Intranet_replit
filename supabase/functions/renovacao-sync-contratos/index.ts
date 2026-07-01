@@ -251,13 +251,14 @@ Deno.serve(async (req) => {
 
       if (mode === "renovados_periodo") {
         // Espelha o filtro operacional do IXC: Data renovação no período.
-        // Não filtramos status_acesso aqui; assim atualizamos também os que estão
-        // em AA/aguardando assinatura e removemos o falso positivo local.
+        // Status_acesso=A é essencial: antes a base local misturava contratos
+        // preparados/AA com renovados, derrubando o número do card.
         payload.qtype = "cliente_contrato.data_renovacao";
         payload.query = dataInicioRenov;
         payload.oper = ">=";
         payload.grid_param = JSON.stringify([
           { TB: "cliente_contrato.data_renovacao", OP: "<=", P: dataFimRenov },
+          { TB: "cliente_contrato.status_internet", OP: "=", P: "A" },
         ]);
       } else if (mode === "full") {
         payload.qtype = "cliente_contrato.status";
@@ -336,8 +337,10 @@ Deno.serve(async (req) => {
           cliente_cpf_cnpj: null,
           raw_ixc: mode === "renovados_periodo" ? rec : null,
         };
-        if (mode === "renovados_periodo" && base.data_renovacao_ixc && base.status_internet === "A") {
-          row.status_negociacao = "renovado";
+        if (mode === "renovados_periodo") {
+          row.status_negociacao = base.data_renovacao_ixc && base.status_internet === "A"
+            ? "renovado"
+            : "em_negociacao";
         }
         return row;
       });
