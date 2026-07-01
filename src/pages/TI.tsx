@@ -33,6 +33,10 @@ const TI = () => {
               <Radio className="h-3.5 w-3.5 mr-1.5" />
               Torre de Controle
             </TabsTrigger>
+            <TabsTrigger value="last-mile">
+              <Cable className="h-3.5 w-3.5 mr-1.5" />
+              Last Mile
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="naps" className="mt-4 space-y-4">
