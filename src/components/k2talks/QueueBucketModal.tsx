@@ -156,7 +156,7 @@ export default function QueueBucketModal({
     if (!open) return;
     setLoading(true);
     (async () => {
-      const monthISO = startOfMonthSP();
+      const monthISO = periodStartISO ?? startOfMonthSP();
       let result: ConvRow[] = [];
 
       if (queue.conversations_table === "whatsapp_conversations") {
