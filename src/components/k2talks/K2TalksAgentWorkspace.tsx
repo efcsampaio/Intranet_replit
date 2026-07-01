@@ -1141,6 +1141,27 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  const handleDevolverMailing = async () => {
+    if (!openConv) return;
+    if (openConv.source !== "whatsapp") return;
+    if (!confirm("Reenviar o template de 2ª chamada para este cliente e devolvê-lo ao final do mailing? A conversa atual será encerrada.")) return;
+    setActing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("renovacao-ai-devolver-mailing", {
+        body: { conversation_id: openConv.id },
+      });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      toast.success("2ª chamada disparada. Cliente devolvido ao mailing.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao devolver ao mailing.");
+    } finally {
+      setActing(false);
+    }
+  };
+
   const openQueueTransfer = () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = allQueues.find((q) => q.key === transferQueueKey);
@@ -1616,6 +1637,12 @@ export default function K2TalksAgentWorkspace({
                     <Button size="sm" variant="outline" disabled={acting} onClick={handleReturnToQueue} className="w-full h-8 text-xs border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200">
                       {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5 mr-1.5" />}
                       Devolver para a fila
+                    </Button>
+                  )}
+                  {openConv.source === "whatsapp" && (openConv.queue_key === "renov_ia" || openConv.queue_key === "renovacao") && (
+                    <Button size="sm" variant="outline" disabled={acting} onClick={handleDevolverMailing} className="w-full h-8 text-xs border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200">
+                      {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5 mr-1.5" />}
+                      Devolver ao mailing (2ª chamada)
                     </Button>
                   )}
                   <Button size="sm" variant="outline" disabled={acting} onClick={handleClose} className="w-full h-8 text-xs border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200">
