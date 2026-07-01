@@ -35,10 +35,10 @@ export default function K2CobProjecoesCards() {
         statusLabel: "bloqueio_auto",
         minDias: inadimplenciaMinDias,
         title: `Projeção de cancelamentos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
-        hint: `Contratos que efetivamente cancelaram neste mês.`,
+        hint: `Contratos projetados a cruzar 90 dias de atraso até o fim do mês (mais os que já cancelaram no período).`,
         projecao: { ano, mes },
-        projViews: ["cancelados"],
-        defaultProjView: "cancelados",
+        projViews: ["projetados", "cancelados", "retidos"],
+        defaultProjView: "projetados",
       });
     } else {
       setFilter({
@@ -48,7 +48,7 @@ export default function K2CobProjecoesCards() {
         title: `Retidos · Inadimplência (${MES_LABELS[mes - 1]}/${ano})`,
         hint: `Contratos da projeção que voltaram a ficar ativos (retidos).`,
         projecao: { ano, mes },
-        projViews: ["retidos"],
+        projViews: ["projetados", "cancelados", "retidos"],
         defaultProjView: "retidos",
       });
     }
