@@ -84,6 +84,24 @@ function normalizePhone(phone: string) {
   return digits.startsWith("55") ? digits : `55${digits}`;
 }
 
+function normalizeSearchText(value?: string | null) {
+  return (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function uniqueValues<T>(values: T[]) {
+  return Array.from(new Set(values.filter(Boolean)));
+}
+
+function chunkArray<T>(values: T[], size = 80) {
+  const chunks: T[][] = [];
+  for (let i = 0; i < values.length; i += size) chunks.push(values.slice(i, i + size));
+  return chunks;
+}
+
 function timeLabel(iso?: string | null) {
   if (!iso) return "—";
   const min = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -237,7 +255,7 @@ export default function K2TalksAgentWorkspace({
       .map((q) => q.key);
     if (whatsappKeys.length > 0) {
       const { data, error } = await (supabase as any)
-        .rpc("k2talks_list_whatsapp_conversations", { _queue_keys: whatsappKeys, _limit: 500 });
+        .rpc("k2talks_list_whatsapp_conversations", { _queue_keys: whatsappKeys, _limit: 1000 });
       if (error) console.warn("K2Talks whatsapp_conversations load failed", error.message);
       let wcRows = ((data as any[]) ?? []);
 
@@ -250,8 +268,8 @@ export default function K2TalksAgentWorkspace({
       >();
       const isRenovQueue = (k: string) => k === "renovacao" || k === "renov_ia";
       const renovacaoConvs = wcRows.filter((r) => isRenovQueue(r.queue_key));
-      const renovacaoConvIds = renovacaoConvs.map((r) => r.id);
-      const renovacaoPhones = renovacaoConvs.map((r) => r.phone).filter(Boolean) as string[];
+      const renovacaoConvIds = uniqueValues(renovacaoConvs.map((r) => r.id));
+      const renovacaoPhones = uniqueValues(renovacaoConvs.map((r) => r.phone).filter(Boolean) as string[]);
 
 
       // Cutoff por telefone = sent_at mais recente da campanha de renovação.
@@ -259,11 +277,18 @@ export default function K2TalksAgentWorkspace({
       // não devem qualificar a conversa para a fila de Renovação.
       const renovCutoffByPhone = new Map<string, string>();
       if (renovacaoPhones.length) {
-        const { data: outs } = await (supabase as any)
-          .from("renovacao_outreach")
-          .select("phone,sent_at")
-          .in("phone", renovacaoPhones)
-          .order("sent_at", { ascending: false });
+        const outs = (
+          await Promise.all(
+            chunkArray(renovacaoPhones).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("renovacao_outreach")
+                .select("phone,sent_at")
+                .in("phone", chunk)
+                .order("sent_at", { ascending: false });
+              return (data as any[]) ?? [];
+            }),
+          )
+        ).flat();
         ((outs as any[]) ?? []).forEach((o) => {
           if (o.phone && o.sent_at && !renovCutoffByPhone.has(o.phone)) {
             renovCutoffByPhone.set(o.phone, o.sent_at);
@@ -272,11 +297,18 @@ export default function K2TalksAgentWorkspace({
       }
 
       if (renovacaoConvIds.length) {
-        const { data: msgs } = await (supabase as any)
-          .from("whatsapp_messages")
-          .select("conversation_id,role,created_at")
-          .in("conversation_id", renovacaoConvIds)
-          .order("created_at", { ascending: true });
+        const msgs = (
+          await Promise.all(
+            chunkArray(renovacaoConvIds, 60).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("whatsapp_messages")
+                .select("conversation_id,role,created_at")
+                .in("conversation_id", chunk)
+                .order("created_at", { ascending: true });
+              return (data as any[]) ?? [];
+            }),
+          )
+        ).flat();
         const convPhone = new Map(renovacaoConvs.map((r) => [r.id, r.phone]));
         ((msgs as any[]) ?? []).forEach((m) => {
           const phoneForConv = convPhone.get(m.conversation_id);
@@ -308,38 +340,57 @@ export default function K2TalksAgentWorkspace({
 
 
       const convIds = wcRows.map((r) => r.id);
-      const phones = wcRows.map((r) => r.phone).filter(Boolean) as string[];
-      const localPhones = Array.from(
-        new Set(phones.map((p) => (p.startsWith("55") ? p.slice(2) : p))),
-      );
+      const phones = uniqueValues(wcRows.map((r) => r.phone).filter(Boolean) as string[]);
+      const localPhones = uniqueValues(phones.map((p) => (p.startsWith("55") ? p.slice(2) : p)));
       const nameByConv = new Map<string, string>();
       const nameByPhone = new Map<string, string>();
       const nameByLocalPhone = new Map<string, string>();
       if (convIds.length) {
-        const { data: churn } = await (supabase as any)
-          .from("churn_campaigns")
-          .select("conversation_id,phone,client_name")
-          .in("conversation_id", convIds);
+        const churn = (
+          await Promise.all(
+            chunkArray(convIds, 80).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("churn_campaigns")
+                .select("conversation_id,phone,client_name")
+                .in("conversation_id", chunk);
+              return (data as any[]) ?? [];
+            }),
+          )
+        ).flat();
         ((churn as any[]) ?? []).forEach((r) => {
           if (r.conversation_id && r.client_name) nameByConv.set(r.conversation_id, r.client_name);
           if (r.phone && r.client_name) nameByPhone.set(r.phone, r.client_name);
         });
       }
       if (phones.length) {
-        const { data: churnByPhone } = await (supabase as any)
-          .from("churn_campaigns")
-          .select("phone,client_name")
-          .in("phone", phones);
+        const churnByPhone = (
+          await Promise.all(
+            chunkArray(phones).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("churn_campaigns")
+                .select("phone,client_name")
+                .in("phone", chunk);
+              return (data as any[]) ?? [];
+            }),
+          )
+        ).flat();
         ((churnByPhone as any[]) ?? []).forEach((r) => {
           if (r.phone && r.client_name && !nameByPhone.has(r.phone)) nameByPhone.set(r.phone, r.client_name);
         });
       }
       // Fila "agenda" (e qualquer outra) — nomes vêm de installation_contacts (sem 55).
       if (localPhones.length) {
-        const { data: contacts } = await (supabase as any)
-          .from("installation_contacts")
-          .select("phone,client_name")
-          .in("phone", localPhones);
+        const contacts = (
+          await Promise.all(
+            chunkArray(localPhones).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("installation_contacts")
+                .select("phone,client_name")
+                .in("phone", chunk);
+              return (data as any[]) ?? [];
+            }),
+          )
+        ).flat();
         ((contacts as any[]) ?? []).forEach((c) => {
           if (c.phone && c.client_name) nameByLocalPhone.set(c.phone, c.client_name);
         });
@@ -348,16 +399,26 @@ export default function K2TalksAgentWorkspace({
       // de renovacao_outreach → contratos_renovacao quando o telefone da conversa
       // diferir do cadastrado mas tiver sido alvo do disparo.
       if ((enabledKeys.has("renovacao") || enabledKeys.has("renov_ia")) && (localPhones.length || phones.length)) {
-        const [{ data: rr }, { data: oo }] = await Promise.all([
-          (supabase as any)
-            .from("contratos_renovacao")
-            .select("cliente_telefone,cliente_nome")
-            .in("cliente_telefone", localPhones),
-          (supabase as any)
-            .from("renovacao_outreach")
-            .select("phone,contratos_renovacao(cliente_nome)")
-            .in("phone", phones)
-            .not("renovacao_id", "is", null),
+        const [rr, oo] = await Promise.all([
+          Promise.all(
+            chunkArray(localPhones).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("contratos_renovacao")
+                .select("cliente_telefone,cliente_nome")
+                .in("cliente_telefone", chunk);
+              return (data as any[]) ?? [];
+            }),
+          ).then((parts) => parts.flat()),
+          Promise.all(
+            chunkArray(phones).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("renovacao_outreach")
+                .select("phone,contratos_renovacao(cliente_nome)")
+                .in("phone", chunk)
+                .not("renovacao_id", "is", null);
+              return (data as any[]) ?? [];
+            }),
+          ).then((parts) => parts.flat()),
         ]);
         ((rr as any[]) ?? []).forEach((r) => {
           if (r.cliente_telefone && r.cliente_nome && !nameByLocalPhone.has(r.cliente_telefone)) {
@@ -503,9 +564,10 @@ export default function K2TalksAgentWorkspace({
 
   const visible = (tab === "aguardando" ? aguardando : tab === "meus" ? meus : todos)
     .filter((c) => {
-      const s = search.trim().toLowerCase();
+      const s = normalizeSearchText(search);
       if (!s) return true;
-      return (c.client_name || "").toLowerCase().includes(s) || c.phone.includes(s);
+      const phoneSearch = search.replace(/\D/g, "");
+      return normalizeSearchText(c.client_name).includes(s) || (!!phoneSearch && normalizePhone(c.phone).includes(phoneSearch));
     })
     .slice()
     .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
