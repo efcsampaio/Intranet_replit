@@ -1639,6 +1639,12 @@ export default function K2TalksAgentWorkspace({
                       Devolver para a fila
                     </Button>
                   )}
+                  {openConv.source === "whatsapp" && (openConv.queue_key === "renov_ia" || openConv.queue_key === "renovacao") && (
+                    <Button size="sm" variant="outline" disabled={acting} onClick={handleDevolverMailing} className="w-full h-8 text-xs border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200">
+                      {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5 mr-1.5" />}
+                      Devolver ao mailing (2ª chamada)
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" disabled={acting} onClick={handleClose} className="w-full h-8 text-xs border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200">
                     {acting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />}
                     Encerrar atendimento
