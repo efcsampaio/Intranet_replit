@@ -189,8 +189,11 @@ Deno.serve(async (req) => {
 
     const results: any[] = [];
     const now = Date.now();
+    let processed = 0;
 
     for (const c of aguardando) {
+      if (processed >= limit) { results.push({ status: "limit_batch_reached" }); break; }
+      processed++;
       const rawPhone = String(c.cliente_telefone || "").replace(/\D/g, "");
       if (!rawPhone) continue;
       // normaliza p/ variantes (com/sem 55)
