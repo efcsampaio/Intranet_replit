@@ -8,21 +8,27 @@ const corsHeaders = {
 };
 const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
 
-async function call(token: string, method: string, path: string, body: any, ixcHeader?: string) {
+async function call(token: string, method: string, path: string, body: any, ixcHeader?: string, form = false) {
   const headers: Record<string, string> = {
     "Authorization": `Basic ${btoa(token)}`,
-    "Content-Type": "application/json",
+    "Content-Type": form ? "application/x-www-form-urlencoded" : "application/json",
   };
   if (ixcHeader) headers["ixcsoft"] = ixcHeader;
-  const r = await fetch(`${IXC_BASE}${path}`, {
-    method,
-    headers,
-    body: body == null ? undefined : JSON.stringify(body),
-  });
+  let sent: string | undefined;
+  if (body != null) {
+    if (form) {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(body)) p.append(k, String(v));
+      sent = p.toString();
+    } else {
+      sent = JSON.stringify(body);
+    }
+  }
+  const r = await fetch(`${IXC_BASE}${path}`, { method, headers, body: sent });
   const txt = await r.text();
   let parsed: any = null;
   try { parsed = JSON.parse(txt); } catch {}
-  return { path, method, ixcHeader, status: r.status, body: parsed ?? txt.slice(0, 500) };
+  return { path, method, ixcHeader, form, status: r.status, body: parsed ?? txt.slice(0, 500) };
 }
 
 Deno.serve(async (req) => {
