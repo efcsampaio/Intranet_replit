@@ -57,16 +57,19 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const dry_run: boolean = body.dry_run === true;
-    const pilot_run_id: string = body.pilot_run_id ?? DEFAULT_RUN_ID;
+    const pilot_run_id: string | null = body.pilot_run_id === null ? null : (body.pilot_run_id ?? DEFAULT_RUN_ID);
     const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
-    const limit: number = Math.min(Number(body.limit ?? 60), 100);
+    const limit: number = Math.min(Number(body.limit ?? 60), 200);
 
     // Carrega o piloto (último outreach por telefone), excluindo já renovados.
-    const { data: outreach, error: oerr } = await admin
+    // Se pilot_run_id vier explicitamente null e only_phones for informado, ignora o filtro de piloto.
+    let query = admin
       .from("renovacao_outreach")
       .select("phone, renovacao_id, ixc_cliente_id, ixc_contrato_id, sent_at, contratos_renovacao(cliente_nome, status_negociacao)")
-      .eq("metadata->>pilot_run_id", pilot_run_id)
       .order("sent_at", { ascending: false });
+    if (pilot_run_id) query = query.eq("metadata->>pilot_run_id", pilot_run_id);
+    if (only_phones && only_phones.length) query = query.in("phone", only_phones);
+    const { data: outreach, error: oerr } = await query.limit(2000);
     if (oerr) throw oerr;
 
     const seen = new Set<string>();
