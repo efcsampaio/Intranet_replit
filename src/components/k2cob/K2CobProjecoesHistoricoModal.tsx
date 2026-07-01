@@ -290,9 +290,10 @@ function BaseInadimplenciaSection({
     (async () => {
       setLoading(true);
       const { data, error } = await supabase.rpc(
-        "k2cob_projecao_inadimplencia_lista" as any,
+        "k2cob_projecao_inadimplencia_base_lista" as any,
         { p_ano: ano, p_mes: mes }
       );
+      if (error) console.error("[base inadimplência]", error);
       if (cancel) return;
       if (!error && data) setRows(data as BaseRow[]);
       setLoading(false);
@@ -335,23 +336,30 @@ function BaseInadimplenciaSection({
       {open && (
         <div className="p-3 border-t border-white/10 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            {(["todos", "em_aberto", "cancelado", "retido"] as const).map((f) => (
-              <Button
-                key={f}
-                size="sm"
-                variant={filtro === f ? "default" : "outline"}
-                onClick={() => setFiltro(f)}
-                className="h-7 text-xs"
-              >
-                {f === "todos"
-                  ? "Todos"
-                  : f === "em_aberto"
-                    ? "Em aberto"
-                    : f === "cancelado"
-                      ? "Cancelados"
-                      : "Retidos"}
-              </Button>
-            ))}
+            {(["todos", "em_aberto", "cancelado", "retido"] as const).map((f) => {
+              const active = filtro === f;
+              return (
+                <Button
+                  key={f}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setFiltro(f)}
+                  className={
+                    active
+                      ? "h-7 text-xs bg-cyan-500/20 border-cyan-400/60 text-cyan-100 hover:bg-cyan-500/30 hover:text-white"
+                      : "h-7 text-xs bg-white/[0.03] border-white/15 text-white/70 hover:bg-white/[0.08] hover:text-white"
+                  }
+                >
+                  {f === "todos"
+                    ? "Todos"
+                    : f === "em_aberto"
+                      ? "Em aberto"
+                      : f === "cancelado"
+                        ? "Cancelados"
+                        : "Retidos"}
+                </Button>
+              );
+            })}
             <input
               placeholder="Buscar por nome ou contrato…"
               value={busca}
