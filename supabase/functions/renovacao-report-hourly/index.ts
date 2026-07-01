@@ -93,18 +93,20 @@ Deno.serve(async (req) => {
     const interDia  = await computeInter(dia.ok, startDayISO, endDayISO);
     const interHora = isAdhoc ? 0 : await computeInter(hora.ok, startHourISO);
 
-    // 3) Renovações confirmadas
+    // 3) Renovações confirmadas (detectadas pelo cron renovacao-check-renewals,
+    // que marca status='renovado' e grava synced_at no momento da confirmação).
+    // ultimo_contato_at não é atualizado nesse fluxo, então usamos synced_at.
     const { count: renovDia } = await admin
       .from("contratos_renovacao")
       .select("id", { count: "exact", head: true })
       .eq("status_negociacao", "renovado")
-      .gte("ultimo_contato_at", startDayISO)
-      .lt("ultimo_contato_at", endDayISO);
+      .gte("synced_at", startDayISO)
+      .lt("synced_at", endDayISO);
     const { count: renovHora } = isAdhoc ? { count: 0 } : await admin
       .from("contratos_renovacao")
       .select("id", { count: "exact", head: true })
       .eq("status_negociacao", "renovado")
-      .gte("ultimo_contato_at", startHourISO);
+      .gte("synced_at", startHourISO);
 
     // 4) Pool elegível restante (virgens) plano 200 MEGAS — sempre "agora"
     const hojeISO = new Date().toISOString().slice(0, 10);
