@@ -31,26 +31,26 @@ Deno.serve(async (req) => {
   const { ixc_contrato_id, discover } = await req.json().catch(() => ({}));
   const attempts: any[] = [];
 
-  // 1) Discovery: listar endpoints candidatos (listar retorna schema/registros)
+  // 1) Discovery: explorar /desbloqueio_confianca (existe) com vários formatos
   if (discover) {
-    const listCandidates: Array<[string, string]> = [
-      ["/desbloqueio_confianca", "listar"],
-      ["/cliente_contrato_desbloqueio_confianca", "listar"],
-      ["/liberacao_confianca", "listar"],
-      ["/liberacao_temporaria", "listar"],
-      ["/desbloqueio_temporario", "listar"],
-      ["/desbloqueio", "listar"],
-      ["/log_desbloqueio_confianca", "listar"],
-      ["/radius_log_disp", "listar"],
-      ["/mk_liberacao", "listar"],
-      ["/promessa_pagamento", "listar"],
+    const cid = String(ixc_contrato_id ?? "");
+    const tries: Array<[string, string, any, string?]> = [
+      // GET puro
+      ["GET",  "/desbloqueio_confianca", null],
+      // Listar sem filtro
+      ["POST", "/desbloqueio_confianca", { page: "1", rp: "5" }, "listar"],
+      // Listar com qtype (padrão IXC)
+      ["POST", "/desbloqueio_confianca", { qtype: "id_cliente_contrato", query: cid || "1", oper: "=", page: "1", rp: "5" }, "listar"],
+      ["POST", "/desbloqueio_confianca", { qtype: "id_contrato", query: cid || "1", oper: "=", page: "1", rp: "5" }, "listar"],
+      ["POST", "/desbloqueio_confianca", { qtype: "id", query: "1", oper: "=", page: "1", rp: "5" }, "listar"],
+      // Sem ixcsoft header = criar?
+      ["POST", "/desbloqueio_confianca", {}],
+      // Descobrir campos (IXC costuma responder com estrutura em erro)
+      ["POST", "/desbloqueio_confianca", { grid_param: "[]", page: "1", rp: "5" }, "listar"],
     ];
-    for (const [p, h] of listCandidates) {
-      try {
-        attempts.push(await call(TOKEN, "POST", p, { page: "1", rp: "1" }, h));
-      } catch (e: any) {
-        attempts.push({ path: p, error: e?.message ?? String(e) });
-      }
+    for (const [m, p, b, h] of tries) {
+      try { attempts.push(await call(TOKEN, m, p, b, h)); }
+      catch (e: any) { attempts.push({ method: m, path: p, error: e?.message ?? String(e) }); }
     }
     return new Response(JSON.stringify({ mode: "discover", attempts }, null, 2), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
