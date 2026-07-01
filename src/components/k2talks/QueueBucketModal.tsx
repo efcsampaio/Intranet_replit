@@ -167,74 +167,55 @@ export default function QueueBucketModal({
       let result: ConvRow[] = [];
 
       if (queue.conversations_table === "whatsapp_conversations") {
-        // Bucket especial: Renovados pela IA — cruza contratos renovados no mês com conversas que tiveram persona Cecília
+        // Bucket especial: Renovados pela IA — usa a mesma fonte do card:
+        // IXC sincronizado com data_renovacao no período e status_acesso=A.
         if (bucket === "ia_renovados") {
           const monthDate = monthISO.slice(0, 10);
-          const { data: cecMsgs } = await (supabase as any)
-            .from("whatsapp_messages")
-            .select("conversation_id")
-            .eq("metadata->>persona", "cecilia")
-            .limit(20000);
-          const cecConvIds = Array.from(
-            new Set(((cecMsgs as any[]) ?? []).map((m) => m.conversation_id).filter(Boolean)),
-          );
-          let convIds: string[] = [];
-          if (cecConvIds.length > 0) {
-            const { data: cecConvs } = await (supabase as any)
-              .from("whatsapp_conversations")
-              .select("id, phone")
-              .in("id", cecConvIds);
-            const tel11ToConvIds = new Map<string, string[]>();
-            ((cecConvs as any[]) ?? []).forEach((c) => {
-              const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
-              if (!t11) return;
-              const arr = tel11ToConvIds.get(t11) ?? [];
-              arr.push(c.id);
-              tel11ToConvIds.set(t11, arr);
-            });
-            const { data: renovs } = await (supabase as any)
-              .from("contratos_renovacao")
-              .select("cliente_telefone")
-              .eq("status_negociacao", "renovado")
-              .gte("data_renovacao_efetiva", monthDate)
-              .limit(5000);
-            const setIds = new Set<string>();
-            ((renovs as any[]) ?? []).forEach((r) => {
-              const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
-              const ids = tel11ToConvIds.get(t11);
-              if (ids) ids.forEach((id) => setIds.add(id));
-            });
-            convIds = Array.from(setIds);
-          }
-          if (convIds.length === 0) {
+          const { data: renovs } = await (supabase as any)
+            .from("contratos_renovacao")
+            .select("ixc_contrato_id,cliente_nome,cliente_telefone,data_renovacao_ixc,updated_at")
+            .eq("status_negociacao", "renovado")
+            .eq("status_internet", "A")
+            .in("status_contrato", ["A", "I", "N"])
+            .gte("data_renovacao_ixc", monthDate)
+            .order("data_renovacao_ixc", { ascending: false })
+            .limit(5000);
+          const contractRows = ((renovs as any[]) ?? []);
+          if (contractRows.length === 0) {
             setRows([]);
             setLoading(false);
             return;
           }
-          const { data: convData } = await (supabase as any)
-            .from("whatsapp_conversations")
-            .select("id,phone,status,assigned_to,last_message_at,leads(name)")
-            .in("id", convIds)
-            .order("last_message_at", { ascending: false, nullsFirst: false });
-          // Dedupe por telefone (tel11) — mantém a conversa mais recente.
-          // Vários conversation_ids podem existir para o mesmo cliente; sem isso a lista duplica nomes.
-          const seenTel = new Set<string>();
-          const result0: ConvRow[] = [];
-          ((convData as any[]) ?? []).forEach((r) => {
-            const t11 = String(r.phone || "").replace(/\D/g, "").slice(-11);
-            const key = t11 || r.id;
-            if (seenTel.has(key)) return;
-            seenTel.add(key);
-            result0.push({
-              id: r.id,
-              client_name: r.leads?.name ?? null,
-              phone: r.phone,
-              status: r.status,
-              assigned_to: r.assigned_to,
-              last_message_at: r.last_message_at,
+
+          const phoneSearch = Array.from(new Set(
+            contractRows.flatMap((r) => phoneVariants(String(r.cliente_telefone || ""))).filter(Boolean),
+          ));
+          const convByPhone = new Map<string, any>();
+          if (phoneSearch.length > 0) {
+            const { data: convData } = await (supabase as any)
+              .from("whatsapp_conversations")
+              .select("id,phone,status,assigned_to,last_message_at,leads(name)")
+              .in("phone", phoneSearch)
+              .in("queue_key", ["renov_ia", "renovacao"])
+              .order("last_message_at", { ascending: false, nullsFirst: false })
+              .limit(20000);
+            ((convData as any[]) ?? []).forEach((c) => {
+              const key = phoneKey(c.phone);
+              if (key && !convByPhone.has(key)) convByPhone.set(key, c);
             });
+          }
+
+          result = contractRows.map((r) => {
+            const conv = convByPhone.get(phoneKey(r.cliente_telefone));
+            return {
+              id: conv?.id ?? `contrato:${r.ixc_contrato_id}`,
+              client_name: r.cliente_nome ?? conv?.leads?.name ?? null,
+              phone: r.cliente_telefone || `Contrato ${r.ixc_contrato_id}`,
+              status: conv?.status ?? "renovado",
+              assigned_to: conv?.assigned_to ?? null,
+              last_message_at: conv?.last_message_at ?? r.updated_at ?? r.data_renovacao_ixc,
+            };
           });
-          result = result0;
         } else {
         let q = (supabase as any)
           .from("whatsapp_conversations")
@@ -553,7 +534,7 @@ export default function QueueBucketModal({
                 <li key={r.id}>
                   <button
                     type="button"
-                    onClick={() => onOpenConv?.(r)}
+                    onClick={() => !r.id.startsWith("contrato:") && onOpenConv?.(r)}
                     className="w-full text-left px-3 py-2 transition-colors hover:bg-white/5"
                   >
                     <div className="flex items-center justify-between gap-3">

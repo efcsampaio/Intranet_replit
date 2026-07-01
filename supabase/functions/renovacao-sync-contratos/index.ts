@@ -331,11 +331,9 @@ Deno.serve(async (req) => {
         const row: Record<string, unknown> = {
           ...base,
           cliente_nome: cli?.nome ?? null,
-          cliente_telefone: null,
           cliente_cidade: cidade,
           cliente_bairro: bairro,
           cliente_endereco: endereco,
-          cliente_cpf_cnpj: null,
           raw_ixc: mode === "renovados_periodo" ? rec : null,
         };
         if (mode === "renovados_periodo") {
