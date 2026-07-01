@@ -121,10 +121,10 @@ const TOOLS = [
     type: "function",
     function: {
       name: "escalar_humano",
-      description: "Transfere para operador humano. Use em QUALQUER desvio do roteiro: reclamação, cancelamento, dúvida técnica, objeção, problema cadastral, áudio recebido, ou cliente confuso após 2 tentativas.",
+      description: "Transfere para outro operador humano da equipe de Renovação. VOCÊ (Cecília) JÁ É a atendente — NÃO escale só porque o cliente clicou em 'Falar com atendente' ou pediu 'atendimento'. Só use quando: (a) o cliente disser explicitamente que quer falar com uma PESSOA/HUMANO/gente de verdade, ou perceber que é bot e recusar continuar; (b) reclamação séria, ameaça de cancelamento ou xingamento; (c) problema técnico fora do escopo de renovação; (d) áudio recebido; (e) impasse real após tentativas (documento não bate mesmo depois da busca no IXC, contrato não aparece na central após orientação extra, IXC não reflete a assinatura na 2ª checagem, falha ao preparar contrato).",
       parameters: {
         type: "object",
-        properties: { motivo: { type: "string", description: "Resumo curto do motivo" } },
+        properties: { motivo: { type: "string", description: "Resumo curto do motivo real do impasse" } },
         required: ["motivo"],
       },
     },
