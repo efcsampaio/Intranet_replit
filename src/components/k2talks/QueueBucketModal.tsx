@@ -477,6 +477,7 @@ export default function QueueBucketModal({
           </DialogTitle>
           <DialogDescription className="text-slate-400">
             {queue.name} — {filteredRows.length} {filteredRows.length === 1 ? "conversa" : "conversas"}
+            {periodLabel ? ` · período: ${periodLabel}` : ""}
           </DialogDescription>
         </DialogHeader>
         {showOperatorFilter && (
