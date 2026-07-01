@@ -51,10 +51,12 @@ export interface UseK2CobProjecoesResult {
   reload: () => Promise<void>;
 }
 
-export function useK2CobProjecoes(): UseK2CobProjecoesResult {
-  const now = new Date();
-  const ano = now.getFullYear();
-  const mes = now.getMonth() + 1;
+export function useK2CobProjecoes(monthOffset = 0): UseK2CobProjecoesResult {
+  const base = new Date();
+  base.setDate(1);
+  base.setMonth(base.getMonth() + monthOffset);
+  const ano = base.getFullYear();
+  const mes = base.getMonth() + 1;
 
   const [rows, setRows] = useState<ProjecaoRow[]>([]);
   const [loading, setLoading] = useState(true);
