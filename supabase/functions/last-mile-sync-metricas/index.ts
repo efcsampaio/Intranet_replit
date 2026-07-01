@@ -127,8 +127,8 @@ Deno.serve(async (req) => {
       const os = osStats.get(String(eq.ixc_contrato_id ?? ""));
       const cancel = ct?.status === "D" || ct?.status === "I" || ct?.statusInternet === "D";
       const { error } = await admin.from("last_mile_equipamento").update({
-        cliente_nome: cli?.nome ?? null,
-        cliente_telefone: cli?.telefone ?? null,
+        cliente_nome: cli?.nome ?? ct?.nome ?? null,
+        cliente_telefone: ct?.telefone ?? null,
         contrato_status: ct?.status ?? null,
         contrato_status_internet: ct?.statusInternet ?? null,
         os_abertas_30d: os?.abertas30 ?? 0,
