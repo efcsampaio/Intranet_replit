@@ -466,9 +466,8 @@ const K2TalksQueueDetail = () => {
             .filter((m) => m >= 0 && m < 60 * 12),
         );
 
-        if (isRenovIA) {
-          iaRenovados = iaHandoffConvIdsMonth.size;
-        }
+        // iaRenovados já calculado acima (por telefone) para renov_ia e renovacao.
+
 
         // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
         if (q.key === "comercial") {
