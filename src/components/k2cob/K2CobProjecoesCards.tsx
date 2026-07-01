@@ -102,6 +102,7 @@ export default function K2CobProjecoesCards() {
         onOpenChange={(v) => !v && setFilter(null)}
         filter={filter}
       />
+      <K2CobProjecoesHistoricoModal open={historyOpen} onOpenChange={setHistoryOpen} />
     </>
   );
 }
