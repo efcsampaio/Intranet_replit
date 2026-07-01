@@ -260,6 +260,19 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      // Hard guard (mesmo com force=true): nunca disparar 2 nudges em menos de 90min
+      const lastNudge = (msgs || []).find((m: any) =>
+        m.role === "assistant" && m?.metadata?.kind === KIND
+      );
+      if (lastNudge) {
+        const gapMin = (now - new Date(lastNudge.created_at).getTime()) / 60_000;
+        if (gapMin < 90) {
+          results.push({ contrato: c.ixc_contrato_id, status: "nudge_recente_skip", gap_min: gapMin.toFixed(1) });
+          continue;
+        }
+      }
+      }
+
       const nome = firstName(c.cliente_nome);
       const text = buildNudgeMessage(nome, nudgesEnviados + 1);
 
