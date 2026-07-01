@@ -120,20 +120,61 @@ Deno.serve(async (req) => {
     const META_WINDOW_HOURS = 23;   // margem
     const MIN_QUIET_AFTER_INBOUND_MIN = 30;
 
-    // 1) Contratos com Aguardando Assinatura no IXC
-    const { data: contratos, error: contratosErr } = await admin
-      .from("contratos_renovacao")
-      .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, raw_ixc")
-      .not("cliente_telefone", "is", null);
-    if (contratosErr) throw contratosErr;
+    // 1) Base de candidatos = contratos que passaram pela Cecília nos últimos 30 dias
+    //    (renovacao_outreach) e ainda NÃO assinaram (data_assinatura null ou raw='P').
+    //    Isso cobre clientes que já saíram da fila renov_ia (foram para "Renovação"
+    //    após handoff) mas continuam pendentes de assinatura no IXC.
+    const since30d = new Date(Date.now() - 30 * 24 * 3600_000).toISOString();
+    const { data: outreachRows, error: outreachErr } = await admin
+      .from("renovacao_outreach")
+      .select("ixc_contrato_id, phone, sent_at")
+      .gte("sent_at", since30d)
+      .not("ixc_contrato_id", "is", null)
+      .order("sent_at", { ascending: false });
+    if (outreachErr) throw outreachErr;
 
-    const aguardando = (contratos || []).filter((c: any) => {
-      const raw = c.raw_ixc || {};
-      const ad = String(raw.assinatura_digital || "").toUpperCase();
-      const da = String(raw.data_assinatura || "").trim();
-      const semData = !da || da === "0000-00-00";
-      return ad === "P" && semData;
-    });
+    // dedup por contrato — mantém phone do outreach mais recente como fallback
+    const contratoIdToPhone = new Map<string, string>();
+    for (const r of outreachRows || []) {
+      const cid = String((r as any).ixc_contrato_id);
+      if (!contratoIdToPhone.has(cid)) {
+        const p = String((r as any).phone || "").replace(/\D/g, "");
+        if (p) contratoIdToPhone.set(cid, p);
+        else contratoIdToPhone.set(cid, "");
+      }
+    }
+    const contratoIds = Array.from(contratoIdToPhone.keys());
+
+    let contratosMap = new Map<string, any>();
+    if (contratoIds.length) {
+      const CHUNK = 200;
+      for (let i = 0; i < contratoIds.length; i += CHUNK) {
+        const slice = contratoIds.slice(i, i + CHUNK);
+        const { data } = await admin
+          .from("contratos_renovacao")
+          .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, raw_ixc")
+          .in("ixc_contrato_id", slice);
+        for (const c of data || []) contratosMap.set(String(c.ixc_contrato_id), c);
+      }
+    }
+
+    const aguardando = contratoIds
+      .map((cid) => {
+        const c = contratosMap.get(cid) || {};
+        const raw = c.raw_ixc || {};
+        const ad = String(raw.assinatura_digital || "").toUpperCase();
+        return {
+          ixc_contrato_id: cid,
+          cliente_nome: c.cliente_nome || null,
+          // prioriza telefone do IXC; cai pro do outreach quando null
+          cliente_telefone: c.cliente_telefone || contratoIdToPhone.get(cid) || null,
+          data_assinatura: c.data_assinatura || null,
+          _ad: ad,
+        };
+      })
+      // Skip quem já assinou (tem data e não está mais pendente)
+      .filter((x) => !(x.data_assinatura && x._ad !== "P"))
+      .filter((x) => !!x.cliente_telefone);
 
     if (aguardando.length === 0) {
       return new Response(JSON.stringify({ ok: true, results: [], total_aguardando: 0 }), {
