@@ -75,6 +75,22 @@ export default function K2CobProjecoesCards() {
     await next.reload();
   };
 
+  const syncRetidos = async () => {
+    setSyncingRetidos(true);
+    const { data, error } = await supabase.functions.invoke("k2cob-sync-retidos-mes-atual", { body: {} });
+    setSyncingRetidos(false);
+    if (error) {
+      toast.error("Falha ao sincronizar OS de retidos", { description: String((error as any)?.message ?? error) });
+      return;
+    }
+    const total = Number((data as any)?.total_os ?? 0);
+    const cls = (data as any)?.classificacao ?? {};
+    toast.success(`Retidos sincronizados: ${total} OS analisadas`, {
+      description: `Mudança: ${cls.mudanca_endereco ?? 0} · Insatisfação: ${cls.insatisfacao ?? 0} · Outros: ${cls.outros ?? 0}`,
+    });
+    await current.reload();
+  };
+
   return (
     <>
       <div className="flex items-center justify-end mb-2">
