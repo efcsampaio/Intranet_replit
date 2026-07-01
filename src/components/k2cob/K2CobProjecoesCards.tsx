@@ -3,7 +3,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { TrendingDown, ShieldCheck, Lock, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TrendingDown, ShieldCheck, Lock, ExternalLink, History } from "lucide-react";
 import {
   useK2CobProjecoes,
   FONTE_LABELS,
@@ -12,6 +13,7 @@ import {
 } from "@/hooks/useK2CobProjecoes";
 import { useAuth } from "@/contexts/AuthContext";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
+import K2CobProjecoesHistoricoModal from "./K2CobProjecoesHistoricoModal";
 
 type Mode = "cancel" | "retido";
 
