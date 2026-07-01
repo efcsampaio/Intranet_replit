@@ -1647,18 +1647,23 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : isK2CobConversation ? "ISABELA_K2COB" : "CECILIA"} model=${activeModel}`);
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
+      // Última iteração: remove tools pra forçar texto final (evita loops que terminam vazios).
+      const isLastIter = iter === MAX_ITERATIONS - 1;
+      const requestBody: any = {
+        model: activeModel,
+        temperature: Number(cfg.temperature),
+        messages: chatMessages,
+        max_tokens: 2048,
+      };
+      if (!isLastIter) requestBody.tools = IXC_TOOLS;
+
       const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${LOVABLE_API_KEY}`,
         },
-        body: JSON.stringify({
-          model: activeModel,
-          temperature: Number(cfg.temperature),
-          messages: chatMessages,
-          tools: IXC_TOOLS,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!aiRes.ok) {
@@ -1671,6 +1676,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
 
       const aiJson = await aiRes.json();
       const choice = aiJson.choices?.[0]?.message;
+      const finishReason = aiJson.choices?.[0]?.finish_reason;
       if (!choice) throw new Error("AI sem resposta");
 
       // Se houver tool_calls, executa e volta pro loop
@@ -1754,6 +1760,21 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       if (finalContent) {
         reply = finalContent;
       } else if (!reply && !sideEffectSent) {
+        console.warn("[ai] resposta vazia", {
+          iter,
+          finishReason,
+          hasToolCalls: !!choice.tool_calls?.length,
+          usage: aiJson.usage,
+          model: activeModel,
+        });
+        // Retry uma vez SEM tools para forçar texto — só se ainda não estivermos no last iter.
+        if (!isLastIter) {
+          chatMessages.push({
+            role: "user",
+            content: "Continue a conversa respondendo em texto agora, de forma natural e curta.",
+          });
+          continue;
+        }
         reply = "Desculpe, não consegui gerar uma resposta agora. Pode reformular? 🙏";
       }
       break;
