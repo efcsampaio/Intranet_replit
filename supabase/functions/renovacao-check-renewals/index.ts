@@ -98,52 +98,36 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const body = await req.json().catch(() => ({}));
     const fast = body?.mode === "full" ? false : (isCron || body?.mode === "fast");
-    const limit = Math.min(Math.max(Number(body?.limit ?? (fast ? 50 : 150)), 1), 500);
+    const limit = Math.min(Math.max(Number(body?.limit ?? (fast ? 150 : 300)), 1), 500);
 
-    // 1) Coleta primeiro disparo por contrato (sent_at mais antigo) somente p/ status_negociacao != 'renovado'
+    // 1) Coleta o disparo MAIS RECENTE por contrato (para ter prev_data_expiracao atualizada)
+    //    apenas para contratos ainda não renovados.
     const { data: outreachRows, error: outErr } = await admin
       .from("renovacao_outreach")
       .select("renovacao_id, sent_at, contratos_renovacao!inner(ixc_contrato_id, status_negociacao, cliente_telefone, data_expiracao)")
       .not("renovacao_id", "is", null)
       .neq("contratos_renovacao.status_negociacao", "renovado")
-      .order("sent_at", { ascending: true })
+      .order("sent_at", { ascending: false })
       .limit(20000);
     if (outErr) throw outErr;
 
-    // Modo rápido (cron): só considera contratos cujo telefone teve inbound nas últimas 6h
-    let recentPhones: Set<string> | null = null;
-    if (fast) {
-      const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
-      const { data: recentInbound } = await admin
-        .from("whatsapp_messages")
-        .select("conversation_id, whatsapp_conversations!inner(phone)")
-        .eq("direction", "inbound")
-        .gte("created_at", since)
-        .limit(5000);
-      recentPhones = new Set<string>();
-      for (const m of (recentInbound ?? []) as any[]) {
-        const p = m?.whatsapp_conversations?.phone;
-        if (p) recentPhones.add(String(p).replace(/\D/g, ""));
-      }
-    }
-
+    // Mantém 1 entrada por contrato (a mais recente, já que ordenamos desc).
+    // Não filtra mais por inbound recente — assinaturas não exigem resposta
+    // no WhatsApp, então o cron precisa checar o IXC de todos os disparos ativos.
     const firstSentByRenovId = new Map<string, { sent_at: string; ixc_contrato_id: string; prev_data_expiracao: string | null }>();
     for (const r of (outreachRows ?? []) as any[]) {
       const rid = r.renovacao_id as string;
       const ixcId = r.contratos_renovacao?.ixc_contrato_id as string | undefined;
-      const tel = String(r.contratos_renovacao?.cliente_telefone ?? "").replace(/\D/g, "");
       const prevExp = r.contratos_renovacao?.data_expiracao ?? null;
       if (!ixcId) continue;
-      if (recentPhones && (!tel || !recentPhones.has(tel))) continue;
-      const prev = firstSentByRenovId.get(rid);
-      if (!prev || r.sent_at < prev.sent_at) {
-        firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId, prev_data_expiracao: prevExp });
-      }
+      if (firstSentByRenovId.has(rid)) continue;
+      firstSentByRenovId.set(rid, { sent_at: r.sent_at, ixc_contrato_id: ixcId, prev_data_expiracao: prevExp });
     }
 
     const candidates = Array.from(firstSentByRenovId.entries())
       .slice(0, limit)
       .map(([renovId, v]) => ({ renovId, ...v }));
+
 
 
     if (candidates.length === 0) {
