@@ -169,8 +169,6 @@ Deno.serve(async (req) => {
         `Disparos: *${dia.total}* (1ª: ${dia.primeira} | 2ª: ${dia.segunda}) | Falhas: ${dia.falhas}\n` +
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
-        `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
-        `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `Mailing virgem (200MB): *${virgens ?? 0}*\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     }
