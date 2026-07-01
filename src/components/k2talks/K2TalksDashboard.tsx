@@ -192,6 +192,16 @@ export function K2TalksDashboard() {
             .order("sent_at", { ascending: false })
             .range(from, to),
         ),
+        // Templates Meta Renovação IA (renovacao_outreach)
+        fetchAll((from, to) =>
+          supabase
+            .from("renovacao_outreach" as any)
+            .select("id, sent_at, phone, status, template_name")
+            .in("status", ["sent", "delivered", "read", "replied"])
+            .gte("sent_at", since)
+            .order("sent_at", { ascending: false })
+            .range(from, to),
+        ),
       ]);
 
 
