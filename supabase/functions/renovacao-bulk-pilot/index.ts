@@ -52,6 +52,38 @@ async function enrichPhoneFromIxc(admin: any, ixcToken: string, row: any): Promi
   return null;
 }
 
+// Verifica no IXC (live) se o contrato ainda está ATIVO/NÃO BLOQUEADO.
+// Retorna { ok: true } se pode disparar; { ok: false, reason } se deve pular.
+// Também espelha a mudança no registro local (marca como 'perdido' quando não elegível).
+async function verifyContractActiveLive(admin: any, ixcToken: string, row: any): Promise<{ ok: boolean; reason?: string; status?: string; statusInternet?: string }> {
+  if (!ixcToken || !row.ixc_contrato_id) return { ok: true }; // sem como verificar → segue
+  try {
+    const r = await ixcRequest(ixcToken, "cliente_contrato", {
+      qtype: "cliente_contrato.id", query: String(row.ixc_contrato_id), oper: "=", page: "1", rp: "1",
+    });
+    const rec = Array.isArray(r?.registros) ? r.registros[0] : null;
+    if (!rec) return { ok: false, reason: "contrato_nao_encontrado" };
+    const status = String(rec.status ?? "").trim().toUpperCase();
+    const statusInternet = String(rec.status_internet ?? "").trim().toUpperCase();
+    const isActive = status === "A" && statusInternet === "A";
+    if (!isActive) {
+      // Espelha estado real localmente para não voltar a ser candidato
+      await admin.from("contratos_renovacao").update({
+        status_contrato: status || null,
+        status_internet: statusInternet || null,
+        status_negociacao: "perdido",
+        observacoes: `Descartado do mailing: contrato ${status}/${statusInternet} no IXC em ${new Date().toISOString().slice(0,10)}`,
+        ixc_ultima_atualizacao: new Date().toISOString(),
+      }).eq("id", row.id);
+      return { ok: false, reason: `ixc_status_${status || "?"}_${statusInternet || "?"}`, status, statusInternet };
+    }
+    return { ok: true, status, statusInternet };
+  } catch (e) {
+    console.warn("[bulk-pilot] verifyContractActiveLive fail", row.ixc_contrato_id, e);
+    return { ok: true }; // não bloqueia por falha de rede
+  }
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function defaultMessage(nome: string | null, plano: string | null, dias: number | null): string {
