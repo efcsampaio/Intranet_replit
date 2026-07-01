@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Loader2, Download, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   BarChart,
@@ -239,12 +240,11 @@ export default function K2CobProjecoesHistoricoModal({
                   </div>
 
                   <BaseInadimplenciaSection
-                    ano={mesSelecionado.ano}
-                    mes={mesSelecionado.mes}
-                    projetado={mesSelecionado.breakdown.inadimplencia.projetado_cancel}
-                    retidos={mesSelecionado.breakdown.inadimplencia.real_retido}
-                    cancelados={mesSelecionado.breakdown.inadimplencia.real_cancel}
+                    meses={dados}
+                    initialAno={mesSelecionado.ano}
+                    initialMes={mesSelecionado.mes}
                   />
+
                 </>
               )}
             </section>
@@ -266,29 +266,36 @@ type BaseRow = {
 };
 
 function BaseInadimplenciaSection({
-  ano,
-  mes,
-  projetado,
-  retidos,
-  cancelados,
+  meses,
+  initialAno,
+  initialMes,
 }: {
-  ano: number;
-  mes: number;
-  projetado: number;
-  retidos: number;
-  cancelados: number;
+  meses: MesTotais[];
+  initialAno: number;
+  initialMes: number;
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<BaseRow[]>([]);
   const [filtro, setFiltro] = useState<"todos" | "cancelado" | "retido" | "em_aberto">("todos");
   const [busca, setBusca] = useState("");
+  const [ano, setAno] = useState(initialAno);
+  const [mes, setMes] = useState(initialMes);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+
+  // Ao trocar o mês selecionado no topo, sincroniza
+  useEffect(() => {
+    setAno(initialAno);
+    setMes(initialMes);
+  }, [initialAno, initialMes]);
 
   useEffect(() => {
-    if (!open || rows.length > 0) return;
+    if (!open) return;
     let cancel = false;
     (async () => {
       setLoading(true);
+      setRows([]);
       const { data, error } = await supabase.rpc(
         "k2cob_projecao_inadimplencia_base_lista" as any,
         { p_ano: ano, p_mes: mes }
@@ -301,13 +308,16 @@ function BaseInadimplenciaSection({
     return () => {
       cancel = true;
     };
-  }, [open, ano, mes, rows.length]);
+  }, [open, ano, mes]);
 
-  // Reset ao trocar de mês
   useEffect(() => {
-    setRows([]);
-    setOpen(false);
-  }, [ano, mes]);
+    setPage(1);
+  }, [filtro, busca, ano, mes]);
+
+  const mesAtual = meses.find((m) => m.ano === ano && m.mes === mes);
+  const projetado = mesAtual?.breakdown.inadimplencia.projetado_cancel ?? 0;
+  const cancelados = mesAtual?.breakdown.inadimplencia.real_cancel ?? 0;
+  const retidos = mesAtual?.breakdown.inadimplencia.real_retido ?? 0;
 
   const filtered = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -317,6 +327,31 @@ function BaseInadimplenciaSection({
       return true;
     });
   }, [rows, filtro, busca]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  const mesLabel = mesAtual?.label ?? `${MES_LABELS[mes - 1]}/${String(ano).slice(2)}`;
+
+  function exportXlsx() {
+    const data = filtered.map((r) => ({
+      Contrato: r.ixc_contract_id,
+      Cliente: r.nome ?? "",
+      "Dias atraso (snap)": r.dias_atraso_snapshot ?? "",
+      "Dias atraso (hoje)": r.dias_atraso_atual ?? "",
+      Status:
+        r.categoria === "retido"
+          ? "Retido"
+          : r.categoria === "cancelado"
+            ? "Cancelado"
+            : "Em aberto",
+      "Data cancelamento": r.data_cancelamento ?? "",
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `Base ${mesLabel}`);
+    XLSX.writeFile(wb, `base_inadimplencia_${ano}-${String(mes).padStart(2, "0")}.xlsx`);
+  }
 
   return (
     <div className="mt-4 rounded-md border border-white/10 bg-white/[0.02]">
@@ -336,6 +371,22 @@ function BaseInadimplenciaSection({
       {open && (
         <div className="p-3 border-t border-white/10 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={`${ano}-${mes}`}
+              onChange={(e) => {
+                const [a, m] = e.target.value.split("-").map(Number);
+                setAno(a);
+                setMes(m);
+              }}
+              className="bg-[#0a0f1d] border border-white/20 rounded-md px-2 py-1 text-sm text-white"
+            >
+              {meses.map((d) => (
+                <option key={`${d.ano}-${d.mes}`} value={`${d.ano}-${d.mes}`}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+
             {(["todos", "em_aberto", "cancelado", "retido"] as const).map((f) => {
               const active = filtro === f;
               return (
@@ -366,6 +417,15 @@ function BaseInadimplenciaSection({
               onChange={(e) => setBusca(e.target.value)}
               className="flex-1 min-w-[200px] bg-[#0a0f1d] border border-white/20 rounded-md px-2 py-1 text-sm text-white placeholder:text-white/40"
             />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={exportXlsx}
+              disabled={filtered.length === 0}
+              className="h-7 text-xs bg-emerald-500/15 border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/25 hover:text-white"
+            >
+              <Download className="h-3 w-3 mr-1" /> Excel
+            </Button>
           </div>
 
           {loading ? (
@@ -373,63 +433,97 @@ function BaseInadimplenciaSection({
               <Loader2 className="h-4 w-4 animate-spin mr-2" /> Carregando base…
             </div>
           ) : (
-            <div className="max-h-72 overflow-y-auto rounded border border-white/10">
-              <table className="w-full text-xs">
-                <thead className="bg-white/[0.04] text-white/70 sticky top-0">
-                  <tr>
-                    <th className="text-left px-2 py-1.5">Contrato</th>
-                    <th className="text-left px-2 py-1.5">Cliente</th>
-                    <th className="text-right px-2 py-1.5">Dias atraso (snap)</th>
-                    <th className="text-right px-2 py-1.5">Dias atraso (hoje)</th>
-                    <th className="text-left px-2 py-1.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((r) => (
-                    <tr key={r.ixc_contract_id} className="border-t border-white/5 hover:bg-white/[0.03]">
-                      <td className="px-2 py-1.5 text-white/70">{r.ixc_contract_id}</td>
-                      <td className="px-2 py-1.5 text-white/90">{r.nome ?? "—"}</td>
-                      <td className="px-2 py-1.5 text-right text-white/70">
-                        {r.dias_atraso_snapshot ?? "—"}
-                      </td>
-                      <td className="px-2 py-1.5 text-right text-white/70">
-                        {r.dias_atraso_atual ?? "—"}
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <span
-                          className={
-                            r.categoria === "retido"
-                              ? "text-emerald-300"
-                              : r.categoria === "cancelado"
-                                ? "text-rose-300"
-                                : "text-slate-300"
-                          }
-                        >
-                          {r.categoria === "retido"
-                            ? "Retido"
-                            : r.categoria === "cancelado"
-                              ? "Cancelado"
-                              : "Em aberto"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                  {filtered.length === 0 && (
+            <>
+              <div className="rounded border border-white/10 overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-white/[0.04] text-white/70">
                     <tr>
-                      <td colSpan={5} className="px-2 py-6 text-center text-white/50">
-                        Nenhum contrato encontrado.
-                      </td>
+                      <th className="text-left px-2 py-1.5">Contrato</th>
+                      <th className="text-left px-2 py-1.5">Cliente</th>
+                      <th className="text-right px-2 py-1.5">Dias atraso (snap)</th>
+                      <th className="text-right px-2 py-1.5">Dias atraso (hoje)</th>
+                      <th className="text-left px-2 py-1.5">Status</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {pageRows.map((r) => (
+                      <tr key={r.ixc_contract_id} className="border-t border-white/5 hover:bg-white/[0.03]">
+                        <td className="px-2 py-1.5 text-white/70">{r.ixc_contract_id}</td>
+                        <td className="px-2 py-1.5 text-white/90">{r.nome ?? "—"}</td>
+                        <td className="px-2 py-1.5 text-right text-white/70">
+                          {r.dias_atraso_snapshot ?? "—"}
+                        </td>
+                        <td className="px-2 py-1.5 text-right text-white/70">
+                          {r.dias_atraso_atual ?? "—"}
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <span
+                            className={
+                              r.categoria === "retido"
+                                ? "text-emerald-300"
+                                : r.categoria === "cancelado"
+                                  ? "text-rose-300"
+                                  : "text-slate-300"
+                            }
+                          >
+                            {r.categoria === "retido"
+                              ? "Retido"
+                              : r.categoria === "cancelado"
+                                ? "Cancelado"
+                                : "Em aberto"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                    {pageRows.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-2 py-6 text-center text-white/50">
+                          Nenhum contrato encontrado.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-white/60">
+                <span>
+                  {filtered.length === 0
+                    ? "0 registros"
+                    : `Mostrando ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filtered.length)} de ${filtered.length}`}
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    className="h-7 w-7 p-0 bg-white/[0.03] border-white/15 text-white/70 hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="px-2">
+                    {page} / {totalPages}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages}
+                    className="h-7 w-7 p-0 bg-white/[0.03] border-white/15 text-white/70 hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </>
           )}
         </div>
       )}
     </div>
   );
 }
+
 
 function KpiMini({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
