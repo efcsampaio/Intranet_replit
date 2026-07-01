@@ -26,6 +26,7 @@ const corsHeaders = {
 
 const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const TIME_BUDGET_MS = 1_500; // evita estourar o limite de CPU do worker
+const TIME_BUDGET_RENOVADOS_MS = 25_000; // modo pontual: precisa varrer o período filtrado no IXC
 const MAX_PAGINAS_POR_INVOKE_DEFAULT = 1;
 const RP_DEFAULT = 50;
 const RP_MAX = 100;
@@ -82,6 +83,16 @@ function addMonths(dateIso: string, months: number): string {
   const [y, m, d] = dateIso.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1 + months, d));
   return dt.toISOString().slice(0, 10);
+}
+
+function currentMonthRangeSP(): { start: string; end: string } {
+  const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const y = nowSP.getFullYear();
+  const m = nowSP.getMonth();
+  const start = new Date(y, m, 1);
+  const end = new Date(y, m + 1, 0);
+  const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return { start: fmt(start), end: fmt(end) };
 }
 
 function computeDerived(dataAtivacao: string | null, dataExpiracao: string | null, dataRenovacaoIxc: string | null, fidelidade: number | null) {
@@ -200,8 +211,13 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const mode: string = body?.mode ?? "delta";
     const rp: number = Math.min(Math.max(Number(body?.rp ?? RP_DEFAULT), 10), RP_MAX);
-    const maxPaginas: number = Math.min(Math.max(1, Number(body?.max_paginas ?? MAX_PAGINAS_POR_INVOKE_DEFAULT)), 1);
+    const maxPaginas: number = mode === "renovados_periodo"
+      ? Math.min(Math.max(1, Number(body?.max_paginas ?? 20)), 50)
+      : Math.min(Math.max(1, Number(body?.max_paginas ?? MAX_PAGINAS_POR_INVOKE_DEFAULT)), 1);
     const autoChain: boolean = body?.auto_chain === true; // default false: evita cadeia invisível consumindo CPU
+    const period = currentMonthRangeSP();
+    const dataInicioRenov = String(body?.data_inicio || period.start).slice(0, 10);
+    const dataFimRenov = String(body?.data_fim || period.end).slice(0, 10);
 
     let paginaInicial: number = Math.max(1, Number(body?.pagina_inicial ?? 1));
     let paginaFinal: number | null = body?.pagina_final ? Number(body.pagina_final) : null;
@@ -233,7 +249,18 @@ Deno.serve(async (req) => {
         sortorder: "asc",
       };
 
-      if (mode === "full") {
+      if (mode === "renovados_periodo") {
+        // Espelha o filtro operacional do IXC: Data renovação no período.
+        // Status_acesso=A é essencial: antes a base local misturava contratos
+        // preparados/AA com renovados, derrubando o número do card.
+        payload.qtype = "cliente_contrato.data_renovacao";
+        payload.query = dataInicioRenov;
+        payload.oper = ">=";
+        payload.grid_param = JSON.stringify([
+          { TB: "cliente_contrato.data_renovacao", OP: "<=", P: dataFimRenov },
+          { TB: "cliente_contrato.status_internet", OP: "=", P: "A" },
+        ]);
+      } else if (mode === "full") {
         payload.qtype = "cliente_contrato.status";
         payload.query = "A";
         payload.oper = "=";
@@ -271,10 +298,12 @@ Deno.serve(async (req) => {
     let lastPageDone = paginaInicial - 1;
     let stopped = false;
     let incompleto = false;
+    const renovadosPeriodoIds = new Set<string>();
 
     let paginasNesteInvoke = 0;
     while (true) {
-      if (Date.now() - startedAt > TIME_BUDGET_MS) {
+      const timeBudget = mode === "renovados_periodo" ? TIME_BUDGET_RENOVADOS_MS : TIME_BUDGET_MS;
+      if (Date.now() - startedAt > timeBudget) {
         incompleto = true;
         break;
       }
@@ -299,16 +328,23 @@ Deno.serve(async (req) => {
         const endereco = cleanText(rec.endereco) ?? cli?.endereco ?? null;
         const cidade = cleanText(rec.cidade) ?? cli?.cidade ?? null;
         const bairro = cleanText(rec.bairro) ?? cli?.bairro ?? null;
-        return {
+        const row: Record<string, unknown> = {
           ...base,
           cliente_nome: cli?.nome ?? null,
-          cliente_telefone: null,
           cliente_cidade: cidade,
           cliente_bairro: bairro,
           cliente_endereco: endereco,
-          cliente_cpf_cnpj: null,
-          raw_ixc: null,
+          raw_ixc: mode === "renovados_periodo" ? rec : null,
         };
+        if (mode === "renovados_periodo") {
+          row.status_negociacao = base.data_renovacao_ixc && base.status_internet === "A"
+            ? "renovado"
+            : "em_negociacao";
+          if (row.status_negociacao === "renovado" && base.ixc_contrato_id) {
+            renovadosPeriodoIds.add(base.ixc_contrato_id);
+          }
+        }
+        return row;
       });
 
       const CHUNK = 200;
@@ -332,6 +368,28 @@ Deno.serve(async (req) => {
       if (total != null && processed >= total) { stopped = true; break; }
 
       pagina += 1;
+    }
+
+    let renewedMarked = 0;
+    let staleDemoted = 0;
+    if (mode === "renovados_periodo" && !incompleto && renovadosPeriodoIds.size > 0) {
+      const ids = Array.from(renovadosPeriodoIds);
+      const stamp = new Date().toISOString();
+      const { count: markCount } = await admin
+        .from("contratos_renovacao")
+        .update({ status_negociacao: "renovado", synced_at: stamp }, { count: "exact" })
+        .in("ixc_contrato_id", ids);
+      renewedMarked = markCount ?? 0;
+
+      const notIn = `(${ids.map((id) => `"${String(id).replace(/"/g, "")}"`).join(",")})`;
+      const { count: demoteCount } = await admin
+        .from("contratos_renovacao")
+        .update({ status_negociacao: "em_negociacao", synced_at: stamp }, { count: "exact" })
+        .eq("status_negociacao", "renovado")
+        .gte("data_renovacao_ixc", dataInicioRenov)
+        .lte("data_renovacao_ixc", dataFimRenov)
+        .not("ixc_contrato_id", "in", notIn);
+      staleDemoted = demoteCount ?? 0;
     }
 
     // Auto-chain: dispara próximo invoke em background se ainda há trabalho
@@ -373,8 +431,12 @@ Deno.serve(async (req) => {
       ok: true,
       mode,
       since,
+      data_inicio: mode === "renovados_periodo" ? dataInicioRenov : undefined,
+      data_fim: mode === "renovados_periodo" ? dataFimRenov : undefined,
       processed,
       upserted,
+      renovados_marcados: renewedMarked,
+      obsoletos_rebaixados: staleDemoted,
       ultima_pagina_processada: lastPageDone,
       proxima_pagina: incompleto ? lastPageDone + 1 : null,
       total_ixc: total,
