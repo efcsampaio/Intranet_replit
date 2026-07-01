@@ -11,6 +11,7 @@ export const NAP_NOTIFY_PHONES: { name: string; phone: string }[] = [
   { name: "Cleyton", phone: "5511992497924" },
   { name: "Hebert", phone: "5511961813037" },
   { name: "Klebson", phone: "5511978787813" },
+  { name: "Angelica", phone: "5511961786502" },
 ];
 
 export async function sendNapNotify(text: string): Promise<{ ok: boolean; results: any[] }> {
