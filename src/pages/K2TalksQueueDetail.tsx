@@ -1137,30 +1137,14 @@ const K2TalksQueueDetail = () => {
                       onClick={() => setBucket("encerradas_periodo")}
                     />
                     {isRenovIaQueue && (
-                      <>
-                        <KpiTile
-                          label="Renovados (IA)"
-                          value={queueStats.ia_renovados}
-                          tone="emerald"
-                          icon={<CheckCircle2 className="h-4 w-4" />}
-                          hint="100% IA — sem intervenção humana (mês)."
-                          onClick={() => setBucket("ia_renovados")}
-                        />
-                        <KpiTile
-                          label="Renovados (c/ humano)"
-                          value={queueStats.renovados_humanos}
-                          tone="cyan"
-                          icon={<CheckCircle2 className="h-4 w-4" />}
-                          hint="IA + double-check humano na fila Renovação (mês)."
-                        />
-                        <KpiTile
-                          label="Total renovados"
-                          value={queueStats.ia_renovados + queueStats.renovados_humanos}
-                          tone="emerald"
-                          icon={<CheckCircle2 className="h-4 w-4" />}
-                          hint="Soma real do piloto no mês (IA + com humano)."
-                        />
-                      </>
+                      <KpiTile
+                        label="Renovados (IA)"
+                        value={queueStats.ia_renovados}
+                        tone="emerald"
+                        icon={<CheckCircle2 className="h-4 w-4" />}
+                        hint="Contratos assinados no mês pelo fluxo da Cecília (double-check humano é apenas segurança)."
+                        onClick={() => setBucket("ia_renovados")}
+                      />
                     )}
                     {isRenovacaoQueue && (
                       <KpiTile
