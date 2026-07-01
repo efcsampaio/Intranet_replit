@@ -1141,6 +1141,27 @@ export default function K2TalksAgentWorkspace({
     }
   };
 
+  const handleDevolverMailing = async () => {
+    if (!openConv) return;
+    if (openConv.source !== "whatsapp") return;
+    if (!confirm("Reenviar o template de 2ª chamada para este cliente e devolvê-lo ao final do mailing? A conversa atual será encerrada.")) return;
+    setActing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("renovacao-ai-devolver-mailing", {
+        body: { conversation_id: openConv.id },
+      });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      toast.success("2ª chamada disparada. Cliente devolvido ao mailing.");
+      setOpenId(null);
+      await loadConversations();
+    } catch (e: any) {
+      toast.error(e?.message || "Falha ao devolver ao mailing.");
+    } finally {
+      setActing(false);
+    }
+  };
+
   const openQueueTransfer = () => {
     if (!openConv || !transferQueueKey || transferQueueKey === openConv.queue_key) return;
     const targetQueue = allQueues.find((q) => q.key === transferQueueKey);
