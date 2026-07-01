@@ -241,7 +241,7 @@ export default function QueueBucketModal({
           .select("id,phone,status,assigned_to,last_message_at,outcome,leads(name)")
           .eq("queue_key", queue.key)
           .order("last_message_at", { ascending: false, nullsFirst: false })
-          .limit(200);
+          .limit(1000);
         const closedStatuses = ["closed", "encerrada", "encerrado", "finalizado", "finalizada"];
         const isRenovIA = queue.key === "renov_ia";
         // renov_ia: bot IA atende — não há assigned_to humano. Tratamos:
@@ -297,7 +297,7 @@ export default function QueueBucketModal({
           .from("contratos_renovacao")
           .select("id,cliente_nome,cliente_telefone,status_negociacao,responsavel_user_id,ultimo_contato_at")
           .order("ultimo_contato_at", { ascending: false, nullsFirst: false })
-          .limit(200);
+          .limit(1000);
         const closed = ["finalizado", "renovado", "perdido", "encerrado", "cancelado"];
         if (bucket === "fila") q = q.is("responsavel_user_id", null).not("status_negociacao", "in", `(${closed.join(",")})`);
         else if (bucket === "em_atendimento") q = q.not("responsavel_user_id", "is", null).not("status_negociacao", "in", `(${closed.join(",")})`);
@@ -317,7 +317,7 @@ export default function QueueBucketModal({
           .from("retencao_final_alvo")
           .select("id,client_name,phone,status,assigned_to,last_message_at")
           .order("last_message_at", { ascending: false, nullsFirst: false })
-          .limit(200);
+          .limit(1000);
         const closed = ["retido", "perdido", "encerrado", "cancelado", "finalizado"];
         if (bucket === "fila") q = q.is("assigned_to", null).not("status", "in", `(${closed.join(",")})`);
         else if (bucket === "em_atendimento") q = q.not("assigned_to", "is", null).not("status", "in", `(${closed.join(",")})`);
