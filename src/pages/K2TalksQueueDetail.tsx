@@ -419,34 +419,24 @@ const K2TalksQueueDetail = () => {
           });
 
           // 3) Mapear conversas dos telefones IA para o modal e para excluir de "encerradas"
-          let iaComHumano = 0;
           if (iaPhonesInPeriod.size > 0) {
             const { data: convs } = await (supabase as any)
               .from("whatsapp_conversations")
-              .select("id, phone, queue_key, human_handoff, assigned_to")
+              .select("id, phone, queue_key")
               .in("queue_key", ["renov_ia", "renovacao"])
               .limit(20000);
-            // Agrupa por telefone para saber se houve toque humano em qualquer conversa daquele cliente
-            const humanTouchByPhone = new Map<string, boolean>();
             ((convs as any[]) ?? []).forEach((c) => {
               const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
               if (!iaPhonesInPeriod.has(t11)) return;
               iaHandoffConvIds.add(c.id);
               iaHandoffConvIdsMonth.add(c.id);
-              const touched = !!c.human_handoff || !!c.assigned_to;
-              humanTouchByPhone.set(t11, (humanTouchByPhone.get(t11) || false) || touched);
             });
-            // Card "Renovados (IA)" mostra apenas os 100% IA (sem handoff nem atribuição humana)
-            let only100IA = 0;
-            iaPhonesInPeriod.forEach((t11) => {
-              if (humanTouchByPhone.get(t11)) iaComHumano++;
-              else only100IA++;
-            });
-            iaRenovados = only100IA;
           }
-          // Card "Renovados (c/ humano)": IA + toque humano na conversa (double-check da equipe)
-          // + eventuais renovações fora do fluxo IA (raro).
-          renovadosHumanos = iaComHumano + foraDaIA.size;
+          // Toda renovação que passou pela Cecília conta como IA — o double-check
+          // na fila Renovação é acompanhamento de segurança, não intervenção humana.
+          iaRenovados = iaPhonesInPeriod.size;
+          // "Renovados (c/ humano)" agora conta somente casos fora do fluxo IA (raros).
+          renovadosHumanos = foraDaIA.size;
         }
 
 
