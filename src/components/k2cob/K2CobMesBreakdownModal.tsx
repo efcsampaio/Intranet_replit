@@ -91,13 +91,16 @@ export default function K2CobMesBreakdownModal({ mes, onClose }: Props) {
                 <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
                 <YAxis stroke="#64748b" fontSize={11} />
                 <Tooltip
+                  cursor={{ fill: "rgba(148,163,184,0.08)" }}
                   contentStyle={{
                     backgroundColor: "#0f172a",
                     border: "1px solid #334155",
                     borderRadius: 8,
                     fontSize: 12,
+                    color: "#e2e8f0",
                   }}
                 />
+
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="pagaram_em_dia_qtd" name="Em dia" fill="#10b981" />
                 <Bar dataKey="inadimplentes_qtd" name="Atrasaram" fill="#f59e0b" />
