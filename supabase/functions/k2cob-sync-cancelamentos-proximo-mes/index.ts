@@ -14,6 +14,13 @@ const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 const API_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") ?? "";
 const LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY") ?? "";
 
+const normalizeText = (value: unknown) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
 async function ixcRequest(endpoint: string, payload: Record<string, unknown>, listAll = true): Promise<any> {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(payload)) {
@@ -43,17 +50,26 @@ async function ixcRequest(endpoint: string, payload: Record<string, unknown>, li
 }
 
 async function findAbordagemAssuntoId(): Promise<string[]> {
-  // Busca todos os assuntos que casam com "Abordagem ... Cancelamento"
+  // O IXC tem retornado HTML/erro quando filtramos diretamente por
+  // su_oss_assunto.assunto. Listar por id é o padrão estável já usado no app;
+  // filtramos o texto localmente para evitar 500 transitório neste botão.
   const r = await ixcRequest("su_oss_assunto", {
-    qtype: "su_oss_assunto.assunto",
-    query: "Abordagem",
-    oper: "like",
-    rp: "100",
+    qtype: "id",
+    query: "",
+    oper: "=",
+    session: "1",
+    sortname: "id",
+    sortorder: "asc",
+    rp: "1000",
     page: "1",
+    grid_param: "[]",
   });
   const rows = (r?.registros as any[]) ?? [];
   const ids = rows
-    .filter((a) => /abordagem/i.test(a.assunto ?? "") && /cancel/i.test(a.assunto ?? ""))
+    .filter((a) => {
+      const text = normalizeText([a.assunto, a.descricao, a.titulo].filter(Boolean).join(" "));
+      return text.includes("abordagem") && text.includes("cancel");
+    })
     .map((a) => String(a.id));
   return ids;
 }
