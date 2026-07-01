@@ -165,6 +165,8 @@ export default function K2CobProjecoesCards() {
 }
 
 
+type Tone = "rose" | "emerald" | "amber";
+
 function ProjecaoCard({
   title,
   subtitle,
@@ -178,11 +180,12 @@ function ProjecaoCard({
   totalProj,
   totalReal,
   onOpenInadimplencia,
+  headerExtra,
 }: {
   title: string;
   subtitle: string;
   icon: React.ReactNode;
-  tone: "rose" | "emerald";
+  tone: Tone;
   mode: Mode;
   rows: ProjecaoRow[];
   loading: boolean;
@@ -191,15 +194,22 @@ function ProjecaoCard({
   totalProj: number;
   totalReal: number;
   onOpenInadimplencia: () => void;
+  headerExtra?: React.ReactNode;
 }) {
   const toneIcon =
     tone === "rose"
       ? "text-rose-300 bg-rose-500/10 border-rose-500/30"
-      : "text-emerald-300 bg-emerald-500/10 border-emerald-500/30";
+      : tone === "emerald"
+      ? "text-emerald-300 bg-emerald-500/10 border-emerald-500/30"
+      : "text-amber-300 bg-amber-500/10 border-amber-500/30";
+  const borderClass =
+    tone === "rose" ? "border-rose-500/50" : tone === "emerald" ? "border-emerald-500/50" : "border-amber-500/50";
+  const accentText =
+    tone === "rose" ? "text-rose-300" : tone === "emerald" ? "text-emerald-300" : "text-amber-300";
   const totalPct = totalProj > 0 ? Math.min(100, Math.round((totalReal / totalProj) * 100)) : 0;
 
   return (
-    <Card className={`p-4 bg-[#0a0f1d] ${tone === "rose" ? "border-rose-500/50" : "border-emerald-500/50"}`}>
+    <Card className={`p-4 bg-[#0a0f1d] ${borderClass}`}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <span className={`h-7 w-7 rounded-md border flex items-center justify-center ${toneIcon}`}>
@@ -210,18 +220,20 @@ function ProjecaoCard({
             <p className="text-xs text-white/60">{subtitle}</p>
           </div>
         </div>
-        <div className="text-right">
-          <div className="text-xs uppercase tracking-wide text-white/60">
-            {mode === "cancel" ? "Cancelados / projetado" : "Retidos / projetado"}
-          </div>
-          <div className="text-base font-bold text-white">
-            <span className={tone === "rose" ? "text-rose-300" : "text-emerald-300"}>
-              {totalReal}
-            </span>
-            <span className="text-white/60"> / {totalProj}</span>
+        <div className="flex items-center gap-2">
+          {headerExtra}
+          <div className="text-right">
+            <div className="text-xs uppercase tracking-wide text-white/60">
+              {mode === "cancel" ? "Cancelados / projetado" : "Retidos / projetado"}
+            </div>
+            <div className="text-base font-bold text-white">
+              <span className={accentText}>{totalReal}</span>
+              <span className="text-white/60"> / {totalProj}</span>
+            </div>
           </div>
         </div>
       </div>
+
 
       <div className="mb-3">
         <Progress value={totalPct} className="h-1.5" />
