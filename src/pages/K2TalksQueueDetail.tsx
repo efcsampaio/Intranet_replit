@@ -375,72 +375,66 @@ const K2TalksQueueDetail = () => {
           }
         }
 
-        // Renovados pela IA (Cecília): cliente assinou após interação com a persona,
-        // mesmo que o atendimento tenha sido encerrado na fila Renovação (humano só fez double-check).
-        // Critério: contrato renovado no mês + conversa do mesmo telefone que teve mensagem com persona='cecilia'.
+        // Renovados pela IA (Cecília): cliente que teve disparo em renovacao_outreach
+        // (fonte confiável — a Cecília só atua via essa tabela).
         let iaHandoffConvIds = new Set<string>();
         let iaHandoffConvIdsMonth = new Set<string>();
         if (q.key === "renov_ia" || q.key === "renovacao") {
-          // 1) Conversas que tiveram interação da Cecília (qualquer tempo)
-          const { data: cecMsgs } = await (supabase as any)
-            .from("whatsapp_messages")
-            .select("conversation_id")
-            .filter("metadata->>persona", "eq", "cecilia")
-            .limit(20000);
-          const cecConvIds = new Set<string>(((cecMsgs as any[]) ?? []).map((m) => m.conversation_id));
-          if (cecConvIds.size > 0) {
-            // 2) Telefones dessas conversas
-            const cecIdsArr = Array.from(cecConvIds);
-            const { data: cecConvs } = await (supabase as any)
-              .from("whatsapp_conversations")
-              .select("id, phone")
-              .in("id", cecIdsArr);
-            const tel11ToConvIds = new Map<string, string[]>();
-            ((cecConvs as any[]) ?? []).forEach((c) => {
-              const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
-              if (!t11) return;
-              const arr = tel11ToConvIds.get(t11) ?? [];
-              arr.push(c.id);
-              tel11ToConvIds.set(t11, arr);
+          // 1) Telefones alcançados pela Cecília (qualquer tempo)
+          const cecPhones11 = new Set<string>();
+          const pageSize = 1000;
+          for (let from = 0; from < 20000; from += pageSize) {
+            const { data: batch } = await (supabase as any)
+              .from("renovacao_outreach")
+              .select("phone")
+              .range(from, from + pageSize - 1);
+            const rows = (batch as any[]) ?? [];
+            rows.forEach((r) => {
+              const t11 = String(r.phone || "").replace(/\D/g, "").slice(-11);
+              if (t11) cecPhones11.add(t11);
             });
-            // 3) Contratos renovados no mês
-            const { data: renovs } = await (supabase as any)
-              .from("contratos_renovacao")
-              .select("cliente_telefone, data_renovacao_efetiva, status_negociacao")
-              .eq("status_negociacao", "renovado")
-              .gte("data_renovacao_efetiva", startOfMonthSP.slice(0, 10))
-              .limit(5000);
-            ((renovs as any[]) ?? []).forEach((r) => {
-              const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
-              const ids = tel11ToConvIds.get(t11);
-              if (!ids) return;
-              // Só marca como "via Cecília" quando o telefone renovado bate com uma conversa da persona.
-              if (t11) iaRenovPhones11.add(t11);
-              ids.forEach((cid) => {
-                iaHandoffConvIds.add(cid);
-                iaHandoffConvIdsMonth.add(cid);
-              });
-            });
+            if (rows.length < pageSize) break;
           }
-        }
 
-        // Renovados pela equipe humana (fila renovacao): contratos renovados no mês
-        // cujo telefone NÃO esteja entre os renovados via Cecília (já contabilizados em Renov_IA).
-        if (q.key === "renovacao") {
-          const { data: renovsAll } = await (supabase as any)
+          // 2) Contratos renovados no período
+          const { data: renovs } = await (supabase as any)
             .from("contratos_renovacao")
             .select("cliente_telefone")
             .eq("status_negociacao", "renovado")
             .gte("data_renovacao_efetiva", startOfMonthSP.slice(0, 10))
             .limit(5000);
-          const seen = new Set<string>();
-          ((renovsAll as any[]) ?? []).forEach((r) => {
+          const iaPhonesInPeriod = new Set<string>();
+          const seenAll = new Set<string>();
+          ((renovs as any[]) ?? []).forEach((r) => {
             const t11 = String(r.cliente_telefone || "").replace(/\D/g, "").slice(-11);
-            if (!t11 || iaRenovPhones11.has(t11) || seen.has(t11)) return;
-            seen.add(t11);
-            renovadosHumanos++;
+            if (!t11 || seenAll.has(t11)) return;
+            seenAll.add(t11);
+            if (cecPhones11.has(t11)) {
+              iaRenovPhones11.add(t11);
+              iaPhonesInPeriod.add(t11);
+            } else {
+              renovadosHumanos++;
+            }
           });
+
+          // 3) Mapear conversas dos telefones IA para o modal e para excluir de "encerradas"
+          if (iaPhonesInPeriod.size > 0) {
+            const { data: convs } = await (supabase as any)
+              .from("whatsapp_conversations")
+              .select("id, phone, queue_key")
+              .in("queue_key", ["renov_ia", "renovacao"])
+              .limit(20000);
+            ((convs as any[]) ?? []).forEach((c) => {
+              const t11 = String(c.phone || "").replace(/\D/g, "").slice(-11);
+              if (iaPhonesInPeriod.has(t11)) {
+                iaHandoffConvIds.add(c.id);
+                iaHandoffConvIdsMonth.add(c.id);
+              }
+            });
+            iaRenovados = iaPhonesInPeriod.size;
+          }
         }
+
 
         if (isRenovIA) {
           fila = list.filter((c) => !isClosed(c.status) && !inboundSet!.has(c.id)).length;
@@ -472,9 +466,8 @@ const K2TalksQueueDetail = () => {
             .filter((m) => m >= 0 && m < 60 * 12),
         );
 
-        if (isRenovIA) {
-          iaRenovados = iaHandoffConvIdsMonth.size;
-        }
+        // iaRenovados já calculado acima (por telefone) para renov_ia e renovacao.
+
 
         // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
         if (q.key === "comercial") {
