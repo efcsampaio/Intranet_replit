@@ -284,7 +284,7 @@ function FonteRow({
 }: {
   row: ProjecaoRow;
   mode: Mode;
-  tone: "rose" | "emerald";
+  tone: Tone;
   canEdit: boolean;
   save: ReturnType<typeof useK2CobProjecoes>["save"];
   onOpenInadimplencia: () => void;
@@ -297,9 +297,9 @@ function FonteRow({
   const realAuto = row.auto[realField];
   const pct = proj > 0 ? Math.min(100, Math.round((real / proj) * 100)) : 0;
   const barColor =
-    tone === "rose"
-      ? "bg-rose-500"
-      : "bg-emerald-500";
+    tone === "rose" ? "bg-rose-500" : tone === "emerald" ? "bg-emerald-500" : "bg-amber-500";
+  const accentText =
+    tone === "rose" ? "text-rose-300" : tone === "emerald" ? "text-emerald-300" : "text-amber-300";
   const isInad = row.fonte === "inadimplencia";
 
   return (
