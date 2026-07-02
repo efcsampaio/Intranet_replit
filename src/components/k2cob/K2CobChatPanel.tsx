@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { X, Send, UserPlus, Loader2, MessageSquareDashed, Paperclip, Mic } from "lucide-react";
+import { X, Send, UserPlus, Loader2, MessageSquareDashed, Paperclip, Mic, AlertTriangle } from "lucide-react";
 import { WhatsAppStatusTicks } from "./WhatsAppStatusTicks";
 import { K2CobMessageMedia } from "./K2CobMessageMedia";
 import RecordingWaveform from "./RecordingWaveform";
@@ -52,10 +52,45 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
       .then(() => {});
   }, [conversation?.id, conversation?.unread_count, conversation?.assigned_to, user?.id]);
 
+  // Calcula inbounds sem resposta desde o último outbound
+  const lastOutboundIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].direction === "outbound") return i;
+    }
+    return -1;
+  })();
+  const unansweredInbounds = messages
+    .slice(lastOutboundIdx + 1)
+    .filter((m) => m.direction === "inbound");
+  const firstUnansweredId = unansweredInbounds[0]?.id ?? null;
+  const showSilenceBanner =
+    unansweredInbounds.length >= 2 && conversation?.status !== "encerrada";
+
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, conversation?.id]);
+    if (!el) return;
+    // Ao abrir, se houver mensagens sem resposta, ancora na primeira delas
+    if (firstUnansweredId) {
+      const target = el.querySelector<HTMLElement>(
+        `[data-msg-id="${firstUnansweredId}"]`,
+      );
+      if (target) {
+        el.scrollTop = Math.max(0, target.offsetTop - 60);
+        return;
+      }
+    }
+    el.scrollTop = el.scrollHeight;
+    // Só reancorar quando trocar de conversa, não a cada nova mensagem
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversation?.id, loading]);
+
+  // Novas mensagens em tempo real: rola para o fim
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
+    if (nearBottom) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
 
   if (!conversation) return null;
 
@@ -302,6 +337,14 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
             </span>
           </div>
         )}
+        {showSilenceBanner && (
+          <div className="p-3 border-b border-red-500/30 bg-red-500/10 flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-red-300 shrink-0" />
+            <span className="text-xs text-red-200">
+              {unansweredInbounds.length} mensagens do cliente sem resposta desde o último contato.
+            </span>
+          </div>
+        )}
 
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-2">
@@ -324,7 +367,7 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
               const showHistDivider = isImported && !prev?.imported_from;
               const showEndDivider = !isImported && prev?.imported_from;
               return (
-                <div key={m.id}>
+                <div key={m.id} data-msg-id={m.id}>
                   {showHistDivider && (
                     <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
                       <div className="flex-1 border-t border-border/40" />
