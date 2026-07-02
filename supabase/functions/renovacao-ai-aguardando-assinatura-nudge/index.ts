@@ -178,11 +178,19 @@ Deno.serve(async (req) => {
           // prioriza telefone do IXC; cai pro do outreach quando null
           cliente_telefone: c.cliente_telefone || contratoIdToPhone.get(cid) || null,
           data_assinatura: c.data_assinatura || null,
+          data_expiracao: c.data_expiracao || null,
+          data_renovacao_efetiva: c.data_renovacao_efetiva || null,
+          status_negociacao: c.status_negociacao || null,
           _ad: ad,
         };
       })
       // Skip quem já assinou (tem data e não está mais pendente)
       .filter((x) => !(x.data_assinatura && x._ad !== "P"))
+      // Skip se status_negociacao já foi marcado como renovado/encerrado
+      .filter((x) => !["renovado", "renovado_ia", "encerrado", "cancelado"].includes(String(x.status_negociacao || "")))
+      // Skip se contrato já expira depois de hoje (renovação efetiva ocorreu no IXC)
+      .filter((x) => !(x.data_expiracao && String(x.data_expiracao) > todaySPStr))
+      .filter((x) => !(x.data_renovacao_efetiva && String(x.data_renovacao_efetiva) >= todaySPStr))
       .filter((x) => !!x.cliente_telefone);
 
     if (aguardando.length === 0) {
