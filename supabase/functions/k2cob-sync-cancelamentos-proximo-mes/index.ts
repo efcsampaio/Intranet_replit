@@ -190,6 +190,30 @@ Deno.serve(async (req) => {
 
     const { retidoIds, cancelIds } = await findDiagnosticoBuckets();
 
+    if (debug) {
+      const sample = chamados.slice(0, 5).map((c) => ({
+        id: c.id,
+        id_diagnostico: c.id_diagnostico,
+        diagnostico: c.diagnostico,
+        descricao_diagnostico: c.descricao_diagnostico,
+        descricao_finalizacao: c.descricao_finalizacao,
+        keys: Object.keys(c),
+      }));
+      const diagIdCounts: Record<string, number> = {};
+      for (const c of chamados) {
+        const k = String(c.id_diagnostico ?? "null");
+        diagIdCounts[k] = (diagIdCounts[k] ?? 0) + 1;
+      }
+      return new Response(JSON.stringify({
+        ok: true,
+        retidoIds: [...retidoIds],
+        cancelIds: [...cancelIds],
+        total_chamados: chamados.length,
+        diagIdCounts,
+        sample,
+      }, null, 2), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const bucketOf = (c: any): "retido" | "cancel" | null => {
       const idDiag = c.id_diagnostico ? String(c.id_diagnostico) : "";
       if (idDiag) {
