@@ -367,7 +367,7 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
               const showHistDivider = isImported && !prev?.imported_from;
               const showEndDivider = !isImported && prev?.imported_from;
               return (
-                <div key={m.id}>
+                <div key={m.id} data-msg-id={m.id}>
                   {showHistDivider && (
                     <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
                       <div className="flex-1 border-t border-border/40" />
