@@ -162,6 +162,7 @@ function ModeloDetalheModal({ modelo, onClose }: { modelo: ModeloAgregado | null
       .from("last_mile_equipamento")
       .select("id, mac, serial, patrimonio, cliente_nome, cliente_telefone, ixc_contrato_id, os_abertas_30d, os_totais_90d, cancelamento_flag, contrato_status, data_comodato")
       .eq("status_comodato", "E")
+      .eq("cancelamento_flag", false)
       .limit(1000);
     if (m.modelo_id) q.eq("modelo_id", m.modelo_id);
     else if (m.ixc_produto_id) q.eq("ixc_produto_id", m.ixc_produto_id);
