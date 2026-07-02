@@ -193,10 +193,30 @@ Deno.serve(async (req) => {
       id: String(c.id),
       desc: [c.mensagem, c.descricao, c.observacao].filter(Boolean).join(" | "),
     }));
-    const classes = await classifyDescriptions(paraClassificar);
+
+    // Cache: só classifica via IA as OS que ainda não conhecemos.
+    const ids = paraClassificar.map((p) => p.id);
+    const { data: cached } = await supabase
+      .from("k2cob_os_classificacao_cache")
+      .select("os_id, classificacao")
+      .eq("tipo", "retido")
+      .in("os_id", ids);
+    const cache: Record<string, string> = {};
+    for (const r of (cached ?? []) as any[]) cache[r.os_id] = r.classificacao;
+    const novos = paraClassificar.filter((p) => !cache[p.id]);
+    const novosClasses = await classifyDescriptions(novos);
+    const classes: Record<string, string> = { ...cache, ...novosClasses };
+
+    if (Object.keys(novosClasses).length > 0) {
+      const rows = Object.entries(novosClasses).map(([os_id, classificacao]) => ({
+        os_id, tipo: "retido", classificacao, updated_at: new Date().toISOString(),
+      }));
+      await supabase.from("k2cob_os_classificacao_cache").upsert(rows, { onConflict: "os_id" });
+    }
 
     const contagens = { mudanca_endereco: 0, insatisfacao: 0, outros: 0 } as Record<string, number>;
     for (const it of paraClassificar) contagens[classes[it.id] ?? "outros"] += 1;
+
 
     for (const [fonte, count] of Object.entries(contagens)) {
       const { data: existing } = await supabase
