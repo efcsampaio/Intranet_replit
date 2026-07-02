@@ -102,6 +102,7 @@ type DetailKind = "disparos" | "sucesso" | "reagendados" | "renovados";
 
 export function RenovacaoOutreachKpis() {
   const { data: kpis, isLoading } = useRenovacaoOutreachKpis();
+  const { data: ixcCount, isLoading: loadingIxc } = useRenovacaoIxcCount();
   const [showFailures, setShowFailures] = useState(false);
   const [detail, setDetail] = useState<DetailKind | null>(null);
   const [checking, setChecking] = useState(false);
