@@ -188,6 +188,26 @@ export async function triggerRenovacaoCheckRenewals(limit = 500) {
   return data as { ok: boolean; checked: number; ixc_returned: number; renovados: number; atualizados: number };
 }
 
+export interface RenovacaoIxcCount {
+  ok: boolean;
+  hoje: number;
+  mes: number;
+  hoje_ref: string;
+  mes_ref: string;
+}
+
+export function useRenovacaoIxcCount() {
+  return useQuery<RenovacaoIxcCount>({
+    queryKey: ["renovacao_ixc_count"],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("renovacao-count-ixc", { body: {} });
+      if (error) throw error;
+      return data as RenovacaoIxcCount;
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+
 
 
 export interface RenovacaoFailedOutreach {
