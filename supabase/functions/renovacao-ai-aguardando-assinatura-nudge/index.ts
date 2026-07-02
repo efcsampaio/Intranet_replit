@@ -205,7 +205,7 @@ Deno.serve(async (req) => {
       // 2) Conversa
       const { data: conv } = await admin
         .from("whatsapp_conversations")
-        .select("id, phone")
+        .select("id, phone, queue_key, status")
         .in("phone", variants)
         .order("last_message_at", { ascending: false })
         .limit(1)
