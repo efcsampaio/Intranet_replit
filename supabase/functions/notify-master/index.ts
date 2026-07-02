@@ -17,6 +17,7 @@ type Kind =
   | "k2cob_ai_help"
   | "k2cob_pix_paid"
   | "k2cob_daily_summary"
+  | "k2cob_unlock_report"
   | "financeiro_daily_sales";
 
 interface Payload {
