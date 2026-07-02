@@ -1,13 +1,19 @@
 // Desbloqueio "especial" via sessão web do IXC.
-// Fluxo (capturado no DevTools):
-//   1) POST /aplicativo/cliente_contrato/action/action.php?action=botaoAjax_15464
-//      body: id_contrato=<id>&nao_bloquear_ate=DD/MM/YYYY&nao_avisar_ate=
+//
+// Fluxo real (capturado no DevTools ao clicar em "Salvar" no topo do contrato):
+//   1) POST /aplicativo/cliente_contrato/action/action.php?action=edit&id=<id>
+//      Content-Type: multipart/form-data
+//      Body: TODO o formulário do contrato (dezenas de campos), com
+//            `nao_bloquear_ate=DD/MM/YYYY` alterado.
 //   2) GET  /aplicativo/cliente_contrato/action/action.php
 //          ?action=botaoAjax_27724&id=<id>&id_vd_contrato=<vd>&id_vd_contrato_antigo=<vd>
+//      (botão "Liberar Acesso")
 //
-// POST body: { ixc_contrato_id: "58397", dias?: 1, id_vd_contrato?: 152 }
-// - dias: quantos dias a partir de hoje (default 1 = D+1)
-// - id_vd_contrato: opcional; se omitido, buscamos via webservice.
+// Para não precisar carregar o form HTML e parsear tudo, buscamos o registro
+// pelo webservice v1 (/cliente_contrato), reenviamos todos os campos que o
+// IXC devolve como multipart, sobrescrevendo apenas `nao_bloquear_ate`.
+//
+// POST body: { ixc_contrato_id: "58323", dias?: 1, id_vd_contrato?: 143 }
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { adminLogin } from "../_shared/ixc-session.ts";
@@ -22,7 +28,36 @@ function ddmmyyyy(d: Date): string {
   return `${dd}/${mm}/${yy}`;
 }
 
-async function fetchIdVdContrato(id: string): Promise<string | null> {
+// Converte "YYYY-MM-DD" ou "YYYY-MM-DD HH:MM:SS" (formato do webservice) para
+// o formato brasileiro esperado pelo form do painel ("DD/MM/YYYY" ou
+// "DD/MM/YYYY HH:MM:SS"). Retorna string vazia se inválido/nulo.
+function toBrDate(v: unknown): string {
+  if (v == null) return "";
+  const s = String(v).trim();
+  if (!s || s === "0000-00-00" || s.startsWith("0000-00-00")) return "";
+  // já pode vir em BR
+  if (/^\d{2}\/\d{2}\/\d{4}/.test(s)) return s;
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?/);
+  if (!m) return s;
+  const [, y, mo, d, hms] = m;
+  return hms ? `${d}/${mo}/${y} ${hms}` : `${d}/${mo}/${y}`;
+}
+
+// Campos que representam datas no cliente_contrato; usados para converter
+// do formato do webservice (YYYY-MM-DD) para o formato do form (DD/MM/YYYY).
+const DATE_FIELDS = new Set([
+  "data", "data_assinatura", "data_ativacao", "data_renovacao", "pago_ate_data",
+  "data_expiracao", "data_cadastro_sistema", "ultima_atualizacao",
+  "data_inicial_suspensao", "data_final_suspensao", "data_acesso_desativado",
+  "data_cancelamento", "data_negativacao", "data_desistencia",
+  "dt_ult_bloq_auto", "dt_ult_bloq_manual", "dt_ult_desbloq_auto",
+  "dt_ult_desbloq_manual", "dt_ult_finan_atraso", "dt_ult_des_bloq_conf",
+  "dt_ult_liberacao_susp_parc", "dt_ult_ativacao", "dt_utl_negativacao",
+  "dt_ult_desiste", "data_retomada_contrato", "nao_bloquear_ate",
+  "nao_avisar_ate", "nao_susp_parc_ate",
+]);
+
+async function fetchContratoRow(id: string): Promise<Record<string, any> | null> {
   const token = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN") || "";
   if (!token) return null;
   try {
@@ -42,9 +77,7 @@ async function fetchIdVdContrato(id: string): Promise<string | null> {
       }).toString(),
     });
     const j = await res.json().catch(() => null);
-    const row = j?.registros?.[0];
-    const vd = row?.id_vd_contrato ?? row?.id_vd_contrato_atual ?? null;
-    return vd ? String(vd) : null;
+    return (j?.registros?.[0] as Record<string, any>) || null;
   } catch {
     return null;
   }
@@ -56,7 +89,6 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const id = String(body?.ixc_contrato_id ?? body?.id ?? "").trim();
     const dias = Math.max(1, Math.min(30, Number(body?.dias ?? 1)));
-    let idVd = body?.id_vd_contrato ? String(body.id_vd_contrato) : "";
 
     if (!id) return json({ ok: false, error: "missing_ixc_contrato_id" }, 400);
 
@@ -70,61 +102,72 @@ Deno.serve(async (req) => {
     spNow.setDate(spNow.getDate() + dias);
     const dataStr = ddmmyyyy(spNow);
 
+    // 1) Carregar todos os campos do contrato do webservice
+    const row = await fetchContratoRow(id);
+    if (!row) return json({ ok: false, error: "contrato_nao_encontrado", ixc_contrato_id: id }, 200);
+
+    const idVdBody = body?.id_vd_contrato ? String(body.id_vd_contrato) : "";
+    const idVd = idVdBody || String(row.id_vd_contrato ?? row.id_vd_contrato_atual ?? "");
+
+    // 2) Login admin
     const login = await adminLogin(user, pass);
     if (!login.ok) return json({ ok: false, stage: "login", error: login.error }, 200);
 
-    // Passo 0: "abrir/recuperar" o contrato na sessão (equivalente a clicar na linha na grid).
-    // Sem isso, o IXC responde "status já Ativo" no botaoAjax_15464.
-    const preselectUrl = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?` +
-      new URLSearchParams({ action: "recupera", id }).toString();
-    const preselectBody = new URLSearchParams({ action: "recupera", id }).toString();
-    const preselectRes = await fetch(preselectUrl, {
-      method: "POST",
-      headers: {
-        "Cookie": login.cookie,
-        "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
-        "Accept": "text/html, */*; q=0.01",
-        "X-Requested-With": "XMLHttpRequest",
-        "Referer": `${IXC_HOST}/adm.php`,
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Origin": IXC_HOST,
+    // 3) Preselect (equivale a clicar na linha na grid)
+    const preselectRes = await fetch(
+      `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=recupera&id=${id}`,
+      {
+        method: "POST",
+        headers: {
+          "Cookie": login.cookie,
+          "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+          "Accept": "text/html, */*; q=0.01",
+          "X-Requested-With": "XMLHttpRequest",
+          "Referer": `${IXC_HOST}/adm.php`,
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "Origin": IXC_HOST,
+        },
+        body: new URLSearchParams({ action: "recupera", id }).toString(),
       },
-      body: preselectBody,
-    });
-    const preselectText = await preselectRes.text().catch(() => "");
-    const preselectOk = preselectRes.ok && preselectText.length > 0;
+    );
 
-    // Passo 1: salvar "não bloquear até"
-    const step1Url = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=botaoAjax_15464`;
-    const step1Body = new URLSearchParams({
-      id_contrato: id,
-      nao_bloquear_ate: dataStr,
-      nao_avisar_ate: "",
-    }).toString();
-    const step1Res = await fetch(step1Url, {
-      method: "POST",
-      headers: {
-        "Cookie": login.cookie,
-        "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
-        "Accept": "application/json, text/javascript, */*; q=0.01",
-        "X-Requested-With": "XMLHttpRequest",
-        "Referer": `${IXC_HOST}/adm.php`,
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Origin": IXC_HOST,
-      },
-      body: step1Body,
-    });
-    const step1Text = await step1Res.text();
-    let step1Json: any = null;
-    try { step1Json = JSON.parse(step1Text); } catch { /* ignore */ }
-    const step1Ok = step1Res.ok &&
-      (step1Json?.type === "success" || /sucesso|salv|grav/i.test(step1Text));
-
-    // Buscar id_vd_contrato se não veio
-    if (!idVd) {
-      idVd = (await fetchIdVdContrato(id)) || "";
+    // 4) Salvar via action=edit — reenvia TODOS os campos como multipart,
+    //    sobrescrevendo apenas `nao_bloquear_ate`.
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(row)) {
+      // "id" vai na querystring, não no body do form
+      if (k === "id") continue;
+      let val = v == null ? "" : String(v);
+      if (DATE_FIELDS.has(k)) val = toBrDate(v);
+      fd.append(k, val);
     }
+    // Overrides essenciais
+    fd.set("nao_bloquear_ate", dataStr);
 
+    const editRes = await fetch(
+      `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=edit&id=${id}`,
+      {
+        method: "POST",
+        headers: {
+          "Cookie": login.cookie,
+          "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+          "Accept": "text/html, */*; q=0.01",
+          "X-Requested-With": "XMLHttpRequest",
+          "Referer": `${IXC_HOST}/adm.php`,
+          "Origin": IXC_HOST,
+        },
+        body: fd,
+      },
+    );
+    const editText = await editRes.text();
+    let editJson: any = null;
+    try { editJson = JSON.parse(editText); } catch { /* pode ser HTML */ }
+    const editOk = editRes.ok && (
+      editJson?.type === "success" ||
+      /sucesso|salv|grav/i.test(editText.slice(0, 2000))
+    );
+
+    // 5) Liberar acesso (botão "Liberar Acesso") — só faz sentido se tiver id_vd
     let step2Json: any = null;
     let step2Text = "";
     let step2Status = 0;
@@ -154,19 +197,19 @@ Deno.serve(async (req) => {
         (step2Json?.type === "success" || /sucesso|liberad|desbloque/i.test(step2Text));
     }
 
-    const ok = step1Ok && (idVd ? step2Ok : false);
+    const ok = editOk && (idVd ? step2Ok : true);
     return json({
       ok,
       ixc_contrato_id: id,
       nao_bloquear_ate: dataStr,
       id_vd_contrato: idVd || null,
-      preselect: { ok: preselectOk, status: preselectRes.status, len: preselectText.length },
-      step1: {
-        ok: step1Ok,
-        status: step1Res.status,
-        response: step1Json ?? step1Text.slice(0, 500),
+      preselect: { ok: preselectRes.ok, status: preselectRes.status },
+      edit: {
+        ok: editOk,
+        status: editRes.status,
+        response: editJson ?? editText.slice(0, 600),
       },
-      step2: idVd
+      liberar_acesso: idVd
         ? { ok: step2Ok, status: step2Status, response: step2Json ?? step2Text.slice(0, 500) }
         : { skipped: true, reason: "missing_id_vd_contrato" },
     }, 200);
