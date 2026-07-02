@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 import K2CobProjecoesHistoricoModal from "./K2CobProjecoesHistoricoModal";
 
-type Mode = "cancel" | "retido";
+type Mode = "cancel" | "retido" | "retido_vs_cancel";
 
 const MES_LABELS = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
