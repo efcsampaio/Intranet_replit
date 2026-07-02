@@ -74,11 +74,11 @@ async function findAbordagemAssuntoId(): Promise<string[]> {
   return ids;
 }
 
-async function findDiagnosticoCancelIds(): Promise<Set<string>> {
-  // Diagnósticos que indicam que o cliente vai cancelar
+async function findDiagnosticoRetidoIds(): Promise<Set<string>> {
+  // Diagnósticos "Cliente retido" — usados para EXCLUIR da contagem de cancel.
   const r = await ixcRequest("su_oss_diag" as any, {
     qtype: "su_oss_diag.descricao",
-    query: "cliente",
+    query: "retid",
     oper: "like",
     rp: "100",
     page: "1",
@@ -87,18 +87,17 @@ async function findDiagnosticoCancelIds(): Promise<Set<string>> {
   const ids = new Set<string>();
   for (const d of rows) {
     const desc = String(d.descricao ?? d.diagnostico ?? "").toLowerCase();
-    if (
-      (/seguiu/.test(desc) && /cancel/.test(desc)) ||
-      (/sem contato/.test(desc) && /(resposta|retorn)/.test(desc)) ||
-      /sem contato e resposta/.test(desc)
-    ) {
-      ids.add(String(d.id));
-    }
+    if (/retid/.test(desc) && /client/.test(desc)) ids.add(String(d.id));
   }
   return ids;
 }
 
-function isDiagCancel(text: string): boolean {
+function isDiagRetido(text: string): boolean {
+  const t = text.toLowerCase();
+  return /retid/.test(t) && /client/.test(t);
+}
+
+function _unused(text: string): boolean {
   const t = text.toLowerCase();
   return (
     (/seguiu/.test(t) && /cancel/.test(t)) ||
