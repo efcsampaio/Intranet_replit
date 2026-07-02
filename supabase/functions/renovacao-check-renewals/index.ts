@@ -347,30 +347,45 @@ Deno.serve(async (req) => {
           });
         }
 
+        // Push AGREGADO: 1 notificação por admin por ciclo, resumindo N assinaturas.
+        // Evita flood — antes disparava 1 push por cliente × cada admin.
         const stale: string[] = [];
-        for (const r of (renovDetails ?? []) as any[]) {
+        const detalhes = (renovDetails ?? []) as any[];
+        const total = detalhes.length;
+        let title: string;
+        let body: string;
+        if (total === 1) {
+          const r = detalhes[0];
           const nome = (r.cliente_nome || "Cliente").toString().split(" ").slice(0, 3).join(" ");
           const plano = r.plano_nome ? ` (plano atual: ${r.plano_nome})` : "";
-          const payload = JSON.stringify({
-            title: "✍️ Contrato assinado — alterar plano",
-            body: `${nome} assinou a renovação${plano}. Atualize o plano no IXC (contrato ${r.ixc_contrato_id}).`,
-            level: "alto",
-            url: "/crm?tab=renovacao",
-            tag: `renov-assinado-${r.id}`,
-          });
-          await Promise.all(subs.map(async (s) => {
-            try {
-              await webpush.sendNotification(
-                { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-                payload,
-              );
-              pushSent += 1;
-            } catch (err: any) {
-              if (err?.statusCode === 404 || err?.statusCode === 410) stale.push(s.endpoint);
-              else console.warn("[renovacao-check-renewals] webpush", err?.statusCode, err?.body);
-            }
-          }));
+          title = "✍️ Contrato assinado — alterar plano";
+          body = `${nome} assinou a renovação${plano}. Atualize o plano no IXC (contrato ${r.ixc_contrato_id}).`;
+        } else {
+          const primeiros = detalhes.slice(0, 3)
+            .map((r) => (r.cliente_nome || "Cliente").toString().split(" ")[0])
+            .join(", ");
+          const resto = total > 3 ? ` +${total - 3}` : "";
+          title = `✍️ ${total} contratos assinados`;
+          body = `${primeiros}${resto} renovaram. Confira em Renovação para o double-check.`;
         }
+        const payload = JSON.stringify({
+          title, body,
+          level: "alto",
+          url: "/crm?tab=renovacao",
+          tag: "renov-assinado-batch",
+        });
+        await Promise.all(subs.map(async (s) => {
+          try {
+            await webpush.sendNotification(
+              { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+              payload,
+            );
+            pushSent += 1;
+          } catch (err: any) {
+            if (err?.statusCode === 404 || err?.statusCode === 410) stale.push(s.endpoint);
+            else console.warn("[renovacao-check-renewals] webpush", err?.statusCode, err?.body);
+          }
+        }));
         if (stale.length) await admin.from("push_subscriptions").delete().in("endpoint", stale);
       } catch (err) {
         console.warn("[renovacao-check-renewals] notify admins falhou", err);
