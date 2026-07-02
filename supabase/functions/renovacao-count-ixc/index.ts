@@ -72,21 +72,36 @@ Deno.serve(async (req) => {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // Parse optional custom range
+    let body: any = {};
+    if (req.method === "POST") {
+      try { body = await req.json(); } catch { body = {}; }
+    }
+    const customIni = typeof body?.data_ini === "string" ? body.data_ini.slice(0, 10) : null;
+    const customFim = typeof body?.data_fim === "string" ? body.data_fim.slice(0, 10) : null;
+
     const hoje = todayInSP();
     const inicioMes = firstDayOfMonthSP();
     const fimMes = lastDayOfMonthSP();
 
-    const [hojeCount, mesCount] = await Promise.all([
+    const tasks: Promise<number>[] = [
       ixcCount(IXC_TOKEN, hoje, hoje),
       ixcCount(IXC_TOKEN, inicioMes, fimMes),
-    ]);
+    ];
+    if (customIni && customFim) tasks.push(ixcCount(IXC_TOKEN, customIni, customFim));
+
+    const results = await Promise.all(tasks);
+    const [hojeCount, mesCount, periodoCount] = results;
 
     return new Response(JSON.stringify({
       ok: true,
       hoje: hojeCount,
       mes: mesCount,
+      periodo: periodoCount ?? null,
       hoje_ref: hoje,
       mes_ref: `${inicioMes}..${fimMes}`,
+      periodo_ref: customIni && customFim ? `${customIni}..${customFim}` : null,
       filtros: {
         status_contrato: ["Ativo", "Inativo", "Negativado"],
         status_acesso: ["A", "CM", "CA", "FA"],
