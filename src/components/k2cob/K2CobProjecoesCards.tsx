@@ -323,7 +323,7 @@ function FonteRow({
   save: ReturnType<typeof useK2CobProjecoes>["save"];
   onOpenInadimplencia: () => void;
 }) {
-  const projField = mode === "cancel" ? "projetado_cancel" : "projetado_retido";
+  const projField = mode === "retido" ? "projetado_retido" : "projetado_cancel";
   const realField = mode === "cancel" ? "real_cancel" : "real_retido";
   const proj = row[projField];
   const real = row[realField];
