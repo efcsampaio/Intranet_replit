@@ -1895,6 +1895,33 @@ export type Database = {
           },
         ]
       }
+      k2cob_os_classificacao_cache: {
+        Row: {
+          classificacao: string
+          created_at: string
+          desc_hash: string | null
+          os_id: string
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          classificacao: string
+          created_at?: string
+          desc_hash?: string | null
+          os_id: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          classificacao?: string
+          created_at?: string
+          desc_hash?: string | null
+          os_id?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       k2cob_outreach: {
         Row: {
           bucket_key: string
