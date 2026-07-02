@@ -76,15 +76,29 @@ export function useK2CobProjecoes(monthOffset = 0): UseK2CobProjecoesResult {
     const minDias = Math.max(0, 90 - diasRestantes);
     setInadimplenciaMinDias(minDias);
 
-    const [storedRes, autoRes] = await Promise.all([
+    const isFutureMonth = monthOffset > 0;
+
+    const [storedRes, autoRes, liveInadCountRes] = await Promise.all([
       supabase
         .from("k2cob_projecoes_mensais" as any)
         .select("fonte, projetado_cancel, projetado_retido, real_cancel, real_retido")
         .eq("ano", ano)
         .eq("mes", mes),
       // RPC retorna a projeção congelada do mês (base imutável) + cancelados reais
-      // e retidos reais comparados contra essa MESMA base.
-      supabase.rpc("k2cob_projecao_inadimplencia" as any, { p_ano: ano, p_mes: mes }),
+      // e retidos reais comparados contra essa MESMA base. Só faz sentido para o
+      // mês corrente/passado — para próximo mês fica zerado (base ainda não existe).
+      isFutureMonth
+        ? Promise.resolve({ data: [] as any[] })
+        : supabase.rpc("k2cob_projecao_inadimplencia" as any, { p_ano: ano, p_mes: mes }),
+      // Live count para meses futuros: contratos que cruzarão 90 dias de atraso
+      // até o fim do mês alvo (mesma métrica do RPC, sem congelar snapshot).
+      isFutureMonth
+        ? supabase
+            .from("k2cob_contratos_alvo" as any)
+            .select("ixc_contract_id", { count: "exact", head: true })
+            .in("status_label", ["bloqueio_auto", "em_atraso"])
+            .gte("dias_atraso", Math.max(0, 90 - diasRestantes))
+        : Promise.resolve({ count: 0 }),
     ]);
 
     const stored = new Map<string, any>();
@@ -92,9 +106,11 @@ export function useK2CobProjecoes(monthOffset = 0): UseK2CobProjecoesResult {
       stored.set(r.fonte, r);
     }
     const auto = ((autoRes.data as any[]) ?? [])[0] ?? { proj_cancel: 0, real_cancel: 0, real_retido: 0 };
-    const autoProjCancel = Number(auto.proj_cancel ?? 0);
-    const autoRealCancel = Number(auto.real_cancel ?? 0);
-    const autoRealRetido = Number(auto.real_retido ?? 0);
+    const autoProjCancel = isFutureMonth
+      ? Number((liveInadCountRes as any)?.count ?? 0)
+      : Number(auto.proj_cancel ?? 0);
+    const autoRealCancel = isFutureMonth ? 0 : Number(auto.real_cancel ?? 0);
+    const autoRealRetido = isFutureMonth ? 0 : Number(auto.real_retido ?? 0);
 
     const newRows: ProjecaoRow[] = FONTES_ORDER.map((fonte) => {
       const s = stored.get(fonte) ?? {};
