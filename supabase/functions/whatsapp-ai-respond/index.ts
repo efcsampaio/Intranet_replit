@@ -1226,6 +1226,102 @@ function detectsAssistantHandoffPromise(text: string): boolean {
   return ASSISTANT_HANDOFF_PROMISE_PATTERNS.some((re) => re.test(text));
 }
 
+
+// ==================== K2COB — Desbloqueio (Confiança / Especial 24h) ====================
+async function executeK2CobDesbloqueio(opts: {
+  admin: any;
+  supabaseUrl: string;
+  serviceRole: string;
+  kind: "confianca" | "especial";
+  contratoId: string | null;
+  conversationId: string | null;
+  clientName: string | null;
+  phone: string;
+  args: Record<string, any>;
+}) {
+  const { admin, supabaseUrl, serviceRole, kind, contratoId, conversationId, clientName, phone, args } = opts;
+
+  if (!contratoId) {
+    return { ok: false, error: "sem_contrato_ixc_associado", need_handoff: true };
+  }
+
+  const fnName = kind === "confianca" ? "ixc-desbloqueio-confianca" : "ixc-desbloqueio-especial";
+  const body: Record<string, any> = { ixc_contrato_id: contratoId };
+  if (kind === "especial") body.dias = 1;
+
+  let ixcResult: any = null;
+  let ok = false;
+  let alreadyUsed = false;
+  try {
+    const res = await fetch(`${supabaseUrl}/functions/v1/${fnName}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceRole}` },
+      body: JSON.stringify(body),
+    });
+    ixcResult = await res.json().catch(() => ({}));
+    ok = !!ixcResult?.ok;
+    const rawText = JSON.stringify(ixcResult).toLowerCase();
+    alreadyUsed = /desbloqueio.*confian[cç]a.*(j[aá] (foi )?utilizad|us[aá]d)/i.test(JSON.stringify(ixcResult)) ||
+      /already|j[aá]_us|used_in_cycle|contrato_j[aá]_desbloqueado/i.test(rawText);
+  } catch (e) {
+    ixcResult = { error: (e as any)?.message ?? String(e) };
+  }
+
+  // Log unificado (para relatório 30 em 30 min)
+  try {
+    await admin.from("k2cob_unlock_events").insert({
+      conversation_id: conversationId,
+      ixc_contrato_id: contratoId,
+      client_name: clientName,
+      phone,
+      unlock_kind: kind,
+      success: ok,
+      already_used_in_cycle: alreadyUsed,
+      motivo: args?.motivo ?? null,
+      comprovante_resumo: args?.comprovante_resumo ?? null,
+      ixc_response: ixcResult,
+    });
+  } catch (e) {
+    console.warn("[k2cob-unlock] log insert failed:", (e as any)?.message);
+  }
+
+  // Timeline da conversa K2Cob
+  if (conversationId) {
+    try {
+      await admin.from("k2cob_conversation_events").insert({
+        conversation_id: conversationId,
+        event_type: ok ? `desbloqueio_${kind}_sucesso` : `desbloqueio_${kind}_falha`,
+        note: ok
+          ? `Isabela executou desbloqueio ${kind}. Motivo: ${args?.motivo ?? "—"}`
+          : `Tentativa de desbloqueio ${kind} falhou${alreadyUsed ? " (já usado no ciclo)" : ""}.`,
+        metadata: { ixc: ixcResult, args, alreadyUsed },
+      });
+    } catch (e) {
+      console.warn("[k2cob-unlock] event insert failed:", (e as any)?.message);
+    }
+  }
+
+  if (ok) {
+    return {
+      ok: true,
+      kind,
+      valid_for: kind === "confianca" ? "3 dias" : "24h (até compensação)",
+      confirm_navigation:
+        "IMPORTANTE: pergunte agora ao cliente se a conexão voltou a navegar; se não voltar em ~5min, chame handoff_humano.",
+    };
+  }
+
+  return {
+    ok: false,
+    kind,
+    already_used_in_cycle: alreadyUsed,
+    hint: alreadyUsed && kind === "confianca"
+      ? "Cliente já usou o desbloqueio de confiança neste ciclo. Se tiver comprovante de pagamento validado, tente k2cob_desbloqueio_especial_24h. Caso contrário, oriente o pagamento."
+      : "Falha ao executar no IXC. Chame handoff_humano com o resumo.",
+    raw: ixcResult,
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
