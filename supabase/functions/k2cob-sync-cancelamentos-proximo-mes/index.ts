@@ -130,22 +130,31 @@ ${batch.map((b) => `id=${b.id} :: ${b.desc.replace(/\n+/g, " ").slice(0, 400)}`)
           "Lovable-API-Key": LOVABLE_KEY,
         },
         body: JSON.stringify({
-          model: "google/gemini-3-flash-preview",
+          model: "google/gemini-2.5-flash",
           messages: [{ role: "user", content: prompt }],
           response_format: { type: "json_object" },
         }),
       });
       const j = await res.json();
       const raw = j?.choices?.[0]?.message?.content ?? "{}";
-      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      let parsed: any = {};
+      if (typeof raw === "string") {
+        try { parsed = JSON.parse(raw); } catch {
+          // Extrai o primeiro objeto JSON válido
+          const m = raw.match(/\{[\s\S]*?"c"\s*:\s*\[[\s\S]*?\]\s*\}/);
+          if (m) { try { parsed = JSON.parse(m[0]); } catch { parsed = {}; } }
+        }
+      } else {
+        parsed = raw;
+      }
       for (const it of (parsed?.c ?? []) as any[]) {
         const cat = ["mudanca_endereco", "insatisfacao", "outros"].includes(it?.cat) ? it.cat : "outros";
         result[String(it.id)] = cat;
       }
     } catch (e) {
       console.warn("classify batch failed", e);
-      for (const b of batch) result[b.id] = "outros";
     }
+
   }
   // Fallback: qualquer item sem classificação vira "outros"
   for (const it of items) if (!result[it.id]) result[it.id] = "outros";
