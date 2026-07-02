@@ -152,19 +152,20 @@ const K2TalksQueueDetail = () => {
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
-  const [periodKey, setPeriodKey] = useState<"mes" | "3m" | "6m" | "ano">("mes");
+  const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
   const showPeriodFilter = queueKey === "renovacao" || queueKey === "renov_ia";
   const periodStartISO = useMemo(() => {
     const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
     const d = new Date(now);
     d.setHours(0, 0, 0, 0);
-    if (periodKey === "mes") d.setDate(1);
+    if (periodKey === "hoje") { /* já é início do dia */ }
+    else if (periodKey === "mes") d.setDate(1);
     else if (periodKey === "3m") { d.setMonth(now.getMonth() - 2); d.setDate(1); }
     else if (periodKey === "6m") { d.setMonth(now.getMonth() - 5); d.setDate(1); }
     else if (periodKey === "ano") { d.setMonth(0); d.setDate(1); }
     return d.toISOString();
   }, [periodKey]);
-  const periodLabel = periodKey === "mes" ? "mês atual" : periodKey === "3m" ? "últimos 3 meses" : periodKey === "6m" ? "últimos 6 meses" : "este ano";
+  const periodLabel = periodKey === "hoje" ? "hoje" : periodKey === "mes" ? "mês atual" : periodKey === "3m" ? "últimos 3 meses" : periodKey === "6m" ? "últimos 6 meses" : "este ano";
 
   const isAdmin = user?.role === "admin";
   const isGlobalSupervisor = (user?.role as string) === "supervisor";
