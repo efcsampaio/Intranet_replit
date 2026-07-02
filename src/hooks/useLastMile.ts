@@ -88,11 +88,14 @@ export function useLastMileAgregado(): { data: ModeloAgregado[]; isLoading: bool
       acc.os_totais_90d += r.os_totais_90d ?? 0;
       if (r.cancelamento_flag) acc.cancelados += 1;
     }
-    const arr = Array.from(map.values()).map(a => ({
-      ...a,
-      taxa_os: a.total ? (a.os_totais_90d / a.total) : 0,
-      taxa_cancel: a.total ? (a.cancelados / a.total) : 0,
-    }));
+    const CATEGORIAS_VISIVEIS = new Set(["ONT", "ONU", "ROTEADOR"]);
+    const arr = Array.from(map.values())
+      .filter(a => CATEGORIAS_VISIVEIS.has(a.categoria))
+      .map(a => ({
+        ...a,
+        taxa_os: a.total ? (a.os_totais_90d / a.total) : 0,
+        taxa_cancel: a.total ? (a.cancelados / a.total) : 0,
+      }));
     arr.sort((a, b) => b.total - a.total);
     return arr;
   }, [parque.data, modelos.data]);
