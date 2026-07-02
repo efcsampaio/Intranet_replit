@@ -1545,6 +1545,9 @@ Deno.serve(async (req) => {
         const hasK2CobSignal = !!alvo || !!openConv || outreach.length > 0 || (pastConvs && pastConvs.length > 0);
         if (hasK2CobSignal) {
           isK2CobConversation = true;
+          isabelaContractId = ixcContractId ? String(ixcContractId) : null;
+          isabelaK2CobConvId = openConv?.id ?? null;
+          isabelaClientName = alvo?.client_name ?? null;
           isabelaContext = buildIsabelaContext({
             alvo: alvo as any,
             outreach,
