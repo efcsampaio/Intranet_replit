@@ -14,6 +14,8 @@ export interface ModeloAgregado {
   cancelados: number;
   taxa_os: number;
   taxa_cancel: number;
+  sinal_medio: number | null;
+  sinal_alerta: number;
 }
 
 export function useLastMileParque() {
