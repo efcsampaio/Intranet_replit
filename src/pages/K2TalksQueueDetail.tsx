@@ -561,6 +561,24 @@ const K2TalksQueueDetail = () => {
         ).length;
       }
 
+      // Renov_IA: override "Renovados" com a contagem oficial do IXC (mesmo filtro da dashboard)
+      if (q.key === "renov_ia") {
+        try {
+          const dataIni = (startOfMonthSP || periodStartISO).slice(0, 10);
+          const dataFim = new Date(
+            new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" })
+          ).toISOString().slice(0, 10);
+          const { data: ixcData } = await (supabase as any).functions.invoke("renovacao-count-ixc", {
+            body: { data_ini: dataIni, data_fim: dataFim },
+          });
+          const periodo = Number(ixcData?.periodo);
+          if (Number.isFinite(periodo)) iaRenovados = periodo;
+        } catch (err) {
+          console.warn("[renov_ia] falha ao consultar renovacao-count-ixc, mantendo contagem local", err);
+        }
+      }
+
+
       setQueueStats({
         fila,
         em_atendimento: emAt,
