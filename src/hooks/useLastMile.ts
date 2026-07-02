@@ -103,7 +103,7 @@ export function useLastMileAgregado(): { data: ModeloAgregado[]; isLoading: bool
   return {
     data: agregado,
     isLoading: parque.isLoading || modelos.isLoading,
-    totalInstalado: parque.data?.total ?? 0,
+    totalInstalado: agregado.reduce((a, b) => a + b.total, 0),
     ultimaSync: runs.data?.finished_at ?? undefined,
   };
 }
