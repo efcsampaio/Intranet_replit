@@ -216,6 +216,7 @@ Deno.serve(async (req) => {
         cancelIds: [...cancelIds],
         total_chamados: chamados.length,
         diagIdCounts,
+        diagAll: diagAll.map((d: any) => ({ id: d.id, descricao: d.descricao, diagnostico: d.diagnostico, nome: d.nome, titulo: d.titulo })),
         sample,
       }, null, 2), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
