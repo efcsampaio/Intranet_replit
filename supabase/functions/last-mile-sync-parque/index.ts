@@ -11,7 +11,8 @@ const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 
 function classificarCategoria(desc: string): string {
   const d = (desc || "").toUpperCase();
-  if (/\bONT\b|\bONU\b/.test(d)) return "ONT";
+  if (/\bONU\b/.test(d)) return "ONU";
+  if (/\bONT\b/.test(d)) return "ONT";
   if (/ROTEADOR|WIFI|WI-FI|MESH|ROUTER/.test(d)) return "ROTEADOR";
   if (/SWITCH/.test(d)) return "SWITCH";
   if (/AP\b|ACCESS POINT/.test(d)) return "AP";
