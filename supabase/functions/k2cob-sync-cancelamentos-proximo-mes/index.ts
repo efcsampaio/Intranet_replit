@@ -246,15 +246,38 @@ Deno.serve(async (req) => {
       desc: [c.mensagem, c.descricao, c.observacao].filter(Boolean).join(" | "),
     }));
 
+    // Cache por OS: só classifica via IA as ordens ainda desconhecidas.
+    async function classifyCached(items: { id: string; desc: string }[], tipo: "cancel" | "retido") {
+      if (!items.length) return {} as Record<string, string>;
+      const ids = items.map((i) => i.id);
+      const { data: cachedRows } = await supabase
+        .from("k2cob_os_classificacao_cache")
+        .select("os_id, classificacao")
+        .eq("tipo", tipo)
+        .in("os_id", ids);
+      const cache: Record<string, string> = {};
+      for (const r of (cachedRows ?? []) as any[]) cache[r.os_id] = r.classificacao;
+      const novos = items.filter((p) => !cache[p.id]);
+      const novosClasses = await classifyDescriptions(novos);
+      if (Object.keys(novosClasses).length > 0) {
+        const rows = Object.entries(novosClasses).map(([os_id, classificacao]) => ({
+          os_id, tipo, classificacao, updated_at: new Date().toISOString(),
+        }));
+        await supabase.from("k2cob_os_classificacao_cache").upsert(rows, { onConflict: "os_id" });
+      }
+      return { ...cache, ...novosClasses };
+    }
+
     const [classesCancel, classesRetido] = await Promise.all([
-      classifyDescriptions(toClassify(cancel)),
-      classifyDescriptions(toClassify(retido)),
+      classifyCached(toClassify(cancel), "cancel"),
+      classifyCached(toClassify(retido), "retido"),
     ]);
 
     const contagensCancel = { mudanca_endereco: 0, insatisfacao: 0, outros: 0 } as Record<string, number>;
     for (const c of cancel) contagensCancel[classesCancel[String(c.id)] ?? "outros"] += 1;
     const contagensRetido = { mudanca_endereco: 0, insatisfacao: 0, outros: 0 } as Record<string, number>;
     for (const c of retido) contagensRetido[classesRetido[String(c.id)] ?? "outros"] += 1;
+
 
     const fontes = ["mudanca_endereco", "insatisfacao", "outros"] as const;
     for (const fonte of fontes) {
