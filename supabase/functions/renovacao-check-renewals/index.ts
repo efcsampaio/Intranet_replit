@@ -198,14 +198,16 @@ Deno.serve(async (req) => {
       // (data_renovacao não serve: a função prepare-contract já a seta como hoje
       // antes do cliente assinar, gerando falso positivo.)
       const prevExp = cand.prev_data_expiracao;
+      // Só considera renovação fresca: data_expiracao AVANÇOU E é >= hoje.
+      // Expirações no passado (mesmo que "avancem" vs prev NULL) não contam —
+      // isso poluía a base marcando contratos vencidos como renovado.
       const expAdvanced = !!(dataExp && (!prevExp || dataExp > prevExp));
       const expRenovada = !!(dataRenovIxc && dataExp && dataExp >= addYears(dataRenovIxc, 1));
-      const renovacaoConfirmada = expAdvanced || (statusInternet === "A" && expRenovada);
+      const renovouHoje = !!(dataExp && dataExp >= todaySP);
+      const renovacaoConfirmada = renovouHoje && (expAdvanced || (statusInternet === "A" && expRenovada));
       if (renovacaoConfirmada) {
         renovados += 1;
-        // Push/handoff somente quando a expiração nova é >= hoje (renovação fresca).
-        const renovouHoje = !!(dataExp && dataExp >= todaySP);
-        if (renovouHoje) renovadosIds.push(cand.renovId);
+        renovadosIds.push(cand.renovId);
         updates.push(
           admin.from("contratos_renovacao")
             .update({
