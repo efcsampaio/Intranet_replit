@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { TrendingDown, ShieldCheck, Lock, ExternalLink, History, CalendarClock, RefreshCw } from "lucide-react";
+import { TrendingDown, ShieldCheck, Lock, ExternalLink, History, CalendarClock } from "lucide-react";
 import {
   useK2CobProjecoes,
   FONTE_LABELS,
@@ -31,8 +31,6 @@ export default function K2CobProjecoesCards() {
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [syncingRetidos, setSyncingRetidos] = useState(false);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
@@ -59,37 +57,7 @@ export default function K2CobProjecoesCards() {
     }
   };
 
-  const syncNextMonth = async () => {
-    setSyncing(true);
-    const { data, error } = await supabase.functions.invoke("k2cob-sync-cancelamentos-proximo-mes", { body: {} });
-    setSyncing(false);
-    if (error) {
-      toast.error("Falha ao sincronizar OS de cancelamento", { description: String((error as any)?.message ?? error) });
-      return;
-    }
-    const total = Number((data as any)?.total_os ?? 0);
-    const cls = (data as any)?.classificacao ?? {};
-    toast.success(`Sincronizado: ${total} OS analisadas`, {
-      description: `Mudança: ${cls.mudanca_endereco ?? 0} · Insatisfação: ${cls.insatisfacao ?? 0} · Outros: ${cls.outros ?? 0}`,
-    });
-    await next.reload();
-  };
 
-  const syncRetidos = async () => {
-    setSyncingRetidos(true);
-    const { data, error } = await supabase.functions.invoke("k2cob-sync-retidos-mes-atual", { body: {} });
-    setSyncingRetidos(false);
-    if (error) {
-      toast.error("Falha ao sincronizar OS de retidos", { description: String((error as any)?.message ?? error) });
-      return;
-    }
-    const total = Number((data as any)?.total_os ?? 0);
-    const cls = (data as any)?.classificacao ?? {};
-    toast.success(`Retidos sincronizados: ${total} OS analisadas`, {
-      description: `Mudança: ${cls.mudanca_endereco ?? 0} · Insatisfação: ${cls.insatisfacao ?? 0} · Outros: ${cls.outros ?? 0}`,
-    });
-    await current.reload();
-  };
 
   return (
     <>
@@ -118,19 +86,6 @@ export default function K2CobProjecoesCards() {
           totalProj={current.totals.projetado_cancel}
           totalReal={current.totals.real_cancel}
           onOpenInadimplencia={() => openInadimplencia("cancel")}
-          headerExtra={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={syncRetidos}
-              disabled={syncingRetidos}
-              className="h-6 px-2 border-rose-500/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 hover:text-rose-100 text-[11px]"
-              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês e classificar por motivo"
-            >
-              <RefreshCw className={`h-3 w-3 mr-1 ${syncingRetidos ? "animate-spin" : ""}`} />
-              Sincronizar
-            </Button>
-          }
         />
         <ProjecaoCard
           title="Projeção próximo mês"
@@ -155,19 +110,6 @@ export default function K2CobProjecoesCards() {
               defaultProjView: "projetados",
             });
           }}
-          headerExtra={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={syncNextMonth}
-              disabled={syncing}
-              className="h-6 px-2 border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 hover:text-amber-100 text-[11px]"
-              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês: seguiu com cancelamento vira projeção; cliente retido vira retidos."
-            >
-              <RefreshCw className={`h-3 w-3 mr-1 ${syncing ? "animate-spin" : ""}`} />
-              Sincronizar
-            </Button>
-          }
         />
       </div>
       <K2CobAlvoListDialog
