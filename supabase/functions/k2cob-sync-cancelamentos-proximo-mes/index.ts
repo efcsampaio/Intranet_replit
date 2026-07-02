@@ -198,15 +198,16 @@ Deno.serve(async (req) => {
       for (const row of (r?.registros as any[]) ?? []) chamados.push(row);
     }
 
-    // 3) Filtra por diagnóstico de cancelamento
-    // O diagnóstico pode vir em `id_diagnostico` (ref) ou textual em `diagnostico`/`mensagem`.
-    const diagCancelIds = await findDiagnosticoCancelIds().catch(() => new Set<string>());
+    // 3) Filtra por diagnóstico de cancelamento — inversão: qualquer OS
+    // finalizada com assunto "Abordagem Inicial do Cancelamento" que NÃO
+    // seja "Cliente retido" é considerada cancelamento efetivo.
+    const diagRetidoIds = await findDiagnosticoRetidoIds().catch(() => new Set<string>());
 
     const filtrados = chamados.filter((c) => {
       const idDiag = c.id_diagnostico ? String(c.id_diagnostico) : "";
-      if (idDiag && diagCancelIds.size && diagCancelIds.has(idDiag)) return true;
       const textos = [c.diagnostico, c.descricao_diagnostico, c.mensagem, c.descricao_finalizacao].filter(Boolean).join(" ");
-      return isDiagCancel(String(textos));
+      const isRetido = (idDiag && diagRetidoIds.has(idDiag)) || isDiagRetido(String(textos));
+      return !isRetido;
     });
 
     // 4) Classifica via Gemini
