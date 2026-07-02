@@ -317,6 +317,7 @@ Deno.serve(async (req) => {
       results.push({
         contrato: c.ixc_contrato_id, phone: conv.phone, status: "sent",
         nudge_idx: nudgesEnviados + 1, message_id: r.messageId ?? null,
+        migrated_from: migratedFromQueue,
       });
     }
 
