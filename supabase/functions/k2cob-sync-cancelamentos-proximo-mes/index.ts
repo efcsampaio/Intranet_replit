@@ -74,11 +74,11 @@ async function findAbordagemAssuntoId(): Promise<string[]> {
   return ids;
 }
 
-async function findDiagnosticoCancelIds(): Promise<Set<string>> {
-  // Diagnósticos que indicam que o cliente vai cancelar
+async function findDiagnosticoRetidoIds(): Promise<Set<string>> {
+  // Diagnósticos "Cliente retido" — usados para EXCLUIR da contagem de cancel.
   const r = await ixcRequest("su_oss_diag" as any, {
     qtype: "su_oss_diag.descricao",
-    query: "cliente",
+    query: "retid",
     oper: "like",
     rp: "100",
     page: "1",
@@ -87,18 +87,17 @@ async function findDiagnosticoCancelIds(): Promise<Set<string>> {
   const ids = new Set<string>();
   for (const d of rows) {
     const desc = String(d.descricao ?? d.diagnostico ?? "").toLowerCase();
-    if (
-      (/seguiu/.test(desc) && /cancel/.test(desc)) ||
-      (/sem contato/.test(desc) && /(resposta|retorn)/.test(desc)) ||
-      /sem contato e resposta/.test(desc)
-    ) {
-      ids.add(String(d.id));
-    }
+    if (/retid/.test(desc) && /client/.test(desc)) ids.add(String(d.id));
   }
   return ids;
 }
 
-function isDiagCancel(text: string): boolean {
+function isDiagRetido(text: string): boolean {
+  const t = text.toLowerCase();
+  return /retid/.test(t) && /client/.test(t);
+}
+
+function _unused(text: string): boolean {
   const t = text.toLowerCase();
   return (
     (/seguiu/.test(t) && /cancel/.test(t)) ||
@@ -199,15 +198,16 @@ Deno.serve(async (req) => {
       for (const row of (r?.registros as any[]) ?? []) chamados.push(row);
     }
 
-    // 3) Filtra por diagnóstico de cancelamento
-    // O diagnóstico pode vir em `id_diagnostico` (ref) ou textual em `diagnostico`/`mensagem`.
-    const diagCancelIds = await findDiagnosticoCancelIds().catch(() => new Set<string>());
+    // 3) Filtra por diagnóstico de cancelamento — inversão: qualquer OS
+    // finalizada com assunto "Abordagem Inicial do Cancelamento" que NÃO
+    // seja "Cliente retido" é considerada cancelamento efetivo.
+    const diagRetidoIds = await findDiagnosticoRetidoIds().catch(() => new Set<string>());
 
     const filtrados = chamados.filter((c) => {
       const idDiag = c.id_diagnostico ? String(c.id_diagnostico) : "";
-      if (idDiag && diagCancelIds.size && diagCancelIds.has(idDiag)) return true;
       const textos = [c.diagnostico, c.descricao_diagnostico, c.mensagem, c.descricao_finalizacao].filter(Boolean).join(" ");
-      return isDiagCancel(String(textos));
+      const isRetido = (idDiag && diagRetidoIds.has(idDiag)) || isDiagRetido(String(textos));
+      return !isRetido;
     });
 
     // 4) Classifica via Gemini
