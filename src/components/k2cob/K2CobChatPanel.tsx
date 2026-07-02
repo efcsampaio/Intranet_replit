@@ -52,10 +52,45 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
       .then(() => {});
   }, [conversation?.id, conversation?.unread_count, conversation?.assigned_to, user?.id]);
 
+  // Calcula inbounds sem resposta desde o último outbound
+  const lastOutboundIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].direction === "outbound") return i;
+    }
+    return -1;
+  })();
+  const unansweredInbounds = messages
+    .slice(lastOutboundIdx + 1)
+    .filter((m) => m.direction === "inbound");
+  const firstUnansweredId = unansweredInbounds[0]?.id ?? null;
+  const showSilenceBanner =
+    unansweredInbounds.length >= 2 && conversation?.status !== "encerrada";
+
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, conversation?.id]);
+    if (!el) return;
+    // Ao abrir, se houver mensagens sem resposta, ancora na primeira delas
+    if (firstUnansweredId) {
+      const target = el.querySelector<HTMLElement>(
+        `[data-msg-id="${firstUnansweredId}"]`,
+      );
+      if (target) {
+        el.scrollTop = Math.max(0, target.offsetTop - 60);
+        return;
+      }
+    }
+    el.scrollTop = el.scrollHeight;
+    // Só reancorar quando trocar de conversa, não a cada nova mensagem
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversation?.id, loading]);
+
+  // Novas mensagens em tempo real: rola para o fim
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
+    if (nearBottom) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
 
   if (!conversation) return null;
 
