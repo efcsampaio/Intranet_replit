@@ -1,8 +1,9 @@
-// Lê as OS "Abordagem Inicial do Cancelamento" finalizadas no mês corrente
-// no IXC, filtra as que tiveram diagnóstico de cancelamento (cliente seguiu
-// com o cancelamento / sem contato) e classifica a descrição em
-// { mudanca_endereco, insatisfacao, outros } usando Gemini. O resultado é
-// gravado como projetado_cancel do MÊS SEGUINTE em k2cob_projecoes_mensais.
+// Lê as OS "Abordagem Inicial do Cancelamento" finalizadas no mês corrente no
+// IXC e separa em dois grupos pelo diagnóstico:
+//   - "Seguiu com cancelamento"  -> projetado_cancel do MÊS SEGUINTE
+//   - "Cliente retido"           -> real_retido do MÊS SEGUINTE (mostrado como
+//                                   "Retidos / Projetado" no card Projeção próximo mês)
+// Cada OS é classificada por Gemini em { mudanca_endereco, insatisfacao, outros }.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -50,72 +51,68 @@ async function ixcRequest(endpoint: string, payload: Record<string, unknown>, li
 }
 
 async function findAbordagemAssuntoId(): Promise<string[]> {
-  // O IXC tem retornado HTML/erro quando filtramos diretamente por
-  // su_oss_assunto.assunto. Listar por id é o padrão estável já usado no app;
-  // filtramos o texto localmente para evitar 500 transitório neste botão.
   const r = await ixcRequest("su_oss_assunto", {
-    qtype: "id",
-    query: "",
-    oper: "=",
-    session: "1",
-    sortname: "id",
-    sortorder: "asc",
-    rp: "1000",
-    page: "1",
-    grid_param: "[]",
+    qtype: "id", query: "", oper: "=", session: "1",
+    sortname: "id", sortorder: "asc", rp: "1000", page: "1", grid_param: "[]",
   });
   const rows = (r?.registros as any[]) ?? [];
-  const ids = rows
+  return rows
     .filter((a) => {
       const text = normalizeText([a.assunto, a.descricao, a.titulo].filter(Boolean).join(" "));
       return text.includes("abordagem") && text.includes("cancel");
     })
     .map((a) => String(a.id));
-  return ids;
 }
 
-async function findDiagnosticoRetidoIds(): Promise<Set<string>> {
-  // Diagnósticos "Cliente retido" — usados para EXCLUIR da contagem de cancel.
-  const r = await ixcRequest("su_oss_diag" as any, {
-    qtype: "su_oss_diag.descricao",
-    query: "retid",
-    oper: "like",
-    rp: "100",
-    page: "1",
-  }).catch(() => null);
-  const rows = (r?.registros as any[]) ?? [];
-  const ids = new Set<string>();
-  for (const d of rows) {
-    const desc = String(d.descricao ?? d.diagnostico ?? "").toLowerCase();
-    if (/retid/.test(desc) && /client/.test(desc)) ids.add(String(d.id));
+interface DiagBuckets { retidoIds: Set<string>; cancelIds: Set<string>; all: any[] }
+async function findDiagnosticoBuckets(): Promise<DiagBuckets> {
+  const retidoIds = new Set<string>();
+  const cancelIds = new Set<string>();
+  let all: any[] = [];
+  for (const endpoint of ["su_diagnostico", "su_oss_diag"]) {
+    try {
+      const r = await ixcRequest(endpoint as any, {
+        qtype: "id", query: "", oper: "=",
+        sortname: "id", sortorder: "asc", rp: "500", page: "1", grid_param: "[]",
+      });
+      const rows = (r?.registros as any[]) ?? [];
+      if (!rows.length) continue;
+      all = rows;
+      for (const d of rows) {
+        const desc = normalizeText([d.descricao, d.diagnostico, d.titulo, d.nome].filter(Boolean).join(" "));
+        if (!desc) continue;
+        if (desc.includes("retid") && desc.includes("client")) retidoIds.add(String(d.id));
+        else if (desc.includes("seguiu") && desc.includes("cancel")) cancelIds.add(String(d.id));
+      }
+      break;
+    } catch (e) {
+      console.warn(`findDiagnosticoBuckets ${endpoint} failed`, e);
+    }
   }
-  return ids;
+  return { retidoIds, cancelIds, all };
 }
 
-function isDiagRetido(text: string): boolean {
-  const t = text.toLowerCase();
-  return /retid/.test(t) && /client/.test(t);
-}
-
-function _unused(text: string): boolean {
-  const t = text.toLowerCase();
-  return (
-    (/seguiu/.test(t) && /cancel/.test(t)) ||
-    (/sem contato/.test(t) && /(resposta|retorn)/.test(t))
-  );
+function classifyDiagByText(text: string): "retido" | "cancel" | null {
+  const t = normalizeText(text);
+  if (!t) return null;
+  if (t.includes("retid") && t.includes("client")) return "retido";
+  if (t.includes("seguiu") && t.includes("cancel")) return "cancel";
+  return null;
 }
 
 async function classifyDescriptions(items: { id: string; desc: string }[]): Promise<Record<string, "mudanca_endereco" | "insatisfacao" | "outros">> {
   const result: Record<string, any> = {};
-  if (!items.length || !LOVABLE_KEY) return result;
-  // Batches de 40
+  if (!items.length || !LOVABLE_KEY) {
+    for (const it of items) result[it.id] = "outros";
+    return result;
+  }
   const CHUNK = 40;
   for (let i = 0; i < items.length; i += CHUNK) {
     const batch = items.slice(i, i + CHUNK);
-    const prompt = `Você recebe uma lista de motivos de cancelamento (texto livre em português). Classifique CADA item em UMA categoria:
-- "mudanca_endereco": cliente mudou de cidade/endereço/foi para região sem cobertura.
-- "insatisfacao": reclama de qualidade, lentidão, instabilidade, atendimento ruim, preço, quer trocar por concorrente.
-- "outros": qualquer outra coisa (financeiro pessoal, faleceu, motivos pessoais, sem descrição, etc).
+    const prompt = `Você recebe uma lista de motivos que clientes citaram ao tentar cancelar. Classifique CADA item em UMA categoria conforme o motivo alegado:
+- "mudanca_endereco": mudança de cidade/endereço/foi para região sem cobertura/vai morar em outro lugar.
+- "insatisfacao": reclama de qualidade, lentidão, instabilidade, quedas, atendimento ruim, preço, comparou com concorrente, quer trocar.
+- "outros": qualquer outra coisa (financeiro pessoal, faleceu, motivos pessoais, sem descrição, informações genéricas).
 
 Responda APENAS um JSON no formato: {"c":[{"id":"<id>","cat":"mudanca_endereco|insatisfacao|outros"}]}
 
@@ -125,10 +122,7 @@ ${batch.map((b) => `id=${b.id} :: ${b.desc.replace(/\n+/g, " ").slice(0, 400)}`)
     try {
       const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Lovable-API-Key": LOVABLE_KEY,
-        },
+        headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_KEY },
         body: JSON.stringify({
           model: "google/gemini-2.5-flash",
           messages: [{ role: "user", content: prompt }],
@@ -140,13 +134,10 @@ ${batch.map((b) => `id=${b.id} :: ${b.desc.replace(/\n+/g, " ").slice(0, 400)}`)
       let parsed: any = {};
       if (typeof raw === "string") {
         try { parsed = JSON.parse(raw); } catch {
-          // Extrai o primeiro objeto JSON válido
           const m = raw.match(/\{[\s\S]*?"c"\s*:\s*\[[\s\S]*?\]\s*\}/);
           if (m) { try { parsed = JSON.parse(m[0]); } catch { parsed = {}; } }
         }
-      } else {
-        parsed = raw;
-      }
+      } else parsed = raw;
       for (const it of (parsed?.c ?? []) as any[]) {
         const cat = ["mudanca_endereco", "insatisfacao", "outros"].includes(it?.cat) ? it.cat : "outros";
         result[String(it.id)] = cat;
@@ -154,9 +145,7 @@ ${batch.map((b) => `id=${b.id} :: ${b.desc.replace(/\n+/g, " ").slice(0, 400)}`)
     } catch (e) {
       console.warn("classify batch failed", e);
     }
-
   }
-  // Fallback: qualquer item sem classificação vira "outros"
   for (const it of items) if (!result[it.id]) result[it.id] = "outros";
   return result;
 }
@@ -165,13 +154,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     if (!API_TOKEN) throw new Error("DEVLEM1_API_TOKEN ausente");
+    const body = await req.json().catch(() => ({} as any));
+    const debug = body?.debug === true;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
-    // Mês corrente (janela das OS) e mês seguinte (destino da projeção)
     const now = new Date();
     const anoAtual = now.getFullYear();
     const mesAtual = now.getMonth() + 1;
@@ -182,12 +172,9 @@ Deno.serve(async (req) => {
     const anoProx = prox.getFullYear();
     const mesProx = prox.getMonth() + 1;
 
-    // 1) Descobre IDs de assunto "Abordagem Inicial do Cancelamento"
     const assuntoIds = await findAbordagemAssuntoId();
     if (!assuntoIds.length) throw new Error("Nenhum assunto 'Abordagem ... Cancelamento' encontrado no IXC");
 
-    // 2) Puxa OS finalizadas no mês (status F) com esses assuntos
-    // Nota: IXC aceita IN via CSV com qtype apropriado.
     const chamados: any[] = [];
     for (const aid of assuntoIds) {
       const r = await ixcRequest("su_oss_chamado", {
@@ -207,33 +194,73 @@ Deno.serve(async (req) => {
       for (const row of (r?.registros as any[]) ?? []) chamados.push(row);
     }
 
-    // 3) Filtra por diagnóstico de cancelamento — inversão: qualquer OS
-    // finalizada com assunto "Abordagem Inicial do Cancelamento" que NÃO
-    // seja "Cliente retido" é considerada cancelamento efetivo.
-    const diagRetidoIds = await findDiagnosticoRetidoIds().catch(() => new Set<string>());
+    const { retidoIds, cancelIds, all: diagAll } = await findDiagnosticoBuckets();
 
-    const filtrados = chamados.filter((c) => {
-      const idDiag = c.id_diagnostico ? String(c.id_diagnostico) : "";
+    if (debug) {
+      const sample = chamados.slice(0, 5).map((c) => ({
+        id: c.id,
+        id_su_diagnostico: c.id_su_diagnostico,
+        diagnostico: c.diagnostico,
+        descricao_diagnostico: c.descricao_diagnostico,
+        descricao_finalizacao: c.descricao_finalizacao,
+        keys: Object.keys(c),
+      }));
+      const diagIdCounts: Record<string, number> = {};
+      for (const c of chamados) {
+        const k = String(c.id_su_diagnostico ?? "null");
+        diagIdCounts[k] = (diagIdCounts[k] ?? 0) + 1;
+      }
+      return new Response(JSON.stringify({
+        ok: true,
+        retidoIds: [...retidoIds],
+        cancelIds: [...cancelIds],
+        total_chamados: chamados.length,
+        diagIdCounts,
+        diagAll: diagAll.map((d: any) => ({ id: d.id, descricao: d.descricao, diagnostico: d.diagnostico, nome: d.nome, titulo: d.titulo })),
+        sample,
+      }, null, 2), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    const bucketOf = (c: any): "retido" | "cancel" | null => {
+      const idDiag = c.id_su_diagnostico ? String(c.id_su_diagnostico) : "";
+      if (idDiag) {
+        if (retidoIds.has(idDiag)) return "retido";
+        if (cancelIds.has(idDiag)) return "cancel";
+      }
       const textos = [c.diagnostico, c.descricao_diagnostico, c.mensagem, c.descricao_finalizacao].filter(Boolean).join(" ");
-      const isRetido = (idDiag && diagRetidoIds.has(idDiag)) || isDiagRetido(String(textos));
-      return !isRetido;
-    });
+      return classifyDiagByText(textos);
+    };
 
-    // 4) Classifica via Gemini
-    const paraClassificar = filtrados.map((c) => ({
+    const retido: any[] = [];
+    const cancel: any[] = [];
+    const outros: any[] = [];
+    for (const c of chamados) {
+      const b = bucketOf(c);
+      if (b === "retido") retido.push(c);
+      else if (b === "cancel") cancel.push(c);
+      else outros.push(c);
+    }
+
+    const toClassify = (arr: any[]) => arr.map((c) => ({
       id: String(c.id),
       desc: [c.mensagem, c.descricao, c.observacao].filter(Boolean).join(" | "),
     }));
-    const classes = await classifyDescriptions(paraClassificar);
 
-    const contagens = { mudanca_endereco: 0, insatisfacao: 0, outros: 0 } as Record<string, number>;
-    for (const it of paraClassificar) contagens[classes[it.id] ?? "outros"] += 1;
+    const [classesCancel, classesRetido] = await Promise.all([
+      classifyDescriptions(toClassify(cancel)),
+      classifyDescriptions(toClassify(retido)),
+    ]);
 
-    // 5) Grava no k2cob_projecoes_mensais do mês seguinte (upsert por fonte)
-    for (const [fonte, count] of Object.entries(contagens)) {
+    const contagensCancel = { mudanca_endereco: 0, insatisfacao: 0, outros: 0 } as Record<string, number>;
+    for (const c of cancel) contagensCancel[classesCancel[String(c.id)] ?? "outros"] += 1;
+    const contagensRetido = { mudanca_endereco: 0, insatisfacao: 0, outros: 0 } as Record<string, number>;
+    for (const c of retido) contagensRetido[classesRetido[String(c.id)] ?? "outros"] += 1;
+
+    const fontes = ["mudanca_endereco", "insatisfacao", "outros"] as const;
+    for (const fonte of fontes) {
       const { data: existing } = await supabase
         .from("k2cob_projecoes_mensais")
-        .select("id, real_cancel, real_retido, projetado_retido")
+        .select("id, projetado_retido, real_cancel")
         .eq("ano", anoProx)
         .eq("mes", mesProx)
         .eq("fonte", fonte)
@@ -242,10 +269,10 @@ Deno.serve(async (req) => {
         ano: anoProx,
         mes: mesProx,
         fonte,
-        projetado_cancel: count,
+        projetado_cancel: contagensCancel[fonte] ?? 0,
+        real_retido: contagensRetido[fonte] ?? 0,
         projetado_retido: existing?.projetado_retido ?? 0,
         real_cancel: existing?.real_cancel ?? 0,
-        real_retido: existing?.real_retido ?? 0,
       };
       if (existing?.id) {
         await supabase.from("k2cob_projecoes_mensais").update(payload).eq("id", existing.id);
@@ -261,8 +288,13 @@ Deno.serve(async (req) => {
         destino: { ano: anoProx, mes: mesProx },
         assunto_ids: assuntoIds,
         total_os_no_mes: chamados.length,
-        total_os: filtrados.length,
-        classificacao: contagens,
+        total_cancel: cancel.length,
+        total_retido: retido.length,
+        total_outros_ignorados: outros.length,
+        classificacao: {
+          cancel: contagensCancel,
+          retido: contagensRetido,
+        },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

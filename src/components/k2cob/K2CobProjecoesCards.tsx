@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import K2CobAlvoListDialog, { type AlvoListFilter } from "./K2CobAlvoListDialog";
 import K2CobProjecoesHistoricoModal from "./K2CobProjecoesHistoricoModal";
 
-type Mode = "cancel" | "retido";
+type Mode = "cancel" | "retido" | "retido_vs_cancel";
 
 const MES_LABELS = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -151,13 +151,13 @@ export default function K2CobProjecoesCards() {
           subtitle={`${MES_LABELS[next.mes - 1]}/${next.ano}`}
           icon={<CalendarClock className="h-4 w-4" />}
           tone="amber"
-          mode="cancel"
+          mode="retido_vs_cancel"
           rows={next.rows}
           loading={next.loading}
           canEdit={false}
           save={next.save}
           totalProj={next.totals.projetado_cancel}
-          totalReal={next.totals.real_cancel}
+          totalReal={next.totals.real_retido}
           onOpenInadimplencia={() => {
             setFilter({
               statusLabel: "bloqueio_auto",
@@ -176,7 +176,7 @@ export default function K2CobProjecoesCards() {
               onClick={syncNextMonth}
               disabled={syncing}
               className="h-6 px-2 border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 hover:text-amber-100 text-[11px]"
-              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês e classificar por motivo"
+              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês: seguiu com cancelamento vira projeção; cliente retido vira retidos."
             >
               <RefreshCw className={`h-3 w-3 mr-1 ${syncing ? "animate-spin" : ""}`} />
               Sincronizar
@@ -254,7 +254,11 @@ function ProjecaoCard({
           {headerExtra}
           <div className="text-right">
             <div className="text-xs uppercase tracking-wide text-white/60">
-              {mode === "cancel" ? "Cancelados / projetado" : "Retidos / projetado"}
+              {mode === "cancel"
+                ? "Cancelados / projetado"
+                : mode === "retido_vs_cancel"
+                ? "Retidos / Projetado"
+                : "Retidos / projetado"}
             </div>
             <div className="text-base font-bold text-white">
               <span className={accentText}>{totalReal}</span>
@@ -319,7 +323,7 @@ function FonteRow({
   save: ReturnType<typeof useK2CobProjecoes>["save"];
   onOpenInadimplencia: () => void;
 }) {
-  const projField = mode === "cancel" ? "projetado_cancel" : "projetado_retido";
+  const projField = mode === "retido" ? "projetado_retido" : "projetado_cancel";
   const realField = mode === "cancel" ? "real_cancel" : "real_retido";
   const proj = row[projField];
   const real = row[realField];
