@@ -157,11 +157,15 @@ Deno.serve(async (req) => {
         const slice = contratoIds.slice(i, i + CHUNK);
         const { data } = await admin
           .from("contratos_renovacao")
-          .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, raw_ixc")
+          .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, data_expiracao, data_renovacao_efetiva, status_negociacao, raw_ixc")
           .in("ixc_contrato_id", slice);
         for (const c of data || []) contratosMap.set(String(c.ixc_contrato_id), c);
       }
     }
+
+    // hoje 00:00 America/Sao_Paulo em ISO (para comparar data_expiracao)
+    const todaySPStr = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
+      .toISOString().slice(0, 10);
 
     const aguardando = contratoIds
       .map((cid) => {
@@ -174,11 +178,19 @@ Deno.serve(async (req) => {
           // prioriza telefone do IXC; cai pro do outreach quando null
           cliente_telefone: c.cliente_telefone || contratoIdToPhone.get(cid) || null,
           data_assinatura: c.data_assinatura || null,
+          data_expiracao: c.data_expiracao || null,
+          data_renovacao_efetiva: c.data_renovacao_efetiva || null,
+          status_negociacao: c.status_negociacao || null,
           _ad: ad,
         };
       })
       // Skip quem já assinou (tem data e não está mais pendente)
       .filter((x) => !(x.data_assinatura && x._ad !== "P"))
+      // Skip se status_negociacao já foi marcado como renovado/encerrado
+      .filter((x) => !["renovado", "renovado_ia", "encerrado", "cancelado"].includes(String(x.status_negociacao || "")))
+      // Skip se contrato já expira depois de hoje (renovação efetiva ocorreu no IXC)
+      .filter((x) => !(x.data_expiracao && String(x.data_expiracao) > todaySPStr))
+      .filter((x) => !(x.data_renovacao_efetiva && String(x.data_renovacao_efetiva) >= todaySPStr))
       .filter((x) => !!x.cliente_telefone);
 
     if (aguardando.length === 0) {
@@ -212,17 +224,37 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (!conv) { results.push({ contrato: c.ixc_contrato_id, status: "sem_conversa" }); continue; }
 
-      // 3) Mensagens recentes
+      // 3) Mensagens recentes (traz content pra procurar sinais de "já assinei")
       const { data: msgs } = await admin
         .from("whatsapp_messages")
-        .select("role, created_at, metadata")
+        .select("role, created_at, metadata, content")
         .eq("conversation_id", conv.id)
         .order("created_at", { ascending: false })
-        .limit(50);
+        .limit(80);
       const lastIn = (msgs || []).find((m: any) => m.role === "user");
       const lastOut = (msgs || []).find((m: any) => m.role === "assistant");
 
       if (!lastIn) { results.push({ contrato: c.ixc_contrato_id, status: "sem_inbound" }); continue; }
+
+      // Guard: cliente já afirmou que assinou / renovou → não incomodar mais.
+      const SIGNED_RE = /\b(j[aá]\s+assine[i]?|assinei|assinado|renove[i]?|renovado|conclu[ií](do)?)\b/i;
+      const clientSaidSigned = (msgs || []).some((m: any) =>
+        m.role === "user" && SIGNED_RE.test(String(m.content || ""))
+      );
+      if (clientSaidSigned) {
+        results.push({ contrato: c.ixc_contrato_id, status: "cliente_afirmou_assinatura" });
+        continue;
+      }
+
+      // Guard: houve handoff da Cecília com motivo relacionado à assinatura
+      const HANDOFF_SIGNED_RE = /afirma\s+ter\s+assinado|cliente\s+assinou|assinatura\s+conclu/i;
+      const handoffSigned = (msgs || []).some((m: any) =>
+        (m.role === "system" || m.role === "assistant") && HANDOFF_SIGNED_RE.test(String(m.content || ""))
+      );
+      if (handoffSigned) {
+        results.push({ contrato: c.ixc_contrato_id, status: "handoff_por_assinatura" });
+        continue;
+      }
 
       const lastInMs = new Date(lastIn.created_at).getTime();
       const hoursSinceIn = (now - lastInMs) / 3_600_000;
