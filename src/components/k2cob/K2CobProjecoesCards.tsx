@@ -31,8 +31,6 @@ export default function K2CobProjecoesCards() {
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [syncingRetidos, setSyncingRetidos] = useState(false);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
