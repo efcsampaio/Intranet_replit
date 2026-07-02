@@ -147,7 +147,8 @@ ${batch.map((b) => `id=${b.id} :: ${b.desc.replace(/\n+/g, " ").slice(0, 400)}`)
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    if (!API_TOKEN) throw new Error("DEVLEM1_API_TOKEN ausente");
+    const body = await req.json().catch(() => ({} as any));
+    const debug = body?.debug === true;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
