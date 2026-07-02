@@ -125,7 +125,8 @@ Deno.serve(async (req) => {
       const cli = clienteMap.get(String(eq.ixc_cliente_id ?? ""));
       const ct = contratoMap.get(String(eq.ixc_contrato_id ?? ""));
       const os = osStats.get(String(eq.ixc_contrato_id ?? ""));
-      const cancel = ct?.status === "D" || ct?.status === "I" || ct?.statusInternet === "D";
+      // contratos_renovacao só mantém contratos ativos → ausência = inativo/cancelado
+      const cancel = !ct || ct.status !== "A" || ct.statusInternet === "D" || ct.statusInternet === "I";
       const { error } = await admin.from("last_mile_equipamento").update({
         cliente_nome: cli?.nome ?? ct?.nome ?? null,
         cliente_telefone: ct?.telefone ?? null,
