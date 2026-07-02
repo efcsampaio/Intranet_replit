@@ -175,7 +175,7 @@ export default function QueueBucketModal({
             .from("contratos_renovacao")
             .select("ixc_contrato_id,cliente_nome,cliente_telefone,data_renovacao_ixc,updated_at")
             .eq("status_negociacao", "renovado")
-            .eq("status_internet", "A")
+            .in("status_internet", ["A", "CM", "CA", "FA"])
             .in("status_contrato", ["A", "I", "N"])
             .gte("data_renovacao_ixc", monthDate)
             .order("data_renovacao_ixc", { ascending: false })
