@@ -160,6 +160,7 @@ Deno.serve(async (req) => {
       ixc_contrato_id: id,
       nao_bloquear_ate: dataStr,
       id_vd_contrato: idVd || null,
+      preselect: { ok: preselectOk, status: preselectRes.status, len: preselectText.length },
       step1: {
         ok: step1Ok,
         status: step1Res.status,
