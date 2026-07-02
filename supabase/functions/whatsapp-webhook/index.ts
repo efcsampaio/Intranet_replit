@@ -1925,7 +1925,7 @@ Deno.serve(async (req) => {
     try {
       const { data: kconv } = await admin
         .from("k2cob_conversations")
-        .select("id, status, assigned_to, unread_count")
+        .select("id, status, assigned_to, unread_count, payment_confirmed_at")
         .eq("phone", phone)
         .order("last_message_at", { ascending: false, nullsFirst: false })
         .limit(1)
