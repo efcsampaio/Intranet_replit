@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { TrendingDown, ShieldCheck, Lock, ExternalLink, History, CalendarClock, RefreshCw } from "lucide-react";
+import { TrendingDown, ShieldCheck, Lock, ExternalLink, History, CalendarClock } from "lucide-react";
 import {
   useK2CobProjecoes,
   FONTE_LABELS,
