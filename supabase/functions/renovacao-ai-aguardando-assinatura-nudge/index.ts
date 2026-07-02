@@ -224,17 +224,37 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (!conv) { results.push({ contrato: c.ixc_contrato_id, status: "sem_conversa" }); continue; }
 
-      // 3) Mensagens recentes
+      // 3) Mensagens recentes (traz content pra procurar sinais de "já assinei")
       const { data: msgs } = await admin
         .from("whatsapp_messages")
-        .select("role, created_at, metadata")
+        .select("role, created_at, metadata, content")
         .eq("conversation_id", conv.id)
         .order("created_at", { ascending: false })
-        .limit(50);
+        .limit(80);
       const lastIn = (msgs || []).find((m: any) => m.role === "user");
       const lastOut = (msgs || []).find((m: any) => m.role === "assistant");
 
       if (!lastIn) { results.push({ contrato: c.ixc_contrato_id, status: "sem_inbound" }); continue; }
+
+      // Guard: cliente já afirmou que assinou / renovou → não incomodar mais.
+      const SIGNED_RE = /\b(j[aá]\s+assine[i]?|assinei|assinado|renove[i]?|renovado|conclu[ií](do)?)\b/i;
+      const clientSaidSigned = (msgs || []).some((m: any) =>
+        m.role === "user" && SIGNED_RE.test(String(m.content || ""))
+      );
+      if (clientSaidSigned) {
+        results.push({ contrato: c.ixc_contrato_id, status: "cliente_afirmou_assinatura" });
+        continue;
+      }
+
+      // Guard: houve handoff da Cecília com motivo relacionado à assinatura
+      const HANDOFF_SIGNED_RE = /afirma\s+ter\s+assinado|cliente\s+assinou|assinatura\s+conclu/i;
+      const handoffSigned = (msgs || []).some((m: any) =>
+        (m.role === "system" || m.role === "assistant") && HANDOFF_SIGNED_RE.test(String(m.content || ""))
+      );
+      if (handoffSigned) {
+        results.push({ contrato: c.ixc_contrato_id, status: "handoff_por_assinatura" });
+        continue;
+      }
 
       const lastInMs = new Date(lastIn.created_at).getTime();
       const hoursSinceIn = (now - lastInMs) / 3_600_000;
