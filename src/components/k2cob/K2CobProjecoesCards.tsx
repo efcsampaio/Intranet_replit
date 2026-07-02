@@ -86,19 +86,6 @@ export default function K2CobProjecoesCards() {
           totalProj={current.totals.projetado_cancel}
           totalReal={current.totals.real_cancel}
           onOpenInadimplencia={() => openInadimplencia("cancel")}
-          headerExtra={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={syncRetidos}
-              disabled={syncingRetidos}
-              className="h-6 px-2 border-rose-500/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 hover:text-rose-100 text-[11px]"
-              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês e classificar por motivo"
-            >
-              <RefreshCw className={`h-3 w-3 mr-1 ${syncingRetidos ? "animate-spin" : ""}`} />
-              Sincronizar
-            </Button>
-          }
         />
         <ProjecaoCard
           title="Projeção próximo mês"
