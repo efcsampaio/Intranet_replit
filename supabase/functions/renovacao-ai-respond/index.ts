@@ -355,6 +355,34 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Guard: se um atendente humano já assumiu (conversa saiu de renov_ia e tem
+    // assigned_to), a Cecília NÃO deve responder em paralelo. Isso estava
+    // causando IA e agente falando com o cliente ao mesmo tempo.
+    {
+      const { data: convState } = await admin
+        .from("whatsapp_conversations")
+        .select("queue_key, assigned_to, human_handoff, status")
+        .eq("id", conversation_id)
+        .maybeSingle();
+      if (convState) {
+        const qk = String((convState as any).queue_key || "");
+        const assigned = (convState as any).assigned_to;
+        const handoff = (convState as any).human_handoff === true;
+        const status = String((convState as any).status || "");
+        const humanOwned =
+          (qk && qk !== "renov_ia") || !!assigned || handoff || status === "handoff" || status === "em_atendimento";
+        if (humanOwned) {
+          console.log("[renovacao-ai-respond] skip — conversa sob atendimento humano", {
+            conversation_id, queue_key: qk, assigned_to: assigned, human_handoff: handoff, status,
+          });
+          return new Response(
+            JSON.stringify({ ok: true, skipped: "human_owned", queue_key: qk, assigned_to: assigned }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    }
+
     // Carrega contexto: outreach + contrato
     const phoneVariants = Array.from(new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]));
     const { data: outreach } = await admin

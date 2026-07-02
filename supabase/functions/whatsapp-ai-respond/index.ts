@@ -1323,9 +1323,21 @@ Deno.serve(async (req) => {
     // Lead context
     const { data: conv } = await admin
       .from("whatsapp_conversations")
-      .select("lead_id, human_handoff, status")
+      .select("lead_id, human_handoff, status, assigned_to, queue_key")
       .eq("id", conversation_id)
       .maybeSingle();
+
+    // Guard: se um agente humano já assumiu (assigned_to setado), a IA NÃO
+    // deve responder em paralelo. Evita bot + agente falando ao mesmo tempo.
+    if (conv && (conv as any).assigned_to) {
+      console.log("[whatsapp-ai-respond] skip — atendente humano já assumiu", {
+        conversation_id, assigned_to: (conv as any).assigned_to, queue_key: (conv as any).queue_key,
+      });
+      return new Response(
+        JSON.stringify({ ok: true, skipped: "human_assigned", assigned_to: (conv as any).assigned_to }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     if (conv?.human_handoff === true) {
       const { data: latestAssistant } = await admin
@@ -1346,6 +1358,7 @@ Deno.serve(async (req) => {
           .eq("id", conversation_id);
       }
     }
+
 
     let leadContext = "";
     if (conv?.lead_id) {
