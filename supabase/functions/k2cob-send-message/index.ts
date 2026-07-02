@@ -99,25 +99,30 @@ Deno.serve(async (req) => {
 
     // Bloqueia envio caso o cliente esteja na esteira de Retenção Final.
     // Eles estão sendo trabalhados por outro fluxo e não devem receber cobrança.
-    const rf = await loadRetencaoFinalProtegidos(admin);
-    if (
-      rf.has({
-        phone: conv.phone,
-        clientId: conv.ixc_client_id,
-        contractId: conv.ixc_contract_id,
-      })
-    ) {
-      return new Response(
-        JSON.stringify({
-          error: "blocked_retencao_final",
-          message:
-            "Este cliente está na esteira de Retenção Final e não pode ser contatado pelo K2Cob.",
-        }),
-        {
-          status: 409,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+    // EXCEÇÃO: se a conversa já está atribuída a um agente humano (handoff em
+    // andamento), permitimos a réplica manual — o bloqueio é só para outreach
+    // proativo, não para mensagens dentro de uma negociação já aberta.
+    if (!conv.assigned_to) {
+      const rf = await loadRetencaoFinalProtegidos(admin);
+      if (
+        rf.has({
+          phone: conv.phone,
+          clientId: conv.ixc_client_id,
+          contractId: conv.ixc_contract_id,
+        })
+      ) {
+        return new Response(
+          JSON.stringify({
+            error: "blocked_retencao_final",
+            message:
+              "Este cliente está na esteira de Retenção Final e não pode ser contatado pelo K2Cob.",
+          }),
+          {
+            status: 409,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
     }
 
     // Guarda global de compliance (Meta spam alert): blacklist + opt-out.
