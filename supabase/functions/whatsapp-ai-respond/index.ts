@@ -1822,6 +1822,28 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
             });
             result = { ok: matRes.ok, reason: matRes.reason, material: matRes.material };
             if (matRes.ok) sideEffectSent = true;
+          } else if (fname === "k2cob_desbloqueio_confianca" || fname === "k2cob_desbloqueio_especial_24h") {
+            result = await executeK2CobDesbloqueio({
+              admin,
+              supabaseUrl: SUPABASE_URL,
+              serviceRole: SERVICE_ROLE,
+              kind: fname === "k2cob_desbloqueio_confianca" ? "confianca" : "especial",
+              contratoId: isabelaContractId,
+              conversationId: isabelaK2CobConvId,
+              clientName: isabelaClientName,
+              phone,
+              args: fargs,
+            });
+          } else if (fname === "handoff_humano") {
+            const finRes = await executeHandoffFinanceiro({
+              admin,
+              campaign: churn,
+              phone,
+              args: { subject: fargs?.subject ?? "K2Cob — atendimento humano", summary: fargs?.summary ?? "" },
+              cloudCreds,
+              handoffNumber: COMMERCIAL_NUMBER,
+            });
+            result = { ok: finRes.ok, reason: finRes.reason };
           } else {
             result = await callIxcTool(fname, fargs, phone, SUPABASE_URL, SERVICE_ROLE);
           }
