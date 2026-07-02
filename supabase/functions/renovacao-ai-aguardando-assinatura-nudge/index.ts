@@ -157,11 +157,15 @@ Deno.serve(async (req) => {
         const slice = contratoIds.slice(i, i + CHUNK);
         const { data } = await admin
           .from("contratos_renovacao")
-          .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, raw_ixc")
+          .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, data_expiracao, data_renovacao_efetiva, status_negociacao, raw_ixc")
           .in("ixc_contrato_id", slice);
         for (const c of data || []) contratosMap.set(String(c.ixc_contrato_id), c);
       }
     }
+
+    // hoje 00:00 America/Sao_Paulo em ISO (para comparar data_expiracao)
+    const todaySPStr = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
+      .toISOString().slice(0, 10);
 
     const aguardando = contratoIds
       .map((cid) => {
