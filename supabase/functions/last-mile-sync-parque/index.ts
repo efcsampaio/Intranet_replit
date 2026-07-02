@@ -71,12 +71,12 @@ Deno.serve(async (req) => {
   try {
     while (page <= maxPages) {
       const resp = await ixcListar(TOKEN, "cliente_contrato_comodato", {
-        qtype: "cliente_contrato_comodato.status_comodato",
+        qtype: "status_comodato",
         query: "E",
         oper: "=",
         page: String(page),
         rp: String(rp),
-        sortname: "cliente_contrato_comodato.id",
+        sortname: "id",
         sortorder: "asc",
       });
       const regs: any[] = resp?.registros ?? [];
