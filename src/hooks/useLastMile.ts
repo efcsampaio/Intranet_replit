@@ -24,7 +24,8 @@ export function useLastMileParque() {
         .from("last_mile_equipamento")
         .select("id, modelo_id, ixc_produto_id, descricao, os_abertas_30d, os_totais_90d, cancelamento_flag, status_comodato", { count: "exact" })
         .eq("status_comodato", "E")
-        .limit(30000);
+        .eq("cancelamento_flag", false)
+        .limit(40000);
       if (error) throw error;
       return { rows: data ?? [], total: count ?? 0 };
     },
