@@ -58,13 +58,10 @@ function toDate(v: unknown) {
 }
 
 // --------------------------- Supervisor relay --------------------------
-async function relayToSupervisor(creds: any, text: string) {
-  if (!creds || !text) return;
-  try {
-    await sendText({ creds, phone: SUPERVISOR_PHONE, text: text.slice(0, 3500) });
-  } catch (e) {
-    console.warn("[renovacao-ai] relay supervisor falhou:", (e as any)?.message ?? e);
-  }
+// Desativado a pedido do supervisor: acompanhamento agora é feito somente
+// via relatório consolidado (renovacao-report-hourly a cada 30min).
+async function relayToSupervisor(_creds: any, _text: string) {
+  return;
 }
 
 // --------------------------- Tool definitions --------------------------
