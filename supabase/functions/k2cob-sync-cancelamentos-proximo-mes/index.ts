@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
       for (const row of (r?.registros as any[]) ?? []) chamados.push(row);
     }
 
-    const { retidoIds, cancelIds } = await findDiagnosticoBuckets();
+    const { retidoIds, cancelIds, all: diagAll } = await findDiagnosticoBuckets();
 
     if (debug) {
       const sample = chamados.slice(0, 5).map((c) => ({
