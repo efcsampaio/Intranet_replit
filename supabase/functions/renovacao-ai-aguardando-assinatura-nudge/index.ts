@@ -281,6 +281,26 @@ Deno.serve(async (req) => {
       }
       if (!creds) { results.push({ contrato: c.ixc_contrato_id, status: "no_creds" }); continue; }
 
+      // Se a conversa estiver na fila "renovacao" (humano), migra para "renov_ia"
+      // ANTES do nudge — evita colisão humano+IA disparando ao mesmo tempo.
+      let migratedFromQueue: string | null = null;
+      if ((conv as any).queue_key && (conv as any).queue_key !== "renov_ia") {
+        migratedFromQueue = String((conv as any).queue_key);
+        await admin.from("whatsapp_conversations").update({
+          queue_key: "renov_ia",
+          status: "open",
+          updated_at: new Date().toISOString(),
+        }).eq("id", conv.id);
+        await admin.from("whatsapp_messages").insert({
+          conversation_id: conv.id,
+          role: "system",
+          direction: "internal",
+          content: `↪️ Migrado de "${migratedFromQueue}" para "renov_ia" — cliente 2h+ sem interação com status Aguardando Assinatura; Cecília retomará o contato.`,
+          status: "sent",
+          metadata: { kind: "renov_ia_queue_migration", from: migratedFromQueue, to: "renov_ia", reason: "aguardando_assinatura_nudge" },
+        });
+      }
+
       const r = await sendText({ creds, phone: conv.phone, text, previewUrl: true });
       if (!r.ok) {
         results.push({ contrato: c.ixc_contrato_id, status: "send_error", error: r.error || "send_failed" });
