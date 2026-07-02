@@ -93,30 +93,32 @@ Deno.serve(async (req) => {
     const interDia  = await computeInter(dia.ok, startDayISO, endDayISO);
     const interHora = isAdhoc ? 0 : await computeInter(hora.ok, startHourISO);
 
-    // 3) Renovações confirmadas — mesma fonte do card Renov_IA:
-    // IXC com data_renovacao do dia e status_acesso=A.
+    // 3) Renovações confirmadas — MESMA fonte do card Renov_IA/IXC:
+    // chama a edge function renovacao-count-ixc (dashboard "Evolução de contratos").
     const dayDateSP = startDayISO.slice(0, 10);
-    const { data: renovsDia } = await admin
-      .from("contratos_renovacao")
-      .select("ixc_contrato_id, updated_at")
-      .eq("status_negociacao", "renovado")
-      .eq("status_internet", "A")
-      .in("status_contrato", ["A", "I", "N"])
-      .gte("data_renovacao_ixc", dayDateSP)
-      .lte("data_renovacao_ixc", dayDateSP)
-      .limit(5000);
-    const iaContratosDia = new Set<string>();
-    const iaContratosHora = new Set<string>();
-    ((renovsDia as any[]) ?? []).forEach((r) => {
-      const cid = String(r.ixc_contrato_id || "").trim();
-      if (!cid) return;
-      iaContratosDia.add(cid);
-      if (!isAdhoc && r.updated_at && r.updated_at >= startHourISO) {
-        iaContratosHora.add(cid);
-      }
-    });
-    const renovDia = iaContratosDia.size;
-    const renovHora = isAdhoc ? 0 : iaContratosHora.size;
+    let renovDia = 0;
+    try {
+      const r = await admin.functions.invoke("renovacao-count-ixc", {
+        body: { data_ini: dayDateSP, data_fim: dayDateSP },
+      });
+      const d: any = r.data ?? {};
+      renovDia = Number(d.periodo ?? d.hoje ?? 0) || 0;
+    } catch (e) {
+      console.error("[renovacao-report-hourly] count-ixc fail", e);
+    }
+    // IXC não tem granularidade horária; usamos updated_at local como proxy da última hora.
+    let renovHora = 0;
+    if (!isAdhoc) {
+      const { data: renovsHora } = await admin
+        .from("contratos_renovacao")
+        .select("ixc_contrato_id, updated_at")
+        .eq("status_negociacao", "renovado")
+        .eq("status_internet", "A")
+        .in("status_contrato", ["A", "I", "N"])
+        .gte("updated_at", startHourISO)
+        .limit(2000);
+      renovHora = new Set(((renovsHora as any[]) ?? []).map((r) => String(r.ixc_contrato_id || "").trim()).filter(Boolean)).size;
+    }
 
     // 4) Pool elegível restante (virgens) plano 200 MEGAS — sempre "agora"
     const hojeISO = new Date().toISOString().slice(0, 10);
