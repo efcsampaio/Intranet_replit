@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
     if (debug) {
       const sample = chamados.slice(0, 5).map((c) => ({
         id: c.id,
-        id_diagnostico: c.id_diagnostico,
+        id_su_diagnostico: c.id_su_diagnostico,
         diagnostico: c.diagnostico,
         descricao_diagnostico: c.descricao_diagnostico,
         descricao_finalizacao: c.descricao_finalizacao,
@@ -207,7 +207,7 @@ Deno.serve(async (req) => {
       }));
       const diagIdCounts: Record<string, number> = {};
       for (const c of chamados) {
-        const k = String(c.id_diagnostico ?? "null");
+        const k = String(c.id_su_diagnostico ?? "null");
         diagIdCounts[k] = (diagIdCounts[k] ?? 0) + 1;
       }
       return new Response(JSON.stringify({
@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
     }
 
     const bucketOf = (c: any): "retido" | "cancel" | null => {
-      const idDiag = c.id_diagnostico ? String(c.id_diagnostico) : "";
+      const idDiag = c.id_su_diagnostico ? String(c.id_su_diagnostico) : "";
       if (idDiag) {
         if (retidoIds.has(idDiag)) return "retido";
         if (cancelIds.has(idDiag)) return "cancel";
