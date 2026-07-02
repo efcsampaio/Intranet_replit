@@ -1103,6 +1103,7 @@ const K2TalksQueueDetail = () => {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="hoje">Hoje</SelectItem>
                           <SelectItem value="mes">Mês atual</SelectItem>
                           <SelectItem value="3m">Últimos 3 meses</SelectItem>
                           <SelectItem value="6m">Últimos 6 meses</SelectItem>
