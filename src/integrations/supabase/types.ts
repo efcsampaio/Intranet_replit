@@ -808,6 +808,7 @@ export type Database = {
           notify_k2cob_client_response: boolean
           notify_k2cob_daily_summary: boolean
           notify_k2cob_pix_paid: boolean
+          notify_k2cob_unlock_report: boolean
           notify_on_ai_help_request: boolean
           notify_on_client_response: boolean
           notify_on_outreach_summary: boolean
@@ -824,6 +825,7 @@ export type Database = {
           notify_k2cob_client_response?: boolean
           notify_k2cob_daily_summary?: boolean
           notify_k2cob_pix_paid?: boolean
+          notify_k2cob_unlock_report?: boolean
           notify_on_ai_help_request?: boolean
           notify_on_client_response?: boolean
           notify_on_outreach_summary?: boolean
@@ -840,6 +842,7 @@ export type Database = {
           notify_k2cob_client_response?: boolean
           notify_k2cob_daily_summary?: boolean
           notify_k2cob_pix_paid?: boolean
+          notify_k2cob_unlock_report?: boolean
           notify_on_ai_help_request?: boolean
           notify_on_client_response?: boolean
           notify_on_outreach_summary?: boolean
@@ -2199,6 +2202,62 @@ export type Database = {
           valor?: number | null
         }
         Relationships: []
+      }
+      k2cob_unlock_events: {
+        Row: {
+          already_used_in_cycle: boolean | null
+          client_name: string | null
+          comprovante_resumo: string | null
+          conversation_id: string | null
+          created_at: string
+          id: string
+          ixc_contrato_id: string
+          ixc_response: Json | null
+          motivo: string | null
+          navigation_confirmed: boolean | null
+          phone: string | null
+          success: boolean
+          unlock_kind: string
+        }
+        Insert: {
+          already_used_in_cycle?: boolean | null
+          client_name?: string | null
+          comprovante_resumo?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          ixc_contrato_id: string
+          ixc_response?: Json | null
+          motivo?: string | null
+          navigation_confirmed?: boolean | null
+          phone?: string | null
+          success?: boolean
+          unlock_kind: string
+        }
+        Update: {
+          already_used_in_cycle?: boolean | null
+          client_name?: string | null
+          comprovante_resumo?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          ixc_contrato_id?: string
+          ixc_response?: Json | null
+          motivo?: string | null
+          navigation_confirmed?: boolean | null
+          phone?: string | null
+          success?: boolean
+          unlock_kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "k2cob_unlock_events_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "k2cob_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       k2talks_personas: {
         Row: {

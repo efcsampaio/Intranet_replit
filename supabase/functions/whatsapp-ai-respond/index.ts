@@ -217,6 +217,68 @@ const IXC_TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "k2cob_desbloqueio_confianca",
+      description:
+        "ISABELA / K2Cob APENAS. Executa o **Desbloqueio de Confiança** (válido por 3 dias) no IXC para o contrato do cliente atual da carteira K2Cob. USE quando: (a) cliente está com internet BLOQUEADA por inadimplência (status CA), (b) você já apresentou a régua de pagamento (PIX), (c) o cliente aceitou receber o desbloqueio provisório para pagar em até 3 dias. NÃO use se o cliente já apresentou comprovante de pagamento — nesse caso é o mesmo fluxo, mas você ainda usa confiança se ele NÃO tiver usado no ciclo atual (é 'mais barato' que o especial). Se o IXC devolver erro indicando que já foi usado no ciclo, o resultado vai vir com `already_used=true` — nesse caso, se o cliente enviou comprovante, tente **k2cob_desbloqueio_especial_24h**. Depois de executar com sucesso, avise o cliente e PERGUNTE em seguida se a conexão voltou a navegar.",
+      parameters: {
+        type: "object",
+        properties: {
+          motivo: {
+            type: "string",
+            description: "1 frase curta explicando por que está desbloqueando (para log). Ex.: 'cliente pediu 3 dias pra pagar', 'cliente aguardando salário sexta'.",
+          },
+        },
+        required: ["motivo"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "k2cob_desbloqueio_especial_24h",
+      description:
+        "ISABELA / K2Cob APENAS. Executa o **Desbloqueio Especial de 24h** (grava campo 'não bloquear até D+1' + libera acesso) no IXC. USE APENAS se TODAS estas condições forem verdadeiras: (1) cliente já usou o Desbloqueio de Confiança neste ciclo (a tentativa anterior de `k2cob_desbloqueio_confianca` devolveu already_used, OU o histórico deixa claro), (2) cliente enviou COMPROVANTE de pagamento (imagem/PDF ou texto detalhado com valor, data e hora e banco pagador), (3) você validou por texto/contexto que o valor bate com o que consta em aberto (com juros/mora) e que a data/hora do comprovante é recente e coerente. Se tiver QUALQUER dúvida sobre o comprovante (valor divergente, data suspeita, print sem detalhes, cliente evasivo), NÃO chame esta tool — chame **handoff_humano** com o motivo. Depois de executar com sucesso, avise o cliente e PERGUNTE em seguida se a conexão voltou a navegar.",
+      parameters: {
+        type: "object",
+        properties: {
+          comprovante_resumo: {
+            type: "string",
+            description: "Resumo do comprovante que o cliente enviou (valor, data/hora, banco pagador, forma). Ex.: 'PIX R$ 142,30 hoje 14:32 Banco do Brasil'.",
+          },
+          motivo: {
+            type: "string",
+            description: "1 frase curta para log. Ex.: 'cliente pagou hoje e envia comprovante; já usou confiança na semana passada'.",
+          },
+        },
+        required: ["comprovante_resumo", "motivo"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "handoff_humano",
+      description:
+        "ISABELA / K2Cob. Encaminha a conversa para um atendente humano da fila K2Cob quando a IA já esgotou o que pode resolver sozinha (ex.: comprovante suspeito, contestação de dívida, parcelamento fora da régua, falha técnica no IXC, cliente irritado exigindo pessoa). ⚠️ USE POR ÚLTIMO — antes de escalar, TENTE resolver: oferecer PIX, desbloqueio de confiança, desbloqueio especial (se aplicável), tirar dúvida de valor. Só chame handoff quando não houver saída pela IA.",
+      parameters: {
+        type: "object",
+        properties: {
+          subject: {
+            type: "string",
+            description: "Assunto curto (ex.: 'Comprovante suspeito', 'Contestação de valor', 'Parcelamento fora da régua').",
+          },
+          summary: {
+            type: "string",
+            description: "Resumo neutro de 2-4 frases: o que o cliente pediu, o que você já tentou, o que falta.",
+          },
+        },
+        required: ["subject", "summary"],
+      },
+    },
+  },
 ];
 
 let coverageCache: { data: any; expires: number } | null = null;
@@ -1164,6 +1226,102 @@ function detectsAssistantHandoffPromise(text: string): boolean {
   return ASSISTANT_HANDOFF_PROMISE_PATTERNS.some((re) => re.test(text));
 }
 
+
+// ==================== K2COB — Desbloqueio (Confiança / Especial 24h) ====================
+async function executeK2CobDesbloqueio(opts: {
+  admin: any;
+  supabaseUrl: string;
+  serviceRole: string;
+  kind: "confianca" | "especial";
+  contratoId: string | null;
+  conversationId: string | null;
+  clientName: string | null;
+  phone: string;
+  args: Record<string, any>;
+}) {
+  const { admin, supabaseUrl, serviceRole, kind, contratoId, conversationId, clientName, phone, args } = opts;
+
+  if (!contratoId) {
+    return { ok: false, error: "sem_contrato_ixc_associado", need_handoff: true };
+  }
+
+  const fnName = kind === "confianca" ? "ixc-desbloqueio-confianca" : "ixc-desbloqueio-especial";
+  const body: Record<string, any> = { ixc_contrato_id: contratoId };
+  if (kind === "especial") body.dias = 1;
+
+  let ixcResult: any = null;
+  let ok = false;
+  let alreadyUsed = false;
+  try {
+    const res = await fetch(`${supabaseUrl}/functions/v1/${fnName}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceRole}` },
+      body: JSON.stringify(body),
+    });
+    ixcResult = await res.json().catch(() => ({}));
+    ok = !!ixcResult?.ok;
+    const rawText = JSON.stringify(ixcResult).toLowerCase();
+    alreadyUsed = /desbloqueio.*confian[cç]a.*(j[aá] (foi )?utilizad|us[aá]d)/i.test(JSON.stringify(ixcResult)) ||
+      /already|j[aá]_us|used_in_cycle|contrato_j[aá]_desbloqueado/i.test(rawText);
+  } catch (e) {
+    ixcResult = { error: (e as any)?.message ?? String(e) };
+  }
+
+  // Log unificado (para relatório 30 em 30 min)
+  try {
+    await admin.from("k2cob_unlock_events").insert({
+      conversation_id: conversationId,
+      ixc_contrato_id: contratoId,
+      client_name: clientName,
+      phone,
+      unlock_kind: kind,
+      success: ok,
+      already_used_in_cycle: alreadyUsed,
+      motivo: args?.motivo ?? null,
+      comprovante_resumo: args?.comprovante_resumo ?? null,
+      ixc_response: ixcResult,
+    });
+  } catch (e) {
+    console.warn("[k2cob-unlock] log insert failed:", (e as any)?.message);
+  }
+
+  // Timeline da conversa K2Cob
+  if (conversationId) {
+    try {
+      await admin.from("k2cob_conversation_events").insert({
+        conversation_id: conversationId,
+        event_type: ok ? `desbloqueio_${kind}_sucesso` : `desbloqueio_${kind}_falha`,
+        note: ok
+          ? `Isabela executou desbloqueio ${kind}. Motivo: ${args?.motivo ?? "—"}`
+          : `Tentativa de desbloqueio ${kind} falhou${alreadyUsed ? " (já usado no ciclo)" : ""}.`,
+        metadata: { ixc: ixcResult, args, alreadyUsed },
+      });
+    } catch (e) {
+      console.warn("[k2cob-unlock] event insert failed:", (e as any)?.message);
+    }
+  }
+
+  if (ok) {
+    return {
+      ok: true,
+      kind,
+      valid_for: kind === "confianca" ? "3 dias" : "24h (até compensação)",
+      confirm_navigation:
+        "IMPORTANTE: pergunte agora ao cliente se a conexão voltou a navegar; se não voltar em ~5min, chame handoff_humano.",
+    };
+  }
+
+  return {
+    ok: false,
+    kind,
+    already_used_in_cycle: alreadyUsed,
+    hint: alreadyUsed && kind === "confianca"
+      ? "Cliente já usou o desbloqueio de confiança neste ciclo. Se tiver comprovante de pagamento validado, tente k2cob_desbloqueio_especial_24h. Caso contrário, oriente o pagamento."
+      : "Falha ao executar no IXC. Chame handoff_humano com o resumo.",
+    raw: ixcResult,
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -1408,6 +1566,9 @@ Deno.serve(async (req) => {
     // forem detectados acima, NÃO sobrescrevemos.
     let isabelaContext = "";
     let isK2CobConversation = false;
+    let isabelaContractId: string | null = null;
+    let isabelaK2CobConvId: string | null = null;
+    let isabelaClientName: string | null = null;
     // Detecção real:
     if (!churn && !retencao) {
       try {
@@ -1480,6 +1641,9 @@ Deno.serve(async (req) => {
         const hasK2CobSignal = !!alvo || !!openConv || outreach.length > 0 || (pastConvs && pastConvs.length > 0);
         if (hasK2CobSignal) {
           isK2CobConversation = true;
+          isabelaContractId = ixcContractId ? String(ixcContractId) : null;
+          isabelaK2CobConvId = openConv?.id ?? null;
+          isabelaClientName = alvo?.client_name ?? null;
           isabelaContext = buildIsabelaContext({
             alvo: alvo as any,
             outreach,
@@ -1754,6 +1918,28 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
             });
             result = { ok: matRes.ok, reason: matRes.reason, material: matRes.material };
             if (matRes.ok) sideEffectSent = true;
+          } else if (fname === "k2cob_desbloqueio_confianca" || fname === "k2cob_desbloqueio_especial_24h") {
+            result = await executeK2CobDesbloqueio({
+              admin,
+              supabaseUrl: SUPABASE_URL,
+              serviceRole: SERVICE_ROLE,
+              kind: fname === "k2cob_desbloqueio_confianca" ? "confianca" : "especial",
+              contratoId: isabelaContractId,
+              conversationId: isabelaK2CobConvId,
+              clientName: isabelaClientName,
+              phone,
+              args: fargs,
+            });
+          } else if (fname === "handoff_humano") {
+            const finRes = await executeHandoffFinanceiro({
+              admin,
+              campaign: churn,
+              phone,
+              args: { subject: fargs?.subject ?? "K2Cob — atendimento humano", summary: fargs?.summary ?? "" },
+              cloudCreds,
+              handoffNumber: COMMERCIAL_NUMBER,
+            });
+            result = { ok: finRes.ok, reason: finRes.reason };
           } else {
             result = await callIxcTool(fname, fargs, phone, SUPABASE_URL, SERVICE_ROLE);
           }

@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.renovacao-check-renewals]
 verify_jwt = false
+
+[functions.k2cob-unlock-report]
+verify_jwt = false
