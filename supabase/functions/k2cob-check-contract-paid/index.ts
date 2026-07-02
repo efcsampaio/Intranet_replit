@@ -92,26 +92,31 @@ Deno.serve(async (req) => {
       Deno.env.get("IXC_API_TOKEN") || Deno.env.get("DEVLEM1_API_TOKEN") || "";
 
     const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: { user } } = await userClient.auth.getUser();
-    if (!user) {
-      return new Response(JSON.stringify({ error: "unauthenticated" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
+    const bearer = authHeader.replace(/^Bearer\s+/i, "");
+    // Permite chamadas internas (cron sweep) via service_role, sem exigir user.
+    const isServiceRole = !!bearer && bearer === SERVICE_ROLE;
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
-    const { data: roles } = await admin
-      .from("user_roles").select("role").eq("user_id", user.id);
-    const allowed = (roles ?? []).some((r: any) =>
-      ["admin", "cobranca", "supervisor"].includes(String(r.role)),
-    );
-    if (!allowed) {
-      return new Response(JSON.stringify({ error: "forbidden" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+
+    if (!isServiceRole) {
+      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
       });
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user) {
+        return new Response(JSON.stringify({ error: "unauthenticated" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: roles } = await admin
+        .from("user_roles").select("role").eq("user_id", user.id);
+      const allowed = (roles ?? []).some((r: any) =>
+        ["admin", "cobranca", "supervisor"].includes(String(r.role)),
+      );
+      if (!allowed) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
     if (!IXC_TOKEN) {
