@@ -73,6 +73,27 @@ Deno.serve(async (req) => {
     const login = await adminLogin(user, pass);
     if (!login.ok) return json({ ok: false, stage: "login", error: login.error }, 200);
 
+    // Passo 0: "abrir/recuperar" o contrato na sessão (equivalente a clicar na linha na grid).
+    // Sem isso, o IXC responde "status já Ativo" no botaoAjax_15464.
+    const preselectUrl = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?` +
+      new URLSearchParams({ action: "recupera", id }).toString();
+    const preselectBody = new URLSearchParams({ action: "recupera", id }).toString();
+    const preselectRes = await fetch(preselectUrl, {
+      method: "POST",
+      headers: {
+        "Cookie": login.cookie,
+        "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+        "Accept": "text/html, */*; q=0.01",
+        "X-Requested-With": "XMLHttpRequest",
+        "Referer": `${IXC_HOST}/adm.php`,
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "Origin": IXC_HOST,
+      },
+      body: preselectBody,
+    });
+    const preselectText = await preselectRes.text().catch(() => "");
+    const preselectOk = preselectRes.ok && preselectText.length > 0;
+
     // Passo 1: salvar "não bloquear até"
     const step1Url = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=botaoAjax_15464`;
     const step1Body = new URLSearchParams({
@@ -139,6 +160,7 @@ Deno.serve(async (req) => {
       ixc_contrato_id: id,
       nao_bloquear_ate: dataStr,
       id_vd_contrato: idVd || null,
+      preselect: { ok: preselectOk, status: preselectRes.status, len: preselectText.length },
       step1: {
         ok: step1Ok,
         status: step1Res.status,
