@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.k2cob-unlock-report]
 verify_jwt = false
+
+[functions.renovacao-count-ixc]
+verify_jwt = false
