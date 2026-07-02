@@ -1470,6 +1470,9 @@ Deno.serve(async (req) => {
     // forem detectados acima, NÃO sobrescrevemos.
     let isabelaContext = "";
     let isK2CobConversation = false;
+    let isabelaContractId: string | null = null;
+    let isabelaK2CobConvId: string | null = null;
+    let isabelaClientName: string | null = null;
     // Detecção real:
     if (!churn && !retencao) {
       try {
