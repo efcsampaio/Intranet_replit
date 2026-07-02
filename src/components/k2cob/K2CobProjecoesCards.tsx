@@ -104,7 +104,7 @@ export default function K2CobProjecoesCards() {
           Histórico
         </Button>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <ProjecaoCard
           title="Projeção de cancelamentos"
           subtitle={`${MES_LABELS[current.mes - 1]}/${current.ano}`}
@@ -118,28 +118,14 @@ export default function K2CobProjecoesCards() {
           totalProj={current.totals.projetado_cancel}
           totalReal={current.totals.real_cancel}
           onOpenInadimplencia={() => openInadimplencia("cancel")}
-        />
-        <ProjecaoCard
-          title="Retidos"
-          subtitle={`${MES_LABELS[current.mes - 1]}/${current.ano}`}
-          icon={<ShieldCheck className="h-4 w-4" />}
-          tone="emerald"
-          mode="retido"
-          rows={current.rows}
-          loading={current.loading}
-          canEdit={canEdit}
-          save={current.save}
-          totalProj={current.totals.projetado_retido}
-          totalReal={current.totals.real_retido}
-          onOpenInadimplencia={() => openInadimplencia("retido")}
           headerExtra={
             <Button
               variant="outline"
               size="sm"
               onClick={syncRetidos}
               disabled={syncingRetidos}
-              className="h-6 px-2 border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20 hover:text-emerald-100 text-[11px]"
-              title="Ler OS 'Abordagem Inicial do Cancelamento' com diagnóstico 'Cliente retido' e classificar por motivo"
+              className="h-6 px-2 border-rose-500/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 hover:text-rose-100 text-[11px]"
+              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês e classificar por motivo"
             >
               <RefreshCw className={`h-3 w-3 mr-1 ${syncingRetidos ? "animate-spin" : ""}`} />
               Sincronizar
