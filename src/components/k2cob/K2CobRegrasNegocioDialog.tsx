@@ -339,9 +339,82 @@ export default function K2CobRegrasNegocioDialog({ open, onOpenChange }: Props) 
           o comprovante, registre observações de retenção e dê baixa manual no caso.
         </div>
 
+        <div className="mt-4 pt-3 border-t border-white/10">
+          <div className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-2">
+            Fluxo de desbloqueios · Persona Isabela
+          </div>
+        </div>
+
+        <div className="mt-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-[13px] text-emerald-100/90 leading-relaxed">
+          <strong className="text-emerald-300">Passo 0 · Cliente já está Ativo:</strong>{" "}
+          antes de tentar qualquer desbloqueio, a Isabela consulta o status atual do contrato no IXC.
+          Se o cliente já estiver com <strong>status Ativa</strong> (pagamento compensado no sistema),
+          ela apenas <strong>agradece o retorno</strong>, confirma que está tudo em dia e{" "}
+          <strong>encerra o atendimento</strong> — sem oferecer desbloqueio, sem religar nada, sem
+          enviar PIX. Vale também quando o cliente manda comprovante e o sistema já reconheceu.
+        </div>
+
+        <div className="mt-2 rounded-md border border-cyan-500/30 bg-cyan-500/5 p-3 text-[13px] text-cyan-100/90 leading-relaxed">
+          <strong className="text-cyan-300">Desbloqueio de Confiança (3 dias · botão IXC):</strong>{" "}
+          liberação imediata da conexão por até 3 dias, independente de comprovante ou pagamento
+          naquele instante — usado no fluxo D+7 e sempre que o cliente pede um "prazinho".
+          A Isabela aciona o botão nativo do IXC. Se o IXC responder que o cliente{" "}
+          <strong>já utilizou o benefício</strong> no ciclo (mensagem de erro do próprio sistema),
+          a IA <strong>não insiste</strong>: informa ao cliente e oferece o caminho do{" "}
+          <em>Desbloqueio Especial</em> mediante comprovante de pagamento.
+        </div>
+
+        <div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-[13px] text-amber-100/90 leading-relaxed">
+          <strong className="text-amber-300">Desbloqueio Especial (24h · com comprovante):</strong>{" "}
+          usado quando o cliente já pagou mas a compensação ainda não caiu, ou quando o Confiança
+          já foi consumido. Fluxo replicado do IXC pela função{" "}
+          <code className="font-mono">ixc-desbloqueio-especial</code>:{" "}
+          <code className="font-mono">action=recupera</code> →{" "}
+          <code className="font-mono">action=edit</code> preenchendo o campo{" "}
+          <em>"não bloquear até"</em> com <strong>D+1</strong> →{" "}
+          <code className="font-mono">botaoAjax_27724</code> para liberar acesso. O cliente
+          <strong> só recebe</strong> após enviar comprovante válido (regras abaixo). Validado
+          em produção nos contratos 58323, 58363 e 58490.
+        </div>
+
+        <div className="mt-2 rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-[13px] text-rose-100/90 leading-relaxed">
+          <strong className="text-rose-300">Análise de comprovante · imagem/PDF:</strong>{" "}
+          quando o cliente envia print, foto ou PDF, a Isabela extrai valor, data e destinatário
+          do documento. Regras de aceite: <strong>valor ≥ boleto em aberto</strong>,{" "}
+          <strong>data recente</strong> e <strong>destinatário compatível</strong> com a K2 Network.
+          Se qualquer campo estiver ilegível, adulterado, com valor divergente, data antiga ou
+          algo que gere <strong>dúvida razoável</strong>, a IA <strong>não libera</strong> o
+          desbloqueio: registra a suspeita e <strong>encaminha para atendimento humano</strong>{" "}
+          com o anexo preservado. Todo o fluxo de desbloqueio (Confiança + Especial + análise de
+          comprovante) <strong>acontece antes</strong> do direcionamento para a fila humana — a
+          fila só recebe casos que a IA não consegue resolver sozinha.
+        </div>
+
+        <div className="mt-2 rounded-md border border-sky-500/30 bg-sky-500/5 p-3 text-[13px] text-sky-100/90 leading-relaxed">
+          <strong className="text-sky-300">Confirmação pós-desbloqueio:</strong>{" "}
+          sempre que a Isabela executa um desbloqueio (Confiança ou Especial), ela{" "}
+          <strong>volta ao cliente em seguida</strong> para validar se a{" "}
+          <strong>conexão voltou a navegar</strong>. Se o cliente confirmar, agradece e encerra.
+          Se disser que continua sem internet, a IA <strong>escala para o atendimento humano</strong>{" "}
+          para investigação técnica — evita deixar o cliente na mão após promessa de religue.
+        </div>
+
+        <div className="mt-2 rounded-md border border-indigo-500/30 bg-indigo-500/5 p-3 text-[13px] text-indigo-100/90 leading-relaxed">
+          <strong className="text-indigo-300">Acompanhamento gerencial · relatório a cada 30 min:</strong>{" "}
+          durante os primeiros dias em produção, a função{" "}
+          <code className="font-mono">k2cob-unlock-report</code> envia um resumo a cada 30
+          minutos, via WhatsApp, para <strong>Edson, Janiel, Cleyton e Danilo</strong>{" "}
+          (mesmo grupo que recebe os relatórios de renovação). O resumo traz total de
+          desbloqueios de Confiança, Especiais, tentativas bloqueadas pelo IXC (benefício já
+          usado), comprovantes recusados / escalados e taxa de retorno da conexão confirmada
+          pelo cliente. Eventos são persistidos em{" "}
+          <code className="font-mono">k2cob_unlock_events</code> para auditoria histórica.
+        </div>
+
 
       </DialogContent>
     </Dialog>
   );
 }
+
 
