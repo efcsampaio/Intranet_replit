@@ -336,13 +336,21 @@ Deno.serve(async (req) => {
           cliente_endereco: endereco,
           raw_ixc: mode === "renovados_periodo" ? rec : null,
         };
+        // Regra "renovado" alinhada ao filtro operacional da cobrança:
+        // data_renovacao_ixc no período vigente + status_internet ∈ (A, CM, CA, FA).
+        const RENOV_STATUS_OK = new Set(["A", "CM", "CA", "FA"]);
+        const inPeriod = base.data_renovacao_ixc
+          && String(base.data_renovacao_ixc) >= dataInicioRenov
+          && String(base.data_renovacao_ixc) <= dataFimRenov;
+        const qualifiesRenovado = inPeriod && RENOV_STATUS_OK.has(String(base.status_internet ?? ""));
         if (mode === "renovados_periodo") {
-          row.status_negociacao = base.data_renovacao_ixc && base.status_internet === "A"
-            ? "renovado"
-            : "em_negociacao";
-          if (row.status_negociacao === "renovado" && base.ixc_contrato_id) {
+          row.status_negociacao = qualifiesRenovado ? "renovado" : "em_negociacao";
+          if (qualifiesRenovado && base.ixc_contrato_id) {
             renovadosPeriodoIds.add(base.ixc_contrato_id);
           }
+        } else if (qualifiesRenovado) {
+          // delta/manual: promove para 'renovado' quando qualifica; nunca rebaixa aqui.
+          row.status_negociacao = "renovado";
         }
         return row;
       });
