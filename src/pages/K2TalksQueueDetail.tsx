@@ -381,11 +381,14 @@ const K2TalksQueueDetail = () => {
         let iaHandoffConvIds = new Set<string>();
         let iaHandoffConvIdsMonth = new Set<string>();
         if (q.key === "renov_ia") {
+          // Alinhado ao filtro operacional da cobrança (IXC):
+          // status_contrato ∈ (A=Ativo, I=Inativo, N=Negativado)
+          // status_internet ∈ (A, CM, CA, FA)
           const { data: renovs } = await (supabase as any)
             .from("contratos_renovacao")
             .select("ixc_contrato_id, cliente_telefone")
             .eq("status_negociacao", "renovado")
-            .eq("status_internet", "A")
+            .in("status_internet", ["A", "CM", "CA", "FA"])
             .in("status_contrato", ["A", "I", "N"])
             .gte("data_renovacao_ixc", startOfMonthSP.slice(0, 10))
             .not("data_renovacao_ixc", "is", null)
