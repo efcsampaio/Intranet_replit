@@ -57,20 +57,53 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const dry_run: boolean = body.dry_run === true;
-    const pilot_run_id: string | null = body.pilot_run_id === null ? null : (body.pilot_run_id ?? DEFAULT_RUN_ID);
+    // pilot_run_id opcional; default = todo o mailing (null)
+    const pilot_run_id: string | null = body.pilot_run_id === undefined ? null : body.pilot_run_id;
     const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
-    const limit: number = Math.min(Number(body.limit ?? 60), 200);
+    const limit: number = Math.min(Number(body.limit ?? 60), 400);
+    const min_hours: number = Number(body.min_hours ?? 24);
+    const max_hours: number = Number(body.max_hours ?? 168); // 7 dias
 
-    // Carrega o piloto (último outreach por telefone), excluindo já renovados.
-    // Se pilot_run_id vier explicitamente null e only_phones for informado, ignora o filtro de piloto.
+    // Respeita janela de meta (WhatsApp Cloud): 9h–18h SP em dias úteis.
+    // Aceita override via body.force_window=true (execução manual).
+    const force_window: boolean = body.force_window === true;
+    const nowSp = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+    const hourSp = nowSp.getHours();
+    const dowSp = nowSp.getDay(); // 0=dom
+    const inWindow = dowSp >= 1 && dowSp <= 5 && hourSp >= 9 && hourSp < 18;
+    if (!force_window && !inWindow) {
+      return new Response(JSON.stringify({
+        ok: true, skipped: "outside_meta_window", hour_sp: hourSp, dow_sp: dowSp,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    const cutoffMax = new Date(Date.now() - min_hours * 3600 * 1000).toISOString();
+    const cutoffMin = new Date(Date.now() - max_hours * 3600 * 1000).toISOString();
+
+    // Carrega outreach dentro da janela [max_hours..min_hours] atrás (mais recente primeiro).
     let query = admin
       .from("renovacao_outreach")
-      .select("phone, renovacao_id, ixc_cliente_id, ixc_contrato_id, sent_at, contratos_renovacao(cliente_nome, status_negociacao)")
+      .select("phone, renovacao_id, ixc_cliente_id, ixc_contrato_id, sent_at, metadata, contratos_renovacao(cliente_nome, status_negociacao)")
+      .lte("sent_at", cutoffMax)
+      .gte("sent_at", cutoffMin)
       .order("sent_at", { ascending: false });
     if (pilot_run_id) query = query.eq("metadata->>pilot_run_id", pilot_run_id);
     if (only_phones && only_phones.length) query = query.in("phone", only_phones);
-    const { data: outreach, error: oerr } = await query.limit(2000);
+    const { data: outreach, error: oerr } = await query.limit(3000);
     if (oerr) throw oerr;
+
+    // Descobre quem JÁ recebeu segunda chamada (para não repetir)
+    const phonesAll = Array.from(new Set((outreach || []).map((r: any) => sanitizePhone(r.phone || "")).filter(Boolean)));
+    const alreadySecond = new Set<string>();
+    if (phonesAll.length) {
+      const { data: prevSecond } = await admin
+        .from("renovacao_outreach")
+        .select("phone, metadata")
+        .in("phone", phonesAll)
+        .eq("metadata->>kind", "segunda_chamada")
+        .limit(5000);
+      for (const r of prevSecond || []) alreadySecond.add(sanitizePhone((r as any).phone || ""));
+    }
 
     const seen = new Set<string>();
     const candidates: any[] = [];
@@ -78,8 +111,11 @@ Deno.serve(async (req) => {
       const phone = sanitizePhone(row.phone || "");
       if (!phone || seen.has(phone)) continue;
       seen.add(phone);
+      if (alreadySecond.has(phone)) continue; // já recebeu segunda chamada
       const contrato: any = (row as any).contratos_renovacao ?? {};
       if (contrato.status_negociacao === "renovado") continue;
+      const meta: any = (row as any).metadata ?? {};
+      if (meta.kind === "segunda_chamada") continue;
       if (only_phones && !only_phones.includes(phone) && !only_phones.includes(row.phone)) continue;
       candidates.push({
         phone,
