@@ -64,26 +64,32 @@ async function findAbordagemAssuntoId(): Promise<string[]> {
     .map((a) => String(a.id));
 }
 
-interface DiagBuckets { retidoIds: Set<string>; cancelIds: Set<string> }
+interface DiagBuckets { retidoIds: Set<string>; cancelIds: Set<string>; all: any[] }
 async function findDiagnosticoBuckets(): Promise<DiagBuckets> {
   const retidoIds = new Set<string>();
   const cancelIds = new Set<string>();
-  try {
-    const r = await ixcRequest("su_oss_diag" as any, {
-      qtype: "id", query: "", oper: "=",
-      sortname: "id", sortorder: "asc", rp: "500", page: "1", grid_param: "[]",
-    });
-    const rows = (r?.registros as any[]) ?? [];
-    for (const d of rows) {
-      const desc = normalizeText([d.descricao, d.diagnostico, d.titulo].filter(Boolean).join(" "));
-      if (!desc) continue;
-      if (desc.includes("retid") && desc.includes("client")) retidoIds.add(String(d.id));
-      else if (desc.includes("seguiu") && desc.includes("cancel")) cancelIds.add(String(d.id));
+  let all: any[] = [];
+  for (const endpoint of ["su_diagnostico", "su_oss_diag"]) {
+    try {
+      const r = await ixcRequest(endpoint as any, {
+        qtype: "id", query: "", oper: "=",
+        sortname: "id", sortorder: "asc", rp: "500", page: "1", grid_param: "[]",
+      });
+      const rows = (r?.registros as any[]) ?? [];
+      if (!rows.length) continue;
+      all = rows;
+      for (const d of rows) {
+        const desc = normalizeText([d.descricao, d.diagnostico, d.titulo, d.nome].filter(Boolean).join(" "));
+        if (!desc) continue;
+        if (desc.includes("retid") && desc.includes("client")) retidoIds.add(String(d.id));
+        else if (desc.includes("seguiu") && desc.includes("cancel")) cancelIds.add(String(d.id));
+      }
+      break;
+    } catch (e) {
+      console.warn(`findDiagnosticoBuckets ${endpoint} failed`, e);
     }
-  } catch (e) {
-    console.warn("findDiagnosticoBuckets failed", e);
   }
-  return { retidoIds, cancelIds };
+  return { retidoIds, cancelIds, all };
 }
 
 function classifyDiagByText(text: string): "retido" | "cancel" | null {
