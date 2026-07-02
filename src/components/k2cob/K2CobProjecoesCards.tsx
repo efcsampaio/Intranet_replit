@@ -110,19 +110,6 @@ export default function K2CobProjecoesCards() {
               defaultProjView: "projetados",
             });
           }}
-          headerExtra={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={syncNextMonth}
-              disabled={syncing}
-              className="h-6 px-2 border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 hover:text-amber-100 text-[11px]"
-              title="Ler OS 'Abordagem Inicial do Cancelamento' finalizadas no mês: seguiu com cancelamento vira projeção; cliente retido vira retidos."
-            >
-              <RefreshCw className={`h-3 w-3 mr-1 ${syncing ? "animate-spin" : ""}`} />
-              Sincronizar
-            </Button>
-          }
         />
       </div>
       <K2CobAlvoListDialog
