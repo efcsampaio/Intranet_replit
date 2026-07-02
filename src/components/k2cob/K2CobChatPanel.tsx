@@ -337,6 +337,14 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
             </span>
           </div>
         )}
+        {showSilenceBanner && (
+          <div className="p-3 border-b border-red-500/30 bg-red-500/10 flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-red-300 shrink-0" />
+            <span className="text-xs text-red-200">
+              {unansweredInbounds.length} mensagens do cliente sem resposta desde o último contato.
+            </span>
+          </div>
+        )}
 
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-2">
