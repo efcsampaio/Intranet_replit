@@ -254,7 +254,11 @@ function ProjecaoCard({
           {headerExtra}
           <div className="text-right">
             <div className="text-xs uppercase tracking-wide text-white/60">
-              {mode === "cancel" ? "Cancelados / projetado" : "Retidos / projetado"}
+              {mode === "cancel"
+                ? "Cancelados / projetado"
+                : mode === "retido_vs_cancel"
+                ? "Retidos / Projetado"
+                : "Retidos / projetado"}
             </div>
             <div className="text-base font-bold text-white">
               <span className={accentText}>{totalReal}</span>
