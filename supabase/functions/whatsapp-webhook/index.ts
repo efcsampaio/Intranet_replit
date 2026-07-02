@@ -1925,7 +1925,7 @@ Deno.serve(async (req) => {
     try {
       const { data: kconv } = await admin
         .from("k2cob_conversations")
-        .select("id, status, assigned_to, unread_count")
+        .select("id, status, assigned_to, unread_count, payment_confirmed_at")
         .eq("phone", phone)
         .order("last_message_at", { ascending: false, nullsFirst: false })
         .limit(1)
@@ -2013,7 +2013,13 @@ Deno.serve(async (req) => {
           last_inbound_at: new Date().toISOString(),
           unread_count: (Number((kconv as any).unread_count) || 0) + 1,
         };
-        if (kconv.status === "encerrada" || (!kconv.assigned_to && kconv.status !== "aguardando")) {
+        // Preserva "aguardando_pagamento": cliente enviou comprovante ou
+        // qualquer mensagem após receber o PIX da Isabela. NÃO joga na fila
+        // dos agentes — o watcher (k2cob-check-contract-paid) detecta a
+        // baixa no IXC e encerra automaticamente. Só derivamos ao humano
+        // se a IA explicitamente escalar (fluxo separado).
+        const isAwaitingPayment = kconv.status === "aguardando_pagamento" && !(kconv as any).payment_confirmed_at;
+        if (!isAwaitingPayment && (kconv.status === "encerrada" || (!kconv.assigned_to && kconv.status !== "aguardando"))) {
           patch.status = "aguardando";
           patch.assigned_to = null;
           patch.assigned_at = null;
