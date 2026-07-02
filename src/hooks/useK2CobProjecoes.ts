@@ -67,7 +67,7 @@ export function useK2CobProjecoes(monthOffset = 0): UseK2CobProjecoesResult {
 
     // Threshold de dias para inadimplência: clientes que até o fim do mês
     // completarão >= 90 dias de atraso.
-    const fimMes = new Date(ano, mes, 0); // último dia
+    const fimMes = new Date(ano, mes, 0); // último dia do mês alvo
     const hoje = new Date();
     const diasRestantes = Math.max(
       0,
@@ -78,27 +78,37 @@ export function useK2CobProjecoes(monthOffset = 0): UseK2CobProjecoesResult {
 
     const isFutureMonth = monthOffset > 0;
 
+    // Para mês futuro, precisamos excluir os contratos que já cruzam 90 dias
+    // no mês CORRENTE (esses já estão contabilizados na projeção atual e vão
+    // ter só 2 desfechos: retidos ou cancelados). Só contamos aqui os que
+    // cruzarão 90 dias DURANTE o próximo mês.
+    const hojeMesInicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    const fimMesAtual = new Date(hojeMesInicio.getFullYear(), hojeMesInicio.getMonth() + 1, 0);
+    const diasRestantesMesAtual = Math.max(
+      0,
+      Math.ceil((fimMesAtual.getTime() - hoje.getTime()) / 86400000)
+    );
+    const maxDiasExclusivo = Math.max(0, 90 - diasRestantesMesAtual);
+
+    const liveInadQuery = isFutureMonth
+      ? supabase
+          .from("k2cob_contratos_alvo" as any)
+          .select("ixc_contract_id", { count: "exact", head: true })
+          .in("status_label", ["bloqueio_auto", "em_atraso"])
+          .gte("dias_atraso", minDias)
+          .lt("dias_atraso", maxDiasExclusivo)
+      : Promise.resolve({ count: 0 });
+
     const [storedRes, autoRes, liveInadCountRes] = await Promise.all([
       supabase
         .from("k2cob_projecoes_mensais" as any)
         .select("fonte, projetado_cancel, projetado_retido, real_cancel, real_retido")
         .eq("ano", ano)
         .eq("mes", mes),
-      // RPC retorna a projeção congelada do mês (base imutável) + cancelados reais
-      // e retidos reais comparados contra essa MESMA base. Só faz sentido para o
-      // mês corrente/passado — para próximo mês fica zerado (base ainda não existe).
       isFutureMonth
         ? Promise.resolve({ data: [] as any[] })
         : supabase.rpc("k2cob_projecao_inadimplencia" as any, { p_ano: ano, p_mes: mes }),
-      // Live count para meses futuros: contratos que cruzarão 90 dias de atraso
-      // até o fim do mês alvo (mesma métrica do RPC, sem congelar snapshot).
-      isFutureMonth
-        ? supabase
-            .from("k2cob_contratos_alvo" as any)
-            .select("ixc_contract_id", { count: "exact", head: true })
-            .in("status_label", ["bloqueio_auto", "em_atraso"])
-            .gte("dias_atraso", Math.max(0, 90 - diasRestantes))
-        : Promise.resolve({ count: 0 }),
+      liveInadQuery,
     ]);
 
     const stored = new Map<string, any>();
@@ -111,6 +121,7 @@ export function useK2CobProjecoes(monthOffset = 0): UseK2CobProjecoesResult {
       : Number(auto.proj_cancel ?? 0);
     const autoRealCancel = isFutureMonth ? 0 : Number(auto.real_cancel ?? 0);
     const autoRealRetido = isFutureMonth ? 0 : Number(auto.real_retido ?? 0);
+
 
     const newRows: ProjecaoRow[] = FONTES_ORDER.map((fonte) => {
       const s = stored.get(fonte) ?? {};
