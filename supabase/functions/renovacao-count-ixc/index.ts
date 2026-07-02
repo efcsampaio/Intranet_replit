@@ -1,0 +1,102 @@
+// renovacao-count-ixc
+// Retorna a contagem OFICIAL de renovações direto do IXC, espelhando o filtro
+// da dashboard "Evolução de contratos": Data renovação no período,
+// status_contrato ∈ (A=Ativo, I=Inativo, N=Negativado),
+// status_acesso ∈ (A, CM, CA, FA) — exclui AS (Aguardando Assinatura).
+//
+// GET/POST body: { }  → retorna { hoje, mes, mes_ref, hoje_ref }
+// Fonte de verdade para os cards "Renovados hoje" / "Renovados no mês".
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+};
+
+const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+
+async function ixcCount(token: string, dataIni: string, dataFim: string): Promise<number> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Authorization: `Basic ${btoa(token)}`,
+    ixcsoft: "listar",
+  };
+  const payload: Record<string, string> = {
+    qtype: "cliente_contrato.data_renovacao",
+    query: dataIni,
+    oper: ">=",
+    page: "1",
+    rp: "1",
+    sortname: "cliente_contrato.id",
+    sortorder: "asc",
+    grid_param: JSON.stringify([
+      { TB: "cliente_contrato.data_renovacao", OP: "<=", P: dataFim },
+      { TB: "cliente_contrato.status", OP: "IN", P: "'A','I','N'" },
+      { TB: "cliente_contrato.status_internet", OP: "IN", P: "'A','CM','CA','FA'" },
+    ]),
+  };
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(payload)) params.append(k, v);
+  const res = await fetch(`${IXC_BASE_URL}/cliente_contrato`, {
+    method: "POST", headers, body: params.toString(),
+  });
+  const text = await res.text();
+  let json: any;
+  try { json = JSON.parse(text); } catch {
+    throw new Error(`IXC non-json (${res.status}): ${text.slice(0, 200)}`);
+  }
+  const total = Number(json?.total ?? 0);
+  if (!Number.isFinite(total)) return 0;
+  return total;
+}
+
+function todayInSP(): string {
+  // TZ America/Sao_Paulo (UTC-3, sem DST hoje)
+  return new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+function firstDayOfMonthSP(): string {
+  return todayInSP().slice(0, 7) + "-01";
+}
+function lastDayOfMonthSP(): string {
+  const [y, m] = todayInSP().split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); // dia 0 do próximo mês = último do atual
+  return `${todayInSP().slice(0, 7)}-${String(last).padStart(2, "0")}`;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  try {
+    const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN");
+    if (!IXC_TOKEN) {
+      return new Response(JSON.stringify({ error: "ixc_token_missing" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const hoje = todayInSP();
+    const inicioMes = firstDayOfMonthSP();
+    const fimMes = lastDayOfMonthSP();
+
+    const [hojeCount, mesCount] = await Promise.all([
+      ixcCount(IXC_TOKEN, hoje, hoje),
+      ixcCount(IXC_TOKEN, inicioMes, fimMes),
+    ]);
+
+    return new Response(JSON.stringify({
+      ok: true,
+      hoje: hojeCount,
+      mes: mesCount,
+      hoje_ref: hoje,
+      mes_ref: `${inicioMes}..${fimMes}`,
+      filtros: {
+        status_contrato: ["Ativo", "Inativo", "Negativado"],
+        status_acesso: ["A", "CM", "CA", "FA"],
+        excluidos: ["Aguardando assinatura (AS)"],
+      },
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e) {
+    console.error("[renovacao-count-ixc] error:", e);
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles, RefreshCw } from "lucide-react";
+import { Send, CheckCircle2, AlertTriangle, CalendarClock, Loader2, Sparkles, RefreshCw, Trophy, CalendarDays } from "lucide-react";
 import {
   useRenovacaoOutreachKpis,
   useRenovacaoFailedOutreach,
+  useRenovacaoIxcCount,
   enrichRenovacaoPhone,
   triggerRenovacaoCheckRenewals,
 } from "@/hooks/useRenovacaoContratos";
@@ -101,6 +102,7 @@ type DetailKind = "disparos" | "sucesso" | "reagendados" | "renovados";
 
 export function RenovacaoOutreachKpis() {
   const { data: kpis, isLoading } = useRenovacaoOutreachKpis();
+  const { data: ixcCount, isLoading: loadingIxc } = useRenovacaoIxcCount();
   const [showFailures, setShowFailures] = useState(false);
   const [detail, setDetail] = useState<DetailKind | null>(null);
   const [checking, setChecking] = useState(false);
@@ -144,6 +146,31 @@ export function RenovacaoOutreachKpis() {
           {checking ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
           Verificar renovados no IXC
         </Button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+        <KpiBox
+          icon={Trophy}
+          label="Renovados hoje (IXC)"
+          value={ixcCount?.hoje ?? 0}
+          sub={ixcCount ? `Fonte oficial · ${ixcCount.hoje_ref}` : "Consultando IXC…"}
+          colorClass="from-emerald-500/25 to-emerald-700/5 border-emerald-500/40 text-emerald-200"
+          loading={loadingIxc}
+        />
+        <KpiBox
+          icon={CalendarDays}
+          label="Renovados no mês (IXC)"
+          value={ixcCount?.mes ?? 0}
+          sub={ixcCount ? `Janela ${ixcCount.mes_ref}` : "Consultando IXC…"}
+          colorClass="from-teal-500/25 to-teal-700/5 border-teal-500/40 text-teal-200"
+          loading={loadingIxc}
+        />
+        <Card className="p-4 bg-slate-900/40 border-white/10 col-span-2 flex flex-col justify-center">
+          <div className="text-[11px] uppercase tracking-wide text-slate-400 mb-1">Filtro espelhado do IXC</div>
+          <div className="text-xs text-slate-300 leading-relaxed">
+            Data renovação no período · Status contrato <span className="text-emerald-300">Ativo, Inativo, Negativado</span> · Status acesso <span className="text-emerald-300">A, CM, CA, FA</span> (exclui <span className="text-amber-300">Aguardando Assinatura</span>).
+          </div>
+        </Card>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
