@@ -1617,6 +1617,7 @@ const K2TalksQueueDetail = () => {
       )}
 
       <LembreteD1EstimateModal open={estimateOpen} onOpenChange={setEstimateOpen} />
+      <LembreteD1EnviadosModal open={enviadosOpen} onOpenChange={setEnviadosOpen} />
 
 
 
