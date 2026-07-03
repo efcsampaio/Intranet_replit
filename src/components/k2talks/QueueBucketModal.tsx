@@ -367,7 +367,7 @@ export default function QueueBucketModal({
         );
         const nameMap = new Map<string, string>(); // chave canônica (últimos 11)
 
-        const [{ data: contacts }, { data: leadRows }, { data: churnRows }, { data: alvoRows }] =
+        const [{ data: contacts }, { data: leadRows }, { data: churnRows }, { data: alvoRows }, { data: lembreteRows }] =
           await Promise.all([
             (supabase as any)
               .from("installation_contacts")
@@ -383,6 +383,10 @@ export default function QueueBucketModal({
               .in("phone", phoneSearch),
             (supabase as any)
               .from("k2cob_contratos_alvo")
+              .select("phone,client_name")
+              .in("phone", phoneSearch),
+            (supabase as any)
+              .from("lembrete_vencimento_alvo")
               .select("phone,client_name")
               .in("phone", phoneSearch),
           ]);
@@ -414,6 +418,7 @@ export default function QueueBucketModal({
         ((leadRows as any[]) ?? []).forEach((l) => addToMap(l.whatsapp, l.name));
         ((churnRows as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
         ((alvoRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
+        ((lembreteRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
         (renovacaoRows ?? []).forEach((r: any) => addToMap(r.cliente_telefone, r.cliente_nome));
         (outreachJoinRows ?? []).forEach((o: any) =>
           addToMap(o.phone, o.contratos_renovacao?.cliente_nome),
