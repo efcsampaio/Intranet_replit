@@ -1,17 +1,18 @@
 // lembrete-vencimento-dispatch
 // =====================================================================
-// Dispara o template HSM de lembrete D-1 pelo 2º número da WABA
-// (persona Sofia). Rate limit conservador: default 40 por chamada.
+// Dispara o template Sorte em Dia (persona Isabela) para alvos cuja
+// data_disparo = hoje (America/Sao_Paulo).
+//
+// Template: k2_isabela_lembrete_d1 (a ser aprovado na Meta)
+//   - Header: VIDEO (media handle é injetado a partir de WHATSAPP_LEMBRETE_VIDEO_ID)
+//     Enquanto não configurado, o dispatch envia sem header.
+//   - Body: {{1}}=nome (primeiro nome)
+//   - Botões quick-reply: "Clique para gerar PIX" | "Falar com atendente"
+//
 // Filtra blacklist, opt-out e duplicidade via dispatch_status='sent'.
 // =====================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import {
-  getLembreteCredentials,
-  sendTemplate,
-  renderTemplatePreview,
-  firstName,
-  formatDateBR,
-} from "../_shared/whatsapp-cloud.ts";
+import { getLembreteCredentials, firstName } from "../_shared/whatsapp-cloud.ts";
 import { loadBlacklist, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
@@ -19,13 +20,76 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const TEMPLATE_NAME = Deno.env.get("LEMBRETE_D1_TEMPLATE") || "lembrete_vencimento_d1";
+const TEMPLATE_NAME = Deno.env.get("LEMBRETE_D1_TEMPLATE") || "k2_isabela_lembrete_d1";
 const TEMPLATE_LANG = Deno.env.get("LEMBRETE_D1_TEMPLATE_LANG") || "pt_BR";
+const VIDEO_HANDLE = Deno.env.get("WHATSAPP_LEMBRETE_VIDEO_ID") || ""; // media id da Meta
 
-function brl(v: number | string | null | undefined): string {
-  const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", "."));
-  if (!Number.isFinite(n)) return "0,00";
-  return n.toFixed(2).replace(".", ",");
+const GRAPH_VERSION = "v21.0";
+
+async function sendSorteTemplate(opts: {
+  creds: { token: string; phoneNumberId: string };
+  phone: string;
+  nomePrimeiro: string;
+}): Promise<{ ok: boolean; messageId?: string; error?: string; status: number }> {
+  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${opts.creds.phoneNumberId}/messages`;
+  const components: Array<Record<string, unknown>> = [];
+  if (VIDEO_HANDLE) {
+    components.push({
+      type: "header",
+      parameters: [{ type: "video", video: { id: VIDEO_HANDLE } }],
+    });
+  }
+  components.push({
+    type: "body",
+    parameters: [{ type: "text", text: opts.nomePrimeiro || "cliente" }],
+  });
+  const body = {
+    messaging_product: "whatsapp",
+    to: opts.phone,
+    type: "template",
+    template: {
+      name: TEMPLATE_NAME,
+      language: { code: TEMPLATE_LANG },
+      components,
+    },
+  };
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 20_000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.creds.token}` },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    clearTimeout(to);
+    const j = await res.json().catch(() => ({}));
+    return {
+      ok: res.ok,
+      status: res.status,
+      messageId: j?.messages?.[0]?.id,
+      error: res.ok ? undefined : `HTTP ${res.status}: ${JSON.stringify(j?.error || j).slice(0, 300)}`,
+    };
+  } catch (e) {
+    clearTimeout(to);
+    return { ok: false, status: 0, error: (e as any)?.message || String(e) };
+  }
+}
+
+// Texto preview usado no espelho da conversa (histórico do agente humano).
+function templatePreview(nome: string): string {
+  const n = nome || "cliente";
+  return (
+    `Olá, ${n}! seu boleto da internet K2 está próximo do vencimento.\n\n` +
+    `Com a campanha *Sua Sorte em Dia*, são 10 ganhadores por mês levando prêmios de até R$ 500 em dinheiro.\n\n` +
+    `⏰ Pagar em dia você já garante sua participação\n` +
+    `✔️ Mantenha sua fatura K2 em dia.\n` +
+    `✔️ Receba seu número da sorte passando o mês sem atraso.\n` +
+    `✔️ Concorra aos prêmios!\n\n` +
+    `A participação é automática: fechou o mês sem atraso, já está concorrendo.\n\n` +
+    `Regulamento: k2network.com.br/sorteemdia\n\n` +
+    `[botões]  Clique para gerar PIX  |  Falar com atendente`
+  );
 }
 
 Deno.serve(async (req) => {
@@ -39,8 +103,11 @@ Deno.serve(async (req) => {
   }
 
   const body = await req.json().catch(() => ({}));
-  const limit = Math.min(Math.max(Number(body?.limit ?? 40), 1), 200);
+  const limit = Math.min(Math.max(Number(body?.limit ?? 50), 1), 500);
   const dryRun = !!body?.dry_run;
+  // Data-alvo = hoje SP (permite override via ?date=YYYY-MM-DD para replay)
+  const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const dataDisparo: string = typeof body?.date === "string" ? body.date : hojeSP;
 
   const bl = await loadBlacklist(supa);
 
@@ -48,6 +115,7 @@ Deno.serve(async (req) => {
     .from("lembrete_vencimento_alvo")
     .select("id, ixc_contract_id, ixc_client_id, phone, client_name, valor, data_vencimento")
     .eq("dispatch_status", "pending")
+    .eq("data_disparo", dataDisparo)
     .not("phone", "is", null)
     .neq("phone", "")
     .order("data_vencimento", { ascending: true })
@@ -73,22 +141,15 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const vars = [
-      firstName(alvo.client_name) || "cliente",
-      brl(alvo.valor),
-      formatDateBR(alvo.data_vencimento),
-    ];
+    const nomePrimeiro = firstName(alvo.client_name) || "cliente";
 
     if (dryRun) {
-      results.push({ id: alvo.id, phone: phoneE164, vars, dry_run: true });
+      results.push({ id: alvo.id, phone: phoneE164, nome: nomePrimeiro, dry_run: true });
       sent++;
       continue;
     }
 
-    const send = await sendTemplate({
-      creds, phone: phoneE164, templateName: TEMPLATE_NAME,
-      language: TEMPLATE_LANG, variables: vars,
-    });
+    const send = await sendSorteTemplate({ creds, phone: phoneE164, nomePrimeiro });
 
     if (!send.ok) {
       await supa.from("lembrete_vencimento_alvo").update({
@@ -107,7 +168,7 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    // Cria conversa dormant na fila lembrete_d1 para que replies apareçam
+    // Cria/reutiliza conversa dormant na fila lembrete_d1
     let conversationId: string | null = null;
     const { data: existing } = await supa
       .from("whatsapp_conversations")
@@ -136,8 +197,14 @@ Deno.serve(async (req) => {
       await supa.from("whatsapp_messages").insert({
         conversation_id: conversationId,
         role: "assistant",
-        content: renderTemplatePreview(TEMPLATE_NAME, vars) || `[template:${TEMPLATE_NAME}]`,
-        metadata: { kind: "lembrete_d1_template", template: TEMPLATE_NAME, wa_message_id: send.messageId, alvo_id: alvo.id },
+        content: templatePreview(nomePrimeiro),
+        metadata: {
+          kind: "lembrete_d1_template",
+          template: TEMPLATE_NAME,
+          wa_message_id: send.messageId,
+          alvo_id: alvo.id,
+          persona: "isabela",
+        },
       });
     }
 
@@ -163,6 +230,6 @@ Deno.serve(async (req) => {
     results.push({ id: alvo.id, ok: true, messageId: send.messageId });
   }
 
-  return new Response(JSON.stringify({ ok: true, sent, skipped, results }),
+  return new Response(JSON.stringify({ ok: true, data_disparo: dataDisparo, sent, skipped, results }),
     { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
