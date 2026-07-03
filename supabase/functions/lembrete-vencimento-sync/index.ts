@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
   // Puxa títulos em aberto no intervalo
   const { data: titulos, error: tErr } = await supa
     .from("k2cob_titulos_historico")
-    .select("ixc_titulo_id, ixc_contract_id, ixc_cliente_id, valor, data_vencimento, data_pagamento, status")
+    .select("ixc_titulo_id, ixc_contract_id, ixc_cliente_id, valor, data_vencimento, data_pagamento, status, dia_vencimento_grupo")
     .gte("data_vencimento", hoje)
     .lte("data_vencimento", limite)
     .is("data_pagamento", null);
@@ -106,12 +106,14 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  // Filtra apenas os 5 dias fixos
+  // Filtra pelos 5 grupos fixos (usa dia_vencimento_grupo pra cobrir vencimentos
+  // deslocados p/ próximo dia útil quando o dia original cai em fim de semana/feriado).
   const candidatos = (titulos ?? []).filter((t: any) => {
     const s = String(t.status ?? "").toUpperCase();
     if (s && s !== "A" && s !== "P") return false;
-    const dia = Number(String(t.data_vencimento).slice(8, 10));
-    return DIAS_VENCIMENTO_K2.has(dia);
+    const grupo = Number(t.dia_vencimento_grupo);
+    if (!Number.isFinite(grupo)) return false;
+    return DIAS_VENCIMENTO_K2.has(grupo);
   });
 
   // Pula quem já tem título vencido em aberto (K2Cob)
