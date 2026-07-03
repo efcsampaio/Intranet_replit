@@ -58,7 +58,7 @@ interface ConvRow {
   renewal_date?: string | null;
 }
 
-const RENOVADOS_MODAL_DATA_VERSION = "renovados-period-end-v2";
+const RENOVADOS_MODAL_DATA_VERSION = "renovados-ixc-source-v3";
 
 function startOfMonthSP() {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
@@ -437,15 +437,6 @@ export default function QueueBucketModal({
         const map = new Map<string, string>();
         ((profs as any[]) ?? []).forEach((p) => map.set(p.user_id, p.name || p.user_id.slice(0, 8)));
         result = result.map((r) => ({ ...r, assigned_name: r.assigned_to ? map.get(r.assigned_to) ?? null : null }));
-      }
-
-      if (bucket === "ia_renovados") {
-        const monthDate = monthISO.slice(0, 10);
-        const todayDate = todayDateSP();
-        result = result.filter((r) => {
-          const d = dateOnly(r.renewal_date);
-          return !!d && d >= monthDate && d <= todayDate;
-        });
       }
 
       setRows(result);
