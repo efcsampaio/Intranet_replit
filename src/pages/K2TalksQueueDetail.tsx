@@ -1244,6 +1244,16 @@ const K2TalksQueueDetail = () => {
                         />
                       </>
                     )}
+                    {queue.key === "lembrete_d1" && (
+                      <KpiTile
+                        label="Estimativa mês"
+                        value={queueStats.encerradas_periodo /* placeholder — modal traz números reais */ >= 0 ? "Ver" : "—"}
+                        tone="sky"
+                        icon={<Timer className="h-4 w-4" />}
+                        hint="Projeção x disparos realizados por vencimento"
+                        onClick={() => setEstimateOpen(true)}
+                      />
+                    )}
                     <KpiTile
                       label="TMA"
                       value={fmtDur(queueStats.tma_min)}
