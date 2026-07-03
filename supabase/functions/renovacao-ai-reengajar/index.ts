@@ -130,13 +130,61 @@ Deno.serve(async (req) => {
       const variants = Array.from(new Set([conv.phone, conv.phone.replace(/^55/, ""), `55${conv.phone.replace(/^55/, "")}`]));
       const { data: outreach } = await admin
         .from("renovacao_outreach")
-        .select("renovacao_id, contratos_renovacao(ixc_cliente_id, cliente_nome)")
+        .select("renovacao_id, contratos_renovacao(id, ixc_cliente_id, ixc_contrato_id, cliente_nome, status_negociacao, data_renovacao_ixc, data_renovacao_efetiva)")
         .in("phone", variants)
         .order("sent_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       const contrato: any = (outreach as any)?.contratos_renovacao ?? {};
+
+      // GUARD: se o contrato já foi renovado (status ou data_renovacao_ixc atualizada),
+      // NUNCA reengajar — evita mensagem de "retomar o papo" para quem já assinou.
+      const RENOVADO_STATUSES = new Set(["renovado", "renovado_ia", "encerrado", "cancelado", "perdido"]);
+      const statusNeg = String(contrato.status_negociacao ?? "").toLowerCase();
+      const todayStr = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
+        .toISOString().slice(0, 10);
+      const renovouNoIxc = contrato.data_renovacao_ixc && String(contrato.data_renovacao_ixc) >= todayStr;
+      if (RENOVADO_STATUSES.has(statusNeg) || renovouNoIxc) {
+        // encerra a conversa no bot pra não reprocessar
+        await admin.from("whatsapp_conversations")
+          .update({ queue_key: "renov_ia_encerrado" })
+          .eq("id", conv.id);
+        results.push({
+          phone: conv.phone,
+          status: "skip_ja_renovado",
+          status_negociacao: statusNeg || null,
+          data_renovacao_ixc: contrato.data_renovacao_ixc || null,
+        });
+        continue;
+      }
+
+      // Confirmação em tempo real no IXC: mesmo contrato pode ter renovado
+      // depois da última sync. Rechecar antes de disparar free-form.
+      if (contrato.ixc_contrato_id) {
+        try {
+          const jc = await ixcRequest(IXC_TOKEN, "cliente_contrato", {
+            qtype: "cliente_contrato.id", query: String(contrato.ixc_contrato_id), oper: "=",
+            page: "1", rp: "1", sortname: "cliente_contrato.id", sortorder: "asc",
+          });
+          const rc = Array.isArray(jc?.registros) ? jc.registros[0] : null;
+          const dataRenovIxc = String(rc?.data_renovacao ?? "").slice(0, 10);
+          if (dataRenovIxc && !dataRenovIxc.startsWith("0000") && dataRenovIxc >= todayStr) {
+            await admin.from("contratos_renovacao")
+              .update({ status_negociacao: "renovado", data_renovacao_ixc: dataRenovIxc })
+              .eq("ixc_contrato_id", String(contrato.ixc_contrato_id));
+            await admin.from("whatsapp_conversations")
+              .update({ queue_key: "renov_ia_encerrado" })
+              .eq("id", conv.id);
+            results.push({ phone: conv.phone, status: "skip_renovado_ixc_live", data_renovacao_ixc: dataRenovIxc });
+            continue;
+          }
+        } catch (e) {
+          // se o IXC falhar na recheck, seguimos com o guard local acima; não bloqueia
+          console.warn("[reengajar] recheck ixc falhou", (e as any)?.message);
+        }
+      }
+
       let cpf: string | null = null;
       let nomeIxc: string | null = null;
       if (contrato.ixc_cliente_id) {
