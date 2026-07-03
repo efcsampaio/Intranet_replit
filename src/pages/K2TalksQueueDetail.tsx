@@ -1299,6 +1299,9 @@ const K2TalksQueueDetail = () => {
                           icon={<CheckCircle2 className="h-4 w-4" />}
                           hint={`Pendentes: ${(lembreteEstimate?.pending ?? 0).toLocaleString("pt-BR")} · Sem telefone: ${(lembreteEstimate?.skipped ?? 0).toLocaleString("pt-BR")}`}
                           onClick={() => setEnviadosOpen(true)}
+                        />
+                      </>
+                    )}
                     <KpiTile
                       label="TMA"
                       value={fmtDur(queueStats.tma_min)}
