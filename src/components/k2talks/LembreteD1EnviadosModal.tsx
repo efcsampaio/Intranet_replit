@@ -51,9 +51,12 @@ const fmtDate = (iso: string) => {
   }
 };
 
+const PAGE_SIZE = 10;
+
 export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConversation }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
 
   const load = async () => {
     setLoading(true);
