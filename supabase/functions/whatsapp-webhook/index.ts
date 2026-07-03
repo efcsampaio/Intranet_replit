@@ -306,6 +306,16 @@ Deno.serve(async (req) => {
         if (Object.keys(outreachPatch).length) {
           await admin.from("k2cob_outreach").update(outreachPatch).eq("wa_message_id", waId);
         }
+        // Lembrete D-1: propaga wa_status (sent/delivered/read/failed) para
+        // lembrete_vencimento_outreach para que o dashboard mostre os ticks corretos.
+        {
+          const lembretePatch: Record<string, any> = { wa_status: stName };
+          if (errorDetail) lembretePatch.wa_error = errorDetail;
+          await admin
+            .from("lembrete_vencimento_outreach")
+            .update(lembretePatch)
+            .eq("wa_message_id", waId);
+        }
         // Renovação: propaga status real da Meta para renovacao_outreach (via meta_message_id)
         try {
           const { data: renRow } = await admin
