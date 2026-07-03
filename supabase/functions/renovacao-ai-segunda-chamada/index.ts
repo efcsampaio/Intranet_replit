@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
     // Carrega outreach dentro da janela [max_hours..min_hours] atrás (mais recente primeiro).
     let query = admin
       .from("renovacao_outreach")
-      .select("phone, renovacao_id, ixc_cliente_id, ixc_contrato_id, sent_at, metadata, contratos_renovacao(cliente_nome, status_negociacao)")
+      .select("phone, renovacao_id, ixc_cliente_id, ixc_contrato_id, sent_at, metadata, contratos_renovacao(cliente_nome, status_negociacao, data_renovacao_ixc, data_renovacao_efetiva)")
       .lte("sent_at", cutoffMax)
       .gte("sent_at", cutoffMin)
       .order("sent_at", { ascending: false });
@@ -105,6 +105,10 @@ Deno.serve(async (req) => {
       for (const r of prevSecond || []) alreadySecond.add(sanitizePhone((r as any).phone || ""));
     }
 
+    const RENOVADO_STATUSES = new Set(["renovado", "renovado_ia", "encerrado", "cancelado", "perdido"]);
+    const todayStr = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
+      .toISOString().slice(0, 10);
+
     const seen = new Set<string>();
     const candidates: any[] = [];
     for (const row of outreach || []) {
@@ -113,7 +117,10 @@ Deno.serve(async (req) => {
       seen.add(phone);
       if (alreadySecond.has(phone)) continue; // já recebeu segunda chamada
       const contrato: any = (row as any).contratos_renovacao ?? {};
-      if (contrato.status_negociacao === "renovado") continue;
+      const statusNeg = String(contrato.status_negociacao ?? "").toLowerCase();
+      if (RENOVADO_STATUSES.has(statusNeg)) continue;
+      // se contrato já tem data_renovacao_ixc no futuro, cliente já renovou
+      if (contrato.data_renovacao_ixc && String(contrato.data_renovacao_ixc) >= todayStr) continue;
       const meta: any = (row as any).metadata ?? {};
       if (meta.kind === "segunda_chamada") continue;
       if (only_phones && !only_phones.includes(phone) && !only_phones.includes(row.phone)) continue;
