@@ -94,24 +94,35 @@ Deno.serve(async (req) => {
   const limite = addDaysISO(hoje, horizonte);
 
   // Puxa títulos em aberto no intervalo
-  const { data: titulos, error: tErr } = await supa
-    .from("k2cob_titulos_historico")
-    .select("ixc_titulo_id, ixc_contract_id, ixc_cliente_id, valor, data_vencimento, data_pagamento, status")
-    .gte("data_vencimento", hoje)
-    .lte("data_vencimento", limite)
-    .is("data_pagamento", null);
-
-  if (tErr) {
-    return new Response(JSON.stringify({ error: tErr.message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  // Paginação explícita pra evitar limite default de 1000 do PostgREST
+  const PAGE = 1000;
+  let titulos: any[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data: page, error: tErr } = await supa
+      .from("k2cob_titulos_historico")
+      .select("ixc_titulo_id, ixc_contract_id, ixc_cliente_id, valor, data_vencimento, data_pagamento, status, dia_vencimento_grupo")
+      .gte("data_vencimento", hoje)
+      .lte("data_vencimento", limite)
+      .is("data_pagamento", null)
+      .range(offset, offset + PAGE - 1);
+    if (tErr) {
+      return new Response(JSON.stringify({ error: tErr.message }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const rows = page ?? [];
+    titulos = titulos.concat(rows);
+    if (rows.length < PAGE) break;
+    if (offset > 200_000) break; // safety
   }
 
-  // Filtra apenas os 5 dias fixos
+  // Filtra pelos 5 grupos fixos (usa dia_vencimento_grupo pra cobrir vencimentos
+  // deslocados p/ próximo dia útil quando o dia original cai em fim de semana/feriado).
   const candidatos = (titulos ?? []).filter((t: any) => {
     const s = String(t.status ?? "").toUpperCase();
     if (s && s !== "A" && s !== "P") return false;
-    const dia = Number(String(t.data_vencimento).slice(8, 10));
-    return DIAS_VENCIMENTO_K2.has(dia);
+    const grupo = Number(t.dia_vencimento_grupo);
+    if (!Number.isFinite(grupo)) return false;
+    return DIAS_VENCIMENTO_K2.has(grupo);
   });
 
   // Pula quem já tem título vencido em aberto (K2Cob)
@@ -177,9 +188,19 @@ Deno.serve(async (req) => {
     };
   }).filter((r) => r.ixc_contract_id);
 
-  if (!dryRun && rows.length > 0) {
-    for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500);
+  // Dedup: mesmo (ixc_contract_id, data_vencimento) — mantém 1º (menor titulo_id normalmente)
+  const seen = new Set<string>();
+  const dedupRows = rows.filter((r) => {
+    const k = `${r.ixc_contract_id}|${r.data_vencimento}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const dupes = rows.length - dedupRows.length;
+
+  if (!dryRun && dedupRows.length > 0) {
+    for (let i = 0; i < dedupRows.length; i += 500) {
+      const chunk = dedupRows.slice(i, i + 500);
       const { error } = await supa
         .from("lembrete_vencimento_alvo")
         .upsert(chunk, { onConflict: "ixc_contract_id,data_vencimento" });
@@ -199,6 +220,7 @@ Deno.serve(async (req) => {
       pulados_em_atraso: candidatos.length - elegiveis.length,
       elegiveis: elegiveis.length,
       sem_phone,
+      dedup_dupes: dupes,
       upserted: inseridos,
       dry_run: dryRun,
     }),
