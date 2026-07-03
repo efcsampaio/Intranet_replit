@@ -4498,6 +4498,16 @@ export type Database = {
           status: string
         }[]
       }
+      lembrete_d1_estimativa_mes: {
+        Args: { p_mes?: string }
+        Returns: {
+          outros_alvo: number
+          pending_alvo: number
+          sent_alvo: number
+          skipped_alvo: number
+          total_titulos_mes: number
+        }[]
+      }
       match_knowledge: {
         Args: {
           match_count?: number
