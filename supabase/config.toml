@@ -33,3 +33,6 @@ verify_jwt = false
 [functions.lembrete-vencimento-ai-respond]
 verify_jwt = false
 
+[functions.lembrete-vencimento-test-send]
+verify_jwt = false
+
