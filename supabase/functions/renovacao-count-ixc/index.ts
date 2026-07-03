@@ -96,18 +96,56 @@ Deno.serve(async (req) => {
     const results = await Promise.all(tasks);
     const [hojeCount, mesCount, periodoCount] = results;
 
-    let hojeList: any[] | undefined;
-    if (body?.list_hoje === true) {
-      const listJson = await ixcQuery(IXC_TOKEN, hoje, hoje, 200);
-      hojeList = (Array.isArray(listJson?.registros) ? listJson.registros : []).map((r: any) => ({
-        id: r.id,
-        id_cliente: r.id_cliente,
-        status: r.status,
-        status_internet: r.status_internet,
-        data_renovacao: r.data_renovacao,
-        contrato: r.contrato,
-      }));
+    async function fetchList(ini: string, fim: string) {
+      const acc: any[] = [];
+      // paginate up to 5 pages of 200 (covers 1000 renewals in period; enough for any single month)
+      for (let page = 1; page <= 5; page++) {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${btoa(IXC_TOKEN)}`,
+          ixcsoft: "listar",
+        };
+        const payload: Record<string, string> = {
+          qtype: "cliente_contrato.data_renovacao",
+          query: ini,
+          oper: ">=",
+          page: String(page),
+          rp: "200",
+          sortname: "cliente_contrato.id",
+          sortorder: "asc",
+          grid_param: JSON.stringify([
+            { TB: "cliente_contrato.data_renovacao", OP: "<=", P: fim },
+            { TB: "cliente_contrato.status", OP: "IN", P: "'A','I','N'" },
+            { TB: "cliente_contrato.status_internet", OP: "IN", P: "'A','CM','CA','FA'" },
+          ]),
+        };
+        const params = new URLSearchParams();
+        for (const [k, v] of Object.entries(payload)) params.append(k, v);
+        const res = await fetch(`${IXC_BASE_URL}/cliente_contrato`, {
+          method: "POST", headers, body: params.toString(),
+        });
+        const json = await res.json().catch(() => ({}));
+        const regs = Array.isArray(json?.registros) ? json.registros : [];
+        if (!regs.length) break;
+        for (const r of regs) {
+          acc.push({
+            id: String(r.id),
+            id_cliente: r.id_cliente ? String(r.id_cliente) : null,
+            status: r.status,
+            status_internet: r.status_internet,
+            data_renovacao: r.data_renovacao,
+            contrato: r.contrato,
+          });
+        }
+        if (regs.length < 200) break;
+      }
+      return acc;
     }
+
+    let hojeList: any[] | undefined;
+    let periodoList: any[] | undefined;
+    if (body?.list_hoje === true) hojeList = await fetchList(hoje, hoje);
+    if (body?.list_periodo === true && customIni && customFim) periodoList = await fetchList(customIni, customFim);
 
     return new Response(JSON.stringify({
       ok: true,
@@ -118,6 +156,7 @@ Deno.serve(async (req) => {
       mes_ref: `${inicioMes}..${fimMes}`,
       periodo_ref: customIni && customFim ? `${customIni}..${customFim}` : null,
       hoje_list: hojeList,
+      periodo_list: periodoList,
       filtros: {
         status_contrato: ["Ativo", "Inativo", "Negativado"],
         status_acesso: ["A", "CM", "CA", "FA"],
