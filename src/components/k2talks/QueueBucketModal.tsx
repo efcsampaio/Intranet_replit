@@ -64,6 +64,12 @@ function startOfMonthSP() {
   return d.toISOString();
 }
 
+function todayDateSP() {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
+    .toISOString()
+    .slice(0, 10);
+}
+
 function normalizePhone(p: string | null | undefined): string {
   return (p || "").replace(/\D/g, "");
 }
@@ -170,20 +176,22 @@ export default function QueueBucketModal({
         // Bucket especial: Renovados pela IA — usa a mesma fonte do card:
         // IXC sincronizado com data_renovacao no período e status_acesso=A.
         if (bucket === "ia_renovados") {
-          // Mesmo filtro que o card (renovacao-count-ixc): data_renovacao_ixc no período,
-          // status_internet ∈ (A,CM,CA,FA), status_contrato ∈ (A,I,N). NÃO filtramos
-          // por status_negociacao='renovado' porque o cache local (contratos_renovacao)
-          // nem sempre reflete a assinatura confirmada no IXC — o que fazia o modal
-          // vir zerado mesmo com o card mostrando N.
-          // Filtramos apenas por data_renovacao_ixc dentro do período. NÃO
+          // Mesmo recorte temporal que o card (renovacao-count-ixc): data_renovacao_ixc
+          // entre o início do período selecionado e hoje. Sem o limite final, o modal
+          // também trazia contratos com renovação futura ao filtrar "Hoje".
+          // NÃO filtramos por status_negociacao='renovado' porque o cache local
+          // nem sempre reflete a assinatura confirmada no IXC.
+          // Também NÃO
           // aplicamos status_internet/status_contrato porque o cache local
           // usa códigos diferentes do IXC (ex.: 'AA') e isso zerava o modal
           // enquanto o card (fonte IXC) mostrava N renovações.
           const monthDate = monthISO.slice(0, 10);
+          const todayDate = todayDateSP();
           const { data: renovs } = await (supabase as any)
             .from("contratos_renovacao")
             .select("ixc_contrato_id,cliente_nome,cliente_telefone,data_renovacao_ixc,updated_at,status_negociacao")
             .gte("data_renovacao_ixc", monthDate)
+            .lte("data_renovacao_ixc", todayDate)
             .order("data_renovacao_ixc", { ascending: false })
             .limit(5000);
 
