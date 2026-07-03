@@ -1598,6 +1598,10 @@ const K2TalksQueueDetail = () => {
         />
       )}
 
+      <LembreteD1EstimateModal open={estimateOpen} onOpenChange={setEstimateOpen} />
+
+
+
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
