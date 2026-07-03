@@ -112,7 +112,8 @@ export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
                   <XAxis dataKey="label" stroke="#94a3b8" fontSize={12} />
                   <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
                   <Tooltip
-                    contentStyle={{ background: "#0f172a", border: "1px solid #334155", color: "#e2e8f0" }}
+                    cursor={{ fill: "rgba(34,211,238,0.08)" }}
+                    contentStyle={{ background: "#0f172a", border: "1px solid #334155", color: "#e2e8f0", borderRadius: 8 }}
                     formatter={(v: any, n: string) => [Number(v).toLocaleString("pt-BR"), n === "projecao" ? "Projeção" : "Disparado"]}
                   />
                   <Legend
