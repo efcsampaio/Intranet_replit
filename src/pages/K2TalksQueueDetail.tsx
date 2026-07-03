@@ -56,6 +56,7 @@ import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModa
 import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { RenovacaoOutreachKpis } from "@/components/crm/RenovacaoOutreachKpis";
 import LembreteD1EstimateModal from "@/components/k2talks/LembreteD1EstimateModal";
+import LembreteD1EnviadosModal from "@/components/k2talks/LembreteD1EnviadosModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";

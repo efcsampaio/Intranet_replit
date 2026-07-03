@@ -208,6 +208,8 @@ Deno.serve(async (req) => {
         conversation_id: conversationId,
         role: "assistant",
         content: templatePreview(nomePrimeiro),
+        wa_message_id: send.messageId ?? null,
+        status: "sent",
         metadata: {
           kind: "lembrete_d1_template",
           template: TEMPLATE_NAME,
