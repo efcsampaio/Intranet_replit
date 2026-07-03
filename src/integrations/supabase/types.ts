@@ -1782,6 +1782,7 @@ export type Database = {
           phone: string
           pix_sent_at: string | null
           pix_titulo_id: string | null
+          prioridade: string
           status: string
           unread_count: number
           updated_at: string
@@ -1806,6 +1807,7 @@ export type Database = {
           phone: string
           pix_sent_at?: string | null
           pix_titulo_id?: string | null
+          prioridade?: string
           status?: string
           unread_count?: number
           updated_at?: string
@@ -1830,6 +1832,7 @@ export type Database = {
           phone?: string
           pix_sent_at?: string | null
           pix_titulo_id?: string | null
+          prioridade?: string
           status?: string
           unread_count?: number
           updated_at?: string
@@ -2672,6 +2675,125 @@ export type Database = {
           whatsapp?: string
         }
         Relationships: []
+      }
+      lembrete_vencimento_alvo: {
+        Row: {
+          client_name: string | null
+          conversation_id: string | null
+          created_at: string
+          data_disparo: string | null
+          data_vencimento: string
+          dispatch_reason: string | null
+          dispatch_status: string
+          dispatched_at: string | null
+          encerrado_bot: boolean
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string
+          ixc_titulo_id: string | null
+          motivo_encerramento: string | null
+          phone: string | null
+          pix_cached_at: string | null
+          pix_emv: string | null
+          updated_at: string
+          valor: number | null
+          wa_message_id: string | null
+        }
+        Insert: {
+          client_name?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          data_disparo?: string | null
+          data_vencimento: string
+          dispatch_reason?: string | null
+          dispatch_status?: string
+          dispatched_at?: string | null
+          encerrado_bot?: boolean
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id: string
+          ixc_titulo_id?: string | null
+          motivo_encerramento?: string | null
+          phone?: string | null
+          pix_cached_at?: string | null
+          pix_emv?: string | null
+          updated_at?: string
+          valor?: number | null
+          wa_message_id?: string | null
+        }
+        Update: {
+          client_name?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          data_disparo?: string | null
+          data_vencimento?: string
+          dispatch_reason?: string | null
+          dispatch_status?: string
+          dispatched_at?: string | null
+          encerrado_bot?: boolean
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string
+          ixc_titulo_id?: string | null
+          motivo_encerramento?: string | null
+          phone?: string | null
+          pix_cached_at?: string | null
+          pix_emv?: string | null
+          updated_at?: string
+          valor?: number | null
+          wa_message_id?: string | null
+        }
+        Relationships: []
+      }
+      lembrete_vencimento_outreach: {
+        Row: {
+          alvo_id: string | null
+          conversation_id: string | null
+          created_at: string
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string | null
+          phone: string | null
+          template_name: string | null
+          wa_error: string | null
+          wa_message_id: string | null
+          wa_status: string | null
+        }
+        Insert: {
+          alvo_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          phone?: string | null
+          template_name?: string | null
+          wa_error?: string | null
+          wa_message_id?: string | null
+          wa_status?: string | null
+        }
+        Update: {
+          alvo_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          phone?: string | null
+          template_name?: string | null
+          wa_error?: string | null
+          wa_message_id?: string | null
+          wa_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lembrete_vencimento_outreach_alvo_id_fkey"
+            columns: ["alvo_id"]
+            isOneToOne: false
+            referencedRelation: "lembrete_vencimento_alvo"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       liquidez_goals: {
         Row: {
