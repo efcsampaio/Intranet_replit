@@ -173,7 +173,7 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConv
                   </TableCell>
                 </TableRow>
               )}
-              {rows.map((r) => (
+              {pageRows.map((r) => (
                 <TableRow
                   key={r.id}
                   className="border-slate-800 hover:bg-slate-800/60 cursor-pointer"
