@@ -294,9 +294,11 @@ Deno.serve(async (req) => {
   }
   const phoneE164 = phone.startsWith("55") ? phone : `55${phone}`;
 
-  const { data: conv } = await supa
+  // Busca conversa lembrete_d1; se não existir, tenta qualquer conversa desse
+  // telefone (test-send não cria queue_key='lembrete_d1'); se nada, cria uma.
+  let { data: conv } = await supa
     .from("whatsapp_conversations")
-    .select("id, contact_name, queue_key")
+    .select("id, queue_key")
     .eq("phone", phoneE164)
     .eq("queue_key", "lembrete_d1")
     .order("created_at", { ascending: false })
@@ -304,8 +306,28 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (!conv?.id) {
-    return new Response(JSON.stringify({ error: "no lembrete_d1 conversation" }),
-      { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const { data: anyConv } = await supa
+      .from("whatsapp_conversations")
+      .select("id, queue_key")
+      .eq("phone", phoneE164)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (anyConv?.id) {
+      conv = anyConv;
+      // Promove para lembrete_d1 se estava sem fila
+      if (!anyConv.queue_key) {
+        await supa.from("whatsapp_conversations")
+          .update({ queue_key: "lembrete_d1" }).eq("id", anyConv.id);
+      }
+    } else {
+      const { data: created } = await supa
+        .from("whatsapp_conversations")
+        .insert({ phone: phoneE164, queue_key: "lembrete_d1", status: "open" })
+        .select("id, queue_key")
+        .single();
+      conv = created!;
+    }
   }
 
   const { data: alvo } = await supa
@@ -318,10 +340,10 @@ Deno.serve(async (req) => {
 
   const ctx: Ctx = {
     supa, creds,
-    conversationId: conv.id,
+    conversationId: conv!.id,
     phone: phoneE164,
     alvo,
-    clientName: alvo?.client_name || conv.contact_name || "",
+    clientName: alvo?.client_name || "",
   };
 
   // Registra inbound
