@@ -56,6 +56,7 @@ import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModa
 import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { RenovacaoOutreachKpis } from "@/components/crm/RenovacaoOutreachKpis";
 import LembreteD1EstimateModal from "@/components/k2talks/LembreteD1EstimateModal";
+import LembreteD1EnviadosModal from "@/components/k2talks/LembreteD1EnviadosModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
@@ -153,6 +154,7 @@ const K2TalksQueueDetail = () => {
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
   const [estimateOpen, setEstimateOpen] = useState(false);
+  const [enviadosOpen, setEnviadosOpen] = useState(false);
   const [lembreteEstimate, setLembreteEstimate] = useState<{ proj: number; sent: number; pending: number; skipped: number } | null>(null);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
   const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
@@ -1296,7 +1298,7 @@ const K2TalksQueueDetail = () => {
                           tone="emerald"
                           icon={<CheckCircle2 className="h-4 w-4" />}
                           hint={`Pendentes: ${(lembreteEstimate?.pending ?? 0).toLocaleString("pt-BR")} · Sem telefone: ${(lembreteEstimate?.skipped ?? 0).toLocaleString("pt-BR")}`}
-                          onClick={() => setEstimateOpen(true)}
+                          onClick={() => setEnviadosOpen(true)}
                         />
                       </>
                     )}
@@ -1615,6 +1617,7 @@ const K2TalksQueueDetail = () => {
       )}
 
       <LembreteD1EstimateModal open={estimateOpen} onOpenChange={setEstimateOpen} />
+      <LembreteD1EnviadosModal open={enviadosOpen} onOpenChange={setEnviadosOpen} />
 
 
 

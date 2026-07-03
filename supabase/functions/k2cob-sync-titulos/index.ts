@@ -83,12 +83,15 @@ Deno.serve(async (req) => {
 
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth() - (months - 1), 1);
+  // Estende janela padrão até o fim do mês seguinte para pegar títulos já faturados
+  // com vencimento futuro (ex.: dias 23/30) — o lembrete D-1 depende disso.
+  const endDefault = new Date(today.getFullYear(), today.getMonth() + 2, 0);
   const startISO = fromOverride
     ? `${fromOverride} 00:00:00`
     : `${start.toISOString().slice(0, 10)} 00:00:00`;
   const endISO = toOverride
     ? `${toOverride} 23:59:59`
-    : `${today.toISOString().slice(0, 10)} 23:59:59`;
+    : `${endDefault.toISOString().slice(0, 10)} 23:59:59`;
 
   const grid = JSON.stringify([
     { TB: "fn_areceber.data_vencimento", OP: ">=", P: startISO },
