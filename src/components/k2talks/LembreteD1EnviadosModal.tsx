@@ -111,7 +111,10 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConv
   };
 
   useEffect(() => {
-    if (open) load();
+    if (open) {
+      setPage(1);
+      load();
+    }
   }, [open]);
 
   const total = rows.length;
