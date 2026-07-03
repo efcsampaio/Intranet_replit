@@ -196,7 +196,9 @@ Deno.serve(async (req) => {
         .from("whatsapp_conversations")
         .insert({
           phone: phoneE164,
-          status: "closed",
+          // Fica em 'aguardando' — só vira 'encerrada' quando o bot enviar o PIX
+          // (fluxo em lembrete-vencimento-ai-respond) ou o operador encerrar.
+          status: "aguardando",
           queue_key: "lembrete_d1",
           human_handoff: false,
           contact_name: alvo.client_name,
