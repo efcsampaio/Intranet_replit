@@ -23,3 +23,13 @@ verify_jwt = false
 
 [functions.renovacao-count-ixc]
 verify_jwt = false
+
+[functions.lembrete-vencimento-sync]
+verify_jwt = false
+
+[functions.lembrete-vencimento-dispatch]
+verify_jwt = false
+
+[functions.lembrete-vencimento-ai-respond]
+verify_jwt = false
+

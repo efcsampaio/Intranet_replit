@@ -1,9 +1,18 @@
 // lembrete-vencimento-sync
 // =====================================================================
-// Popula lembrete_vencimento_alvo com títulos que vencem AMANHÃ (D-1).
-// Filtra contratos que já tenham título vencido em aberto (regra: pular
-// clientes em atraso — quem já está atrasado é tratado pelo K2Cob).
-// Enriquecimento de telefone e nome vem do IXC (fn_cliente).
+// Popula lembrete_vencimento_alvo para as 5 datas de vencimento da K2
+// Network (5, 10, 15, 23, 30) considerando janela dos próximos 10 dias.
+//
+// Regra de disparo (data_disparo):
+//   - data_disparo = data_vencimento - 1 dia
+//   - se cair no domingo (weekday=0) → subtrai mais 1 dia (sábado)
+//   - resultado: seg–sáb (nunca domingo)
+//   - ex.: venc 05/07 (domingo) → dispatch 04/07 (sábado)
+//
+// Filtros:
+//   - Ignora contratos que já tenham título em atraso em aberto (K2Cob cuida).
+//   - Ignora vencimentos fora dos 5 dias fixos.
+//   - Enriquecimento de nome/telefone via IXC (endpoint cliente).
 // =====================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
@@ -13,6 +22,8 @@ const corsHeaders = {
 };
 
 const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
+const DIAS_VENCIMENTO_K2 = new Set([5, 10, 15, 23, 30]);
+const HORIZONTE_DIAS = 10;
 
 async function ixcListar(token: string, endpoint: string, body: Record<string, string>) {
   const params = new URLSearchParams();
@@ -40,6 +51,27 @@ function pickPhone(rec: any): string {
   return raw.startsWith("55") ? raw : `55${raw}`;
 }
 
+// Weekday em SP: Intl para robustez em UTC vs local. 0=Dom..6=Sáb
+function weekdaySP(dateISO: string): number {
+  const d = new Date(`${dateISO}T12:00:00-03:00`);
+  return d.getUTCDay(); // OK: 12:00 SP = 15:00 UTC, mesma data
+}
+
+function addDaysISO(dateISO: string, days: number): string {
+  const d = new Date(`${dateISO}T12:00:00-03:00`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function calcularDataDisparo(vencISO: string): string {
+  let disparo = addDaysISO(vencISO, -1);
+  if (weekdaySP(disparo) === 0) {
+    // domingo → recua pra sábado
+    disparo = addDaysISO(disparo, -1);
+  }
+  return disparo;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -52,20 +84,21 @@ Deno.serve(async (req) => {
   }
   const supa = createClient(supabaseUrl, serviceKey);
 
-  // Data alvo: amanhã em America/Sao_Paulo
   const body = await req.json().catch(() => ({}));
   const dryRun = !!body?.dry_run;
-  const overrideDate: string | null = typeof body?.date === "string" ? body.date : null;
+  const horizonte = Number(body?.horizonte_dias) > 0 ? Number(body.horizonte_dias) : HORIZONTE_DIAS;
 
-  const now = new Date();
-  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  const targetDate = overrideDate || tomorrow.toISOString().slice(0, 10);
+  // Janela: hoje até hoje+horizonte (SP)
+  const nowSP = new Date();
+  const hoje = nowSP.toISOString().slice(0, 10);
+  const limite = addDaysISO(hoje, horizonte);
 
-  // Puxa títulos que vencem no dia alvo e ainda não foram pagos
+  // Puxa títulos em aberto no intervalo
   const { data: titulos, error: tErr } = await supa
     .from("k2cob_titulos_historico")
     .select("ixc_titulo_id, ixc_contract_id, ixc_cliente_id, valor, data_vencimento, data_pagamento, status")
-    .eq("data_vencimento", targetDate)
+    .gte("data_vencimento", hoje)
+    .lte("data_vencimento", limite)
     .is("data_pagamento", null);
 
   if (tErr) {
@@ -73,17 +106,18 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
+  // Filtra apenas os 5 dias fixos
   const candidatos = (titulos ?? []).filter((t: any) => {
     const s = String(t.status ?? "").toUpperCase();
-    // A = aberto/pendente, R = recebido, C = cancelado; considerar apenas 'A'
-    return s === "" || s === "A" || s === "P";
+    if (s && s !== "A" && s !== "P") return false;
+    const dia = Number(String(t.data_vencimento).slice(8, 10));
+    return DIAS_VENCIMENTO_K2.has(dia);
   });
 
-  // Regra: pular contratos que já têm outro título vencido em aberto (K2Cob cuida)
+  // Pula quem já tem título vencido em aberto (K2Cob)
   const contractIds = Array.from(new Set(candidatos.map((c: any) => c.ixc_contract_id).filter(Boolean)));
-  let contratosEmAtraso = new Set<string>();
+  const contratosEmAtraso = new Set<string>();
   if (contractIds.length > 0) {
-    const hoje = now.toISOString().slice(0, 10);
     for (let i = 0; i < contractIds.length; i += 500) {
       const chunk = contractIds.slice(i, i + 500);
       const { data: atrs } = await supa
@@ -95,14 +129,11 @@ Deno.serve(async (req) => {
       (atrs ?? []).forEach((r: any) => contratosEmAtraso.add(String(r.ixc_contract_id)));
     }
   }
-
   const elegiveis = candidatos.filter((t: any) => !contratosEmAtraso.has(String(t.ixc_contract_id)));
 
-  // Enriquecimento (nome + telefone) via IXC — batch de clientes
+  // Enriquecimento IXC
   const clienteIds = Array.from(new Set(elegiveis.map((c: any) => c.ixc_cliente_id).filter(Boolean)));
   const clientesMap = new Map<string, { nome: string; phone: string }>();
-
-  // Busca em lotes de 100 usando IN via grid_param
   for (let i = 0; i < clienteIds.length; i += 100) {
     const chunk = clienteIds.slice(i, i + 100);
     try {
@@ -127,12 +158,12 @@ Deno.serve(async (req) => {
     }
   }
 
-  // Upsert alvo
   let inseridos = 0;
   let sem_phone = 0;
   const rows = elegiveis.map((t: any) => {
     const info = clientesMap.get(String(t.ixc_cliente_id)) || { nome: "", phone: "" };
     if (!info.phone) sem_phone++;
+    const dispISO = calcularDataDisparo(String(t.data_vencimento));
     return {
       ixc_client_id: String(t.ixc_cliente_id ?? ""),
       ixc_contract_id: String(t.ixc_contract_id ?? ""),
@@ -141,6 +172,7 @@ Deno.serve(async (req) => {
       client_name: info.nome || null,
       valor: Number(t.valor) || 0,
       data_vencimento: t.data_vencimento,
+      data_disparo: dispISO,
       dispatch_status: info.phone ? "pending" : "skipped_no_phone",
     };
   }).filter((r) => r.ixc_contract_id);
@@ -162,7 +194,7 @@ Deno.serve(async (req) => {
   return new Response(
     JSON.stringify({
       ok: true,
-      target_date: targetDate,
+      janela: { hoje, limite },
       total_titulos: candidatos.length,
       pulados_em_atraso: candidatos.length - elegiveis.length,
       elegiveis: elegiveis.length,

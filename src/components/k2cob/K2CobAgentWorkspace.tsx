@@ -206,6 +206,7 @@ export default function K2CobAgentWorkspace() {
                 const awaitingPayment = c.status === "aguardando_pagamento";
                 const hasUnread = (c.unread_count ?? 0) > 0;
                 const blinkUnread = hasUnread && !selected && !paid;
+                const alerta = (c as any).prioridade === "alta";
                 return (
                   <li key={c.id}>
                     <button
@@ -218,6 +219,7 @@ export default function K2CobAgentWorkspace() {
                         selected && "bg-cyan-500/10 border-l-2 border-cyan-400",
                         paid && "animate-pulse bg-emerald-500/20 border-l-2 border-emerald-400",
                         blinkUnread && "k2-blink-unread border-l-2 border-amber-400",
+                        alerta && !paid && "bg-red-500/10 border-l-2 border-red-500",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -228,6 +230,10 @@ export default function K2CobAgentWorkspace() {
                           <span className="shrink-0 text-[10px] bg-emerald-500 text-white rounded-full px-1.5 py-0.5 font-bold">
                             ✓ PAGO
                           </span>
+                        ) : alerta ? (
+                          <span className="shrink-0 text-[10px] bg-red-600 text-white rounded-full px-1.5 py-0.5 font-bold animate-pulse">
+                            ⚠ ALERTA
+                          </span>
                         ) : hasUnread ? (
                           <span className={cn(
                             "shrink-0 text-[10px] text-white rounded-full px-1.5 py-0.5",
@@ -237,6 +243,11 @@ export default function K2CobAgentWorkspace() {
                           </span>
                         ) : null}
                       </div>
+                      {alerta && (
+                        <div className="mt-1 inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide bg-red-500/15 text-red-300 border border-red-400/40 rounded px-1.5 py-0.5">
+                          🚨 Risco de churn · atender já
+                        </div>
+                      )}
                       {(c as any).origem === "retencao_final" && (
                         <div className="mt-1 inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-400/30 rounded px-1.5 py-0.5">
                           🛟 Retenção Final
