@@ -96,6 +96,19 @@ Deno.serve(async (req) => {
     const results = await Promise.all(tasks);
     const [hojeCount, mesCount, periodoCount] = results;
 
+    let hojeList: any[] | undefined;
+    if (body?.list_hoje === true) {
+      const listJson = await ixcQuery(IXC_TOKEN, hoje, hoje, 200);
+      hojeList = (Array.isArray(listJson?.registros) ? listJson.registros : []).map((r: any) => ({
+        id: r.id,
+        id_cliente: r.id_cliente,
+        status: r.status,
+        status_internet: r.status_internet,
+        data_renovacao: r.data_renovacao,
+        contrato: r.contrato,
+      }));
+    }
+
     return new Response(JSON.stringify({
       ok: true,
       hoje: hojeCount,
@@ -104,6 +117,7 @@ Deno.serve(async (req) => {
       hoje_ref: hoje,
       mes_ref: `${inicioMes}..${fimMes}`,
       periodo_ref: customIni && customFim ? `${customIni}..${customFim}` : null,
+      hoje_list: hojeList,
       filtros: {
         status_contrato: ["Ativo", "Inativo", "Negativado"],
         status_acesso: ["A", "CM", "CA", "FA"],
