@@ -122,6 +122,12 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConv
   const delivered = rows.filter((r) => ["delivered", "read"].includes((r.msg_status || "").toLowerCase())).length;
   const failed = rows.filter((r) => ["failed", "error"].includes((r.msg_status || "").toLowerCase())).length;
 
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageRows = rows.slice(pageStart, pageStart + PAGE_SIZE);
+
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl bg-slate-950 border-slate-800 text-slate-100">
