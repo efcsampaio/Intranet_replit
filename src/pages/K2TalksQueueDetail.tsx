@@ -1269,19 +1269,36 @@ const K2TalksQueueDetail = () => {
                       </>
                     )}
                     {queue.key === "lembrete_d1" && (
-                      <KpiTile
-                        label="Estimativa mês"
-                        value={
-                          <>
-                            {(lembreteEstimate?.proj ?? 0).toLocaleString("pt-BR")}
-                            <span className="text-sm text-slate-500 font-normal"> · {(lembreteEstimate?.real ?? 0).toLocaleString("pt-BR")} enviados</span>
-                          </>
-                        }
-                        tone="sky"
-                        icon={<Timer className="h-4 w-4" />}
-                        hint="Projeção x disparos realizados por vencimento"
-                        onClick={() => setEstimateOpen(true)}
-                      />
+                      <>
+                        <KpiTile
+                          label="Estimativa mês"
+                          value={
+                            <>
+                              {(lembreteEstimate?.proj ?? 0).toLocaleString("pt-BR")}
+                              <span className="text-sm text-slate-500 font-normal"> títulos</span>
+                            </>
+                          }
+                          tone="sky"
+                          icon={<Timer className="h-4 w-4" />}
+                          hint="Total de vencimentos no mês (base cobrança)"
+                          onClick={() => setEstimateOpen(true)}
+                        />
+                        <KpiTile
+                          label="Enviados"
+                          value={
+                            <>
+                              {(lembreteEstimate?.sent ?? 0).toLocaleString("pt-BR")}
+                              <span className="text-sm text-slate-500 font-normal">
+                                {" "}/ {((lembreteEstimate?.sent ?? 0) + (lembreteEstimate?.pending ?? 0) + (lembreteEstimate?.skipped ?? 0)).toLocaleString("pt-BR")}
+                              </span>
+                            </>
+                          }
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint={`Pendentes: ${(lembreteEstimate?.pending ?? 0).toLocaleString("pt-BR")} · Sem telefone: ${(lembreteEstimate?.skipped ?? 0).toLocaleString("pt-BR")}`}
+                          onClick={() => setEstimateOpen(true)}
+                        />
+                      </>
                     )}
                     <KpiTile
                       label="TMA"
