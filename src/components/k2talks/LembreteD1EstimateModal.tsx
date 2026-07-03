@@ -126,7 +126,7 @@ export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
             </div>
 
             <p className="text-xs text-slate-400">
-              Agrupamento por data de vencimento. As 5 datas fixas da base K2 (05, 10, 15, 23, 30) aparecem quando houver alvos elegíveis no mês.
+              Projeção usa apenas títulos <strong>abertos e não pagos</strong> nos 5 grupos de vencimento K2 (05, 10, 15, 23, 30). Vencimentos deslocados por fim de semana/feriado são somados ao grupo original.
             </p>
           </div>
         )}
