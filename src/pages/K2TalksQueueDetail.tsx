@@ -1320,6 +1320,14 @@ const K2TalksQueueDetail = () => {
                       icon={<Clock className="h-4 w-4" />}
                       hint="Da entrada à atribuição"
                     />
+                    <KpiTile
+                      label="Falha / Enriquecer"
+                      value={failuresCount.toLocaleString("pt-BR")}
+                      tone="amber"
+                      icon={<AlertTriangle className="h-4 w-4" />}
+                      hint="Envios com falha — exportar/enriquecer via Lemit"
+                      onClick={() => setFailuresOpen(true)}
+                    />
                   </div>
                 );
               })()}
@@ -1621,7 +1629,26 @@ const K2TalksQueueDetail = () => {
       )}
 
       <LembreteD1EstimateModal open={estimateOpen} onOpenChange={setEstimateOpen} />
-      <LembreteD1EnviadosModal open={enviadosOpen} onOpenChange={setEnviadosOpen} />
+      <LembreteD1EnviadosModal
+        open={enviadosOpen}
+        onOpenChange={setEnviadosOpen}
+        onOpenConversation={({ phone, clientName }) => {
+          setEnviadosOpen(false);
+          setOpenedConv({ id: `phone:${phone}`, phone, client_name: clientName, status: null, last_message_at: null } as ConvRow);
+        }}
+      />
+      {queue && (
+        <QueueFailuresModal
+          open={failuresOpen}
+          onOpenChange={setFailuresOpen}
+          queueKey={queue.key}
+          conversationsTable={queue.conversations_table}
+          onOpenConversation={({ phone, clientName }) => {
+            setFailuresOpen(false);
+            setOpenedConv({ id: `phone:${phone}`, phone, client_name: clientName, status: null, last_message_at: null } as ConvRow);
+          }}
+        />
+      )}
 
 
 
