@@ -170,11 +170,15 @@ export default function QueueBucketModal({
         // Bucket especial: Renovados pela IA — usa a mesma fonte do card:
         // IXC sincronizado com data_renovacao no período e status_acesso=A.
         if (bucket === "ia_renovados") {
+          // Mesmo filtro que o card (renovacao-count-ixc): data_renovacao_ixc no período,
+          // status_internet ∈ (A,CM,CA,FA), status_contrato ∈ (A,I,N). NÃO filtramos
+          // por status_negociacao='renovado' porque o cache local (contratos_renovacao)
+          // nem sempre reflete a assinatura confirmada no IXC — o que fazia o modal
+          // vir zerado mesmo com o card mostrando N.
           const monthDate = monthISO.slice(0, 10);
           const { data: renovs } = await (supabase as any)
             .from("contratos_renovacao")
-            .select("ixc_contrato_id,cliente_nome,cliente_telefone,data_renovacao_ixc,updated_at")
-            .eq("status_negociacao", "renovado")
+            .select("ixc_contrato_id,cliente_nome,cliente_telefone,data_renovacao_ixc,updated_at,status_negociacao")
             .in("status_internet", ["A", "CM", "CA", "FA"])
             .in("status_contrato", ["A", "I", "N"])
             .gte("data_renovacao_ixc", monthDate)
