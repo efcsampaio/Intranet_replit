@@ -808,12 +808,39 @@ Deno.serve(async (req) => {
           new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]),
         );
         const last8 = phone.replace(/\D/g, "").slice(-8);
+
+        // Guard: se já existe conversa K2Cob aberta com operador humano atribuído,
+        // NÃO responde automaticamente. O atendente pode estar negociando valor
+        // (ex.: desconto, isenção de juros) e o bot atravessaria a conversa
+        // enviando o PIX com valor cheio.
+        const { data: humanConv } = await admin
+          .from("k2cob_conversations")
+          .select("id, assigned_to, status")
+          .or(phoneVariants.map((p) => `phone.eq.${p}`).join(","))
+          .not("assigned_to", "is", null)
+          .not("status", "in", "(encerrada,aguardando)")
+          .limit(1)
+          .maybeSingle();
+
+        if (humanConv?.assigned_to) {
+          console.log("[webhook] pix auto-reply skipped — human agent in charge", {
+            phone,
+            conv_id: humanConv.id,
+            assigned_to: humanConv.assigned_to,
+          });
+          return new Response(JSON.stringify({ ok: true, skipped: "human_agent_active" }), {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+
         const { data: alvo } = await admin
           .from("k2cob_contratos_alvo")
           .select("id, ixc_contract_id, ixc_client_id, client_name, phone, pix_emv, pix_valor, pix_vencimento, pix_titulo_id, pix_cached_at, status_internet")
           .or(phoneVariants.map((p) => `phone.eq.${p}`).concat([`phone.ilike.%${last8}`]).join(","))
           .limit(1)
           .maybeSingle();
+
 
         if (alvo?.ixc_contract_id) {
           // 1) tenta cache pré-gerado (válido se < 12h e já temos pix_emv).
