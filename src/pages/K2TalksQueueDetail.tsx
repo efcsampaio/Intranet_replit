@@ -57,6 +57,8 @@ import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { RenovacaoOutreachKpis } from "@/components/crm/RenovacaoOutreachKpis";
 import LembreteD1EstimateModal from "@/components/k2talks/LembreteD1EstimateModal";
 import LembreteD1EnviadosModal from "@/components/k2talks/LembreteD1EnviadosModal";
+import QueueFailuresModal from "@/components/k2talks/QueueFailuresModal";
+import { AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
@@ -155,6 +157,8 @@ const K2TalksQueueDetail = () => {
   const [actingId, setActingId] = useState<string | null>(null);
   const [estimateOpen, setEstimateOpen] = useState(false);
   const [enviadosOpen, setEnviadosOpen] = useState(false);
+  const [failuresOpen, setFailuresOpen] = useState(false);
+  const [failuresCount, setFailuresCount] = useState<number>(0);
   const [lembreteEstimate, setLembreteEstimate] = useState<{ proj: number; sent: number; pending: number; skipped: number } | null>(null);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
   const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
