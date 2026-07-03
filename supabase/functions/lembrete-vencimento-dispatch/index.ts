@@ -39,6 +39,11 @@ async function sendSorteTemplate(opts: {
       type: "header",
       parameters: [{ type: "video", video: { id: VIDEO_HANDLE } }],
     });
+  } else if (VIDEO_URL) {
+    components.push({
+      type: "header",
+      parameters: [{ type: "video", video: { link: VIDEO_URL } }],
+    });
   }
   components.push({
     type: "body",
