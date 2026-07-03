@@ -94,16 +94,25 @@ Deno.serve(async (req) => {
   const limite = addDaysISO(hoje, horizonte);
 
   // Puxa títulos em aberto no intervalo
-  const { data: titulos, error: tErr } = await supa
-    .from("k2cob_titulos_historico")
-    .select("ixc_titulo_id, ixc_contract_id, ixc_cliente_id, valor, data_vencimento, data_pagamento, status, dia_vencimento_grupo")
-    .gte("data_vencimento", hoje)
-    .lte("data_vencimento", limite)
-    .is("data_pagamento", null);
-
-  if (tErr) {
-    return new Response(JSON.stringify({ error: tErr.message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  // Paginação explícita pra evitar limite default de 1000 do PostgREST
+  const PAGE = 1000;
+  let titulos: any[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data: page, error: tErr } = await supa
+      .from("k2cob_titulos_historico")
+      .select("ixc_titulo_id, ixc_contract_id, ixc_cliente_id, valor, data_vencimento, data_pagamento, status, dia_vencimento_grupo")
+      .gte("data_vencimento", hoje)
+      .lte("data_vencimento", limite)
+      .is("data_pagamento", null)
+      .range(offset, offset + PAGE - 1);
+    if (tErr) {
+      return new Response(JSON.stringify({ error: tErr.message }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const rows = page ?? [];
+    titulos = titulos.concat(rows);
+    if (rows.length < PAGE) break;
+    if (offset > 200_000) break; // safety
   }
 
   // Filtra pelos 5 grupos fixos (usa dia_vencimento_grupo pra cobrir vencimentos
