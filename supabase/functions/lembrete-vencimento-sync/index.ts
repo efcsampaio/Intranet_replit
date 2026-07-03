@@ -188,6 +188,16 @@ Deno.serve(async (req) => {
     };
   }).filter((r) => r.ixc_contract_id);
 
+  // Dedup: mesmo (ixc_contract_id, data_vencimento) — mantém 1º (menor titulo_id normalmente)
+  const seen = new Set<string>();
+  const dedupRows = rows.filter((r) => {
+    const k = `${r.ixc_contract_id}|${r.data_vencimento}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const dupes = rows.length - dedupRows.length;
+
   if (!dryRun && rows.length > 0) {
     for (let i = 0; i < rows.length; i += 500) {
       const chunk = rows.slice(i, i + 500);
