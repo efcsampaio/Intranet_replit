@@ -153,6 +153,7 @@ const K2TalksQueueDetail = () => {
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
   const [estimateOpen, setEstimateOpen] = useState(false);
+  const [lembreteEstimate, setLembreteEstimate] = useState<{ proj: number; real: number } | null>(null);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
   const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
   const showPeriodFilter = queueKey === "renovacao" || queueKey === "renov_ia";
