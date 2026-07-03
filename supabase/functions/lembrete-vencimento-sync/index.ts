@@ -220,6 +220,7 @@ Deno.serve(async (req) => {
       pulados_em_atraso: candidatos.length - elegiveis.length,
       elegiveis: elegiveis.length,
       sem_phone,
+      dedup_dupes: dupes,
       upserted: inseridos,
       dry_run: dryRun,
     }),
