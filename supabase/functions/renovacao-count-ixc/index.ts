@@ -15,7 +15,7 @@ const corsHeaders = {
 
 const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 
-async function ixcCount(token: string, dataIni: string, dataFim: string): Promise<number> {
+async function ixcQuery(token: string, dataIni: string, dataFim: string, rp = 1): Promise<any> {
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
     Authorization: `Basic ${btoa(token)}`,
@@ -26,7 +26,7 @@ async function ixcCount(token: string, dataIni: string, dataFim: string): Promis
     query: dataIni,
     oper: ">=",
     page: "1",
-    rp: "1",
+    rp: String(rp),
     sortname: "cliente_contrato.id",
     sortorder: "asc",
     grid_param: JSON.stringify([
@@ -41,13 +41,15 @@ async function ixcCount(token: string, dataIni: string, dataFim: string): Promis
     method: "POST", headers, body: params.toString(),
   });
   const text = await res.text();
-  let json: any;
-  try { json = JSON.parse(text); } catch {
+  try { return JSON.parse(text); } catch {
     throw new Error(`IXC non-json (${res.status}): ${text.slice(0, 200)}`);
   }
+}
+
+async function ixcCount(token: string, dataIni: string, dataFim: string): Promise<number> {
+  const json = await ixcQuery(token, dataIni, dataFim, 1);
   const total = Number(json?.total ?? 0);
-  if (!Number.isFinite(total)) return 0;
-  return total;
+  return Number.isFinite(total) ? total : 0;
 }
 
 function todayInSP(): string {
@@ -94,6 +96,57 @@ Deno.serve(async (req) => {
     const results = await Promise.all(tasks);
     const [hojeCount, mesCount, periodoCount] = results;
 
+    async function fetchList(ini: string, fim: string) {
+      const acc: any[] = [];
+      // paginate up to 5 pages of 200 (covers 1000 renewals in period; enough for any single month)
+      for (let page = 1; page <= 5; page++) {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${btoa(IXC_TOKEN)}`,
+          ixcsoft: "listar",
+        };
+        const payload: Record<string, string> = {
+          qtype: "cliente_contrato.data_renovacao",
+          query: ini,
+          oper: ">=",
+          page: String(page),
+          rp: "200",
+          sortname: "cliente_contrato.id",
+          sortorder: "asc",
+          grid_param: JSON.stringify([
+            { TB: "cliente_contrato.data_renovacao", OP: "<=", P: fim },
+            { TB: "cliente_contrato.status", OP: "IN", P: "'A','I','N'" },
+            { TB: "cliente_contrato.status_internet", OP: "IN", P: "'A','CM','CA','FA'" },
+          ]),
+        };
+        const params = new URLSearchParams();
+        for (const [k, v] of Object.entries(payload)) params.append(k, v);
+        const res = await fetch(`${IXC_BASE_URL}/cliente_contrato`, {
+          method: "POST", headers, body: params.toString(),
+        });
+        const json = await res.json().catch(() => ({}));
+        const regs = Array.isArray(json?.registros) ? json.registros : [];
+        if (!regs.length) break;
+        for (const r of regs) {
+          acc.push({
+            id: String(r.id),
+            id_cliente: r.id_cliente ? String(r.id_cliente) : null,
+            status: r.status,
+            status_internet: r.status_internet,
+            data_renovacao: r.data_renovacao,
+            contrato: r.contrato,
+          });
+        }
+        if (regs.length < 200) break;
+      }
+      return acc;
+    }
+
+    let hojeList: any[] | undefined;
+    let periodoList: any[] | undefined;
+    if (body?.list_hoje === true) hojeList = await fetchList(hoje, hoje);
+    if (body?.list_periodo === true && customIni && customFim) periodoList = await fetchList(customIni, customFim);
+
     return new Response(JSON.stringify({
       ok: true,
       hoje: hojeCount,
@@ -102,6 +155,8 @@ Deno.serve(async (req) => {
       hoje_ref: hoje,
       mes_ref: `${inicioMes}..${fimMes}`,
       periodo_ref: customIni && customFim ? `${customIni}..${customFim}` : null,
+      hoje_list: hojeList,
+      periodo_list: periodoList,
       filtros: {
         status_contrato: ["Ativo", "Inativo", "Negativado"],
         status_acesso: ["A", "CM", "CA", "FA"],
