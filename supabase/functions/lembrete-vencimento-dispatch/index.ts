@@ -111,21 +111,25 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const limit = Math.min(Math.max(Number(body?.limit ?? 50), 1), 500);
   const dryRun = !!body?.dry_run;
+  const ids: string[] = Array.isArray(body?.ids) ? body.ids.filter((x: unknown) => typeof x === "string") : [];
   // Data-alvo = hoje SP (permite override via ?date=YYYY-MM-DD para replay)
   const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const dataDisparo: string = typeof body?.date === "string" ? body.date : hojeSP;
 
   const bl = await loadBlacklist(supa);
 
-  const { data: alvos, error } = await supa
+  let query = supa
     .from("lembrete_vencimento_alvo")
     .select("id, ixc_contract_id, ixc_client_id, phone, client_name, valor, data_vencimento")
     .eq("dispatch_status", "pending")
-    .eq("data_disparo", dataDisparo)
     .not("phone", "is", null)
-    .neq("phone", "")
-    .order("data_vencimento", { ascending: true })
-    .limit(limit * 3);
+    .neq("phone", "");
+  if (ids.length > 0) {
+    query = query.in("id", ids).limit(ids.length);
+  } else {
+    query = query.eq("data_disparo", dataDisparo).order("data_vencimento", { ascending: true }).limit(limit * 3);
+  }
+  const { data: alvos, error } = await query;
 
   if (error) {
     return new Response(JSON.stringify({ error: error.message }),
