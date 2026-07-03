@@ -51,9 +51,12 @@ const fmtDate = (iso: string) => {
   }
 };
 
+const PAGE_SIZE = 10;
+
 export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConversation }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
 
   const load = async () => {
     setLoading(true);
@@ -108,13 +111,22 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConv
   };
 
   useEffect(() => {
-    if (open) load();
+    if (open) {
+      setPage(1);
+      load();
+    }
   }, [open]);
 
   const total = rows.length;
   const read = rows.filter((r) => (r.msg_status || "").toLowerCase() === "read").length;
   const delivered = rows.filter((r) => ["delivered", "read"].includes((r.msg_status || "").toLowerCase())).length;
   const failed = rows.filter((r) => ["failed", "error"].includes((r.msg_status || "").toLowerCase())).length;
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageRows = rows.slice(pageStart, pageStart + PAGE_SIZE);
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -161,7 +173,7 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConv
                   </TableCell>
                 </TableRow>
               )}
-              {rows.map((r) => (
+              {pageRows.map((r) => (
                 <TableRow
                   key={r.id}
                   className="border-slate-800 hover:bg-slate-800/60 cursor-pointer"
@@ -187,6 +199,37 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConv
             </TableBody>
           </Table>
         </ScrollArea>
+
+        {total > 0 && (
+          <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
+            <span>
+              Mostrando {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, total)} de {total}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                className="text-slate-300 hover:text-white hover:bg-slate-800"
+              >
+                Anterior
+              </Button>
+              <span className="text-slate-300">
+                Página {currentPage} / {totalPages}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                className="text-slate-300 hover:text-white hover:bg-slate-800"
+              >
+                Próxima
+              </Button>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
