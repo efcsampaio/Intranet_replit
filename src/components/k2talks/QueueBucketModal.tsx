@@ -55,7 +55,10 @@ interface ConvRow {
   assigned_name?: string | null;
   last_message_at: string | null;
   outcome?: string | null;
+  renewal_date?: string | null;
 }
+
+const RENOVADOS_MODAL_DATA_VERSION = "renovados-period-end-v2";
 
 function startOfMonthSP() {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
@@ -68,6 +71,10 @@ function todayDateSP() {
   return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
     .toISOString()
     .slice(0, 10);
+}
+
+function dateOnly(value: string | null | undefined): string | null {
+  return typeof value === "string" && value.length >= 10 ? value.slice(0, 10) : null;
 }
 
 function normalizePhone(p: string | null | undefined): string {
@@ -195,7 +202,10 @@ export default function QueueBucketModal({
             .order("data_renovacao_ixc", { ascending: false })
             .limit(5000);
 
-          const contractRows = ((renovs as any[]) ?? []);
+          const contractRows = ((renovs as any[]) ?? []).filter((r) => {
+            const d = dateOnly(r.data_renovacao_ixc);
+            return !!d && d >= monthDate && d <= todayDate;
+          });
           if (contractRows.length === 0) {
             setRows([]);
             setLoading(false);
@@ -229,6 +239,7 @@ export default function QueueBucketModal({
               status: conv?.status ?? "renovado",
               assigned_to: conv?.assigned_to ?? null,
               last_message_at: conv?.last_message_at ?? r.updated_at ?? r.data_renovacao_ixc,
+              renewal_date: dateOnly(r.data_renovacao_ixc),
             };
           });
         } else {
@@ -420,10 +431,19 @@ export default function QueueBucketModal({
         result = result.map((r) => ({ ...r, assigned_name: r.assigned_to ? map.get(r.assigned_to) ?? null : null }));
       }
 
+      if (bucket === "ia_renovados") {
+        const monthDate = monthISO.slice(0, 10);
+        const todayDate = todayDateSP();
+        result = result.filter((r) => {
+          const d = dateOnly(r.renewal_date);
+          return !!d && d >= monthDate && d <= todayDate;
+        });
+      }
+
       setRows(result);
       setLoading(false);
     })();
-  }, [open, bucket, queue.key, queue.conversations_table, periodStartISO]);
+  }, [open, bucket, queue.key, queue.conversations_table, periodStartISO, RENOVADOS_MODAL_DATA_VERSION]);
 
   // Merge operators from queue agents with anyone already responsible (covers users that
   // attended and were later removed from queue but still appear in encerradas)
