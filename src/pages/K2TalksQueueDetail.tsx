@@ -1272,7 +1272,12 @@ const K2TalksQueueDetail = () => {
                     {queue.key === "lembrete_d1" && (
                       <KpiTile
                         label="Estimativa mês"
-                        value={queueStats.encerradas_periodo /* placeholder — modal traz números reais */ >= 0 ? "Ver" : "—"}
+                        value={
+                          <>
+                            {(lembreteEstimate?.proj ?? 0).toLocaleString("pt-BR")}
+                            <span className="text-sm text-slate-500 font-normal"> · {(lembreteEstimate?.real ?? 0).toLocaleString("pt-BR")} enviados</span>
+                          </>
+                        }
                         tone="sky"
                         icon={<Timer className="h-4 w-4" />}
                         hint="Projeção x disparos realizados por vencimento"
