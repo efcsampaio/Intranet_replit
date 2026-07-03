@@ -727,11 +727,11 @@ const K2TalksQueueDetail = () => {
           try {
             const { data: lemb } = await (supabase as any)
               .from("lembrete_vencimento_alvo")
-              .select("phone,cliente_nome")
+              .select("phone,client_name")
               .in("phone", phones);
             ((lemb as any) ?? []).forEach((c: any) => {
-              if (c.phone && c.cliente_nome && !nameByLembretePhone.has(c.phone))
-                nameByLembretePhone.set(c.phone, c.cliente_nome);
+              if (c.phone && c.client_name && !nameByLembretePhone.has(c.phone))
+                nameByLembretePhone.set(c.phone, c.client_name);
             });
           } catch { /* tabela pode não existir ainda */ }
         }
