@@ -152,6 +152,7 @@ const K2TalksQueueDetail = () => {
   const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | "outcome_vencemos" | "outcome_perdemos" | "outcome_parou" | "ia_renovados" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
+  const [estimateOpen, setEstimateOpen] = useState(false);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
   const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
   const showPeriodFilter = queueKey === "renovacao" || queueKey === "renov_ia";
