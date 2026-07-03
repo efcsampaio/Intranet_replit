@@ -15,7 +15,7 @@ const corsHeaders = {
 
 const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
 
-async function ixcCount(token: string, dataIni: string, dataFim: string): Promise<number> {
+async function ixcQuery(token: string, dataIni: string, dataFim: string, rp = 1): Promise<any> {
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
     Authorization: `Basic ${btoa(token)}`,
@@ -26,7 +26,7 @@ async function ixcCount(token: string, dataIni: string, dataFim: string): Promis
     query: dataIni,
     oper: ">=",
     page: "1",
-    rp: "1",
+    rp: String(rp),
     sortname: "cliente_contrato.id",
     sortorder: "asc",
     grid_param: JSON.stringify([
@@ -41,13 +41,15 @@ async function ixcCount(token: string, dataIni: string, dataFim: string): Promis
     method: "POST", headers, body: params.toString(),
   });
   const text = await res.text();
-  let json: any;
-  try { json = JSON.parse(text); } catch {
+  try { return JSON.parse(text); } catch {
     throw new Error(`IXC non-json (${res.status}): ${text.slice(0, 200)}`);
   }
+}
+
+async function ixcCount(token: string, dataIni: string, dataFim: string): Promise<number> {
+  const json = await ixcQuery(token, dataIni, dataFim, 1);
   const total = Number(json?.total ?? 0);
-  if (!Number.isFinite(total)) return 0;
-  return total;
+  return Number.isFinite(total) ? total : 0;
 }
 
 function todayInSP(): string {
