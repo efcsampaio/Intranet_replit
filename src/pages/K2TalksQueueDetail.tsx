@@ -57,6 +57,8 @@ import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { RenovacaoOutreachKpis } from "@/components/crm/RenovacaoOutreachKpis";
 import LembreteD1EstimateModal from "@/components/k2talks/LembreteD1EstimateModal";
 import LembreteD1EnviadosModal from "@/components/k2talks/LembreteD1EnviadosModal";
+import QueueFailuresModal from "@/components/k2talks/QueueFailuresModal";
+import { AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
@@ -155,6 +157,8 @@ const K2TalksQueueDetail = () => {
   const [actingId, setActingId] = useState<string | null>(null);
   const [estimateOpen, setEstimateOpen] = useState(false);
   const [enviadosOpen, setEnviadosOpen] = useState(false);
+  const [failuresOpen, setFailuresOpen] = useState(false);
+  const [failuresCount, setFailuresCount] = useState<number>(0);
   const [lembreteEstimate, setLembreteEstimate] = useState<{ proj: number; sent: number; pending: number; skipped: number } | null>(null);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
   const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
@@ -842,6 +846,55 @@ const K2TalksQueueDetail = () => {
     return () => { cancelled = true; clearInterval(t); };
   }, [queue?.key, estimateOpen]);
 
+  // Contagem de falhas por fila (para o KpiTile "Falha / Enriquecer")
+  useEffect(() => {
+    if (!queue) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        let count = 0;
+        if (queue.key === "lembrete_d1") {
+          const { count: c } = await (supabase as any)
+            .from("lembrete_vencimento_outreach")
+            .select("id", { count: "exact", head: true })
+            .in("wa_status", ["failed", "error"]);
+          count = c ?? 0;
+        } else if (queue.conversations_table === "whatsapp_conversations") {
+          const { data: convs } = await (supabase as any)
+            .from("whatsapp_conversations")
+            .select("id")
+            .eq("queue_key", queue.key)
+            .limit(20000);
+          const ids = ((convs as any[]) ?? []).map((c) => c.id);
+          if (ids.length) {
+            let total = 0;
+            for (let i = 0; i < ids.length; i += 500) {
+              const { count: c } = await (supabase as any)
+                .from("whatsapp_messages")
+                .select("id", { count: "exact", head: true })
+                .in("conversation_id", ids.slice(i, i + 500))
+                .in("status", ["failed", "error"]);
+              total += c ?? 0;
+            }
+            count = total;
+          }
+        } else if (queue.conversations_table === "k2cob_conversations") {
+          const { count: c } = await (supabase as any)
+            .from("k2cob_conversations")
+            .select("id", { count: "exact", head: true })
+            .in("status", ["falha_envio", "failed", "erro_envio"]);
+          count = c ?? 0;
+        }
+        if (!cancelled) setFailuresCount(count);
+      } catch {
+        if (!cancelled) setFailuresCount(0);
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [queue?.key, queue?.conversations_table, failuresOpen]);
+
+
 
   // realtime: agentes da fila
   useEffect(() => {
@@ -1316,6 +1369,14 @@ const K2TalksQueueDetail = () => {
                       icon={<Clock className="h-4 w-4" />}
                       hint="Da entrada à atribuição"
                     />
+                    <KpiTile
+                      label="Falha / Enriquecer"
+                      value={failuresCount.toLocaleString("pt-BR")}
+                      tone="amber"
+                      icon={<AlertTriangle className="h-4 w-4" />}
+                      hint="Envios com falha — exportar/enriquecer via Lemit"
+                      onClick={() => setFailuresOpen(true)}
+                    />
                   </div>
                 );
               })()}
@@ -1617,7 +1678,26 @@ const K2TalksQueueDetail = () => {
       )}
 
       <LembreteD1EstimateModal open={estimateOpen} onOpenChange={setEstimateOpen} />
-      <LembreteD1EnviadosModal open={enviadosOpen} onOpenChange={setEnviadosOpen} />
+      <LembreteD1EnviadosModal
+        open={enviadosOpen}
+        onOpenChange={setEnviadosOpen}
+        onOpenConversation={({ phone, clientName }) => {
+          setEnviadosOpen(false);
+          setOpenedConv({ id: `phone:${phone}`, phone, client_name: clientName, status: null, last_message_at: null } as ConvRow);
+        }}
+      />
+      {queue && (
+        <QueueFailuresModal
+          open={failuresOpen}
+          onOpenChange={setFailuresOpen}
+          queueKey={queue.key}
+          conversationsTable={queue.conversations_table}
+          onOpenConversation={({ phone, clientName }) => {
+            setFailuresOpen(false);
+            setOpenedConv({ id: `phone:${phone}`, phone, client_name: clientName, status: null, last_message_at: null } as ConvRow);
+          }}
+        />
+      )}
 
 
 
