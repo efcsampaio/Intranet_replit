@@ -178,13 +178,15 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    // Cria/reutiliza conversa dormant na fila lembrete_d1
+    // Reutiliza qualquer conversa existente para o telefone (unique-per-phone);
+    // se não houver, cria uma nova em lembrete_d1. Isso evita perder o vínculo
+    // (e, portanto, o rastreio de entregue/lida) quando o cliente já tem
+    // conversa em outra fila (renov_ia, k2cob, etc.).
     let conversationId: string | null = null;
     const { data: existing } = await supa
       .from("whatsapp_conversations")
       .select("id")
       .eq("phone", phoneE164)
-      .eq("queue_key", "lembrete_d1")
       .maybeSingle();
 
     if (existing?.id) {
