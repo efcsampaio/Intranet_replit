@@ -198,9 +198,9 @@ Deno.serve(async (req) => {
   });
   const dupes = rows.length - dedupRows.length;
 
-  if (!dryRun && rows.length > 0) {
-    for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500);
+  if (!dryRun && dedupRows.length > 0) {
+    for (let i = 0; i < dedupRows.length; i += 500) {
+      const chunk = dedupRows.slice(i, i + 500);
       const { error } = await supa
         .from("lembrete_vencimento_alvo")
         .upsert(chunk, { onConflict: "ixc_contract_id,data_vencimento" });
