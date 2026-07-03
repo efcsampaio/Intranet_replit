@@ -846,6 +846,55 @@ const K2TalksQueueDetail = () => {
     return () => { cancelled = true; clearInterval(t); };
   }, [queue?.key, estimateOpen]);
 
+  // Contagem de falhas por fila (para o KpiTile "Falha / Enriquecer")
+  useEffect(() => {
+    if (!queue) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        let count = 0;
+        if (queue.key === "lembrete_d1") {
+          const { count: c } = await (supabase as any)
+            .from("lembrete_vencimento_outreach")
+            .select("id", { count: "exact", head: true })
+            .in("wa_status", ["failed", "error"]);
+          count = c ?? 0;
+        } else if (queue.conversations_table === "whatsapp_conversations") {
+          const { data: convs } = await (supabase as any)
+            .from("whatsapp_conversations")
+            .select("id")
+            .eq("queue_key", queue.key)
+            .limit(20000);
+          const ids = ((convs as any[]) ?? []).map((c) => c.id);
+          if (ids.length) {
+            let total = 0;
+            for (let i = 0; i < ids.length; i += 500) {
+              const { count: c } = await (supabase as any)
+                .from("whatsapp_messages")
+                .select("id", { count: "exact", head: true })
+                .in("conversation_id", ids.slice(i, i + 500))
+                .in("status", ["failed", "error"]);
+              total += c ?? 0;
+            }
+            count = total;
+          }
+        } else if (queue.conversations_table === "k2cob_conversations") {
+          const { count: c } = await (supabase as any)
+            .from("k2cob_conversations")
+            .select("id", { count: "exact", head: true })
+            .in("status", ["falha_envio", "failed", "erro_envio"]);
+          count = c ?? 0;
+        }
+        if (!cancelled) setFailuresCount(count);
+      } catch {
+        if (!cancelled) setFailuresCount(0);
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [queue?.key, queue?.conversations_table, failuresOpen]);
+
+
 
   // realtime: agentes da fila
   useEffect(() => {
