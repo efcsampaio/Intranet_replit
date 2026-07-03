@@ -28,6 +28,7 @@ interface Row {
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  onOpenConversation?: (info: { phone: string; clientName: string | null }) => void;
 }
 
 const fmtPhone = (p: string) => {
@@ -50,7 +51,7 @@ const fmtDate = (iso: string) => {
   }
 };
 
-export default function LembreteD1EnviadosModal({ open, onOpenChange }: Props) {
+export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConversation }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -63,7 +64,6 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange }: Props) {
         .order("created_at", { ascending: false })
         .limit(500);
       const list = (outs as any[]) ?? [];
-      // Enrich name from alvo
       const alvoIds = Array.from(new Set(list.map((r) => r.alvo_id).filter(Boolean)));
       const nameMap = new Map<string, string>();
       if (alvoIds.length) {
@@ -73,7 +73,6 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange }: Props) {
           .in("id", alvoIds);
         (alvos ?? []).forEach((a: any) => nameMap.set(a.id, a.client_name || ""));
       }
-      // Enrich delivery status from whatsapp_messages
       const waIds = Array.from(new Set(list.map((r) => r.wa_message_id).filter(Boolean)));
       const statusMap = new Map<string, any>();
       if (waIds.length) {
@@ -119,51 +118,55 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl">
+      <DialogContent className="max-w-5xl bg-slate-950 border-slate-800 text-slate-100">
         <DialogHeader>
-          <DialogTitle>Lembretes enviados</DialogTitle>
+          <DialogTitle className="text-slate-100">Lembretes enviados</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Badge variant="secondary">Total: {total}</Badge>
-          <Badge variant="secondary">Entregues: {delivered}</Badge>
-          <Badge variant="secondary">Lidas: {read}</Badge>
+          <Badge className="bg-slate-800 text-slate-100 border-slate-700 hover:bg-slate-800">Total: {total}</Badge>
+          <Badge className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/15">Entregues: {delivered}</Badge>
+          <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/15">Lidas: {read}</Badge>
           {failed > 0 && <Badge variant="destructive">Falhas: {failed}</Badge>}
           <div className="ml-auto">
-            <Button variant="ghost" size="sm" onClick={load} disabled={loading}>
+            <Button variant="ghost" size="sm" onClick={load} disabled={loading} className="text-slate-300 hover:text-white hover:bg-slate-800">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             </Button>
           </div>
         </div>
 
-        <ScrollArea className="h-[60vh] rounded border">
+        <ScrollArea className="h-[60vh] rounded border border-slate-800">
           <Table>
-            <TableHeader className="sticky top-0 bg-background">
-              <TableRow>
-                <TableHead className="w-[52px]">Status</TableHead>
-                <TableHead>Cliente</TableHead>
-                <TableHead>Telefone</TableHead>
-                <TableHead>Contrato</TableHead>
-                <TableHead>Enviada em</TableHead>
+            <TableHeader className="sticky top-0 bg-slate-900">
+              <TableRow className="border-slate-800 hover:bg-transparent">
+                <TableHead className="w-[52px] text-slate-400">Status</TableHead>
+                <TableHead className="text-slate-400">Cliente</TableHead>
+                <TableHead className="text-slate-400">Telefone</TableHead>
+                <TableHead className="text-slate-400">Contrato</TableHead>
+                <TableHead className="text-slate-400">Enviada em</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading && rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                <TableRow className="border-slate-800">
+                  <TableCell colSpan={5} className="text-center text-slate-500 py-8">
                     <Loader2 className="h-4 w-4 animate-spin inline mr-2" /> Carregando…
                   </TableCell>
                 </TableRow>
               )}
               {!loading && rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                <TableRow className="border-slate-800">
+                  <TableCell colSpan={5} className="text-center text-slate-500 py-8">
                     Nenhum envio registrado.
                   </TableCell>
                 </TableRow>
               )}
               {rows.map((r) => (
-                <TableRow key={r.id}>
+                <TableRow
+                  key={r.id}
+                  className="border-slate-800 hover:bg-slate-800/60 cursor-pointer"
+                  onClick={() => onOpenConversation?.({ phone: r.phone, clientName: r.client_name })}
+                >
                   <TableCell>
                     <WhatsAppStatusTicks
                       status={r.msg_status || "sent"}
@@ -173,12 +176,12 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange }: Props) {
                       failedReason={r.failed_reason}
                     />
                   </TableCell>
-                  <TableCell className="max-w-[260px] truncate">
-                    {r.client_name || <span className="text-muted-foreground">—</span>}
+                  <TableCell className="max-w-[260px] truncate text-slate-100">
+                    {r.client_name || <span className="text-slate-500">—</span>}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{fmtPhone(r.phone)}</TableCell>
-                  <TableCell className="font-mono text-xs">{r.ixc_contract_id || "—"}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
+                  <TableCell className="font-mono text-xs text-slate-300">{fmtPhone(r.phone)}</TableCell>
+                  <TableCell className="font-mono text-xs text-slate-300">{r.ixc_contract_id || "—"}</TableCell>
+                  <TableCell className="text-xs text-slate-500">{fmtDate(r.created_at)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
