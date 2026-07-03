@@ -23,9 +23,17 @@ interface Row {
   dispatch_status: string | null;
 }
 
+interface Totals {
+  proj: number;
+  sent: number;
+  pending: number;
+  skipped: number;
+}
+
 export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<Row[]>([]);
+  const [totals, setTotals] = useState<Totals>({ proj: 0, sent: 0, pending: 0, skipped: 0 });
 
   useEffect(() => {
     if (!open) return;
@@ -37,19 +45,29 @@ export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
       const m = nowSP.getMonth();
       const start = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
       const end = new Date(Date.UTC(y, m + 1, 1)).toISOString().slice(0, 10);
-      const { data } = await supabase
-        .from("lembrete_vencimento_alvo")
-        .select("data_vencimento, dispatch_status")
-        .gte("data_vencimento", start)
-        .lt("data_vencimento", end)
-        .limit(50000);
-      setRows((data ?? []) as Row[]);
+      const [alvoRes, rpcRes] = await Promise.all([
+        supabase
+          .from("lembrete_vencimento_alvo")
+          .select("data_vencimento, dispatch_status")
+          .gte("data_vencimento", start)
+          .lt("data_vencimento", end)
+          .limit(50000),
+        (supabase.rpc as any)("lembrete_d1_estimativa_mes", {}),
+      ]);
+      setRows((alvoRes.data ?? []) as Row[]);
+      const r = (rpcRes.data ?? [])[0];
+      setTotals({
+        proj: Number(r?.total_titulos_mes ?? 0),
+        sent: Number(r?.sent_alvo ?? 0),
+        pending: Number(r?.pending_alvo ?? 0),
+        skipped: Number(r?.skipped_alvo ?? 0),
+      });
       setLoading(false);
     };
     load();
   }, [open]);
 
-  const { chartData, totalProj, totalReal } = useMemo(() => {
+  const { chartData } = useMemo(() => {
     const grouped = new Map<string, { projecao: number; realizado: number }>();
     for (const r of rows) {
       const key = r.data_vencimento;
@@ -64,9 +82,7 @@ export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
         const [_, mm, dd] = data.split("-");
         return { label: `${dd}/${mm}`, ...v };
       });
-    const totalProj = rows.length;
-    const totalReal = rows.filter((r) => r.dispatch_status === "sent").length;
-    return { chartData, totalProj, totalReal };
+    return { chartData };
   }, [rows]);
 
   return (
