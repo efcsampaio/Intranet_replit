@@ -23,6 +23,7 @@ const corsHeaders = {
 const TEMPLATE_NAME = Deno.env.get("LEMBRETE_D1_TEMPLATE") || "k2_isabela_lembrete_d1";
 const TEMPLATE_LANG = Deno.env.get("LEMBRETE_D1_TEMPLATE_LANG") || "pt_BR";
 const VIDEO_HANDLE = Deno.env.get("WHATSAPP_LEMBRETE_VIDEO_ID") || ""; // media id da Meta
+const VIDEO_URL = Deno.env.get("WHATSAPP_LEMBRETE_VIDEO_URL") || ""; // link publico do mp4
 
 const GRAPH_VERSION = "v21.0";
 
@@ -37,6 +38,11 @@ async function sendSorteTemplate(opts: {
     components.push({
       type: "header",
       parameters: [{ type: "video", video: { id: VIDEO_HANDLE } }],
+    });
+  } else if (VIDEO_URL) {
+    components.push({
+      type: "header",
+      parameters: [{ type: "video", video: { link: VIDEO_URL } }],
     });
   }
   components.push({

@@ -55,6 +55,7 @@ import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
 import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModal";
 import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
 import { RenovacaoOutreachKpis } from "@/components/crm/RenovacaoOutreachKpis";
+import LembreteD1EstimateModal from "@/components/k2talks/LembreteD1EstimateModal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
@@ -151,6 +152,8 @@ const K2TalksQueueDetail = () => {
   const [bucket, setBucket] = useState<"fila" | "em_atendimento" | "aguardando_pagamento" | "encerradas_periodo" | "outcome_vencemos" | "outcome_perdemos" | "outcome_parou" | "ia_renovados" | null>(null);
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
+  const [estimateOpen, setEstimateOpen] = useState(false);
+  const [lembreteEstimate, setLembreteEstimate] = useState<{ proj: number; real: number } | null>(null);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
   const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
   const showPeriodFilter = queueKey === "renovacao" || queueKey === "renov_ia";
@@ -813,6 +816,30 @@ const K2TalksQueueDetail = () => {
     if (fresh && fresh !== openedConv) setOpenedConv(fresh);
   }, [conversations, openedConv]);
 
+  // Estimativa mensal da fila lembrete_d1
+  useEffect(() => {
+    if (queue?.key !== "lembrete_d1") return;
+    let cancelled = false;
+    const load = async () => {
+      const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+      const y = nowSP.getFullYear();
+      const m = nowSP.getMonth();
+      const start = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+      const end = new Date(Date.UTC(y, m + 1, 1)).toISOString().slice(0, 10);
+      const [{ count: proj }, { count: real }] = await Promise.all([
+        (supabase.from("lembrete_vencimento_alvo") as any)
+          .select("id", { count: "exact", head: true })
+          .gte("data_vencimento", start).lt("data_vencimento", end),
+        (supabase.from("lembrete_vencimento_alvo") as any)
+          .select("id", { count: "exact", head: true })
+          .eq("dispatch_status", "sent")
+          .gte("data_vencimento", start).lt("data_vencimento", end),
+      ]);
+      if (!cancelled) setLembreteEstimate({ proj: proj ?? 0, real: real ?? 0 });
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [queue?.key, estimateOpen]);
 
 
   // realtime: agentes da fila
@@ -1242,6 +1269,21 @@ const K2TalksQueueDetail = () => {
                         />
                       </>
                     )}
+                    {queue.key === "lembrete_d1" && (
+                      <KpiTile
+                        label="Estimativa mês"
+                        value={
+                          <>
+                            {(lembreteEstimate?.proj ?? 0).toLocaleString("pt-BR")}
+                            <span className="text-sm text-slate-500 font-normal"> · {(lembreteEstimate?.real ?? 0).toLocaleString("pt-BR")} enviados</span>
+                          </>
+                        }
+                        tone="sky"
+                        icon={<Timer className="h-4 w-4" />}
+                        hint="Projeção x disparos realizados por vencimento"
+                        onClick={() => setEstimateOpen(true)}
+                      />
+                    )}
                     <KpiTile
                       label="TMA"
                       value={fmtDur(queueStats.tma_min)}
@@ -1555,6 +1597,10 @@ const K2TalksQueueDetail = () => {
           }}
         />
       )}
+
+      <LembreteD1EstimateModal open={estimateOpen} onOpenChange={setEstimateOpen} />
+
+
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
