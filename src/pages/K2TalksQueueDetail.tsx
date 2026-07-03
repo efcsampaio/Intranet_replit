@@ -153,7 +153,7 @@ const K2TalksQueueDetail = () => {
   const [transferToUserId, setTransferToUserId] = useState<string>("");
   const [actingId, setActingId] = useState<string | null>(null);
   const [estimateOpen, setEstimateOpen] = useState(false);
-  const [lembreteEstimate, setLembreteEstimate] = useState<{ proj: number; real: number } | null>(null);
+  const [lembreteEstimate, setLembreteEstimate] = useState<{ proj: number; sent: number; pending: number; skipped: number } | null>(null);
   // Filtro de período para as filas de renovação (KPIs + modais de encerradas/renovados).
   const [periodKey, setPeriodKey] = useState<"hoje" | "mes" | "3m" | "6m" | "ano">("mes");
   const showPeriodFilter = queueKey === "renovacao" || queueKey === "renov_ia";
@@ -816,29 +816,28 @@ const K2TalksQueueDetail = () => {
     if (fresh && fresh !== openedConv) setOpenedConv(fresh);
   }, [conversations, openedConv]);
 
-  // Estimativa mensal da fila lembrete_d1
+  // Estimativa mensal da fila lembrete_d1 (base títulos históricos + status dos alvos)
   useEffect(() => {
     if (queue?.key !== "lembrete_d1") return;
     let cancelled = false;
     const load = async () => {
-      const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-      const y = nowSP.getFullYear();
-      const m = nowSP.getMonth();
-      const start = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-      const end = new Date(Date.UTC(y, m + 1, 1)).toISOString().slice(0, 10);
-      const [{ count: proj }, { count: real }] = await Promise.all([
-        (supabase.from("lembrete_vencimento_alvo") as any)
-          .select("id", { count: "exact", head: true })
-          .gte("data_vencimento", start).lt("data_vencimento", end),
-        (supabase.from("lembrete_vencimento_alvo") as any)
-          .select("id", { count: "exact", head: true })
-          .eq("dispatch_status", "sent")
-          .gte("data_vencimento", start).lt("data_vencimento", end),
-      ]);
-      if (!cancelled) setLembreteEstimate({ proj: proj ?? 0, real: real ?? 0 });
+      const { data, error } = await (supabase.rpc as any)("lembrete_d1_estimativa_mes", {});
+      if (cancelled) return;
+      if (error || !data || !data[0]) {
+        setLembreteEstimate({ proj: 0, sent: 0, pending: 0, skipped: 0 });
+        return;
+      }
+      const r = data[0];
+      setLembreteEstimate({
+        proj: Number(r.total_titulos_mes ?? 0),
+        sent: Number(r.sent_alvo ?? 0),
+        pending: Number(r.pending_alvo ?? 0),
+        skipped: Number(r.skipped_alvo ?? 0),
+      });
     };
     load();
-    return () => { cancelled = true; };
+    const t = setInterval(load, 60_000);
+    return () => { cancelled = true; clearInterval(t); };
   }, [queue?.key, estimateOpen]);
 
 
@@ -1270,19 +1269,36 @@ const K2TalksQueueDetail = () => {
                       </>
                     )}
                     {queue.key === "lembrete_d1" && (
-                      <KpiTile
-                        label="Estimativa mês"
-                        value={
-                          <>
-                            {(lembreteEstimate?.proj ?? 0).toLocaleString("pt-BR")}
-                            <span className="text-sm text-slate-500 font-normal"> · {(lembreteEstimate?.real ?? 0).toLocaleString("pt-BR")} enviados</span>
-                          </>
-                        }
-                        tone="sky"
-                        icon={<Timer className="h-4 w-4" />}
-                        hint="Projeção x disparos realizados por vencimento"
-                        onClick={() => setEstimateOpen(true)}
-                      />
+                      <>
+                        <KpiTile
+                          label="Estimativa mês"
+                          value={
+                            <>
+                              {(lembreteEstimate?.proj ?? 0).toLocaleString("pt-BR")}
+                              <span className="text-sm text-slate-500 font-normal"> títulos</span>
+                            </>
+                          }
+                          tone="sky"
+                          icon={<Timer className="h-4 w-4" />}
+                          hint="Total de vencimentos no mês (base cobrança)"
+                          onClick={() => setEstimateOpen(true)}
+                        />
+                        <KpiTile
+                          label="Enviados"
+                          value={
+                            <>
+                              {(lembreteEstimate?.sent ?? 0).toLocaleString("pt-BR")}
+                              <span className="text-sm text-slate-500 font-normal">
+                                {" "}/ {((lembreteEstimate?.sent ?? 0) + (lembreteEstimate?.pending ?? 0) + (lembreteEstimate?.skipped ?? 0)).toLocaleString("pt-BR")}
+                              </span>
+                            </>
+                          }
+                          tone="emerald"
+                          icon={<CheckCircle2 className="h-4 w-4" />}
+                          hint={`Pendentes: ${(lembreteEstimate?.pending ?? 0).toLocaleString("pt-BR")} · Sem telefone: ${(lembreteEstimate?.skipped ?? 0).toLocaleString("pt-BR")}`}
+                          onClick={() => setEstimateOpen(true)}
+                        />
+                      </>
                     )}
                     <KpiTile
                       label="TMA"
