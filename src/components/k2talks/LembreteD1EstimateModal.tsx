@@ -98,18 +98,22 @@ export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-4 gap-3">
               <div className="rounded-md border border-slate-700/60 bg-slate-800/40 p-3">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">Projeção mês</div>
-                <div className="text-2xl font-bold text-cyan-300 mt-1">{totalProj.toLocaleString("pt-BR")}</div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Total vencimentos (base cobrança)</div>
+                <div className="text-2xl font-bold text-cyan-300 mt-1">{totals.proj.toLocaleString("pt-BR")}</div>
               </div>
               <div className="rounded-md border border-slate-700/60 bg-slate-800/40 p-3">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400">Disparados</div>
-                <div className="text-2xl font-bold text-emerald-300 mt-1">{totalReal.toLocaleString("pt-BR")}</div>
+                <div className="text-2xl font-bold text-emerald-300 mt-1">{totals.sent.toLocaleString("pt-BR")}</div>
               </div>
               <div className="rounded-md border border-slate-700/60 bg-slate-800/40 p-3">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">A disparar</div>
-                <div className="text-2xl font-bold text-amber-300 mt-1">{(totalProj - totalReal).toLocaleString("pt-BR")}</div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Pendentes no alvo</div>
+                <div className="text-2xl font-bold text-amber-300 mt-1">{totals.pending.toLocaleString("pt-BR")}</div>
+              </div>
+              <div className="rounded-md border border-slate-700/60 bg-slate-800/40 p-3">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Sem telefone</div>
+                <div className="text-2xl font-bold text-rose-300 mt-1">{totals.skipped.toLocaleString("pt-BR")}</div>
               </div>
             </div>
 
