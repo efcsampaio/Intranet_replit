@@ -125,9 +125,18 @@ Deno.serve(async (req) => {
     return DIAS_VENCIMENTO_K2.has(grupo);
   });
 
-  // Pula quem já tem título vencido em aberto (K2Cob)
+  // Pula quem já tem título vencido em aberto (K2Cob) OU já pagou algum
+  // título com vencimento no mês corrente (não faz sentido lembrar quem pagou).
   const contractIds = Array.from(new Set(candidatos.map((c: any) => c.ixc_contract_id).filter(Boolean)));
   const contratosEmAtraso = new Set<string>();
+  const contratosPagosMes = new Set<string>();
+  const iniMesSP = `${hoje.slice(0, 7)}-01`;
+  const proxMesSP = (() => {
+    const [y, m] = hoje.split("-").map(Number);
+    const nm = m === 12 ? 1 : m + 1;
+    const ny = m === 12 ? y + 1 : y;
+    return `${ny}-${String(nm).padStart(2, "0")}-01`;
+  })();
   if (contractIds.length > 0) {
     for (let i = 0; i < contractIds.length; i += 500) {
       const chunk = contractIds.slice(i, i + 500);
@@ -138,9 +147,21 @@ Deno.serve(async (req) => {
         .is("data_pagamento", null)
         .lt("data_vencimento", hoje);
       (atrs ?? []).forEach((r: any) => contratosEmAtraso.add(String(r.ixc_contract_id)));
+
+      const { data: pagos } = await supa
+        .from("k2cob_titulos_historico")
+        .select("ixc_contract_id")
+        .in("ixc_contract_id", chunk)
+        .not("data_pagamento", "is", null)
+        .gte("data_vencimento", iniMesSP)
+        .lt("data_vencimento", proxMesSP);
+      (pagos ?? []).forEach((r: any) => contratosPagosMes.add(String(r.ixc_contract_id)));
     }
   }
-  const elegiveis = candidatos.filter((t: any) => !contratosEmAtraso.has(String(t.ixc_contract_id)));
+  const elegiveis = candidatos.filter((t: any) => {
+    const cid = String(t.ixc_contract_id);
+    return !contratosEmAtraso.has(cid) && !contratosPagosMes.has(cid);
+  });
 
   // Enriquecimento IXC
   const clienteIds = Array.from(new Set(elegiveis.map((c: any) => c.ixc_cliente_id).filter(Boolean)));
