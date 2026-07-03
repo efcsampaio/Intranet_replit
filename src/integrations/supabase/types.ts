@@ -4498,6 +4498,16 @@ export type Database = {
           status: string
         }[]
       }
+      lembrete_d1_breakdown_mes: {
+        Args: { p_mes?: string }
+        Returns: {
+          dia_grupo: number
+          disparado: number
+          pendente: number
+          projecao: number
+          sem_telefone: number
+        }[]
+      }
       lembrete_d1_estimativa_mes: {
         Args: { p_mes?: string }
         Returns: {
