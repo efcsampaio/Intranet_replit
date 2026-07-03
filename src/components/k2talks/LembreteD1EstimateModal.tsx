@@ -18,9 +18,12 @@ interface Props {
   onOpenChange: (v: boolean) => void;
 }
 
-interface Row {
-  data_vencimento: string;
-  dispatch_status: string | null;
+interface BreakdownRow {
+  dia_grupo: number;
+  projecao: number;
+  disparado: number;
+  pendente: number;
+  sem_telefone: number;
 }
 
 interface Totals {
@@ -32,29 +35,17 @@ interface Totals {
 
 export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
   const [loading, setLoading] = useState(true);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [breakdown, setBreakdown] = useState<BreakdownRow[]>([]);
   const [totals, setTotals] = useState<Totals>({ proj: 0, sent: 0, pending: 0, skipped: 0 });
 
   useEffect(() => {
     if (!open) return;
     const load = async () => {
       setLoading(true);
-      // Mês corrente em SP
-      const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-      const y = nowSP.getFullYear();
-      const m = nowSP.getMonth();
-      const start = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-      const end = new Date(Date.UTC(y, m + 1, 1)).toISOString().slice(0, 10);
-      const [alvoRes, rpcRes] = await Promise.all([
-        supabase
-          .from("lembrete_vencimento_alvo")
-          .select("data_vencimento, dispatch_status")
-          .gte("data_vencimento", start)
-          .lt("data_vencimento", end)
-          .limit(50000),
+      const [rpcRes, brRes] = await Promise.all([
         (supabase.rpc as any)("lembrete_d1_estimativa_mes", {}),
+        (supabase.rpc as any)("lembrete_d1_breakdown_mes", {}),
       ]);
-      setRows((alvoRes.data ?? []) as Row[]);
       const r = (rpcRes.data ?? [])[0];
       setTotals({
         proj: Number(r?.total_titulos_mes ?? 0),
@@ -62,28 +53,25 @@ export function LembreteD1EstimateModal({ open, onOpenChange }: Props) {
         pending: Number(r?.pending_alvo ?? 0),
         skipped: Number(r?.skipped_alvo ?? 0),
       });
+      setBreakdown(((brRes.data ?? []) as BreakdownRow[]));
       setLoading(false);
     };
     load();
   }, [open]);
 
-  const { chartData } = useMemo(() => {
-    const grouped = new Map<string, { projecao: number; realizado: number }>();
-    for (const r of rows) {
-      const key = r.data_vencimento;
-      const cur = grouped.get(key) ?? { projecao: 0, realizado: 0 };
-      cur.projecao += 1;
-      if (r.dispatch_status === "sent") cur.realizado += 1;
-      grouped.set(key, cur);
-    }
-    const chartData = Array.from(grouped.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([data, v]) => {
-        const [_, mm, dd] = data.split("-");
-        return { label: `${dd}/${mm}`, ...v };
-      });
-    return { chartData };
-  }, [rows]);
+  const chartData = useMemo(() => {
+    // Garante sempre as 5 datas visíveis (05, 10, 15, 23, 30)
+    const fixed = [5, 10, 15, 23, 30];
+    const map = new Map(breakdown.map((b) => [Number(b.dia_grupo), b]));
+    return fixed.map((dia) => {
+      const b = map.get(dia);
+      return {
+        label: `Dia ${String(dia).padStart(2, "0")}`,
+        projecao: Number(b?.projecao ?? 0),
+        realizado: Number(b?.disparado ?? 0),
+      };
+    });
+  }, [breakdown]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
