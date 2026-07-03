@@ -199,6 +199,37 @@ export default function LembreteD1EnviadosModal({ open, onOpenChange, onOpenConv
             </TableBody>
           </Table>
         </ScrollArea>
+
+        {total > 0 && (
+          <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
+            <span>
+              Mostrando {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, total)} de {total}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                className="text-slate-300 hover:text-white hover:bg-slate-800"
+              >
+                Anterior
+              </Button>
+              <span className="text-slate-300">
+                Página {currentPage} / {totalPages}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                className="text-slate-300 hover:text-white hover:bg-slate-800"
+              >
+                Próxima
+              </Button>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
