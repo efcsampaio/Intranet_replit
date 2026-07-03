@@ -70,20 +70,25 @@ Deno.serve(async (req) => {
     // ------------------------------------------------------------------
     // Bloco 2 — Detectar quem já RENOVOU (sucesso)
     // ------------------------------------------------------------------
+    // NOTE: com 913+ conversas abertas, phoneSet estoura o limite do `.in()`
+    // do PostgREST (URL). Buscamos globalmente e filtramos em memória.
+    const phoneSetKey = new Set(phoneSet);
+
     const { data: renovadosRows } = await admin
       .from("contratos_renovacao")
       .select("cliente_telefone, ixc_contrato_id, status_negociacao, data_renovacao_ixc, status_internet, status_contrato")
-      .in("cliente_telefone", phoneSet)
       .in("status_internet", ["A", "CM", "CA", "FA"])
       .in("status_contrato", ["A", "I", "N"])
       .gte("data_renovacao_ixc", cutoff45)
-      .limit(5000);
+      .limit(20000);
 
     const renovadoByPhoneKey = new Map<string, any>();
     for (const r of renovadosRows ?? []) {
       const isRenovado = r.status_negociacao === "renovado" || (r.data_renovacao_ixc && r.data_renovacao_ixc >= cutoff45);
       if (!isRenovado) continue;
-      for (const v of phoneVariants(String(r.cliente_telefone || ""))) {
+      const variants = phoneVariants(String(r.cliente_telefone || ""));
+      if (!variants.some((v) => phoneSetKey.has(v))) continue;
+      for (const v of variants) {
         if (!renovadoByPhoneKey.has(v)) renovadoByPhoneKey.set(v, r);
       }
     }
@@ -94,14 +99,15 @@ Deno.serve(async (req) => {
     const { data: segundas } = await admin
       .from("renovacao_outreach")
       .select("phone, renovacao_id, sent_at, template_name, metadata")
-      .in("phone", phoneSet)
       .lte("sent_at", cutoff)
       .or("template_name.eq.renovacao_segunda_chamada_v1,metadata->>kind.eq.segunda_chamada")
       .order("sent_at", { ascending: false })
-      .limit(5000);
+      .limit(20000);
     const segundaByPhoneKey = new Map<string, { sent_at: string; renovacao_id: string | null }>();
     for (const r of segundas ?? []) {
-      for (const v of phoneVariants(String(r.phone || ""))) {
+      const variants = phoneVariants(String(r.phone || ""));
+      if (!variants.some((v) => phoneSetKey.has(v))) continue;
+      for (const v of variants) {
         if (!segundaByPhoneKey.has(v)) segundaByPhoneKey.set(v, { sent_at: r.sent_at, renovacao_id: r.renovacao_id });
       }
     }
