@@ -177,11 +177,6 @@ async function loadLembreteD1ActiveRows(): Promise<ConvRow[]> {
         last_message_at: conv.last_message_at ?? alvo?.dispatched_at ?? null,
       };
     })
-    .filter((row) => {
-      const alvo = targetByConv.get(row.id);
-      const status = (row.status || "").toLowerCase();
-      return !alvo?.encerrado_bot && !["closed", "encerrada", "encerrado", "finalizado", "finalizada"].includes(status);
-    })
     .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
 }
 
