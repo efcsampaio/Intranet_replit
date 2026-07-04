@@ -60,13 +60,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Auth: admin/supervisor OR service role (para cron)
+    // Auth: admin/supervisor OR cron secret (para agendamento noturno)
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const authHeader = req.headers.get("Authorization") ?? "";
     const bearer = authHeader.replace(/^Bearer\s+/i, "");
-    const isServiceRole = bearer && bearer === SERVICE_ROLE;
+    const cronSecret = Deno.env.get("RENOVACAO_CRON_SECRET") || "";
+    const cronHeader = req.headers.get("x-cron-secret") || "";
+    const isCron = cronSecret && (cronHeader === cronSecret || bearer === cronSecret);
 
-    if (!isServiceRole) {
+    if (!isCron) {
       const userClient = createClient(SUPABASE_URL, ANON_KEY, {
         global: { headers: { Authorization: authHeader } },
       });
