@@ -38,9 +38,66 @@ interface Metrics {
   disparados: number;
   falhas: number;
   clique_pix: number;
+  pix_pagos: number;
   clique_atendente: number;
   recebeu_sem_interagir: number;
   interagiram: number;
+}
+
+const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+const IXC_TOKEN =
+  Deno.env.get("IXC_API_TOKEN") || Deno.env.get("DEVLEM1_API_TOKEN") || "";
+
+const saoPauloToday = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+
+// Retorna true se o contrato NÃO tem mais títulos em aberto vencidos.
+async function isContractPaid(contractId: string): Promise<boolean> {
+  if (!IXC_TOKEN || !contractId) return false;
+  const today = saoPauloToday();
+  const grid = JSON.stringify([
+    { TB: "fn_areceber.id_contrato", OP: "=", P: String(contractId) },
+    { TB: "fn_areceber.status", OP: "=", P: "A" },
+    { TB: "fn_areceber.data_vencimento", OP: "<=", P: today },
+  ]);
+  try {
+    const res = await fetch(`${IXC_BASE_URL}/fn_areceber`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: `Basic ${btoa(IXC_TOKEN)}`,
+        ixcsoft: "listar",
+      },
+      body: new URLSearchParams({
+        qtype: "fn_areceber.id_contrato",
+        query: String(contractId),
+        oper: "=", page: "1", rp: "50",
+        sortname: "fn_areceber.data_vencimento", sortorder: "asc",
+        grid_param: grid,
+      }).toString(),
+    });
+    const j = await res.json().catch(() => null);
+    const regs = Array.isArray(j?.registros) ? j.registros : [];
+    return regs.length === 0;
+  } catch {
+    return false;
+  }
+}
+
+async function countPixPagos(contractIds: string[]): Promise<number> {
+  if (!contractIds.length) return 0;
+  const uniq = Array.from(new Set(contractIds.filter(Boolean).map(String)));
+  let pagos = 0;
+  const CONC = 6;
+  for (let i = 0; i < uniq.length; i += CONC) {
+    const slice = uniq.slice(i, i + CONC);
+    const results = await Promise.all(slice.map(isContractPaid));
+    pagos += results.filter(Boolean).length;
+  }
+  return pagos;
 }
 
 async function computeMetrics(
@@ -52,7 +109,7 @@ async function computeMetrics(
   // Alvos do dia (todos os que já tiveram data_disparo == dia)
   const { data: alvosDia } = await admin
     .from("lembrete_vencimento_alvo")
-    .select("id, dispatch_status, dispatched_at, motivo_encerramento, conversation_id")
+    .select("id, ixc_contract_id, dispatch_status, dispatched_at, motivo_encerramento, conversation_id")
     .eq("data_disparo", dateISO);
 
   const alvos = (alvosDia ?? []) as any[];
@@ -61,20 +118,39 @@ async function computeMetrics(
 
   const sentAlvos = alvos.filter((a) => a.dispatch_status === "sent" && inWindow(a.dispatched_at));
   const disparados = sentAlvos.length;
-  const falhas = alvos.filter((a) =>
-    (a.dispatch_status === "failed" || a.dispatch_status === "error") && inWindow(a.dispatched_at),
-  ).length;
+
+  // Falhas reais vêm via webhook Meta e ficam em lembrete_vencimento_outreach.wa_status='failed'.
+  // A coluna alvo.dispatch_status só marca falha quando o POST inicial ao Graph API dá erro,
+  // o que quase nunca ocorre — por isso o report antigo mostrava sempre 0.
+  const alvoIds = alvos.map((a) => a.id);
+  let falhas = 0;
+  if (alvoIds.length) {
+    const CHUNK = 200;
+    for (let i = 0; i < alvoIds.length; i += CHUNK) {
+      const slice = alvoIds.slice(i, i + CHUNK);
+      const { count } = await admin
+        .from("lembrete_vencimento_outreach")
+        .select("id", { count: "exact", head: true })
+        .in("alvo_id", slice)
+        .in("wa_status", ["failed", "error"])
+        .gte("created_at", sinceISO)
+        .lt("created_at", untilISO);
+      falhas += count ?? 0;
+    }
+  }
 
   const convIds = sentAlvos.map((a) => a.conversation_id).filter(Boolean) as string[];
 
   let clique_pix = 0;
   let clique_atendente = 0;
   let interagiram = 0;
+  let pix_pagos = 0;
+
+  const clickedPixAlvos = sentAlvos.filter((a) => a.motivo_encerramento === "cliente_solicitou_pix");
+  clique_pix = clickedPixAlvos.length;
+  pix_pagos = await countPixPagos(clickedPixAlvos.map((a) => a.ixc_contract_id));
 
   if (convIds.length) {
-    // Cliques em "quero pix" — motivo_encerramento marca o clique
-    clique_pix = sentAlvos.filter((a) => a.motivo_encerramento === "cliente_solicitou_pix").length;
-
     // Mensagens inbound do usuário — batch em chunks p/ não estourar URL
     const interSet = new Set<string>();
     const atendenteSet = new Set<string>();
@@ -103,8 +179,9 @@ async function computeMetrics(
 
   const recebeu_sem_interagir = Math.max(0, disparados - interagiram);
 
-  return { disparados, falhas, clique_pix, clique_atendente, recebeu_sem_interagir, interagiram };
+  return { disparados, falhas, clique_pix, pix_pagos, clique_atendente, recebeu_sem_interagir, interagiram };
 }
+
 
 function fmtBlock(title: string, m: Metrics): string {
   const taxa = m.disparados > 0 ? Math.round((m.interagiram / m.disparados) * 100) : 0;
