@@ -220,18 +220,46 @@ Deno.serve(async (req) => {
   const dupes = rows.length - dedupRows.length;
 
   if (!dryRun && dedupRows.length > 0) {
-    for (let i = 0; i < dedupRows.length; i += 500) {
-      const chunk = dedupRows.slice(i, i + 500);
+    // Split entre alvos novos e existentes para preservar dispatch_status
+    // (e demais estados) dos que já foram processados por dispatches
+    // anteriores. Sem isto, o upsert reverte 'sent' → 'pending' e o
+    // dispatch envia o mesmo template 2x pro mesmo cliente.
+    const contractIds = Array.from(new Set(dedupRows.map((r) => r.ixc_contract_id)));
+    const existingKeys = new Set<string>();
+    for (let i = 0; i < contractIds.length; i += 500) {
+      const chunk = contractIds.slice(i, i + 500);
+      const { data: exist, error: selErr } = await supa
+        .from("lembrete_vencimento_alvo")
+        .select("ixc_contract_id, data_vencimento")
+        .in("ixc_contract_id", chunk);
+      if (selErr) { console.error("[sync] select existing error:", selErr.message); break; }
+      (exist ?? []).forEach((e: any) => existingKeys.add(`${e.ixc_contract_id}|${e.data_vencimento}`));
+    }
+
+    const newRows = dedupRows.filter((r) => !existingKeys.has(`${r.ixc_contract_id}|${r.data_vencimento}`));
+    const updRows = dedupRows
+      .filter((r) => existingKeys.has(`${r.ixc_contract_id}|${r.data_vencimento}`))
+      .map(({ dispatch_status, ...rest }) => rest);
+
+    // 1) INSERT dos novos alvos (dispatch_status vem do payload: pending/skipped_no_phone)
+    for (let i = 0; i < newRows.length; i += 500) {
+      const chunk = newRows.slice(i, i + 500);
+      const { error } = await supa.from("lembrete_vencimento_alvo").insert(chunk);
+      if (error) { console.error("[sync] insert new error:", error.message); break; }
+      inseridos += chunk.length;
+    }
+
+    // 2) UPSERT dos existentes SEM dispatch_status (preserva estado atual:
+    //    sent, failed, motivo_encerramento, encerrado_bot, etc.)
+    for (let i = 0; i < updRows.length; i += 500) {
+      const chunk = updRows.slice(i, i + 500);
       const { error } = await supa
         .from("lembrete_vencimento_alvo")
         .upsert(chunk, { onConflict: "ixc_contract_id,data_vencimento" });
-      if (error) {
-        console.error("[sync] upsert error:", error.message);
-        break;
-      }
-      inseridos += chunk.length;
+      if (error) { console.error("[sync] upsert existing error:", error.message); break; }
     }
   }
+
 
   return new Response(
     JSON.stringify({
