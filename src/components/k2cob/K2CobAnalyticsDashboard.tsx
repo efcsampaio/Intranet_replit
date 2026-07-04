@@ -257,7 +257,7 @@ export default function K2CobAnalyticsDashboard() {
             <p className="text-xs text-muted-foreground">
               Cancelamentos e percentual sobre a base ativa do início do mês.
               A fatia <span className="text-amber-400 font-medium">âmbar</span> destaca quem cancelou com{" "}
-              <strong>contrato ainda vigente</strong> (data de renovação futura no dia do cancelamento) —
+              <strong>contrato ainda vigente</strong> (cancelamento dentro dos 12 meses após a data de renovação) —
               público-alvo direto da campanha de renovação.
             </p>
             {totalChurnVis > 0 && (
