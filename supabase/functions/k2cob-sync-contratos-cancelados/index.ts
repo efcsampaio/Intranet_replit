@@ -77,27 +77,65 @@ Deno.serve(async (req) => {
     cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
     const cutoffIso = cutoff.toISOString().slice(0, 10);
 
-    // Pega id_contrato dos cancelados que AINDA não estão em churn_contratos_hist
-    const { data: pendentes, error: eq } = await admin
-      .from("clientes_ixc")
-      .select("id_contrato, id_cliente, data_cancelamento, data_ativacao")
-      .not("data_cancelamento", "is", null)
-      .gte("data_cancelamento", cutoffIso)
-      .order("data_cancelamento", { ascending: false })
-      .limit(batchSize * maxBatches * 3);
-    if (eq) throw eq;
-    if (!pendentes?.length) return json({ ok: true, processed: 0, message: "sem cancelados no período" });
+    // 1) Carrega TODOS os id_contrato já sincronizados (paginado, PostgREST cap 1000/página)
+    const existentes = new Set<number>();
+    {
+      const pageSize = 1000;
+      let from = 0;
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { data, error } = await admin
+          .from("churn_contratos_hist")
+          .select("id_contrato")
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        if (!data?.length) break;
+        for (const r of data as any[]) existentes.add(Number(r.id_contrato));
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+    }
 
-    // Filtra os que já estão sincronizados
-    const ids = pendentes.map((r: any) => Number(r.id_contrato)).filter(Boolean);
-    const { data: jaExistentes } = await admin
-      .from("churn_contratos_hist")
-      .select("id_contrato")
-      .in("id_contrato", ids);
-    const existentes = new Set((jaExistentes ?? []).map((r: any) => Number(r.id_contrato)));
-    const faltantes = pendentes.filter((r: any) => !existentes.has(Number(r.id_contrato)));
+    // 2) Pagina clientes_ixc cancelados até acumular batchSize*maxBatches faltantes
+    const alvo = batchSize * maxBatches;
+    const faltantes: any[] = [];
+    let totalScan = 0;
+    {
+      const pageSize = 1000;
+      let from = 0;
+      // eslint-disable-next-line no-constant-condition
+      while (faltantes.length < alvo) {
+        const { data, error } = await admin
+          .from("clientes_ixc")
+          .select("id_contrato, id_cliente, data_cancelamento, data_ativacao")
+          .not("data_cancelamento", "is", null)
+          .gte("data_cancelamento", cutoffIso)
+          .not("id_contrato", "is", null)
+          .order("data_cancelamento", { ascending: false })
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        if (!data?.length) break;
+        totalScan += data.length;
+        for (const r of data as any[]) {
+          const idC = Number(r.id_contrato);
+          if (!idC || existentes.has(idC)) continue;
+          faltantes.push(r);
+          if (faltantes.length >= alvo) break;
+        }
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+    }
 
-    if (!faltantes.length) return json({ ok: true, processed: 0, message: "tudo já sincronizado" });
+    if (!faltantes.length) {
+      return json({
+        ok: true,
+        processed: 0,
+        ja_sincronizados: existentes.size,
+        scaneados: totalScan,
+        message: "tudo já sincronizado",
+      });
+    }
 
     // Processa em batches, buscando por id no IXC (cliente_contrato.id, OP=IN)
     let processed = 0;
