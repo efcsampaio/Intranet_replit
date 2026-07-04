@@ -185,15 +185,18 @@ async function computeMetrics(
 
 function fmtBlock(title: string, m: Metrics): string {
   const taxa = m.disparados > 0 ? Math.round((m.interagiram / m.disparados) * 100) : 0;
+  const taxaPago = m.clique_pix > 0 ? Math.round((m.pix_pagos / m.clique_pix) * 100) : 0;
   return (
     `${title}\n` +
     `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
+    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
     `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
     `📈 Interações totais: ${m.interagiram} (${taxa}%)`
   );
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
