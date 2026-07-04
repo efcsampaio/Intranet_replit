@@ -251,14 +251,35 @@ export default function K2CobAnalyticsDashboard() {
 
       {/* Churn chart */}
       <Card className="p-4">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div>
             <h3 className="text-sm font-semibold text-foreground">Churn mês a mês</h3>
             <p className="text-xs text-muted-foreground">
-              Cancelamentos e percentual sobre a base ativa do início do mês
+              Cancelamentos e percentual sobre a base ativa do início do mês.
+              A fatia <span className="text-amber-400 font-medium">âmbar</span> destaca quem cancelou com{" "}
+              <strong>contrato ainda vigente</strong> (data de renovação futura no dia do cancelamento) —
+              público-alvo direto da campanha de renovação.
             </p>
+            {totalChurnVis > 0 && (
+              <p className="text-[11px] text-amber-300/80 mt-1">
+                No período: <strong>{totalVigenteVis}</strong> de <strong>{totalChurnVis}</strong> cancelamentos
+                ({pctMedioVigente}%) aconteceram com contrato vigente.
+              </p>
+            )}
           </div>
-          <VariationBadge value={churnVar} />
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleSyncCancelados}
+              disabled={syncingCancelados}
+              className="gap-2"
+            >
+              {syncingCancelados ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+              Sync contratos de cancelados
+            </Button>
+            <VariationBadge value={churnVar} />
+          </div>
         </div>
         <ResponsiveContainer width="100%" height={280}>
           <ComposedChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
@@ -275,7 +296,21 @@ export default function K2CobAnalyticsDashboard() {
               }}
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Bar yAxisId="left" dataKey="churn_qtd" name="Cancelados" fill="#ef4444" radius={[4, 4, 0, 0]} />
+            <Bar
+              yAxisId="left"
+              dataKey="churn_vigente_qtd"
+              stackId="churn"
+              name="Cancelados c/ contrato vigente"
+              fill="#f59e0b"
+            />
+            <Bar
+              yAxisId="left"
+              dataKey="churn_nao_vigente_qtd"
+              stackId="churn"
+              name="Cancelados c/ contrato encerrado"
+              fill="#ef4444"
+              radius={[4, 4, 0, 0]}
+            />
             <Line
               yAxisId="right"
               type="monotone"
@@ -287,6 +322,7 @@ export default function K2CobAnalyticsDashboard() {
           </ComposedChart>
         </ResponsiveContainer>
       </Card>
+
 
       {/* Inadimplencia chart */}
       <Card className="p-4">
