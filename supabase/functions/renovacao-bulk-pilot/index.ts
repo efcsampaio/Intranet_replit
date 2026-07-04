@@ -160,6 +160,12 @@ Deno.serve(async (req) => {
     // Padrão true — todo disparo de renovação agora é exclusivo da Cecília IA.
     const aiPilot = body?.ai_pilot !== false;
     const queueKey = aiPilot ? "renov_ia" : "renovacao";
+    // Reciclagem: além de 'pendente' (mailing virgem), inclui contratos já
+    // tocados que ficaram órfãos entre os crons especializados.
+    // Cooldown em dias desde ultimo_contato_at para não repetir logo em seguida.
+    const includeRecycled = body?.include_recycled !== false; // default true
+    const cooldownEmNegociacaoDays = Math.max(1, Number(body?.cooldown_em_negociacao_days ?? 14));
+    const cooldownAguardandoDays = Math.max(1, Number(body?.cooldown_aguardando_days ?? 21));
 
     const creds = getCloudCredentials();
     if (!creds && !dryRun) {
