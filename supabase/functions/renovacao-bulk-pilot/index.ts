@@ -241,16 +241,26 @@ Deno.serve(async (req) => {
           r.cliente_telefone = await enrichPhoneFromIxc(admin, IXC_TOKEN, r);
         }
       }
+      const breakdown = {
+        virgem: candidatos.filter((r: any) => String(r.status_negociacao) === "pendente").length,
+        em_negociacao: candidatos.filter((r: any) => String(r.status_negociacao) === "em_negociacao").length,
+        aguardando_novo_contato: candidatos.filter((r: any) => String(r.status_negociacao) === "aguardando_novo_contato").length,
+      };
       return new Response(JSON.stringify({
         ok: true, dry_run: true, plano,
         pool_size: pool?.length ?? 0,
         ja_enviados_hoje: excluidos.size,
         candidatos: candidatos.length,
         escolhidos: Math.min(limit, candidatos.length),
+        breakdown,
+        include_recycled: includeRecycled,
+        cooldowns: { em_negociacao_days: cooldownEmNegociacaoDays, aguardando_days: cooldownAguardandoDays },
         preview: previewRows.map((r: any) => ({
           renovacao_id: r.id,
           cliente_nome: r.cliente_nome,
           telefone: r.cliente_telefone,
+          status_negociacao: r.status_negociacao,
+          ultimo_contato_at: r.ultimo_contato_at,
           dias_para_vencer: r.dias_para_vencer,
         })),
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
