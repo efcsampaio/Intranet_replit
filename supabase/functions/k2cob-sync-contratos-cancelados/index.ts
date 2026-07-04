@@ -183,6 +183,12 @@ Deno.serve(async (req) => {
           data_cancelamento: meta?.data_cancelamento ?? null,
           fidelidade_meses: toNumber(rec.fidelidade) ? Math.round(toNumber(rec.fidelidade)!) : null,
           status_contrato: cleanText(rec.status),
+          motivo_cancelamento:
+            cleanText(rec.motivo_cancelamento) ??
+            cleanText(rec.motivo_desconexao) ??
+            cleanText(rec.obs) ??
+            cleanText(rec.observacoes) ??
+            null,
           synced_at: new Date().toISOString(),
         };
       });
