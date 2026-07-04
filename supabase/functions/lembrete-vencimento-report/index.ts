@@ -102,56 +102,77 @@ async function countPixPagos(contractIds: string[]): Promise<number> {
 
 async function computeMetrics(
   admin: ReturnType<typeof createClient>,
-  dateISO: string,
+  _dateISO: string,
   sinceISO: string,
   untilISO: string,
 ): Promise<Metrics> {
-  // Alvos do dia (todos os que já tiveram data_disparo == dia)
-  const { data: alvosDia } = await admin
-    .from("lembrete_vencimento_alvo")
-    .select("id, ixc_contract_id, dispatch_status, dispatched_at, motivo_encerramento, conversation_id")
-    .eq("data_disparo", dateISO);
+  // Fonte de verdade = lembrete_vencimento_outreach. A coluna
+  // lembrete_vencimento_alvo.dispatch_status é reciclada pelo planner
+  // (volta a 'pending' em novos ciclos), então não serve pra contagem
+  // histórica. Cada dispatch bem-sucedido gera 1 linha em outreach.
+  const outreachRows: any[] = [];
+  const PAGE = 1000;
+  let from = 0;
+  // paginação simples até 5000 (nunca deve estourar num dia)
+  for (let i = 0; i < 5; i++) {
+    const { data, error } = await admin
+      .from("lembrete_vencimento_outreach")
+      .select("alvo_id, wa_status, created_at, conversation_id")
+      .gte("created_at", sinceISO)
+      .lt("created_at", untilISO)
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) { console.error("[report] outreach page err", error); break; }
+    const rows = (data ?? []) as any[];
+    outreachRows.push(...rows);
+    if (rows.length < PAGE) break;
+    from += PAGE;
+  }
 
-  const alvos = (alvosDia ?? []) as any[];
-  // Filtra pela janela via dispatched_at (para "última meia hora" usa a janela; para dia inteiro sinceISO<=start do dia)
-  const inWindow = (ts?: string | null) => !!ts && ts >= sinceISO && ts < untilISO;
+  const failedRows = outreachRows.filter((o) => o.wa_status === "failed" || o.wa_status === "error");
+  const sentRows = outreachRows.filter((o) => o.wa_status && !["failed", "error"].includes(o.wa_status));
 
-  const sentAlvos = alvos.filter((a) => a.dispatch_status === "sent" && inWindow(a.dispatched_at));
-  const disparados = sentAlvos.length;
+  const falhas = failedRows.length;
+  // "Disparados" = alvos únicos com pelo menos 1 outreach bem-sucedido na janela
+  const sentAlvoIds = Array.from(new Set(sentRows.map((o) => o.alvo_id).filter(Boolean)));
+  const disparados = sentAlvoIds.length;
 
-  // Falhas reais vêm via webhook Meta e ficam em lembrete_vencimento_outreach.wa_status='failed'.
-  // A coluna alvo.dispatch_status só marca falha quando o POST inicial ao Graph API dá erro,
-  // o que quase nunca ocorre — por isso o report antigo mostrava sempre 0.
-  const alvoIds = alvos.map((a) => a.id);
-  let falhas = 0;
-  if (alvoIds.length) {
+  // Busca dados dos alvos para clique_pix / pix_pagos
+  const alvoInfo = new Map<string, { ixc_contract_id: string | null; motivo_encerramento: string | null; conversation_id: string | null }>();
+  if (sentAlvoIds.length) {
     const CHUNK = 200;
-    for (let i = 0; i < alvoIds.length; i += CHUNK) {
-      const slice = alvoIds.slice(i, i + CHUNK);
-      const { count } = await admin
-        .from("lembrete_vencimento_outreach")
-        .select("id", { count: "exact", head: true })
-        .in("alvo_id", slice)
-        .in("wa_status", ["failed", "error"])
-        .gte("created_at", sinceISO)
-        .lt("created_at", untilISO);
-      falhas += count ?? 0;
+    for (let i = 0; i < sentAlvoIds.length; i += CHUNK) {
+      const slice = sentAlvoIds.slice(i, i + CHUNK);
+      const { data } = await admin
+        .from("lembrete_vencimento_alvo")
+        .select("id, ixc_contract_id, motivo_encerramento, conversation_id")
+        .in("id", slice);
+      for (const a of (data ?? []) as any[]) {
+        alvoInfo.set(a.id, {
+          ixc_contract_id: a.ixc_contract_id,
+          motivo_encerramento: a.motivo_encerramento,
+          conversation_id: a.conversation_id,
+        });
+      }
     }
   }
 
-  const convIds = sentAlvos.map((a) => a.conversation_id).filter(Boolean) as string[];
+  // conversation_id pode estar em outreach ou no alvo — usa union
+  const convIdsSet = new Set<string>();
+  for (const o of sentRows) if (o.conversation_id) convIdsSet.add(o.conversation_id);
+  for (const info of alvoInfo.values()) if (info.conversation_id) convIdsSet.add(info.conversation_id);
+  const convIds = Array.from(convIdsSet);
 
-  let clique_pix = 0;
+  const clickedPixAlvoIds = sentAlvoIds.filter((id) => alvoInfo.get(id)?.motivo_encerramento === "cliente_solicitou_pix");
+  const clique_pix = clickedPixAlvoIds.length;
+  const pix_pagos = await countPixPagos(
+    clickedPixAlvoIds.map((id) => alvoInfo.get(id)?.ixc_contract_id).filter(Boolean) as string[],
+  );
+
   let clique_atendente = 0;
   let interagiram = 0;
-  let pix_pagos = 0;
-
-  const clickedPixAlvos = sentAlvos.filter((a) => a.motivo_encerramento === "cliente_solicitou_pix");
-  clique_pix = clickedPixAlvos.length;
-  pix_pagos = await countPixPagos(clickedPixAlvos.map((a) => a.ixc_contract_id));
 
   if (convIds.length) {
-    // Mensagens inbound do usuário — batch em chunks p/ não estourar URL
     const interSet = new Set<string>();
     const atendenteSet = new Set<string>();
     const CHUNK = 100;
@@ -181,6 +202,7 @@ async function computeMetrics(
 
   return { disparados, falhas, clique_pix, pix_pagos, clique_atendente, recebeu_sem_interagir, interagiram };
 }
+
 
 
 function fmtBlock(title: string, m: Metrics): string {
