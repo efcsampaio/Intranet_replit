@@ -2825,7 +2825,7 @@ export type Database = {
           {
             foreignKeyName: "lembrete_vencimento_outreach_alvo_id_fkey"
             columns: ["alvo_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "lembrete_vencimento_alvo"
             referencedColumns: ["id"]
           },
