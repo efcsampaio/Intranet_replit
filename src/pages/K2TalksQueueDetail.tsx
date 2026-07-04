@@ -100,8 +100,6 @@ interface ConvRow {
   assigned_name?: string | null;
 }
 
-const LEMBRETE_D1_CLOSED_STATUSES = ["closed", "encerrada", "encerrado", "finalizado", "finalizada"];
-
 function todaySPDate() {
   return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
     .toISOString()
@@ -112,10 +110,6 @@ function startOfTodaySPISO() {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   d.setHours(0, 0, 0, 0);
   return d.toISOString();
-}
-
-function isClosedWhatsappStatus(status: string | null | undefined) {
-  return LEMBRETE_D1_CLOSED_STATUSES.includes((status || "").toLowerCase());
 }
 
 function chunkArray<T>(values: T[], size = 250) {
@@ -189,10 +183,6 @@ async function loadLembreteD1ActiveConversations(): Promise<ConvRow[]> {
         last_message_at: conv.last_message_at ?? alvo?.dispatched_at ?? null,
         unread_count: null,
       } as ConvRow;
-    })
-    .filter((row) => {
-      const alvo = targetByConv.get(row.id);
-      return !alvo?.encerrado_bot && !isClosedWhatsappStatus(row.status);
     })
     .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
 }
