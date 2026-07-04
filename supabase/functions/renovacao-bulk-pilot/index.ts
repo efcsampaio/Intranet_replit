@@ -160,6 +160,12 @@ Deno.serve(async (req) => {
     // Padrão true — todo disparo de renovação agora é exclusivo da Cecília IA.
     const aiPilot = body?.ai_pilot !== false;
     const queueKey = aiPilot ? "renov_ia" : "renovacao";
+    // Reciclagem: além de 'pendente' (mailing virgem), inclui contratos já
+    // tocados que ficaram órfãos entre os crons especializados.
+    // Cooldown em dias desde ultimo_contato_at para não repetir logo em seguida.
+    const includeRecycled = body?.include_recycled !== false; // default true
+    const cooldownEmNegociacaoDays = Math.max(1, Number(body?.cooldown_em_negociacao_days ?? 14));
+    const cooldownAguardandoDays = Math.max(1, Number(body?.cooldown_aguardando_days ?? 21));
 
     const creds = getCloudCredentials();
     if (!creds && !dryRun) {
@@ -186,11 +192,14 @@ Deno.serve(async (req) => {
     // Bloqueado (status_internet != 'A') ou contrato não-ativo NÃO interessa.
     // Vencido: data_expiracao já passou (dias_para_vencer <= 0).
     const hojeISO = new Date().toISOString().slice(0, 10);
+    const statusList = includeRecycled
+      ? ["pendente", "em_negociacao", "aguardando_novo_contato"]
+      : ["pendente"];
     const { data: pool, error: poolErr } = await admin
       .from("contratos_renovacao")
       .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao, ultimo_contato_at")
       .eq("plano_nome", plano)
-      .eq("status_negociacao", "pendente")
+      .in("status_negociacao", statusList)
       .eq("status_contrato", "A")
       .eq("status_internet", "A")
       .not("data_expiracao", "is", null)
@@ -203,7 +212,24 @@ Deno.serve(async (req) => {
     // Mantém ordem por ultimo_contato_at: quem nunca foi contatado vem primeiro,
     // quem foi contatado recentemente (ex.: segunda chamada encerrada sem
     // interação) vai para o FINAL da fila de mailing.
-    const candidatos = (pool ?? []).filter((r: any) => !excluidos.has(r.id));
+    // Cooldown por status_negociacao: reciclagem só entra se ultimo_contato_at
+    // for mais antigo que o cooldown configurado.
+    const nowMs = Date.now();
+    const cooldownMsByStatus: Record<string, number> = {
+      pendente: 0,
+      em_negociacao: cooldownEmNegociacaoDays * 86400_000,
+      aguardando_novo_contato: cooldownAguardandoDays * 86400_000,
+    };
+    const passesCooldown = (r: any): boolean => {
+      const st = String(r.status_negociacao ?? "").toLowerCase();
+      const cd = cooldownMsByStatus[st] ?? 0;
+      if (cd === 0) return true;
+      if (!r.ultimo_contato_at) return true;
+      return (nowMs - new Date(r.ultimo_contato_at).getTime()) >= cd;
+    };
+    const candidatos = (pool ?? [])
+      .filter((r: any) => !excluidos.has(r.id))
+      .filter(passesCooldown);
     // Para dry-run, mostra os primeiros candidatos (enriquece os 5 primeiros para o preview)
     const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
 
@@ -215,16 +241,26 @@ Deno.serve(async (req) => {
           r.cliente_telefone = await enrichPhoneFromIxc(admin, IXC_TOKEN, r);
         }
       }
+      const breakdown = {
+        virgem: candidatos.filter((r: any) => String(r.status_negociacao) === "pendente").length,
+        em_negociacao: candidatos.filter((r: any) => String(r.status_negociacao) === "em_negociacao").length,
+        aguardando_novo_contato: candidatos.filter((r: any) => String(r.status_negociacao) === "aguardando_novo_contato").length,
+      };
       return new Response(JSON.stringify({
         ok: true, dry_run: true, plano,
         pool_size: pool?.length ?? 0,
         ja_enviados_hoje: excluidos.size,
         candidatos: candidatos.length,
         escolhidos: Math.min(limit, candidatos.length),
+        breakdown,
+        include_recycled: includeRecycled,
+        cooldowns: { em_negociacao_days: cooldownEmNegociacaoDays, aguardando_days: cooldownAguardandoDays },
         preview: previewRows.map((r: any) => ({
           renovacao_id: r.id,
           cliente_nome: r.cliente_nome,
           telefone: r.cliente_telefone,
+          status_negociacao: r.status_negociacao,
+          ultimo_contato_at: r.ultimo_contato_at,
           dias_para_vencer: r.dias_para_vencer,
         })),
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -343,7 +379,7 @@ Deno.serve(async (req) => {
             failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
             meta_message_id: result.messageId ?? null,
             triggered_by: actorId,
-            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova, ai_pilot: aiPilot, queue_key: queueKey },
+            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova, ai_pilot: aiPilot, queue_key: queueKey, kind: String(row.status_negociacao) === "pendente" ? "virgem" : "reciclagem", origem_status: row.status_negociacao },
           });
 
           if (result.ok) {

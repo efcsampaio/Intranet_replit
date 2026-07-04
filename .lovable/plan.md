@@ -1,59 +1,95 @@
-## Escopo
+## Objetivo
 
-Retomar a ferramenta Lembrete D-1 alinhada às regras enviadas:
+1. Consolidar a **estimativa real de disparos Renov_IA para amanhã (sábado 04/07)** por fonte/cron.
+2. **Ampliar o `renovacao-bulk-pilot`** para também alcançar contratos em `em_negociacao` e `aguardando_novo_contato` (base "reciclável"), com cooldown para evitar spam.
 
-- Persona única: **Isabela** (a mesma do K2Cob). Removo referências a "Sofia".
-- Base K2 tem **5 datas fixas de vencimento**: dias **5, 10, 15, 23 e 30** (confirmei via `k2cob_titulos_historico`).
-- **Data de disparo** = último dia útil (seg–sáb) anterior ao vencimento; domingo empurra vencimento pra segunda, então disparo cai no sábado (ex.: vencimento 05/jul/dom → sábado 04/jul).
-- Template novo Sorte em Dia com header vídeo (você anexa depois na Meta) e 2 botões: **Clique para gerar PIX** / **Falar com atendente**.
-- Fluxos de ação após o clique (PIX ou atendente) reescritos conforme especificação.
-- Alerta visual vermelho na conversa K2Cob quando handoff for por insatisfação/risco de churn.
+---
 
-## Mudanças no backend
+## Parte 1 — Estimativa amanhã (o que já é fato)
 
-### 1. Schema (migração)
+### Base "200 MEGAS" (piloto ATIVO hoje — 825 disparos)
 
-- `lembrete_vencimento_alvo`:
-  - `data_disparo date` (índice) — dia útil calculado pelo sync.
-  - `encerrado_bot boolean default false` + `motivo_encerramento text` — para bloquear novas respostas do bot após PIX enviado.
-- `k2cob_conversations`:
-  - `prioridade text` (`normal` | `alta`) default `normal` — badge vermelha na UI.
+| Fonte | Cron | Elegíveis agora | Estimativa amanhã |
+|---|---|---|---|
+| `bulk-pilot` (novos `pendente`) | horário comercial | **0** | 0 |
+| `renovacao-ai-segunda-chamada` (24h-168h após 1º toque) | 9h-18h seg-sex | **470 candidatos** | 0 sábado (janela é dias úteis) |
+| `renovacao-ai-reengajar` (conversas silenciosas) | horário comercial | 1.045 conversas abertas | ~0-50 (só quem entra em silêncio dentro do dia) |
+| `renovacao-ai-encerrar-sem-interacao` | limpeza | ~centenas | não gera disparo (encerra) |
 
-### 2. `lembrete-vencimento-sync`
+**Total esperado 200 MEGAS amanhã (sábado):** próximo de **0** — segunda-chamada e reengajar não rodam em fim de semana pela janela Meta.
 
-- Passa a buscar títulos cujo `data_vencimento` esteja nos próximos ~10 dias e caia nos dias 5/10/15/23/30.
-- Calcula `data_disparo` = último dia útil (seg–sáb, pula domingo) anterior ao vencimento.
-- Mantém filtro "pula quem já tem título vencido em aberto" (esse é K2Cob).
-- Upsert por `(ixc_contract_id, data_vencimento)`.
+### Base "200 MEGAS PLUS" (mailing virgem — piloto NOVO)
 
-### 3. `lembrete-vencimento-dispatch`
+| Fonte | Cron | Elegíveis | Estimativa amanhã |
+|---|---|---|---|
+| `renovacao-enrich-phone-bulk` (enriquece IXC) | 02h/03h/04h SP | 762 sem telefone | ~650-720 telefones novos |
+| `bulk-pilot` (dispara após enriquecer) | horário comercial | 0 hoje → ~650-720 pós-enrich | **~0 sábado** (mesma restrição de janela) |
 
-- Seleciona apenas alvos com `data_disparo = hoje` (SP) e `dispatch_status='pending'`.
-- Novo template: `k2_isabela_lembrete_d1` (nome tentativo — payload deixado pronto pra você aprovar na Meta) com **header video**, 1 variável (`{{nome}}`) no body e 2 botões quick-reply.
-- Registra a mensagem espelhada na `whatsapp_messages` já com o texto renderizado da campanha Sorte em Dia.
+**Total esperado 200 MEGAS PLUS amanhã (sábado):** enriquecimento acontece de madrugada, mas o disparo em si só vai começar **segunda-feira 06/07** se o `bulk-pilot` só rodar em dias úteis.
 
-### 4. `lembrete-vencimento-ai-respond`
+### Total consolidado amanhã (sábado)
 
-- Persona **Isabela** (unifica com K2Cob; removo strings da Sofia).
-- Botão **PIX**: gera/reutiliza PIX, envia código, envia mensagem de agradecimento reforçando a campanha Sorte em Dia + link `https://wa.me/5508005912660`, marca `encerrado_bot=true`/`motivo='cliente_solicitou_pix'`, ignora mensagens seguintes nesse canal.
-- Botão **Atendente**: Isabela conduz a conversa, tenta resolver. Se detectar intenção de handoff (dúvida financeira, pedido de negociação, desconto, cancelamento etc.), transfere para fila **k2cob** carregando o histórico + resumo.
-- Se LLM identificar tom de **insatisfação/nervoso/risco de churn** (nova tool `handoff_cobranca_alerta`), abre conversa em `k2cob_conversations` com `prioridade='alta'`.
+- **Renov_IA:** provavelmente ~0 disparos (todas as engines respeitam janela dias úteis 9h-18h)
+- **Lembrete D-1:** 1.089 pendentes às 10h SP (sábado é dia útil pra lembrete, e vencimento 05/07 domingo empurrou pra 04/07)
 
-### 5. Cron (uma vez, insert manual — contém URL + anon key)
+> Confirmarei antes de implementar: se `bulk-pilot` **está** ativo aos sábados (não vi essa restrição no código), o número muda drasticamente. Vou verificar isso na primeira execução da task.
 
-- 09:30 SP → chama `lembrete-vencimento-sync` (popula alvos do dia).
-- 10:00 SP → chama `lembrete-vencimento-dispatch` em lotes.
+---
 
-## Mudanças no frontend
+## Parte 2 — Ampliar `bulk-pilot` para base reciclável
 
-- `K2CobChatPanel` / lista de conversas K2Cob: badge vermelha + borda destacada quando `prioridade='alta'`.
-- Sem novas telas — a fila `lembrete_d1` existente em K2Talks continua funcionando (`K2TalksQueueDetail` já resolve nomes via `lembrete_vencimento_alvo`).
+### Problema
 
-## Fora do escopo desta rodada
+O filtro atual do `renovacao-bulk-pilot` é rígido:
+```
+status_negociacao = 'pendente'
+```
 
-- Upload/registro do vídeo na Meta (você anexará ao aprovar o template).
-- Ajuste fino do copy do handoff visual (badge simples primeiro; push ao supervisor fica pra próxima se quiser).
+Isso exclui **1.065 contratos "200 MEGAS"** que já foram tocados alguma vez:
+- 1.047 em `em_negociacao` (respondeu algo mas não fechou)
+- 18 em `aguardando_novo_contato` (parou de responder)
 
-## Entregável extra
+Esses contratos ficam órfãos entre os crons especializados: o `segunda-chamada` só toca uma vez, o `reengajar` só age em silêncio dentro da mesma conversa aberta. Passado esse ciclo, o contrato "morre" sem novo disparo.
 
-Documento curto no chat com o **payload JSON pronto** do template `k2_isabela_lembrete_d1` (texto + botões + header video) para você colar no Meta Business Manager.
+### Mudança proposta
+
+Ampliar o filtro do `bulk-pilot` para considerar 3 status, com **cooldown por status** (evita repetir logo em seguida):
+
+| status_negociacao | Cooldown mínimo desde `ultimo_contato_at` |
+|---|---|
+| `pendente` | sem cooldown (comportamento atual) |
+| `em_negociacao` | **≥ 14 dias** |
+| `aguardando_novo_contato` | **≥ 21 dias** |
+
+Também aceito por body param `include_recycled: boolean` (default `true`) para permitir desligar rápido se der problema. E `cooldown_em_negociacao_days` / `cooldown_aguardando_days` overrideáveis.
+
+### Ordenação
+
+Mantém `ORDER BY ultimo_contato_at ASC NULLS FIRST` — quem nunca falou vem primeiro, quem foi tocado há mais tempo vem em seguida, recém-tocados no fim.
+
+### Guard-rails
+
+- Continua respeitando o `renovacao_outreach` do dia (não dispara 2× no mesmo dia).
+- Continua respeitando `crm_blacklist` e cooldown global de outbound (via `_shared/outbound-guard.ts`).
+- Adiciona label `metadata.kind = 'reciclagem'` no `renovacao_outreach` para telemetria — permite medir se reciclagem converte pior/melhor que virgem.
+
+---
+
+## Arquivos modificados
+
+- `supabase/functions/renovacao-bulk-pilot/index.ts` — ampliar query do pool + parâmetros de cooldown + tag de reciclagem no log.
+
+Nenhuma mudança de schema, nenhuma mudança em frontend.
+
+---
+
+## Como validar
+
+1. Rodar `dry_run: true` com `plano_nome: "200 MEGAS"` e ver quantos entram na lista (esperado > 0 agora que `em_negociacao` está incluso).
+2. Rodar 1 lote pequeno (`limit: 30`) fora da janela crítica.
+3. Conferir na `renovacao_outreach` a distribuição de `metadata->>kind` (virgem vs reciclagem).
+
+## Fora de escopo
+
+- Não vou mexer nos crons especializados (`segunda-chamada`, `reengajar`, `encerrar`).
+- Não vou alterar a janela dias úteis do `bulk-pilot` (se estiver ativa) — se você quiser rodar aos sábados, tratamos em turno separado.
