@@ -379,7 +379,7 @@ Deno.serve(async (req) => {
             failure_reason: result.ok ? null : (result.error ?? "send_failed").slice(0, 500),
             meta_message_id: result.messageId ?? null,
             triggered_by: actorId,
-            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova, ai_pilot: aiPilot, queue_key: queueKey },
+            metadata: { pilot_run_id: runId, velocidade_atual: velocidadeAtual, velocidade_nova: velocidadeNova, ai_pilot: aiPilot, queue_key: queueKey, kind: String(row.status_negociacao) === "pendente" ? "virgem" : "reciclagem", origem_status: row.status_negociacao },
           });
 
           if (result.ok) {
