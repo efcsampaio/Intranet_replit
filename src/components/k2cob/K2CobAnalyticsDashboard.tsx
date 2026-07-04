@@ -388,6 +388,7 @@ export default function K2CobAnalyticsDashboard() {
       </p>
 
       <K2CobMesBreakdownModal mes={selectedMes} onClose={() => setSelectedMes(null)} />
+      <K2CobChurnVigenteMotivosModal mes={motivosMes} onClose={() => setMotivosMes(null)} />
     </div>
   );
 }
