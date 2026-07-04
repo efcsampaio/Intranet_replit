@@ -400,6 +400,7 @@ export type Database = {
           fidelidade_meses: number | null
           id_cliente: number | null
           id_contrato: number
+          motivo_cancelamento: string | null
           status_contrato: string | null
           synced_at: string
         }
@@ -410,6 +411,7 @@ export type Database = {
           fidelidade_meses?: number | null
           id_cliente?: number | null
           id_contrato: number
+          motivo_cancelamento?: string | null
           status_contrato?: string | null
           synced_at?: string
         }
@@ -420,6 +422,7 @@ export type Database = {
           fidelidade_meses?: number | null
           id_cliente?: number | null
           id_contrato?: number
+          motivo_cancelamento?: string | null
           status_contrato?: string | null
           synced_at?: string
         }
@@ -4448,6 +4451,13 @@ export type Database = {
         Returns: string
       }
       k2cob_bucket_order: { Args: { p_key: string }; Returns: number }
+      k2cob_churn_vigente_motivos: {
+        Args: { p_mes: string }
+        Returns: {
+          fonte: string
+          qtd: number
+        }[]
+      }
       k2cob_claim: { Args: { _conversation_id: string }; Returns: boolean }
       k2cob_close: {
         Args: { _conversation_id: string; _note?: string; _outcome?: string }

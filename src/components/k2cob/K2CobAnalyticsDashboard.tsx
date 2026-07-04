@@ -19,6 +19,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  LabelList,
 } from "recharts";
 import {
   TrendingDown,
@@ -31,6 +32,7 @@ import {
 } from "lucide-react";
 import { useK2CobAnalytics } from "@/hooks/useK2CobAnalytics";
 import K2CobMesBreakdownModal from "./K2CobMesBreakdownModal";
+import K2CobChurnVigenteMotivosModal from "./K2CobChurnVigenteMotivosModal";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,39 +90,21 @@ export default function K2CobAnalyticsDashboard() {
 
   const chartData = useMemo(
     () =>
-      rows.map((r) => ({
-        ...r,
-        label: fmtMonth(r.mes),
-        churn_nao_vigente_qtd: Math.max(0, (r.churn_qtd ?? 0) - (r.churn_vigente_qtd ?? 0)),
-      })),
+      rows.map((r) => {
+        const total = r.churn_qtd ?? 0;
+        const vig = r.churn_vigente_qtd ?? 0;
+        return {
+          ...r,
+          label: fmtMonth(r.mes),
+          churn_nao_vigente_qtd: Math.max(0, total - vig),
+          vigente_pct_label: total > 0 && vig > 0 ? `${Math.round((vig / total) * 100)}%` : "",
+        };
+      }),
     [rows],
   );
 
-  const [syncingCancelados, setSyncingCancelados] = useState(false);
-  const handleSyncCancelados = async () => {
-    setSyncingCancelados(true);
-    toast.info("Puxando contratos dos cancelados no IXC…");
-    try {
-      let totalInserted = 0;
-      let loops = 0;
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        loops++;
-        const { data, error } = await supabase.functions.invoke("k2cob-sync-contratos-cancelados", {
-          body: { months, batch_size: 200, max_batches: 6 },
-        });
-        if (error) throw error;
-        totalInserted += (data as any)?.inserted ?? 0;
-        if (!(data as any)?.incompleto || loops >= 8) break;
-      }
-      toast.success(`Sync concluído: ${totalInserted} contratos importados.`);
-      refresh();
-    } catch (e: any) {
-      toast.error(`Falha no sync: ${e?.message ?? e}`);
-    } finally {
-      setSyncingCancelados(false);
-    }
-  };
+  const [motivosMes, setMotivosMes] = useState<string | null>(null);
+
 
   const totalVigenteVis = chartData.reduce((a, r) => a + (r.churn_vigente_qtd ?? 0), 0);
   const totalChurnVis = chartData.reduce((a, r) => a + (r.churn_qtd ?? 0), 0);
@@ -267,21 +251,23 @@ export default function K2CobAnalyticsDashboard() {
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={handleSyncCancelados}
-              disabled={syncingCancelados}
-              className="gap-2 bg-amber-500 text-slate-900 hover:bg-amber-400 border-0"
-            >
-              {syncingCancelados ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-              Sync contratos de cancelados
-            </Button>
-            <VariationBadge value={churnVar} />
-          </div>
+          <VariationBadge value={churnVar} />
         </div>
+        <p className="text-[11px] text-muted-foreground mb-2">
+          Clique em uma barra para ver os motivos dos cancelamentos com contrato vigente.
+        </p>
         <ResponsiveContainer width="100%" height={280}>
-          <ComposedChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <ComposedChart
+            data={chartData}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+            onClick={(state: any) => {
+              const idx = state?.activeTooltipIndex;
+              if (typeof idx === "number" && chartData[idx]) {
+                setMotivosMes(chartData[idx].mes);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
             <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
             <YAxis yAxisId="left" stroke="#64748b" fontSize={11} />
@@ -301,7 +287,15 @@ export default function K2CobAnalyticsDashboard() {
               stackId="churn"
               name="Cancelados c/ contrato vigente"
               fill="#f59e0b"
-            />
+            >
+              <LabelList
+                dataKey="vigente_pct_label"
+                position="center"
+                fill="#0f172a"
+                fontSize={11}
+                fontWeight={700}
+              />
+            </Bar>
             <Bar
               yAxisId="left"
               dataKey="churn_nao_vigente_qtd"
@@ -394,6 +388,7 @@ export default function K2CobAnalyticsDashboard() {
       </p>
 
       <K2CobMesBreakdownModal mes={selectedMes} onClose={() => setSelectedMes(null)} />
+      <K2CobChurnVigenteMotivosModal mes={motivosMes} onClose={() => setMotivosMes(null)} />
     </div>
   );
 }
