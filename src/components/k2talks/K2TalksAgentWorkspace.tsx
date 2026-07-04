@@ -430,6 +430,25 @@ export default function K2TalksAgentWorkspace({
           if (o.phone && nm && !nameByPhone.has(o.phone)) nameByPhone.set(o.phone, nm);
         });
       }
+      // Lembrete D-1 / Suporte HD1: nomes em lembrete_vencimento_alvo por telefone (com 55).
+      if ((enabledKeys.has("lembrete_d1") || enabledKeys.has("suporte_hd1")) && phones.length) {
+        const alvos = (
+          await Promise.all(
+            chunkArray(phones).map(async (chunk) => {
+              const { data } = await (supabase as any)
+                .from("lembrete_vencimento_alvo")
+                .select("phone,client_name")
+                .in("phone", chunk);
+              return (data as any[]) ?? [];
+            }),
+          )
+        ).flat();
+        ((alvos as any[]) ?? []).forEach((a) => {
+          if (a.phone && a.client_name && !nameByPhone.has(a.phone)) {
+            nameByPhone.set(a.phone, a.client_name);
+          }
+        });
+      }
       wcRows.forEach((c) => {
         const key = c.queue_key;
         if (!enabledKeys.has(key)) return;
