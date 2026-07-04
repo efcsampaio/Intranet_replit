@@ -392,6 +392,39 @@ export type Database = {
         }
         Relationships: []
       }
+      churn_contratos_hist: {
+        Row: {
+          data_ativacao: string | null
+          data_cancelamento: string | null
+          data_renovacao: string | null
+          fidelidade_meses: number | null
+          id_cliente: number | null
+          id_contrato: number
+          status_contrato: string | null
+          synced_at: string
+        }
+        Insert: {
+          data_ativacao?: string | null
+          data_cancelamento?: string | null
+          data_renovacao?: string | null
+          fidelidade_meses?: number | null
+          id_cliente?: number | null
+          id_contrato: number
+          status_contrato?: string | null
+          synced_at?: string
+        }
+        Update: {
+          data_ativacao?: string | null
+          data_cancelamento?: string | null
+          data_renovacao?: string | null
+          fidelidade_meses?: number | null
+          id_cliente?: number | null
+          id_contrato?: number
+          status_contrato?: string | null
+          synced_at?: string
+        }
+        Relationships: []
+      }
       client_outreach_log: {
         Row: {
           ai_model: string | null
@@ -4392,6 +4425,8 @@ export type Database = {
           bloqueados_qtd: number
           churn_pct: number
           churn_qtd: number
+          churn_vigente_pct: number
+          churn_vigente_qtd: number
           inadimplentes_qtd: number
           mes: string
           pagaram_em_dia_qtd: number
