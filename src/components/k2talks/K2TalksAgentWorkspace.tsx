@@ -437,15 +437,15 @@ export default function K2TalksAgentWorkspace({
             chunkArray(phones).map(async (chunk) => {
               const { data } = await (supabase as any)
                 .from("lembrete_vencimento_alvo")
-                .select("telefone,cliente_nome")
-                .in("telefone", chunk);
+                .select("phone,client_name")
+                .in("phone", chunk);
               return (data as any[]) ?? [];
             }),
           )
         ).flat();
         ((alvos as any[]) ?? []).forEach((a) => {
-          if (a.telefone && a.cliente_nome && !nameByPhone.has(a.telefone)) {
-            nameByPhone.set(a.telefone, a.cliente_nome);
+          if (a.phone && a.client_name && !nameByPhone.has(a.phone)) {
+            nameByPhone.set(a.phone, a.client_name);
           }
         });
       }
