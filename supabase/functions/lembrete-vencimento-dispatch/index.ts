@@ -240,7 +240,7 @@ Deno.serve(async (req) => {
       dispatched_at: new Date().toISOString(),
     }).eq("id", alvo.id);
 
-    await supa.from("lembrete_vencimento_outreach").insert({
+    await supa.from("lembrete_vencimento_outreach").upsert({
       alvo_id: alvo.id,
       ixc_contract_id: alvo.ixc_contract_id,
       ixc_client_id: alvo.ixc_client_id,
@@ -248,8 +248,9 @@ Deno.serve(async (req) => {
       template_name: TEMPLATE_NAME,
       wa_message_id: send.messageId ?? null,
       wa_status: "sent",
+      wa_error: null,
       conversation_id: conversationId,
-    });
+    }, { onConflict: "alvo_id" });
 
     sent++;
     results.push({ id: alvo.id, ok: true, messageId: send.messageId });
