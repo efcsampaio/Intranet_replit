@@ -289,17 +289,11 @@ export default function K2CobAnalyticsDashboard() {
               fill="#f59e0b"
             >
               <LabelList
-                dataKey="churn_vigente_qtd"
+                dataKey="vigente_pct_label"
                 position="center"
                 fill="#0f172a"
                 fontSize={11}
                 fontWeight={700}
-                formatter={(v: any, _n: any, entry: any) => {
-                  const total = entry?.payload?.churn_qtd ?? 0;
-                  if (!v || !total) return "";
-                  const pct = Math.round((Number(v) / Number(total)) * 100);
-                  return `${pct}%`;
-                }}
               />
             </Bar>
             <Bar
