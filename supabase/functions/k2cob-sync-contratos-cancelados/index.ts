@@ -201,7 +201,7 @@ Deno.serve(async (req) => {
     return json({
       ok: true,
       months,
-      pendentes_periodo: pendentes.length,
+      pendentes_periodo: faltantes.length,
       ja_sincronizados: existentes.size,
       faltantes_no_inicio: faltantes.length,
       processed,
