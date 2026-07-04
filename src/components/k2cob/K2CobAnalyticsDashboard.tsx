@@ -270,10 +270,9 @@ export default function K2CobAnalyticsDashboard() {
           <div className="flex items-center gap-2">
             <Button
               size="sm"
-              variant="outline"
               onClick={handleSyncCancelados}
               disabled={syncingCancelados}
-              className="gap-2"
+              className="gap-2 bg-amber-500 text-slate-900 hover:bg-amber-400 border-0"
             >
               {syncingCancelados ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
               Sync contratos de cancelados
