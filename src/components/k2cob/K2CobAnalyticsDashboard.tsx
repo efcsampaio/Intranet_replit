@@ -90,11 +90,16 @@ export default function K2CobAnalyticsDashboard() {
 
   const chartData = useMemo(
     () =>
-      rows.map((r) => ({
-        ...r,
-        label: fmtMonth(r.mes),
-        churn_nao_vigente_qtd: Math.max(0, (r.churn_qtd ?? 0) - (r.churn_vigente_qtd ?? 0)),
-      })),
+      rows.map((r) => {
+        const total = r.churn_qtd ?? 0;
+        const vig = r.churn_vigente_qtd ?? 0;
+        return {
+          ...r,
+          label: fmtMonth(r.mes),
+          churn_nao_vigente_qtd: Math.max(0, total - vig),
+          vigente_pct_label: total > 0 && vig > 0 ? `${Math.round((vig / total) * 100)}%` : "",
+        };
+      }),
     [rows],
   );
 
