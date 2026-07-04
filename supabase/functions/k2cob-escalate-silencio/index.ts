@@ -111,14 +111,8 @@ Deno.serve(async (req) => {
         ? [c.assigned_to] // avisa só o dono
         : targetUserIds;
 
-      await notifyUsersPush({
-        userIds: targets,
-        title: "K2Cob: cliente sem resposta",
-        body: `${name} enviou ${inboundCount} mensagens sem retorno.`,
-        level: "alto",
-        url: "/k2cob",
-        tag: `k2cob-silencio-${c.id}`,
-      }).catch(() => {});
+      // Push desativado a pedido — mantemos apenas o evento silence_alert no banco.
+      void targets; void name; void notifyUsersPush;
 
       alerted += 1;
     }
