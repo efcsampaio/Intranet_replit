@@ -492,7 +492,7 @@ const K2TalksQueueDetail = () => {
 
 
 
-        if (isRenovIA) {
+        if (isBotQueue) {
           fila = list.filter((c) => !isClosed(c.status) && !inboundSet!.has(c.id)).length;
           emAt = list.filter((c) => !isClosed(c.status) && inboundSet!.has(c.id)).length;
         } else {
