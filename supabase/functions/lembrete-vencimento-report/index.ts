@@ -106,18 +106,19 @@ async function computeMetrics(
   sinceISO: string,
   untilISO: string,
 ): Promise<Metrics> {
-  // Fonte de verdade = lembrete_vencimento_outreach. A coluna
-  // lembrete_vencimento_alvo.dispatch_status é reciclada pelo planner
-  // (volta a 'pending' em novos ciclos), então não serve pra contagem
-  // histórica. Cada dispatch bem-sucedido gera 1 linha em outreach.
+  // Fonte de verdade = lembrete_vencimento_outreach, agregado por alvo_id.
+  // Cada tentativa gera uma linha (inclusive retentativas). Contar linhas
+  // brutas superestima falhas e subestima disparados quando o webhook rebaixa
+  // uma linha de sent→failed. Consolidamos por alvo:
+  //   - disparados = alvos com pelo menos 1 wa_message_id (aceito pela Meta)
+  //   - falhas     = alvos que nunca conseguiram um wa_message_id
   const outreachRows: any[] = [];
   const PAGE = 1000;
   let from = 0;
-  // paginação simples até 5000 (nunca deve estourar num dia)
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const { data, error } = await admin
       .from("lembrete_vencimento_outreach")
-      .select("alvo_id, wa_status, created_at, conversation_id")
+      .select("alvo_id, wa_status, wa_message_id, created_at, conversation_id")
       .gte("created_at", sinceISO)
       .lt("created_at", untilISO)
       .order("created_at", { ascending: true })
@@ -129,13 +130,20 @@ async function computeMetrics(
     from += PAGE;
   }
 
-  const failedRows = outreachRows.filter((o) => o.wa_status === "failed" || o.wa_status === "error");
-  const sentRows = outreachRows.filter((o) => o.wa_status && !["failed", "error"].includes(o.wa_status));
+  // Agrega por alvo_id
+  const byAlvo = new Map<string, { hasMsgId: boolean; convId: string | null }>();
+  for (const r of outreachRows) {
+    if (!r.alvo_id) continue;
+    const prev = byAlvo.get(r.alvo_id) ?? { hasMsgId: false, convId: null };
+    if (r.wa_message_id) prev.hasMsgId = true;
+    if (!prev.convId && r.conversation_id) prev.convId = r.conversation_id;
+    byAlvo.set(r.alvo_id, prev);
+  }
 
-  const falhas = failedRows.length;
-  // "Disparados" = alvos únicos com pelo menos 1 outreach bem-sucedido na janela
-  const sentAlvoIds = Array.from(new Set(sentRows.map((o) => o.alvo_id).filter(Boolean)));
+  const sentAlvoIds = Array.from(byAlvo.entries()).filter(([, v]) => v.hasMsgId).map(([k]) => k);
+  const falhas = Array.from(byAlvo.values()).filter((v) => !v.hasMsgId).length;
   const disparados = sentAlvoIds.length;
+
 
   // Busca dados dos alvos para clique_pix / pix_pagos
   const alvoInfo = new Map<string, { ixc_contract_id: string | null; motivo_encerramento: string | null; conversation_id: string | null }>();
