@@ -33,17 +33,6 @@ import {
 import { useK2CobAnalytics } from "@/hooks/useK2CobAnalytics";
 import K2CobMesBreakdownModal from "./K2CobMesBreakdownModal";
 import K2CobChurnVigenteMotivosModal from "./K2CobChurnVigenteMotivosModal";
-import {
-  TrendingDown,
-  TrendingUp,
-  AlertTriangle,
-  CheckCircle2,
-  Ban,
-  Loader2,
-  Info,
-} from "lucide-react";
-import { useK2CobAnalytics } from "@/hooks/useK2CobAnalytics";
-import K2CobMesBreakdownModal from "./K2CobMesBreakdownModal";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
