@@ -246,21 +246,23 @@ export default function K2CobAnalyticsDashboard() {
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={handleSyncCancelados}
-              disabled={syncingCancelados}
-              className="gap-2 bg-amber-500 text-slate-900 hover:bg-amber-400 border-0"
-            >
-              {syncingCancelados ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-              Sync contratos de cancelados
-            </Button>
-            <VariationBadge value={churnVar} />
-          </div>
+          <VariationBadge value={churnVar} />
         </div>
+        <p className="text-[11px] text-muted-foreground mb-2">
+          Clique em uma barra para ver os motivos dos cancelamentos com contrato vigente.
+        </p>
         <ResponsiveContainer width="100%" height={280}>
-          <ComposedChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <ComposedChart
+            data={chartData}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+            onClick={(state: any) => {
+              const idx = state?.activeTooltipIndex;
+              if (typeof idx === "number" && chartData[idx]) {
+                setMotivosMes(chartData[idx].mes);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
             <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
             <YAxis yAxisId="left" stroke="#64748b" fontSize={11} />
