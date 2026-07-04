@@ -172,7 +172,7 @@ Deno.serve(async (req) => {
       await supa.from("lembrete_vencimento_alvo").update({
         dispatch_status: "failed", dispatch_reason: (send.error || "meta_error").slice(0, 250),
       }).eq("id", alvo.id);
-      await supa.from("lembrete_vencimento_outreach").insert({
+      await supa.from("lembrete_vencimento_outreach").upsert({
         alvo_id: alvo.id,
         ixc_contract_id: alvo.ixc_contract_id,
         ixc_client_id: alvo.ixc_client_id,
@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
         template_name: TEMPLATE_NAME,
         wa_status: "failed",
         wa_error: (send.error || "").slice(0, 500),
-      });
+      }, { onConflict: "alvo_id" });
       results.push({ id: alvo.id, ok: false, error: send.error });
       continue;
     }
