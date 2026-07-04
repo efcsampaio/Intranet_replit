@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
     if (existing?.id) {
       conversationId = (existing as any).id;
     } else {
-      const { data: created } = await supa
+      const { data: created, error: convErr } = await supa
         .from("whatsapp_conversations")
         .insert({
           phone: phoneE164,
@@ -201,9 +201,11 @@ Deno.serve(async (req) => {
           status: "aguardando",
           queue_key: "lembrete_d1",
           human_handoff: false,
-          contact_name: alvo.client_name,
         })
         .select("id").maybeSingle();
+      if (convErr) {
+        console.error("lembrete-dispatch: falha ao criar whatsapp_conversations", convErr);
+      }
       conversationId = (created as any)?.id ?? null;
     }
 
