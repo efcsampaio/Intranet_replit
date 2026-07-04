@@ -259,10 +259,9 @@ export default function QueueBucketModal({
       if (queue.conversations_table === "whatsapp_conversations") {
         if (queue.key === "lembrete_d1" && bucket === "em_atendimento") {
           result = await loadLembreteD1ActiveRows();
-        } else
-        // Bucket especial: Renovados pela IA — usa a mesma fonte do card:
-        // IXC sincronizado com data_renovacao no período e status_acesso=A.
-        if (bucket === "ia_renovados") {
+        } else if (bucket === "ia_renovados") {
+          // Bucket especial: Renovados pela IA — usa a mesma fonte do card:
+          // IXC sincronizado com data_renovacao no período e status_acesso=A.
           // Fonte de verdade: IXC (mesma lista consultada pelo card).
           // Buscamos a lista de contratos renovados no período direto do IXC
           // via renovacao-count-ixc(list_periodo=true), depois enriquecemos com
