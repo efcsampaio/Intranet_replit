@@ -277,10 +277,12 @@ export default function QueueBucketModal({
           .limit(1000);
         const closedStatuses = ["closed", "encerrada", "encerrado", "finalizado", "finalizada"];
         const isRenovIA = queue.key === "renov_ia";
-        // renov_ia: bot IA atende — não há assigned_to humano. Tratamos:
+        const isLembreteD1Bot = queue.key === "lembrete_d1";
+        const isBotQueue = isRenovIA || isLembreteD1Bot;
+        // Filas com bot (renov_ia / lembrete_d1): bot IA atende — não há assigned_to humano. Tratamos:
         //   - fila = ainda SEM interação inbound do cliente
         //   - em_atendimento = JÁ interagiu (bot/operador conduzindo)
-        if (isRenovIA && (bucket === "fila" || bucket === "em_atendimento")) {
+        if (isBotQueue && (bucket === "fila" || bucket === "em_atendimento")) {
           q = q.not("status", "in", `(${closedStatuses.join(",")})`);
         } else if (bucket === "fila") q = q.is("assigned_to", null).not("status", "in", `(${closedStatuses.join(",")})`);
         else if (bucket === "em_atendimento") q = q.not("assigned_to", "is", null).not("status", "in", `(${closedStatuses.join(",")})`);
@@ -297,8 +299,9 @@ export default function QueueBucketModal({
         let wcRows: any[] = (data as any[]) ?? [];
 
         // Renovação humana: fila só com inbound.
-        // renov_ia: separa por inbound (fila = sem inbound, em_atendimento = com inbound).
-        if ((queue.key === "renovacao" || isRenovIA) && (bucket === "fila" || (isRenovIA && bucket === "em_atendimento")) && wcRows.length > 0) {
+        // Filas com bot (renov_ia / lembrete_d1): separa por inbound
+        //   fila = sem inbound, em_atendimento = com inbound.
+        if ((queue.key === "renovacao" || isBotQueue) && (bucket === "fila" || (isBotQueue && bucket === "em_atendimento")) && wcRows.length > 0) {
           const ids = wcRows.map((r) => r.id);
           const { data: inbound } = await (supabase as any)
             .from("whatsapp_messages")
@@ -306,11 +309,11 @@ export default function QueueBucketModal({
             .in("conversation_id", ids)
             .eq("role", "user");
           const withInbound = new Set(((inbound as any[]) ?? []).map((m) => m.conversation_id));
-          if (isRenovIA && bucket === "em_atendimento") {
+          if (isBotQueue && bucket === "em_atendimento") {
             wcRows = wcRows.filter((r) => withInbound.has(r.id));
           } else {
-            // fila (renovacao ou renov_ia): sem inbound para renov_ia, com inbound para renovacao humana
-            if (isRenovIA) wcRows = wcRows.filter((r) => !withInbound.has(r.id));
+            // fila (renovacao ou bot-queue): sem inbound para bot-queue, com inbound para renovacao humana
+            if (isBotQueue) wcRows = wcRows.filter((r) => !withInbound.has(r.id));
             else wcRows = wcRows.filter((r) => withInbound.has(r.id));
           }
         }
