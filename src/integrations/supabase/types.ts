@@ -4553,6 +4553,17 @@ export type Database = {
           sem_telefone: number
         }[]
       }
+      lembrete_d1_em_atendimento_hoje: {
+        Args: { p_data?: string }
+        Returns: {
+          assigned_to: string
+          client_name: string
+          id: string
+          last_message_at: string
+          phone: string
+          status: string
+        }[]
+      }
       lembrete_d1_estimativa_mes: {
         Args: { p_mes?: string }
         Returns: {

@@ -100,6 +100,12 @@ interface ConvRow {
   assigned_name?: string | null;
 }
 
+async function loadLembreteD1ActiveConversations(): Promise<ConvRow[]> {
+  const { data } = await (supabase.rpc as any)("lembrete_d1_em_atendimento_hoje", {});
+  return (((data as any[]) ?? []) as ConvRow[])
+    .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
+}
+
 
 interface Persona {
   id: string;
@@ -537,6 +543,11 @@ const K2TalksQueueDetail = () => {
 
         // iaRenovados já calculado acima (por telefone) para renov_ia e renovacao.
 
+        if (q.key === "lembrete_d1") {
+          const activeLembreteRows = await loadLembreteD1ActiveConversations();
+          emAt = activeLembreteRows.length;
+        }
+
 
         // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
         if (q.key === "comercial") {
@@ -683,6 +694,12 @@ const K2TalksQueueDetail = () => {
           wcRows = wcRows.filter((r) => withInbound.has(r.id)).slice(0, 50);
         } else {
           wcRows = wcRows.slice(0, 50);
+        }
+
+        if (q.key === "lembrete_d1") {
+          rows = (await loadLembreteD1ActiveConversations()).slice(0, 50);
+          setConversations(rows);
+          return;
         }
 
 

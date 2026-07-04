@@ -103,6 +103,12 @@ function phoneVariants(p: string): string[] {
   return Array.from(set);
 }
 
+async function loadLembreteD1ActiveRows(): Promise<ConvRow[]> {
+  const { data } = await (supabase.rpc as any)("lembrete_d1_em_atendimento_hoje", {});
+  return (((data as any[]) ?? []) as ConvRow[])
+    .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
+}
+
 export default function QueueBucketModal({
   open,
   onOpenChange,
@@ -180,9 +186,11 @@ export default function QueueBucketModal({
       let result: ConvRow[] = [];
 
       if (queue.conversations_table === "whatsapp_conversations") {
-        // Bucket especial: Renovados pela IA — usa a mesma fonte do card:
-        // IXC sincronizado com data_renovacao no período e status_acesso=A.
-        if (bucket === "ia_renovados") {
+        if (queue.key === "lembrete_d1" && bucket === "em_atendimento") {
+          result = await loadLembreteD1ActiveRows();
+        } else if (bucket === "ia_renovados") {
+          // Bucket especial: Renovados pela IA — usa a mesma fonte do card:
+          // IXC sincronizado com data_renovacao no período e status_acesso=A.
           // Fonte de verdade: IXC (mesma lista consultada pelo card).
           // Buscamos a lista de contratos renovados no período direto do IXC
           // via renovacao-count-ixc(list_periodo=true), depois enriquecemos com
