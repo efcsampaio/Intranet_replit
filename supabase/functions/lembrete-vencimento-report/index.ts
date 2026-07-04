@@ -75,22 +75,26 @@ async function computeMetrics(
     // Cliques em "quero pix" — motivo_encerramento marca o clique
     clique_pix = sentAlvos.filter((a) => a.motivo_encerramento === "cliente_solicitou_pix").length;
 
-    // Mensagens inbound do usuário nessas conversas (após envio do template)
-    const { data: msgs } = await admin
-      .from("whatsapp_messages")
-      .select("conversation_id, content, metadata, created_at")
-      .in("conversation_id", convIds)
-      .in("role", ["user", "client"])
-      .gte("created_at", sinceISO);
-
+    // Mensagens inbound do usuário — batch em chunks p/ não estourar URL
     const interSet = new Set<string>();
     const atendenteSet = new Set<string>();
-    for (const m of (msgs ?? []) as any[]) {
-      interSet.add(m.conversation_id);
-      const btn = String(m.metadata?.button ?? "").toLowerCase();
-      const txt = String(m.content ?? "").toLowerCase();
-      if (btn.includes("atendente") || /falar\s*com\s*atendente|👨‍?💼?\s*falar/.test(txt)) {
-        atendenteSet.add(m.conversation_id);
+    const CHUNK = 100;
+    for (let i = 0; i < convIds.length; i += CHUNK) {
+      const slice = convIds.slice(i, i + CHUNK);
+      const { data: msgs, error } = await admin
+        .from("whatsapp_messages")
+        .select("conversation_id, content, metadata, created_at")
+        .in("conversation_id", slice)
+        .in("role", ["user", "client"])
+        .gte("created_at", sinceISO);
+      if (error) { console.error("[report] msgs chunk err", error); continue; }
+      for (const m of (msgs ?? []) as any[]) {
+        interSet.add(m.conversation_id);
+        const btn = String(m.metadata?.button ?? "").toLowerCase();
+        const txt = String(m.content ?? "").toLowerCase();
+        if (btn.includes("atendente") || /falar\s*com\s*atendente|👨‍?💼?\s*falar/.test(txt)) {
+          atendenteSet.add(m.conversation_id);
+        }
       }
     }
     interagiram = interSet.size;
