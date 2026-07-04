@@ -122,8 +122,15 @@ Deno.serve(async (req) => {
     .from("lembrete_vencimento_alvo")
     .select("id, ixc_contract_id, ixc_client_id, phone, client_name, valor, data_vencimento")
     .eq("dispatch_status", "pending")
+    // Segurança extra: nunca redisparar alvo que já foi encerrado pelo bot
+    // (cliente clicou em PIX, atendente, opt-out, etc.). O sync pode reverter
+    // dispatch_status para 'pending' num novo ciclo — este filtro impede o
+    // re-envio mesmo assim.
+    .eq("encerrado_bot", false)
+    .is("motivo_encerramento", null)
     .not("phone", "is", null)
     .neq("phone", "");
+
   if (ids.length > 0) {
     query = query.in("id", ids).limit(ids.length);
   } else {
