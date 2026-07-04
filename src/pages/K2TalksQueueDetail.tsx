@@ -506,6 +506,19 @@ const K2TalksQueueDetail = () => {
           ? encerradasMes.filter((c) => !iaHandoffConvIds.has(c.id)).length
           : encerradasMes.length;
 
+        // Lembrete D-1: a fonte de verdade dos "encerrados" é o alvo marcado pelo
+        // bot Isabela (encerrado_bot=true), não a conversa em whatsapp_conversations
+        // — porque o telefone pode ter conversa aberta em outra fila (agenda/k2cob/comercial)
+        // e o webhook não abre uma conversa dedicada em lembrete_d1 nesses casos.
+        if (q.key === "lembrete_d1") {
+          const { count: encAlvoCount } = await (supabase as any)
+            .from("lembrete_vencimento_alvo")
+            .select("id", { count: "exact", head: true })
+            .eq("encerrado_bot", true)
+            .gte("data_disparo", startOfMonthSP.slice(0, 10));
+          encerradas = encAlvoCount ?? 0;
+        }
+
         const encerradasHoje = encerradasMes.filter((c) => c.last_message_at >= startOfTodaySP);
         tma = computeAvg(
           encerradasHoje
