@@ -192,11 +192,14 @@ Deno.serve(async (req) => {
     // Bloqueado (status_internet != 'A') ou contrato não-ativo NÃO interessa.
     // Vencido: data_expiracao já passou (dias_para_vencer <= 0).
     const hojeISO = new Date().toISOString().slice(0, 10);
+    const statusList = includeRecycled
+      ? ["pendente", "em_negociacao", "aguardando_novo_contato"]
+      : ["pendente"];
     const { data: pool, error: poolErr } = await admin
       .from("contratos_renovacao")
       .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao, ultimo_contato_at")
       .eq("plano_nome", plano)
-      .eq("status_negociacao", "pendente")
+      .in("status_negociacao", statusList)
       .eq("status_contrato", "A")
       .eq("status_internet", "A")
       .not("data_expiracao", "is", null)
@@ -209,7 +212,24 @@ Deno.serve(async (req) => {
     // Mantém ordem por ultimo_contato_at: quem nunca foi contatado vem primeiro,
     // quem foi contatado recentemente (ex.: segunda chamada encerrada sem
     // interação) vai para o FINAL da fila de mailing.
-    const candidatos = (pool ?? []).filter((r: any) => !excluidos.has(r.id));
+    // Cooldown por status_negociacao: reciclagem só entra se ultimo_contato_at
+    // for mais antigo que o cooldown configurado.
+    const nowMs = Date.now();
+    const cooldownMsByStatus: Record<string, number> = {
+      pendente: 0,
+      em_negociacao: cooldownEmNegociacaoDays * 86400_000,
+      aguardando_novo_contato: cooldownAguardandoDays * 86400_000,
+    };
+    const passesCooldown = (r: any): boolean => {
+      const st = String(r.status_negociacao ?? "").toLowerCase();
+      const cd = cooldownMsByStatus[st] ?? 0;
+      if (cd === 0) return true;
+      if (!r.ultimo_contato_at) return true;
+      return (nowMs - new Date(r.ultimo_contato_at).getTime()) >= cd;
+    };
+    const candidatos = (pool ?? [])
+      .filter((r: any) => !excluidos.has(r.id))
+      .filter(passesCooldown);
     // Para dry-run, mostra os primeiros candidatos (enriquece os 5 primeiros para o preview)
     const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
 
