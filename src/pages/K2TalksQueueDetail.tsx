@@ -369,10 +369,12 @@ const K2TalksQueueDetail = () => {
         const isClosed = (s: string) => ["closed", "encerrada", "encerrado", "finalizado", "finalizada"].includes((s || "").toLowerCase());
 
         // Fila Renovação: só conta conversas em que o cliente já interagiu (mensagem inbound).
-        // renov_ia: separa por inbound — fila=sem inbound, em_atendimento=com inbound (bot conduz).
+        // renov_ia / lembrete_d1: separam por inbound — fila=sem inbound, em_atendimento=com inbound (bot conduz).
         const isRenovIA = q.key === "renov_ia";
+        const isLembreteD1Bot = q.key === "lembrete_d1";
+        const isBotQueue = isRenovIA || isLembreteD1Bot;
         let inboundSet: Set<string> | null = null;
-        if ((q.key === "renovacao" || isRenovIA) && list.length > 0) {
+        if ((q.key === "renovacao" || isBotQueue) && list.length > 0) {
           const ids = list.map((c) => c.id);
           const { data: inboundMsgs } = await (supabase as any)
             .from("whatsapp_messages")
@@ -490,7 +492,7 @@ const K2TalksQueueDetail = () => {
 
 
 
-        if (isRenovIA) {
+        if (isBotQueue) {
           fila = list.filter((c) => !isClosed(c.status) && !inboundSet!.has(c.id)).length;
           emAt = list.filter((c) => !isClosed(c.status) && inboundSet!.has(c.id)).length;
         } else {
