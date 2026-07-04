@@ -100,6 +100,103 @@ interface ConvRow {
   assigned_name?: string | null;
 }
 
+const LEMBRETE_D1_CLOSED_STATUSES = ["closed", "encerrada", "encerrado", "finalizado", "finalizada"];
+
+function todaySPDate() {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function startOfTodaySPISO() {
+  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
+function isClosedWhatsappStatus(status: string | null | undefined) {
+  return LEMBRETE_D1_CLOSED_STATUSES.includes((status || "").toLowerCase());
+}
+
+function chunkArray<T>(values: T[], size = 250) {
+  const chunks: T[][] = [];
+  for (let i = 0; i < values.length; i += size) chunks.push(values.slice(i, i + size));
+  return chunks;
+}
+
+async function loadLembreteD1ActiveConversations(): Promise<ConvRow[]> {
+  const { data: alvos } = await (supabase as any)
+    .from("lembrete_vencimento_alvo")
+    .select("id,client_name,phone,conversation_id,dispatched_at,encerrado_bot")
+    .eq("data_disparo", todaySPDate())
+    .eq("dispatch_status", "sent")
+    .not("conversation_id", "is", null)
+    .order("dispatched_at", { ascending: false, nullsFirst: false })
+    .limit(5000);
+
+  const targetByConv = new Map<string, any>();
+  ((alvos as any[]) ?? []).forEach((alvo) => {
+    if (alvo.conversation_id && !targetByConv.has(alvo.conversation_id)) {
+      targetByConv.set(alvo.conversation_id, alvo);
+    }
+  });
+
+  const ids = Array.from(targetByConv.keys());
+  if (!ids.length) return [];
+
+  const inboundConvIds = new Set<string>();
+  const todayStart = startOfTodaySPISO();
+  for (const chunk of chunkArray(ids)) {
+    const { data: inboundMsgs } = await (supabase as any)
+      .from("whatsapp_messages")
+      .select("conversation_id,created_at")
+      .in("conversation_id", chunk)
+      .eq("role", "user")
+      .gte("created_at", todayStart)
+      .order("created_at", { ascending: true })
+      .limit(10000);
+
+    ((inboundMsgs as any[]) ?? []).forEach((msg) => {
+      const alvo = targetByConv.get(msg.conversation_id);
+      if (!alvo) return;
+      const dispatchedAt = alvo.dispatched_at ? new Date(alvo.dispatched_at).getTime() - 5 * 60 * 1000 : 0;
+      if (new Date(msg.created_at).getTime() >= dispatchedAt) inboundConvIds.add(msg.conversation_id);
+    });
+  }
+
+  const inboundIds = Array.from(inboundConvIds);
+  if (!inboundIds.length) return [];
+
+  const convById = new Map<string, any>();
+  for (const chunk of chunkArray(inboundIds)) {
+    const { data: convs } = await (supabase as any)
+      .from("whatsapp_conversations")
+      .select("id,phone,status,assigned_to,last_message_at,human_handoff,queue_key")
+      .in("id", chunk);
+    ((convs as any[]) ?? []).forEach((conv) => convById.set(conv.id, conv));
+  }
+
+  return inboundIds
+    .map((id) => {
+      const alvo = targetByConv.get(id);
+      const conv = convById.get(id) ?? {};
+      return {
+        id,
+        client_name: alvo?.client_name ?? null,
+        phone: conv.phone ?? alvo?.phone ?? "—",
+        status: conv.human_handoff ? "handoff" : conv.status ?? "open",
+        assigned_to: conv.assigned_to ?? null,
+        last_message_at: conv.last_message_at ?? alvo?.dispatched_at ?? null,
+        unread_count: null,
+      } as ConvRow;
+    })
+    .filter((row) => {
+      const alvo = targetByConv.get(row.id);
+      return !alvo?.encerrado_bot && !isClosedWhatsappStatus(row.status);
+    })
+    .sort((a, b) => new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime());
+}
+
 
 interface Persona {
   id: string;
@@ -537,6 +634,11 @@ const K2TalksQueueDetail = () => {
 
         // iaRenovados já calculado acima (por telefone) para renov_ia e renovacao.
 
+        if (q.key === "lembrete_d1") {
+          const activeLembreteRows = await loadLembreteD1ActiveConversations();
+          emAt = activeLembreteRows.length;
+        }
+
 
         // Contagens por resultado (somente filas que usam o campo `outcome`, ex.: comercial)
         if (q.key === "comercial") {
@@ -683,6 +785,12 @@ const K2TalksQueueDetail = () => {
           wcRows = wcRows.filter((r) => withInbound.has(r.id)).slice(0, 50);
         } else {
           wcRows = wcRows.slice(0, 50);
+        }
+
+        if (q.key === "lembrete_d1") {
+          rows = (await loadLembreteD1ActiveConversations()).slice(0, 50);
+          setConversations(rows);
+          return;
         }
 
 
