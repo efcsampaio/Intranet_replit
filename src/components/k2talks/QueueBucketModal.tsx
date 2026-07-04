@@ -255,10 +255,10 @@ export default function QueueBucketModal({
           const monthDate = monthISO.slice(0, 10);
           const { data: alvos } = await (supabase as any)
             .from("lembrete_vencimento_alvo")
-            .select("id, client_name, phone, motivo_encerramento, dispatch_sent_at, data_disparo")
+            .select("id, client_name, phone, motivo_encerramento, dispatched_at, data_disparo")
             .eq("encerrado_bot", true)
             .gte("data_disparo", monthDate)
-            .order("dispatch_sent_at", { ascending: false, nullsFirst: false })
+            .order("dispatched_at", { ascending: false, nullsFirst: false })
             .limit(1000);
           result = ((alvos as any[]) ?? []).map((r) => ({
             id: r.id,
@@ -266,7 +266,7 @@ export default function QueueBucketModal({
             phone: r.phone,
             status: r.motivo_encerramento ?? "encerrada",
             assigned_to: null,
-            last_message_at: r.dispatch_sent_at ?? null,
+            last_message_at: r.dispatched_at ?? null,
           }));
         } else {
         let q = (supabase as any)
