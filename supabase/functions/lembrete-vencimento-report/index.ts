@@ -167,9 +167,13 @@ async function computeMetrics(
 
   // conversation_id pode estar em outreach ou no alvo — usa union
   const convIdsSet = new Set<string>();
-  for (const o of sentRows) if (o.conversation_id) convIdsSet.add(o.conversation_id);
+  for (const id of sentAlvoIds) {
+    const c = byAlvo.get(id)?.convId;
+    if (c) convIdsSet.add(c);
+  }
   for (const info of alvoInfo.values()) if (info.conversation_id) convIdsSet.add(info.conversation_id);
   const convIds = Array.from(convIdsSet);
+
 
   const clickedPixAlvoIds = sentAlvoIds.filter((id) => alvoInfo.get(id)?.motivo_encerramento === "cliente_solicitou_pix");
   const clique_pix = clickedPixAlvoIds.length;
