@@ -5,6 +5,8 @@ export type K2CobAnalyticsRow = {
   mes: string;
   churn_qtd: number;
   churn_pct: number;
+  churn_vigente_qtd: number;
+  churn_vigente_pct: number;
   pagaram_em_dia_qtd: number;
   inadimplentes_qtd: number;
   bloqueados_qtd: number;
