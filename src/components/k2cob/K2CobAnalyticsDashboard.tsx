@@ -87,9 +87,44 @@ export default function K2CobAnalyticsDashboard() {
   };
 
   const chartData = useMemo(
-    () => rows.map((r) => ({ ...r, label: fmtMonth(r.mes) })),
+    () =>
+      rows.map((r) => ({
+        ...r,
+        label: fmtMonth(r.mes),
+        churn_nao_vigente_qtd: Math.max(0, (r.churn_qtd ?? 0) - (r.churn_vigente_qtd ?? 0)),
+      })),
     [rows],
   );
+
+  const [syncingCancelados, setSyncingCancelados] = useState(false);
+  const handleSyncCancelados = async () => {
+    setSyncingCancelados(true);
+    toast.info("Puxando contratos dos cancelados no IXC…");
+    try {
+      let totalInserted = 0;
+      let loops = 0;
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        loops++;
+        const { data, error } = await supabase.functions.invoke("k2cob-sync-contratos-cancelados", {
+          body: { months, batch_size: 200, max_batches: 6 },
+        });
+        if (error) throw error;
+        totalInserted += (data as any)?.inserted ?? 0;
+        if (!(data as any)?.incompleto || loops >= 8) break;
+      }
+      toast.success(`Sync concluído: ${totalInserted} contratos importados.`);
+      refresh();
+    } catch (e: any) {
+      toast.error(`Falha no sync: ${e?.message ?? e}`);
+    } finally {
+      setSyncingCancelados(false);
+    }
+  };
+
+  const totalVigenteVis = chartData.reduce((a, r) => a + (r.churn_vigente_qtd ?? 0), 0);
+  const totalChurnVis = chartData.reduce((a, r) => a + (r.churn_qtd ?? 0), 0);
+  const pctMedioVigente = totalChurnVis > 0 ? Math.round((totalVigenteVis / totalChurnVis) * 100) : 0;
 
   const current = rows[rows.length - 1];
   const previous = rows[rows.length - 2];
