@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
     const _botGuard = botDispatchGuard(body, corsHeaders);
     if (_botGuard) return _botGuard;
 
-    }
+
 
     // Buscar candidatos: queue_key=renov_ia, último inbound dentro de max_hours, bot foi o último a falar
     const since = new Date(Date.now() - max_hours * 3600 * 1000).toISOString();
