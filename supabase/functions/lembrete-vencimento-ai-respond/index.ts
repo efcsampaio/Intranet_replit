@@ -345,6 +345,12 @@ Deno.serve(async (req) => {
     clientName: alvo?.client_name || "",
   };
 
+  if (alvo?.id && alvo.conversation_id !== conv!.id) {
+    await supa.from("lembrete_vencimento_alvo")
+      .update({ conversation_id: conv!.id })
+      .eq("id", alvo.id);
+  }
+
   // Alvo encerrado (PIX já enviado) → ignora silenciosamente sem reabrir a conversa.
   if (alvo?.encerrado_bot) {
     return new Response(JSON.stringify({ ok: true, action: "bot_encerrado" }),
