@@ -13,6 +13,7 @@
 //     entraram após o disparo principal.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { botDispatchGuard } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +46,10 @@ Deno.serve(async (req) => {
   // Permite override via body: { target: "today" | "tomorrow", target_date: "YYYY-MM-DD" }
   let bodyIn: any = {};
   try { bodyIn = await req.json(); } catch { /* ignore */ }
+
+  const _botGuard = botDispatchGuard(bodyIn, corsHeaders);
+  if (_botGuard) return _botGuard;
+
 
   const startedAt = new Date().toISOString();
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, {

@@ -10,6 +10,7 @@ import {
   renderTemplatePreview,
 } from "../_shared/whatsapp-cloud.ts";
 import { loadBlacklist } from "../_shared/blacklist.ts";
+import { botDispatchGuard } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -35,6 +36,10 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const campaignIds: string[] = Array.isArray(body.campaign_ids) ? body.campaign_ids : [];
+
+    const _botGuard = botDispatchGuard(body, corsHeaders);
+    if (_botGuard) return _botGuard;
+
 
     if (campaignIds.length === 0) {
       return new Response(JSON.stringify({ error: "campaign_ids vazio" }), {

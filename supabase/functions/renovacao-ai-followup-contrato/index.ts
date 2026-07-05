@@ -9,6 +9,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { botDispatchGuard } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -60,6 +61,12 @@ Deno.serve(async (req) => {
     const dry_run: boolean = body.dry_run === true;
     const max_hours: number = Number(body.max_hours ?? 23);
     const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
+
+    if (!dry_run) {
+      const _botGuard = botDispatchGuard(body, corsHeaders);
+      if (_botGuard) return _botGuard;
+    }
+
 
     const { data: convs } = await admin
       .from("whatsapp_conversations")

@@ -84,15 +84,11 @@ Deno.serve(async (req) => {
     const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
     const force_window: boolean = body.force_window === true;
 
-    // Janela de educação: não disparar antes das 8h nem depois das 20h (SP).
-    // Aceita override via body.force_window=true para execuções manuais.
-    const nowSp = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-    const hourSp = nowSp.getHours();
-    if (!force_window && (hourSp < 8 || hourSp >= 20)) {
-      return new Response(JSON.stringify({
-        ok: true, skipped: "outside_send_window", hour_sp: hourSp,
-        note: "Reengajamento só dispara entre 08h e 20h (SP). Use force_window=true para manual.",
-      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    // Janela padrão do bot: seg-sáb 9h-20h (SP). Aceita force_window=true.
+    const { botDispatchGuard } = await import("../_shared/business-hours.ts");
+    const _botGuard = botDispatchGuard(body, corsHeaders);
+    if (_botGuard) return _botGuard;
+
     }
 
     // Buscar candidatos: queue_key=renov_ia, último inbound dentro de max_hours, bot foi o último a falar

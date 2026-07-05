@@ -12,6 +12,7 @@ import {
   firstName,
   formatDateBR,
 } from "../_shared/whatsapp-cloud.ts";
+import { botDispatchGuard } from "../_shared/business-hours.ts";
 import {
   loadBlacklist,
   loadRetencaoFinalProtegidos,
@@ -387,6 +388,10 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({} as any));
     const force = Boolean(body?.force);
+
+    const _botGuard = botDispatchGuard(body, corsHeaders);
+    if (_botGuard) return _botGuard;
+
 
     const { data: cfg } = await admin
       .from("k2cob_auto_dispatch_config")
