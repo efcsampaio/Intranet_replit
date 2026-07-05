@@ -185,15 +185,19 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    // Reutiliza qualquer conversa existente para o telefone (unique-per-phone);
-    // se não houver, cria uma nova em lembrete_d1. Isso evita perder o vínculo
-    // (e, portanto, o rastreio de entregue/lida) quando o cliente já tem
-    // conversa em outra fila (renov_ia, k2cob, etc.).
+    // Usa uma conversa própria da fila Lembrete D-1. Não reaproveita conversa
+    // de outras filas por telefone (renov_ia, renovacao, agenda, k2cob etc.),
+    // senão o card/modal do D-1 passa a listar atendimentos que pertencem a
+    // outro fluxo e o bot grava respostas no histórico errado.
     let conversationId: string | null = null;
     const { data: existing } = await supa
       .from("whatsapp_conversations")
       .select("id")
       .eq("phone", phoneE164)
+      .eq("queue_key", "lembrete_d1")
+      .not("status", "in", "(closed,encerrada,encerrado,finalizado,finalizada)")
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (existing?.id) {
