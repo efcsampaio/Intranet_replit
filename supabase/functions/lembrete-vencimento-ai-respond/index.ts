@@ -294,13 +294,15 @@ Deno.serve(async (req) => {
   }
   const phoneE164 = phone.startsWith("55") ? phone : `55${phone}`;
 
-  // Busca conversa lembrete_d1; se não existir, tenta qualquer conversa desse
-  // telefone (test-send não cria queue_key='lembrete_d1'); se nada, cria uma.
+  // Busca conversa própria do lembrete_d1. Se existir conversa de outra fila
+  // para o mesmo telefone, não reaproveita: cria uma nova para não misturar
+  // Renovação/Agenda/K2Cob com Lembrete D-1.
   let { data: conv } = await supa
     .from("whatsapp_conversations")
     .select("id, queue_key")
     .eq("phone", phoneE164)
     .eq("queue_key", "lembrete_d1")
+    .not("status", "in", "(closed,encerrada,encerrado,finalizado,finalizada)")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -308,22 +310,19 @@ Deno.serve(async (req) => {
   if (!conv?.id) {
     const { data: anyConv } = await supa
       .from("whatsapp_conversations")
-      .select("id, queue_key")
+      .select("id, queue_key, lead_id")
       .eq("phone", phoneE164)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (anyConv?.id) {
+    if (anyConv?.id && !anyConv.queue_key) {
       conv = anyConv;
-      // Promove para lembrete_d1 se estava sem fila
-      if (!anyConv.queue_key) {
-        await supa.from("whatsapp_conversations")
-          .update({ queue_key: "lembrete_d1" }).eq("id", anyConv.id);
-      }
+      await supa.from("whatsapp_conversations")
+        .update({ queue_key: "lembrete_d1" }).eq("id", anyConv.id);
     } else {
       const { data: created } = await supa
         .from("whatsapp_conversations")
-        .insert({ phone: phoneE164, queue_key: "lembrete_d1", status: "open" })
+        .insert({ phone: phoneE164, lead_id: anyConv?.lead_id ?? null, queue_key: "lembrete_d1", status: "open" })
         .select("id, queue_key")
         .single();
       conv = created!;
@@ -346,6 +345,18 @@ Deno.serve(async (req) => {
     clientName: alvo?.client_name || "",
   };
 
+  if (alvo?.id && alvo.conversation_id !== conv!.id) {
+    await supa.from("lembrete_vencimento_alvo")
+      .update({ conversation_id: conv!.id })
+      .eq("id", alvo.id);
+  }
+
+  // Alvo encerrado (PIX já enviado) → ignora silenciosamente sem reabrir a conversa.
+  if (alvo?.encerrado_bot) {
+    return new Response(JSON.stringify({ ok: true, action: "bot_encerrado" }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+
   // Registra inbound
   if (userText || buttonPayload) {
     await supa.from("whatsapp_messages").insert({
@@ -356,12 +367,6 @@ Deno.serve(async (req) => {
     });
   }
   await supa.from("whatsapp_conversations").update({ status: "open" }).eq("id", conv.id);
-
-  // Alvo encerrado (PIX já enviado) → não respondemos mais nada, canal é só lembrete
-  if (alvo?.encerrado_bot) {
-    return new Response(JSON.stringify({ ok: true, action: "bot_encerrado" }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
 
   const btn = buttonPayload || userText.toLowerCase();
   const wantsPix = btn.includes("pix") || btn.includes("gerar pix") || btn.includes("clique para gerar");

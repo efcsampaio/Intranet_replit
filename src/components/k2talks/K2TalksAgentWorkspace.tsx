@@ -253,9 +253,32 @@ export default function K2TalksAgentWorkspace({
     const whatsappKeys = selectedQueues
       .filter((q) => q.conversations_table === "whatsapp_conversations")
       .map((q) => q.key);
-    if (whatsappKeys.length > 0) {
+    const hasLembreteD1 = whatsappKeys.includes("lembrete_d1");
+    if (hasLembreteD1) {
+      const { data, error } = await (supabase.rpc as any)("lembrete_d1_em_atendimento_hoje", {});
+      if (error) console.warn("K2Talks lembrete_d1 load failed", error.message);
+      ((data as any[]) ?? []).forEach((c) => {
+        rows.push({
+          id: c.id,
+          source: "whatsapp",
+          queue_key: "lembrete_d1",
+          queue_name: queueByKey.get("lembrete_d1")?.name ?? "Lembrete D-1",
+          phone: c.phone,
+          client_name: c.client_name ?? null,
+          status: c.status,
+          assigned_to: c.assigned_to,
+          assigned_at: null,
+          last_message_at: c.last_message_at,
+          last_inbound_at: c.last_message_at,
+          unread_count: 1,
+        });
+      });
+    }
+
+    const standardWhatsappKeys = whatsappKeys.filter((key) => key !== "lembrete_d1");
+    if (standardWhatsappKeys.length > 0) {
       const { data, error } = await (supabase as any)
-        .rpc("k2talks_list_whatsapp_conversations", { _queue_keys: whatsappKeys, _limit: 1000 });
+        .rpc("k2talks_list_whatsapp_conversations", { _queue_keys: standardWhatsappKeys, _limit: 1000 });
       if (error) console.warn("K2Talks whatsapp_conversations load failed", error.message);
       let wcRows = ((data as any[]) ?? []);
 
