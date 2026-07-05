@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     const dry_run: boolean = body.dry_run === true;
     const max_hours: number = Number(body.max_hours ?? 23);
     const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
-    const force_window: boolean = body.force_window === true;
+    // force_window aceito no body é lido pelo botDispatchGuard abaixo.
 
     // Janela padrão do bot: seg-sáb 9h-20h (SP). Aceita force_window=true.
     const { botDispatchGuard } = await import("../_shared/business-hours.ts");
