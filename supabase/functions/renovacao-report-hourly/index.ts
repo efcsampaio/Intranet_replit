@@ -4,6 +4,7 @@
 // Modo avulso (body {date:"YYYY-MM-DD", phones?:["..."]}): resumo daquele dia.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { isWithinBusinessHours } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,6 +43,15 @@ Deno.serve(async (req) => {
     const specificDate: string | undefined = body?.date;
     const overridePhones: string[] | undefined = Array.isArray(body?.phones) ? body.phones : undefined;
     const isAdhoc = !!specificDate;
+    const force = body?.force === true;
+
+    // Domingo / fora do horário comercial: não enviar relatório automático (não há disparos).
+    if (!isAdhoc && !force && !isWithinBusinessHours()) {
+      return new Response(
+        JSON.stringify({ ok: true, skipped: "outside_bot_window" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
