@@ -346,6 +346,12 @@ Deno.serve(async (req) => {
     clientName: alvo?.client_name || "",
   };
 
+  // Alvo encerrado (PIX já enviado) → ignora silenciosamente sem reabrir a conversa.
+  if (alvo?.encerrado_bot) {
+    return new Response(JSON.stringify({ ok: true, action: "bot_encerrado" }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+
   // Registra inbound
   if (userText || buttonPayload) {
     await supa.from("whatsapp_messages").insert({
@@ -356,12 +362,6 @@ Deno.serve(async (req) => {
     });
   }
   await supa.from("whatsapp_conversations").update({ status: "open" }).eq("id", conv.id);
-
-  // Alvo encerrado (PIX já enviado) → não respondemos mais nada, canal é só lembrete
-  if (alvo?.encerrado_bot) {
-    return new Response(JSON.stringify({ ok: true, action: "bot_encerrado" }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
 
   const btn = buttonPayload || userText.toLowerCase();
   const wantsPix = btn.includes("pix") || btn.includes("gerar pix") || btn.includes("clique para gerar");
