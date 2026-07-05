@@ -266,11 +266,11 @@ Deno.serve(async (req) => {
 
     const { startISO, endISO, label, dateISO } = daySPRange(specificDate);
     const now = new Date();
-    const halfHourAgoISO = new Date(now.getTime() - 30 * 60_000).toISOString();
+    const oneHourAgoISO = new Date(now.getTime() - 60 * 60_000).toISOString();
     const nowISO = now.toISOString();
 
     const dia = await computeMetrics(admin, dateISO, startISO, endISO);
-    const janela = isAdhoc ? null : await computeMetrics(admin, dateISO, halfHourAgoISO, nowISO);
+    const janela = isAdhoc ? null : await computeMetrics(admin, dateISO, oneHourAgoISO, nowISO);
 
     const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
     let msg: string;
@@ -281,7 +281,7 @@ Deno.serve(async (req) => {
     } else {
       msg =
         `📊 *Lembrete D-1 — ${hhmm} (SP)*\n\n` +
-        fmtBlock("⏱ *Últimos 30 min*", janela!) +
+        fmtBlock("⏱ *Última hora*", janela!) +
         `\n\n` +
         fmtBlock("📅 *Acumulado do dia*", dia);
     }
