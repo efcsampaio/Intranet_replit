@@ -117,15 +117,19 @@ Deno.serve(async (req) => {
   const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const dataDisparo: string = typeof body?.date === "string" ? body.date : hojeSP;
 
-  // Janela de disparo: encerra às 21h America/Sao_Paulo.
+  // Janela de disparo do bot: segunda a sábado, 09h às 20h America/Sao_Paulo.
   // Disparos manuais (ids) ou force=true (retentativa/replay) ignoram a janela.
-  const horaSP = Number(new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false,
-  }).format(new Date()).replace(/\D/g, "")) % 24;
-  if (!force && ids.length === 0 && horaSP >= 21) {
+  const spFmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false, weekday: "short",
+  }).formatToParts(new Date());
+  const horaSP = Number(spFmt.find(p => p.type === "hour")?.value ?? "0") % 24;
+  const wdSP = spFmt.find(p => p.type === "weekday")?.value ?? "";
+  const isSunday = wdSP === "Sun";
+  if (!force && ids.length === 0 && (isSunday || horaSP < 9 || horaSP >= 20)) {
     return new Response(JSON.stringify({
-      ok: true, skipped: "outside_window", reason: "após 21h SP", horaSP,
-      sent: 0, failed: 0,
+      ok: true, skipped: "outside_window",
+      reason: "fora do horário do bot (seg-sáb 9h-20h SP)",
+      horaSP, weekdaySP: wdSP, sent: 0, failed: 0,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
