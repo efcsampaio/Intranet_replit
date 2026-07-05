@@ -43,6 +43,15 @@ Deno.serve(async (req) => {
     const specificDate: string | undefined = body?.date;
     const overridePhones: string[] | undefined = Array.isArray(body?.phones) ? body.phones : undefined;
     const isAdhoc = !!specificDate;
+    const force = body?.force === true;
+
+    // Domingo / fora do horário comercial: não enviar relatório automático (não há disparos).
+    if (!isAdhoc && !force && !isWithinBusinessHours()) {
+      return new Response(
+        JSON.stringify({ ok: true, skipped: "outside_bot_window" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
