@@ -111,10 +111,23 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const limit = Math.min(Math.max(Number(body?.limit ?? 50), 1), 500);
   const dryRun = !!body?.dry_run;
+  const force = !!body?.force;
   const ids: string[] = Array.isArray(body?.ids) ? body.ids.filter((x: unknown) => typeof x === "string") : [];
   // Data-alvo = hoje SP (permite override via ?date=YYYY-MM-DD para replay)
   const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const dataDisparo: string = typeof body?.date === "string" ? body.date : hojeSP;
+
+  // Janela de disparo: encerra às 21h America/Sao_Paulo.
+  // Disparos manuais (ids) ou force=true (retentativa/replay) ignoram a janela.
+  const horaSP = Number(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false,
+  }).format(new Date()).replace(/\D/g, "")) % 24;
+  if (!force && ids.length === 0 && horaSP >= 21) {
+    return new Response(JSON.stringify({
+      ok: true, skipped: "outside_window", reason: "após 21h SP", horaSP,
+      sent: 0, failed: 0,
+    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
 
   const bl = await loadBlacklist(supa);
 
