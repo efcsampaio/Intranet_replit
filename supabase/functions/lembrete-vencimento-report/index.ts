@@ -240,6 +240,24 @@ Deno.serve(async (req) => {
     const specificDate: string | undefined = body?.date;
     const overridePhones: string[] | undefined = Array.isArray(body?.phones) ? body.phones : undefined;
     const isAdhoc = !!specificDate;
+    const force = !!body?.force;
+
+    // Janela do relatório: segunda a sábado, 10h às 21h America/Sao_Paulo.
+    // Execuções ad-hoc (date) ou force=true ignoram a janela.
+    if (!isAdhoc && !force) {
+      const spParts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false, weekday: "short",
+      }).formatToParts(new Date());
+      const horaSP = Number(spParts.find(p => p.type === "hour")?.value ?? "0") % 24;
+      const wdSP = spParts.find(p => p.type === "weekday")?.value ?? "";
+      if (wdSP === "Sun" || horaSP < 10 || horaSP >= 21) {
+        return new Response(JSON.stringify({
+          ok: true, skipped: "outside_window",
+          reason: "fora da janela do relatório (seg-sáb 10h-21h SP)",
+          horaSP, weekdaySP: wdSP,
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
