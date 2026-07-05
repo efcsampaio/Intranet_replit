@@ -8,6 +8,7 @@ import {
   firstName,
   sanitizePhone,
 } from "../_shared/whatsapp-cloud.ts";
+import { botDispatchGuard } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -67,6 +68,10 @@ Deno.serve(async (req) => {
 
   let bodyIn: any = {};
   try { bodyIn = await req.json(); } catch { /* ignore */ }
+
+  const _botGuard = botDispatchGuard(bodyIn, corsHeaders);
+  if (_botGuard) return _botGuard;
+
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
     auth: { persistSession: false },

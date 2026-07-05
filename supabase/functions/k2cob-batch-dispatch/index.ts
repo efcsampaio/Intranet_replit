@@ -139,6 +139,12 @@ Deno.serve(async (req) => {
     const limit = Math.min(Math.max(Number(body?.limit ?? 10), 1), 10);
     const dryRun = !!body?.dry_run;
 
+    if (!dryRun) {
+      const { botDispatchGuard } = await import("../_shared/business-hours.ts");
+      const _botGuard = botDispatchGuard(body, corsHeaders);
+      if (_botGuard) return _botGuard;
+    }
+
     const rule = BUCKET_RULES[bucket];
     if (!rule) {
       return new Response(JSON.stringify({ error: "invalid_bucket", bucket }), {

@@ -7,6 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendTemplate, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
+import { botDispatchGuard } from "../_shared/business-hours.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -156,6 +157,11 @@ Deno.serve(async (req) => {
     const limit = Math.max(1, Math.min(200, Number(body?.limit ?? 50)));
     const dryRun = body?.dry_run === true;
     const throttleMs = Math.max(500, Number(body?.throttle_ms ?? 3000));
+
+    if (!dryRun) {
+      const _botGuard = botDispatchGuard(body, corsHeaders);
+      if (_botGuard) return _botGuard;
+    }
     // AI pilot: conversas vão para a fila renov_ia (invisível para agentes humanos).
     // Padrão true — todo disparo de renovação agora é exclusivo da Cecília IA.
     const aiPilot = body?.ai_pilot !== false;
