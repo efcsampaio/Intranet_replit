@@ -83,6 +83,30 @@ function at9amSP(year: number, month: number, day: number): Date {
 
 export const BUSINESS_HOURS_LABEL = "segunda a sábado, das 9h às 20h";
 
+/**
+ * Guard padrão para disparos automáticos de bot.
+ * Bloqueia execução fora de seg-sáb 9h-20h (SP), a menos que o body traga
+ * `force: true` (ou `force_window: true`, para compat com funções antigas).
+ * Retorna uma Response 200 com `skipped: "outside_bot_window"` quando bloqueado,
+ * ou null quando pode prosseguir.
+ */
+export function botDispatchGuard(
+  body: any,
+  corsHeaders: Record<string, string>,
+): Response | null {
+  const force = Boolean(body?.force) || Boolean(body?.force_window);
+  if (force) return null;
+  if (isWithinBusinessHours()) return null;
+  return new Response(
+    JSON.stringify({
+      ok: true,
+      skipped: "outside_bot_window",
+      note: `Disparos automáticos de bot rodam ${BUSINESS_HOURS_LABEL} (SP). Envie force:true para execução manual.`,
+    }),
+    { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+  );
+}
+
 export function offHoursReply(firstName?: string | null): string {
   const greeting = firstName ? `${firstName}, ` : "";
   return (
