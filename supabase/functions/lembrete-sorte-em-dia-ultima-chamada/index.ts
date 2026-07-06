@@ -171,7 +171,9 @@ Deno.serve(async (req) => {
   if (ids.length > 0) {
     query = query.in("id", ids).limit(ids.length);
   } else {
-    query = query.limit(limit * 3);
+    // range() explícito para escapar do cap default de 1000 do PostgREST.
+    const cap = Math.max(limit * 3, 5000);
+    query = query.range(0, cap - 1);
   }
   const { data: alvos, error } = await query;
   if (error) {
