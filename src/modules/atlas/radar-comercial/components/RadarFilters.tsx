@@ -20,6 +20,16 @@ export interface RadarFilterState {
   clientes_cancelados: boolean;
   campanha_status: "todas" | "ativa" | "pausada" | "encerrada";
   raio_m: number;
+  // NAP First
+  ocupacao_min: number;
+  ocupacao_max: number;
+  score_min: number;
+  somente_com_capacidade: boolean;
+  multiplicador: number;
+  layer_naps: boolean;
+  layer_cobertura: boolean;
+  layer_heatmap: boolean;
+  layer_leads: boolean;
 }
 
 export const DEFAULT_FILTERS: RadarFilterState = {
@@ -30,10 +40,19 @@ export const DEFAULT_FILTERS: RadarFilterState = {
   portas_livres_min: 0,
   disponibilidade: false,
   lead_score_min: 50,
-  clientes_ativos: true,
+  clientes_ativos: false,
   clientes_cancelados: false,
   campanha_status: "todas",
-  raio_m: 500,
+  raio_m: 300,
+  ocupacao_min: 0,
+  ocupacao_max: 100,
+  score_min: 0,
+  somente_com_capacidade: true,
+  multiplicador: 4,
+  layer_naps: true,
+  layer_cobertura: true,
+  layer_heatmap: false,
+  layer_leads: false,
 };
 
 interface Props {
