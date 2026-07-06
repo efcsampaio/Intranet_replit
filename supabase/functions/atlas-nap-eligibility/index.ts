@@ -34,6 +34,11 @@ function normNumero(s: unknown) {
   if (!raw || raw === "SN" || raw === "S/N") return "SN";
   return raw.replace(/\s+/g, "");
 }
+// Remove prefixo de tipo de logradouro (Rua/Av/etc) — Data Stone `address` bate melhor
+// só com o nome puro. Também remove acentos e uppercaseia.
+function stripStreetType(rua: string): string {
+  return normStr(rua).replace(/^(RUA|AVENIDA|AV\.?|TRAVESSA|ALAMEDA|ESTRADA|PRA[CÇ]A|RODOVIA)\s+/i, "").trim();
+}
 
 function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371000;
