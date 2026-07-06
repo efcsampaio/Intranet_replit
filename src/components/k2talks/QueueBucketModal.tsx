@@ -94,6 +94,19 @@ function phoneKey(p: string | null | undefined): string {
   return d.length >= 11 ? d.slice(-11) : d.length >= 10 ? d.slice(-10) : d;
 }
 
+function isPlaceholderClientName(name: string | null | undefined, phone?: string | null): boolean {
+  const normalizedName = normalizeSearchText(name).trim();
+  if (!normalizedName) return true;
+
+  const nameDigits = normalizePhone(name);
+  const currentPhoneKey = phoneKey(phone);
+  if (normalizedName === "cliente") return true;
+  if (normalizedName.startsWith("cliente ") && nameDigits.length >= 10) return true;
+  if (currentPhoneKey && nameDigits && phoneKey(nameDigits) === currentPhoneKey) return true;
+
+  return false;
+}
+
 // Para um telefone, gera variantes possíveis para buscar com `.in()` (sem 55, com 55, e o original).
 function phoneVariants(p: string): string[] {
   const d = normalizePhone(p);
@@ -383,7 +396,7 @@ export default function QueueBucketModal({
       const missingPhonesRaw = Array.from(
         new Set(
           result
-            .filter((r) => !r.client_name && r.phone)
+            .filter((r) => isPlaceholderClientName(r.client_name, r.phone) && r.phone)
             .map((r) => normalizePhone(r.phone))
             .filter((p) => p.length >= 10),
         ),
@@ -439,7 +452,7 @@ export default function QueueBucketModal({
         }
         const addToMap = (phone: string | null | undefined, name: string | null | undefined) => {
           const k = phoneKey(phone);
-          if (k && name && !nameMap.has(k)) nameMap.set(k, name);
+          if (k && name && !isPlaceholderClientName(name, phone) && !nameMap.has(k)) nameMap.set(k, name);
         };
         contacts.forEach((c: any) => addToMap(c.phone, c.client_name));
         leadRows.forEach((l: any) => addToMap(l.whatsapp, l.name));
@@ -453,7 +466,9 @@ export default function QueueBucketModal({
 
         if (nameMap.size) {
           result = result.map((r) =>
-            r.client_name ? r : { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? null },
+            isPlaceholderClientName(r.client_name, r.phone)
+              ? { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? r.client_name }
+              : r,
           );
         }
       }
