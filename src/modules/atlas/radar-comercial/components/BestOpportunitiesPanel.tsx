@@ -56,6 +56,15 @@ export function BestOpportunitiesPanel({
   const [eligMap, setEligMap] = useState<Map<string, NapEligibility>>(new Map());
   const [loading, setLoading] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagPrefixo, setDiagPrefixo] = useState<string | null>(null);
+  const [diagForce, setDiagForce] = useState(false);
+
+  const openDiagnostic = useCallback((prefixo: string | null, force = false) => {
+    setDiagPrefixo(prefixo);
+    setDiagForce(force);
+    setDiagOpen(true);
+  }, []);
 
   const loadEligibility = useCallback(async () => {
     setLoading(true);
