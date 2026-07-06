@@ -95,18 +95,28 @@ async function computeMetrics(
 
 
   // Busca dados dos alvos para clique_pix / pix_pagos
-  const alvoInfo = new Map<string, { ixc_contract_id: string | null; motivo_encerramento: string | null; conversation_id: string | null }>();
+  const alvoInfo = new Map<string, {
+    ixc_contract_id: string | null;
+    ixc_titulo_id: string | null;
+    data_vencimento: string | null;
+    pix_pago_confirmed_at: string | null;
+    motivo_encerramento: string | null;
+    conversation_id: string | null;
+  }>();
   if (sentAlvoIds.length) {
     const CHUNK = 200;
     for (let i = 0; i < sentAlvoIds.length; i += CHUNK) {
       const slice = sentAlvoIds.slice(i, i + CHUNK);
       const { data } = await admin
         .from("lembrete_vencimento_alvo")
-        .select("id, ixc_contract_id, motivo_encerramento, conversation_id")
+        .select("id, ixc_contract_id, ixc_titulo_id, data_vencimento, pix_pago_confirmed_at, motivo_encerramento, conversation_id")
         .in("id", slice);
       for (const a of (data ?? []) as any[]) {
         alvoInfo.set(a.id, {
           ixc_contract_id: a.ixc_contract_id,
+          ixc_titulo_id: a.ixc_titulo_id ?? null,
+          data_vencimento: a.data_vencimento ?? null,
+          pix_pago_confirmed_at: a.pix_pago_confirmed_at ?? null,
           motivo_encerramento: a.motivo_encerramento,
           conversation_id: a.conversation_id,
         });
@@ -126,9 +136,22 @@ async function computeMetrics(
 
   const clickedPixAlvoIds = sentAlvoIds.filter((id) => alvoInfo.get(id)?.motivo_encerramento === "cliente_solicitou_pix");
   const clique_pix = clickedPixAlvoIds.length;
-  const pix_pagos = await countPixPagos(
-    clickedPixAlvoIds.map((id) => alvoInfo.get(id)?.ixc_contract_id).filter(Boolean) as string[],
-  );
+  const pixInputs: AlvoPixInput[] = clickedPixAlvoIds
+    .map((id) => {
+      const info = alvoInfo.get(id);
+      if (!info) return null;
+      return {
+        id,
+        ixc_contract_id: info.ixc_contract_id,
+        ixc_titulo_id: info.ixc_titulo_id,
+        data_vencimento: info.data_vencimento,
+        pix_pago_confirmed_at: info.pix_pago_confirmed_at,
+      } as AlvoPixInput;
+    })
+    .filter(Boolean) as AlvoPixInput[];
+  const pixRes = await countPixPagosByAlvo(admin, pixInputs);
+  const pix_pagos = pixRes.pagos;
+  const pix_aguardando = pixRes.aguardando;
 
   let clique_atendente = 0;
   let interagiram = 0;
