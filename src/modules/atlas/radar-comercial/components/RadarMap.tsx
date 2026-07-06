@@ -53,7 +53,7 @@ function napColor(nap: NapCommercialMetrics): string {
   return "#6b7280";
 }
 
-export function RadarMap({ filters, onAddressPick, onNapPick, focus, extraLeads = [] }: Props) {
+export function RadarMap({ filters, onAddressPick, onNapPick, focus, extraLeads = [], highlightedNap = null, onFilteredNapsChange }: Props) {
   const { customer, lead, napCommercial } = useRadarProviders();
   const [bbox, setBbox] = useState<BoundingBox | null>(null);
   const [customers, setCustomers] = useState<CustomerPoint[]>([]);
