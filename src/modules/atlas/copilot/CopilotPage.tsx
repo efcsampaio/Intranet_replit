@@ -4,13 +4,14 @@ import { Badge } from "@/components/ui/badge";
 import { Bot } from "lucide-react";
 import { TenantProvider } from "@/modules/atlas/tenant/TenantContext";
 import { CopilotProvidersProvider, useCopilot } from "./providers/CopilotProvidersContext";
-import { CopilotGreeting } from "./components/CopilotGreeting";
+
 import { InsightSummaryStrip } from "./components/InsightSummaryStrip";
 import { InsightFeed } from "./components/InsightFeed";
 import { ActionCenter } from "./components/ActionCenter";
 import { CopilotTimeline } from "./components/CopilotTimeline";
 import { CopilotSearchBar } from "./components/CopilotSearchBar";
 import { CopilotTechPanel } from "./components/CopilotTechPanel";
+import { DailyBriefing } from "./components/DailyBriefing";
 import type { ActionItem, Insight, InsightPriority, RecommendedAction, TimelineEvent } from "./providers/types";
 import { toast } from "@/hooks/use-toast";
 
@@ -66,7 +67,7 @@ function Shell() {
 
       <main className="mx-auto grid max-w-7xl gap-6 px-6 py-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
-          <CopilotGreeting counts={counts} />
+          <DailyBriefing insights={items} events={events} />
           <InsightSummaryStrip counts={counts} active={filter} onChange={setFilter} />
           <CopilotSearchBar />
           <InsightFeed insights={filtered} onAction={handleAction} />
