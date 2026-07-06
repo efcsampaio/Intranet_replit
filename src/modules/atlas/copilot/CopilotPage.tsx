@@ -68,7 +68,6 @@ function Shell() {
       <main className="mx-auto grid max-w-7xl gap-6 px-6 py-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
           <DailyBriefing insights={items} events={events} />
-          <CopilotGreeting counts={counts} />
           <InsightSummaryStrip counts={counts} active={filter} onChange={setFilter} />
           <CopilotSearchBar />
           <InsightFeed insights={filtered} onAction={handleAction} />
