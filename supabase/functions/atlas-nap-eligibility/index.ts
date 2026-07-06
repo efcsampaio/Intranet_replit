@@ -310,6 +310,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
         for (const a of extractAddresses(it)) {
           out.push({
             key: `${normCep(a?.zip_code ?? a?.cep ?? cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
+            cep: normCep(a?.zip_code ?? a?.cep ?? cep),
             logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
             numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
             latitude: a?.latitude != null ? Number(a.latitude) : null,
