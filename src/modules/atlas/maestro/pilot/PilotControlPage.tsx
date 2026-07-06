@@ -31,6 +31,7 @@ function Inner() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [checklistComplete, setChecklistComplete] = useState(false);
 
   const load = async () => {
     if (!campaignId) return;
