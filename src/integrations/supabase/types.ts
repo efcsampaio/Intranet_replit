@@ -1004,6 +1004,51 @@ export type Database = {
         }
         Relationships: []
       }
+      datastone_query_log: {
+        Row: {
+          bbox: Json | null
+          ceps: string[]
+          created_at: string
+          duration_ms: number
+          error: string | null
+          http_status: number | null
+          id: string
+          leads_returned: number
+          provider: string
+          removed_by_active_client: number
+          requester_id: string | null
+          unique_addresses: number
+        }
+        Insert: {
+          bbox?: Json | null
+          ceps?: string[]
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          http_status?: number | null
+          id?: string
+          leads_returned?: number
+          provider?: string
+          removed_by_active_client?: number
+          requester_id?: string | null
+          unique_addresses?: number
+        }
+        Update: {
+          bbox?: Json | null
+          ceps?: string[]
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          http_status?: number | null
+          id?: string
+          leads_returned?: number
+          provider?: string
+          removed_by_active_client?: number
+          requester_id?: string | null
+          unique_addresses?: number
+        }
+        Relationships: []
+      }
       financeiro_projecoes: {
         Row: {
           created_at: string
