@@ -227,6 +227,11 @@ const router = createBrowserRouter([
     path: "/atlas/radar-comercial",
     element: <SuspenseWrap><ProtectedRoute routePath="/atlas/radar-comercial"><RadarComercial /></ProtectedRoute></SuspenseWrap>,
   },
+  {
+    path: "/atlas/maestro",
+    element: <SuspenseWrap><ProtectedRoute routePath="/atlas/maestro"><AtlasMaestro /></ProtectedRoute></SuspenseWrap>,
+  },
+
 
   {
 
