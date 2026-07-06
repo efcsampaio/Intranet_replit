@@ -53,7 +53,8 @@ function pickTemplate(bucket: BucketKey, dias: number, dataAtivacao: string | nu
   if (bucket === "atr_7_10") return "k2cob_corte_d7";
   if (bucket === "bloq_11_20") return "k2cob_reengajamento_d11";
   if (bucket === "bloq_21_30") return "k2cob_retencao_d21";
-  if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d31_novo" : "k2cob_perdao_d31_fiel";
+  // 61+ dias sempre usa o template d61 (a copy do d31 subestimava o atraso).
+  if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
   if (bucket === "bloq_mais_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
   return null;
 }
