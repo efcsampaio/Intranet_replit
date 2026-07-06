@@ -97,6 +97,7 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
     if (open) {
       setPrefixo(initialPrefixo ?? "");
       setResult(null);
+      setProbe(null);
     }
   }, [open, initialPrefixo]);
 
