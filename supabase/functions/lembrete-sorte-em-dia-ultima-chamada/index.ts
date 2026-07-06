@@ -17,7 +17,7 @@
 // =====================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getLembreteCredentials, firstName } from "../_shared/whatsapp-cloud.ts";
-import { loadBlacklist, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
+import { loadBlacklist, loadOptouts, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -154,6 +154,7 @@ Deno.serve(async (req) => {
   }
 
   const bl = await loadBlacklist(supa);
+  const optouts = await loadOptouts(supa);
 
   // Alvos: vencimento = hoje SP, dispatch_status IN (sent, pending) — ou seja,
   // já foi enviado o D-1 ontem OU está pendente. encerrado_bot=false garante
@@ -225,6 +226,24 @@ Deno.serve(async (req) => {
       );
       skipped++;
       results.push({ id: alvo.id, skipped: "blacklist" });
+      continue;
+    }
+    if (phoneE164 && optouts.has(phoneE164)) {
+      await supa.from("lembrete_sorte_ultima_chamada_outreach").upsert(
+        {
+          alvo_id: alvo.id,
+          ixc_contract_id: alvo.ixc_contract_id,
+          ixc_client_id: alvo.ixc_client_id,
+          phone: phoneE164,
+          template_name: TEMPLATE_NAME,
+          wa_status: "skipped",
+          wa_error: "optout",
+          data_vencimento: alvo.data_vencimento,
+        },
+        { onConflict: "alvo_id" },
+      );
+      skipped++;
+      results.push({ id: alvo.id, skipped: "optout" });
       continue;
     }
 
