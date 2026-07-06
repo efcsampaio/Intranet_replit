@@ -359,6 +359,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
   stages.queries_datastone = dsQueries.length;
   stages.queries_with_address = dsQueries.filter((q) => q.address.length > 0).length;
+  console.log(`[ds-strategy] prefixo=${nap.prefixo_nap} queries=${dsQueries.length} withAddress=${stages.queries_with_address} sample=`, dsQueries.slice(0, 3));
 
   let dsError: string | null = null;
   const perQuery = await withConcurrency(dsQueries, QUERY_CONCURRENCY, async (q) => {
@@ -367,8 +368,10 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
       const params = new URLSearchParams({ zip_code: q.cep });
       if (q.address) params.set("address", q.address);
       if (q.uf) params.set("uf", q.uf);
+      const url = `${dsBase}/persons/search/?${params.toString()}`;
+      console.log(`[ds-call] ${nap.prefixo_nap} → ${url}`);
       const resp = await fetchWithTimeout(
-        `${dsBase}/persons/search/?${params.toString()}`,
+        url,
         { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json" } },
         DS_TIMEOUT_MS,
       );
