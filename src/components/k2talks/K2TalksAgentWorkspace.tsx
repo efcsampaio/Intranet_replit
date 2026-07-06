@@ -1122,6 +1122,8 @@ export default function K2TalksAgentWorkspace({
       setCloseKind("comercial");
       setCloseOutcome("vencemos");
       setCloseNote("");
+      setCloseClassificacao("none");
+      setCloseLossReason("none");
       setCloseDialogOpen(true);
       return;
     }
