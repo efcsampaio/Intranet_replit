@@ -89,6 +89,49 @@ export type Database = {
         }
         Relationships: []
       }
+      atlas_nap_score: {
+        Row: {
+          componentes: Json
+          computed_at: string
+          prefixo_nap: string
+          score: number
+        }
+        Insert: {
+          componentes?: Json
+          computed_at?: string
+          prefixo_nap: string
+          score: number
+        }
+        Update: {
+          componentes?: Json
+          computed_at?: string
+          prefixo_nap?: string
+          score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atlas_nap_score_prefixo_nap_fkey"
+            columns: ["prefixo_nap"]
+            isOneToOne: true
+            referencedRelation: "nap_commercial"
+            referencedColumns: ["prefixo_nap"]
+          },
+          {
+            foreignKeyName: "atlas_nap_score_prefixo_nap_fkey"
+            columns: ["prefixo_nap"]
+            isOneToOne: true
+            referencedRelation: "nap_coords"
+            referencedColumns: ["prefixo_nap"]
+          },
+          {
+            foreignKeyName: "atlas_nap_score_prefixo_nap_fkey"
+            columns: ["prefixo_nap"]
+            isOneToOne: true
+            referencedRelation: "naps"
+            referencedColumns: ["prefixo_nap"]
+          },
+        ]
+      }
       bot_marketing_materials: {
         Row: {
           active: boolean
@@ -4328,6 +4371,22 @@ export type Database = {
       }
     }
     Views: {
+      nap_commercial: {
+        Row: {
+          bairro: string | null
+          cancelados_prox_12m: number | null
+          capacidade: number | null
+          lat: number | null
+          livres: number | null
+          lng: number | null
+          nome_exibido: string | null
+          ocupacao_pct: number | null
+          ocupados: number | null
+          prefixo_nap: string | null
+          updated_at: string | null
+        }
+        Relationships: []
+      }
       nap_coords: {
         Row: {
           clientes_geo: number | null
