@@ -143,6 +143,8 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
                 )}
               </div>
             )}
+
+            {prefixo && <NativeOpportunityPanel prefixo={prefixo} />}
           </div>
         )}
       </SheetContent>
