@@ -13,7 +13,7 @@ export interface Counts { critica: number; alta: number; media: number; baixa: n
 
 export function CopilotGreeting({ counts }: { counts: Counts }) {
   const { user } = useAuth();
-  const nome = user?.nome?.split(" ")?.[0] ?? "por aqui";
+  const nome = user?.name?.split(" ")?.[0] ?? "por aqui";
   const totalAcao = counts.critica + counts.alta + counts.media;
   return (
     <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-gradient-to-br from-[#0a1836] to-[#040c20] p-6">
