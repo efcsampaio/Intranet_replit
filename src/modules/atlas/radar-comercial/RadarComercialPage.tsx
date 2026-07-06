@@ -1,5 +1,5 @@
 // Página principal do Radar Comercial (Projeto Atlas — NAP First).
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Radar } from "lucide-react";
@@ -12,8 +12,9 @@ import { RadarMap } from "./components/RadarMap";
 import { AddressSidebar } from "./components/AddressSidebar";
 import { AtlasTechPanel } from "./components/AtlasTechPanel";
 import { NapDetailPanel } from "./components/NapDetailPanel";
+import { BestOpportunitiesPanel } from "./components/BestOpportunitiesPanel";
 import { useRadarKpis } from "./hooks/useRadarKpis";
-import type { AddressDetail, Lead } from "@/modules/atlas/providers/types";
+import type { AddressDetail, Lead, NapCommercialMetrics } from "@/modules/atlas/providers/types";
 
 function RadarComercialShell() {
   const { erp } = useRadarProviders();
@@ -25,6 +26,7 @@ function RadarComercialShell() {
   const [extraLeads, setExtraLeads] = useState<Lead[]>([]);
   const [napPrefixo, setNapPrefixo] = useState<string | null>(null);
   const [napOpen, setNapOpen] = useState(false);
+  const [filteredNaps, setFilteredNaps] = useState<NapCommercialMetrics[]>([]);
 
   const handlePick = (addr: AddressDetail) => {
     setSelected(addr);
@@ -32,10 +34,30 @@ function RadarComercialShell() {
     setFocus({ lat: addr.lat, lng: addr.lng });
   };
 
-  const handleNapPick = (prefixo: string) => {
+  // Ranking automático (Atlas conduz a navegação — sem busca manual).
+  const rankedNaps = useMemo(
+    () => [...filteredNaps].sort((a, b) => b.score - a.score || b.livres - a.livres),
+    [filteredNaps]
+  );
+
+  const goToNap = useCallback((prefixo: string) => {
+    const nap = filteredNaps.find((n) => n.prefixo_nap === prefixo);
+    if (!nap) return;
     setNapPrefixo(prefixo);
     setNapOpen(true);
-  };
+    setFocus({ lat: nap.lat, lng: nap.lng });
+  }, [filteredNaps]);
+
+  const goToNext = useCallback(() => {
+    if (rankedNaps.length === 0) return;
+    const currentIdx = napPrefixo
+      ? rankedNaps.findIndex((n) => n.prefixo_nap === napPrefixo)
+      : -1;
+    const nextIdx = (currentIdx + 1) % rankedNaps.length;
+    goToNap(rankedNaps[nextIdx].prefixo_nap);
+  }, [rankedNaps, napPrefixo, goToNap]);
+
+  const handleNapPick = (prefixo: string) => goToNap(prefixo);
 
   return (
     <div className="h-[calc(100vh-56px)] w-full flex flex-col bg-[#040c20] text-slate-100 p-3 gap-3">
@@ -56,7 +78,7 @@ function RadarComercialShell() {
 
       <RadarDashboard kpis={kpis} loading={kpisLoading} />
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-3">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[240px_1fr_300px] gap-3">
         <div className="hidden lg:block min-h-0">
           <RadarFilters value={filters} onChange={setFilters} />
         </div>
@@ -67,8 +89,19 @@ function RadarComercialShell() {
             onNapPick={handleNapPick}
             focus={focus}
             extraLeads={extraLeads}
+            highlightedNap={napPrefixo}
+            onFilteredNapsChange={setFilteredNaps}
           />
         </Card>
+        <div className="hidden lg:block min-h-0">
+          <BestOpportunitiesPanel
+            naps={filteredNaps}
+            multiplicador={filters.multiplicador}
+            selectedPrefixo={napPrefixo}
+            onGoTo={goToNap}
+            onNext={goToNext}
+          />
+        </div>
       </div>
 
       <AtlasTechPanel onLeads={({ leads }) => setExtraLeads(leads)} />
@@ -77,7 +110,10 @@ function RadarComercialShell() {
       <NapDetailPanel
         prefixo={napPrefixo}
         open={napOpen}
-        onOpenChange={setNapOpen}
+        onOpenChange={(o) => {
+          setNapOpen(o);
+          if (!o) setNapPrefixo(null);
+        }}
         raio_m={filters.raio_m}
         multiplicador={filters.multiplicador}
         onCentralizar={(lat, lng) => setFocus({ lat, lng })}
