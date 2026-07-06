@@ -13,7 +13,7 @@
 // =====================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getLembreteCredentials, firstName } from "../_shared/whatsapp-cloud.ts";
-import { loadBlacklist, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
+import { loadBlacklist, loadOptouts, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -134,6 +134,7 @@ Deno.serve(async (req) => {
   }
 
   const bl = await loadBlacklist(supa);
+  const optouts = await loadOptouts(supa);
 
   let query = supa
     .from("lembrete_vencimento_alvo")
@@ -172,6 +173,13 @@ Deno.serve(async (req) => {
         dispatch_status: "skipped", dispatch_reason: "blacklist",
       }).eq("id", alvo.id);
       skipped++; results.push({ id: alvo.id, skipped: "blacklist" });
+      continue;
+    }
+    if (phoneE164 && optouts.has(phoneE164)) {
+      await supa.from("lembrete_vencimento_alvo").update({
+        dispatch_status: "skipped", dispatch_reason: "optout",
+      }).eq("id", alvo.id);
+      skipped++; results.push({ id: alvo.id, skipped: "optout" });
       continue;
     }
 
