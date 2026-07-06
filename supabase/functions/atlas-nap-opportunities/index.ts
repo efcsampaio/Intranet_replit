@@ -114,7 +114,7 @@ Deno.serve(async (req) => {
       });
     }
     const { data: profile } = await userClient
-      .from("profiles").select("role, extra_sidebar_items").eq("id", user.id).maybeSingle();
+      .from("profiles").select("role, extra_sidebar_items").eq("user_id", user.id).maybeSingle();
     const hasAtlas = Array.isArray((profile as any)?.extra_sidebar_items)
       && (profile as any).extra_sidebar_items.includes("atlas");
     const isAdmin = String((profile as any)?.role || "") === "admin";
