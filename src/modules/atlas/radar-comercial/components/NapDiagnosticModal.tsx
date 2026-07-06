@@ -90,7 +90,7 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-slate-950 border-white/10 text-slate-100">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-950 border-white/10 text-slate-100">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-slate-100">
             <Stethoscope className="h-4 w-4 text-cyan-300" />
