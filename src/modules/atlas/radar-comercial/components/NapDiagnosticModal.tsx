@@ -215,6 +215,7 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
               </div>
             )}
 
+            {stages && (
               <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
                 <div className="flex items-center justify-between mb-2">
                   <div className="text-[10px] uppercase tracking-wider text-slate-500">Stages do pipeline</div>
