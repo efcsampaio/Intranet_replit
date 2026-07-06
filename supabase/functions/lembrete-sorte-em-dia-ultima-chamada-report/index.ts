@@ -5,6 +5,7 @@
 // Modo avulso: POST {date:"YYYY-MM-DD", phones?:["..."]}
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { countPixPagosByAlvo, type AlvoPixInput } from "../_shared/lembrete-pix-paid.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,65 +44,14 @@ interface Metrics {
   falhas: number;
   clique_pix: number;
   pix_pagos: number;
+  pix_aguardando: number;
   clique_atendente: number;
   recebeu_sem_interagir: number;
   interagiram: number;
 }
 
-const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
-const IXC_TOKEN =
-  Deno.env.get("IXC_API_TOKEN") || Deno.env.get("DEVLEM1_API_TOKEN") || "";
 
-const saoPauloToday = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date());
-
-async function isContractPaid(contractId: string): Promise<boolean> {
-  if (!IXC_TOKEN || !contractId) return false;
-  const today = saoPauloToday();
-  const grid = JSON.stringify([
-    { TB: "fn_areceber.id_contrato", OP: "=", P: String(contractId) },
-    { TB: "fn_areceber.status", OP: "=", P: "A" },
-    { TB: "fn_areceber.data_vencimento", OP: "<=", P: today },
-  ]);
-  try {
-    const res = await fetch(`${IXC_BASE_URL}/fn_areceber`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Authorization: `Basic ${btoa(IXC_TOKEN)}`,
-        ixcsoft: "listar",
-      },
-      body: new URLSearchParams({
-        qtype: "fn_areceber.id_contrato",
-        query: String(contractId),
-        oper: "=", page: "1", rp: "50",
-        sortname: "fn_areceber.data_vencimento", sortorder: "asc",
-        grid_param: grid,
-      }).toString(),
-    });
-    const j = await res.json().catch(() => null);
-    const regs = Array.isArray(j?.registros) ? j.registros : [];
-    return regs.length === 0;
-  } catch {
-    return false;
-  }
-}
-
-async function countPixPagos(contractIds: string[]): Promise<number> {
-  if (!contractIds.length) return 0;
-  const uniq = Array.from(new Set(contractIds.filter(Boolean).map(String)));
-  let pagos = 0;
-  const CONC = 6;
-  for (let i = 0; i < uniq.length; i += CONC) {
-    const slice = uniq.slice(i, i + CONC);
-    const results = await Promise.all(slice.map(isContractPaid));
-    pagos += results.filter(Boolean).length;
-  }
-  return pagos;
-}
+// (checagem de PIX pago agora vive em _shared/lembrete-pix-paid.ts)
 
 async function computeMetrics(
   admin: ReturnType<typeof createClient>,
@@ -140,18 +90,28 @@ async function computeMetrics(
   const falhas = Array.from(byAlvo.values()).filter((v) => !v.hasMsgId).length;
   const disparados = sentAlvoIds.length;
 
-  const alvoInfo = new Map<string, { ixc_contract_id: string | null; motivo_encerramento: string | null; conversation_id: string | null }>();
+  const alvoInfo = new Map<string, {
+    ixc_contract_id: string | null;
+    ixc_titulo_id: string | null;
+    data_vencimento: string | null;
+    pix_pago_confirmed_at: string | null;
+    motivo_encerramento: string | null;
+    conversation_id: string | null;
+  }>();
   if (sentAlvoIds.length) {
     const CHUNK = 200;
     for (let i = 0; i < sentAlvoIds.length; i += CHUNK) {
       const slice = sentAlvoIds.slice(i, i + CHUNK);
       const { data } = await admin
         .from(ALVO_TABLE)
-        .select("id, ixc_contract_id, motivo_encerramento, conversation_id")
+        .select("id, ixc_contract_id, ixc_titulo_id, data_vencimento, pix_pago_confirmed_at, motivo_encerramento, conversation_id")
         .in("id", slice);
       for (const a of (data ?? []) as any[]) {
         alvoInfo.set(a.id, {
           ixc_contract_id: a.ixc_contract_id,
+          ixc_titulo_id: a.ixc_titulo_id ?? null,
+          data_vencimento: a.data_vencimento ?? null,
+          pix_pago_confirmed_at: a.pix_pago_confirmed_at ?? null,
           motivo_encerramento: a.motivo_encerramento,
           conversation_id: a.conversation_id,
         });
@@ -169,9 +129,22 @@ async function computeMetrics(
 
   const clickedPixAlvoIds = sentAlvoIds.filter((id) => alvoInfo.get(id)?.motivo_encerramento === "cliente_solicitou_pix");
   const clique_pix = clickedPixAlvoIds.length;
-  const pix_pagos = await countPixPagos(
-    clickedPixAlvoIds.map((id) => alvoInfo.get(id)?.ixc_contract_id).filter(Boolean) as string[],
-  );
+  const pixInputs: AlvoPixInput[] = clickedPixAlvoIds
+    .map((id) => {
+      const info = alvoInfo.get(id);
+      if (!info) return null;
+      return {
+        id,
+        ixc_contract_id: info.ixc_contract_id,
+        ixc_titulo_id: info.ixc_titulo_id,
+        data_vencimento: info.data_vencimento,
+        pix_pago_confirmed_at: info.pix_pago_confirmed_at,
+      } as AlvoPixInput;
+    })
+    .filter(Boolean) as AlvoPixInput[];
+  const pixRes = await countPixPagosByAlvo(admin, pixInputs);
+  const pix_pagos = pixRes.pagos;
+  const pix_aguardando = pixRes.aguardando;
 
   let clique_atendente = 0;
   let interagiram = 0;
@@ -204,17 +177,20 @@ async function computeMetrics(
 
   const recebeu_sem_interagir = Math.max(0, disparados - interagiram);
 
-  return { disparados, falhas, clique_pix, pix_pagos, clique_atendente, recebeu_sem_interagir, interagiram };
+  return { disparados, falhas, clique_pix, pix_pagos, pix_aguardando, clique_atendente, recebeu_sem_interagir, interagiram };
 }
 
 function fmtBlock(title: string, m: Metrics): string {
   const taxa = m.disparados > 0 ? Math.round((m.interagiram / m.disparados) * 100) : 0;
   const taxaPago = m.clique_pix > 0 ? Math.round((m.pix_pagos / m.clique_pix) * 100) : 0;
+  const aguardandoLine = m.pix_aguardando > 0
+    ? `\n⏳ Aguardando IXC: *${m.pix_aguardando}*`
+    : "";
   return (
     `${title}\n` +
     `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
-    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)\n` +
+    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
     `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
     `📈 Interações totais: ${m.interagiram} (${taxa}%)`
