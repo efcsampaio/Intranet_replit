@@ -104,6 +104,22 @@ export interface NapOpportunitiesResponse {
   };
 }
 
+export interface NapEligibilityStages {
+  streets_scanned: number;
+  streets_in_radius: number;
+  ceps_from_installation: number;
+  ceps_from_viacep: number;
+  ceps_total_unique: number;
+  datastone_calls: number;
+  datastone_ok: number;
+  datastone_leads: number;
+  candidates_after_dedup: number;
+  discarded_active_clients: number;
+  discarded_out_of_radius: number;
+  final_opportunities: number;
+  cidade_usada: string;
+}
+
 export interface NapEligibility {
   prefixo_nap: string;
   eligible: boolean;
@@ -117,6 +133,7 @@ export interface NapEligibility {
   active_clients_count: number;
   error: string | null;
   checked_at: string;
+  stages?: NapEligibilityStages;
 }
 
 export interface NapCommercialProvider {
