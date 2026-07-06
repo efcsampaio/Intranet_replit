@@ -34,6 +34,7 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
   const [err, setErr] = useState<string | null>(null);
   const [creatorOpen, setCreatorOpen] = useState(false);
   const navigate = useNavigate();
+  const nativeMode = isNativeCoverageEnabled();
 
   useEffect(() => {
     if (!prefixo || !open) return;
