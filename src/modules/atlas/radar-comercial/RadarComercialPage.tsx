@@ -2,7 +2,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Radar } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Radar, Filter, Sparkles } from "lucide-react";
 import { TenantProvider } from "@/modules/atlas/tenant/TenantContext";
 import { RadarProvidersProvider, useRadarProviders } from "@/modules/atlas/providers/RadarProvidersContext";
 import { RadarDashboard } from "./components/RadarDashboard";
@@ -16,6 +18,7 @@ import { BestOpportunitiesPanel } from "./components/BestOpportunitiesPanel";
 import { DiscardedNapsPanel } from "./components/DiscardedNapsPanel";
 import { useRadarKpis } from "./hooks/useRadarKpis";
 import type { AddressDetail, Lead, NapCommercialMetrics } from "@/modules/atlas/providers/types";
+
 
 function RadarComercialShell() {
   const { erp } = useRadarProviders();
