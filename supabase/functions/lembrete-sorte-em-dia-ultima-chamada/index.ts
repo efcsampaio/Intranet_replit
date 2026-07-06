@@ -53,14 +53,10 @@ async function sendTemplate(opts: {
       language: { code: TEMPLATE_LANG },
       components: [
         {
-          type: "header",
-          parameters: [{ type: "text", text: opts.nomePrimeiro }],
-        },
-        {
           type: "body",
           parameters: [
-            { type: "text", text: opts.dataVencimento },
             { type: "text", text: opts.nomePrimeiro },
+            { type: "text", text: opts.dataVencimento },
           ],
         },
       ],
