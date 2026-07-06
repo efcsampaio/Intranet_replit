@@ -13,6 +13,7 @@ interface Props {
   filters: RadarFilterState;
   onAddressPick: (addr: AddressDetail) => void;
   focus: { lat: number; lng: number } | null;
+  extraLeads?: Lead[];
 }
 
 // Componente interno que reage a moveend do Leaflet.
@@ -54,7 +55,7 @@ const DEFAULT_LAYERS: LayerOption[] = [
   { id: "potencial", label: "Áreas de potencial", color: "#c084fc", enabled: false },
 ];
 
-export function RadarMap({ filters, onAddressPick, focus }: Props) {
+export function RadarMap({ filters, onAddressPick, focus, extraLeads = [] }: Props) {
   const { customer, nap, lead, address } = useRadarProviders();
   const [bbox, setBbox] = useState<BoundingBox | null>(null);
   const [layers, setLayers] = useState<LayerOption[]>(DEFAULT_LAYERS);
@@ -139,6 +140,22 @@ export function RadarMap({ filters, onAddressPick, focus }: Props) {
                 lead_score: l.score,
                 cliente_k2: false,
                 ultima_campanha: null,
+              }),
+            }}
+          />
+        ))}
+
+        {extraLeads.map((l) => (
+          <CircleMarker
+            key={`x-${l.id}`}
+            center={[l.lat, l.lng]}
+            radius={l.score >= 70 ? 7 : 5}
+            pathOptions={{ color: "#a855f7", fillColor: "#a855f7", fillOpacity: 0.55, weight: 1 }}
+            eventHandlers={{
+              click: () => onAddressPick({
+                id: l.id, logradouro: l.endereco, numero: "",
+                lat: l.lat, lng: l.lng, cobertura: true,
+                lead_score: l.score, cliente_k2: false, ultima_campanha: null,
               }),
             }}
           />

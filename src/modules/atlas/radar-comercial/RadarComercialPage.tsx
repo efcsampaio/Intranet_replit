@@ -10,8 +10,9 @@ import { RadarSearchBar } from "./components/RadarSearchBar";
 import { RadarFilters, DEFAULT_FILTERS, type RadarFilterState } from "./components/RadarFilters";
 import { RadarMap } from "./components/RadarMap";
 import { AddressSidebar } from "./components/AddressSidebar";
+import { AtlasTechPanel } from "./components/AtlasTechPanel";
 import { useRadarKpis } from "./hooks/useRadarKpis";
-import type { AddressDetail } from "@/modules/atlas/providers/types";
+import type { AddressDetail, Lead } from "@/modules/atlas/providers/types";
 
 function RadarComercialShell() {
   const { erp } = useRadarProviders();
@@ -20,6 +21,7 @@ function RadarComercialShell() {
   const [selected, setSelected] = useState<AddressDetail | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
+  const [extraLeads, setExtraLeads] = useState<Lead[]>([]);
 
   const handlePick = (addr: AddressDetail) => {
     setSelected(addr);
@@ -54,9 +56,11 @@ function RadarComercialShell() {
           <RadarFilters value={filters} onChange={setFilters} />
         </div>
         <Card className="bg-slate-900/40 border-white/10 backdrop-blur p-0 overflow-hidden min-h-0">
-          <RadarMap filters={filters} onAddressPick={handlePick} focus={focus} />
+          <RadarMap filters={filters} onAddressPick={handlePick} focus={focus} extraLeads={extraLeads} />
         </Card>
       </div>
+
+      <AtlasTechPanel onLeads={({ leads }) => setExtraLeads(leads)} />
 
       <AddressSidebar addr={selected} open={sheetOpen} onOpenChange={setSheetOpen} />
     </div>

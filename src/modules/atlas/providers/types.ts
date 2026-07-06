@@ -68,8 +68,15 @@ export interface Lead {
 }
 
 export interface LeadProvider {
+  readonly id?: string;
   listByBBox(bbox: BoundingBox, opts?: { limit?: number; minScore?: number }): Promise<Lead[]>;
   count(bbox?: BoundingBox): Promise<{ total: number; qualificados: number }>;
+  /** Opcional — providers baseados em CEP (ex.: Data Stone) implementam isto. */
+  listByCeps?(ceps: string[], opts?: { bbox?: BoundingBox; minScore?: number }): Promise<{
+    leads: Lead[];
+    normalized: any[];
+    stats: any;
+  }>;
 }
 
 // ---------- Campanhas ----------
