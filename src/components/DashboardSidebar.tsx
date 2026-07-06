@@ -127,8 +127,14 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const isCobranca = user?.role === "cobranca";
   const strictSidebar = isNoc || isSupervisor || isCobranca;
 
+  // Itens gated mesmo para admin — liberados apenas via sidebar_items explícito.
+  const ADMIN_GATED = new Set<MenuId>(["atlas"]);
+
   const allowedMenuItems = menuItems.filter((item) => {
-    // Admin: enxerga tudo
+    if (ADMIN_GATED.has(item.id)) {
+      return user?.sidebarItems?.includes(item.id) ?? false;
+    }
+    // Admin: enxerga tudo (exceto os gated acima)
     if (isAdmin) return true;
     // NOC, Supervisor e Cobrança: veem apenas o que está explicitamente liberado em sidebarItems
     if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;
@@ -136,6 +142,7 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
     if (!item.configurable) return true;
     return user?.sidebarItems?.includes(item.id) ?? false;
   });
+
 
   const canSeeSettings = isAdmin || !!user?.sidebarItems?.includes("usuarios");
 
