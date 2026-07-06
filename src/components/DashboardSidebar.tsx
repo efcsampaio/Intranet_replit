@@ -13,6 +13,7 @@ import {
   Headset,
   MessagesSquare,
   Radar,
+  Music,
   X,
 } from "lucide-react";
 
