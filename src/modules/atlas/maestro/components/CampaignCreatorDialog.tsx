@@ -34,6 +34,10 @@ export function CampaignCreatorDialog({ open, onOpenChange, sourceNapId, opportu
   const [tplList, setTplList] = useState<WaTemplate[]>([]);
   const [flowList, setFlowList] = useState<Flow[]>([]);
   const [saving, setSaving] = useState(false);
+  const [mode, setMode] = useState<"simulacao" | "piloto">("simulacao");
+  const [batchSize, setBatchSize] = useState(25);
+  const [intervalMin, setIntervalMin] = useState(10);
+  const MAX_PILOT = 200;
 
   useEffect(() => {
     if (!open) return;
@@ -41,6 +45,7 @@ export function CampaignCreatorDialog({ open, onOpenChange, sourceNapId, opportu
     setName(sourceNapId ? `Campanha NAP ${sourceNapId} · ${new Date().toLocaleDateString("pt-BR")}` : "Nova campanha");
     setSelected(new Set(opportunities.map((o) => o.address_key)));
     setTpl(null); setFlow(null);
+    setMode("simulacao"); setBatchSize(25); setIntervalMin(10);
     templates.list().then(setTplList).catch(() => setTplList([]));
     flows.list().then(setFlowList).catch(() => setFlowList([]));
   }, [open, sourceNapId, opportunities, templates, flows]);
