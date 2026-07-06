@@ -396,62 +396,61 @@ export default function QueueBucketModal({
         );
         const nameMap = new Map<string, string>(); // chave canônica (últimos 11)
 
-        const [{ data: contacts }, { data: leadRows }, { data: churnRows }, { data: alvoRows }, { data: lembreteRows }] =
-          await Promise.all([
-            (supabase as any)
-              .from("installation_contacts")
-              .select("phone,client_name")
-              .in("phone", phoneSearch),
-            (supabase as any)
-              .from("leads")
-              .select("whatsapp,name")
-              .in("whatsapp", phoneSearch),
-            (supabase as any)
-              .from("churn_campaigns")
-              .select("phone,client_name")
-              .in("phone", phoneSearch),
-            (supabase as any)
-              .from("k2cob_contratos_alvo")
-              .select("phone,client_name")
-              .in("phone", phoneSearch),
-            (supabase as any)
-              .from("lembrete_vencimento_alvo")
-              .select("phone,client_name")
-              .in("phone", phoneSearch),
-          ]);
+        // Chunk `.in()` p/ evitar estouro de URL do PostgREST em filas grandes (ex.: 924 na fila D-1).
+        const chunk = <T,>(arr: T[], n: number): T[][] => {
+          const out: T[][] = [];
+          for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+          return out;
+        };
+        const CHUNK = 150;
+        const phoneChunks = chunk(phoneSearch, CHUNK);
+
+        const runChunked = async <R,>(
+          fn: (chunkArr: string[]) => Promise<{ data: R[] | null }>,
+        ): Promise<R[]> => {
+          const parts = await Promise.all(phoneChunks.map((c) => fn(c)));
+          return parts.flatMap((p) => (p.data as R[]) ?? []);
+        };
+
+        const [contacts, leadRows, churnRows, alvoRows, lembreteRows] = await Promise.all([
+          runChunked<any>((c) => (supabase as any).from("installation_contacts").select("phone,client_name").in("phone", c)),
+          runChunked<any>((c) => (supabase as any).from("leads").select("whatsapp,name").in("whatsapp", c)),
+          runChunked<any>((c) => (supabase as any).from("churn_campaigns").select("phone,client_name").in("phone", c)),
+          runChunked<any>((c) => (supabase as any).from("k2cob_contratos_alvo").select("phone,client_name").in("phone", c)),
+          runChunked<any>((c) => (supabase as any).from("lembrete_vencimento_alvo").select("phone,client_name").in("phone", c)),
+        ]);
+
         // Renovação: busca extra em contratos_renovacao (cliente_telefone sem 55)
-        // e em renovacao_outreach -> contratos_renovacao (caso o telefone da conversa
-        // não esteja igual ao cadastrado, mas tenha sido o destino do disparo).
-        let renovacaoRows: any[] | null = null;
-        let outreachJoinRows: any[] | null = null;
+        // e em renovacao_outreach -> contratos_renovacao.
+        let renovacaoRows: any[] = [];
+        let outreachJoinRows: any[] = [];
         if (queue.key === "renovacao" || queue.key === "renov_ia") {
-          const [{ data: rr }, { data: oo }] = await Promise.all([
-            (supabase as any)
+          [renovacaoRows, outreachJoinRows] = await Promise.all([
+            runChunked<any>((c) => (supabase as any)
               .from("contratos_renovacao")
               .select("cliente_telefone,cliente_nome")
-              .in("cliente_telefone", phoneSearch),
-            (supabase as any)
+              .in("cliente_telefone", c)),
+            runChunked<any>((c) => (supabase as any)
               .from("renovacao_outreach")
               .select("phone,contratos_renovacao(cliente_nome)")
-              .in("phone", phoneSearch)
-              .not("renovacao_id", "is", null),
+              .in("phone", c)
+              .not("renovacao_id", "is", null)),
           ]);
-          renovacaoRows = rr as any[];
-          outreachJoinRows = oo as any[];
         }
         const addToMap = (phone: string | null | undefined, name: string | null | undefined) => {
           const k = phoneKey(phone);
           if (k && name && !nameMap.has(k)) nameMap.set(k, name);
         };
-        ((contacts as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
-        ((leadRows as any[]) ?? []).forEach((l) => addToMap(l.whatsapp, l.name));
-        ((churnRows as any[]) ?? []).forEach((c) => addToMap(c.phone, c.client_name));
-        ((alvoRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
-        ((lembreteRows as any[]) ?? []).forEach((a) => addToMap(a.phone, a.client_name));
-        (renovacaoRows ?? []).forEach((r: any) => addToMap(r.cliente_telefone, r.cliente_nome));
-        (outreachJoinRows ?? []).forEach((o: any) =>
+        contacts.forEach((c: any) => addToMap(c.phone, c.client_name));
+        leadRows.forEach((l: any) => addToMap(l.whatsapp, l.name));
+        churnRows.forEach((c: any) => addToMap(c.phone, c.client_name));
+        alvoRows.forEach((a: any) => addToMap(a.phone, a.client_name));
+        lembreteRows.forEach((a: any) => addToMap(a.phone, a.client_name));
+        renovacaoRows.forEach((r: any) => addToMap(r.cliente_telefone, r.cliente_nome));
+        outreachJoinRows.forEach((o: any) =>
           addToMap(o.phone, o.contratos_renovacao?.cliente_nome),
         );
+
         if (nameMap.size) {
           result = result.map((r) =>
             r.client_name ? r : { ...r, client_name: nameMap.get(phoneKey(r.phone)) ?? null },
