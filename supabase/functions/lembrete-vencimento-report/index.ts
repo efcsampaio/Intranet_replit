@@ -4,6 +4,7 @@
 // Modo avulso: POST {date:"YYYY-MM-DD", phones?:["..."]}
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
+import { countPixPagosByAlvo, type AlvoPixInput } from "../_shared/lembrete-pix-paid.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
