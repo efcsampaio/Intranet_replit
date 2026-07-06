@@ -10,8 +10,8 @@ const corsHeaders = {
 };
 
 const DEFAULT_BASE = "https://api.datastone.com.br/v1";
-const MAX_CEPS = 50;
-const CEP_CONCURRENCY = 4;
+const MAX_QUERIES = 50; // cap de queries (cep+address) por chamada
+const QUERY_CONCURRENCY = 6;
 
 // ---------- Normalização ----------
 function stripAccents(s: string): string {
