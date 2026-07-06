@@ -38,11 +38,12 @@ interface Props {
 const AVG = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
 
 export function AtlasTechPanel({ onLeads }: Props) {
-  const { lead, leadProviderId } = useRadarProviders();
+  const { lead, leadProviderId, napCommercial } = useRadarProviders();
   const [cepText, setCepText] = useState("");
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [logLoading, setLogLoading] = useState(false);
+  const [napStats, setNapStats] = useState<{ total: number; comCap: number; ocupacaoMedia: number; portasLivres: number } | null>(null);
 
   const loadLogs = useCallback(async () => {
     setLogLoading(true);
@@ -56,6 +57,17 @@ export function AtlasTechPanel({ onLeads }: Props) {
   }, []);
 
   useEffect(() => { loadLogs(); }, [loadLogs]);
+
+  useEffect(() => {
+    napCommercial.listNapsWithMetrics().then((rows) => {
+      const total = rows.length;
+      const comCap = rows.filter((r) => r.livres > 0).length;
+      const portasLivres = rows.reduce((a, b) => a + b.livres, 0);
+      const ocups = rows.map((r) => r.ocupacao_pct ?? 0);
+      const ocupacaoMedia = ocups.length ? Math.round(ocups.reduce((a, b) => a + b, 0) / ocups.length) : 0;
+      setNapStats({ total, comCap, ocupacaoMedia, portasLivres });
+    }).catch(() => setNapStats(null));
+  }, [napCommercial]);
 
   const summary = useMemo(() => {
     const ok = logs.filter((l) => !l.error);
@@ -138,6 +150,24 @@ export function AtlasTechPanel({ onLeads }: Props) {
         <Kpi label="Leads" value={summary.leads} />
         <Kpi label="Endereços únicos" value={summary.unicos} />
         <Kpi label="Removidos (cli. ativo)" value={summary.removidos} />
+        <Kpi label="Erros" value={summary.erros} tone={summary.erros ? "error" : "muted"} />
+        <Kpi label="Tempo médio" value={`${summary.tempoMedio}ms`} />
+      </div>
+
+      {napStats && (
+        <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+          <Kpi label="NAPs total" value={napStats.total} />
+          <Kpi label="NAPs c/ capacidade" value={napStats.comCap} />
+          <Kpi label="Ocupação média" value={`${napStats.ocupacaoMedia}%`} />
+          <Kpi label="Total portas livres" value={napStats.portasLivres} />
+        </div>
+      )}
+
+      <div className="mt-4 grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
+        <Kpi label="Consultas" value={summary.total} />
+        <Kpi label="Leads Data Stone" value={summary.leads} />
+        <Kpi label="Endereços únicos" value={summary.unicos} />
+        <Kpi label="Descarte (cli. ativo)" value={summary.removidos} />
         <Kpi label="Erros" value={summary.erros} tone={summary.erros ? "error" : "muted"} />
         <Kpi label="Tempo médio" value={`${summary.tempoMedio}ms`} />
       </div>

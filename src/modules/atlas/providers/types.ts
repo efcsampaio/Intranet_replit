@@ -50,6 +50,70 @@ export interface NapProvider {
   listByBBox(bbox: BoundingBox, opts?: { limit?: number }): Promise<NapPoint[]>;
 }
 
+// ---------- NAP Commercial (Estratégia NAP First) ----------
+export interface NapCommercialMetrics {
+  prefixo_nap: string;
+  nome_exibido: string;
+  bairro: string | null;
+  lat: number;
+  lng: number;
+  capacidade: number;
+  ocupados: number;
+  livres: number;
+  ocupacao_pct: number | null;
+  cancelados_prox_12m: number;
+  score: number;
+  score_componentes?: Record<string, number>;
+}
+
+export interface NapOpportunityItem {
+  address_key: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  cep: string;
+  latitude: number | null;
+  longitude: number | null;
+  distancia_m: number | null;
+  score: number;
+  cliente_ativo_k2: boolean;
+  posicao?: number;
+}
+
+export interface NapOpportunitiesResponse {
+  nap: NapCommercialMetrics;
+  opportunities: NapOpportunityItem[];
+  stats: {
+    leads_returned: number;
+    unique_addresses: number;
+    dentro_cobertura: number;
+    fora_cobertura: number;
+    ja_clientes: number;
+    ceps: number;
+    duration_ms: number;
+    raio_m: number;
+    multiplicador: number;
+    livres: number;
+    limite_fila?: number;
+    http_status?: number;
+    error?: string | null;
+    motivo?: string;
+  };
+}
+
+export interface NapCommercialProvider {
+  listNapsWithMetrics(): Promise<NapCommercialMetrics[]>;
+  getNapOpportunities(args: {
+    prefixo_nap: string;
+    raio_m: number;
+    multiplicador: number;
+    ceps?: string[];
+  }): Promise<NapOpportunitiesResponse>;
+}
+
 // ---------- Cobertura ----------
 export interface CoverageProvider {
   // Devolve polígonos de cobertura (GeoJSON simplificado). v1 pode retornar [].
@@ -156,4 +220,5 @@ export interface RadarProviders {
   address: AddressProvider;
   ai: AIProvider;
   erp: ERPProvider;
+  napCommercial: NapCommercialProvider;
 }
