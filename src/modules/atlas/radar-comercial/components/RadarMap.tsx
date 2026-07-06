@@ -18,6 +18,8 @@ interface Props {
   onNapPick?: (prefixo: string) => void;
   focus: { lat: number; lng: number } | null;
   extraLeads?: Lead[];
+  highlightedNap?: string | null;
+  onFilteredNapsChange?: (naps: NapCommercialMetrics[]) => void;
 }
 
 function BBoxWatcher({ onChange }: { onChange: (b: BoundingBox) => void }) {
