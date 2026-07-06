@@ -240,6 +240,8 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     discarded_samples: [],
     ceps_by_street: [],
     nearest_lead: null,
+    queries_datastone: 0, queries_with_address: 0,
+    leads_before_spatial_filter: 0, leads_filtrados_por_rua: 0,
   };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
