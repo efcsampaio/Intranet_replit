@@ -104,6 +104,14 @@ interface StageLog {
   rua_mais_proxima: string | null;
   bairro_rua_mais_proxima: string | null;
   top_ruas_proximas: Array<{ nome: string; bairro: string | null; dist_m: number }>;
+  // Amostra dos primeiros 10 candidatos descartados (para debug "sem_leads")
+  discarded_samples: Array<{
+    endereco: string;
+    cep: string;
+    motivo: string;
+    distancia_m: number | null;
+    cliente_ativo: boolean;
+  }>;
 }
 
 interface EligibilityRow {
