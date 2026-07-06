@@ -220,4 +220,5 @@ export interface RadarProviders {
   address: AddressProvider;
   ai: AIProvider;
   erp: ERPProvider;
+  napCommercial: NapCommercialProvider;
 }
