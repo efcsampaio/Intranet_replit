@@ -220,6 +220,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     nap_lat: null, nap_lng: null, raio_usado_m: RAIO_DEFAULT,
     menor_distancia_m: null, rua_mais_proxima: null, bairro_rua_mais_proxima: null,
     top_ruas_proximas: [],
+    discarded_samples: [],
   };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
