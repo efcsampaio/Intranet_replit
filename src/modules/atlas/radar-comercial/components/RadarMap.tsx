@@ -13,6 +13,7 @@ interface Props {
   filters: RadarFilterState;
   onAddressPick: (addr: AddressDetail) => void;
   focus: { lat: number; lng: number } | null;
+  extraLeads?: Lead[];
 }
 
 // Componente interno que reage a moveend do Leaflet.
