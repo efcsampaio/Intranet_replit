@@ -320,11 +320,14 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
                       const motivoLabel = s.motivo === "cliente_ativo" ? "Cliente ativo"
                         : s.motivo === "fora_do_raio" ? "Fora do raio"
                         : s.motivo === "sem_geo_lead" ? "Sem geo (assumido)"
+                        : s.motivo === "cep_generico" ? "CEP genérico (rua fora do raio)"
                         : s.motivo;
                       const motivoCls = s.motivo === "cliente_ativo"
                         ? "bg-blue-500/10 border-blue-500/30 text-blue-200"
                         : s.motivo === "fora_do_raio"
                         ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                        : s.motivo === "cep_generico"
+                        ? "bg-purple-500/10 border-purple-500/30 text-purple-200"
                         : "bg-slate-500/10 border-slate-500/30 text-slate-300";
                       return (
                         <tr key={i} className="border-b border-white/5">
