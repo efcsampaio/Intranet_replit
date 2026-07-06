@@ -51,59 +51,7 @@ interface Metrics {
 }
 
 const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
-const IXC_TOKEN =
-  Deno.env.get("IXC_API_TOKEN") || Deno.env.get("DEVLEM1_API_TOKEN") || "";
-
-const saoPauloToday = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date());
-
-async function isContractPaid(contractId: string): Promise<boolean> {
-  if (!IXC_TOKEN || !contractId) return false;
-  const today = saoPauloToday();
-  const grid = JSON.stringify([
-    { TB: "fn_areceber.id_contrato", OP: "=", P: String(contractId) },
-    { TB: "fn_areceber.status", OP: "=", P: "A" },
-    { TB: "fn_areceber.data_vencimento", OP: "<=", P: today },
-  ]);
-  try {
-    const res = await fetch(`${IXC_BASE_URL}/fn_areceber`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Authorization: `Basic ${btoa(IXC_TOKEN)}`,
-        ixcsoft: "listar",
-      },
-      body: new URLSearchParams({
-        qtype: "fn_areceber.id_contrato",
-        query: String(contractId),
-        oper: "=", page: "1", rp: "50",
-        sortname: "fn_areceber.data_vencimento", sortorder: "asc",
-        grid_param: grid,
-      }).toString(),
-    });
-    const j = await res.json().catch(() => null);
-    const regs = Array.isArray(j?.registros) ? j.registros : [];
-    return regs.length === 0;
-  } catch {
-    return false;
-  }
-}
-
-async function countPixPagos(contractIds: string[]): Promise<number> {
-  if (!contractIds.length) return 0;
-  const uniq = Array.from(new Set(contractIds.filter(Boolean).map(String)));
-  let pagos = 0;
-  const CONC = 6;
-  for (let i = 0; i < uniq.length; i += CONC) {
-    const slice = uniq.slice(i, i + CONC);
-    const results = await Promise.all(slice.map(isContractPaid));
-    pagos += results.filter(Boolean).length;
-  }
-  return pagos;
-}
+// (checagem de PIX pago agora vive em _shared/lembrete-pix-paid.ts)
 
 async function computeMetrics(
   admin: ReturnType<typeof createClient>,
