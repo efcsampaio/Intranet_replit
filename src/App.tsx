@@ -40,6 +40,7 @@ const K2Cob = lazy(() => import("./pages/K2Cob"));
 const K2Talks = lazy(() => import("./pages/K2Talks"));
 const K2TalksQueueDetail = lazy(() => import("./pages/K2TalksQueueDetail"));
 const RadarComercial = lazy(() => import("./modules/atlas/radar-comercial/RadarComercialPage"));
+const AtlasMaestro = lazy(() => import("./modules/atlas/maestro/MaestroPage"));
 
 const RH = lazy(() => import("./pages/RH"));
 
@@ -73,11 +74,12 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/k2cob": "k2cob",
   "/k2talks": "k2talks",
   "/atlas/radar-comercial": "atlas",
+  "/atlas/maestro": "atlas",
 };
 
 // Rotas gated que NÃO recebem o bypass de admin (liberadas explicitamente
 // por sidebar_item mesmo para administradores).
-const ADMIN_BYPASS_EXEMPT = new Set<string>(["/atlas/radar-comercial"]);
+const ADMIN_BYPASS_EXEMPT = new Set<string>(["/atlas/radar-comercial", "/atlas/maestro"]);
 
 
 
@@ -225,6 +227,11 @@ const router = createBrowserRouter([
     path: "/atlas/radar-comercial",
     element: <SuspenseWrap><ProtectedRoute routePath="/atlas/radar-comercial"><RadarComercial /></ProtectedRoute></SuspenseWrap>,
   },
+  {
+    path: "/atlas/maestro",
+    element: <SuspenseWrap><ProtectedRoute routePath="/atlas/maestro"><AtlasMaestro /></ProtectedRoute></SuspenseWrap>,
+  },
+
 
   {
 

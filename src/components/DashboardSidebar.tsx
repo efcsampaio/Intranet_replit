@@ -13,6 +13,7 @@ import {
   Headset,
   MessagesSquare,
   Radar,
+  Music,
   X,
 } from "lucide-react";
 
@@ -25,6 +26,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
   { id: "atlas", icon: Radar, label: "Radar", configurable: true, route: "/atlas/radar-comercial" },
+  { id: "atlas", icon: Music, label: "Maestro", configurable: true, route: "/atlas/maestro" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },

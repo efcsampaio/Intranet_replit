@@ -4,11 +4,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, MapPin, Radar, Zap, Users, UserX, Target } from "lucide-react";
+import { Loader2, MapPin, Radar, Zap, Users, UserX, Target, Music } from "lucide-react";
 import { useRadarProviders } from "@/modules/atlas";
 import type { NapCommercialMetrics, NapOpportunitiesResponse } from "@/modules/atlas/providers/types";
 import { analyzeCapacity } from "@/modules/atlas/services/NapCapacityAnalyzer";
 import { OccupancyQueue } from "./OccupancyQueue";
+import { MaestroProvidersProvider } from "@/modules/atlas/maestro/providers/MaestroProvidersContext";
+import { CampaignCreatorDialog } from "@/modules/atlas/maestro/components/CampaignCreatorDialog";
+import { useNavigate } from "react-router-dom";
 
 interface Props {
   prefixo: string | null;
@@ -25,6 +28,8 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
   const [oppLoading, setOppLoading] = useState(false);
   const [opp, setOpp] = useState<NapOpportunitiesResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!prefixo || !open) return;
@@ -110,6 +115,14 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
                 {oppLoading ? <Loader2 className="h-3 w-3 mr-2 animate-spin" /> : <Zap className="h-3 w-3 mr-2" />}
                 Ver oportunidades
               </Button>
+              <Button
+                size="sm"
+                disabled={!opp || opp.opportunities.length === 0}
+                onClick={() => setCreatorOpen(true)}
+                className="h-8 bg-fuchsia-500 text-white hover:bg-fuchsia-400 disabled:opacity-40"
+              >
+                <Music className="h-3 w-3 mr-2" /> Criar campanha
+              </Button>
               <Button size="sm" variant="outline" className="h-8 border-white/10 text-slate-200"
                 onClick={() => onCentralizar?.(nap.lat, nap.lng)}>
                 <MapPin className="h-3 w-3 mr-2" /> Centralizar
@@ -132,6 +145,22 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
           </div>
         )}
       </SheetContent>
+      {opp && (
+        <MaestroProvidersProvider>
+          <CampaignCreatorDialog
+            open={creatorOpen}
+            onOpenChange={setCreatorOpen}
+            sourceNapId={prefixo}
+            opportunities={opp.opportunities.map((o) => ({
+              address_key: o.address_key,
+              logradouro: o.logradouro, numero: o.numero, bairro: o.bairro,
+              cidade: o.cidade, uf: o.uf, cep: o.cep,
+              latitude: o.latitude, longitude: o.longitude, score: o.score,
+            }))}
+            onCreated={(id) => navigate(`/atlas/maestro?campaign=${id}`)}
+          />
+        </MaestroProvidersProvider>
+      )}
     </Sheet>
   );
 }
