@@ -12,8 +12,10 @@ import {
   MonitorCog,
   Headset,
   MessagesSquare,
+  Radar,
   X,
 } from "lucide-react";
+
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
