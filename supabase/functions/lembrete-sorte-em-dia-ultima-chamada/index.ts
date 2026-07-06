@@ -181,11 +181,14 @@ Deno.serve(async (req) => {
   }
 
   // Deduplica: pula quem já tem registro nesta campanha (última chamada).
-  const alvoIds = (alvos ?? []).map((a: any) => a.id);
+  // Buscamos por data_vencimento em vez de .in(alvoIds) — com centenas de
+  // candidatos, o .in() estoura o limite de URL do PostgREST e retorna vazio,
+  // fazendo o cron reenviar para os mesmos alvos indefinidamente.
   const { data: jaEnviados } = await supa
     .from("lembrete_sorte_ultima_chamada_outreach")
     .select("alvo_id")
-    .in("alvo_id", alvoIds.length > 0 ? alvoIds : ["_"]);
+    .eq("data_vencimento", dataVenc)
+    .range(0, 9999);
   const jaSet = new Set((jaEnviados ?? []).map((r: any) => r.alvo_id));
 
   const results: any[] = [];
