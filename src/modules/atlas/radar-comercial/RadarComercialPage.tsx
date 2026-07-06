@@ -78,7 +78,7 @@ function RadarComercialShell() {
 
       <RadarDashboard kpis={kpis} loading={kpisLoading} />
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[240px_1fr_300px] gap-3">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[240px_1fr_420px] gap-3">
         <div className="hidden lg:block min-h-0">
           <RadarFilters value={filters} onChange={setFilters} />
         </div>
