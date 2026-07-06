@@ -145,6 +145,22 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
           </div>
         )}
       </SheetContent>
+      {opp && (
+        <MaestroProvidersProvider>
+          <CampaignCreatorDialog
+            open={creatorOpen}
+            onOpenChange={setCreatorOpen}
+            sourceNapId={prefixo}
+            opportunities={opp.opportunities.map((o) => ({
+              address_key: o.address_key,
+              logradouro: o.logradouro, numero: o.numero, bairro: o.bairro,
+              cidade: o.cidade, uf: o.uf, cep: o.cep,
+              latitude: o.latitude, longitude: o.longitude, score: o.score,
+            }))}
+            onCreated={(id) => navigate(`/atlas/maestro?campaign=${id}`)}
+          />
+        </MaestroProvidersProvider>
+      )}
     </Sheet>
   );
 }
