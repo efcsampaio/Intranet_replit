@@ -74,8 +74,8 @@ export interface LeadProvider {
   /** Opcional — providers baseados em CEP (ex.: Data Stone) implementam isto. */
   listByCeps?(ceps: string[], opts?: { bbox?: BoundingBox; minScore?: number }): Promise<{
     leads: Lead[];
-    normalized: unknown[];
-    stats: Record<string, unknown>;
+    normalized: any[];
+    stats: any;
   }>;
 }
 
