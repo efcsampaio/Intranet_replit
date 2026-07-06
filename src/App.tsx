@@ -221,8 +221,13 @@ const router = createBrowserRouter([
     path: "/k2talks/:queueKey",
     element: <SuspenseWrap><ProtectedRoute routePath="/k2talks"><K2TalksQueueDetail /></ProtectedRoute></SuspenseWrap>,
   },
+  {
+    path: "/atlas/radar-comercial",
+    element: <SuspenseWrap><ProtectedRoute routePath="/atlas/radar-comercial"><RadarComercial /></ProtectedRoute></SuspenseWrap>,
+  },
 
   {
+
     path: "/rh",
     element: <SuspenseWrap><ProtectedRoute routePath="/rh"><RH /></ProtectedRoute></SuspenseWrap>,
   },
