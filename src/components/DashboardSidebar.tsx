@@ -12,16 +12,19 @@ import {
   MonitorCog,
   Headset,
   MessagesSquare,
+  Radar,
   X,
 } from "lucide-react";
+
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-type MenuId = "home" | "vendas" | "financeiro" | "historico" | "settings" | "usuarios" | "rh" | "crm" | "ia-analytics" | "agenda-instalacoes" | "ti" | "k2cob" | "k2talks";
+type MenuId = "home" | "vendas" | "atlas" | "financeiro" | "historico" | "settings" | "usuarios" | "rh" | "crm" | "ia-analytics" | "agenda-instalacoes" | "ti" | "k2cob" | "k2talks";
 
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
+  { id: "atlas", icon: Radar, label: "Radar", configurable: true, route: "/atlas/radar-comercial" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },
@@ -32,6 +35,7 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "rh", icon: Users, label: "RH", configurable: true, route: "/rh" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
 ];
+
 
 
 
@@ -123,8 +127,14 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const isCobranca = user?.role === "cobranca";
   const strictSidebar = isNoc || isSupervisor || isCobranca;
 
+  // Itens gated mesmo para admin — liberados apenas via sidebar_items explícito.
+  const ADMIN_GATED = new Set<MenuId>(["atlas"]);
+
   const allowedMenuItems = menuItems.filter((item) => {
-    // Admin: enxerga tudo
+    if (ADMIN_GATED.has(item.id)) {
+      return user?.sidebarItems?.includes(item.id) ?? false;
+    }
+    // Admin: enxerga tudo (exceto os gated acima)
     if (isAdmin) return true;
     // NOC, Supervisor e Cobrança: veem apenas o que está explicitamente liberado em sidebarItems
     if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;
@@ -132,6 +142,7 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
     if (!item.configurable) return true;
     return user?.sidebarItems?.includes(item.id) ?? false;
   });
+
 
   const canSeeSettings = isAdmin || !!user?.sidebarItems?.includes("usuarios");
 

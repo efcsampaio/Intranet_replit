@@ -1,95 +1,166 @@
-## Objetivo
 
-1. Consolidar a **estimativa real de disparos Renov_IA para amanhã (sábado 04/07)** por fonte/cron.
-2. **Ampliar o `renovacao-bulk-pilot`** para também alcançar contratos em `em_negociacao` e `aguardando_novo_contato` (base "reciclável"), com cooldown para evitar spam.
+# Projeto Atlas — Módulo Radar Comercial (v1)
 
----
+## Visão
 
-## Parte 1 — Estimativa amanhã (o que já é fato)
+Nova rota `/atlas/radar-comercial` dentro do menu **Comercial**, visível **apenas para o usuário Edson**. É o primeiro módulo de uma futura plataforma SaaS de Inteligência Geográfica para ISPs (Projeto Atlas). Nomenclatura interna adotada:
 
-### Base "200 MEGAS" (piloto ATIVO hoje — 825 disparos)
+- **Plataforma:** Atlas
+- **Módulo v1:** Radar Comercial
+- Futuros irmãos: Radar Financeiro, Técnico, Expansão, Churn, Executivo (fora de escopo agora, mas o namespace `/atlas/*` fica reservado).
 
-| Fonte | Cron | Elegíveis agora | Estimativa amanhã |
-|---|---|---|---|
-| `bulk-pilot` (novos `pendente`) | horário comercial | **0** | 0 |
-| `renovacao-ai-segunda-chamada` (24h-168h após 1º toque) | 9h-18h seg-sex | **470 candidatos** | 0 sábado (janela é dias úteis) |
-| `renovacao-ai-reengajar` (conversas silenciosas) | horário comercial | 1.045 conversas abertas | ~0-50 (só quem entra em silêncio dentro do dia) |
-| `renovacao-ai-encerrar-sem-interacao` | limpeza | ~centenas | não gera disparo (encerra) |
+Reutiliza o Mapa de NAPs existente (`DevMapaLeve.tsx`), sem duplicar código: extraímos os primitivos de mapa em componentes compartilhados.
 
-**Total esperado 200 MEGAS amanhã (sábado):** próximo de **0** — segunda-chamada e reengajar não rodam em fim de semana pela janela Meta.
+## Escopo v1 (o que o usuário verá)
 
-### Base "200 MEGAS PLUS" (mailing virgem — piloto NOVO)
+Página fullscreen com:
 
-| Fonte | Cron | Elegíveis | Estimativa amanhã |
-|---|---|---|---|
-| `renovacao-enrich-phone-bulk` (enriquece IXC) | 02h/03h/04h SP | 762 sem telefone | ~650-720 telefones novos |
-| `bulk-pilot` (dispara após enriquecer) | horário comercial | 0 hoje → ~650-720 pós-enrich | **~0 sábado** (mesma restrição de janela) |
+1. **Header/Search:** busca por Rua, CEP, Cliente, Lead, NAP.
+2. **Dashboard superior:** 5 cards — Leads encontrados, Leads qualificados, Campanhas ativas, Conversão, Clientes adquiridos (dados mockados via provider).
+3. **Painel lateral esquerdo (filtros):** Cidade, Bairro, NAP, Cobertura, Portas livres, Disponibilidade, Lead Score, Clientes ativos, Clientes cancelados, Status da campanha, Raio. Estrutura extensível.
+4. **Mapa central (fullscreen):** herda visual do Mapa de NAPs. Suporta múltiplas camadas toggláveis:
+   - Clientes ativos (verde) — dados reais K2 via provider
+   - Clientes cancelados (laranja) — mock
+   - Leads (azul) — mock
+   - Sem cobertura (cinza) — derivado do NapProvider
+   - Potencial comercial (roxo) — derivado (cobertura + baixa ocupação)
+   - **Heatmap de oportunidade** (padrão ligado). Endereços individuais só carregam ao clicar/zoom em região.
+5. **Painel lateral direito (endereço):** ao clicar num endereço/pin abre com Cobertura, NAP, Distância da NAP, Portas livres, Lead Score, Cliente K2 (sim/não), Cliente antigo, Última campanha, Moradores conhecidos. Botões: Visualizar, Enviar WhatsApp, Adicionar Campanha (stubs que só abrem toast v1).
 
-**Total esperado 200 MEGAS PLUS amanhã (sábado):** enriquecimento acontece de madrugada, mas o disparo em si só vai começar **segunda-feira 06/07** se o `bulk-pilot` só rodar em dias úteis.
+Dados podem ser 100% mockados na v1, com exceção do que já está pronto (NAPs, coordenadas de clientes) — usamos o real quando o provider real existe.
 
-### Total consolidado amanhã (sábado)
+## Controle de acesso
 
-- **Renov_IA:** provavelmente ~0 disparos (todas as engines respeitam janela dias úteis 9h-18h)
-- **Lembrete D-1:** 1.089 pendentes às 10h SP (sábado é dia útil pra lembrete, e vencimento 05/07 domingo empurrou pra 04/07)
+Não hardcodar "Edson". Usar o sistema `role_permissions` já existente:
 
-> Confirmarei antes de implementar: se `bulk-pilot` **está** ativo aos sábados (não vi essa restrição no código), o número muda drasticamente. Vou verificar isso na primeira execução da task.
+- Adicionar entrada de permissão `route:/atlas/radar-comercial` (e um "grupo" `atlas` para expansão futura).
+- Migração idempotente que concede a rota apenas ao role/usuário do Edson (buscar por `profiles.nome ilike 'edson%'`).
+- `ProtectedRoute` + `DashboardSidebar` já checam `useRolePermissions` — item de menu só aparece para quem tem a permissão.
 
----
+Nenhum `if (user === 'edson')` no código. Se amanhã quisermos liberar para outros, é 1 linha na tabela.
 
-## Parte 2 — Ampliar `bulk-pilot` para base reciclável
+## Arquitetura — Providers
 
-### Problema
+Toda a página consome dados via `useRadarProviders()` (context). Cada provider é uma **interface TS** com implementação inicial "K2Supabase" (usa nossos hooks/tabelas atuais) e uma "Mock" (dados fake) selecionável por env/config.
 
-O filtro atual do `renovacao-bulk-pilot` é rígido:
+Interfaces criadas em `src/modules/atlas/providers/`:
+
+- `CustomerProvider` — clientes ativos/cancelados por bbox
+- `NapProvider` — NAPs, ocupação, cobertura (wrap dos hooks já existentes)
+- `CoverageProvider` — polígonos/áreas de cobertura
+- `LeadProvider` — leads (mock v1)
+- `CampaignProvider` — campanhas ativas (mock v1)
+- `AddressProvider` — busca/detalhe de endereço (Google Maps + OSM via connector)
+- `MapsProvider` — abstrai o motor de mapa (v1: o mesmo que o Mapa de NAPs usa)
+- `AIProvider` — futuro (LeadScore) — stub que devolve score determinístico
+- `ERPProvider` — meta-interface (v1 só K2/IXC; futuros: MK, HubSoft, Voalle, SGP, etc.)
+
+Cada interface fica num arquivo pequeno. Nenhum componente visual importa `supabase` direto — sempre passa por provider. Isso é o que destrava multi-tenant/SaaS depois.
+
+## Multi-tenant (preparação, sem implementar full)
+
+- Todo provider recebe `tenantId` no construtor (v1: constante `"k2"`).
+- Um `TenantContext` no topo da árvore expõe `tenantId` — hoje sempre `"k2"`, amanhã vem do subdomínio/JWT.
+- Nenhuma query nova hardcoda "K2" ou empresa_id fixo dentro dos componentes.
+
+## Estrutura de arquivos
+
+```text
+src/modules/atlas/
+  index.ts                          # exports públicos do módulo
+  tenant/
+    TenantContext.tsx
+  providers/
+    types.ts                        # todas as interfaces
+    RadarProvidersContext.tsx       # useRadarProviders()
+    k2/
+      K2CustomerProvider.ts
+      K2NapProvider.ts
+      K2CoverageProvider.ts
+      K2AddressProvider.ts
+    mock/
+      MockLeadProvider.ts
+      MockCampaignProvider.ts
+      MockAIProvider.ts
+  shared/
+    map/                            # primitivos reutilizáveis extraídos do Mapa de NAPs
+      BaseMap.tsx
+      MapLayerToggle.tsx
+      HeatmapLayer.tsx
+      NapMarkers.tsx
+      CustomerMarkers.tsx
+  radar-comercial/
+    RadarComercialPage.tsx          # composição da tela
+    components/
+      RadarDashboard.tsx            # 5 cards KPI
+      RadarSearchBar.tsx
+      RadarFilters.tsx              # painel esquerdo
+      RadarMap.tsx                  # usa BaseMap + camadas
+      CoverageLayer.tsx
+      OpportunityLayer.tsx
+      AddressSidebar.tsx            # painel direito
+      LeadCard.tsx
+      CampaignPanel.tsx
+      LeadScoreBadge.tsx
+    hooks/
+      useRadarFilters.ts
+      useRadarKpis.ts
+      useAddressDetail.ts
 ```
-status_negociacao = 'pendente'
-```
 
-Isso exclui **1.065 contratos "200 MEGAS"** que já foram tocados alguma vez:
-- 1.047 em `em_negociacao` (respondeu algo mas não fechou)
-- 18 em `aguardando_novo_contato` (parou de responder)
+Nenhum componente novo passa de ~250 linhas.
 
-Esses contratos ficam órfãos entre os crons especializados: o `segunda-chamada` só toca uma vez, o `reengajar` só age em silêncio dentro da mesma conversa aberta. Passado esse ciclo, o contrato "morre" sem novo disparo.
+## Refactor do Mapa de NAPs (não-quebra)
 
-### Mudança proposta
+`DevMapaLeve.tsx` é grande. Não vamos reescrevê-lo agora. Extraímos apenas o que o Radar precisa (BaseMap, HeatmapLayer, MapLayerToggle) para `shared/map/*` e o `DevMapaLeve` continua funcionando importando desses novos primitivos. Zero mudança visual no mapa existente.
 
-Ampliar o filtro do `bulk-pilot` para considerar 3 status, com **cooldown por status** (evita repetir logo em seguida):
+## Rota, menu, permissões
 
-| status_negociacao | Cooldown mínimo desde `ultimo_contato_at` |
-|---|---|
-| `pendente` | sem cooldown (comportamento atual) |
-| `em_negociacao` | **≥ 14 dias** |
-| `aguardando_novo_contato` | **≥ 21 dias** |
+- `src/App.tsx`: nova rota `path: "/atlas/radar-comercial"` protegida.
+- `DashboardSidebar`: item "Radar Comercial" dentro do grupo "Comercial", com ícone `Radar` (lucide) — só renderiza se `hasPermission("route:/atlas/radar-comercial")`.
+- Migração SQL: insere a permissão e concede ao usuário Edson via `role_permissions`.
 
-Também aceito por body param `include_recycled: boolean` (default `true`) para permitir desligar rápido se der problema. E `cooldown_em_negociacao_days` / `cooldown_aguardando_days` overrideáveis.
+## Dados: real vs. mock (v1)
 
-### Ordenação
+| Camada             | Fonte v1                                   |
+| ------------------ | ------------------------------------------ |
+| NAPs / ocupação    | Real (hooks/tabelas existentes)            |
+| Clientes ativos    | Real (`clientes_geolocalizacao`)           |
+| Clientes cancelados| Mock                                        |
+| Leads              | Mock (gerador determinístico por bbox)     |
+| Heatmap oportunidade | Derivado (cobertura ∧ ocupação < 60%)   |
+| Campanhas          | Mock                                        |
+| Lead Score         | Mock (hash determinístico do endereço)     |
+| Busca endereço/CEP | Google Maps connector (já disponível)      |
 
-Mantém `ORDER BY ultimo_contato_at ASC NULLS FIRST` — quem nunca falou vem primeiro, quem foi tocado há mais tempo vem em seguida, recém-tocados no fim.
+Tudo que é mock vive só dentro do provider mock — trocar por real depois é reimplementar 1 arquivo.
 
-### Guard-rails
+## Fora do escopo desta v1
 
-- Continua respeitando o `renovacao_outreach` do dia (não dispara 2× no mesmo dia).
-- Continua respeitando `crm_blacklist` e cooldown global de outbound (via `_shared/outbound-guard.ts`).
-- Adiciona label `metadata.kind = 'reciclagem'` no `renovacao_outreach` para telemetria — permite medir se reciclagem converte pior/melhor que virgem.
+- Integrações reais com Data Stone, WhatsApp send, CRM externo, OpenAI.
+- Outros Radares (Financeiro, Técnico, etc.).
+- UI multi-tenant (troca de tenant). Só a base arquitetural.
+- Editor de campanhas.
+- Backend novo (edge functions novas). Só se necessário no meio do caminho e mesmo assim mínimo.
 
----
+## Detalhes técnicos
 
-## Arquivos modificados
+- Design system: reutiliza tokens `k2-cyan`, `bg-slate-900/60`, `border-white/10`, `Card`, `Button` — nada de cores hardcoded. Fica idêntico visualmente à intranet.
+- Heatmap: Leaflet.heat (mesma stack do mapa atual) — a lib já está no bundle do DevMapaLeve; se não estiver, instalar `leaflet.heat`.
+- Filtros: estado local no `RadarComercialPage` + URL params (deep-link). Debounce 300ms.
+- Performance: providers retornam por bounding box + limit; heatmap agrega no cliente com quadtree simples para <50k pontos.
+- Testes: nenhum novo (fora de escopo). Só typecheck limpo.
 
-- `supabase/functions/renovacao-bulk-pilot/index.ts` — ampliar query do pool + parâmetros de cooldown + tag de reciclagem no log.
+## Entrega em passos (single PR mental)
 
-Nenhuma mudança de schema, nenhuma mudança em frontend.
+1. Migração de permissão + concessão ao Edson.
+2. `src/modules/atlas/` scaffold (tenant, provider types, contexts, mocks).
+3. Extrair primitivos do mapa para `shared/map/`.
+4. Providers K2 (customer, nap, coverage, address).
+5. `RadarComercialPage` + subcomponentes.
+6. Rota + item de menu gated.
+7. Verificação: build limpo, item de menu não aparece para outros usuários (query no DB), Edson vê tudo.
 
----
+## Observação sobre o nome
 
-## Como validar
-
-1. Rodar `dry_run: true` com `plano_nome: "200 MEGAS"` e ver quantos entram na lista (esperado > 0 agora que `em_negociacao` está incluso).
-2. Rodar 1 lote pequeno (`limit: 30`) fora da janela crítica.
-3. Conferir na `renovacao_outreach` a distribuição de `metadata->>kind` (virgem vs reciclagem).
-
-## Fora de escopo
-
-- Não vou mexer nos crons especializados (`segunda-chamada`, `reengajar`, `encerrar`).
-- Não vou alterar a janela dias úteis do `bulk-pilot` (se estiver ativa) — se você quiser rodar aos sábados, tratamos em turno separado.
+Adotado: **Atlas** como plataforma, **Radar Comercial** como módulo. Rotas ficam `/atlas/<radar>` para deixar o namespace pronto sem prometer nada além do Radar Comercial nesta entrega.

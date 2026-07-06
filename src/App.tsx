@@ -39,8 +39,11 @@ const TI = lazy(() => import("./pages/TI"));
 const K2Cob = lazy(() => import("./pages/K2Cob"));
 const K2Talks = lazy(() => import("./pages/K2Talks"));
 const K2TalksQueueDetail = lazy(() => import("./pages/K2TalksQueueDetail"));
+const RadarComercial = lazy(() => import("./modules/atlas/radar-comercial/RadarComercialPage"));
 
 const RH = lazy(() => import("./pages/RH"));
+
+
 
 
 const PageLoader = () => (
@@ -69,7 +72,13 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/ti": "ti",
   "/k2cob": "k2cob",
   "/k2talks": "k2talks",
+  "/atlas/radar-comercial": "atlas",
 };
+
+// Rotas gated que NÃO recebem o bypass de admin (liberadas explicitamente
+// por sidebar_item mesmo para administradores).
+const ADMIN_BYPASS_EXEMPT = new Set<string>(["/atlas/radar-comercial"]);
+
 
 
 const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; routePath?: string }) => {
@@ -79,8 +88,10 @@ const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; ro
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
 
-  // Admin sempre tem acesso
-  if (user?.role !== "admin" && routePath) {
+  // Rotas gated (ADMIN_BYPASS_EXEMPT) exigem sidebar_item mesmo para admin.
+  const isAdmin = user?.role === "admin";
+  const isExempt = routePath ? ADMIN_BYPASS_EXEMPT.has(routePath) : false;
+  if ((!isAdmin || isExempt) && routePath) {
     const required = ROUTE_PERMISSION[routePath];
     if (required) {
       const allowed =
@@ -96,6 +107,7 @@ const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; ro
       }
     }
   }
+
 
   return (
     <>
@@ -209,8 +221,13 @@ const router = createBrowserRouter([
     path: "/k2talks/:queueKey",
     element: <SuspenseWrap><ProtectedRoute routePath="/k2talks"><K2TalksQueueDetail /></ProtectedRoute></SuspenseWrap>,
   },
+  {
+    path: "/atlas/radar-comercial",
+    element: <SuspenseWrap><ProtectedRoute routePath="/atlas/radar-comercial"><RadarComercial /></ProtectedRoute></SuspenseWrap>,
+  },
 
   {
+
     path: "/rh",
     element: <SuspenseWrap><ProtectedRoute routePath="/rh"><RH /></ProtectedRoute></SuspenseWrap>,
   },
