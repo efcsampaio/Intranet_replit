@@ -104,6 +104,14 @@ interface StageLog {
   rua_mais_proxima: string | null;
   bairro_rua_mais_proxima: string | null;
   top_ruas_proximas: Array<{ nome: string; bairro: string | null; dist_m: number }>;
+  // Amostra dos primeiros 10 candidatos descartados (para debug "sem_leads")
+  discarded_samples: Array<{
+    endereco: string;
+    cep: string;
+    motivo: string;
+    distancia_m: number | null;
+    cliente_ativo: boolean;
+  }>;
 }
 
 interface EligibilityRow {
@@ -212,6 +220,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     nap_lat: null, nap_lng: null, raio_usado_m: RAIO_DEFAULT,
     menor_distancia_m: null, rua_mais_proxima: null, bairro_rua_mais_proxima: null,
     top_ruas_proximas: [],
+    discarded_samples: [],
   };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
@@ -301,6 +310,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
         for (const a of extractAddresses(it)) {
           out.push({
             key: `${normCep(a?.zip_code ?? a?.cep ?? cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
+            cep: normCep(a?.zip_code ?? a?.cep ?? cep),
             logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
             numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
             latitude: a?.latitude != null ? Number(a.latitude) : null,
@@ -345,12 +355,24 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   let candidatas = 0;
   for (const l of dedup) {
     const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
-    if (ativos.has(k)) { stages.discarded_active_clients++; continue; }
+    const clienteAtivo = ativos.has(k);
+    let dist: number | null = null;
     if (l.latitude != null && l.longitude != null) {
-      const d = haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude });
-      if (d > raio) { stages.discarded_out_of_radius++; continue; }
+      dist = Math.round(haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude }));
     }
-    candidatas++;
+    let motivo: string | null = null;
+    if (clienteAtivo) { stages.discarded_active_clients++; motivo = "cliente_ativo"; }
+    else if (dist != null && dist > raio) { stages.discarded_out_of_radius++; motivo = "fora_do_raio"; }
+    else { candidatas++; }
+    if (motivo && stages.discarded_samples.length < 10) {
+      stages.discarded_samples.push({
+        endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
+        cep: l.cep || "",
+        motivo,
+        distancia_m: dist,
+        cliente_ativo: clienteAtivo,
+      });
+    }
   }
   stages.final_opportunities = candidatas;
   base.active_clients_count = stages.discarded_active_clients;

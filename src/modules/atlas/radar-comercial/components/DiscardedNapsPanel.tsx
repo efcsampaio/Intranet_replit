@@ -203,8 +203,26 @@ export function DiscardedNapsPanel({ naps }: Props) {
               >
                 <Stethoscope className="h-3 w-3 mr-1" /> Forçar
               </Button>
+              <Button
+                size="sm" variant="outline"
+                onClick={() => {
+                  const first = naps
+                    .map((n) => ({ n, e: eligMap.get(n.prefixo_nap) }))
+                    .find(({ e }) => e && !e.eligible && e.reason === "sem_leads");
+                  if (!first) {
+                    return;
+                  }
+                  openDiag(first.n.prefixo_nap);
+                }}
+                disabled={!Array.from(eligMap.values()).some((e) => !e.eligible && e.reason === "sem_leads")}
+                className="h-7 px-2 border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 text-[10px]"
+                title="Abrir diagnóstico da primeira NAP que chegou até a Data Stone mas sem leads"
+              >
+                <Stethoscope className="h-3 w-3 mr-1" /> 1ª sem leads
+              </Button>
             </div>
           </div>
+
 
           <ScrollArea className="max-h-[400px]">
             <table className="w-full text-[11px]">
