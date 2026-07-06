@@ -1906,6 +1906,51 @@ export default function K2TalksAgentWorkspace({
             )}
           </div>
 
+          {closeKind === "comercial" && (
+            <div className="space-y-3 rounded-md border border-white/10 bg-slate-900/60 p-3">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                Avaliação da Elis
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs text-slate-300">Classificação do atendimento</label>
+                <Select value={closeClassificacao} onValueChange={(v) => setCloseClassificacao(v as any)}>
+                  <SelectTrigger className="bg-slate-900 border-white/10 text-slate-100">
+                    <SelectValue placeholder="(opcional)" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+                    <SelectItem value="none">— não classificar —</SelectItem>
+                    <SelectItem value="verde">🟢 Excelente</SelectItem>
+                    <SelectItem value="amarelo">🟡 Boa</SelectItem>
+                    <SelectItem value="vermelho">🔴 Ruim</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {closeOutcome !== "vencemos" && (
+                <div className="space-y-1.5">
+                  <label className="text-xs text-slate-300">Motivo principal da perda</label>
+                  <Select value={closeLossReason} onValueChange={setCloseLossReason}>
+                    <SelectTrigger className="bg-slate-900 border-white/10 text-slate-100">
+                      <SelectValue placeholder="(opcional)" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-900 border-white/10 text-slate-100">
+                      <SelectItem value="none">— não informar —</SelectItem>
+                      <SelectItem value="preco">Preço</SelectItem>
+                      <SelectItem value="fidelidade">Fidelidade</SelectItem>
+                      <SelectItem value="cobertura">Cobertura</SelectItem>
+                      <SelectItem value="concorrencia">Concorrência</SelectItem>
+                      <SelectItem value="cliente_desistiu">Cliente desistiu</SelectItem>
+                      <SelectItem value="sem_resposta">Sem resposta</SelectItem>
+                      <SelectItem value="atendimento_humano">Atendimento humano</SelectItem>
+                      <SelectItem value="plano_inadequado">Plano inadequado</SelectItem>
+                      <SelectItem value="outro">Outro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+          )}
+
+
           <Textarea
             value={closeNote}
             onChange={(e) => setCloseNote(e.target.value)}
