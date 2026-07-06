@@ -5,6 +5,7 @@ import type {
   NapCommercialProvider,
   NapCommercialMetrics,
   NapOpportunitiesResponse,
+  NapEligibility,
 } from "../types";
 
 export class K2NapCommercialProvider implements NapCommercialProvider {
@@ -48,4 +49,40 @@ export class K2NapCommercialProvider implements NapCommercialProvider {
     if (error) throw error;
     return data as NapOpportunitiesResponse;
   }
+
+  async listEligibility(): Promise<NapEligibility[]> {
+    const { data, error } = await supabase
+      .from("atlas_nap_eligibility" as any)
+      .select("*")
+      .limit(5000);
+    if (error) throw error;
+    return ((data as any[]) ?? []).map((r) => ({
+      prefixo_nap: String(r.prefixo_nap),
+      eligible: Boolean(r.eligible),
+      reason: String(r.reason ?? "nao_verificado"),
+      has_geo: Boolean(r.has_geo),
+      has_addresses: Boolean(r.has_addresses),
+      has_datastone: Boolean(r.has_datastone),
+      has_leads: Boolean(r.has_leads),
+      opportunities_count: Number(r.opportunities_count) || 0,
+      addresses_count: Number(r.addresses_count) || 0,
+      active_clients_count: Number(r.active_clients_count) || 0,
+      error: r.error ?? null,
+      checked_at: String(r.checked_at),
+    }));
+  }
+
+  async scanEligibility(args?: {
+    prefixo_nap?: string;
+    batch?: boolean;
+    limit?: number;
+    max_age_hours?: number;
+  }): Promise<{ results: NapEligibility[]; count: number }> {
+    const { data, error } = await supabase.functions.invoke("atlas-nap-eligibility", {
+      body: args ?? { batch: true, limit: 15, max_age_hours: 24 },
+    });
+    if (error) throw error;
+    return data as { results: NapEligibility[]; count: number };
+  }
 }
+
