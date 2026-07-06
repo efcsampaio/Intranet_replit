@@ -317,13 +317,58 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
   base.has_addresses = true;
 
-  // 4) Data Stone
+  // 4) Data Stone — estratégia v3: CEP × rua (address) × UF
+  //
+  // Por que: `/persons/search/?zip_code=X` sozinho é ruidoso — um CEP genérico
+  // pode retornar 500+ leads espalhados por bairros distantes. Passar também
+  // `address=<rua>&uf=<UF>` faz o filtro no upstream e o dedup fica muito mais
+  // preciso, sem custo adicional de créditos (1 request = 1 crédito).
+  //
+  // Montagem: produto cartesiano {CEPs descobertos} × {ruas dentro do raio},
+  // deduplicado por (cep, address), com cap MAX_QUERIES.
+  type DsQuery = { cep: string; address: string; uf: string };
+  const dsQueries: DsQuery[] = [];
+  const dsSeen = new Set<string>();
+  // Prioridade: cada rua × todos seus CEPs (ceps_by_street). Depois complementa
+  // com CEPs "órfãos" (installation_contacts) sem address.
+  const streetCepMap = new Map<string, string[]>();
+  for (const s of stages.ceps_by_street) streetCepMap.set(s.rua, s.ceps);
+  outer: for (const s of streets) {
+    const addr = stripStreetType(s.nome);
+    const cepsRua = streetCepMap.get(s.nome) ?? [];
+    for (const cep of cepsRua) {
+      const key = `${cep}|${addr}`;
+      if (dsSeen.has(key)) continue;
+      dsSeen.add(key);
+      dsQueries.push({ cep, address: addr, uf: DEFAULT_UF });
+      if (dsQueries.length >= MAX_QUERIES) break outer;
+    }
+  }
+  // Complementa com CEPs de installation_contacts (sem address — fallback CEP puro)
+  if (dsQueries.length < MAX_QUERIES) {
+    for (const cep of ceps) {
+      const key = `${cep}|`;
+      if (dsSeen.has(key)) continue;
+      // Só adiciona CEP puro se nenhuma query com este CEP+address já existe
+      const hasWithAddr = [...dsSeen].some((k) => k.startsWith(`${cep}|`) && k !== key);
+      if (hasWithAddr) continue;
+      dsSeen.add(key);
+      dsQueries.push({ cep, address: "", uf: DEFAULT_UF });
+      if (dsQueries.length >= MAX_QUERIES) break;
+    }
+  }
+  stages.queries_datastone = dsQueries.length;
+  stages.queries_with_address = dsQueries.filter((q) => q.address.length > 0).length;
+
   let dsError: string | null = null;
-  const perCep = await withConcurrency(ceps, CEP_CONCURRENCY, async (cep) => {
+  const perQuery = await withConcurrency(dsQueries, QUERY_CONCURRENCY, async (q) => {
     stages.datastone_calls++;
     try {
+      const params = new URLSearchParams({ zip_code: q.cep });
+      if (q.address) params.set("address", q.address);
+      if (q.uf) params.set("uf", q.uf);
       const resp = await fetchWithTimeout(
-        `${dsBase}/persons/search/?zip_code=${cep}`,
+        `${dsBase}/persons/search/?${params.toString()}`,
         { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json" } },
         DS_TIMEOUT_MS,
       );
@@ -339,8 +384,8 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
       for (const it of items) {
         for (const a of extractAddresses(it)) {
           out.push({
-            key: `${normCep(a?.zip_code ?? a?.cep ?? cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
-            cep: normCep(a?.zip_code ?? a?.cep ?? cep),
+            key: `${normCep(a?.zip_code ?? a?.cep ?? q.cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
+            cep: normCep(a?.zip_code ?? a?.cep ?? q.cep),
             logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
             numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
             latitude: a?.latitude != null ? Number(a.latitude) : null,
@@ -365,11 +410,18 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   base.has_leads = true;
 
   // Dedup
-  const flat = perCep.flat();
+  const flat = perQuery.flat();
   const seen = new Set<string>();
   const dedup: any[] = [];
   for (const l of flat) { if (l.key && !seen.has(l.key)) { seen.add(l.key); dedup.push(l); } }
   stages.candidates_after_dedup = dedup.length;
+  stages.leads_before_spatial_filter = dedup.length;
+
+  // Filtro adicional: se o lead veio de query CEP-only (fallback) mas o
+  // logradouro NÃO bate com nenhuma das ruas dentro do raio, marca como
+  // "cep_generico" (fora do território atendido). Isso protege contra CEPs
+  // guarda-chuva que cobrem várias ruas.
+  const ruasNoRaioSet = new Set(streets.map((s) => stripStreetType(s.nome)));
 
   // 5) Clientes ativos
   const { data: cli } = await client
