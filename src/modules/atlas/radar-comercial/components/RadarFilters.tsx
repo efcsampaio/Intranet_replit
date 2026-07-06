@@ -117,14 +117,42 @@ export function RadarFilters({ value, onChange }: Props) {
         <FilterToggle label="Clientes cancelados" checked={value.clientes_cancelados}
           onChange={(v) => set("clientes_cancelados", v)} />
 
-        <FilterField label={`Raio: ${value.raio_m} m`}>
-          <Slider value={[value.raio_m]} min={100} max={2000} step={50}
+        <FilterField label={`Raio da NAP: ${value.raio_m} m`}>
+          <Slider value={[value.raio_m]} min={100} max={1000} step={50}
             onValueChange={([v]) => set("raio_m", v)} />
         </FilterField>
+
+        <div className="pt-2 mt-2 border-t border-white/5" />
+        <div className="text-[10px] uppercase tracking-widest text-cyan-300/80 font-semibold">NAP First</div>
+
+        <FilterField label={`Ocupação: ${value.ocupacao_min}%–${value.ocupacao_max}%`}>
+          <Slider value={[value.ocupacao_min, value.ocupacao_max]} min={0} max={100} step={5}
+            onValueChange={(v) => { set("ocupacao_min", v[0]); set("ocupacao_max", v[1]); }} />
+        </FilterField>
+
+        <FilterField label={`Score mínimo: ${value.score_min}`}>
+          <Slider value={[value.score_min]} min={0} max={100} step={5}
+            onValueChange={([v]) => set("score_min", v)} />
+        </FilterField>
+
+        <FilterToggle label="Somente NAPs com capacidade" checked={value.somente_com_capacidade}
+          onChange={(v) => set("somente_com_capacidade", v)} />
+
+        <FilterField label={`Multiplicador: ${value.multiplicador}x`}>
+          <Slider value={[value.multiplicador]} min={1} max={10} step={1}
+            onValueChange={([v]) => set("multiplicador", v)} />
+        </FilterField>
+
+        <div className="pt-2 mt-2 border-t border-white/5" />
+        <div className="text-[10px] uppercase tracking-widest text-cyan-300/80 font-semibold">Camadas</div>
+        <FilterToggle label="NAPs" checked={value.layer_naps} onChange={(v) => set("layer_naps", v)} />
+        <FilterToggle label="Área de influência" checked={value.layer_cobertura} onChange={(v) => set("layer_cobertura", v)} />
+        <FilterToggle label="Heatmap de oportunidade" checked={value.layer_heatmap} onChange={(v) => set("layer_heatmap", v)} />
+        <FilterToggle label="Leads elegíveis" checked={value.layer_leads} onChange={(v) => set("layer_leads", v)} />
       </div>
 
       <div className="pt-2 border-t border-white/5 text-[10px] text-slate-500">
-        Estrutura preparada para novos filtros: adicione ao contrato em <code>RadarFilterState</code>.
+        NAP First — a infraestrutura orienta a prospecção.
       </div>
     </Card>
   );
