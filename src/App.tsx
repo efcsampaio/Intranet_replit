@@ -72,7 +72,13 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/ti": "ti",
   "/k2cob": "k2cob",
   "/k2talks": "k2talks",
+  "/atlas/radar-comercial": "atlas",
 };
+
+// Rotas gated que NÃO recebem o bypass de admin (liberadas explicitamente
+// por sidebar_item mesmo para administradores).
+const ADMIN_BYPASS_EXEMPT = new Set<string>(["/atlas/radar-comercial"]);
+
 
 
 const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; routePath?: string }) => {
