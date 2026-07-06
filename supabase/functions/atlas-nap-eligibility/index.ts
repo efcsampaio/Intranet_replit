@@ -209,6 +209,9 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     candidates_after_dedup: 0, discarded_active_clients: 0,
     discarded_out_of_radius: 0, final_opportunities: 0,
     cidade_usada: DEFAULT_CIDADE,
+    nap_lat: null, nap_lng: null, raio_usado_m: RAIO_DEFAULT,
+    menor_distancia_m: null, rua_mais_proxima: null, bairro_rua_mais_proxima: null,
+    top_ruas_proximas: [],
   };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
@@ -225,14 +228,25 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   base.has_geo = true;
   const napPoint = { lat: Number(nap.lat), lng: Number(nap.lng) };
   const raio = RAIO_DEFAULT;
+  stages.nap_lat = napPoint.lat;
+  stages.nap_lng = napPoint.lng;
+  stages.raio_usado_m = raio;
 
   const cidade = await resolveCidade(client, nap.bairro ?? null);
   stages.cidade_usada = cidade;
 
-  // 2) Descobrir ruas no raio
-  const { scanned, streets } = await discoverStreets(client, napPoint, raio, nap.bairro ?? null);
+  // 2) Descobrir ruas no raio (retorna top ruas mais próximas para auditoria)
+  const { scanned, streets, topClosest } = await discoverStreets(client, napPoint, raio, nap.bairro ?? null);
   stages.streets_scanned = scanned;
   stages.streets_in_radius = streets.length;
+  if (topClosest.length > 0) {
+    stages.menor_distancia_m = Math.round(topClosest[0].dist);
+    stages.rua_mais_proxima = topClosest[0].nome;
+    stages.bairro_rua_mais_proxima = topClosest[0].bairro;
+    stages.top_ruas_proximas = topClosest.map((s) => ({
+      nome: s.nome, bairro: s.bairro, dist_m: Math.round(s.dist),
+    }));
+  }
 
   if (streets.length === 0) {
     return { row: { ...base, reason: "sem_ruas_no_raio" }, stages };
