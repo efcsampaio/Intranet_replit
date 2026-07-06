@@ -567,6 +567,72 @@ export type Database = {
           },
         ]
       }
+      atlas_recommendation_history: {
+        Row: {
+          acao_executada: string | null
+          categoria: string | null
+          created_at: string
+          executado_em: string | null
+          id: string
+          insight_id: string | null
+          modulo: string | null
+          motivo: string | null
+          receita_gerada: number | null
+          recomendacao: Json
+          recomendado_em: string
+          resultado: string | null
+          resultado_payload: Json
+          rule_key: string | null
+          tempo_ate_execucao_s: number | null
+          tenant_id: string
+          titulo: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          acao_executada?: string | null
+          categoria?: string | null
+          created_at?: string
+          executado_em?: string | null
+          id?: string
+          insight_id?: string | null
+          modulo?: string | null
+          motivo?: string | null
+          receita_gerada?: number | null
+          recomendacao?: Json
+          recomendado_em?: string
+          resultado?: string | null
+          resultado_payload?: Json
+          rule_key?: string | null
+          tempo_ate_execucao_s?: number | null
+          tenant_id?: string
+          titulo: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          acao_executada?: string | null
+          categoria?: string | null
+          created_at?: string
+          executado_em?: string | null
+          id?: string
+          insight_id?: string | null
+          modulo?: string | null
+          motivo?: string | null
+          receita_gerada?: number | null
+          recomendacao?: Json
+          recomendado_em?: string
+          resultado?: string | null
+          resultado_payload?: Json
+          rule_key?: string | null
+          tempo_ate_execucao_s?: number | null
+          tenant_id?: string
+          titulo?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       atlas_timeline_events: {
         Row: {
           created_at: string
@@ -5006,6 +5072,10 @@ export type Database = {
           naps_atualizadas: number
           naps_inseridas: number
         }[]
+      }
+      atlas_recommendation_history_stats: {
+        Args: { p_tenant?: string }
+        Returns: Json
       }
       atualizar_descricoes_naps: {
         Args: never

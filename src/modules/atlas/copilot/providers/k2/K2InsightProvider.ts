@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Insight, InsightProvider, InsightStatus } from "../types";
+import { recordHistoryFromInsight } from "../recommendationHistory";
 
 export class K2InsightProvider implements InsightProvider {
   constructor(private tenantId: string) {}
@@ -21,12 +22,20 @@ export class K2InsightProvider implements InsightProvider {
   }
 
   async updateStatus(id: string, status: InsightStatus): Promise<void> {
+    // Snapshot antes da atualização para preservar rule_key/payload/created_at
+    const { data: snapshot } = await (supabase as any)
+      .from("atlas_insights").select("*").eq("id", id).maybeSingle();
+
     const patch: Record<string, unknown> = { status };
     if (status === "ignorado" || status === "concluido") {
       patch.dismissed_at = new Date().toISOString();
     }
     const { error } = await (supabase as any).from("atlas_insights").update(patch).eq("id", id);
     if (error) throw error;
+
+    if (snapshot && (status === "concluido" || status === "ignorado")) {
+      await recordHistoryFromInsight(snapshot as Insight, status);
+    }
   }
 
   async regenerate() {
