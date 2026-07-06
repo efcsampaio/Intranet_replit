@@ -435,10 +435,11 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
 
   let candidatas = 0;
-  let discardedSemGeo = 0;
   for (const l of dedup) {
     const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
     const clienteAtivo = ativos.has(k);
+    const ruaNorm = stripStreetType(l.logradouro || "");
+    const ruaBateNoRaio = ruaNorm.length > 0 && ruasNoRaioSet.has(ruaNorm);
     let dist: number | null = null;
     if (l.latitude != null && l.longitude != null) {
       dist = Math.round(haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude }));
@@ -458,12 +459,15 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     } else if (dist != null && dist > raio) {
       stages.discarded_out_of_radius++;
       motivo = "fora_do_raio";
+    } else if (dist == null && !ruaBateNoRaio) {
+      // Sem geo E rua não é uma das que estão no raio → CEP genérico.
+      // Descarta explicitamente para não inflar oportunidades.
+      stages.leads_filtrados_por_rua++;
+      motivo = "cep_generico";
     } else if (dist == null) {
-      // Sem geo — o lead pode estar dentro ou fora do raio, não temos como saber.
-      // Contabilizamos como candidato (assumido dentro do CEP) mas registramos amostra.
+      // Sem geo mas a rua bate com o raio → aceita como candidato.
       candidatas++;
       motivo = "sem_geo_lead";
-      discardedSemGeo++;
     } else {
       candidatas++;
     }
@@ -477,6 +481,29 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
       });
     }
   }
+  stages.final_opportunities = candidatas;
+  base.active_clients_count = stages.discarded_active_clients;
+  base.opportunities_count = candidatas;
+
+  if (candidatas === 0) {
+    // Distinguimos motivo final observando as contagens reais
+    let finalReason = "sem_candidatos_no_raio";
+    if (stages.discarded_active_clients > 0
+        && stages.discarded_out_of_radius === 0
+        && stages.leads_filtrados_por_rua === 0) {
+      finalReason = "somente_clientes_ativos";
+    } else if (stages.leads_filtrados_por_rua > 0
+        && stages.discarded_out_of_radius === 0
+        && stages.discarded_active_clients === 0) {
+      finalReason = "somente_cep_generico";
+    }
+    return {
+      row: { ...base, reason: finalReason, error: dsError },
+      stages,
+    };
+  }
+  return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
+}
   stages.final_opportunities = candidatas;
   base.active_clients_count = stages.discarded_active_clients;
   base.opportunities_count = candidatas;
