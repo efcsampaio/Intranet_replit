@@ -8,6 +8,7 @@ import { K2CustomerProvider } from "./k2/K2CustomerProvider";
 import { K2NapProvider } from "./k2/K2NapProvider";
 import { K2CoverageProvider } from "./k2/K2CoverageProvider";
 import { K2AddressProvider } from "./k2/K2AddressProvider";
+import { K2NapCommercialProvider } from "./k2/K2NapCommercialProvider";
 import { MockLeadProvider } from "./mock/MockLeadProvider";
 import { MockCampaignProvider } from "./mock/MockCampaignProvider";
 import { MockAIProvider } from "./mock/MockAIProvider";
@@ -49,6 +50,7 @@ export function RadarProvidersProvider({ children }: { children: ReactNode }) {
       campaign: new MockCampaignProvider(tenant.id),
       ai: new MockAIProvider(tenant.id),
       erp: K2_ERP,
+      napCommercial: new K2NapCommercialProvider(tenant.id),
       leadProviderId,
     };
   }, [tenant.id, leadProviderId]);
