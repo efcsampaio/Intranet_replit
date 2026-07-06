@@ -70,7 +70,26 @@ const STAGE_LABELS: Array<[keyof NapEligibilityStages, string]> = [
 export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowForce }: Props) {
   const { napCommercial } = useRadarProviders();
   const [prefixo, setPrefixo] = useState<string>(initialPrefixo ?? "");
+  const [loading, setLoading] = useState(false);
   const [probe, setProbe] = useState<ProbeResult | null>(null);
+  const [probing, setProbing] = useState(false);
+
+  const runProbe = useCallback(async (cep: string, address: string, uf: string) => {
+    setProbing(true);
+    setProbe(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("datastone-probe", {
+        body: { cep, address, uf },
+      });
+      if (error) throw error;
+      setProbe(data as ProbeResult);
+    } catch (e: any) {
+      toast.error("Falha na sonda Data Stone", { description: String(e?.message ?? e) });
+    } finally {
+      setProbing(false);
+    }
+  }, []);
+
   const [probing, setProbing] = useState(false);
 
   const runProbe = useCallback(async (cep: string, address: string, uf: string) => {
