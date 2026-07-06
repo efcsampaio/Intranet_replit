@@ -40,6 +40,7 @@ const K2Cob = lazy(() => import("./pages/K2Cob"));
 const K2Talks = lazy(() => import("./pages/K2Talks"));
 const K2TalksQueueDetail = lazy(() => import("./pages/K2TalksQueueDetail"));
 const RadarComercial = lazy(() => import("./modules/atlas/radar-comercial/RadarComercialPage"));
+const AtlasMaestro = lazy(() => import("./modules/atlas/maestro/MaestroPage"));
 
 const RH = lazy(() => import("./pages/RH"));
 
