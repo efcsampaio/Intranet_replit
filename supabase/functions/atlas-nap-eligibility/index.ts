@@ -17,9 +17,9 @@ const corsHeaders = {
 const DEFAULT_BASE = "https://api.datastone.com.br/v1";
 const RAIO_DEFAULT = 300;
 const MAX_STREETS = 12;        // top ruas mais próximas por NAP
-const MAX_CEPS = 8;            // até 8 CEPs distintos por NAP
-const MAX_VIACEP_PER_STREET = 3;
-const CEP_CONCURRENCY = 4;
+const MAX_CEPS = 40;           // até 40 CEPs distintos por NAP (era 8 — cobertura curta)
+const MAX_VIACEP_PER_STREET = 25; // ViaCEP costuma retornar múltiplos CEPs por logradouro
+const CEP_CONCURRENCY = 6;
 const DS_TIMEOUT_MS = 8000;
 const VIACEP_TIMEOUT_MS = 6000;
 const DEFAULT_CIDADE = "São Bernardo do Campo";
@@ -112,6 +112,10 @@ interface StageLog {
     distancia_m: number | null;
     cliente_ativo: boolean;
   }>;
+  // Auditoria da descoberta de CEPs por rua
+  ceps_by_street: Array<{ rua: string; ceps: string[] }>;
+  // Lead mais próximo (dentre os retornados pela Data Stone com geo)
+  nearest_lead: { endereco: string; cep: string; distancia_m: number } | null;
 }
 
 interface EligibilityRow {
@@ -221,6 +225,8 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     menor_distancia_m: null, rua_mais_proxima: null, bairro_rua_mais_proxima: null,
     top_ruas_proximas: [],
     discarded_samples: [],
+    ceps_by_street: [],
+    nearest_lead: null,
   };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
@@ -272,10 +278,19 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
   stages.ceps_from_installation = cepSet.size;
 
-  // ViaCEP por rua (concorrência limitada)
-  const viaCeps = await withConcurrency(streets, 3, (s) => viacepCepsForStreet(DEFAULT_UF, cidade, s.nome));
+  // ViaCEP por rua (concorrência limitada) — coletamos TODOS os CEPs
+  // pertencentes a cada logradouro (não apenas 1). Uma mesma rua longa
+  // pode ter dezenas de CEPs distintos (um por quadra/lado par-ímpar).
+  const viaCeps = await withConcurrency(streets, 4, (s) => viacepCepsForStreet(DEFAULT_UF, cidade, s.nome));
   let vcCount = 0;
-  for (const arr of viaCeps) for (const c of arr) { if (!cepSet.has(c)) { cepSet.add(c); vcCount++; } }
+  for (let i = 0; i < viaCeps.length; i++) {
+    const arr = viaCeps[i];
+    const rua = streets[i]?.nome ?? "";
+    if (arr.length > 0) {
+      stages.ceps_by_street.push({ rua, ceps: arr });
+    }
+    for (const c of arr) { if (!cepSet.has(c)) { cepSet.add(c); vcCount++; } }
+  }
   stages.ceps_from_viacep = vcCount;
 
   const ceps = Array.from(cepSet).slice(0, MAX_CEPS);
@@ -353,17 +368,38 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
 
   let candidatas = 0;
+  let discardedSemGeo = 0;
   for (const l of dedup) {
     const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
     const clienteAtivo = ativos.has(k);
     let dist: number | null = null;
     if (l.latitude != null && l.longitude != null) {
       dist = Math.round(haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude }));
+      // Rastrear lead mais próximo (independente de descarte)
+      if (stages.nearest_lead == null || dist < stages.nearest_lead.distancia_m) {
+        stages.nearest_lead = {
+          endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
+          cep: l.cep || "",
+          distancia_m: dist,
+        };
+      }
     }
     let motivo: string | null = null;
-    if (clienteAtivo) { stages.discarded_active_clients++; motivo = "cliente_ativo"; }
-    else if (dist != null && dist > raio) { stages.discarded_out_of_radius++; motivo = "fora_do_raio"; }
-    else { candidatas++; }
+    if (clienteAtivo) {
+      stages.discarded_active_clients++;
+      motivo = "cliente_ativo";
+    } else if (dist != null && dist > raio) {
+      stages.discarded_out_of_radius++;
+      motivo = "fora_do_raio";
+    } else if (dist == null) {
+      // Sem geo — o lead pode estar dentro ou fora do raio, não temos como saber.
+      // Contabilizamos como candidato (assumido dentro do CEP) mas registramos amostra.
+      candidatas++;
+      motivo = "sem_geo_lead";
+      discardedSemGeo++;
+    } else {
+      candidatas++;
+    }
     if (motivo && stages.discarded_samples.length < 10) {
       stages.discarded_samples.push({
         endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
@@ -379,12 +415,13 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   base.opportunities_count = candidatas;
 
   if (candidatas === 0) {
+    // Distinguimos motivo final observando as contagens reais
+    let finalReason = "sem_candidatos_no_raio";
+    if (stages.discarded_active_clients > 0 && stages.discarded_out_of_radius === 0) {
+      finalReason = "somente_clientes_ativos";
+    }
     return {
-      row: {
-        ...base,
-        reason: stages.discarded_active_clients > 0 ? "somente_clientes_ativos" : "sem_candidatos_no_raio",
-        error: dsError,
-      },
+      row: { ...base, reason: finalReason, error: dsError },
       stages,
     };
   }
