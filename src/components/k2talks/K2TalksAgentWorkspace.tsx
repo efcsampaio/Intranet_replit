@@ -148,6 +148,8 @@ export default function K2TalksAgentWorkspace({
   const [closeOutcome, setCloseOutcome] = useState<"aguardando_pagamento" | "sucesso" | "sem_sucesso" | "vencemos" | "perdemos" | "parou_interagir">("sucesso");
   const [closeNote, setCloseNote] = useState("");
   const [closeKind, setCloseKind] = useState<"k2cob" | "comercial">("k2cob");
+  const [closeClassificacao, setCloseClassificacao] = useState<"verde" | "amarelo" | "vermelho" | "none">("none");
+  const [closeLossReason, setCloseLossReason] = useState<string>("none");
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
