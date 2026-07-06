@@ -355,12 +355,24 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   let candidatas = 0;
   for (const l of dedup) {
     const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
-    if (ativos.has(k)) { stages.discarded_active_clients++; continue; }
+    const clienteAtivo = ativos.has(k);
+    let dist: number | null = null;
     if (l.latitude != null && l.longitude != null) {
-      const d = haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude });
-      if (d > raio) { stages.discarded_out_of_radius++; continue; }
+      dist = Math.round(haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude }));
     }
-    candidatas++;
+    let motivo: string | null = null;
+    if (clienteAtivo) { stages.discarded_active_clients++; motivo = "cliente_ativo"; }
+    else if (dist != null && dist > raio) { stages.discarded_out_of_radius++; motivo = "fora_do_raio"; }
+    else { candidatas++; }
+    if (motivo && stages.discarded_samples.length < 10) {
+      stages.discarded_samples.push({
+        endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
+        cep: l.cep || "",
+        motivo,
+        distancia_m: dist,
+        cliente_ativo: clienteAtivo,
+      });
+    }
   }
   stages.final_opportunities = candidatas;
   base.active_clients_count = stages.discarded_active_clients;
