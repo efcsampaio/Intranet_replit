@@ -264,14 +264,25 @@ export type Database = {
       atlas_campaigns: {
         Row: {
           assigned_to: string | null
+          auto_pause_reason: string | null
+          batch_interval_minutes: number
+          batch_size: number
           created_at: string
           created_by: string | null
           dry_run: boolean
           finished_at: string | null
           flow_id: string | null
           id: string
+          last_batch_at: string | null
+          max_leads: number
           metrics_cache: Json
           name: string
+          paused_at: string | null
+          pilot_confirmed_at: string | null
+          pilot_confirmed_by: string | null
+          pilot_finished_at: string | null
+          pilot_mode: boolean
+          pilot_started_at: string | null
           rules: Json
           source: string
           source_nap_id: string | null
@@ -283,14 +294,25 @@ export type Database = {
         }
         Insert: {
           assigned_to?: string | null
+          auto_pause_reason?: string | null
+          batch_interval_minutes?: number
+          batch_size?: number
           created_at?: string
           created_by?: string | null
           dry_run?: boolean
           finished_at?: string | null
           flow_id?: string | null
           id?: string
+          last_batch_at?: string | null
+          max_leads?: number
           metrics_cache?: Json
           name: string
+          paused_at?: string | null
+          pilot_confirmed_at?: string | null
+          pilot_confirmed_by?: string | null
+          pilot_finished_at?: string | null
+          pilot_mode?: boolean
+          pilot_started_at?: string | null
           rules?: Json
           source?: string
           source_nap_id?: string | null
@@ -302,14 +324,25 @@ export type Database = {
         }
         Update: {
           assigned_to?: string | null
+          auto_pause_reason?: string | null
+          batch_interval_minutes?: number
+          batch_size?: number
           created_at?: string
           created_by?: string | null
           dry_run?: boolean
           finished_at?: string | null
           flow_id?: string | null
           id?: string
+          last_batch_at?: string | null
+          max_leads?: number
           metrics_cache?: Json
           name?: string
+          paused_at?: string | null
+          pilot_confirmed_at?: string | null
+          pilot_confirmed_by?: string | null
+          pilot_finished_at?: string | null
+          pilot_mode?: boolean
+          pilot_started_at?: string | null
           rules?: Json
           source?: string
           source_nap_id?: string | null

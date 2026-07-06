@@ -31,6 +31,10 @@ interface Payload {
   rules?: Record<string, unknown>;
   opportunities: Opportunity[];
   created_by?: string | null;
+  pilot_mode?: boolean;
+  batch_size?: number;
+  batch_interval_minutes?: number;
+  max_leads?: number;
 }
 
 Deno.serve(async (req) => {
@@ -41,6 +45,14 @@ Deno.serve(async (req) => {
 
     if (!body.name || !Array.isArray(body.opportunities) || body.opportunities.length === 0) {
       return new Response(JSON.stringify({ error: "name and opportunities required" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const pilotMode = !!body.pilot_mode;
+    const maxLeads = body.max_leads ?? 200;
+    if (pilotMode && body.opportunities.length > maxLeads) {
+      return new Response(JSON.stringify({ error: `piloto aceita no máximo ${maxLeads} leads (recebido: ${body.opportunities.length})` }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -59,6 +71,10 @@ Deno.serve(async (req) => {
         status: "draft",
         created_by: body.created_by ?? null,
         metrics_cache: { leads_selecionados: body.opportunities.length },
+        pilot_mode: pilotMode,
+        batch_size: body.batch_size ?? 25,
+        batch_interval_minutes: body.batch_interval_minutes ?? 10,
+        max_leads: maxLeads,
       })
       .select()
       .single();
