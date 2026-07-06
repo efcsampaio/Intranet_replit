@@ -13,6 +13,7 @@ import { CopilotSearchBar } from "./components/CopilotSearchBar";
 import { CopilotTechPanel } from "./components/CopilotTechPanel";
 import { DailyBriefing } from "./components/DailyBriefing";
 import { AprendizadosCard } from "./components/AprendizadosCard";
+import { AprendizadosElisCard } from "./components/AprendizadosElisCard";
 import type { ActionItem, Insight, InsightPriority, RecommendedAction, TimelineEvent } from "./providers/types";
 import { toast } from "@/hooks/use-toast";
 
