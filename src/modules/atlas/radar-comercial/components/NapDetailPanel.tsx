@@ -123,7 +123,7 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
               >
                 <Music className="h-3 w-3 mr-2" /> Criar campanha
               </Button>
-              <Button size="sm" variant="outline" className="h-8 border-white/10 text-slate-200"
+              <Button size="sm" variant="outline" className="h-8 border-white/15 bg-slate-800/60 text-slate-100 hover:bg-slate-700/80 hover:text-white hover:border-white/25"
                 onClick={() => onCentralizar?.(nap.lat, nap.lng)}>
                 <MapPin className="h-3 w-3 mr-2" /> Centralizar
               </Button>
