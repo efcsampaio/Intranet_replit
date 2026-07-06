@@ -557,6 +557,57 @@ export type Database = {
         }
         Relationships: []
       }
+      atlas_nap_eligibility: {
+        Row: {
+          active_clients_count: number
+          addresses_count: number
+          checked_at: string
+          created_at: string
+          eligible: boolean
+          error: string | null
+          has_addresses: boolean
+          has_datastone: boolean
+          has_geo: boolean
+          has_leads: boolean
+          opportunities_count: number
+          prefixo_nap: string
+          reason: string
+          updated_at: string
+        }
+        Insert: {
+          active_clients_count?: number
+          addresses_count?: number
+          checked_at?: string
+          created_at?: string
+          eligible?: boolean
+          error?: string | null
+          has_addresses?: boolean
+          has_datastone?: boolean
+          has_geo?: boolean
+          has_leads?: boolean
+          opportunities_count?: number
+          prefixo_nap: string
+          reason?: string
+          updated_at?: string
+        }
+        Update: {
+          active_clients_count?: number
+          addresses_count?: number
+          checked_at?: string
+          created_at?: string
+          eligible?: boolean
+          error?: string | null
+          has_addresses?: boolean
+          has_datastone?: boolean
+          has_geo?: boolean
+          has_leads?: boolean
+          opportunities_count?: number
+          prefixo_nap?: string
+          reason?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       atlas_nap_score: {
         Row: {
           componentes: Json
