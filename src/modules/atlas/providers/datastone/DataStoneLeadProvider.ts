@@ -14,8 +14,16 @@ export interface DataStoneQueryStats {
   removed_by_active_client: number;
   duration_ms: number;
   ceps: number;
+  queries?: number;
+  queries_with_address?: number;
   http_status?: number;
   error?: string | null;
+}
+
+export interface DataStoneQuery {
+  cep: string;
+  address?: string;
+  uf?: string;
 }
 
 export class DataStoneLeadProvider implements LeadProvider {
@@ -25,8 +33,8 @@ export class DataStoneLeadProvider implements LeadProvider {
 
   constructor(private readonly tenantId: string) {}
 
-  // Base do contrato — DataStone é orientado a CEP, então quando
-  // chamado por bbox devolvemos vazio (o UI escolhe o modo por CEP).
+  // Base do contrato — DataStone é orientado a CEP/rua, então quando
+  // chamado por bbox devolvemos vazio (o UI escolhe o modo por CEP/rua).
   async listByBBox(_bbox: BoundingBox, _opts?: { limit?: number; minScore?: number }): Promise<Lead[]> {
     return [];
   }
@@ -35,17 +43,20 @@ export class DataStoneLeadProvider implements LeadProvider {
     return { total: 0, qualificados: 0 };
   }
 
-  /** Consulta a Data Stone para uma lista de CEPs (feito no backend). */
-  async listByCeps(ceps: string[], opts?: { bbox?: BoundingBox }): Promise<{
-    leads: Lead[];
-    normalized: NormalizedLead[];
-    stats: DataStoneQueryStats;
-  }> {
+  /**
+   * v3 — consulta Data Stone com queries CEP × rua × UF.
+   * Reduz drasticamente o ruído de CEPs genéricos (retorna leads da rua,
+   * não do CEP inteiro). Suporta fallback CEP-only (address vazio).
+   */
+  async listByQueries(
+    queries: DataStoneQuery[],
+    opts?: { bbox?: BoundingBox; minScore?: number },
+  ): Promise<{ leads: Lead[]; normalized: NormalizedLead[]; stats: DataStoneQueryStats }> {
     const started = performance.now();
     this.lastError = null;
     try {
       const { data, error } = await supabase.functions.invoke("datastone-leads", {
-        body: { ceps, bbox: opts?.bbox ?? null },
+        body: { queries, bbox: opts?.bbox ?? null },
       });
       if (error) throw error;
       const raw = (data?.leads ?? []) as NormalizedLead[];
@@ -55,18 +66,26 @@ export class DataStoneLeadProvider implements LeadProvider {
       const leads = pureLeads
         .map((n) => LeadEnrichmentMapper.toLead(n))
         .filter((x): x is Lead => x !== null)
-        .filter((l) => (opts as any)?.minScore ? l.score >= (opts as any).minScore : true);
+        .filter((l) => (opts?.minScore ?? 0) > 0 ? l.score >= (opts!.minScore as number) : true);
       this.lastStats = { ...stats, duration_ms: stats.duration_ms ?? Math.round(performance.now() - started) };
       return { leads, normalized: deduped, stats: this.lastStats };
     } catch (e: any) {
       this.lastError = String(e?.message ?? e).slice(0, 300);
       this.lastStats = {
         leads_returned: 0, unique_addresses: 0, removed_by_active_client: 0,
-        duration_ms: Math.round(performance.now() - started), ceps: ceps.length,
+        duration_ms: Math.round(performance.now() - started),
+        ceps: new Set(queries.map((q) => q.cep)).size,
+        queries: queries.length,
         error: this.lastError,
       };
       console.error("[DataStoneLeadProvider] falha:", this.lastError);
       throw e;
     }
+  }
+
+  /** Compat: mantém a API antiga por CEP puro. Internamente delega para listByQueries. */
+  async listByCeps(ceps: string[], opts?: { bbox?: BoundingBox; minScore?: number }) {
+    const queries: DataStoneQuery[] = ceps.map((cep) => ({ cep }));
+    return this.listByQueries(queries, opts);
   }
 }
