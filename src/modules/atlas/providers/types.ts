@@ -104,6 +104,21 @@ export interface NapOpportunitiesResponse {
   };
 }
 
+export interface NapEligibility {
+  prefixo_nap: string;
+  eligible: boolean;
+  reason: string;
+  has_geo: boolean;
+  has_addresses: boolean;
+  has_datastone: boolean;
+  has_leads: boolean;
+  opportunities_count: number;
+  addresses_count: number;
+  active_clients_count: number;
+  error: string | null;
+  checked_at: string;
+}
+
 export interface NapCommercialProvider {
   listNapsWithMetrics(): Promise<NapCommercialMetrics[]>;
   getNapOpportunities(args: {
@@ -112,7 +127,15 @@ export interface NapCommercialProvider {
     multiplicador: number;
     ceps?: string[];
   }): Promise<NapOpportunitiesResponse>;
+  listEligibility(): Promise<NapEligibility[]>;
+  scanEligibility(args?: {
+    prefixo_nap?: string;
+    batch?: boolean;
+    limit?: number;
+    max_age_hours?: number;
+  }): Promise<{ results: NapEligibility[]; count: number }>;
 }
+
 
 // ---------- Cobertura ----------
 export interface CoverageProvider {
