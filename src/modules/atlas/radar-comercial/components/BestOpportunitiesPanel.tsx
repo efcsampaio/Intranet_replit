@@ -163,6 +163,14 @@ export function BestOpportunitiesPanel({
         </div>
         <Button
           size="sm" variant="outline"
+          onClick={() => openDiagnostic(null, true)}
+          className="h-7 px-2 border-white/15 bg-slate-800/60 text-cyan-200 hover:bg-slate-700/80 hover:text-white text-[10px]"
+          title="Forçar diagnóstico de uma NAP específica"
+        >
+          <Stethoscope className="h-3 w-3" />
+        </Button>
+        <Button
+          size="sm" variant="outline"
           onClick={rescan} disabled={scanning}
           className="h-7 px-2 border-white/15 bg-slate-800/60 text-slate-200 hover:bg-slate-700/80 hover:text-white text-[10px]"
           title="Revalidar elegibilidade das NAPs"
