@@ -13,6 +13,7 @@ import { AddressSidebar } from "./components/AddressSidebar";
 import { AtlasTechPanel } from "./components/AtlasTechPanel";
 import { NapDetailPanel } from "./components/NapDetailPanel";
 import { BestOpportunitiesPanel } from "./components/BestOpportunitiesPanel";
+import { DiscardedNapsPanel } from "./components/DiscardedNapsPanel";
 import { useRadarKpis } from "./hooks/useRadarKpis";
 import type { AddressDetail, Lead, NapCommercialMetrics } from "@/modules/atlas/providers/types";
 
@@ -103,6 +104,8 @@ function RadarComercialShell() {
           />
         </div>
       </div>
+
+      <DiscardedNapsPanel naps={filteredNaps} />
 
       <AtlasTechPanel onLeads={({ leads }) => setExtraLeads(leads)} />
 
