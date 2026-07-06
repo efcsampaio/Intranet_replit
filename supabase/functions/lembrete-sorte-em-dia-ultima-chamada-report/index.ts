@@ -50,7 +50,7 @@ interface Metrics {
   interagiram: number;
 }
 
-const IXC_BASE_URL = "https://sistemak2.com.br/webservice/v1";
+
 // (checagem de PIX pago agora vive em _shared/lembrete-pix-paid.ts)
 
 async function computeMetrics(
