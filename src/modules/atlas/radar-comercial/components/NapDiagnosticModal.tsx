@@ -243,6 +243,57 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
               </div>
             )}
 
+            {stages && stages.nearest_lead && (
+              <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
+                  Lead mais próximo retornado (Data Stone)
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-slate-200 truncate">{stages.nearest_lead.endereco}</div>
+                    <div className="text-[10px] font-mono text-slate-500 tabular-nums">CEP {stages.nearest_lead.cep}</div>
+                  </div>
+                  <div className={`text-sm font-bold tabular-nums ${
+                    stages.nearest_lead.distancia_m <= (stages.raio_usado_m ?? 300)
+                      ? "text-emerald-300" : "text-red-300"
+                  }`}>
+                    {stages.nearest_lead.distancia_m} m
+                  </div>
+                </div>
+                {stages.nearest_lead.distancia_m <= (stages.raio_usado_m ?? 300) && stages.final_opportunities === 0 && (
+                  <div className="mt-2 p-2 rounded border border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-200 leading-tight">
+                    ⚠️ Existe lead dentro do raio ({stages.nearest_lead.distancia_m} m ≤ {stages.raio_usado_m ?? 300} m)
+                    e ainda assim <b>0 oportunidades</b>. Verifique se ele foi filtrado como cliente ativo
+                    ou se há bug no filtro final.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {stages && stages.ceps_by_street && stages.ceps_by_street.length > 0 && (
+              <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
+                <details>
+                  <summary className="cursor-pointer text-[10px] uppercase tracking-wider text-slate-500 hover:text-slate-300">
+                    CEPs descobertos por rua ({stages.ceps_by_street.reduce((a, s) => a + s.ceps.length, 0)} CEPs em {stages.ceps_by_street.length} rua{stages.ceps_by_street.length > 1 ? "s" : ""})
+                  </summary>
+                  <ul className="mt-2 space-y-1.5 max-h-56 overflow-y-auto">
+                    {stages.ceps_by_street.map((s, i) => (
+                      <li key={i} className="text-[10px]">
+                        <div className="text-slate-300 truncate">{s.rua}</div>
+                        <div className="font-mono text-slate-500 tabular-nums flex flex-wrap gap-1 mt-0.5">
+                          {s.ceps.map((c) => (
+                            <span key={c} className="px-1 py-0.5 rounded bg-slate-800/60 border border-white/5">
+                              {c.slice(0, 5)}-{c.slice(5)}
+                            </span>
+                          ))}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            )}
+
             {stages && stages.discarded_samples && stages.discarded_samples.length > 0 && (
               <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
@@ -260,32 +311,39 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
                     </tr>
                   </thead>
                   <tbody>
-                    {stages.discarded_samples.map((s, i) => (
-                      <tr key={i} className="border-b border-white/5">
-                        <td className="py-1 pr-2 text-slate-200 truncate max-w-[220px]">{s.endereco}</td>
-                        <td className="py-1 pr-2 font-mono text-slate-400 tabular-nums">{s.cep}</td>
-                        <td className="py-1 pr-2">
-                          <span className={`px-1.5 py-0.5 rounded text-[9px] ${
-                            s.motivo === "cliente_ativo"
-                              ? "bg-blue-500/10 border border-blue-500/30 text-blue-200"
-                              : "bg-amber-500/10 border border-amber-500/30 text-amber-200"
+                    {stages.discarded_samples.map((s, i) => {
+                      const motivoLabel = s.motivo === "cliente_ativo" ? "Cliente ativo"
+                        : s.motivo === "fora_do_raio" ? "Fora do raio"
+                        : s.motivo === "sem_geo_lead" ? "Sem geo (assumido)"
+                        : s.motivo;
+                      const motivoCls = s.motivo === "cliente_ativo"
+                        ? "bg-blue-500/10 border-blue-500/30 text-blue-200"
+                        : s.motivo === "fora_do_raio"
+                        ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                        : "bg-slate-500/10 border-slate-500/30 text-slate-300";
+                      return (
+                        <tr key={i} className="border-b border-white/5">
+                          <td className="py-1 pr-2 text-slate-200 truncate max-w-[220px]">{s.endereco}</td>
+                          <td className="py-1 pr-2 font-mono text-slate-400 tabular-nums">{s.cep}</td>
+                          <td className="py-1 pr-2">
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] border ${motivoCls}`}>
+                              {motivoLabel}
+                            </span>
+                          </td>
+                          <td className={`py-1 pr-2 text-right tabular-nums ${
+                            s.distancia_m != null && s.distancia_m > (stages.raio_usado_m ?? 300)
+                              ? "text-red-300" : "text-slate-300"
                           }`}>
-                            {s.motivo === "cliente_ativo" ? "Cliente ativo" : "Fora do raio"}
-                          </span>
-                        </td>
-                        <td className={`py-1 pr-2 text-right tabular-nums ${
-                          s.distancia_m != null && s.distancia_m > (stages.raio_usado_m ?? 300)
-                            ? "text-red-300" : "text-slate-300"
-                        }`}>
-                          {s.distancia_m != null ? `${s.distancia_m}m` : "—"}
-                        </td>
-                        <td className="py-1 text-center">
-                          {s.cliente_ativo
-                            ? <span className="text-blue-300">sim</span>
-                            : <span className="text-slate-600">não</span>}
-                        </td>
-                      </tr>
-                    ))}
+                            {s.distancia_m != null ? `${s.distancia_m}m` : "—"}
+                          </td>
+                          <td className="py-1 text-center">
+                            {s.cliente_ativo
+                              ? <span className="text-blue-300">sim</span>
+                              : <span className="text-slate-600">não</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
