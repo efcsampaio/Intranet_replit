@@ -278,10 +278,19 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
   stages.ceps_from_installation = cepSet.size;
 
-  // ViaCEP por rua (concorrência limitada)
-  const viaCeps = await withConcurrency(streets, 3, (s) => viacepCepsForStreet(DEFAULT_UF, cidade, s.nome));
+  // ViaCEP por rua (concorrência limitada) — coletamos TODOS os CEPs
+  // pertencentes a cada logradouro (não apenas 1). Uma mesma rua longa
+  // pode ter dezenas de CEPs distintos (um por quadra/lado par-ímpar).
+  const viaCeps = await withConcurrency(streets, 4, (s) => viacepCepsForStreet(DEFAULT_UF, cidade, s.nome));
   let vcCount = 0;
-  for (const arr of viaCeps) for (const c of arr) { if (!cepSet.has(c)) { cepSet.add(c); vcCount++; } }
+  for (let i = 0; i < viaCeps.length; i++) {
+    const arr = viaCeps[i];
+    const rua = streets[i]?.nome ?? "";
+    if (arr.length > 0) {
+      stages.ceps_by_street.push({ rua, ceps: arr });
+    }
+    for (const c of arr) { if (!cepSet.has(c)) { cepSet.add(c); vcCount++; } }
+  }
   stages.ceps_from_viacep = vcCount;
 
   const ceps = Array.from(cepSet).slice(0, MAX_CEPS);
