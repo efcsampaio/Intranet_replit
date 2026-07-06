@@ -504,23 +504,6 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
   return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
 }
-  stages.final_opportunities = candidatas;
-  base.active_clients_count = stages.discarded_active_clients;
-  base.opportunities_count = candidatas;
-
-  if (candidatas === 0) {
-    // Distinguimos motivo final observando as contagens reais
-    let finalReason = "sem_candidatos_no_raio";
-    if (stages.discarded_active_clients > 0 && stages.discarded_out_of_radius === 0) {
-      finalReason = "somente_clientes_ativos";
-    }
-    return {
-      row: { ...base, reason: finalReason, error: dsError },
-      stages,
-    };
-  }
-  return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
