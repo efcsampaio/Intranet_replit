@@ -1161,6 +1161,29 @@ export default function K2TalksAgentWorkspace({
         })
         .eq("id", openConv.id);
       if (error) throw error;
+
+      // Sprint 8 — Avaliação da Elis: persistir classificação/motivo do supervisor.
+      // O trigger no banco já cria/atualiza a linha automaticamente; aqui só
+      // gravamos os campos que dependem do supervisor.
+      try {
+        const patch: Record<string, any> = {
+          supervisor_id: user?.id ?? null,
+          supervisor_note: closeNote.trim() || null,
+          reviewed_at: new Date().toISOString(),
+          auto_generated: false,
+        };
+        if (closeClassificacao !== "none") patch.classificacao = closeClassificacao;
+        if (closeOutcome !== "vencemos" && closeLossReason !== "none") {
+          patch.loss_reason = closeLossReason;
+        }
+        await (supabase as any)
+          .from("elis_evaluations")
+          .update(patch)
+          .eq("conversation_id", openConv.id);
+      } catch (evalErr) {
+        console.warn("[elis_evaluations] update falhou (não bloqueante)", evalErr);
+      }
+
       toast.success("Atendimento encerrado.");
       setCloseDialogOpen(false);
       setOpenId(null);
