@@ -295,9 +295,17 @@ export function BestOpportunitiesPanel({
               </summary>
               <ul className="mt-2 space-y-1">
                 {inelegiveis.map(({ nap, elig }) => (
-                  <li key={nap.prefixo_nap} className="flex justify-between gap-2">
-                    <span className="truncate">{nap.nome_exibido}</span>
+                  <li key={nap.prefixo_nap} className="flex items-center justify-between gap-2">
+                    <span className="truncate flex-1">{nap.nome_exibido}</span>
                     <span className="text-slate-500 shrink-0">{REASON_LABEL[elig!.reason] ?? elig!.reason}</span>
+                    <button
+                      type="button"
+                      onClick={() => openDiagnostic(nap.prefixo_nap, false)}
+                      className="shrink-0 flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/20 hover:text-cyan-100"
+                      title="Ver diagnóstico completo"
+                    >
+                      <Stethoscope className="h-2.5 w-2.5" /> Ver diagnóstico
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -309,6 +317,13 @@ export function BestOpportunitiesPanel({
       <div className="px-4 py-2 border-t border-white/5 text-[10px] text-slate-500 text-center">
         Só NAPs validadas · ticket estimado R$ {TICKET_MEDIO}/mês
       </div>
+
+      <NapDiagnosticModal
+        open={diagOpen}
+        onOpenChange={setDiagOpen}
+        initialPrefixo={diagForce ? null : diagPrefixo}
+        allowForce={diagForce || !diagPrefixo}
+      />
     </Card>
   );
 }
