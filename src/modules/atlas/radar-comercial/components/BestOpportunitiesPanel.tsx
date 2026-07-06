@@ -5,11 +5,12 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  Sparkles, ArrowRight, ChevronRight, Flame, MapPin, RefreshCw, ShieldAlert, Loader2,
+  Sparkles, ArrowRight, ChevronRight, Flame, MapPin, RefreshCw, ShieldAlert, Loader2, Stethoscope,
 } from "lucide-react";
 import type { NapCommercialMetrics, NapEligibility } from "@/modules/atlas/providers/types";
 import { useRadarProviders } from "@/modules/atlas/providers/RadarProvidersContext";
 import { toast } from "sonner";
+import { NapDiagnosticModal } from "./NapDiagnosticModal";
 
 interface Props {
   naps: NapCommercialMetrics[];
