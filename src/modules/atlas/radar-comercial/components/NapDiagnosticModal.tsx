@@ -154,6 +154,67 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
               )}
             </div>
 
+            {stages && (stages.nap_lat != null || (stages.top_ruas_proximas?.length ?? 0) > 0) && (
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
+                <div className="text-[10px] uppercase tracking-wider text-amber-300 mb-2">
+                  Auditoria espacial · raio {stages.raio_usado_m ?? 300} m
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px] mb-2">
+                  <div>
+                    <div className="text-[9px] uppercase text-slate-500">NAP lat/lng</div>
+                    <div className="font-mono text-slate-200 tabular-nums text-[10px]">
+                      {stages.nap_lat?.toFixed(6) ?? "—"}, {stages.nap_lng?.toFixed(6) ?? "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-slate-500">Menor distância</div>
+                    <div className={`font-mono tabular-nums text-[11px] font-bold ${
+                      stages.menor_distancia_m == null ? "text-slate-500"
+                        : stages.menor_distancia_m <= (stages.raio_usado_m ?? 300) ? "text-emerald-300"
+                        : "text-red-300"
+                    }`}>
+                      {stages.menor_distancia_m != null ? `${stages.menor_distancia_m} m` : "—"}
+                    </div>
+                  </div>
+                  {stages.rua_mais_proxima && (
+                    <div className="col-span-2">
+                      <div className="text-[9px] uppercase text-slate-500">Rua mais próxima</div>
+                      <div className="text-slate-200 text-[11px] truncate">
+                        {stages.rua_mais_proxima}
+                        {stages.bairro_rua_mais_proxima && (
+                          <span className="text-slate-500"> · {stages.bairro_rua_mais_proxima}</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {stages.menor_distancia_m != null && stages.menor_distancia_m > (stages.raio_usado_m ?? 300) && (
+                  <div className="mt-2 p-2 rounded border border-red-500/30 bg-red-500/10 text-[10px] text-red-200 leading-tight">
+                    ⚠️ Nenhuma rua está dentro do raio. Como Haversine mostra a rua mais próxima a {stages.menor_distancia_m} m,
+                    o problema é a <b>geolocalização da NAP</b> (coord provavelmente errada), não o cálculo.
+                    Verifique o KMZ / <code>naps.lat/lng</code>.
+                  </div>
+                )}
+                {stages.top_ruas_proximas && stages.top_ruas_proximas.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-[10px] text-slate-400 hover:text-slate-200">
+                      Top {stages.top_ruas_proximas.length} ruas mais próximas (Haversine)
+                    </summary>
+                    <ul className="mt-1 space-y-0.5 max-h-40 overflow-y-auto">
+                      {stages.top_ruas_proximas.map((s, i) => (
+                        <li key={i} className="flex justify-between gap-2 text-[10px] tabular-nums">
+                          <span className="truncate text-slate-300">{i + 1}. {s.nome}</span>
+                          <span className={s.dist_m <= (stages.raio_usado_m ?? 300) ? "text-emerald-300" : "text-slate-500"}>
+                            {s.dist_m} m
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
+
             {stages && (
               <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
                 <div className="flex items-center justify-between mb-2">

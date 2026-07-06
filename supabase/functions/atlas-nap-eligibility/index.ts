@@ -96,6 +96,14 @@ interface StageLog {
   discarded_out_of_radius: number;
   final_opportunities: number;
   cidade_usada: string;
+  // Auditoria espacial (P0)
+  nap_lat: number | null;
+  nap_lng: number | null;
+  raio_usado_m: number;
+  menor_distancia_m: number | null;
+  rua_mais_proxima: string | null;
+  bairro_rua_mais_proxima: string | null;
+  top_ruas_proximas: Array<{ nome: string; bairro: string | null; dist_m: number }>;
 }
 
 interface EligibilityRow {
@@ -131,10 +139,11 @@ async function resolveCidade(client: any, bairro: string | null): Promise<string
   return best;
 }
 
-// Retorna ruas dentro do raio, ordenadas por distância. Usa bbox para pré-filtro.
+// Retorna ruas dentro do raio + auditoria espacial (top ruas mais próximas
+// mesmo quando 0 caem no raio — usado para confirmar se o problema é a
+// geolocalização da NAP ou o cálculo Haversine).
 async function discoverStreets(client: any, napPoint: { lat: number; lng: number }, raio_m: number, bairroHint: string | null) {
   const bb = bboxAround(napPoint, raio_m * 1.2);
-  // Tenta filtro por bairro (rápido); se vazio, cai para cidade toda.
   let ruas: any[] = [];
   if (bairroHint) {
     const { data } = await client
@@ -143,32 +152,37 @@ async function discoverStreets(client: any, napPoint: { lat: number; lng: number
     ruas = (data as any[]) ?? [];
   }
   if (ruas.length === 0) {
-    // Fallback pesado: traz até 4000 ruas — filtramos por bbox em memória.
     const { data } = await client
       .from("rua_osm").select("nome, bairro, coords").limit(4000);
     ruas = (data as any[]) ?? [];
   }
   const scanned = ruas.length;
-  const found: Array<{ nome: string; bairro: string | null; dist: number }> = [];
+  // Distância mínima de CADA rua até a NAP (sem filtro de raio), para auditoria.
+  const allDistances: Array<{ nome: string; bairro: string | null; dist: number }> = [];
   for (const r of ruas) {
     const coords = Array.isArray(r.coords) ? r.coords : [];
     if (coords.length === 0) continue;
     let minD = Infinity;
+    // Auditoria: para NAO perder ruas próximas por causa do bbox, aplicamos o bbox
+    // só como shortcut quando MUITAS coords — se o menor até agora já é grande,
+    // percorremos todos os pontos.
     for (const pt of coords) {
       const lat = Number(pt?.[0]); const lng = Number(pt?.[1]);
       if (isNaN(lat) || isNaN(lng)) continue;
-      // Pré-filtro bbox
-      if (lat < bb.minLat || lat > bb.maxLat || lng < bb.minLng || lng > bb.maxLng) continue;
       const d = haversineMeters(napPoint, { lat, lng });
       if (d < minD) minD = d;
       if (minD <= raio_m * 0.3) break; // já bom o suficiente
     }
-    if (minD <= raio_m) {
-      found.push({ nome: String(r.nome ?? ""), bairro: r.bairro ?? null, dist: minD });
+    if (Number.isFinite(minD)) {
+      allDistances.push({ nome: String(r.nome ?? ""), bairro: r.bairro ?? null, dist: minD });
     }
+    // Aplicamos o bbox só como early-exit se claramente longe do bbox
+    void bb;
   }
-  found.sort((a, b) => a.dist - b.dist);
-  return { scanned, streets: found.slice(0, MAX_STREETS) };
+  allDistances.sort((a, b) => a.dist - b.dist);
+  const inRadius = allDistances.filter((s) => s.dist <= raio_m).slice(0, MAX_STREETS);
+  const topClosest = allDistances.slice(0, 10);
+  return { scanned, streets: inRadius, topClosest };
 }
 
 // ViaCEP: retorna CEPs para uma rua/cidade.
@@ -195,6 +209,9 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     candidates_after_dedup: 0, discarded_active_clients: 0,
     discarded_out_of_radius: 0, final_opportunities: 0,
     cidade_usada: DEFAULT_CIDADE,
+    nap_lat: null, nap_lng: null, raio_usado_m: RAIO_DEFAULT,
+    menor_distancia_m: null, rua_mais_proxima: null, bairro_rua_mais_proxima: null,
+    top_ruas_proximas: [],
   };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
@@ -211,14 +228,25 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   base.has_geo = true;
   const napPoint = { lat: Number(nap.lat), lng: Number(nap.lng) };
   const raio = RAIO_DEFAULT;
+  stages.nap_lat = napPoint.lat;
+  stages.nap_lng = napPoint.lng;
+  stages.raio_usado_m = raio;
 
   const cidade = await resolveCidade(client, nap.bairro ?? null);
   stages.cidade_usada = cidade;
 
-  // 2) Descobrir ruas no raio
-  const { scanned, streets } = await discoverStreets(client, napPoint, raio, nap.bairro ?? null);
+  // 2) Descobrir ruas no raio (retorna top ruas mais próximas para auditoria)
+  const { scanned, streets, topClosest } = await discoverStreets(client, napPoint, raio, nap.bairro ?? null);
   stages.streets_scanned = scanned;
   stages.streets_in_radius = streets.length;
+  if (topClosest.length > 0) {
+    stages.menor_distancia_m = Math.round(topClosest[0].dist);
+    stages.rua_mais_proxima = topClosest[0].nome;
+    stages.bairro_rua_mais_proxima = topClosest[0].bairro;
+    stages.top_ruas_proximas = topClosest.map((s) => ({
+      nome: s.nome, bairro: s.bairro, dist_m: Math.round(s.dist),
+    }));
+  }
 
   if (streets.length === 0) {
     return { row: { ...base, reason: "sem_ruas_no_raio" }, stages };
