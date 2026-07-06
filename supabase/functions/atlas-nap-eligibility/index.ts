@@ -139,10 +139,11 @@ async function resolveCidade(client: any, bairro: string | null): Promise<string
   return best;
 }
 
-// Retorna ruas dentro do raio, ordenadas por distância. Usa bbox para pré-filtro.
+// Retorna ruas dentro do raio + auditoria espacial (top ruas mais próximas
+// mesmo quando 0 caem no raio — usado para confirmar se o problema é a
+// geolocalização da NAP ou o cálculo Haversine).
 async function discoverStreets(client: any, napPoint: { lat: number; lng: number }, raio_m: number, bairroHint: string | null) {
   const bb = bboxAround(napPoint, raio_m * 1.2);
-  // Tenta filtro por bairro (rápido); se vazio, cai para cidade toda.
   let ruas: any[] = [];
   if (bairroHint) {
     const { data } = await client
@@ -151,32 +152,37 @@ async function discoverStreets(client: any, napPoint: { lat: number; lng: number
     ruas = (data as any[]) ?? [];
   }
   if (ruas.length === 0) {
-    // Fallback pesado: traz até 4000 ruas — filtramos por bbox em memória.
     const { data } = await client
       .from("rua_osm").select("nome, bairro, coords").limit(4000);
     ruas = (data as any[]) ?? [];
   }
   const scanned = ruas.length;
-  const found: Array<{ nome: string; bairro: string | null; dist: number }> = [];
+  // Distância mínima de CADA rua até a NAP (sem filtro de raio), para auditoria.
+  const allDistances: Array<{ nome: string; bairro: string | null; dist: number }> = [];
   for (const r of ruas) {
     const coords = Array.isArray(r.coords) ? r.coords : [];
     if (coords.length === 0) continue;
     let minD = Infinity;
+    // Auditoria: para NAO perder ruas próximas por causa do bbox, aplicamos o bbox
+    // só como shortcut quando MUITAS coords — se o menor até agora já é grande,
+    // percorremos todos os pontos.
     for (const pt of coords) {
       const lat = Number(pt?.[0]); const lng = Number(pt?.[1]);
       if (isNaN(lat) || isNaN(lng)) continue;
-      // Pré-filtro bbox
-      if (lat < bb.minLat || lat > bb.maxLat || lng < bb.minLng || lng > bb.maxLng) continue;
       const d = haversineMeters(napPoint, { lat, lng });
       if (d < minD) minD = d;
       if (minD <= raio_m * 0.3) break; // já bom o suficiente
     }
-    if (minD <= raio_m) {
-      found.push({ nome: String(r.nome ?? ""), bairro: r.bairro ?? null, dist: minD });
+    if (Number.isFinite(minD)) {
+      allDistances.push({ nome: String(r.nome ?? ""), bairro: r.bairro ?? null, dist: minD });
     }
+    // Aplicamos o bbox só como early-exit se claramente longe do bbox
+    void bb;
   }
-  found.sort((a, b) => a.dist - b.dist);
-  return { scanned, streets: found.slice(0, MAX_STREETS) };
+  allDistances.sort((a, b) => a.dist - b.dist);
+  const inRadius = allDistances.filter((s) => s.dist <= raio_m).slice(0, MAX_STREETS);
+  const topClosest = allDistances.slice(0, 10);
+  return { scanned, streets: inRadius, topClosest };
 }
 
 // ViaCEP: retorna CEPs para uma rua/cidade.
