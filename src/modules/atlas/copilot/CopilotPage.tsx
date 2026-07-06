@@ -11,6 +11,7 @@ import { ActionCenter } from "./components/ActionCenter";
 import { CopilotTimeline } from "./components/CopilotTimeline";
 import { CopilotSearchBar } from "./components/CopilotSearchBar";
 import { CopilotTechPanel } from "./components/CopilotTechPanel";
+import { DailyBriefing } from "./components/DailyBriefing";
 import type { ActionItem, Insight, InsightPriority, RecommendedAction, TimelineEvent } from "./providers/types";
 import { toast } from "@/hooks/use-toast";
 

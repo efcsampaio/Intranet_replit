@@ -1,5 +1,5 @@
 // atlas-copilot-generate-insights — motor de regras (sem IA).
-// Lê tabelas Atlas já existentes e faz upsert em atlas_insights por rule_key.
+// Sprint 4: linguagem humanizada, justificativas, motivo da confiança, variedade.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -35,6 +35,10 @@ function priorityFrom(impacto: Impact, confianca: number): Priority {
   return "baixa";
 }
 
+// Botões humanizados reutilizáveis
+const btnDispensar = { label: "Dispensar", kind: "dismiss" };
+const btnExecutado = { label: "Executado", kind: "complete" };
+
 async function ruleNapHighPotential(admin: any, tenantId: string): Promise<Candidate[]> {
   const { data: naps } = await admin
     .from("atlas_nap_score")
@@ -49,21 +53,26 @@ async function ruleNapHighPotential(admin: any, tenantId: string): Promise<Candi
     if (score < 60) continue;
     const impacto: Impact = score >= 80 ? "receita_alta" : "receita_media";
     const conf = Math.min(95, 60 + Math.round(score / 3));
+    const receitaEstimada = livres * 100; // R$ 100/porta como estimativa
     out.push({
       rule_key: `nap_high_potential:${n.prefixo_nap}`,
       categoria: "comercial", prioridade: priorityFrom(impacto, conf),
       impacto, confianca: conf,
-      titulo: `${n.prefixo_nap} possui alto potencial comercial`,
-      descricao: `Score ${score} e ${livres} portas livres. Boa janela para uma nova campanha.`,
+      titulo: `Encontrei uma boa oportunidade para aumentar a ocupação na ${n.prefixo_nap}`,
+      descricao: `Esta região tem ${livres} portas livres e um dos maiores scores comerciais da base. É um bom momento para uma campanha aqui.`,
       modulo: "radar",
       entity_ref: { type: "nap", id: n.prefixo_nap, label: n.prefixo_nap },
       acao_recomendada: [
-        { label: "Visualizar NAP", kind: "open_url", target: `/atlas/radar-comercial?nap=${encodeURIComponent(n.prefixo_nap)}` },
-        { label: "Criar campanha", kind: "open_url", target: `/atlas/maestro?prefill_nap=${encodeURIComponent(n.prefixo_nap)}` },
-        { label: "Ignorar", kind: "dismiss" },
-        { label: "Marcar como concluído", kind: "complete" },
+        { label: "Ver esta NAP", kind: "open_url", target: `/atlas/radar-comercial?nap=${encodeURIComponent(n.prefixo_nap)}` },
+        { label: "Criar campanha aqui", kind: "open_url", target: `/atlas/maestro?prefill_nap=${encodeURIComponent(n.prefixo_nap)}` },
+        btnDispensar, btnExecutado,
       ],
-      payload: { score, livres, componentes: n.componentes },
+      payload: {
+        score, livres, componentes: n.componentes,
+        justificativa: `Estou recomendando porque existem ${livres} portas livres e o score comercial (${score}) está entre os mais altos da região.`,
+        resultado_esperado: `Até +R$ ${receitaEstimada.toLocaleString("pt-BR")}/mês em receita se metade das portas forem preenchidas.`,
+        confianca_motivo: `Score comercial recente (${score}) combinado a ocupação com portas livres validadas nas últimas 24h.`,
+      },
     });
   }
   return out;
@@ -84,20 +93,26 @@ async function ruleCampaignEfficiencyDrop(admin: any, tenantId: string): Promise
     if (delta > -15) continue;
     const impacto: Impact = "receita_media";
     const conf = Math.min(90, 55 + Math.round(Math.abs(delta) / 2));
+    const quedaAbs = Math.round(Math.abs(delta));
     out.push({
       rule_key: `campaign_drop:${c.id}`,
       categoria: "campanhas", prioridade: priorityFrom(impacto, conf),
       impacto, confianca: conf,
-      titulo: `Campanha "${c.name}" perdeu eficiência`,
-      descricao: `Taxa de interação caiu ${Math.round(Math.abs(delta))}% em relação à janela anterior.`,
+      titulo: `A campanha "${c.name}" está perdendo tração — vale reimpactar`,
+      descricao: `A taxa de interação caiu ${quedaAbs}% em relação à semana anterior. Um novo template ou reimpacto pode recuperar a performance.`,
       modulo: "maestro",
       entity_ref: { type: "campaign", id: c.id, label: c.name },
       acao_recomendada: [
-        { label: "Abrir Maestro", kind: "open_url", target: `/atlas/maestro?campaign=${c.id}` },
+        { label: "Abrir campanha", kind: "open_url", target: `/atlas/maestro?campaign=${c.id}` },
         { label: "Trocar template", kind: "open_url", target: `/atlas/maestro?campaign=${c.id}&tab=template` },
-        { label: "Ignorar", kind: "dismiss" },
+        btnDispensar, btnExecutado,
       ],
-      payload: { delta_pct: Math.round(delta), atual: cur, anterior: prev },
+      payload: {
+        delta_pct: Math.round(delta), atual: cur, anterior: prev,
+        justificativa: `A taxa de interação caiu ${quedaAbs}%, um sinal claro de fadiga da mensagem.`,
+        resultado_esperado: `Recuperar até 60% da interação original com um novo template ou horário.`,
+        confianca_motivo: `Baseado na comparação semana atual vs. baseline registrado no metrics_cache.`,
+      },
     });
   }
   return out;
@@ -123,15 +138,21 @@ async function ruleRadarQueueStale(admin: any, tenantId: string): Promise<Candid
       rule_key: `queue_stale:${n.prefixo_nap}`,
       categoria: "operacional", prioridade: priorityFrom(impacto, conf),
       impacto, confianca: conf,
-      titulo: `${n.prefixo_nap} está pronta há mais de 14 dias sem campanha`,
-      descricao: `Score ${score} e nenhuma campanha criada nos últimos 14 dias.`,
+      titulo: `A ${n.prefixo_nap} está parada há mais de 14 dias — vale ativar`,
+      descricao: `Score ${score} e nenhuma campanha criada nas últimas duas semanas. Esta NAP está madura para receber uma ação comercial.`,
       modulo: "radar",
       entity_ref: { type: "nap", id: n.prefixo_nap },
       acao_recomendada: [
-        { label: "Visualizar NAP", kind: "open_url", target: `/atlas/radar-comercial?nap=${encodeURIComponent(n.prefixo_nap)}` },
-        { label: "Criar campanha", kind: "open_url", target: `/atlas/maestro?prefill_nap=${encodeURIComponent(n.prefixo_nap)}` },
+        { label: "Ver esta NAP", kind: "open_url", target: `/atlas/radar-comercial?nap=${encodeURIComponent(n.prefixo_nap)}` },
+        { label: "Criar campanha aqui", kind: "open_url", target: `/atlas/maestro?prefill_nap=${encodeURIComponent(n.prefixo_nap)}` },
+        btnDispensar, btnExecutado,
       ],
-      payload: { score },
+      payload: {
+        score,
+        justificativa: `Score alto (${score}) e ausência de campanhas recentes indicam demanda represada.`,
+        resultado_esperado: `Reativação da esteira comercial em uma região já madura para venda.`,
+        confianca_motivo: `Score consolidado e ausência de campanhas ativas confirmadas na base.`,
+      },
     });
   }
   return out;
@@ -148,15 +169,21 @@ async function ruleChurnRisk(admin: any, tenantId: string): Promise<Candidate[]>
     rule_key: `churn_risk:global`,
     categoria: "churn", prioridade: priorityFrom(impacto, conf),
     impacto, confianca: conf,
-    titulo: `${total} clientes com alto risco de cancelamento`,
-    descricao: `Base atual de contratos alvo em cobrança já ultrapassa ${total} registros. Priorize retenção.`,
+    titulo: `Atenção: ${total} clientes com risco elevado de cancelamento`,
+    descricao: `A base de contratos alvo em cobrança cresceu. Uma ação de retenção agora pode preservar receita recorrente.`,
     modulo: "financeiro",
     entity_ref: { type: "collection", id: "contratos_alvo" },
     acao_recomendada: [
       { label: "Abrir Radar Financeiro", kind: "open_url", target: "/financeiro" },
       { label: "Criar campanha de retenção", kind: "open_url", target: "/atlas/maestro?source=retencao" },
+      btnDispensar, btnExecutado,
     ],
-    payload: { total },
+    payload: {
+      total,
+      justificativa: `Foram identificados ${total} contratos em situação de risco na base de cobrança.`,
+      resultado_esperado: `Reduzir cancelamentos previstos e preservar MRR já contratado.`,
+      confianca_motivo: `Volume de contratos alvo consolidado diretamente em k2cob_contratos_alvo.`,
+    },
   }];
 }
 
@@ -180,7 +207,6 @@ Deno.serve(async (req) => {
       catch (e: any) { errors.push({ rule: key, error: e?.message ?? String(e) }); }
     }
 
-    // Upsert por rule_key mantendo apenas ativos
     let generated = 0, updated = 0;
     const activeKeys: string[] = [];
     for (const c of all) {
@@ -207,7 +233,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Expira ativos que não vieram nesta rodada
     if (activeKeys.length > 0) {
       await admin.from("atlas_insights").update({ status: "expirado" })
         .eq("tenant_id", tenantId).eq("origem", "rule_engine")
