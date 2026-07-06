@@ -3565,6 +3565,7 @@ export type Database = {
           phone: string | null
           pix_cached_at: string | null
           pix_emv: string | null
+          pix_pago_confirmed_at: string | null
           updated_at: string
           valor: number | null
           wa_message_id: string | null
@@ -3587,6 +3588,7 @@ export type Database = {
           phone?: string | null
           pix_cached_at?: string | null
           pix_emv?: string | null
+          pix_pago_confirmed_at?: string | null
           updated_at?: string
           valor?: number | null
           wa_message_id?: string | null
@@ -3609,6 +3611,7 @@ export type Database = {
           phone?: string | null
           pix_cached_at?: string | null
           pix_emv?: string | null
+          pix_pago_confirmed_at?: string | null
           updated_at?: string
           valor?: number | null
           wa_message_id?: string | null
