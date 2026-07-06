@@ -75,28 +75,40 @@ export function BestOpportunitiesPanel({
   const rescan = useCallback(async () => {
     setScanning(true);
     try {
-      const { count } = await napCommercial.scanEligibility({ batch: true, limit: 15, max_age_hours: 24 });
-      toast.success(`${count} NAPs revalidadas`);
-      await loadEligibility();
+      const { results, count } = await napCommercial.scanEligibility({ batch: true, limit: 10, max_age_hours: 24 });
+      // Merge inline p/ refletir imediatamente (sem esperar re-fetch).
+      setEligMap((prev) => {
+        const next = new Map(prev);
+        for (const r of results ?? []) next.set(r.prefixo_nap, r);
+        return next;
+      });
+      const okCount = (results ?? []).filter((r) => r.eligible).length;
+      toast.success(`${count} NAPs revalidadas · ${okCount} elegíveis`);
     } catch (e: any) {
       toast.error("Falha ao revalidar", { description: String(e?.message ?? e) });
     } finally {
       setScanning(false);
+      // Refresh assíncrono do cache completo (não bloqueia UX)
+      loadEligibility();
     }
   }, [napCommercial, loadEligibility]);
 
-  // Auto-scan se cache está muito raso relativo às NAPs com livres
+  // Auto-scan apenas UMA vez por sessão quando o cache está muito raso.
+  const autoScanRef = useRef(false);
   useEffect(() => {
-    if (loading || scanning) return;
+    if (loading || scanning || autoScanRef.current) return;
     if (naps.length === 0) return;
     const napsComLivres = naps.filter((n) => n.livres > 0);
+    if (napsComLivres.length < 3) return;
     const napsCacheadas = napsComLivres.filter((n) => eligMap.has(n.prefixo_nap));
-    const cobertura = napsComLivres.length ? napsCacheadas.length / napsComLivres.length : 1;
-    if (cobertura < 0.3 && napsComLivres.length >= 3) {
+    const cobertura = napsCacheadas.length / napsComLivres.length;
+    if (cobertura < 0.3) {
+      autoScanRef.current = true;
       rescan();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [naps.length, eligMap.size, loading]);
+  }, [naps.length, eligMap.size, loading, scanning]);
+
 
   const { elegiveis, semEnderecos, semLeads, comErro, descartadas, pendentes } = useMemo(() => {
     let elegiveis = 0, semEnderecos = 0, semLeads = 0, comErro = 0, descartadas = 0, pendentes = 0;
