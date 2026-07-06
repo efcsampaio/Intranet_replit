@@ -81,6 +81,7 @@ function Shell() {
         </div>
         <aside className="space-y-5">
           <AprendizadosCard />
+          <AprendizadosElisCard />
           <CopilotTimeline events={events} />
           <CopilotTechPanel />
         </aside>
