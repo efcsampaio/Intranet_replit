@@ -64,6 +64,7 @@ export interface NapCommercialMetrics {
   cancelados_prox_12m: number;
   score: number;
   score_componentes?: Record<string, number>;
+  has_official_coverage?: boolean;
 }
 
 export interface NapOpportunityItem {
