@@ -89,6 +89,71 @@ export type Database = {
         }
         Relationships: []
       }
+      atlas_actions: {
+        Row: {
+          assigned_to: string | null
+          created_at: string
+          descricao: string | null
+          due_at: string | null
+          executed_at: string | null
+          executed_by: string | null
+          id: string
+          insight_id: string | null
+          modulo: string
+          prioridade: Database["public"]["Enums"]["atlas_insight_priority"]
+          result_metric: Json
+          status: Database["public"]["Enums"]["atlas_action_status"]
+          target_url: string | null
+          tenant_id: string
+          titulo: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string
+          descricao?: string | null
+          due_at?: string | null
+          executed_at?: string | null
+          executed_by?: string | null
+          id?: string
+          insight_id?: string | null
+          modulo?: string
+          prioridade?: Database["public"]["Enums"]["atlas_insight_priority"]
+          result_metric?: Json
+          status?: Database["public"]["Enums"]["atlas_action_status"]
+          target_url?: string | null
+          tenant_id?: string
+          titulo: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string
+          descricao?: string | null
+          due_at?: string | null
+          executed_at?: string | null
+          executed_by?: string | null
+          id?: string
+          insight_id?: string | null
+          modulo?: string
+          prioridade?: Database["public"]["Enums"]["atlas_insight_priority"]
+          result_metric?: Json
+          status?: Database["public"]["Enums"]["atlas_action_status"]
+          target_url?: string | null
+          tenant_id?: string
+          titulo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atlas_actions_insight_id_fkey"
+            columns: ["insight_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_insights"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       atlas_campaign_events: {
         Row: {
           campaign_id: string
@@ -271,6 +336,45 @@ export type Database = {
           },
         ]
       }
+      atlas_copilot_runs: {
+        Row: {
+          created_at: string
+          duration_ms: number
+          errors: Json
+          finished_at: string | null
+          id: string
+          insights_generated: number
+          insights_updated: number
+          run_type: string
+          started_at: string
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_ms?: number
+          errors?: Json
+          finished_at?: string | null
+          id?: string
+          insights_generated?: number
+          insights_updated?: number
+          run_type: string
+          started_at?: string
+          tenant_id?: string
+        }
+        Update: {
+          created_at?: string
+          duration_ms?: number
+          errors?: Json
+          finished_at?: string | null
+          id?: string
+          insights_generated?: number
+          insights_updated?: number
+          run_type?: string
+          started_at?: string
+          tenant_id?: string
+        }
+        Relationships: []
+      }
       atlas_flow_steps: {
         Row: {
           condition: Json | null
@@ -351,6 +455,75 @@ export type Database = {
         }
         Relationships: []
       }
+      atlas_insights: {
+        Row: {
+          acao_recomendada: Json
+          categoria: Database["public"]["Enums"]["atlas_insight_category"]
+          confianca: number
+          created_at: string
+          descricao: string | null
+          dismissed_at: string | null
+          dismissed_by: string | null
+          entity_ref: Json
+          expires_at: string | null
+          id: string
+          impacto: Database["public"]["Enums"]["atlas_insight_impact"]
+          modulo: string
+          origem: Database["public"]["Enums"]["atlas_insight_source"]
+          payload: Json
+          prioridade: Database["public"]["Enums"]["atlas_insight_priority"]
+          rule_key: string
+          status: Database["public"]["Enums"]["atlas_insight_status"]
+          tenant_id: string
+          titulo: string
+          updated_at: string
+        }
+        Insert: {
+          acao_recomendada?: Json
+          categoria: Database["public"]["Enums"]["atlas_insight_category"]
+          confianca?: number
+          created_at?: string
+          descricao?: string | null
+          dismissed_at?: string | null
+          dismissed_by?: string | null
+          entity_ref?: Json
+          expires_at?: string | null
+          id?: string
+          impacto?: Database["public"]["Enums"]["atlas_insight_impact"]
+          modulo?: string
+          origem?: Database["public"]["Enums"]["atlas_insight_source"]
+          payload?: Json
+          prioridade: Database["public"]["Enums"]["atlas_insight_priority"]
+          rule_key: string
+          status?: Database["public"]["Enums"]["atlas_insight_status"]
+          tenant_id?: string
+          titulo: string
+          updated_at?: string
+        }
+        Update: {
+          acao_recomendada?: Json
+          categoria?: Database["public"]["Enums"]["atlas_insight_category"]
+          confianca?: number
+          created_at?: string
+          descricao?: string | null
+          dismissed_at?: string | null
+          dismissed_by?: string | null
+          entity_ref?: Json
+          expires_at?: string | null
+          id?: string
+          impacto?: Database["public"]["Enums"]["atlas_insight_impact"]
+          modulo?: string
+          origem?: Database["public"]["Enums"]["atlas_insight_source"]
+          payload?: Json
+          prioridade?: Database["public"]["Enums"]["atlas_insight_priority"]
+          rule_key?: string
+          status?: Database["public"]["Enums"]["atlas_insight_status"]
+          tenant_id?: string
+          titulo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       atlas_nap_score: {
         Row: {
           componentes: Json
@@ -393,6 +566,45 @@ export type Database = {
             referencedColumns: ["prefixo_nap"]
           },
         ]
+      }
+      atlas_timeline_events: {
+        Row: {
+          created_at: string
+          descricao: string | null
+          entity_ref: Json
+          event_type: string
+          id: string
+          modulo: string
+          payload: Json
+          severity: string
+          tenant_id: string
+          titulo: string
+        }
+        Insert: {
+          created_at?: string
+          descricao?: string | null
+          entity_ref?: Json
+          event_type: string
+          id?: string
+          modulo?: string
+          payload?: Json
+          severity?: string
+          tenant_id?: string
+          titulo: string
+        }
+        Update: {
+          created_at?: string
+          descricao?: string | null
+          entity_ref?: Json
+          event_type?: string
+          id?: string
+          modulo?: string
+          payload?: Json
+          severity?: string
+          tenant_id?: string
+          titulo?: string
+        }
+        Relationships: []
       }
       atlas_wa_templates: {
         Row: {
@@ -5077,6 +5289,11 @@ export type Database = {
         | "supervisor"
         | "cobranca"
         | "pap"
+      atlas_action_status:
+        | "pendente"
+        | "em_andamento"
+        | "concluida"
+        | "descartada"
       atlas_campaign_status:
         | "draft"
         | "ready"
@@ -5103,6 +5320,30 @@ export type Database = {
         | "reimpacto_agendado"
         | "perdido"
         | "opt_out"
+      atlas_insight_category:
+        | "comercial"
+        | "campanhas"
+        | "financeiro"
+        | "infraestrutura"
+        | "expansao"
+        | "churn"
+        | "operacional"
+        | "executivo"
+      atlas_insight_impact:
+        | "receita_alta"
+        | "receita_media"
+        | "reducao_churn"
+        | "economia_operacional"
+        | "baixo"
+      atlas_insight_priority: "critica" | "alta" | "media" | "baixa"
+      atlas_insight_source: "rule_engine" | "ai" | "manual"
+      atlas_insight_status:
+        | "novo"
+        | "visto"
+        | "em_andamento"
+        | "concluido"
+        | "ignorado"
+        | "expirado"
       atlas_lead_status: "pending" | "active" | "won" | "lost" | "opt_out"
       atlas_wa_template_status: "approved" | "pending" | "disabled"
       badge_tier: "bronze" | "prata" | "ouro" | "platina" | "diamante"
@@ -5299,6 +5540,12 @@ export const Constants = {
         "cobranca",
         "pap",
       ],
+      atlas_action_status: [
+        "pendente",
+        "em_andamento",
+        "concluida",
+        "descartada",
+      ],
       atlas_campaign_status: [
         "draft",
         "ready",
@@ -5327,6 +5574,33 @@ export const Constants = {
         "reimpacto_agendado",
         "perdido",
         "opt_out",
+      ],
+      atlas_insight_category: [
+        "comercial",
+        "campanhas",
+        "financeiro",
+        "infraestrutura",
+        "expansao",
+        "churn",
+        "operacional",
+        "executivo",
+      ],
+      atlas_insight_impact: [
+        "receita_alta",
+        "receita_media",
+        "reducao_churn",
+        "economia_operacional",
+        "baixo",
+      ],
+      atlas_insight_priority: ["critica", "alta", "media", "baixa"],
+      atlas_insight_source: ["rule_engine", "ai", "manual"],
+      atlas_insight_status: [
+        "novo",
+        "visto",
+        "em_andamento",
+        "concluido",
+        "ignorado",
+        "expirado",
       ],
       atlas_lead_status: ["pending", "active", "won", "lost", "opt_out"],
       atlas_wa_template_status: ["approved", "pending", "disabled"],
