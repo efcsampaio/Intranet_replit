@@ -1,10 +1,12 @@
-// NapDetailPanel — drawer lateral com métricas da NAP + Fila de Ocupação.
+// NapDetailPanel — drawer lateral com métricas da NAP.
+// Atlas Native: fluxo principal usa cobertura oficial (NativeOpportunityPanel).
+// Fluxo antigo por raio/OSM/ViaCEP fica colapsado em "Ferramentas técnicas".
 import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, MapPin, Radar, Zap, Users, UserX, Target, Music } from "lucide-react";
+import { Loader2, MapPin, Radar, Zap, Users, UserX, Target, Music, Wrench, ShieldCheck } from "lucide-react";
 import { useRadarProviders } from "@/modules/atlas";
 import type { NapCommercialMetrics, NapOpportunitiesResponse } from "@/modules/atlas/providers/types";
 import { analyzeCapacity } from "@/modules/atlas/services/NapCapacityAnalyzer";
@@ -13,6 +15,7 @@ import { NativeOpportunityPanel } from "./NativeOpportunityPanel";
 import { MaestroProvidersProvider } from "@/modules/atlas/maestro/providers/MaestroProvidersContext";
 import { CampaignCreatorDialog } from "@/modules/atlas/maestro/components/CampaignCreatorDialog";
 import { useNavigate } from "react-router-dom";
+import { isNativeCoverageEnabled } from "@/modules/atlas/config/atlasFlags";
 
 interface Props {
   prefixo: string | null;
