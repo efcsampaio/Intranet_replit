@@ -88,8 +88,10 @@ const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; ro
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
 
-  // Admin sempre tem acesso
-  if (user?.role !== "admin" && routePath) {
+  // Rotas gated (ADMIN_BYPASS_EXEMPT) exigem sidebar_item mesmo para admin.
+  const isAdmin = user?.role === "admin";
+  const isExempt = routePath ? ADMIN_BYPASS_EXEMPT.has(routePath) : false;
+  if ((!isAdmin || isExempt) && routePath) {
     const required = ROUTE_PERMISSION[routePath];
     if (required) {
       const allowed =
@@ -105,6 +107,7 @@ const ProtectedRoute = ({ children, routePath }: { children: React.ReactNode; ro
       }
     }
   }
+
 
   return (
     <>
