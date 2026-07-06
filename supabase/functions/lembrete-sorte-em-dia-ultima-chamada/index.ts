@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
   const hojeSP = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const dataVenc: string = typeof body?.date === "string" ? body.date : hojeSP;
 
-  // Janela: seg-sáb 09h-20h SP (mesma do D-1). Ignora se force ou ids.
+  // Janela: seg-sáb 09h-17h SP (fluxo precisa terminar até 17h). Ignora se force ou ids.
   const spFmt = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Sao_Paulo",
     hour: "2-digit",
@@ -134,12 +134,12 @@ Deno.serve(async (req) => {
   const horaSP = Number(spFmt.find((p) => p.type === "hour")?.value ?? "0") % 24;
   const wdSP = spFmt.find((p) => p.type === "weekday")?.value ?? "";
   const isSunday = wdSP === "Sun";
-  if (!force && ids.length === 0 && (isSunday || horaSP < 9 || horaSP >= 20)) {
+  if (!force && ids.length === 0 && (isSunday || horaSP < 9 || horaSP >= 17)) {
     return new Response(
       JSON.stringify({
         ok: true,
         skipped: "outside_window",
-        reason: "fora do horário (seg-sáb 9h-20h SP)",
+        reason: "fora do horário (seg-sáb 9h-17h SP)",
         horaSP,
         weekdaySP: wdSP,
         sent: 0,
