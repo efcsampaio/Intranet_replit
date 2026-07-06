@@ -95,12 +95,30 @@ export interface CreateCampaignInput {
   flow_id?: string | null;
   template_id?: string | null;
   assigned_to?: string | null;
+  pilot_mode?: boolean;
+  batch_size?: number;
+  batch_interval_minutes?: number;
+  max_leads?: number;
   opportunities: Array<{
     address_key: string;
     logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string;
     latitude?: number | null; longitude?: number | null; score?: number;
     phone?: string | null; whatsapp?: string | null;
   }>;
+}
+
+export interface PilotStats {
+  total: number;
+  pending: number;
+  sent: number;
+  delivered: number;
+  failed: number;
+  replied: number;
+  opt_out: number;
+  won: number;
+  receita_estimada: number;
+  fail_rate: number;
+  opt_out_rate: number;
 }
 
 export interface CampaignProvider {
@@ -110,6 +128,13 @@ export interface CampaignProvider {
   create(input: CreateCampaignInput): Promise<{ campaign: Campaign; leads_count: number }>;
   simulate(campaignId: string): Promise<{ disparados: number; entregues: number; falhas: number }>;
   updateStatus(id: string, status: CampaignStatus): Promise<void>;
+  // Sprint 6
+  confirmRealSend?(id: string, phrase: string): Promise<Campaign>;
+  dispatchNextBatch?(id: string): Promise<{ batch?: number; sent?: number; failed?: number; paused?: string; finished?: boolean; mode?: string }>;
+  pausePilot?(id: string, reason?: string): Promise<void>;
+  resumePilot?(id: string): Promise<void>;
+  finishPilot?(id: string): Promise<void>;
+  getPilotStats?(id: string): Promise<PilotStats>;
 }
 
 export interface CampaignEventProvider {
