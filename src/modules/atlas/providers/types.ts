@@ -126,6 +126,13 @@ export interface NapEligibilityStages {
   rua_mais_proxima?: string | null;
   bairro_rua_mais_proxima?: string | null;
   top_ruas_proximas?: Array<{ nome: string; bairro: string | null; dist_m: number }>;
+  discarded_samples?: Array<{
+    endereco: string;
+    cep: string;
+    motivo: string;
+    distancia_m: number | null;
+    cliente_ativo: boolean;
+  }>;
 }
 
 export interface NapEligibility {
