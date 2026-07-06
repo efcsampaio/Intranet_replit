@@ -1519,20 +1519,22 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (recentRenov?.id) {
+      if (recentRenov?.id || recentReengaj) {
         const nowIso = new Date().toISOString();
         const AI_ON = (Deno.env.get("RENOVACAO_AI_ENABLED") || "").toLowerCase() === "true";
 
-        await admin.from("renovacao_outreach").update({
-          status: "replied",
-          replied_at: nowIso,
-        }).eq("id", recentRenov.id);
+        if (recentRenov?.id) {
+          await admin.from("renovacao_outreach").update({
+            status: "replied",
+            replied_at: nowIso,
+          }).eq("id", recentRenov.id);
 
-        if (recentRenov.renovacao_id) {
-          await admin
-            .from("contratos_renovacao")
-            .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
-            .eq("id", recentRenov.renovacao_id);
+          if (recentRenov.renovacao_id) {
+            await admin
+              .from("contratos_renovacao")
+              .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+              .eq("id", recentRenov.renovacao_id);
+          }
         }
 
         if (AI_ON) {
