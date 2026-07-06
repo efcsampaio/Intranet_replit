@@ -142,6 +142,19 @@ function RadarComercialShell() {
         </div>
       </div>
 
+      {/* Atlas Conduz inline no mobile (garante visibilidade sem depender do Sheet) */}
+      <div className="lg:hidden">
+        <div className="h-[70vh]">
+          <BestOpportunitiesPanel
+            naps={filteredNaps}
+            multiplicador={filters.multiplicador}
+            selectedPrefixo={napPrefixo}
+            onGoTo={goToNap}
+            onNext={goToNext}
+          />
+        </div>
+      </div>
+
 
       <DiscardedNapsPanel naps={filteredNaps} />
 
