@@ -102,16 +102,8 @@ Deno.serve(async (req) => {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const { data: profile } = await userClient
-      .from("profiles").select("role, extra_sidebar_items").eq("id", user.id).maybeSingle();
-    const hasAtlas = Array.isArray((profile as any)?.extra_sidebar_items)
-      && (profile as any).extra_sidebar_items.includes("atlas");
-    const isAdmin = String((profile as any)?.role || "") === "admin";
-    if (!hasAtlas && !isAdmin) {
-      return new Response(JSON.stringify({ error: "sem permissão" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // Debug tool — exige apenas usuário autenticado (o modal já é gated no front).
+
 
     const body = await req.json().catch(() => ({}));
     const cep = normCep(body?.cep);
