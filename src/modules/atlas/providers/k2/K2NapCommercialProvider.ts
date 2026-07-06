@@ -15,7 +15,12 @@ export class K2NapCommercialProvider implements NapCommercialProvider {
     const [{ data: napsRaw, error }, { data: scoresRaw }, { data: coverageRaw }] = await Promise.all([
       supabase.from("nap_commercial" as any).select("*").limit(5000),
       supabase.from("atlas_nap_score" as any).select("prefixo_nap, score, componentes"),
-      supabase.from("nap_faixa_numeracao").select("prefixo_nap"),
+      supabase
+        .from("naps")
+        .select("prefixo_nap")
+        .not("logradouro_base", "is", null)
+        .not("num_min", "is", null)
+        .not("num_max", "is", null),
     ]);
     if (error) throw error;
     const scoreMap = new Map<string, { score: number; componentes: any }>();
