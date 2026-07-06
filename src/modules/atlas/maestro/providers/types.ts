@@ -29,6 +29,18 @@ export interface Campaign {
   finished_at: string | null;
   created_at: string;
   updated_at: string;
+  // Sprint 6 — Piloto Controlado
+  pilot_mode?: boolean;
+  pilot_confirmed_at?: string | null;
+  pilot_confirmed_by?: string | null;
+  batch_size?: number;
+  batch_interval_minutes?: number;
+  max_leads?: number;
+  auto_pause_reason?: string | null;
+  paused_at?: string | null;
+  last_batch_at?: string | null;
+  pilot_started_at?: string | null;
+  pilot_finished_at?: string | null;
 }
 
 export interface CampaignLead {
