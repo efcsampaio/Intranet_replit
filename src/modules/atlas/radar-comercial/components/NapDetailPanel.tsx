@@ -9,6 +9,7 @@ import { useRadarProviders } from "@/modules/atlas";
 import type { NapCommercialMetrics, NapOpportunitiesResponse } from "@/modules/atlas/providers/types";
 import { analyzeCapacity } from "@/modules/atlas/services/NapCapacityAnalyzer";
 import { OccupancyQueue } from "./OccupancyQueue";
+import { NativeOpportunityPanel } from "./NativeOpportunityPanel";
 import { MaestroProvidersProvider } from "@/modules/atlas/maestro/providers/MaestroProvidersContext";
 import { CampaignCreatorDialog } from "@/modules/atlas/maestro/components/CampaignCreatorDialog";
 import { useNavigate } from "react-router-dom";
