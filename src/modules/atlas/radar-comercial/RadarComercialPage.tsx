@@ -105,6 +105,8 @@ function RadarComercialShell() {
         </div>
       </div>
 
+      <DiscardedNapsPanel naps={filteredNaps} />
+
       <AtlasTechPanel onLeads={({ leads }) => setExtraLeads(leads)} />
 
       <AddressSidebar addr={selected} open={sheetOpen} onOpenChange={setSheetOpen} />
