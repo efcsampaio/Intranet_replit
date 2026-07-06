@@ -133,6 +133,8 @@ export interface NapEligibilityStages {
     distancia_m: number | null;
     cliente_ativo: boolean;
   }>;
+  ceps_by_street?: Array<{ rua: string; ceps: string[] }>;
+  nearest_lead?: { endereco: string; cep: string; distancia_m: number } | null;
 }
 
 export interface NapEligibility {
