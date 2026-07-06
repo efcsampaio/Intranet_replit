@@ -26,12 +26,15 @@ const REASON_LABEL: Record<string, string> = {
   nao_verificado: "Aguardando validação",
   sem_geolocalizacao: "Sem geolocalização",
   sem_enderecos: "Sem endereços conhecidos",
+  sem_ruas_no_raio: "Sem ruas no raio",
+  sem_ceps_descobertos: "Sem CEPs descobertos",
   falha_datastone: "Falha Data Stone",
   sem_leads: "Sem leads",
   somente_clientes_ativos: "Só clientes ativos",
   sem_candidatos_no_raio: "Sem candidatos no raio",
   erro_interno: "Erro na verificação",
 };
+
 
 function fmtBRL(v: number) {
   if (!v) return "R$ 0";
