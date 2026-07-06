@@ -2712,6 +2712,59 @@ export type Database = {
         }
         Relationships: []
       }
+      lembrete_sorte_ultima_chamada_outreach: {
+        Row: {
+          alvo_id: string
+          conversation_id: string | null
+          created_at: string
+          data_vencimento: string | null
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string | null
+          phone: string
+          template_name: string
+          wa_error: string | null
+          wa_message_id: string | null
+          wa_status: string
+        }
+        Insert: {
+          alvo_id: string
+          conversation_id?: string | null
+          created_at?: string
+          data_vencimento?: string | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          phone: string
+          template_name: string
+          wa_error?: string | null
+          wa_message_id?: string | null
+          wa_status?: string
+        }
+        Update: {
+          alvo_id?: string
+          conversation_id?: string | null
+          created_at?: string
+          data_vencimento?: string | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          phone?: string
+          template_name?: string
+          wa_error?: string | null
+          wa_message_id?: string | null
+          wa_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lembrete_sorte_ultima_chamada_outreach_alvo_id_fkey"
+            columns: ["alvo_id"]
+            isOneToOne: true
+            referencedRelation: "lembrete_vencimento_alvo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lembrete_vencimento_alvo: {
         Row: {
           client_name: string | null
