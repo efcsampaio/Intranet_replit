@@ -74,6 +74,7 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/k2cob": "k2cob",
   "/k2talks": "k2talks",
   "/atlas/radar-comercial": "atlas",
+  "/atlas/maestro": "atlas",
 };
 
 // Rotas gated que NÃO recebem o bypass de admin (liberadas explicitamente
