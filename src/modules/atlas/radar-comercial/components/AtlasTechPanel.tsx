@@ -38,11 +38,12 @@ interface Props {
 const AVG = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
 
 export function AtlasTechPanel({ onLeads }: Props) {
-  const { lead, leadProviderId } = useRadarProviders();
+  const { lead, leadProviderId, napCommercial } = useRadarProviders();
   const [cepText, setCepText] = useState("");
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [logLoading, setLogLoading] = useState(false);
+  const [napStats, setNapStats] = useState<{ total: number; comCap: number; ocupacaoMedia: number; portasLivres: number } | null>(null);
 
   const loadLogs = useCallback(async () => {
     setLogLoading(true);
@@ -56,6 +57,17 @@ export function AtlasTechPanel({ onLeads }: Props) {
   }, []);
 
   useEffect(() => { loadLogs(); }, [loadLogs]);
+
+  useEffect(() => {
+    napCommercial.listNapsWithMetrics().then((rows) => {
+      const total = rows.length;
+      const comCap = rows.filter((r) => r.livres > 0).length;
+      const portasLivres = rows.reduce((a, b) => a + b.livres, 0);
+      const ocups = rows.map((r) => r.ocupacao_pct ?? 0);
+      const ocupacaoMedia = ocups.length ? Math.round(ocups.reduce((a, b) => a + b, 0) / ocups.length) : 0;
+      setNapStats({ total, comCap, ocupacaoMedia, portasLivres });
+    }).catch(() => setNapStats(null));
+  }, [napCommercial]);
 
   const summary = useMemo(() => {
     const ok = logs.filter((l) => !l.error);
