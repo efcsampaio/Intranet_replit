@@ -243,6 +243,54 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
               </div>
             )}
 
+            {stages && stages.discarded_samples && stages.discarded_samples.length > 0 && (
+              <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
+                  Amostra dos candidatos descartados ({stages.discarded_samples.length} de{" "}
+                  {(stages.discarded_active_clients ?? 0) + (stages.discarded_out_of_radius ?? 0)})
+                </div>
+                <table className="w-full text-[10px]">
+                  <thead>
+                    <tr className="text-left text-slate-500 border-b border-white/5">
+                      <th className="py-1 pr-2 font-medium">Endereço</th>
+                      <th className="py-1 pr-2 font-medium">CEP</th>
+                      <th className="py-1 pr-2 font-medium">Motivo</th>
+                      <th className="py-1 pr-2 font-medium text-right">Dist.</th>
+                      <th className="py-1 font-medium text-center">Cliente?</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stages.discarded_samples.map((s, i) => (
+                      <tr key={i} className="border-b border-white/5">
+                        <td className="py-1 pr-2 text-slate-200 truncate max-w-[220px]">{s.endereco}</td>
+                        <td className="py-1 pr-2 font-mono text-slate-400 tabular-nums">{s.cep}</td>
+                        <td className="py-1 pr-2">
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] ${
+                            s.motivo === "cliente_ativo"
+                              ? "bg-blue-500/10 border border-blue-500/30 text-blue-200"
+                              : "bg-amber-500/10 border border-amber-500/30 text-amber-200"
+                          }`}>
+                            {s.motivo === "cliente_ativo" ? "Cliente ativo" : "Fora do raio"}
+                          </span>
+                        </td>
+                        <td className={`py-1 pr-2 text-right tabular-nums ${
+                          s.distancia_m != null && s.distancia_m > (stages.raio_usado_m ?? 300)
+                            ? "text-red-300" : "text-slate-300"
+                        }`}>
+                          {s.distancia_m != null ? `${s.distancia_m}m` : "—"}
+                        </td>
+                        <td className="py-1 text-center">
+                          {s.cliente_ativo
+                            ? <span className="text-blue-300">sim</span>
+                            : <span className="text-slate-600">não</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="flex justify-end">
               <Button
                 size="sm" variant="outline"
