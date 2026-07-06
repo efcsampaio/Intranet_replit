@@ -28,6 +28,8 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
   const [oppLoading, setOppLoading] = useState(false);
   const [opp, setOpp] = useState<NapOpportunitiesResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!prefixo || !open) return;
