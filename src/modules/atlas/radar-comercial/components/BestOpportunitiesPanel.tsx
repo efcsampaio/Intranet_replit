@@ -136,13 +136,14 @@ export function BestOpportunitiesPanel({
   }, [naps, eligMap]);
 
   const ranked = useMemo(() => {
+    // Fonte única de verdade: só NAPs com cobertura oficial cadastrada em
+    // public.naps (logradouro_base + num_min + num_max). Mesma base que o
+    // modal do Mapa Leve exibe. Elegibilidade (Data Stone/legado) fica
+    // apenas como sinal informativo, não filtra o ranking.
     return [...naps]
-      .filter((n) => {
-        const e = eligMap.get(n.prefixo_nap);
-        return e ? e.eligible : false; // só elegíveis validados entram no ranking
-      })
+      .filter((n) => n.has_official_coverage)
       .sort((a, b) => b.score - a.score || b.livres - a.livres);
-  }, [naps, eligMap]);
+  }, [naps]);
 
   const inelegiveis = useMemo(() => {
     return naps
@@ -315,7 +316,7 @@ export function BestOpportunitiesPanel({
       </ScrollArea>
 
       <div className="px-4 py-2 border-t border-white/5 text-[10px] text-slate-500 text-center">
-        Só NAPs validadas · ticket estimado R$ {TICKET_MEDIO}/mês
+        Só NAPs com cobertura oficial (public.naps) · ticket estimado R$ {TICKET_MEDIO}/mês
       </div>
 
       <NapDiagnosticModal
