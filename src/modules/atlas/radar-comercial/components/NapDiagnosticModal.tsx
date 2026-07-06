@@ -337,6 +337,76 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
               </div>
             )}
 
+            {stages && (stages.ceps_by_street?.[0]?.ceps?.[0] || stages.rua_mais_proxima) && (
+              <div className="rounded-lg border border-fuchsia-500/20 bg-fuchsia-500/5 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-[10px] uppercase tracking-wider text-fuchsia-300 flex items-center gap-1.5">
+                    <FlaskConical className="h-3 w-3" />
+                    Sonda Data Stone · A (só CEP) vs B (CEP + rua + UF)
+                  </div>
+                  <Button
+                    size="sm" variant="outline"
+                    disabled={probing}
+                    onClick={() => {
+                      const cep = stages.ceps_by_street?.[0]?.ceps?.[0] ?? "";
+                      const address = stages.ceps_by_street?.[0]?.rua ?? stages.rua_mais_proxima ?? "";
+                      const uf = (stages as any).uf_usada ?? "SP";
+                      if (!cep) { toast.error("Sem CEP para sondar"); return; }
+                      runProbe(cep, address, uf);
+                    }}
+                    className="h-7 border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-200 hover:bg-fuchsia-500/20 text-[10px]"
+                  >
+                    {probing ? <Loader2 className="h-3 w-3 animate-spin" /> : <FlaskConical className="h-3 w-3" />}
+                    <span className="ml-1">Executar sonda</span>
+                  </Button>
+                </div>
+                {!probe && !probing && (
+                  <div className="text-[10px] text-slate-400">
+                    Executa duas chamadas reais contra <code className="text-fuchsia-200">/persons/search/</code> e compara
+                    a contagem retornada. Registra URLs (com token mascarado) no log da edge <code className="text-fuchsia-200">datastone-probe</code>.
+                  </div>
+                )}
+                {probe && (
+                  <div className="space-y-2">
+                    <div className="text-[10px] text-slate-300">
+                      Input: <span className="font-mono">cep={probe.input.cep}</span>{" "}
+                      <span className="font-mono">address="{probe.input.address}"</span>{" "}
+                      <span className="font-mono">uf={probe.input.uf}</span>
+                    </div>
+                    {(["A","B"] as const).map((k) => {
+                      const q = probe[k];
+                      return (
+                        <div key={k} className="rounded border border-white/10 bg-slate-950/40 p-2">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[10px] font-bold text-fuchsia-200">
+                              Consulta {k} — {k === "A" ? "só zip_code" : "zip_code + address + uf"}
+                            </span>
+                            <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
+                              q.http_status >= 200 && q.http_status < 300
+                                ? "bg-emerald-500/20 text-emerald-200"
+                                : "bg-red-500/20 text-red-200"
+                            }`}>
+                              HTTP {q.http_status} · {q.count} regs · {q.duration_ms}ms
+                            </span>
+                          </div>
+                          <div className="text-[9px] font-mono text-slate-400 break-all">{q.url_masked}</div>
+                        </div>
+                      );
+                    })}
+                    <div className={`p-2 rounded border text-[11px] font-semibold ${
+                      probe.delta === 0
+                        ? "border-red-500/30 bg-red-500/10 text-red-200"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+                    }`}>
+                      {probe.verdict} (A={probe.A.count} · B={probe.B.count} · Δ={probe.delta})
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+
+
             {stages && stages.discarded_samples && stages.discarded_samples.length > 0 && (
               <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
