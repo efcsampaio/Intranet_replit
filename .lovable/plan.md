@@ -1,76 +1,80 @@
-# Sprint 6 — Piloto Operacional do Atlas
+## Sprint 8 — Avaliação da Elis
 
-Habilitar o primeiro envio real controlado via Maestro, com salvaguardas, confirmação explícita e rastreabilidade completa. Nada de novos módulos — apenas um "modo Piloto Controlado" sobre a estrutura de campanha já existente.
+Camada de avaliação sobre as conversas da Elis (whatsapp_conversations), sem novos módulos. Reaproveita fluxo de encerramento comercial no K2Talks e cria um painel de aprendizados dentro do Atlas Copilot.
 
-## O que será entregue
+### 1. Banco (migration única)
 
-1. **Modo "Piloto Controlado" na Campanha do Maestro**
-   - Nova flag `pilot_mode` na campanha (`draft` continua sendo dry-run).
-   - Campanhas criadas via `CampaignCreatorDialog` ganham um passo extra: escolha entre **Simulação** (atual) ou **Piloto Controlado**.
-   - Limite máximo de **200 leads** por campanha em modo piloto (bloqueia criação acima disso).
+Nova tabela `public.elis_evaluations`:
+- `conversation_id uuid` (FK whatsapp_conversations, unique)
+- `campaign_id uuid` (nullable, FK atlas_campaigns)
+- `template_name text`
+- `duration_seconds int`
+- `message_count int`
+- `plano_recomendado text`
+- `plano_contratado text`
+- `loss_reason text` (check: preco | fidelidade | cobertura | concorrencia | cliente_desistiu | sem_resposta | atendimento_humano | plano_inadequado | outro | null)
+- `handoff_realizado bool`
+- `resultado_final text` (venda | perda | em_aberto | transferido)
+- `classificacao text` (verde | amarelo | vermelho | null)
+- `supervisor_id uuid`, `supervisor_note text`, `reviewed_at timestamptz`
+- `auto_generated bool`, `created_at/updated_at`
 
-2. **Tela do Piloto** (`/atlas/maestro/piloto/:id`)
-   - Cabeçalho com: NAPs selecionadas, quantidade de leads, template escolhido, vendedor responsável.
-   - Painel de status: enviados, entregues, falhas, respostas, opt-outs, vendas registradas, receita estimada.
-   - Barra de progresso por lote (25 leads).
-   - Botão **"Iniciar envio real"** que abre um modal de confirmação exigindo a frase exata:
-     _"Confirmo que desejo iniciar envio real via API oficial da Meta."_
-   - Sem essa confirmação → permanece em dry-run (usa provider atual).
-   - Após início: botões **Pausar**, **Retomar**, **Encerrar**.
+RLS: SELECT/UPDATE apenas admin/gestor_comercial; INSERT via service_role (edge fn). GRANTs padrão.
 
-3. **Regras automáticas do piloto**
-   - Envio em lotes de **25 leads**.
-   - Intervalo configurável entre lotes (default 10 min, mínimo 2 min).
-   - Auto-pausa se **falha > 15%** (janela dos últimos 50 disparos).
-   - Auto-pausa se **opt-out > 3%**.
-   - Todo evento (`sent`, `delivered`, `failed`, `read`, `replied`, `opt_out`, `sold`) é gravado em `atlas_campaign_events` e reflete no funil.
+Function `public.elis_build_evaluation(_conversation_id uuid)` SECURITY DEFINER que:
+- Lê whatsapp_conversations + agrega whatsapp_messages (count, min/max created_at).
+- Extrai `campaign_id`, `template_name`, `plano_recomendado`, `plano_contratado` do JSONB metadata das mensagens (heurística por chaves conhecidas + fallback null).
+- Deriva `resultado_final` a partir de `outcome`/`closing_note`.
+- Faz UPSERT em `elis_evaluations` mantendo classificacao/supervisor_* se já existentes.
 
-4. **Integração com Memória do Atlas**
-   - No encerramento do piloto (manual ou automático), grava registro em `atlas_recommendation_history` com: leads enviados, taxa de entrega, taxa de resposta, vendas, receita, tempo total.
+Trigger `trg_elis_eval_on_close` em `whatsapp_conversations` AFTER UPDATE quando `status` muda para `encerrada` OU `closed_at` é setado → chama `elis_build_evaluation(NEW.id)`.
 
-## Detalhes técnicos
+View `elis_learnings_v` com métricas agregadas dos últimos 30 dias:
+- principal motivo de perda, contagem por motivo
+- template com melhor taxa de venda
+- tempo médio até handoff (min entre primeira msg e handoff)
+- taxa de contratação pós-handoff
+- total de conversas, vendas, perdas, em aberto
 
-### Banco (migração única)
-- `atlas_campaigns`: adicionar `pilot_mode boolean default false`, `pilot_confirmed_at timestamptz`, `pilot_confirmed_by uuid`, `batch_size int default 25`, `batch_interval_minutes int default 10`, `max_leads int default 200`, `auto_pause_reason text`, `paused_at timestamptz`.
-- Trigger de validação: `pilot_mode=true` exige `<= max_leads` leads.
+### 2. UI — K2Talks: encerramento comercial
 
-### Edge functions
-- **`atlas-maestro-pilot-confirm`**: valida assinatura da frase + user role, marca `pilot_confirmed_at/by`, muda status para `ready`.
-- **`atlas-maestro-pilot-dispatch-batch`**: dispara o próximo lote (25). Se `pilot_confirmed_at` for null → dry-run (via `MetaWhatsAppProvider` atual). Se confirmado → envio real via `sendTemplate` (`_shared/whatsapp-cloud.ts`), respeitando blacklist/opt-out/throttle. Calcula taxas e aciona auto-pausa.
-- **`atlas-maestro-pilot-tick`**: cron a cada 2 min; para cada campanha `pilot_mode` `running` cujo `last_batch_at + interval` já passou, chama dispatch-batch.
-- **`atlas-maestro-pilot-finish`**: encerra + grava `atlas_recommendation_history`.
+Em `submitCloseComercial` (K2TalksAgentWorkspace.tsx), adicionar no CloseDialog quando `closeKind === "comercial"`:
+- Select classificacao (🟢 Excelente / 🟡 Boa / 🔴 Ruim) — opcional, default null
+- Select motivo principal (as 9 categorias) — visível somente quando `closeOutcome !== "vencemos"`
 
-### UI
-- `CampaignCreatorDialog`: novo passo 5 "Modo de execução" com radio Simulação/Piloto + inputs (batch_size, intervalo). Bloqueia > 200 se piloto.
-- Nova página `src/modules/atlas/maestro/pilot/PilotControlPage.tsx` com header, KPIs (Enviados/Entregues/Falhas/Respostas/Opt-outs/Vendas/Receita), tabela de leads e histórico de lotes. Realtime via polling 10s.
-- Novo componente `PilotConfirmDialog.tsx` (input de frase + checkbox de responsabilidade).
-- Rota nova em `App.tsx`: `/atlas/maestro/piloto/:campaignId`.
-- Botão "Abrir Piloto" na `CampaignList` para campanhas com `pilot_mode=true`.
+Ao confirmar: fazer o UPDATE atual em whatsapp_conversations (trigger auto-cria/atualiza `elis_evaluations`) e em seguida UPSERT em `elis_evaluations` só com os campos preenchidos pelo supervisor (classificacao, loss_reason, supervisor_id, supervisor_note=closeNote, reviewed_at).
 
-### Providers
-- Estender `CampaignProvider` (types + K2CampaignProvider): `startPilot`, `pausePilot`, `resumePilot`, `finishPilot`, `getPilotStats(id)`, `dispatchNextBatch(id)`, `confirmRealSend(id, phrase)`.
-- Sem quebra de contrato: métodos novos são opcionais.
+### 3. UI — Painel "Aprendizados da Elis"
 
-### Cron
-- `atlas-maestro-pilot-tick` a cada 2 minutos via `pg_cron` (usa `net.http_post` como os jobs existentes; migração separada com `supabase--insert`).
+Novo componente `src/modules/atlas/copilot/components/AprendizadosElisCard.tsx` renderizado no `aside` do CopilotPage, abaixo do AprendizadosCard existente. Lê `elis_learnings_v` via supabase client (SELECT direto — view roda com privilégio do consultante, então dar SELECT a authenticated + policy no view? Views não têm RLS; a view herda das tabelas. Como whatsapp_conversations é admin-only, o painel já fica restrito a admin, coerente com o objetivo).
 
-## Fora do escopo desta Sprint
-- Multi-vendedor com roteamento automático (fica manual, campo `assigned_to`).
-- Handoff automático de conversa (respostas ficam apenas registradas).
-- Dashboards agregados de múltiplos pilotos (só a tela individual).
-- Novos módulos ou insights no Copilot (sem alteração).
+Exibe bullets:
+- Principal motivo de perda (X)
+- Objeções/motivos mais comuns (top 3)
+- Template com melhor desempenho (nome + taxa)
+- Tempo médio até handoff
+- Taxa de contratação após handoff
+- Total avaliadas / classificação média (contagem 🟢/🟡/🔴)
 
-## Fluxo do usuário
+Estado vazio: "Ainda sem avaliações registradas."
 
-```text
-Radar/NAP -> Criar Campanha -> escolhe "Piloto Controlado" (max 200)
-   -> Campanha criada em draft
-   -> Abre tela do Piloto
-   -> Botão "Iniciar envio real"
-   -> Modal exige frase exata + assinatura
-   -> Confirmado: status=ready, primeiro lote de 25 dispara
-   -> A cada 10min tick chama próximo lote
-   -> Se falha>15% ou optout>3% -> pausa automática
-   -> Usuário pode Pausar/Retomar/Encerrar
-   -> Ao encerrar: grava RecommendationHistory
-```
+### 4. Fora do escopo
+
+- Não criar página dedicada nem rota nova.
+- Não alterar o bot (persona) — apenas o supervisor classifica.
+- "Perguntas mais frequentes" fica como TODO no card (requer NLP), exibido só se houver dados no metadata.
+
+### Detalhes técnicos
+
+- Extração de `plano_recomendado`/`plano_contratado`: buscar em `whatsapp_messages.metadata` chaves `plan_recommended`, `plan_contracted`, `plano`. Fallback null.
+- `template_name` / `campaign_id`: da primeira mensagem `role='assistant'` com `metadata->>'template_name'` / `metadata->>'campaign_id'`.
+- `handoff_realizado`: `EXISTS` mensagem com `metadata->>'handoff'='commercial'` OU `whatsapp_conversations.assigned_to IS NOT NULL` em algum momento (usar flag atual como aproximação).
+- Trigger idempotente: UPSERT ON CONFLICT (conversation_id) DO UPDATE mantendo `classificacao`, `loss_reason`, `supervisor_*` se já preenchidos.
+
+### Arquivos
+
+- `supabase/migrations/<ts>_elis_evaluations.sql` (tabela + função + trigger + view + grants + RLS)
+- `src/modules/atlas/copilot/components/AprendizadosElisCard.tsx` (novo)
+- `src/modules/atlas/copilot/CopilotPage.tsx` (importa card)
+- `src/components/k2talks/K2TalksAgentWorkspace.tsx` (extende diálogo comercial + upsert)
+- `src/integrations/supabase/types.ts` — regenerado pelo backend após a migration

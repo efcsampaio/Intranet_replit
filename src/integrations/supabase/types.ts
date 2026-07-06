@@ -1707,6 +1707,84 @@ export type Database = {
         }
         Relationships: []
       }
+      elis_evaluations: {
+        Row: {
+          auto_generated: boolean
+          campaign_id: string | null
+          classificacao: string | null
+          conversation_id: string
+          created_at: string
+          duration_seconds: number | null
+          handoff_realizado: boolean
+          id: string
+          loss_reason: string | null
+          message_count: number | null
+          plano_contratado: string | null
+          plano_recomendado: string | null
+          resultado_final: string | null
+          reviewed_at: string | null
+          supervisor_id: string | null
+          supervisor_note: string | null
+          template_name: string | null
+          updated_at: string
+        }
+        Insert: {
+          auto_generated?: boolean
+          campaign_id?: string | null
+          classificacao?: string | null
+          conversation_id: string
+          created_at?: string
+          duration_seconds?: number | null
+          handoff_realizado?: boolean
+          id?: string
+          loss_reason?: string | null
+          message_count?: number | null
+          plano_contratado?: string | null
+          plano_recomendado?: string | null
+          resultado_final?: string | null
+          reviewed_at?: string | null
+          supervisor_id?: string | null
+          supervisor_note?: string | null
+          template_name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          auto_generated?: boolean
+          campaign_id?: string | null
+          classificacao?: string | null
+          conversation_id?: string
+          created_at?: string
+          duration_seconds?: number | null
+          handoff_realizado?: boolean
+          id?: string
+          loss_reason?: string | null
+          message_count?: number | null
+          plano_contratado?: string | null
+          plano_recomendado?: string | null
+          resultado_final?: string | null
+          reviewed_at?: string | null
+          supervisor_id?: string | null
+          supervisor_note?: string | null
+          template_name?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "elis_evaluations_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "elis_evaluations_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       financeiro_projecoes: {
         Row: {
           created_at: string
@@ -4986,6 +5064,26 @@ export type Database = {
       }
     }
     Views: {
+      elis_learnings_v: {
+        Row: {
+          melhor_template: string | null
+          melhor_template_envios: number | null
+          melhor_template_vendas: number | null
+          motivo_principal_perda: string | null
+          motivos_top: Json | null
+          tempo_medio_handoff_s: number | null
+          total_amarelo: number | null
+          total_avaliadas: number | null
+          total_em_aberto: number | null
+          total_handoff: number | null
+          total_perdas: number | null
+          total_vendas: number | null
+          total_verde: number | null
+          total_vermelho: number | null
+          vendas_pos_handoff: number | null
+        }
+        Relationships: []
+      }
       nap_commercial: {
         Row: {
           bairro: string | null
@@ -5148,6 +5246,10 @@ export type Database = {
       can_read_k2talks_lead: {
         Args: { _lead_id: string; _user_id?: string }
         Returns: boolean
+      }
+      elis_build_evaluation: {
+        Args: { _conversation_id: string }
+        Returns: undefined
       }
       expand_bairro_abbrev: { Args: { p: string }; Returns: string }
       extract_nap_prefix: { Args: { login: string }; Returns: string }
