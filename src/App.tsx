@@ -240,6 +240,10 @@ const router = createBrowserRouter([
     element: <SuspenseWrap><ProtectedRoute routePath="/atlas/copilot"><AtlasCopilot /></ProtectedRoute></SuspenseWrap>,
   },
   {
+    path: "/atlas/maestro/piloto/:campaignId",
+    element: <SuspenseWrap><ProtectedRoute routePath="/atlas/maestro/piloto"><AtlasPilot /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
     path: "/atlas",
     element: <Navigate to="/atlas/copilot" replace />,
   },
