@@ -4,11 +4,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, MapPin, Radar, Zap, Users, UserX, Target } from "lucide-react";
+import { Loader2, MapPin, Radar, Zap, Users, UserX, Target, Music } from "lucide-react";
 import { useRadarProviders } from "@/modules/atlas";
 import type { NapCommercialMetrics, NapOpportunitiesResponse } from "@/modules/atlas/providers/types";
 import { analyzeCapacity } from "@/modules/atlas/services/NapCapacityAnalyzer";
 import { OccupancyQueue } from "./OccupancyQueue";
+import { MaestroProvidersProvider } from "@/modules/atlas/maestro/providers/MaestroProvidersContext";
+import { CampaignCreatorDialog } from "@/modules/atlas/maestro/components/CampaignCreatorDialog";
+import { useNavigate } from "react-router-dom";
 
 interface Props {
   prefixo: string | null;
