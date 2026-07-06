@@ -4,10 +4,27 @@ import { useCallback, useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, RefreshCw, Stethoscope, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, RefreshCw, Stethoscope, CheckCircle2, XCircle, FlaskConical } from "lucide-react";
 import { useRadarProviders } from "@/modules/atlas/providers/RadarProvidersContext";
 import type { NapEligibility, NapEligibilityStages } from "@/modules/atlas/providers/types";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
+interface ProbeQueryResult {
+  url_masked: string;
+  params: Record<string, string>;
+  http_status: number;
+  count: number;
+  duration_ms: number;
+  raw_preview?: string;
+}
+interface ProbeResult {
+  input: { cep: string; address: string; uf: string };
+  A: ProbeQueryResult;
+  B: ProbeQueryResult;
+  delta: number;
+  verdict: string;
+}
 
 interface Props {
   open: boolean;
