@@ -1462,6 +1462,31 @@ Deno.serve(async (req) => {
         .limit(1)
         .maybeSingle();
 
+      // Sinal adicional: reengajamento recente da Cecília (últimas 72h) mesmo
+      // sem outreach <7d. `renovacao-ai-reengajar` grava apenas em
+      // whatsapp_messages com metadata.kind='renovacao_ai_reengajamento'; sem
+      // esse sinal o guard falha e a resposta cai na persona Isabela (K2Cob),
+      // quebrando a conversa (Cecília → Isabela na mesma thread).
+      let recentReengaj = false;
+      if (!recentRenov?.id && conversationId) {
+        try {
+          const seventyTwoHoursAgo = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+          const { data: reengRow } = await admin
+            .from("whatsapp_messages")
+            .select("id")
+            .eq("conversation_id", conversationId)
+            .eq("role", "assistant")
+            .gte("created_at", seventyTwoHoursAgo)
+            .contains("metadata", { kind: "renovacao_ai_reengajamento" })
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          recentReengaj = !!reengRow?.id;
+        } catch (e) {
+          console.warn("[webhook] check recent reengajamento failed:", e);
+        }
+      }
+
       // Guarda: se um humano já finalizou uma conversa de renovação deste
       // telefone APÓS o disparo do outreach, não reativar a Cecília. O agente
       // encerrou o atendimento intencionalmente — qualquer "Obrigado"/"OK"
@@ -1494,20 +1519,22 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (recentRenov?.id) {
+      if (recentRenov?.id || recentReengaj) {
         const nowIso = new Date().toISOString();
         const AI_ON = (Deno.env.get("RENOVACAO_AI_ENABLED") || "").toLowerCase() === "true";
 
-        await admin.from("renovacao_outreach").update({
-          status: "replied",
-          replied_at: nowIso,
-        }).eq("id", recentRenov.id);
+        if (recentRenov?.id) {
+          await admin.from("renovacao_outreach").update({
+            status: "replied",
+            replied_at: nowIso,
+          }).eq("id", recentRenov.id);
 
-        if (recentRenov.renovacao_id) {
-          await admin
-            .from("contratos_renovacao")
-            .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
-            .eq("id", recentRenov.renovacao_id);
+          if (recentRenov.renovacao_id) {
+            await admin
+              .from("contratos_renovacao")
+              .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+              .eq("id", recentRenov.renovacao_id);
+          }
         }
 
         if (AI_ON) {
