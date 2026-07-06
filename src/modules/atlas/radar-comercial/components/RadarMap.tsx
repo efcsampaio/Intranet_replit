@@ -158,30 +158,39 @@ export function RadarMap({ filters, onAddressPick, onNapPick, focus, extraLeads 
           />
         ))}
 
-        {/* Área de influência (raio configurável) */}
-        {filters.layer_cobertura && napsFiltrados.map((n) => (
-          <Circle
-            key={`cov-${n.prefixo_nap}`}
-            center={[n.lat, n.lng]}
-            radius={filters.raio_m}
-            pathOptions={{
-              color: napColor(n), fillColor: napColor(n),
-              fillOpacity: 0.06, weight: 1, opacity: 0.35,
-            }}
-          />
-        ))}
+        {/* Área de influência — só para NAP destacada, ou quando houver apenas 1 filtrada.
+            Sprint UX: não poluir o mapa com todos os raios. */}
+        {filters.layer_cobertura && napsFiltrados
+          .filter((n) => highlightedNap ? n.prefixo_nap === highlightedNap : napsFiltrados.length === 1)
+          .map((n) => (
+            <Circle
+              key={`cov-${n.prefixo_nap}`}
+              center={[n.lat, n.lng]}
+              radius={filters.raio_m}
+              pathOptions={{
+                color: napColor(n), fillColor: napColor(n),
+                fillOpacity: 0.1, weight: 2, opacity: 0.6, dashArray: "4 4",
+              }}
+            />
+          ))}
 
         {/* NAPs */}
         {filters.layer_naps && napsFiltrados.map((n) => {
           const cap = analyzeCapacity(n);
+          const isHighlighted = highlightedNap === n.prefixo_nap;
+          const dimmed = highlightedNap != null && !isHighlighted;
+          const baseRadius = Math.max(5, Math.min(3 + n.livres * 0.7, 12));
           return (
             <CircleMarker
               key={`n-${n.prefixo_nap}`}
               center={[n.lat, n.lng]}
-              radius={Math.max(5, Math.min(3 + n.livres * 0.7, 12))}
+              radius={isHighlighted ? baseRadius + 4 : baseRadius}
               pathOptions={{
-                color: napColor(n), fillColor: napColor(n),
-                fillOpacity: 0.85, weight: 1,
+                color: isHighlighted ? "#ffffff" : napColor(n),
+                fillColor: napColor(n),
+                fillOpacity: dimmed ? 0.25 : 0.9,
+                weight: isHighlighted ? 3 : 1,
+                opacity: dimmed ? 0.35 : 1,
               }}
               eventHandlers={{ click: () => onNapPick?.(n.prefixo_nap) }}
             >
