@@ -154,6 +154,24 @@ export function AtlasTechPanel({ onLeads }: Props) {
         <Kpi label="Tempo médio" value={`${summary.tempoMedio}ms`} />
       </div>
 
+      {napStats && (
+        <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+          <Kpi label="NAPs total" value={napStats.total} />
+          <Kpi label="NAPs c/ capacidade" value={napStats.comCap} />
+          <Kpi label="Ocupação média" value={`${napStats.ocupacaoMedia}%`} />
+          <Kpi label="Total portas livres" value={napStats.portasLivres} />
+        </div>
+      )}
+
+      <div className="mt-4 grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
+        <Kpi label="Consultas" value={summary.total} />
+        <Kpi label="Leads Data Stone" value={summary.leads} />
+        <Kpi label="Endereços únicos" value={summary.unicos} />
+        <Kpi label="Descarte (cli. ativo)" value={summary.removidos} />
+        <Kpi label="Erros" value={summary.erros} tone={summary.erros ? "error" : "muted"} />
+        <Kpi label="Tempo médio" value={`${summary.tempoMedio}ms`} />
+      </div>
+
       <div className="mt-3 flex items-center justify-between">
         <div className="text-xs text-slate-400">
           {summary.ultimo ? (
