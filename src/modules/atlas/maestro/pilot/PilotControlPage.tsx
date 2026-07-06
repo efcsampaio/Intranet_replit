@@ -171,10 +171,20 @@ function Inner() {
           <Kpi label="Pendentes" value={stats?.pending ?? 0} />
         </div>
 
+        {!campaign.pilot_confirmed_at && campaign.status !== "finished" && (
+          <PilotChecklist campaign={campaign} leads={leads} stats={stats} onCompleteChange={setChecklistComplete} />
+        )}
+
         <Card className="p-4 bg-slate-900/60 border-white/10 flex flex-wrap items-center gap-2">
           {!campaign.pilot_confirmed_at && campaign.status !== "finished" && (
-            <Button onClick={() => setConfirmOpen(true)} className="bg-red-500 hover:bg-red-400 text-white">
-              <Send className="h-3.5 w-3.5 mr-1" /> Iniciar envio real
+            <Button
+              onClick={() => setConfirmOpen(true)}
+              disabled={!checklistComplete}
+              title={checklistComplete ? "" : "Complete o checklist pré-piloto para liberar"}
+              className="bg-red-500 hover:bg-red-400 text-white disabled:bg-slate-700 disabled:text-slate-400"
+            >
+              {checklistComplete ? <Send className="h-3.5 w-3.5 mr-1" /> : <Lock className="h-3.5 w-3.5 mr-1" />}
+              Iniciar envio real
             </Button>
           )}
           {campaign.status !== "finished" && (
