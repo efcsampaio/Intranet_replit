@@ -115,6 +115,14 @@ export function NapDetailPanel({ prefixo, open, onOpenChange, raio_m, multiplica
                 {oppLoading ? <Loader2 className="h-3 w-3 mr-2 animate-spin" /> : <Zap className="h-3 w-3 mr-2" />}
                 Ver oportunidades
               </Button>
+              <Button
+                size="sm"
+                disabled={!opp || opp.opportunities.length === 0}
+                onClick={() => setCreatorOpen(true)}
+                className="h-8 bg-fuchsia-500 text-white hover:bg-fuchsia-400 disabled:opacity-40"
+              >
+                <Music className="h-3 w-3 mr-2" /> Criar campanha
+              </Button>
               <Button size="sm" variant="outline" className="h-8 border-white/10 text-slate-200"
                 onClick={() => onCentralizar?.(nap.lat, nap.lng)}>
                 <MapPin className="h-3 w-3 mr-2" /> Centralizar
