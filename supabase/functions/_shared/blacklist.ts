@@ -95,3 +95,20 @@ export async function loadRetencaoFinalProtegidos(
     },
   };
 }
+
+// Carrega telefones em crm_optout (cliente pediu SAIR/PARAR/CANCELAR).
+// Consulta única, cachear no chamador se rodar em loop grande.
+export async function loadOptouts(admin: ReturnType<typeof createClient>): Promise<Set<string>> {
+  const set = new Set<string>();
+  try {
+    const { data } = await admin.from("crm_optout").select("phone").limit(50000);
+    for (const row of (data ?? []) as Array<{ phone?: string | null }>) {
+      const p = normalizeBlacklistPhone(row.phone);
+      if (p) set.add(p);
+    }
+  } catch (e) {
+    console.warn("[loadOptouts] falhou:", e);
+  }
+  return set;
+}
+
