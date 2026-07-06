@@ -135,6 +135,11 @@ export interface NapEligibilityStages {
   }>;
   ceps_by_street?: Array<{ rua: string; ceps: string[] }>;
   nearest_lead?: { endereco: string; cep: string; distancia_m: number } | null;
+  // v3 — estratégia CEP × rua
+  queries_datastone?: number;
+  queries_with_address?: number;
+  leads_before_spatial_filter?: number;
+  leads_filtrados_por_rua?: number;
 }
 
 export interface NapEligibility {
