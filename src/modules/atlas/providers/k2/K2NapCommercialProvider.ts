@@ -1,5 +1,6 @@
-// K2NapCommercialProvider — lê nap_commercial + atlas_nap_score e chama
-// a edge function atlas-nap-opportunities.
+// K2NapCommercialProvider — lê nap_commercial + atlas_nap_score.
+// Cobertura oficial vem do NapDetailProvider compartilhado (fonte única
+// com o Mapa Leve → tabela public.naps).
 import { supabase } from "@/integrations/supabase/client";
 import type {
   NapCommercialProvider,
@@ -7,28 +8,22 @@ import type {
   NapOpportunitiesResponse,
   NapEligibility,
 } from "../types";
+import { listCoveredPrefixos } from "@/modules/atlas/coverage/shared/NapDetailProvider";
 
 export class K2NapCommercialProvider implements NapCommercialProvider {
   constructor(private readonly tenantId: string) {}
 
   async listNapsWithMetrics(): Promise<NapCommercialMetrics[]> {
-    const [{ data: napsRaw, error }, { data: scoresRaw }, { data: coverageRaw }] = await Promise.all([
+    const [{ data: napsRaw, error }, { data: scoresRaw }, coveredSet] = await Promise.all([
       supabase.from("nap_commercial" as any).select("*").limit(5000),
       supabase.from("atlas_nap_score" as any).select("prefixo_nap, score, componentes"),
-      supabase
-        .from("naps")
-        .select("prefixo_nap")
-        .not("logradouro_base", "is", null)
-        .not("num_min", "is", null)
-        .not("num_max", "is", null),
+      listCoveredPrefixos(),
     ]);
     if (error) throw error;
     const scoreMap = new Map<string, { score: number; componentes: any }>();
     for (const s of (scoresRaw as any[]) ?? []) {
       scoreMap.set(s.prefixo_nap, { score: Number(s.score) || 0, componentes: s.componentes });
     }
-    const coveredSet = new Set<string>();
-    for (const c of (coverageRaw as any[]) ?? []) coveredSet.add(String(c.prefixo_nap));
 
     return ((napsRaw as any[]) ?? []).map((n) => {
       const prefixo = String(n.prefixo_nap);

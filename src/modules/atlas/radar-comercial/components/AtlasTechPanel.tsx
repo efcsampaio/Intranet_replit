@@ -17,6 +17,7 @@ import { DataStoneLeadProvider } from "@/modules/atlas/providers/datastone/DataS
 import { setActiveLeadProvider } from "@/modules/atlas/providers/leadProviderFlag";
 import type { Lead } from "@/modules/atlas/providers/types";
 import type { NormalizedLead } from "@/modules/atlas/providers/datastone/types";
+import { getCoverageStats } from "@/modules/atlas/coverage/shared/NapDetailProvider";
 
 interface LogRow {
   id: string;
@@ -44,6 +45,7 @@ export function AtlasTechPanel({ onLeads }: Props) {
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [logLoading, setLogLoading] = useState(false);
   const [napStats, setNapStats] = useState<{ total: number; comCap: number; ocupacaoMedia: number; portasLivres: number } | null>(null);
+  const [coverageStats, setCoverageStats] = useState<{ total: number; com_cobertura: number; sem_cobertura: number; pct: number } | null>(null);
 
   const loadLogs = useCallback(async () => {
     setLogLoading(true);
@@ -67,6 +69,7 @@ export function AtlasTechPanel({ onLeads }: Props) {
       const ocupacaoMedia = ocups.length ? Math.round(ocups.reduce((a, b) => a + b, 0) / ocups.length) : 0;
       setNapStats({ total, comCap, ocupacaoMedia, portasLivres });
     }).catch(() => setNapStats(null));
+    getCoverageStats().then(setCoverageStats).catch(() => setCoverageStats(null));
   }, [napCommercial]);
 
   const summary = useMemo(() => {
@@ -154,9 +157,23 @@ export function AtlasTechPanel({ onLeads }: Props) {
         <Kpi label="Tempo médio" value={`${summary.tempoMedio}ms`} />
       </div>
 
+      {coverageStats && (
+        <div className="mt-3">
+          <div className="text-[10px] uppercase tracking-widest text-emerald-300/80 mb-1">
+            Cobertura oficial (public.naps · fonte única com Mapa Leve)
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            <Kpi label="NAPs oficiais" value={coverageStats.total} />
+            <Kpi label="Com cobertura" value={coverageStats.com_cobertura} />
+            <Kpi label="Sem cobertura" value={coverageStats.sem_cobertura} tone="muted" />
+            <Kpi label="% cobertura" value={`${coverageStats.pct}%`} />
+          </div>
+        </div>
+      )}
+
       {napStats && (
         <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-          <Kpi label="NAPs total" value={napStats.total} />
+          <Kpi label="NAPs no radar" value={napStats.total} />
           <Kpi label="NAPs c/ capacidade" value={napStats.comCap} />
           <Kpi label="Ocupação média" value={`${napStats.ocupacaoMedia}%`} />
           <Kpi label="Total portas livres" value={napStats.portasLivres} />

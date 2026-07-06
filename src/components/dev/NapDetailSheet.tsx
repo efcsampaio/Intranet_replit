@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { getNapDetail } from "@/modules/atlas/coverage/shared/NapDetailProvider";
 
 type ClienteAtivo = {
   id_cliente: number;
@@ -70,40 +71,15 @@ export function NapDetailContent({ napNumero, canEditCapacity, userEmail, onCapa
     setNapMeta(null);
     setRow(null);
 
-    const umAnoAtras = new Date();
-    umAnoAtras.setFullYear(umAnoAtras.getFullYear() - 1);
-    const isoLimite = umAnoAtras.toISOString().slice(0, 10);
-
     (async () => {
-      const [napRow, a, c, meta] = await Promise.all([
-        supabase.from("nap_ocupacao" as never).select("*").eq("numero_nap", napStr).maybeSingle(),
-        supabase
-          .from("clientes_ixc")
-          .select("id_cliente,nome,login_pppoe,endereco")
-          .eq("prefixo_nap", napStr)
-          .eq("status_internet", "A")
-          .order("endereco", { ascending: true })
-          .limit(500),
-        supabase
-          .from("clientes_ixc")
-          .select("id_cliente,nome,login_pppoe,data_cancelamento")
-          .eq("prefixo_nap", napStr)
-          .eq("status_internet", "D")
-          .gte("data_cancelamento", isoLimite)
-          .order("data_cancelamento", { ascending: false })
-          .limit(500),
-        supabase
-          .from("naps" as never)
-          .select("prefixo_nap,descricao,logradouro_base,bairro_base,num_min,num_max,total_clientes,qtd_logradouros,logradouros")
-          .eq("prefixo_nap", napStr)
-          .maybeSingle(),
-      ]);
-      const r = (napRow.data as NapDetailRow | null) ?? null;
+      // Fonte única compartilhada com o Atlas — não duplicar queries aqui.
+      const { ocupacao, meta, ativos: a, cancelados: c } = await getNapDetail(napStr);
+      const r = (ocupacao as NapDetailRow | null) ?? null;
       setRow(r);
       setEditCap(r?.capacidade != null ? String(r.capacidade) : "");
-      setAtivos((a.data as ClienteAtivo[]) || []);
-      setCancelados((c.data as ClienteCancelado[]) || []);
-      setNapMeta((meta.data as NapMeta | null) ?? null);
+      setAtivos(a);
+      setCancelados(c);
+      setNapMeta((meta as NapMeta | null) ?? null);
       setLoading(false);
     })();
   }, [napNumero]);
