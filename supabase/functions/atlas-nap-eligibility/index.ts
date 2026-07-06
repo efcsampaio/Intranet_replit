@@ -1,13 +1,12 @@
-// atlas-nap-eligibility
-// Valida se uma NAP consegue gerar oportunidades reais antes de entrar no ranking.
-// Checagens (ordem):
-//   1. NAP possui geolocalização válida?
-//   2. Existem endereços conhecidos dentro do raio (installation_contacts com CEP)?
-//   3. Data Stone respondeu (ao menos 1 CEP)?
-//   4. Existem leads elegíveis (persons retornados)?
-//   5. Após remover clientes ativos ainda sobra alguma oportunidade?
-// Grava/atualiza atlas_nap_eligibility. Aceita: { prefixo_nap } OU
-// { batch: true, limit: n, max_age_hours: n } para varrer NAPs sem cache fresco.
+// atlas-nap-eligibility v2
+// Pipeline de descoberta de endereços (Address Discovery Engine):
+//   1. NAP tem geo? (lat/lng)
+//   2. Descobrir ruas dentro do raio via rua_osm (Haversine no primeiro ponto).
+//   3. Buscar CEPs dessas ruas via ViaCEP (fallback: CEPs de installation_contacts).
+//   4. Consultar Data Stone por CEP.
+//   5. Remover clientes ativos.
+//   6. Retornar contagem de oportunidades reais.
+// Retorna `stages` com contadores por etapa e persiste em atlas_nap_eligibility.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -17,8 +16,14 @@ const corsHeaders = {
 
 const DEFAULT_BASE = "https://api.datastone.com.br/v1";
 const RAIO_DEFAULT = 300;
-const CEP_SAMPLE = 3; // consulta até 3 CEPs para validação
+const MAX_STREETS = 12;        // top ruas mais próximas por NAP
+const MAX_CEPS = 8;            // até 8 CEPs distintos por NAP
+const MAX_VIACEP_PER_STREET = 3;
+const CEP_CONCURRENCY = 4;
 const DS_TIMEOUT_MS = 8000;
+const VIACEP_TIMEOUT_MS = 6000;
+const DEFAULT_CIDADE = "São Bernardo do Campo";
+const DEFAULT_UF = "SP";
 
 function stripAccents(s: string) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function normStr(s: unknown) { return stripAccents(String(s ?? "").trim().toUpperCase()).replace(/\s+/g, " "); }
@@ -40,6 +45,15 @@ function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng:
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+function bboxAround(center: { lat: number; lng: number }, meters: number) {
+  const dLat = meters / 111_320;
+  const dLng = meters / (111_320 * Math.cos((center.lat * Math.PI) / 180));
+  return {
+    minLat: center.lat - dLat, maxLat: center.lat + dLat,
+    minLng: center.lng - dLng, maxLng: center.lng + dLng,
+  };
+}
+
 function extractAddresses(item: any): any[] {
   if (Array.isArray(item?.addresses)) return item.addresses;
   if (Array.isArray(item?.enderecos)) return item.enderecos;
@@ -52,6 +66,36 @@ async function fetchWithTimeout(url: string, opts: RequestInit, ms: number) {
   const t = setTimeout(() => ctrl.abort(), ms);
   try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
   finally { clearTimeout(t); }
+}
+
+async function withConcurrency<T, R>(items: T[], limit: number, worker: (i: T) => Promise<R>) {
+  const results: R[] = new Array(items.length);
+  let idx = 0;
+  const runners = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
+    while (true) {
+      const i = idx++;
+      if (i >= items.length) return;
+      results[i] = await worker(items[i]);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+interface StageLog {
+  streets_scanned: number;
+  streets_in_radius: number;
+  ceps_from_installation: number;
+  ceps_from_viacep: number;
+  ceps_total_unique: number;
+  datastone_calls: number;
+  datastone_ok: number;
+  datastone_leads: number;
+  candidates_after_dedup: number;
+  discarded_active_clients: number;
+  discarded_out_of_radius: number;
+  final_opportunities: number;
+  cidade_usada: string;
 }
 
 interface EligibilityRow {
@@ -69,76 +113,166 @@ interface EligibilityRow {
   checked_at: string;
 }
 
-async function validateNap(
-  client: any,
-  nap: any,
-  dsKey: string,
-  dsBase: string,
-): Promise<EligibilityRow> {
+// Descobre a cidade dominante do bairro (via clientes_ixc). Fallback: DEFAULT_CIDADE.
+async function resolveCidade(client: any, bairro: string | null): Promise<string> {
+  if (!bairro) return DEFAULT_CIDADE;
+  const { data } = await client
+    .from("clientes_ixc").select("cidade")
+    .ilike("bairro", `%${bairro}%`).not("cidade", "is", null).limit(50);
+  if (!data || (data as any[]).length === 0) return DEFAULT_CIDADE;
+  const counts = new Map<string, number>();
+  for (const r of (data as any[])) {
+    const c = String(r.cidade ?? "").trim();
+    if (!c) continue;
+    counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  let best = DEFAULT_CIDADE, bestN = 0;
+  for (const [c, n] of counts) if (n > bestN) { best = c; bestN = n; }
+  return best;
+}
+
+// Retorna ruas dentro do raio, ordenadas por distância. Usa bbox para pré-filtro.
+async function discoverStreets(client: any, napPoint: { lat: number; lng: number }, raio_m: number, bairroHint: string | null) {
+  const bb = bboxAround(napPoint, raio_m * 1.2);
+  // Tenta filtro por bairro (rápido); se vazio, cai para cidade toda.
+  let ruas: any[] = [];
+  if (bairroHint) {
+    const { data } = await client
+      .from("rua_osm").select("nome, bairro, coords")
+      .ilike("bairro", `%${bairroHint}%`).limit(400);
+    ruas = (data as any[]) ?? [];
+  }
+  if (ruas.length === 0) {
+    // Fallback pesado: traz até 4000 ruas — filtramos por bbox em memória.
+    const { data } = await client
+      .from("rua_osm").select("nome, bairro, coords").limit(4000);
+    ruas = (data as any[]) ?? [];
+  }
+  const scanned = ruas.length;
+  const found: Array<{ nome: string; bairro: string | null; dist: number }> = [];
+  for (const r of ruas) {
+    const coords = Array.isArray(r.coords) ? r.coords : [];
+    if (coords.length === 0) continue;
+    let minD = Infinity;
+    for (const pt of coords) {
+      const lat = Number(pt?.[0]); const lng = Number(pt?.[1]);
+      if (isNaN(lat) || isNaN(lng)) continue;
+      // Pré-filtro bbox
+      if (lat < bb.minLat || lat > bb.maxLat || lng < bb.minLng || lng > bb.maxLng) continue;
+      const d = haversineMeters(napPoint, { lat, lng });
+      if (d < minD) minD = d;
+      if (minD <= raio_m * 0.3) break; // já bom o suficiente
+    }
+    if (minD <= raio_m) {
+      found.push({ nome: String(r.nome ?? ""), bairro: r.bairro ?? null, dist: minD });
+    }
+  }
+  found.sort((a, b) => a.dist - b.dist);
+  return { scanned, streets: found.slice(0, MAX_STREETS) };
+}
+
+// ViaCEP: retorna CEPs para uma rua/cidade.
+async function viacepCepsForStreet(uf: string, cidade: string, rua: string): Promise<string[]> {
+  const ruaClean = rua.replace(/^(Rua|Avenida|Av\.?|Travessa|Alameda|Estrada|Praça|Rodovia)\s+/i, "").trim();
+  if (ruaClean.length < 3) return [];
+  const url = `https://viacep.com.br/ws/${encodeURIComponent(uf)}/${encodeURIComponent(cidade)}/${encodeURIComponent(ruaClean)}/json/`;
+  try {
+    const resp = await fetchWithTimeout(url, { headers: { Accept: "application/json" } }, VIACEP_TIMEOUT_MS);
+    if (!resp.ok) return [];
+    const json = await resp.json().catch(() => []);
+    if (!Array.isArray(json)) return [];
+    return [...new Set(json.map((r: any) => normCep(r?.cep)).filter((c) => c.length === 8 && c !== "00000000"))]
+      .slice(0, MAX_VIACEP_PER_STREET);
+  } catch { return []; }
+}
+
+async function validateNap(client: any, nap: any, dsKey: string, dsBase: string) {
   const now = new Date().toISOString();
+  const stages: StageLog = {
+    streets_scanned: 0, streets_in_radius: 0,
+    ceps_from_installation: 0, ceps_from_viacep: 0, ceps_total_unique: 0,
+    datastone_calls: 0, datastone_ok: 0, datastone_leads: 0,
+    candidates_after_dedup: 0, discarded_active_clients: 0,
+    discarded_out_of_radius: 0, final_opportunities: 0,
+    cidade_usada: DEFAULT_CIDADE,
+  };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
-    eligible: false,
-    reason: "nao_verificado",
-    has_geo: false,
-    has_addresses: false,
-    has_datastone: false,
-    has_leads: false,
-    opportunities_count: 0,
-    addresses_count: 0,
-    active_clients_count: 0,
-    error: null,
-    checked_at: now,
+    eligible: false, reason: "nao_verificado",
+    has_geo: false, has_addresses: false, has_datastone: false, has_leads: false,
+    opportunities_count: 0, addresses_count: 0, active_clients_count: 0,
+    error: null, checked_at: now,
   };
 
-  // 1) geolocalização
+  // 1) Geo
   if (nap.lat == null || nap.lng == null || isNaN(Number(nap.lat)) || isNaN(Number(nap.lng))) {
-    return { ...base, reason: "sem_geolocalizacao" };
+    return { row: { ...base, reason: "sem_geolocalizacao" }, stages };
   }
   base.has_geo = true;
   const napPoint = { lat: Number(nap.lat), lng: Number(nap.lng) };
+  const raio = RAIO_DEFAULT;
 
-  // 2) endereços conhecidos (installation_contacts com CEP p/ esta NAP)
-  const { data: napContacts } = await client
-    .from("installation_contacts")
-    .select("cep")
-    .eq("prefixo_nap", String(nap.prefixo_nap))
-    .not("cep", "is", null)
-    .limit(50);
-  const ceps = [
-    ...new Set(((napContacts as any[]) ?? [])
-      .map((r) => normCep(r.cep))
-      .filter((c) => c.length === 8 && c !== "00000000"))
-  ].slice(0, CEP_SAMPLE);
-  if (ceps.length === 0) {
-    return { ...base, reason: "sem_enderecos" };
+  const cidade = await resolveCidade(client, nap.bairro ?? null);
+  stages.cidade_usada = cidade;
+
+  // 2) Descobrir ruas no raio
+  const { scanned, streets } = await discoverStreets(client, napPoint, raio, nap.bairro ?? null);
+  stages.streets_scanned = scanned;
+  stages.streets_in_radius = streets.length;
+
+  if (streets.length === 0) {
+    return { row: { ...base, reason: "sem_ruas_no_raio" }, stages };
   }
-  base.has_addresses = true;
+
+  // 3) CEPs: primeiro tenta installation_contacts (rápido), depois ViaCEP por rua
+  const cepSet = new Set<string>();
+  const { data: ic } = await client
+    .from("installation_contacts").select("cep")
+    .eq("prefixo_nap", String(nap.prefixo_nap)).not("cep", "is", null).limit(50);
+  for (const r of (ic as any[]) ?? []) {
+    const c = normCep(r.cep);
+    if (c.length === 8 && c !== "00000000") cepSet.add(c);
+  }
+  stages.ceps_from_installation = cepSet.size;
+
+  // ViaCEP por rua (concorrência limitada)
+  const viaCeps = await withConcurrency(streets, 3, (s) => viacepCepsForStreet(DEFAULT_UF, cidade, s.nome));
+  let vcCount = 0;
+  for (const arr of viaCeps) for (const c of arr) { if (!cepSet.has(c)) { cepSet.add(c); vcCount++; } }
+  stages.ceps_from_viacep = vcCount;
+
+  const ceps = Array.from(cepSet).slice(0, MAX_CEPS);
+  stages.ceps_total_unique = ceps.length;
   base.addresses_count = ceps.length;
 
-  // 3) Data Stone
-  let dsOk = false;
-  let dsLeads = 0;
-  const flat: any[] = [];
+  if (ceps.length === 0) {
+    return { row: { ...base, reason: "sem_ceps_descobertos" }, stages };
+  }
+  base.has_addresses = true;
+
+  // 4) Data Stone
   let dsError: string | null = null;
-  for (const cep of ceps) {
+  const perCep = await withConcurrency(ceps, CEP_CONCURRENCY, async (cep) => {
+    stages.datastone_calls++;
     try {
       const resp = await fetchWithTimeout(
         `${dsBase}/persons/search/?zip_code=${cep}`,
         { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json" } },
         DS_TIMEOUT_MS,
       );
-      if (!resp.ok) { dsError = `HTTP ${resp.status}`; continue; }
-      dsOk = true;
+      if (!resp.ok) { dsError = `HTTP ${resp.status}`; return [] as any[]; }
+      stages.datastone_ok++;
       const json = await resp.json().catch(() => ({}));
       const items: any[] = Array.isArray(json) ? json
         : Array.isArray(json?.results) ? json.results
         : Array.isArray(json?.data) ? json.data
         : Array.isArray(json?.persons) ? json.persons : [];
-      dsLeads += items.length;
+      stages.datastone_leads += items.length;
+      const out: any[] = [];
       for (const it of items) {
         for (const a of extractAddresses(it)) {
-          flat.push({
+          out.push({
+            key: `${normCep(a?.zip_code ?? a?.cep ?? cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
             logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
             numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
             latitude: a?.latitude != null ? Number(a.latitude) : null,
@@ -146,26 +280,33 @@ async function validateNap(
           });
         }
       }
+      return out;
     } catch (e) {
       dsError = String((e as Error)?.message ?? e).slice(0, 200);
+      return [] as any[];
     }
-  }
-  if (!dsOk) {
-    return { ...base, reason: "falha_datastone", error: dsError };
+  });
+
+  if (stages.datastone_ok === 0) {
+    return { row: { ...base, reason: "falha_datastone", error: dsError }, stages };
   }
   base.has_datastone = true;
-
-  if (dsLeads === 0 || flat.length === 0) {
-    return { ...base, reason: "sem_leads", error: dsError };
+  if (stages.datastone_leads === 0) {
+    return { row: { ...base, reason: "sem_leads", error: dsError }, stages };
   }
   base.has_leads = true;
 
-  // 4/5) filtrar clientes ativos + dentro do raio
+  // Dedup
+  const flat = perCep.flat();
+  const seen = new Set<string>();
+  const dedup: any[] = [];
+  for (const l of flat) { if (l.key && !seen.has(l.key)) { seen.add(l.key); dedup.push(l); } }
+  stages.candidates_after_dedup = dedup.length;
+
+  // 5) Clientes ativos
   const { data: cli } = await client
-    .from("clientes_ixc")
-    .select("logradouro, numero, status_cliente")
-    .ilike("bairro", nap.bairro ? `%${nap.bairro}%` : "%%")
-    .limit(5000);
+    .from("clientes_ixc").select("logradouro, numero, status_cliente")
+    .ilike("bairro", nap.bairro ? `%${nap.bairro}%` : "%%").limit(5000);
   const ativos = new Set<string>();
   for (const c of (cli as any[]) ?? []) {
     const st = String(c?.status_cliente ?? "").toLowerCase();
@@ -173,24 +314,31 @@ async function validateNap(
     ativos.add(normStr(c?.logradouro ?? "") + "|" + normNumero(c?.numero ?? ""));
   }
 
-  let ativosContados = 0;
   let candidatas = 0;
-  const raio = RAIO_DEFAULT;
-  for (const l of flat) {
+  for (const l of dedup) {
     const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
-    if (ativos.has(k)) { ativosContados++; continue; }
-    if (l.latitude == null || l.longitude == null) { candidatas++; continue; }
-    const d = haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude });
-    if (d <= raio) candidatas++;
+    if (ativos.has(k)) { stages.discarded_active_clients++; continue; }
+    if (l.latitude != null && l.longitude != null) {
+      const d = haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude });
+      if (d > raio) { stages.discarded_out_of_radius++; continue; }
+    }
+    candidatas++;
   }
-  base.active_clients_count = ativosContados;
+  stages.final_opportunities = candidatas;
+  base.active_clients_count = stages.discarded_active_clients;
   base.opportunities_count = candidatas;
 
   if (candidatas === 0) {
-    return { ...base, reason: ativosContados > 0 ? "somente_clientes_ativos" : "sem_candidatos_no_raio", error: dsError };
+    return {
+      row: {
+        ...base,
+        reason: stages.discarded_active_clients > 0 ? "somente_clientes_ativos" : "sem_candidatos_no_raio",
+        error: dsError,
+      },
+      stages,
+    };
   }
-
-  return { ...base, eligible: true, reason: "ok", error: dsError };
+  return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
 }
 
 Deno.serve(async (req) => {
@@ -234,7 +382,7 @@ Deno.serve(async (req) => {
 
     const isBatch = body?.batch === true;
     const maxAgeHours = Math.max(1, Math.min(Number(body?.max_age_hours ?? 24), 24 * 30));
-    const limit = Math.max(1, Math.min(Number(body?.limit ?? 15), 50));
+    const limit = Math.max(1, Math.min(Number(body?.limit ?? 10), 30));
 
     let naps: any[] = [];
     if (!isBatch) {
@@ -252,7 +400,6 @@ Deno.serve(async (req) => {
       }
       naps = [nap];
     } else {
-      // Prioriza NAPs com livres > 0 e cache antigo (ou inexistente)
       const cutoff = new Date(Date.now() - maxAgeHours * 3600 * 1000).toISOString();
       const { data: napsAll } = await admin
         .from("nap_commercial").select("*").gt("livres", 0).limit(500);
@@ -264,28 +411,28 @@ Deno.serve(async (req) => {
         const c = eligMap.get(String(n.prefixo_nap));
         return !c || c < cutoff;
       });
-      // Ordena por livres desc como proxy de prioridade
       stale.sort((a, b) => (Number(b.livres) || 0) - (Number(a.livres) || 0));
       naps = stale.slice(0, limit);
     }
 
-    const results: EligibilityRow[] = [];
+    const results: Array<EligibilityRow & { stages?: StageLog }> = [];
     for (const nap of naps) {
       try {
-        const row = await validateNap(admin, nap, DS_KEY, DS_BASE);
+        const { row, stages } = await validateNap(admin, nap, DS_KEY!, DS_BASE);
         await admin.from("atlas_nap_eligibility").upsert(row, { onConflict: "prefixo_nap" });
-        results.push(row);
+        console.log(`[eligibility] ${row.prefixo_nap} eligible=${row.eligible} reason=${row.reason}`, stages);
+        results.push({ ...row, stages });
       } catch (e) {
         const row: EligibilityRow = {
           prefixo_nap: String(nap.prefixo_nap),
-          eligible: false,
-          reason: "erro_interno",
+          eligible: false, reason: "erro_interno",
           has_geo: false, has_addresses: false, has_datastone: false, has_leads: false,
           opportunities_count: 0, addresses_count: 0, active_clients_count: 0,
           error: String((e as Error)?.message ?? e).slice(0, 300),
           checked_at: new Date().toISOString(),
         };
         await admin.from("atlas_nap_eligibility").upsert(row, { onConflict: "prefixo_nap" });
+        console.error(`[eligibility] ${row.prefixo_nap} erro:`, e);
         results.push(row);
       }
     }
