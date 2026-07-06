@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Bot } from "lucide-react";
 import { TenantProvider } from "@/modules/atlas/tenant/TenantContext";
 import { CopilotProvidersProvider, useCopilot } from "./providers/CopilotProvidersContext";
-import { CopilotGreeting } from "./components/CopilotGreeting";
+
 import { InsightSummaryStrip } from "./components/InsightSummaryStrip";
 import { InsightFeed } from "./components/InsightFeed";
 import { ActionCenter } from "./components/ActionCenter";
