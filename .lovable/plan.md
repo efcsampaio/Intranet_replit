@@ -1,166 +1,100 @@
 
-# Projeto Atlas — Módulo Radar Comercial (v1)
+# Atlas · Radar Comercial — Estratégia NAP First
 
-## Visão
+Refatoração conceitual: o mapa deixa de ser "leads espalhados" e passa a ser "portas livres priorizadas". Toda oportunidade nasce de uma NAP, dentro do raio de cobertura, ordenada por Score Comercial.
 
-Nova rota `/atlas/radar-comercial` dentro do menu **Comercial**, visível **apenas para o usuário Edson**. É o primeiro módulo de uma futura plataforma SaaS de Inteligência Geográfica para ISPs (Projeto Atlas). Nomenclatura interna adotada:
+## 1. Dados e backend
 
-- **Plataforma:** Atlas
-- **Módulo v1:** Radar Comercial
-- Futuros irmãos: Radar Financeiro, Técnico, Expansão, Churn, Executivo (fora de escopo agora, mas o namespace `/atlas/*` fica reservado).
+**View nova `nap_commercial` (definer, agregada, sem PII)** consumida pelo Radar:
 
-Reutiliza o Mapa de NAPs existente (`DevMapaLeve.tsx`), sem duplicar código: extraímos os primitivos de mapa em componentes compartilhados.
+- `prefixo_nap`, `nome_exibido`, `bairro`, `lat`, `lng`
+- `capacidade`, `ocupados`, `livres`, `ocupacao_pct`
+- `cancelados_prox_12m` (já existe em `nap_ocupacao`)
+- `updated_at`
 
-## Escopo v1 (o que o usuário verá)
+Reaproveita `nap_ocupacao` + `naps` (não duplica dados IXC).
 
-Página fullscreen com:
+**Tabela nova `atlas_nap_score`** (cache diário do score, evita recalcular no request):
 
-1. **Header/Search:** busca por Rua, CEP, Cliente, Lead, NAP.
-2. **Dashboard superior:** 5 cards — Leads encontrados, Leads qualificados, Campanhas ativas, Conversão, Clientes adquiridos (dados mockados via provider).
-3. **Painel lateral esquerdo (filtros):** Cidade, Bairro, NAP, Cobertura, Portas livres, Disponibilidade, Lead Score, Clientes ativos, Clientes cancelados, Status da campanha, Raio. Estrutura extensível.
-4. **Mapa central (fullscreen):** herda visual do Mapa de NAPs. Suporta múltiplas camadas toggláveis:
-   - Clientes ativos (verde) — dados reais K2 via provider
-   - Clientes cancelados (laranja) — mock
-   - Leads (azul) — mock
-   - Sem cobertura (cinza) — derivado do NapProvider
-   - Potencial comercial (roxo) — derivado (cobertura + baixa ocupação)
-   - **Heatmap de oportunidade** (padrão ligado). Endereços individuais só carregam ao clicar/zoom em região.
-5. **Painel lateral direito (endereço):** ao clicar num endereço/pin abre com Cobertura, NAP, Distância da NAP, Portas livres, Lead Score, Cliente K2 (sim/não), Cliente antigo, Última campanha, Moradores conhecidos. Botões: Visualizar, Enviar WhatsApp, Adicionar Campanha (stubs que só abrem toast v1).
+- `prefixo_nap` (PK), `score` (0–100), `componentes` (jsonb: portas_livres, ocupacao, densidade, leads_elegiveis, cancelados_prox), `computed_at`
+- RLS: leitura para role `atlas`; escrita só service_role.
 
-Dados podem ser 100% mockados na v1, com exceção do que já está pronto (NAPs, coordenadas de clientes) — usamos o real quando o provider real existe.
+**Edge function `atlas-nap-score-refresh`** (cron a cada 6h): recalcula score por NAP usando view + amostra Data Stone cacheada. Fórmula documentada no código.
 
-## Controle de acesso
+**Edge function `atlas-nap-opportunities`** (substitui uso direto do `datastone-leads` na UI):
+- Input: `{ prefixo_nap, raio_m, multiplicador }`
+- Fluxo: pega lat/lng da NAP → consulta Data Stone por CEP da região → normaliza/deduplica → filtra por distância ≤ raio (Haversine) → remove endereços que já são `clientes_ixc` ativos → ordena por proximidade + score do endereço → devolve top `livres × multiplicador`.
+- Retorna também métricas de descarte (fora cobertura / já cliente) p/ Painel Técnico.
 
-Não hardcodar "Edson". Usar o sistema `role_permissions` já existente:
+## 2. Frontend — camada de serviços
 
-- Adicionar entrada de permissão `route:/atlas/radar-comercial` (e um "grupo" `atlas` para expansão futura).
-- Migração idempotente que concede a rota apenas ao role/usuário do Edson (buscar por `profiles.nome ilike 'edson%'`).
-- `ProtectedRoute` + `DashboardSidebar` já checam `useRolePermissions` — item de menu só aparece para quem tem a permissão.
+Em `src/modules/atlas/services/`:
 
-Nenhum `if (user === 'edson')` no código. Se amanhã quisermos liberar para outros, é 1 linha na tabela.
+- `NapCoverageEngine.ts` — cálculo Haversine, raio configurável, geraCircle GeoJSON.
+- `NapCommercialScore.ts` — fórmula pura de score (input agregados, output 0–100 + breakdown). Usada só como fallback client-side; verdade vem de `atlas_nap_score`.
+- `NapCapacityAnalyzer.ts` — `livres`, `ocupacao_pct`, categoria (`vazia | saudavel | cheia | esgotada`).
+- `LeadWithinCoverageFilter.ts` — filtra array de leads por raio da NAP.
+- `OccupancyQueueService.ts` — recebe leads + capacidade + multiplicador, devolve fila top-N ordenada por score.
+- `NapOpportunityService.ts` — fachada que orquestra os anteriores e chama `atlas-nap-opportunities`.
 
-## Arquitetura — Providers
+Nenhum destes importa Supabase direto; recebem provider via `RadarProvidersContext`.
 
-Toda a página consome dados via `useRadarProviders()` (context). Cada provider é uma **interface TS** com implementação inicial "K2Supabase" (usa nossos hooks/tabelas atuais) e uma "Mock" (dados fake) selecionável por env/config.
+## 3. Providers — extensões
 
-Interfaces criadas em `src/modules/atlas/providers/`:
+`providers/types.ts`:
 
-- `CustomerProvider` — clientes ativos/cancelados por bbox
-- `NapProvider` — NAPs, ocupação, cobertura (wrap dos hooks já existentes)
-- `CoverageProvider` — polígonos/áreas de cobertura
-- `LeadProvider` — leads (mock v1)
-- `CampaignProvider` — campanhas ativas (mock v1)
-- `AddressProvider` — busca/detalhe de endereço (Google Maps + OSM via connector)
-- `MapsProvider` — abstrai o motor de mapa (v1: o mesmo que o Mapa de NAPs usa)
-- `AIProvider` — futuro (LeadScore) — stub que devolve score determinístico
-- `ERPProvider` — meta-interface (v1 só K2/IXC; futuros: MK, HubSoft, Voalle, SGP, etc.)
+- Novo `NapCommercialProvider` com `listNapsWithMetrics()`, `getNapDetail(prefixo)`, `getNapOpportunities(prefixo, raio, mult)`.
+- `LeadProvider` mantém contrato, mas o Radar deixa de chamá-lo diretamente — só o `NapOpportunityService` chama, por NAP.
 
-Cada interface fica num arquivo pequeno. Nenhum componente visual importa `supabase` direto — sempre passa por provider. Isso é o que destrava multi-tenant/SaaS depois.
+Implementações K2: `providers/k2/K2NapCommercialProvider.ts` (lê `nap_commercial` + `atlas_nap_score`, chama edge `atlas-nap-opportunities`).
 
-## Multi-tenant (preparação, sem implementar full)
+## 4. UI — Radar Comercial
 
-- Todo provider recebe `tenantId` no construtor (v1: constante `"k2"`).
-- Um `TenantContext` no topo da árvore expõe `tenantId` — hoje sempre `"k2"`, amanhã vem do subdomínio/JWT.
-- Nenhuma query nova hardcoda "K2" ou empresa_id fixo dentro dos componentes.
+**RadarMap** reformulado:
+- Camada NAPs (default on): círculo colorido por `Score` (verde alto → cinza esgotada).
+- Camada Área de influência (default on): círculo translúcido do raio.
+- Camada Heatmap: gerado só a partir de pontos dentro dos raios (não mais no mapa inteiro).
+- Camadas Clientes ativos / cancelados / leads elegíveis: on-demand.
 
-## Estrutura de arquivos
+**RadarFilters** (novos controles):
+- Slider Raio da NAP (100–1000m, default 300).
+- Range Ocupação mínima/máxima.
+- Slider Portas livres mínimas.
+- Slider Score mínimo.
+- Toggle "Somente NAPs com capacidade".
+- Input Multiplicador de oportunidades (default 4x).
 
-```text
-src/modules/atlas/
-  index.ts                          # exports públicos do módulo
-  tenant/
-    TenantContext.tsx
-  providers/
-    types.ts                        # todas as interfaces
-    RadarProvidersContext.tsx       # useRadarProviders()
-    k2/
-      K2CustomerProvider.ts
-      K2NapProvider.ts
-      K2CoverageProvider.ts
-      K2AddressProvider.ts
-    mock/
-      MockLeadProvider.ts
-      MockCampaignProvider.ts
-      MockAIProvider.ts
-  shared/
-    map/                            # primitivos reutilizáveis extraídos do Mapa de NAPs
-      BaseMap.tsx
-      MapLayerToggle.tsx
-      HeatmapLayer.tsx
-      NapMarkers.tsx
-      CustomerMarkers.tsx
-  radar-comercial/
-    RadarComercialPage.tsx          # composição da tela
-    components/
-      RadarDashboard.tsx            # 5 cards KPI
-      RadarSearchBar.tsx
-      RadarFilters.tsx              # painel esquerdo
-      RadarMap.tsx                  # usa BaseMap + camadas
-      CoverageLayer.tsx
-      OpportunityLayer.tsx
-      AddressSidebar.tsx            # painel direito
-      LeadCard.tsx
-      CampaignPanel.tsx
-      LeadScoreBadge.tsx
-    hooks/
-      useRadarFilters.ts
-      useRadarKpis.ts
-      useAddressDetail.ts
-```
+**Painel da NAP** (`components/NapDetailPanel.tsx`, drawer lateral direito ao clicar):
+- Header: nome, bairro, badge score, ocupação com barra.
+- Métricas: portas livres, leads elegíveis, ativos, cancelados próximos, oportunidades na fila.
+- Ações: `Ver oportunidades` (abre fila), `Centralizar mapa`, `Abrir detalhes`.
 
-Nenhum componente novo passa de ~250 linhas.
+**Fila de Ocupação** (`components/OccupancyQueue.tsx`):
+- Lista ordenada dos top endereços com posição, endereço, score, mini-badge (fonte Data Stone/K2).
 
-## Refactor do Mapa de NAPs (não-quebra)
+**AtlasTechPanel** — expandir:
+- Total NAPs / com capacidade / média ocupação / total portas livres.
+- Data Stone: consultados, dentro cobertura, descartados (fora / já cliente), únicos, tempo médio.
 
-`DevMapaLeve.tsx` é grande. Não vamos reescrevê-lo agora. Extraímos apenas o que o Radar precisa (BaseMap, HeatmapLayer, MapLayerToggle) para `shared/map/*` e o `DevMapaLeve` continua funcionando importando desses novos primitivos. Zero mudança visual no mapa existente.
+## 5. Sidebar / navegação
 
-## Rota, menu, permissões
+Não muda: rota `/atlas/radar-comercial` continua. O `AddressSidebar` atual é substituído pelo painel de NAP; busca por endereço passa a resolver "qual NAP cobre este endereço".
 
-- `src/App.tsx`: nova rota `path: "/atlas/radar-comercial"` protegida.
-- `DashboardSidebar`: item "Radar Comercial" dentro do grupo "Comercial", com ícone `Radar` (lucide) — só renderiza se `hasPermission("route:/atlas/radar-comercial")`.
-- Migração SQL: insere a permissão e concede ao usuário Edson via `role_permissions`.
+## 6. Ordem de entrega
 
-## Dados: real vs. mock (v1)
+1. Migration: view `nap_commercial` + tabela `atlas_nap_score` + grants + RLS.
+2. Edge functions `atlas-nap-score-refresh` e `atlas-nap-opportunities`.
+3. Services + `NapCommercialProvider` (K2) + fallback mock.
+4. UI: RadarMap novo, filtros, painel NAP, fila de ocupação.
+5. AtlasTechPanel expandido + cron do score.
 
-| Camada             | Fonte v1                                   |
-| ------------------ | ------------------------------------------ |
-| NAPs / ocupação    | Real (hooks/tabelas existentes)            |
-| Clientes ativos    | Real (`clientes_geolocalizacao`)           |
-| Clientes cancelados| Mock                                        |
-| Leads              | Mock (gerador determinístico por bbox)     |
-| Heatmap oportunidade | Derivado (cobertura ∧ ocupação < 60%)   |
-| Campanhas          | Mock                                        |
-| Lead Score         | Mock (hash determinístico do endereço)     |
-| Busca endereço/CEP | Google Maps connector (já disponível)      |
+## Fora deste escopo
 
-Tudo que é mock vive só dentro do provider mock — trocar por real depois é reimplementar 1 arquivo.
+- Ranking cross-NAP para "onde alocar equipe hoje" (fica pra próxima iteração usando `atlas_nap_score`).
+- Disparo de WhatsApp / integração comercial (segue combinado: só visualização).
+- Alteração no Mapa de NAPs existente fora do Atlas.
 
-## Fora do escopo desta v1
+## Confirmações necessárias
 
-- Integrações reais com Data Stone, WhatsApp send, CRM externo, OpenAI.
-- Outros Radares (Financeiro, Técnico, etc.).
-- UI multi-tenant (troca de tenant). Só a base arquitetural.
-- Editor de campanhas.
-- Backend novo (edge functions novas). Só se necessário no meio do caminho e mesmo assim mínimo.
-
-## Detalhes técnicos
-
-- Design system: reutiliza tokens `k2-cyan`, `bg-slate-900/60`, `border-white/10`, `Card`, `Button` — nada de cores hardcoded. Fica idêntico visualmente à intranet.
-- Heatmap: Leaflet.heat (mesma stack do mapa atual) — a lib já está no bundle do DevMapaLeve; se não estiver, instalar `leaflet.heat`.
-- Filtros: estado local no `RadarComercialPage` + URL params (deep-link). Debounce 300ms.
-- Performance: providers retornam por bounding box + limit; heatmap agrega no cliente com quadtree simples para <50k pontos.
-- Testes: nenhum novo (fora de escopo). Só typecheck limpo.
-
-## Entrega em passos (single PR mental)
-
-1. Migração de permissão + concessão ao Edson.
-2. `src/modules/atlas/` scaffold (tenant, provider types, contexts, mocks).
-3. Extrair primitivos do mapa para `shared/map/`.
-4. Providers K2 (customer, nap, coverage, address).
-5. `RadarComercialPage` + subcomponentes.
-6. Rota + item de menu gated.
-7. Verificação: build limpo, item de menu não aparece para outros usuários (query no DB), Edson vê tudo.
-
-## Observação sobre o nome
-
-Adotado: **Atlas** como plataforma, **Radar Comercial** como módulo. Rotas ficam `/atlas/<radar>` para deixar o namespace pronto sem prometer nada além do Radar Comercial nesta entrega.
+- Raio default 300m e multiplicador 4x — ok manter como default global editável no filtro?
+- Score cacheado (refresh 6h) vs. recomputado a cada request — plano usa cache; ok?
