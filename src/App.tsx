@@ -233,6 +233,14 @@ const router = createBrowserRouter([
     path: "/atlas/maestro",
     element: <SuspenseWrap><ProtectedRoute routePath="/atlas/maestro"><AtlasMaestro /></ProtectedRoute></SuspenseWrap>,
   },
+  {
+    path: "/atlas/copilot",
+    element: <SuspenseWrap><ProtectedRoute routePath="/atlas/copilot"><AtlasCopilot /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/atlas",
+    element: <Navigate to="/atlas/copilot" replace />,
+  },
 
 
   {
