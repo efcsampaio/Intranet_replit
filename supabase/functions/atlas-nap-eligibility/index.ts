@@ -112,6 +112,10 @@ interface StageLog {
     distancia_m: number | null;
     cliente_ativo: boolean;
   }>;
+  // Auditoria da descoberta de CEPs por rua
+  ceps_by_street: Array<{ rua: string; ceps: string[] }>;
+  // Lead mais próximo (dentre os retornados pela Data Stone com geo)
+  nearest_lead: { endereco: string; cep: string; distancia_m: number } | null;
 }
 
 interface EligibilityRow {
