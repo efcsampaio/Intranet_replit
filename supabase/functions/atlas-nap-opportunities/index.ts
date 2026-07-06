@@ -146,9 +146,9 @@ Deno.serve(async (req) => {
     const napPoint = { lat: Number((nap as any).lat), lng: Number((nap as any).lng) };
     const livres = Number((nap as any).livres) || 0;
 
-    // Derive CEPs: prefer input; else pull from clientes_ixc joined w/ profiles (cep column not present).
-    // Fallback pragmático: usar CEPs distintos declarados na tabela de contatos/lead sample se existir.
+    // Address Discovery — 3 camadas: entrada explícita → installation_contacts → rua_osm + ViaCEP.
     let ceps = [...new Set(cepsInput.map(normCep).filter((c) => c.length === 8))].slice(0, MAX_CEPS);
+    let cepSource = "input";
     if (ceps.length === 0) {
       const { data: napContacts } = await userClient
         .from("installation_contacts" as any)
@@ -157,16 +157,101 @@ Deno.serve(async (req) => {
         .not("cep", "is", null)
         .limit(50);
       ceps = [...new Set(((napContacts as any[]) ?? []).map((r) => normCep(r.cep)).filter((c) => c.length === 8))].slice(0, MAX_CEPS);
+      if (ceps.length > 0) cepSource = "installation_contacts";
+    }
+    let streetsScanned = 0, streetsInRadius = 0, viacepAdded = 0;
+    if (ceps.length === 0) {
+      // Descoberta via rua_osm + ViaCEP
+      const bairroHint: string | null = (nap as any).bairro ?? null;
+      const bb = (() => {
+        const meters = raio_m * 1.2;
+        const dLat = meters / 111_320;
+        const dLng = meters / (111_320 * Math.cos((napPoint.lat * Math.PI) / 180));
+        return {
+          minLat: napPoint.lat - dLat, maxLat: napPoint.lat + dLat,
+          minLng: napPoint.lng - dLng, maxLng: napPoint.lng + dLng,
+        };
+      })();
+      let ruas: any[] = [];
+      if (bairroHint) {
+        const { data } = await userClient
+          .from("rua_osm" as any).select("nome, bairro, coords")
+          .ilike("bairro", `%${bairroHint}%`).limit(400);
+        ruas = (data as any[]) ?? [];
+      }
+      if (ruas.length === 0) {
+        const { data } = await userClient
+          .from("rua_osm" as any).select("nome, bairro, coords").limit(4000);
+        ruas = (data as any[]) ?? [];
+      }
+      streetsScanned = ruas.length;
+      const near: Array<{ nome: string; dist: number }> = [];
+      for (const r of ruas) {
+        const coords = Array.isArray(r.coords) ? r.coords : [];
+        let minD = Infinity;
+        for (const pt of coords) {
+          const lat = Number(pt?.[0]); const lng = Number(pt?.[1]);
+          if (isNaN(lat) || isNaN(lng)) continue;
+          if (lat < bb.minLat || lat > bb.maxLat || lng < bb.minLng || lng > bb.maxLng) continue;
+          const d = haversineMeters(napPoint, { lat, lng });
+          if (d < minD) minD = d;
+          if (minD <= raio_m * 0.3) break;
+        }
+        if (minD <= raio_m) near.push({ nome: String(r.nome ?? ""), dist: minD });
+      }
+      near.sort((a, b) => a.dist - b.dist);
+      const topStreets = near.slice(0, 12);
+      streetsInRadius = topStreets.length;
+
+      // Resolve cidade
+      let cidade = "São Bernardo do Campo";
+      if (bairroHint) {
+        const { data: cid } = await userClient
+          .from("clientes_ixc" as any).select("cidade")
+          .ilike("bairro", `%${bairroHint}%`).not("cidade", "is", null).limit(20);
+        const counts = new Map<string, number>();
+        for (const r of (cid as any[]) ?? []) {
+          const c = String(r.cidade ?? "").trim();
+          if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
+        }
+        let bestN = 0;
+        for (const [c, n] of counts) if (n > bestN) { cidade = c; bestN = n; }
+      }
+
+      const cepSet = new Set<string>();
+      await withConcurrency(topStreets, 3, async (s) => {
+        const ruaClean = s.nome.replace(/^(Rua|Avenida|Av\.?|Travessa|Alameda|Estrada|Praça|Rodovia)\s+/i, "").trim();
+        if (ruaClean.length < 3) return;
+        try {
+          const url = `https://viacep.com.br/ws/SP/${encodeURIComponent(cidade)}/${encodeURIComponent(ruaClean)}/json/`;
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 6000);
+          const resp = await fetch(url, { headers: { Accept: "application/json" }, signal: ctrl.signal });
+          clearTimeout(t);
+          if (!resp.ok) return;
+          const json = await resp.json().catch(() => []);
+          if (!Array.isArray(json)) return;
+          for (const r of json.slice(0, 3)) {
+            const c = normCep(r?.cep);
+            if (c.length === 8 && c !== "00000000") cepSet.add(c);
+          }
+        } catch { /* ignore */ }
+      });
+      viacepAdded = cepSet.size;
+      ceps = Array.from(cepSet).slice(0, MAX_CEPS);
+      if (ceps.length > 0) cepSource = "viacep";
     }
     if (ceps.length === 0) {
       return new Response(JSON.stringify({
         nap, opportunities: [], stats: {
           leads_returned: 0, unique_addresses: 0, dentro_cobertura: 0,
           fora_cobertura: 0, ja_clientes: 0, ceps: 0, duration_ms: Date.now() - started,
-          motivo: "sem_ceps_conhecidos", raio_m, multiplicador, livres,
+          motivo: "sem_ceps_descobertos", raio_m, multiplicador, livres,
+          streets_scanned: streetsScanned, streets_in_radius: streetsInRadius, viacep_added: viacepAdded,
         },
       }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
 
     // Fanout Data Stone
     let lastStatus = 200;
