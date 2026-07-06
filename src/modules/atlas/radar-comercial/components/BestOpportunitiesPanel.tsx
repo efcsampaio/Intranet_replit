@@ -1,11 +1,10 @@
-// BestOpportunitiesPanel — ranking automático das NAPs por Score Comercial.
-// Objetivo (Sprint UX): eliminar busca manual no mapa. O Atlas conduz a navegação.
+// BestOpportunitiesPanel — "Atlas Conduz" (Sprint UX 2)
+// GPS comercial: leitura em 2s → melhor NAP, receita, portas, oportunidades.
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sparkles, Target, Zap, ArrowRight, SkipForward } from "lucide-react";
+import { Sparkles, ArrowRight, ChevronRight, Flame, MapPin } from "lucide-react";
 import type { NapCommercialMetrics } from "@/modules/atlas/providers/types";
 
 interface Props {
@@ -16,10 +15,10 @@ interface Props {
   onNext: () => void;
 }
 
-const TICKET_MEDIO = 100; // R$/mês — estimativa (quando não houver preço real)
+const TICKET_MEDIO = 100; // R$/mês
 
 function fmtBRL(v: number): string {
-  if (!v) return "—";
+  if (!v) return "R$ 0";
   return `R$ ${v.toLocaleString("pt-BR")}`;
 }
 
@@ -31,102 +30,148 @@ function scoreColor(s: number): string {
   return "#6b7280";
 }
 
-export function BestOpportunitiesPanel({ naps, multiplicador, selectedPrefixo, onGoTo, onNext }: Props) {
+export function BestOpportunitiesPanel({
+  naps, multiplicador, selectedPrefixo, onGoTo, onNext,
+}: Props) {
   const ranked = useMemo(
     () => [...naps].sort((a, b) => b.score - a.score || b.livres - a.livres),
     [naps]
   );
 
-  const hasNext = ranked.length > 1;
-
   return (
     <Card className="bg-slate-900/70 border-white/10 backdrop-blur h-full flex flex-col overflow-hidden">
-      <div className="px-3 py-2.5 border-b border-white/10 flex items-center gap-2">
-        <div className="h-7 w-7 rounded-md bg-fuchsia-500/10 border border-fuchsia-500/30 flex items-center justify-center">
-          <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
+      {/* Cabeçalho */}
+      <div className="px-4 py-3 border-b border-white/10 flex items-center gap-2.5">
+        <div className="h-8 w-8 rounded-lg bg-fuchsia-500/10 border border-fuchsia-500/30 flex items-center justify-center">
+          <Sparkles className="h-4 w-4 text-fuchsia-300" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-[10px] uppercase tracking-widest text-slate-400">Atlas conduz</div>
-          <div className="text-sm font-semibold text-slate-100 leading-tight">Melhores Oportunidades</div>
+          <div className="text-[10px] uppercase tracking-widest text-fuchsia-300/80 font-medium">
+            Atlas Conduz
+          </div>
+          <div className="text-sm font-semibold text-slate-100 leading-tight">
+            Melhores Oportunidades
+          </div>
         </div>
-        <Badge variant="outline" className="border-white/10 text-slate-300 text-[10px]">
-          {ranked.length}
-        </Badge>
-      </div>
-
-      <div className="p-2 border-b border-white/5">
-        <Button
-          size="sm"
-          onClick={onNext}
-          disabled={!hasNext}
-          className="w-full h-8 bg-fuchsia-500 hover:bg-fuchsia-400 text-white disabled:opacity-40"
-        >
-          <SkipForward className="h-3.5 w-3.5 mr-2" />
-          Próxima melhor oportunidade
-        </Button>
+        <div className="text-[10px] text-slate-400 font-mono">
+          {ranked.length} NAPs
+        </div>
       </div>
 
       <ScrollArea className="flex-1 min-h-0">
-        <div className="p-2 space-y-2">
+        <div className="p-3 space-y-3">
           {ranked.length === 0 && (
-            <div className="text-xs text-slate-500 italic p-3 text-center">
+            <div className="text-xs text-slate-500 italic p-6 text-center">
               Nenhuma NAP atende aos filtros atuais.
             </div>
           )}
           {ranked.map((n, i) => {
             const active = n.prefixo_nap === selectedPrefixo;
+            const isTop = i === 0;
             const filaEstim = n.livres * multiplicador;
             const receita = n.livres * TICKET_MEDIO;
+
             return (
               <div
                 key={n.prefixo_nap}
                 className={[
-                  "rounded-md border p-2.5 transition-colors",
-                  active
-                    ? "bg-cyan-500/10 border-cyan-500/40 ring-1 ring-cyan-500/30"
-                    : "bg-slate-950/40 border-white/5 hover:bg-slate-900/60 hover:border-white/10",
+                  "rounded-xl border p-4 transition-all",
+                  isTop
+                    ? "bg-gradient-to-br from-emerald-500/10 via-slate-900/60 to-slate-950/80 border-emerald-500/40 shadow-[0_0_24px_rgba(16,185,129,0.15)]"
+                    : active
+                      ? "bg-cyan-500/10 border-cyan-500/40 ring-1 ring-cyan-500/30"
+                      : "bg-slate-950/50 border-white/10 hover:bg-slate-900/60 hover:border-white/20",
                 ].join(" ")}
               >
-                <div className="flex items-start gap-2">
-                  <div className="text-[10px] font-mono text-slate-500 mt-0.5 w-5 tabular-nums">
+                {/* Selo topo */}
+                {isTop ? (
+                  <div className="flex items-center gap-1.5 mb-2.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                    <Flame className="h-3 w-3" />
+                    Recomendação nº 1
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 mb-2.5 text-[10px] font-mono text-slate-500">
                     #{i + 1}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-slate-100 truncate">
-                        {n.nome_exibido}
-                      </span>
-                      <Badge
-                        className="text-white border-0 h-4 text-[10px] px-1.5"
-                        style={{ backgroundColor: scoreColor(n.score) }}
-                      >
-                        {n.score}
-                      </Badge>
-                    </div>
-                    {n.bairro && (
-                      <div className="text-[10px] text-slate-500 truncate">{n.bairro}</div>
-                    )}
+                )}
 
-                    <div className="grid grid-cols-3 gap-1 mt-1.5 text-[10px]">
-                      <Stat icon={<Zap className="h-2.5 w-2.5" />} label="Livres" value={String(n.livres)} tone="cyan" />
-                      <Stat icon={<Target className="h-2.5 w-2.5" />} label="Fila est." value={String(filaEstim)} tone="fuchsia" />
-                      <Stat label="Receita" value={fmtBRL(receita)} tone="emerald" />
-                    </div>
-
-                    <Button
-                      size="sm"
-                      variant={active ? "default" : "outline"}
-                      onClick={() => onGoTo(n.prefixo_nap)}
-                      className={[
-                        "w-full h-7 mt-2 text-[11px]",
-                        active
-                          ? "bg-cyan-500 hover:bg-cyan-400 text-white"
-                          : "border-white/10 text-slate-200 hover:bg-white/5",
-                      ].join(" ")}
-                    >
-                      Ir para NAP <ArrowRight className="h-3 w-3 ml-1" />
-                    </Button>
+                {/* 1. Nome da NAP */}
+                <div className="text-base font-bold text-slate-50 leading-tight mb-1">
+                  {n.nome_exibido}
+                </div>
+                {n.bairro && (
+                  <div className="flex items-center gap-1 text-xs text-slate-400 mb-3">
+                    <MapPin className="h-3 w-3" /> {n.bairro}
                   </div>
+                )}
+
+                {/* 2. Receita potencial — hero metric */}
+                <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2.5 mb-2.5">
+                  <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-emerald-300/90 font-medium">
+                    💰 Receita potencial
+                  </div>
+                  <div className="text-xl font-bold text-emerald-300 tabular-nums leading-tight mt-0.5">
+                    {fmtBRL(receita)}
+                    <span className="text-xs font-normal text-emerald-400/70 ml-1">/mês</span>
+                  </div>
+                </div>
+
+                {/* 3+4. Portas / Oportunidades */}
+                <div className="grid grid-cols-2 gap-2 mb-2.5">
+                  <div className="rounded-lg bg-slate-900/70 border border-white/10 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      🟢 Portas livres
+                    </div>
+                    <div className="text-lg font-bold text-slate-50 tabular-nums leading-tight">
+                      {n.livres}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-900/70 border border-white/10 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      👥 Oportunidades
+                    </div>
+                    <div className="text-lg font-bold text-slate-50 tabular-nums leading-tight">
+                      {filaEstim}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. Score */}
+                <div className="flex items-center justify-between mb-3 px-1">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    ⭐ Score Comercial
+                  </div>
+                  <div
+                    className="text-sm font-bold tabular-nums px-2 py-0.5 rounded-md"
+                    style={{
+                      color: scoreColor(n.score),
+                      backgroundColor: `${scoreColor(n.score)}20`,
+                      border: `1px solid ${scoreColor(n.score)}40`,
+                    }}
+                  >
+                    {n.score}
+                  </div>
+                </div>
+
+                {/* 6. Botões */}
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => onGoTo(n.prefixo_nap)}
+                    className="flex-1 h-9 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs shadow-[0_4px_12px_rgba(16,185,129,0.35)] transition-all hover:shadow-[0_6px_16px_rgba(16,185,129,0.5)]"
+                  >
+                    Ver oportunidade
+                    <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={onNext}
+                    className="h-9 px-3 border-white/15 bg-slate-800/60 text-slate-200 hover:bg-slate-700/80 hover:text-white hover:border-white/25 text-xs"
+                  >
+                    Próxima
+                    <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
+                  </Button>
                 </div>
               </div>
             );
@@ -134,26 +179,9 @@ export function BestOpportunitiesPanel({ naps, multiplicador, selectedPrefixo, o
         </div>
       </ScrollArea>
 
-      <div className="px-3 py-2 border-t border-white/5 text-[10px] text-slate-500">
-        Ordenado por Score Comercial · ticket estimado R$ {TICKET_MEDIO}
+      <div className="px-4 py-2 border-t border-white/5 text-[10px] text-slate-500 text-center">
+        Ordenado por Score · ticket estimado R$ {TICKET_MEDIO}/mês
       </div>
     </Card>
-  );
-}
-
-function Stat({
-  icon, label, value, tone,
-}: { icon?: React.ReactNode; label: string; value: string; tone: "cyan" | "fuchsia" | "emerald" }) {
-  const color =
-    tone === "cyan" ? "text-cyan-300"
-    : tone === "fuchsia" ? "text-fuchsia-300"
-    : "text-emerald-300";
-  return (
-    <div className="rounded bg-slate-900/60 border border-white/5 px-1.5 py-1">
-      <div className="flex items-center gap-0.5 text-[9px] uppercase tracking-wider text-slate-500">
-        {icon} {label}
-      </div>
-      <div className={`text-xs font-semibold ${color} tabular-nums truncate`}>{value}</div>
-    </div>
   );
 }
