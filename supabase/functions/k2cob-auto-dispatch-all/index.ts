@@ -139,7 +139,9 @@ function pickTemplate(
   today: Date,
 ): string | null {
   if (bucket === "atr_ate_7") return pickAtrAte7Template(vencimento, today);
-  if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d31_novo" : "k2cob_perdao_d31_fiel";
+  // 61+ dias sempre usa o template d61 — o d31 falava "há mais de um mês" e
+  // era enviado erroneamente para clientes com 2 meses reais em aberto.
+  if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
   if (bucket === "bloq_mais_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
   return BUCKET_RULES[bucket].defaultTemplate ?? null;
 }

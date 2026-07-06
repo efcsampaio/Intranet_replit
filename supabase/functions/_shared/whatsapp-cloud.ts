@@ -368,13 +368,15 @@ export function renderTemplatePreview(
         `K2 Network · Mensagem automática`
       );
     case "k2cob_perdao_d61_fiel":
-      // Persona Isabela — D+61 para cliente FIEL (>12 meses de casa).
-      // {{1}}=nome, {{2}}=valor, {{3}}=vencimento
+      // Persona Isabela — 61+ dias, cliente FIEL (>12 meses de casa).
+      // Oferta: paga o título mais antigo (R$${v[1]}, venc. ${v[2]}) e a
+      // K2 perdoa integralmente o(s) restante(s). {{1}}=nome {{2}}=valor do
+      // título mais antigo {{3}}=vencimento mais antigo.
       return (
         `Oi, ${v[0] || ""}! Aqui é a Isabela, da K2 Network 💙\n\n` +
-        `Você está com a gente há bastante tempo e essa parceria pesa muito por aqui. O boleto de R$${v[1] || ""} (venc. ${v[2] || ""}) já passou de 2 meses em aberto e, antes do encaminhamento para protesto, quero te oferecer uma *condição de perdão exclusiva pra clientes fiéis*:\n\n` +
-        `*Isenção total de multas e juros*, *parcelamento facilitado* do valor original e *religamento imediato* após a 1ª parcela. Sem burocracia, sem perder seu histórico.\n\n` +
-        `Posso te enviar o PIX agora pra encerrarmos isso hoje?\n` +
+        `Você está com a gente há bastante tempo e essa parceria pesa muito por aqui. Já são mais de 2 meses com boleto em aberto e, antes do encaminhamento para protesto, quero te oferecer uma *condição exclusiva pra clientes fiéis*:\n\n` +
+        `👉 Você paga *apenas o título mais antigo* — R$${v[1] || ""} (venc. ${v[2] || ""}) — e a K2 *perdoa integralmente o restante em aberto*. Religamento imediato após o pagamento, sem multas, sem juros, sem parcelamento, sem burocracia.\n\n` +
+        `Posso te enviar o PIX desse único título agora pra encerrarmos isso hoje?\n` +
         `K2 Network · Mensagem automática`
       );
     case "retencaofinalespecial1":

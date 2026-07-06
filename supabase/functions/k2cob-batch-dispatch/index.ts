@@ -82,7 +82,12 @@ function pickTemplate(
     return dias <= 3 ? "k2cob_lembrete_suave_d2" : "k2cob_aviso_corte_d6";
   }
   if (bucket === "bloq_31_60") {
-    return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d31_novo" : "k2cob_perdao_d31_fiel";
+    // Cliente com 61+ dias JÁ passou de 2 meses em aberto — usar sempre o
+    // template d61 (fraseologia "há mais de 2 meses" + oferta pague-1-perdoa-1
+    // pra fiéis). O d31_fiel/retencao_d31_novo, cuja copy diz "há mais de um
+    // mês", só faz sentido em 31–60 dias, faixa que hoje não é coberta por
+    // bucket próprio — mantido no ALLOWED_TEMPLATES só por histórico.
+    return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
   }
   if (bucket === "bloq_mais_60") {
     return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
