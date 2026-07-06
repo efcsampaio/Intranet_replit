@@ -15,6 +15,7 @@ import {
 import { botDispatchGuard } from "../_shared/business-hours.ts";
 import {
   loadBlacklist,
+  loadOptouts,
   loadRetencaoFinalProtegidos,
   normalizeBlacklistPhone,
 } from "../_shared/blacklist.ts";
@@ -179,9 +180,10 @@ async function dispatchBucket(
   // o Set fica incompleto e o cron reenvia template no dia seguinte para o
   // mesmo contrato. Já aconteceu (ver JOSE CLAILSON / contrato 10486).
   const cutoff = new Date(Date.now() - cooldownDays * 24 * 60 * 60 * 1000).toISOString();
-  const [bl, rf] = await Promise.all([
+  const [bl, rf, optouts] = await Promise.all([
     loadBlacklist(admin),
     loadRetencaoFinalProtegidos(admin),
+    loadOptouts(admin),
   ]);
   // Cooldown agora é por (contrato, template_name): assim o mesmo contrato no
   // bucket atr_ate_7 pode receber lembrete_d2 em D+1 E aviso_d6 em D+6 sem
@@ -247,6 +249,8 @@ async function dispatchBucket(
       if (!rawPhone) { skipped++; continue; }
       if (bl.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId })) { skipped++; continue; }
       if (rf.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId })) { skipped++; continue; }
+      if (phoneE164 && optouts.has(phoneE164)) { skipped++; continue; }
+
 
       const templateName = pickTemplate(
         bucket,
