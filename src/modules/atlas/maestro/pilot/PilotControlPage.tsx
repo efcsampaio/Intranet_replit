@@ -50,6 +50,9 @@ function Inner() {
     const t = setInterval(load, 10_000);
     return () => clearInterval(t);
   }, [campaignId]);
+  useEffect(() => {
+    if (campaign) setChecklistComplete(isChecklistComplete(campaign, loadChecklistState(campaign.id)));
+  }, [campaign]);
 
   const isReal = !!campaign?.pilot_confirmed_at && campaign.dry_run === false;
   const progressPct = useMemo(() => {
