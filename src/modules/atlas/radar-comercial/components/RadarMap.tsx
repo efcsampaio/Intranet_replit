@@ -99,6 +99,11 @@ export function RadarMap({ filters, onAddressPick, onNapPick, focus, extraLeads 
     });
   }, [napsCom, filters]);
 
+  // Emite a lista filtrada para consumidores externos (painel de oportunidades).
+  useEffect(() => {
+    onFilteredNapsChange?.(napsFiltrados);
+  }, [napsFiltrados, onFilteredNapsChange]);
+
   // Heatmap: pontos ponderados apenas nas NAPs filtradas (peso = score * livres).
   const heatPoints: Array<[number, number, number]> = filters.layer_heatmap
     ? napsFiltrados.map((n) => [n.lat, n.lng, Math.min((n.score / 100) * Math.min(n.livres / 10, 1) + 0.1, 1)] as [number, number, number])
