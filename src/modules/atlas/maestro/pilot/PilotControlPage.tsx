@@ -8,7 +8,8 @@ import { TenantProvider } from "@/modules/atlas/tenant/TenantContext";
 import { MaestroProvidersProvider, useMaestro } from "../providers/MaestroProvidersContext";
 import type { Campaign, CampaignLead, PilotStats } from "../providers/types";
 import { PilotConfirmDialog } from "./PilotConfirmDialog";
-import { ArrowLeft, Loader2, Pause, Play, Rocket, Square, Send, CheckCircle2, XCircle } from "lucide-react";
+import { PilotChecklist, isChecklistComplete, loadChecklistState } from "./PilotChecklist";
+import { ArrowLeft, Loader2, Lock, Pause, Play, Rocket, Square, Send, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 function Kpi({ label, value, hint, tone }: { label: string; value: string | number; hint?: string; tone?: string }) {
