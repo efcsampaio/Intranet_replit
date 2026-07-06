@@ -10,8 +10,9 @@ import { RadarSearchBar } from "./components/RadarSearchBar";
 import { RadarFilters, DEFAULT_FILTERS, type RadarFilterState } from "./components/RadarFilters";
 import { RadarMap } from "./components/RadarMap";
 import { AddressSidebar } from "./components/AddressSidebar";
+import { AtlasTechPanel } from "./components/AtlasTechPanel";
 import { useRadarKpis } from "./hooks/useRadarKpis";
-import type { AddressDetail } from "@/modules/atlas/providers/types";
+import type { AddressDetail, Lead } from "@/modules/atlas/providers/types";
 
 function RadarComercialShell() {
   const { erp } = useRadarProviders();
