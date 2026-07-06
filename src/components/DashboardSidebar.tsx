@@ -14,6 +14,7 @@ import {
   MessagesSquare,
   Radar,
   Music,
+  Bot,
   X,
 } from "lucide-react";
 
@@ -25,6 +26,7 @@ type MenuId = "home" | "vendas" | "atlas" | "financeiro" | "historico" | "settin
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
+  { id: "atlas", icon: Bot, label: "Copilot", configurable: true, route: "/atlas/copilot" },
   { id: "atlas", icon: Radar, label: "Radar", configurable: true, route: "/atlas/radar-comercial" },
   { id: "atlas", icon: Music, label: "Maestro", configurable: true, route: "/atlas/maestro" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },

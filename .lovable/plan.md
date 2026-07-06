@@ -1,135 +1,139 @@
+# Sprint 3 · Atlas Copilot
 
-# Atlas · Maestro — Orquestrador de Campanhas Comerciais
+Novo módulo que passa a ser a **home do Projeto Atlas**. Nesta Sprint **não** implementamos IA — só a infraestrutura (schema, providers, services, UI) que permitirá plugar IA depois. Todo Insight nesta versão vem de **regras determinísticas** rodando sobre dados já existentes (Radar, Maestro, NAPs, campanhas).
 
-Módulo novo que transforma as oportunidades geradas pelo Radar Comercial em campanhas rastreáveis. Nesta primeira versão **nenhum disparo real acontece**: todo envio é simulado (dry-run) e todo evento fica registrado para depois plugar a API oficial da Meta que já existe na intranet.
-
-Rota nova: `/atlas/maestro`. Acesso restrito a `edson@k2network.com.br` (mesma regra do Atlas, via `NAP_MONITOR_EMAILS` / guard existente do Atlas).
+Rota: `/atlas/copilot`. Acesso: mesma regra do Atlas (Edson por enquanto). Redirect: `/atlas` → `/atlas/copilot`, e o item de menu "Atlas" passa a apontar para o Copilot; Radar Comercial e Maestro viram sub-itens.
 
 ---
 
 ## 1. Backend — schema
 
-Migração única criando todas as tabelas em `public` com GRANTs + RLS (leitura para `authenticated`, escrita via service_role no MVP; policies restritas por `tenant_id` e `created_by`).
+Migração única, seguindo o padrão do projeto (GRANTs + RLS + trigger updated_at).
 
-**`atlas_campaigns`**
-- `id`, `tenant_id`, `name`, `source` (`radar_nap` | `manual` | `import`), `source_nap_id`, `status` (`draft` | `ready` | `running` | `paused` | `finished` | `archived`), `flow_id`, `template_id`, `assigned_to`, `rules` (jsonb), `metrics_cache` (jsonb), `dry_run` (bool default true), `created_by`, `created_at`, `started_at`, `finished_at`, `updated_at`.
+**Enums**
+- `atlas_insight_category`: `comercial`, `campanhas`, `financeiro`, `infraestrutura`, `expansao`, `churn`, `operacional`, `executivo`.
+- `atlas_insight_priority`: `critica`, `alta`, `media`, `baixa`.
+- `atlas_insight_status`: `novo`, `visto`, `em_andamento`, `concluido`, `ignorado`, `expirado`.
+- `atlas_insight_impact`: `receita_alta`, `receita_media`, `reducao_churn`, `economia_operacional`, `baixo`.
+- `atlas_insight_source`: `rule_engine`, `ai` (reservado), `manual`.
+- `atlas_action_status`: `pendente`, `em_andamento`, `concluida`, `descartada`.
 
-**`atlas_campaign_leads`**
-- `id`, `campaign_id`, `address_key`, `lead_ref` (jsonb: endereço/score do Radar), `phone`, `whatsapp`, `current_stage` (enum funil), `status` (`pending` | `active` | `won` | `lost` | `opt_out`), `assigned_to`, `last_interaction_at`, `next_action_at`, `attempts`, `fail_reason`, `created_at`, `updated_at`.
-- Enum `atlas_funnel_stage`: `selecionado`, `disparo_simulado`, `falha`, `entregue`, `interagiu`, `venceu`, `parou_interagir`, `sem_interacao_48h`, `reimpacto_agendado`, `perdido`, `opt_out`.
+**`atlas_insights`**
+`id`, `tenant_id`, `categoria`, `prioridade`, `status`, `titulo`, `descricao`, `impacto`, `confianca` (int 0-100), `modulo` (`radar`|`maestro`|`financeiro`|...), `origem` (`atlas_insight_source`), `rule_key` (dedupe), `entity_ref` (jsonb: `{ type, id, label }`), `acao_recomendada` (jsonb: `[{label, kind, target}]`), `payload` (jsonb), `expires_at`, `dismissed_by`, `dismissed_at`, `created_at`, `updated_at`. Unique parcial `(tenant_id, rule_key)` onde `status not in ('concluido','ignorado','expirado')` para não duplicar.
 
-**`atlas_campaign_events`**
-- `id`, `campaign_id`, `campaign_lead_id`, `event_type` (`created`, `dry_send`, `delivered_sim`, `failed_sim`, `stage_change`, `assigned`, `note`, `webhook_in`), `payload` (jsonb), `created_by`, `created_at`.
+**`atlas_actions`** (Action Center)
+`id`, `tenant_id`, `insight_id` (nullable), `titulo`, `descricao`, `prioridade`, `modulo`, `assigned_to` (uuid), `due_at`, `status`, `result_metric` (jsonb: `{ tipo, valor, unidade }`), `executed_at`, `executed_by`, `created_at`, `updated_at`.
 
-**`atlas_flows`**
-- `id`, `tenant_id`, `name`, `description`, `status` (`draft` | `active` | `archived`), `created_by`, timestamps.
+**`atlas_timeline_events`**
+`id`, `tenant_id`, `event_type` (`campaign_created`, `leads_found`, `nap_score_changed`, `campaign_efficiency_drop`, `insight_generated`, `action_executed`, ...), `titulo`, `descricao`, `entity_ref` (jsonb), `modulo`, `severity` (`info`|`warn`|`success`), `payload` (jsonb), `created_at`. Índice por `(tenant_id, created_at desc)`.
 
-**`atlas_flow_steps`**
-- `id`, `flow_id`, `step_order`, `step_type` (`send_template` | `wait` | `branch` | `assign_human` | `end`), `template_id`, `wait_hours`, `condition` (jsonb), `next_step_id`, timestamps.
+**`atlas_copilot_runs`** (telemetria do rule engine)
+`id`, `tenant_id`, `run_type` (`insights` | `timeline`), `started_at`, `finished_at`, `insights_generated`, `insights_updated`, `errors` (jsonb), `duration_ms`.
 
-**`atlas_wa_templates`** (cache local de templates da Meta — populado manualmente ou por função futura)
-- `id`, `tenant_id`, `meta_name`, `language`, `category`, `body_preview`, `variables` (jsonb), `status` (`approved` | `pending` | `disabled`), `raw` (jsonb), timestamps.
-
-Todas as tabelas recebem `GRANT SELECT ON ... TO authenticated`, `GRANT ALL TO service_role`, e trigger `updated_at`.
+RLS: leitura para `authenticated` com `tenant_id` do usuário (segue o padrão do Atlas), escrita via `service_role`. GRANTs explícitos para `authenticated` (SELECT + UPDATE limitado a `status`/`dismissed_*` em `atlas_insights` e `atlas_actions`) e `ALL` para `service_role`.
 
 ---
 
-## 2. Edge Functions (todas dry-run)
+## 2. Edge Functions
 
-- **`atlas-maestro-create-campaign`** — recebe `{ nap_prefixo, opportunities[], name, flow_id?, template_id?, assigned_to? }`, cria `campaign` (`status=draft`, `dry_run=true`) e insere `campaign_leads` no stage `selecionado`. Registra evento `created` com o snapshot vindo do Radar.
-- **`atlas-maestro-simulate-dispatch`** — recebe `campaign_id`; para cada lead em `selecionado`/`reimpacto_agendado` gera evento `dry_send`, sorteia determinísticamente `entregue`/`falha` (por padrão 100% entregue no MVP), muda stage e agenda `next_action_at = now()+48h`. Atualiza `metrics_cache`.
-- **`atlas-maestro-tick`** (cron 15min, respeitando guardrails IXC — apenas leitura de tabelas Atlas) — varre `campaign_leads` com `next_action_at <= now()`: aplica regras (48h sem interação → `sem_interacao_48h` + `reimpacto_agendado`; parou de interagir → agenda Template B; venceu → encerra e emite evento `won`). Nunca envia de verdade.
-- **`atlas-maestro-webhook-sim`** — endpoint para simular eventos da Meta (`delivered`, `read`, `reply`, `failed`, `opt_out`) contra um lead específico. Serve para QA e para o dev poder testar o funil sem tocar na Meta.
-- **`atlas-maestro-templates-sync`** — stub que lê `atlas_wa_templates` (não chama Meta ainda). Deixa contrato pronto para plugar `GRAPH_API` no futuro.
+Todas em `supabase/functions/`, CORS via `npm:@supabase/supabase-js@2/cors`, dry-run friendly.
 
-Nenhuma delas chama `whatsapp-cloud` / Evolution. `MetaWhatsAppProvider` no frontend também inicia com `dryRun=true`.
+- **`atlas-copilot-generate-insights`** — orquestra o `InsightEngine`: roda todas as regras cadastradas, faz upsert por `rule_key`, marca como `expirado` o que não foi mais gerado. Registra em `atlas_copilot_runs`. Regras iniciais (leem tabelas existentes, sem tocar em IXC direto):
+  1. **NAP com alto potencial** — `atlas_nap_score` top N por score + `nap_ocupacao.livres > 0`.
+  2. **Campanha perdeu eficiência** — `atlas_campaigns.metrics_cache` com queda de taxa de interação semana vs. semana.
+  3. **Região com potencial de expansão** — bairros com muitas oportunidades Data Stone sem cobertura (`atlas_campaign_leads` fora de NAP).
+  4. **Clientes em risco de churn** — usa `churn_campaigns` / `k2cob_contratos_alvo` já existentes (só leitura agregada).
+  5. **Fila do Radar parada** — NAPs com score alto e nenhuma campanha criada há > 14 dias.
+- **`atlas-copilot-timeline-collector`** — pooling de eventos recentes (campanhas criadas, leads Data Stone importados, score recalculado, insights novos) e materializa em `atlas_timeline_events`.
+- **`atlas-copilot-search`** — busca estruturada sobre NAPs / campanhas / bairros (SQL parametrizado, whitelist de intents). Sem LLM. Retorna resultado + insight relacionado.
+- **`atlas-copilot-action-execute`** — recebe `action_id`, aplica side-effect determinístico (ex.: abrir campanha no Maestro devolve URL, marcar action como `concluida`, gerar `atlas_timeline_events` de `action_executed`). Nada que dispare WhatsApp real.
+
+Cron: `generate-insights` e `timeline-collector` a cada 15 min (respeitando guardrails IXC — só leem tabelas Atlas/campanhas).
 
 ---
 
 ## 3. Providers (frontend)
 
-Novo namespace `src/modules/atlas/maestro/providers/`:
+`src/modules/atlas/copilot/providers/`:
 
-- `types.ts` — interfaces `CampaignProvider`, `CampaignEventProvider`, `FlowProvider`, `TemplateProvider`, `WhatsAppProvider` (com `dryRun`, `send(templateId, to, vars)`, `subscribeEvents()`).
-- `k2/K2CampaignProvider.ts` — Supabase real (tabelas acima).
-- `k2/K2FlowProvider.ts`, `k2/K2TemplateProvider.ts`, `k2/K2CampaignEventProvider.ts`.
-- `meta/MetaWhatsAppProvider.ts` — implementação com `dryRun=true` fixo; método `send` retorna `{ ok: true, simulated: true }` e registra evento via `CampaignEventProvider`.
-- `mock/MockCampaignProvider.ts` — dados sintéticos para dev sem Cloud.
-- `MaestroProvidersContext.tsx` — bundle análogo ao `RadarProvidersContext`.
+- `types.ts` — `CopilotProvider`, `InsightProvider`, `RecommendationProvider`, `ActionProvider`, `TimelineProvider`, `CopilotSearchProvider`.
+- `k2/K2InsightProvider.ts`, `K2ActionProvider.ts`, `K2TimelineProvider.ts`, `K2CopilotSearchProvider.ts` — Supabase real.
+- `mock/MockInsightProvider.ts`, `MockActionProvider.ts`, `MockTimelineProvider.ts` — dados sintéticos para dev.
+- `CopilotProvidersContext.tsx` — mesmo padrão de `RadarProvidersContext` / `MaestroProvidersContext`.
+
+Providers não sabem de UI e a UI não sabe de Supabase.
 
 ---
 
 ## 4. Serviços (regras puras, testáveis)
 
-`src/modules/atlas/maestro/services/`:
+`src/modules/atlas/copilot/services/`:
 
-- `FunnelStageMachine.ts` — transições permitidas + guardas.
-- `CampaignRulesEngine.ts` — aplica JSON de regras (falha temporária vs. inválida, 48h, reimpacto, encerrar quando venceu).
-- `CampaignMetricsCalculator.ts` — deriva KPIs (`entregues`, `interações`, `taxa_entrega`, `taxa_interação`, `taxa_conversão`).
-- `LeadFeedbackToRadar.ts` — quando lead vira `venceu`, marca `address_key` para retroalimentar o score do Radar (grava em `atlas_nap_score.componentes` numa próxima iteração; MVP só emite evento).
+- `PriorityCalculator.ts` — combina impacto + confiança + recência → prioridade.
+- `ConfidenceCalculator.ts` — score 0-100 a partir de sinais (tamanho amostra, recência, ocupação, delta métrica).
+- `ImpactCalculator.ts` — mapeia categoria + payload → enum `atlas_insight_impact`.
+- `InsightEngine.ts` — registry de regras (`InsightRule[]`), roda contra providers, emite candidatos.
+- `RecommendationEngine.ts` — dado um Insight, gera lista de `acao_recomendada` (deep links para `/atlas/radar-comercial?nap=...`, `/atlas/maestro?campaign=...`, etc.).
+- `ActionGenerator.ts` — materializa Insights de alta prioridade como linhas em `atlas_actions`.
+- Regras individuais em `services/rules/*.ts` (uma por arquivo) — cada regra recebe providers via injeção, sem Supabase direto.
 
-Nenhum service importa Supabase — recebe providers via context.
-
----
-
-## 5. UI — `/atlas/maestro`
-
-`src/modules/atlas/maestro/MaestroPage.tsx` com shell no mesmo padrão do Radar (fundo `#040c20`, header com badge Beta, `TenantProvider` + `MaestroProvidersProvider`).
-
-Componentes em `src/modules/atlas/maestro/components/`:
-
-1. **`MaestroDashboard`** — cards agregados (campanhas ativas, leads em curso, taxa média de entrega/interação/conversão simuladas).
-2. **`CampaignList`** — tabela com status, origem (`radar_nap` mostra prefixo), template, funil resumido, ações (abrir, pausar, arquivar).
-3. **`CampaignFunnel`** — funil visual por stage com contagens + drill-down (lista de leads no stage).
-4. **`CampaignCreatorDialog`** — wizard 4 passos:
-   - Passo 1: origem (fila NAP vinda do Radar / import manual).
-   - Passo 2: seleção de leads (checkbox all/some).
-   - Passo 3: template + fluxo + vendedor.
-   - Passo 4: revisão + "Criar em modo simulação".
-5. **`TemplatePicker`** — lista `atlas_wa_templates`, mostra preview de variáveis.
-6. **`FlowBuilder`** — editor simples (lista ordenada de steps + form por step). Sem drag-and-drop no MVP.
-7. **`LeadTimeline`** — timeline de `atlas_campaign_events` de um lead.
-8. **`MaestroTechPanel`** — igual ao `AtlasTechPanel`: mostra estado do dry-run, últimas execuções do `tick`, contagem de eventos, erros.
-
-Guardas de rota: novo `AtlasMaestroGuard` reaproveita a checagem por e-mail já usada no Atlas.
-
-Sidebar/nav: adicionar item "Atlas · Maestro" abaixo de "Radar Comercial" apenas para e-mails autorizados.
+Cobertura de testes leve: `PriorityCalculator`, `ConfidenceCalculator`, uma regra sample (`NapHighPotentialRule`).
 
 ---
 
-## 6. Integração com o Radar Comercial
+## 5. UI — `/atlas/copilot`
 
-No `NapDetailPanel` / `OccupancyQueue`:
+Shell no mesmo padrão do Radar/Maestro (fundo `#040c20`, `TenantProvider` + `CopilotProvidersProvider`, header com badge Beta).
 
-- Adicionar botão **"Criar campanha"** acima da fila.
-- Modo de seleção: checkbox por lead + "selecionar todos".
-- Ao confirmar, abre `CampaignCreatorDialog` já pré-preenchido (`source=radar_nap`, `source_nap_id=prefixo`, leads = seleção).
-- Após criar, toast com link "Abrir no Maestro" → `/atlas/maestro?campaign=<id>`.
+Componentes em `src/modules/atlas/copilot/components/`:
 
-Nenhuma outra tela do Radar muda.
+1. **`CopilotGreeting`** — "Bom dia/Boa tarde, {nome}." + resumo do dia (contagens por prioridade). Saudação varia por hora local (SP).
+2. **`InsightSummaryStrip`** — 4 chips (Críticos / Altos / Médios / Baixos) clicáveis (filtram a lista).
+3. **`InsightFeed`** — lista de `InsightCard` ordenada por prioridade + confiança + criado. Sem tabela.
+4. **`InsightCard`** — título, descrição, badges (categoria, impacto, confiança %), botões de ação (Visualizar NAP, Criar campanha, Ignorar, Marcar como concluído). Ações chamam `ActionProvider.execute`.
+5. **`ActionCenter`** — lista compacta agrupada por prioridade, cada linha com botão "Executar" que abre o módulo alvo (`/atlas/maestro?campaign=...`, `/atlas/radar-comercial?nap=...`) e marca a action como `em_andamento`.
+6. **`CopilotTimeline`** — coluna direita, eventos recentes formatados como "HH:mm — Título".
+7. **`CopilotSearchBar`** — input global; chama `atlas-copilot-search`; devolve cards de resultado + insight relacionado.
+8. **`CopilotTechPanel`** — igual ao `AtlasTechPanel`: última execução do engine, contagem por categoria, regras ativas, erros.
+
+Layout: coluna principal (Greeting → SummaryStrip → SearchBar → InsightFeed → ActionCenter) + coluna lateral (Timeline + TechPanel). Responsivo: colunas empilham no mobile.
+
+Sem gráficos tradicionais. Cada Insight tem CTA claro.
+
+Guard: reaproveita `AtlasGuard` (mesma checagem por e-mail). Sidebar: grupo "Atlas" com sub-itens Copilot (novo, marcado padrão), Radar Comercial, Maestro. `/atlas` redireciona para `/atlas/copilot`.
+
+---
+
+## 6. Integrações leves com módulos existentes
+
+- **Radar Comercial**: passa a emitir `atlas_timeline_events` quando uma NAP tem score recalculado e quando uma fila é criada; nenhuma mudança de UI.
+- **Maestro**: emite `campaign_created` / `campaign_efficiency_drop` na tabela de timeline; o `metrics_cache` já existente alimenta a regra de queda de eficiência.
+- **Radar Financeiro / Churn**: só leitura das tabelas já existentes; nenhuma mudança nelas.
+
+Nenhum módulo existente muda de comportamento — só ganha "hooks" de escrita idempotentes na timeline.
 
 ---
 
 ## 7. Ordem de entrega
 
-1. Migração (tabelas + enum + grants + RLS + triggers).
-2. Edge functions dry-run (`create-campaign`, `simulate-dispatch`, `tick`, `webhook-sim`, `templates-sync` stub) + cron do `tick`.
-3. Providers + services + `MaestroProvidersContext`.
-4. UI Maestro (dashboard, list, funil, wizard, template picker, flow builder simples, timeline, tech panel) + guard/route/nav.
-5. Botão "Criar campanha" na fila do Radar → wizard pré-preenchido.
+1. Migração (enums + 4 tabelas + grants + RLS + triggers + índices).
+2. Edge functions (`generate-insights`, `timeline-collector`, `search`, `action-execute`) + cron.
+3. Providers + services + regras iniciais + `CopilotProvidersContext`.
+4. UI Copilot (greeting, summary strip, feed, action center, timeline, search bar, tech panel) + guard/rota/nav + redirect `/atlas`.
+5. Hooks de timeline em Radar/Maestro.
 
 ---
 
-## Fora deste escopo (próximas iterações)
+## Fora deste escopo
 
-- Disparo real via Meta Cloud (hoje já existe no CRM, mas Maestro fica dry-run).
-- Flow builder visual drag-and-drop.
-- Retroalimentação automática do score do Radar quando lead vira `venceu` (fica só como evento).
-- Atribuição por múltiplos vendedores / roteamento por carteira.
-- Import CSV de leads fora do Radar.
+- IA (LLM/embeddings) — só a fenda: `origem='ai'` e providers plugáveis.
+- Notificações push do Copilot.
+- Copilot móvel dedicado.
+- Ranking de vendedores / gamificação.
+- Ações que disparem WhatsApp real.
 
 ## Confirmações
 
-- OK criar tudo já em `dry_run=true` sem qualquer botão que force envio real nesta versão?
-- OK restringir acesso ao Maestro somente ao Edson agora (mesmo padrão do Atlas)?
-- Confirma o enum de stages exatamente como listado (11 estados)?
+- OK o Copilot virar **home do Atlas** (`/atlas` → `/atlas/copilot`) e Radar/Maestro descerem no menu?
+- OK manter acesso restrito ao Edson nesta primeira versão (mesma regra do Atlas)?
+- OK as 5 regras iniciais listadas (NAP potencial, queda de campanha, expansão, churn, fila parada) — quer alguma a mais/menos?
