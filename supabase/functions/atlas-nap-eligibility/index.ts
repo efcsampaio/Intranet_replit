@@ -368,17 +368,38 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
 
   let candidatas = 0;
+  let discardedSemGeo = 0;
   for (const l of dedup) {
     const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
     const clienteAtivo = ativos.has(k);
     let dist: number | null = null;
     if (l.latitude != null && l.longitude != null) {
       dist = Math.round(haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude }));
+      // Rastrear lead mais próximo (independente de descarte)
+      if (stages.nearest_lead == null || dist < stages.nearest_lead.distancia_m) {
+        stages.nearest_lead = {
+          endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
+          cep: l.cep || "",
+          distancia_m: dist,
+        };
+      }
     }
     let motivo: string | null = null;
-    if (clienteAtivo) { stages.discarded_active_clients++; motivo = "cliente_ativo"; }
-    else if (dist != null && dist > raio) { stages.discarded_out_of_radius++; motivo = "fora_do_raio"; }
-    else { candidatas++; }
+    if (clienteAtivo) {
+      stages.discarded_active_clients++;
+      motivo = "cliente_ativo";
+    } else if (dist != null && dist > raio) {
+      stages.discarded_out_of_radius++;
+      motivo = "fora_do_raio";
+    } else if (dist == null) {
+      // Sem geo — o lead pode estar dentro ou fora do raio, não temos como saber.
+      // Contabilizamos como candidato (assumido dentro do CEP) mas registramos amostra.
+      candidatas++;
+      motivo = "sem_geo_lead";
+      discardedSemGeo++;
+    } else {
+      candidatas++;
+    }
     if (motivo && stages.discarded_samples.length < 10) {
       stages.discarded_samples.push({
         endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
@@ -394,12 +415,13 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   base.opportunities_count = candidatas;
 
   if (candidatas === 0) {
+    // Distinguimos motivo final observando as contagens reais
+    let finalReason = "sem_candidatos_no_raio";
+    if (stages.discarded_active_clients > 0 && stages.discarded_out_of_radius === 0) {
+      finalReason = "somente_clientes_ativos";
+    }
     return {
-      row: {
-        ...base,
-        reason: stages.discarded_active_clients > 0 ? "somente_clientes_ativos" : "sem_candidatos_no_raio",
-        error: dsError,
-      },
+      row: { ...base, reason: finalReason, error: dsError },
       stages,
     };
   }
