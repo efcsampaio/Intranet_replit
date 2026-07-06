@@ -1,0 +1,1 @@
+DELETE FROM public.lembrete_sorte_ultima_chamada_outreach WHERE data_vencimento='2026-07-06' AND wa_status='failed';
