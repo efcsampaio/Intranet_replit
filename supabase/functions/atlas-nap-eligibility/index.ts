@@ -96,6 +96,14 @@ interface StageLog {
   discarded_out_of_radius: number;
   final_opportunities: number;
   cidade_usada: string;
+  // Auditoria espacial (P0)
+  nap_lat: number | null;
+  nap_lng: number | null;
+  raio_usado_m: number;
+  menor_distancia_m: number | null;
+  rua_mais_proxima: string | null;
+  bairro_rua_mais_proxima: string | null;
+  top_ruas_proximas: Array<{ nome: string; bairro: string | null; dist_m: number }>;
 }
 
 interface EligibilityRow {
