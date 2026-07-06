@@ -10,8 +10,8 @@ const corsHeaders = {
 };
 
 const DEFAULT_BASE = "https://api.datastone.com.br/v1";
-const MAX_CEPS = 50;
-const CEP_CONCURRENCY = 4;
+const MAX_QUERIES = 50; // cap de queries (cep+address) por chamada
+const QUERY_CONCURRENCY = 6;
 
 // ---------- Normalização ----------
 function stripAccents(s: string): string {
@@ -274,33 +274,84 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const rawCeps: unknown = body?.ceps;
     const bbox = body?.bbox ?? null;
-    if (!Array.isArray(rawCeps)) {
-      return new Response(JSON.stringify({ error: "ceps deve ser array" }), {
+
+    // Aceita dois formatos:
+    //   1) legado: { ceps: string[] }
+    //   2) novo:   { queries: Array<{ cep, address?, uf? }> }
+    // O formato novo permite filtrar por rua no upstream (evita retornar
+    // centenas de leads espalhados em outros bairros do mesmo CEP genérico).
+    type Query = { cep: string; address: string; uf: string };
+    const rawQueries: unknown = body?.queries;
+    const rawCeps: unknown = body?.ceps;
+    let queries: Query[] = [];
+
+    const normalizeAddress = (s: unknown) =>
+      stripAccents(String(s ?? "").trim().toUpperCase())
+        .replace(/^(RUA|AVENIDA|AV\.?|TRAVESSA|ALAMEDA|ESTRADA|PRA[CÇ]A|RODOVIA)\s+/i, "")
+        .replace(/\s+/g, " ")
+        .slice(0, 120);
+
+    if (Array.isArray(rawQueries) && rawQueries.length > 0) {
+      const seen = new Set<string>();
+      for (const q of rawQueries as any[]) {
+        const cep = normCep(q?.cep);
+        if (cep.length !== 8 || cep === "00000000") continue;
+        const address = normalizeAddress(q?.address);
+        const uf = String(q?.uf ?? "").trim().toUpperCase().slice(0, 2);
+        const key = `${cep}|${address}|${uf}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        queries.push({ cep, address, uf });
+        if (queries.length >= MAX_QUERIES) break;
+      }
+    } else if (Array.isArray(rawCeps)) {
+      // Compat: converte lista de CEPs em queries sem address.
+      const seen = new Set<string>();
+      for (const c of rawCeps as any[]) {
+        const cep = normCep(c);
+        if (cep.length !== 8 || cep === "00000000") continue;
+        if (seen.has(cep)) continue;
+        seen.add(cep);
+        queries.push({ cep, address: "", uf: "" });
+        if (queries.length >= MAX_QUERIES) break;
+      }
+    } else {
+      return new Response(JSON.stringify({ error: "informe queries[] ou ceps[]" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const ceps = [...new Set(rawCeps.map((c) => normCep(c)).filter((c) => c.length === 8))].slice(0, MAX_CEPS);
-    if (ceps.length === 0) {
-      return new Response(JSON.stringify({ leads: [], stats: { leads_returned: 0, unique_addresses: 0, removed_by_active_client: 0, duration_ms: Date.now() - started, ceps: 0 } }), {
+
+    if (queries.length === 0) {
+      return new Response(JSON.stringify({
+        leads: [],
+        stats: {
+          leads_returned: 0, unique_addresses: 0, removed_by_active_client: 0,
+          duration_ms: Date.now() - started, ceps: 0, queries: 0, queries_with_address: 0,
+        },
+      }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Fanout controlado
+    const queriesWithAddress = queries.filter((q) => q.address.length > 0).length;
+
+    // Fanout controlado — cada query = 1 request Data Stone
     let lastStatus = 200;
     let apiError: string | null = null;
-    const perCep = await withConcurrency(ceps, CEP_CONCURRENCY, async (cep) => {
+    const perQuery = await withConcurrency(queries, QUERY_CONCURRENCY, async (q) => {
       try {
-        const resp = await fetch(`${DS_BASE}/persons/search/?zip_code=${cep}`, {
+        const params = new URLSearchParams({ zip_code: q.cep });
+        if (q.address) params.set("address", q.address);
+        if (q.uf) params.set("uf", q.uf);
+        const resp = await fetch(`${DS_BASE}/persons/search/?${params.toString()}`, {
           headers: { Authorization: `Token ${DS_KEY}`, Accept: "application/json" },
         });
         lastStatus = resp.status;
         if (!resp.ok) {
           const txt = await resp.text();
           apiError = `HTTP ${resp.status}: ${txt.slice(0, 200)}`;
-          console.warn(`[datastone] CEP ${cep} → ${apiError}`);
+          console.warn(`[datastone] ${q.cep}${q.address ? "/" + q.address : ""} → ${apiError}`);
           return [] as NormalizedLead[];
         }
         const json = await resp.json().catch(() => ({}));
@@ -309,24 +360,25 @@ Deno.serve(async (req) => {
           : Array.isArray(json?.data) ? json.data
           : Array.isArray(json?.persons) ? json.persons
           : [];
-        return items.flatMap((it) => normalizeItem(it, cep));
+        return items.flatMap((it) => normalizeItem(it, q.cep));
       } catch (e) {
         apiError = String((e as Error)?.message ?? e).slice(0, 200);
-        console.warn(`[datastone] CEP ${cep} erro: ${apiError}`);
+        console.warn(`[datastone] ${q.cep} erro: ${apiError}`);
         return [] as NormalizedLead[];
       }
     });
 
-    const flat = perCep.flat();
+    const flat = perQuery.flat();
     const deduped = deduplicate(flat);
     const removed = await markK2Clients(userClient, deduped);
     const durationMs = Date.now() - started;
+    const uniqueCeps = new Set(queries.map((q) => q.cep)).size;
 
     // Log
     await userClient.from("datastone_query_log" as any).insert({
       requester_id: user.id,
       provider: "datastone",
-      ceps,
+      ceps: Array.from(new Set(queries.map((q) => q.cep))),
       bbox,
       leads_returned: flat.length,
       unique_addresses: deduped.length,
@@ -343,7 +395,9 @@ Deno.serve(async (req) => {
         unique_addresses: deduped.length,
         removed_by_active_client: removed,
         duration_ms: durationMs,
-        ceps: ceps.length,
+        ceps: uniqueCeps,
+        queries: queries.length,
+        queries_with_address: queriesWithAddress,
         http_status: lastStatus,
         error: apiError,
       },

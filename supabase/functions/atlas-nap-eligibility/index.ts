@@ -19,7 +19,8 @@ const RAIO_DEFAULT = 300;
 const MAX_STREETS = 12;        // top ruas mais próximas por NAP
 const MAX_CEPS = 40;           // até 40 CEPs distintos por NAP (era 8 — cobertura curta)
 const MAX_VIACEP_PER_STREET = 25; // ViaCEP costuma retornar múltiplos CEPs por logradouro
-const CEP_CONCURRENCY = 6;
+const MAX_QUERIES = 50;        // cap absoluto de queries (cep × rua) enviadas à Data Stone
+const QUERY_CONCURRENCY = 6;
 const DS_TIMEOUT_MS = 8000;
 const VIACEP_TIMEOUT_MS = 6000;
 const DEFAULT_CIDADE = "São Bernardo do Campo";
@@ -32,6 +33,11 @@ function normNumero(s: unknown) {
   const raw = String(s ?? "").trim().toUpperCase();
   if (!raw || raw === "SN" || raw === "S/N") return "SN";
   return raw.replace(/\s+/g, "");
+}
+// Remove prefixo de tipo de logradouro (Rua/Av/etc) — Data Stone `address` bate melhor
+// só com o nome puro. Também remove acentos e uppercaseia.
+function stripStreetType(rua: string): string {
+  return normStr(rua).replace(/^(RUA|AVENIDA|AV\.?|TRAVESSA|ALAMEDA|ESTRADA|PRA[CÇ]A|RODOVIA)\s+/i, "").trim();
 }
 
 function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -116,6 +122,13 @@ interface StageLog {
   ceps_by_street: Array<{ rua: string; ceps: string[] }>;
   // Lead mais próximo (dentre os retornados pela Data Stone com geo)
   nearest_lead: { endereco: string; cep: string; distancia_m: number } | null;
+  // Estratégia CEP+rua (v3): quantas queries foram enviadas à Data Stone
+  queries_datastone: number;
+  queries_with_address: number;
+  // Leads antes do filtro Haversine (após dedup mas antes de descarte por raio/cliente)
+  leads_before_spatial_filter: number;
+  // Leads descartados por não bater com nenhuma rua no raio (motivo cep_generico)
+  leads_filtrados_por_rua: number;
 }
 
 interface EligibilityRow {
@@ -227,6 +240,8 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     discarded_samples: [],
     ceps_by_street: [],
     nearest_lead: null,
+    queries_datastone: 0, queries_with_address: 0,
+    leads_before_spatial_filter: 0, leads_filtrados_por_rua: 0,
   };
   const base: EligibilityRow = {
     prefixo_nap: String(nap.prefixo_nap),
@@ -302,13 +317,58 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
   base.has_addresses = true;
 
-  // 4) Data Stone
+  // 4) Data Stone — estratégia v3: CEP × rua (address) × UF
+  //
+  // Por que: `/persons/search/?zip_code=X` sozinho é ruidoso — um CEP genérico
+  // pode retornar 500+ leads espalhados por bairros distantes. Passar também
+  // `address=<rua>&uf=<UF>` faz o filtro no upstream e o dedup fica muito mais
+  // preciso, sem custo adicional de créditos (1 request = 1 crédito).
+  //
+  // Montagem: produto cartesiano {CEPs descobertos} × {ruas dentro do raio},
+  // deduplicado por (cep, address), com cap MAX_QUERIES.
+  type DsQuery = { cep: string; address: string; uf: string };
+  const dsQueries: DsQuery[] = [];
+  const dsSeen = new Set<string>();
+  // Prioridade: cada rua × todos seus CEPs (ceps_by_street). Depois complementa
+  // com CEPs "órfãos" (installation_contacts) sem address.
+  const streetCepMap = new Map<string, string[]>();
+  for (const s of stages.ceps_by_street) streetCepMap.set(s.rua, s.ceps);
+  outer: for (const s of streets) {
+    const addr = stripStreetType(s.nome);
+    const cepsRua = streetCepMap.get(s.nome) ?? [];
+    for (const cep of cepsRua) {
+      const key = `${cep}|${addr}`;
+      if (dsSeen.has(key)) continue;
+      dsSeen.add(key);
+      dsQueries.push({ cep, address: addr, uf: DEFAULT_UF });
+      if (dsQueries.length >= MAX_QUERIES) break outer;
+    }
+  }
+  // Complementa com CEPs de installation_contacts (sem address — fallback CEP puro)
+  if (dsQueries.length < MAX_QUERIES) {
+    for (const cep of ceps) {
+      const key = `${cep}|`;
+      if (dsSeen.has(key)) continue;
+      // Só adiciona CEP puro se nenhuma query com este CEP+address já existe
+      const hasWithAddr = [...dsSeen].some((k) => k.startsWith(`${cep}|`) && k !== key);
+      if (hasWithAddr) continue;
+      dsSeen.add(key);
+      dsQueries.push({ cep, address: "", uf: DEFAULT_UF });
+      if (dsQueries.length >= MAX_QUERIES) break;
+    }
+  }
+  stages.queries_datastone = dsQueries.length;
+  stages.queries_with_address = dsQueries.filter((q) => q.address.length > 0).length;
+
   let dsError: string | null = null;
-  const perCep = await withConcurrency(ceps, CEP_CONCURRENCY, async (cep) => {
+  const perQuery = await withConcurrency(dsQueries, QUERY_CONCURRENCY, async (q) => {
     stages.datastone_calls++;
     try {
+      const params = new URLSearchParams({ zip_code: q.cep });
+      if (q.address) params.set("address", q.address);
+      if (q.uf) params.set("uf", q.uf);
       const resp = await fetchWithTimeout(
-        `${dsBase}/persons/search/?zip_code=${cep}`,
+        `${dsBase}/persons/search/?${params.toString()}`,
         { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json" } },
         DS_TIMEOUT_MS,
       );
@@ -324,8 +384,8 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
       for (const it of items) {
         for (const a of extractAddresses(it)) {
           out.push({
-            key: `${normCep(a?.zip_code ?? a?.cep ?? cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
-            cep: normCep(a?.zip_code ?? a?.cep ?? cep),
+            key: `${normCep(a?.zip_code ?? a?.cep ?? q.cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
+            cep: normCep(a?.zip_code ?? a?.cep ?? q.cep),
             logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
             numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
             latitude: a?.latitude != null ? Number(a.latitude) : null,
@@ -350,11 +410,18 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   base.has_leads = true;
 
   // Dedup
-  const flat = perCep.flat();
+  const flat = perQuery.flat();
   const seen = new Set<string>();
   const dedup: any[] = [];
   for (const l of flat) { if (l.key && !seen.has(l.key)) { seen.add(l.key); dedup.push(l); } }
   stages.candidates_after_dedup = dedup.length;
+  stages.leads_before_spatial_filter = dedup.length;
+
+  // Filtro adicional: se o lead veio de query CEP-only (fallback) mas o
+  // logradouro NÃO bate com nenhuma das ruas dentro do raio, marca como
+  // "cep_generico" (fora do território atendido). Isso protege contra CEPs
+  // guarda-chuva que cobrem várias ruas.
+  const ruasNoRaioSet = new Set(streets.map((s) => stripStreetType(s.nome)));
 
   // 5) Clientes ativos
   const { data: cli } = await client
@@ -368,10 +435,11 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
 
   let candidatas = 0;
-  let discardedSemGeo = 0;
   for (const l of dedup) {
     const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
     const clienteAtivo = ativos.has(k);
+    const ruaNorm = stripStreetType(l.logradouro || "");
+    const ruaBateNoRaio = ruaNorm.length > 0 && ruasNoRaioSet.has(ruaNorm);
     let dist: number | null = null;
     if (l.latitude != null && l.longitude != null) {
       dist = Math.round(haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude }));
@@ -391,12 +459,15 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     } else if (dist != null && dist > raio) {
       stages.discarded_out_of_radius++;
       motivo = "fora_do_raio";
+    } else if (dist == null && !ruaBateNoRaio) {
+      // Sem geo E rua não é uma das que estão no raio → CEP genérico.
+      // Descarta explicitamente para não inflar oportunidades.
+      stages.leads_filtrados_por_rua++;
+      motivo = "cep_generico";
     } else if (dist == null) {
-      // Sem geo — o lead pode estar dentro ou fora do raio, não temos como saber.
-      // Contabilizamos como candidato (assumido dentro do CEP) mas registramos amostra.
+      // Sem geo mas a rua bate com o raio → aceita como candidato.
       candidatas++;
       motivo = "sem_geo_lead";
-      discardedSemGeo++;
     } else {
       candidatas++;
     }
@@ -410,6 +481,29 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
       });
     }
   }
+  stages.final_opportunities = candidatas;
+  base.active_clients_count = stages.discarded_active_clients;
+  base.opportunities_count = candidatas;
+
+  if (candidatas === 0) {
+    // Distinguimos motivo final observando as contagens reais
+    let finalReason = "sem_candidatos_no_raio";
+    if (stages.discarded_active_clients > 0
+        && stages.discarded_out_of_radius === 0
+        && stages.leads_filtrados_por_rua === 0) {
+      finalReason = "somente_clientes_ativos";
+    } else if (stages.leads_filtrados_por_rua > 0
+        && stages.discarded_out_of_radius === 0
+        && stages.discarded_active_clients === 0) {
+      finalReason = "somente_cep_generico";
+    }
+    return {
+      row: { ...base, reason: finalReason, error: dsError },
+      stages,
+    };
+  }
+  return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
+}
   stages.final_opportunities = candidatas;
   base.active_clients_count = stages.discarded_active_clients;
   base.opportunities_count = candidatas;
