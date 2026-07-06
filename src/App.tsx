@@ -79,7 +79,7 @@ const ROUTE_PERMISSION: Record<string, string> = {
 
 // Rotas gated que NÃO recebem o bypass de admin (liberadas explicitamente
 // por sidebar_item mesmo para administradores).
-const ADMIN_BYPASS_EXEMPT = new Set<string>(["/atlas/radar-comercial"]);
+const ADMIN_BYPASS_EXEMPT = new Set<string>(["/atlas/radar-comercial", "/atlas/maestro"]);
 
 
 
