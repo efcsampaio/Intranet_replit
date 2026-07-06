@@ -89,6 +89,268 @@ export type Database = {
         }
         Relationships: []
       }
+      atlas_campaign_events: {
+        Row: {
+          campaign_id: string
+          campaign_lead_id: string | null
+          created_at: string
+          created_by: string | null
+          event_type: string
+          id: string
+          payload: Json
+        }
+        Insert: {
+          campaign_id: string
+          campaign_lead_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          event_type: string
+          id?: string
+          payload?: Json
+        }
+        Update: {
+          campaign_id?: string
+          campaign_lead_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          event_type?: string
+          id?: string
+          payload?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atlas_campaign_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atlas_campaign_events_campaign_lead_id_fkey"
+            columns: ["campaign_lead_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_campaign_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atlas_campaign_leads: {
+        Row: {
+          address_key: string | null
+          assigned_to: string | null
+          attempts: number
+          campaign_id: string
+          created_at: string
+          current_stage: Database["public"]["Enums"]["atlas_funnel_stage"]
+          fail_reason: string | null
+          id: string
+          last_interaction_at: string | null
+          lead_ref: Json
+          next_action_at: string | null
+          phone: string | null
+          status: Database["public"]["Enums"]["atlas_lead_status"]
+          updated_at: string
+          whatsapp: string | null
+        }
+        Insert: {
+          address_key?: string | null
+          assigned_to?: string | null
+          attempts?: number
+          campaign_id: string
+          created_at?: string
+          current_stage?: Database["public"]["Enums"]["atlas_funnel_stage"]
+          fail_reason?: string | null
+          id?: string
+          last_interaction_at?: string | null
+          lead_ref?: Json
+          next_action_at?: string | null
+          phone?: string | null
+          status?: Database["public"]["Enums"]["atlas_lead_status"]
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Update: {
+          address_key?: string | null
+          assigned_to?: string | null
+          attempts?: number
+          campaign_id?: string
+          created_at?: string
+          current_stage?: Database["public"]["Enums"]["atlas_funnel_stage"]
+          fail_reason?: string | null
+          id?: string
+          last_interaction_at?: string | null
+          lead_ref?: Json
+          next_action_at?: string | null
+          phone?: string | null
+          status?: Database["public"]["Enums"]["atlas_lead_status"]
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atlas_campaign_leads_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atlas_campaigns: {
+        Row: {
+          assigned_to: string | null
+          created_at: string
+          created_by: string | null
+          dry_run: boolean
+          finished_at: string | null
+          flow_id: string | null
+          id: string
+          metrics_cache: Json
+          name: string
+          rules: Json
+          source: string
+          source_nap_id: string | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["atlas_campaign_status"]
+          template_id: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          dry_run?: boolean
+          finished_at?: string | null
+          flow_id?: string | null
+          id?: string
+          metrics_cache?: Json
+          name: string
+          rules?: Json
+          source?: string
+          source_nap_id?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["atlas_campaign_status"]
+          template_id?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          dry_run?: boolean
+          finished_at?: string | null
+          flow_id?: string | null
+          id?: string
+          metrics_cache?: Json
+          name?: string
+          rules?: Json
+          source?: string
+          source_nap_id?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["atlas_campaign_status"]
+          template_id?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atlas_campaigns_flow_id_fkey"
+            columns: ["flow_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_flows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atlas_campaigns_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_wa_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atlas_flow_steps: {
+        Row: {
+          condition: Json | null
+          created_at: string
+          flow_id: string
+          id: string
+          next_step_id: string | null
+          step_order: number
+          step_type: Database["public"]["Enums"]["atlas_flow_step_type"]
+          template_id: string | null
+          updated_at: string
+          wait_hours: number | null
+        }
+        Insert: {
+          condition?: Json | null
+          created_at?: string
+          flow_id: string
+          id?: string
+          next_step_id?: string | null
+          step_order: number
+          step_type: Database["public"]["Enums"]["atlas_flow_step_type"]
+          template_id?: string | null
+          updated_at?: string
+          wait_hours?: number | null
+        }
+        Update: {
+          condition?: Json | null
+          created_at?: string
+          flow_id?: string
+          id?: string
+          next_step_id?: string | null
+          step_order?: number
+          step_type?: Database["public"]["Enums"]["atlas_flow_step_type"]
+          template_id?: string | null
+          updated_at?: string
+          wait_hours?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atlas_flow_steps_flow_id_fkey"
+            columns: ["flow_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_flows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atlas_flows: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          name: string
+          status: Database["public"]["Enums"]["atlas_flow_status"]
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          status?: Database["public"]["Enums"]["atlas_flow_status"]
+          tenant_id?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          status?: Database["public"]["Enums"]["atlas_flow_status"]
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       atlas_nap_score: {
         Row: {
           componentes: Json
@@ -131,6 +393,48 @@ export type Database = {
             referencedColumns: ["prefixo_nap"]
           },
         ]
+      }
+      atlas_wa_templates: {
+        Row: {
+          body_preview: string | null
+          category: string | null
+          created_at: string
+          id: string
+          language: string
+          meta_name: string
+          raw: Json | null
+          status: Database["public"]["Enums"]["atlas_wa_template_status"]
+          tenant_id: string
+          updated_at: string
+          variables: Json
+        }
+        Insert: {
+          body_preview?: string | null
+          category?: string | null
+          created_at?: string
+          id?: string
+          language?: string
+          meta_name: string
+          raw?: Json | null
+          status?: Database["public"]["Enums"]["atlas_wa_template_status"]
+          tenant_id?: string
+          updated_at?: string
+          variables?: Json
+        }
+        Update: {
+          body_preview?: string | null
+          category?: string | null
+          created_at?: string
+          id?: string
+          language?: string
+          meta_name?: string
+          raw?: Json | null
+          status?: Database["public"]["Enums"]["atlas_wa_template_status"]
+          tenant_id?: string
+          updated_at?: string
+          variables?: Json
+        }
+        Relationships: []
       }
       bot_marketing_materials: {
         Row: {
@@ -4773,6 +5077,34 @@ export type Database = {
         | "supervisor"
         | "cobranca"
         | "pap"
+      atlas_campaign_status:
+        | "draft"
+        | "ready"
+        | "running"
+        | "paused"
+        | "finished"
+        | "archived"
+      atlas_flow_status: "draft" | "active" | "archived"
+      atlas_flow_step_type:
+        | "send_template"
+        | "wait"
+        | "branch"
+        | "assign_human"
+        | "end"
+      atlas_funnel_stage:
+        | "selecionado"
+        | "disparo_simulado"
+        | "falha"
+        | "entregue"
+        | "interagiu"
+        | "venceu"
+        | "parou_interagir"
+        | "sem_interacao_48h"
+        | "reimpacto_agendado"
+        | "perdido"
+        | "opt_out"
+      atlas_lead_status: "pending" | "active" | "won" | "lost" | "opt_out"
+      atlas_wa_template_status: "approved" | "pending" | "disabled"
       badge_tier: "bronze" | "prata" | "ouro" | "platina" | "diamante"
       outreach_engagement_level: "frio" | "morno" | "quente" | "muito_quente"
       outreach_next_status:
@@ -4967,6 +5299,37 @@ export const Constants = {
         "cobranca",
         "pap",
       ],
+      atlas_campaign_status: [
+        "draft",
+        "ready",
+        "running",
+        "paused",
+        "finished",
+        "archived",
+      ],
+      atlas_flow_status: ["draft", "active", "archived"],
+      atlas_flow_step_type: [
+        "send_template",
+        "wait",
+        "branch",
+        "assign_human",
+        "end",
+      ],
+      atlas_funnel_stage: [
+        "selecionado",
+        "disparo_simulado",
+        "falha",
+        "entregue",
+        "interagiu",
+        "venceu",
+        "parou_interagir",
+        "sem_interacao_48h",
+        "reimpacto_agendado",
+        "perdido",
+        "opt_out",
+      ],
+      atlas_lead_status: ["pending", "active", "won", "lost", "opt_out"],
+      atlas_wa_template_status: ["approved", "pending", "disabled"],
       badge_tier: ["bronze", "prata", "ouro", "platina", "diamante"],
       outreach_engagement_level: ["frio", "morno", "quente", "muito_quente"],
       outreach_next_status: [
