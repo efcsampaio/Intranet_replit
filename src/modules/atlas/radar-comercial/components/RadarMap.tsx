@@ -55,7 +55,7 @@ const DEFAULT_LAYERS: LayerOption[] = [
   { id: "potencial", label: "Áreas de potencial", color: "#c084fc", enabled: false },
 ];
 
-export function RadarMap({ filters, onAddressPick, focus }: Props) {
+export function RadarMap({ filters, onAddressPick, focus, extraLeads = [] }: Props) {
   const { customer, nap, lead, address } = useRadarProviders();
   const [bbox, setBbox] = useState<BoundingBox | null>(null);
   const [layers, setLayers] = useState<LayerOption[]>(DEFAULT_LAYERS);
