@@ -90,23 +90,6 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
     }
   }, []);
 
-  const [probing, setProbing] = useState(false);
-
-  const runProbe = useCallback(async (cep: string, address: string, uf: string) => {
-    setProbing(true);
-    setProbe(null);
-    try {
-      const { data, error } = await supabase.functions.invoke("datastone-probe", {
-        body: { cep, address, uf },
-      });
-      if (error) throw error;
-      setProbe(data as ProbeResult);
-    } catch (e: any) {
-      toast.error("Falha na sonda Data Stone", { description: String(e?.message ?? e) });
-    } finally {
-      setProbing(false);
-    }
-  }, []);
 
   const [result, setResult] = useState<NapEligibility | null>(null);
 
