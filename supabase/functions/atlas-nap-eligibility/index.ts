@@ -117,6 +117,13 @@ interface StageLog {
   ceps_by_street: Array<{ rua: string; ceps: string[] }>;
   // Lead mais próximo (dentre os retornados pela Data Stone com geo)
   nearest_lead: { endereco: string; cep: string; distancia_m: number } | null;
+  // Estratégia CEP+rua (v3): quantas queries foram enviadas à Data Stone
+  queries_datastone: number;
+  queries_with_address: number;
+  // Leads antes do filtro Haversine (após dedup mas antes de descarte por raio/cliente)
+  leads_before_spatial_filter: number;
+  // Leads descartados por não bater com nenhuma rua no raio (motivo cep_generico)
+  leads_filtrados_por_rua: number;
 }
 
 interface EligibilityRow {
