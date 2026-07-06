@@ -343,6 +343,7 @@ Deno.serve(async (req) => {
       error: apiError,
     });
 
+    console.log(`[opportunities] ${prefixo} source=${cepSource} ceps=${ceps.length} leads=${leads_returned} unique=${unique_addresses} dentro=${dentro.length} fora=${fora_cobertura} ativos=${ja_clientes} streets_scanned=${streetsScanned} streets_in_radius=${streetsInRadius} viacep_added=${viacepAdded}`);
     return new Response(JSON.stringify({
       nap,
       opportunities: top,
@@ -354,8 +355,13 @@ Deno.serve(async (req) => {
         duration_ms, raio_m, multiplicador, livres,
         limite_fila: cap,
         http_status: lastStatus, error: apiError,
+        cep_source: cepSource,
+        streets_scanned: streetsScanned,
+        streets_in_radius: streetsInRadius,
+        viacep_added: viacepAdded,
       },
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
   } catch (e) {
     console.error("[atlas-nap-opportunities] fatal:", e);
     return new Response(JSON.stringify({ error: String((e as Error)?.message ?? e) }), {
