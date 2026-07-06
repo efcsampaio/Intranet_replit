@@ -27,6 +27,7 @@ const REASON_LABEL: Record<string, string> = {
   sem_leads: "Data Stone respondeu, mas sem leads",
   somente_clientes_ativos: "Todos os leads já são clientes ativos",
   sem_candidatos_no_raio: "Leads existem mas fora do raio (300m)",
+  somente_cep_generico: "Todos os leads vieram de CEP genérico (rua não bate no raio)",
   erro_interno: "Erro interno na validação",
 };
 
@@ -36,10 +37,14 @@ const STAGE_LABELS: Array<[keyof NapEligibilityStages, string]> = [
   ["ceps_from_installation", "CEPs de installation_contacts"],
   ["ceps_from_viacep", "CEPs descobertos via ViaCEP"],
   ["ceps_total_unique", "CEPs únicos totais"],
+  ["queries_datastone", "Queries Data Stone (cep × rua)"],
+  ["queries_with_address", "Queries com filtro de rua"],
   ["datastone_calls", "Chamadas Data Stone"],
   ["datastone_ok", "Data Stone OK"],
   ["datastone_leads", "Leads retornados"],
   ["candidates_after_dedup", "Candidatos após dedup"],
+  ["leads_before_spatial_filter", "Leads antes do filtro espacial"],
+  ["leads_filtrados_por_rua", "Descartados (CEP genérico)"],
   ["discarded_active_clients", "Descartados (cliente ativo)"],
   ["discarded_out_of_radius", "Descartados (fora do raio)"],
   ["final_opportunities", "Oportunidades finais"],
