@@ -140,6 +140,8 @@ export interface NapEligibilityStages {
   queries_with_address?: number;
   leads_before_spatial_filter?: number;
   leads_filtrados_por_rua?: number;
+  // Rastreio ponta-a-ponta
+  request_id?: string;
 }
 
 export interface NapEligibility {
