@@ -589,6 +589,10 @@ Deno.serve(async (req) => {
         },
         reason,
         request_id: requestId,
+        opportunities_created,
+        opportunities_updated,
+        opportunities_total_in_nap,
+        persist_error: persistError,
       },
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
