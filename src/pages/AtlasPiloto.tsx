@@ -415,14 +415,15 @@ export default function AtlasPiloto() {
 
           {/* KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Kpi label="Oportunidades Criadas" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" />
-            <Kpi label="Disparos Realizados" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" />
-            <Kpi label="Respostas Recebidas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" />
+            <Kpi label="Oportunidades Criadas" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" onClick={() => setKpiDrill("criadas")} />
+            <Kpi label="Disparos Realizados" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" onClick={() => setKpiDrill("disparos")} />
+            <Kpi label="Respostas Recebidas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" onClick={() => setKpiDrill("respostas")} />
             <Kpi
               label="Taxa de Resposta"
               value={loading ? "…" : `${kpis.taxa.toFixed(1)}%`}
               icon={Percent}
               tone={kpis.taxa >= 20 ? "emerald" : kpis.taxa >= 5 ? "amber" : "red"}
+              onClick={() => setKpiDrill("taxa")}
             />
           </div>
 
