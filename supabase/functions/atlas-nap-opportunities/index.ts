@@ -420,20 +420,39 @@ Deno.serve(async (req) => {
     }
     const cpfs_enriched_with_address = enrichedRows.length;
 
-    // Pipe 6 — dedup final vs clientes_ixc por street+número
-    const finalRows: any[] = [];
+    // Pipe 6 — dedup por endereço COMPLETO (rua+número+complemento) e filtro por idade
+    const byFullAddr = new Map<string, any>();
     for (const r of enrichedRows) {
+      const fullKey = normStr(r.logradouro) + "|" + normNumero(r.numero) + "|" + normComplemento(r.complemento);
+      if (!byFullAddr.has(fullKey)) byFullAddr.set(fullKey, r);
+    }
+    const leads_after_dedup_by_full_address = byFullAddr.size;
+
+    // Filtro clientes ativos K2 (street+número, ignora complemento)
+    const finalRows: any[] = [];
+    for (const r of byFullAddr.values()) {
       const k = normStr(r.logradouro) + "|" + normNumero(r.numero);
       if (ativos.has(k)) { ja_clientes++; continue; }
       finalRows.push(r);
     }
 
-    // Ordena e limita
-    finalRows.sort((a, b) =>
+    // Filtro por idade
+    const ageFiltered: any[] = [];
+    for (const r of finalRows) {
+      const age = Number(cpfMap.get(r.cpf)?.age);
+      if (!Number.isFinite(age)) continue;
+      if (age < target_age_range[0] || age > target_age_range[1]) continue;
+      ageFiltered.push(r);
+    }
+    const leads_after_age_filter = ageFiltered.length;
+
+    // Ordena e limita a 50
+    ageFiltered.sort((a, b) =>
       (b.score - a.score) || ((b.score_confiabilidade ?? 0) - (a.score_confiabilidade ?? 0))
     );
     const cap = Math.max(livres * multiplicador, livres > 0 ? multiplicador : 0);
-    const top = cap > 0 ? finalRows.slice(0, cap) : finalRows;
+    const capFinal = Math.min(50, cap > 0 ? cap : 50);
+    const top = ageFiltered.slice(0, capFinal);
     const duration_ms = Date.now() - started;
 
     // Determina reason quando final == 0
