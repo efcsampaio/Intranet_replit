@@ -651,6 +651,114 @@ export type Database = {
           },
         ]
       }
+      atlas_opportunities: {
+        Row: {
+          automation_owner: string | null
+          bairro: string | null
+          campaign_id: number | null
+          cep: string | null
+          cidade: string | null
+          confidence: number | null
+          converted_at: string | null
+          cpf: string
+          created_at: string
+          created_by: string | null
+          expected_revenue: number | null
+          first_contact_at: string | null
+          handoff_at: string | null
+          handoff_owner_id: string | null
+          handoff_required: boolean
+          id: number
+          idade: number | null
+          intent_score: number
+          last_contact_at: string | null
+          last_status_change_at: string
+          logradouro: string | null
+          nap_id: number
+          nome: string | null
+          notes: string | null
+          numero: string | null
+          origem: string | null
+          reason_lost: string | null
+          score: number | null
+          status: string
+          telefone: string | null
+          updated_at: string
+          updated_by: string | null
+          whatsapp: string | null
+        }
+        Insert: {
+          automation_owner?: string | null
+          bairro?: string | null
+          campaign_id?: number | null
+          cep?: string | null
+          cidade?: string | null
+          confidence?: number | null
+          converted_at?: string | null
+          cpf: string
+          created_at?: string
+          created_by?: string | null
+          expected_revenue?: number | null
+          first_contact_at?: string | null
+          handoff_at?: string | null
+          handoff_owner_id?: string | null
+          handoff_required?: boolean
+          id?: number
+          idade?: number | null
+          intent_score?: number
+          last_contact_at?: string | null
+          last_status_change_at?: string
+          logradouro?: string | null
+          nap_id: number
+          nome?: string | null
+          notes?: string | null
+          numero?: string | null
+          origem?: string | null
+          reason_lost?: string | null
+          score?: number | null
+          status?: string
+          telefone?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp?: string | null
+        }
+        Update: {
+          automation_owner?: string | null
+          bairro?: string | null
+          campaign_id?: number | null
+          cep?: string | null
+          cidade?: string | null
+          confidence?: number | null
+          converted_at?: string | null
+          cpf?: string
+          created_at?: string
+          created_by?: string | null
+          expected_revenue?: number | null
+          first_contact_at?: string | null
+          handoff_at?: string | null
+          handoff_owner_id?: string | null
+          handoff_required?: boolean
+          id?: number
+          idade?: number | null
+          intent_score?: number
+          last_contact_at?: string | null
+          last_status_change_at?: string
+          logradouro?: string | null
+          nap_id?: number
+          nome?: string | null
+          notes?: string | null
+          numero?: string | null
+          origem?: string | null
+          reason_lost?: string | null
+          score?: number | null
+          status?: string
+          telefone?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
       atlas_recommendation_history: {
         Row: {
           acao_executada: string | null
