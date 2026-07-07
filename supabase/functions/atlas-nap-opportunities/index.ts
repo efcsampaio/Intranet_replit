@@ -352,6 +352,15 @@ Deno.serve(async (req) => {
       idade_max = Math.max(...agesValid);
       target_age_range = [Math.max(18, idade_media - 10), Math.min(90, idade_media + 10)];
     }
+    // Override explícito via body.target_age_range = [min, max]
+    const overrideRange = (body as any)?.target_age_range;
+    if (Array.isArray(overrideRange) && overrideRange.length === 2) {
+      const lo = Number(overrideRange[0]);
+      const hi = Number(overrideRange[1]);
+      if (Number.isFinite(lo) && Number.isFinite(hi) && lo < hi) {
+        target_age_range = [Math.max(0, lo), Math.min(120, hi)];
+      }
+    }
     const target_age_range_str = `${target_age_range[0]}-${target_age_range[1]}`;
 
     // Pré-carrega set de clientes ativos K2 (por street|numero) para Pipe 6 depois do enrichment.
