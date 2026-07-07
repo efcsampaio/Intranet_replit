@@ -176,30 +176,28 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
   }
   base.has_addresses = true;
 
-  // Pipe 3: montar queries Data Stone (CEP × rua × UF)
-  const dsQueries = buildDataStoneQueries(
-    disc.streets_in_radius, cepRes.ceps_all, cepRes.ceps_by_street, DEFAULT_UF,
-  );
-  stages.queries_datastone = dsQueries.length;
-  stages.queries_with_address = dsQueries.filter((q) => q.address.length > 0).length;
-  console.log(`[atlas-nap-eligibility] req=${requestId} prefixo=${nap.prefixo_nap} queries=${dsQueries.length} withAddress=${stages.queries_with_address} sample=`, dsQueries.slice(0, 3));
+  // Pipe 3: montar queries Data Stone.
+  // IMPORTANTE (Caminho B): a probe A vs B provou que o filtro `address`
+  // da Data Stone retorna 0. Portanto usamos SÓ CEP no search e depois
+  // enriquecemos CPF→endereço via `/persons/{cpf}/` (com cache).
+  const cepQueries = cepRes.ceps_all.slice(0, MAX_QUERIES).map((cep) => ({ cep }));
+  stages.queries_datastone = cepQueries.length;
+  stages.queries_with_address = 0;
+  console.log(`[atlas-nap-eligibility] req=${requestId} prefixo=${nap.prefixo_nap} cep-queries=${cepQueries.length}`);
 
-  // Pipe 4: fanout Data Stone
+  // Pipe 4: fanout Data Stone (CEP-only, coleta CPFs)
   let dsError: string | null = null;
-  const perQuery = await withConcurrency(dsQueries, QUERY_CONCURRENCY, async (q) => {
+  const perQuery = await withConcurrency(cepQueries, QUERY_CONCURRENCY, async (q) => {
     stages.datastone_calls++;
     try {
       const params = new URLSearchParams({ zip_code: q.cep });
-      if (q.address) params.set("address", q.address);
-      if (q.uf) params.set("uf", q.uf);
       const url = `${dsBase}/persons/search/?${params.toString()}`;
-      console.log(`[ds-call] req=${requestId} ${nap.prefixo_nap} → ${url}`);
       const resp = await fetchWithTimeout(
         url,
         { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId } },
         DS_TIMEOUT_MS,
       );
-      if (!resp.ok) { dsError = `HTTP ${resp.status}`; return [] as RawLead[]; }
+      if (!resp.ok) { dsError = `HTTP ${resp.status}`; return [] as string[]; }
       stages.datastone_ok++;
       const json = await resp.json().catch(() => ({}));
       const items: any[] = Array.isArray(json) ? json
@@ -207,23 +205,15 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
         : Array.isArray(json?.data) ? json.data
         : Array.isArray(json?.persons) ? json.persons : [];
       stages.datastone_leads += items.length;
-      const out: RawLead[] = [];
+      const cpfs: string[] = [];
       for (const it of items) {
-        for (const a of extractAddresses(it)) {
-          out.push({
-            key: `${normCep(a?.zip_code ?? a?.cep ?? q.cep)}|${normStr(a?.street ?? a?.logradouro ?? "")}|${normNumero(a?.number ?? a?.numero ?? "")}`,
-            cep: normCep(a?.zip_code ?? a?.cep ?? q.cep),
-            logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
-            numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
-            latitude: a?.latitude != null ? Number(a.latitude) : null,
-            longitude: a?.longitude != null ? Number(a.longitude) : null,
-          });
-        }
+        const cpf = String(it?.cpf ?? "").replace(/\D+/g, "");
+        if (cpf.length >= 11) cpfs.push(cpf);
       }
-      return out;
+      return cpfs;
     } catch (e) {
       dsError = String((e as Error)?.message ?? e).slice(0, 200);
-      return [] as RawLead[];
+      return [] as string[];
     }
   });
 
@@ -236,11 +226,35 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
   }
   base.has_leads = true;
 
-  // Dedup por key
-  const flat = perQuery.flat();
-  const seen = new Set<string>();
+  // Pipe 4.5 (Caminho B): enriquecer CPFs → endereço, com cache local (30d).
+  const allCpfs = Array.from(new Set(perQuery.flat()));
+  stages.cpfs_from_datastone = allCpfs.length;
+  const { byCpf, stats: enrichStats } = await enrichLeads(client, allCpfs, dsKey, dsBase, requestId);
+  stages.enrichment = enrichStats;
+  const cepsAllSet = new Set(cepRes.ceps_all.map((c) => normCep(c)));
+
   const dedup: RawLead[] = [];
-  for (const l of flat) { if (l.key && !seen.has(l.key)) { seen.add(l.key); dedup.push(l); } }
+  const seenKey = new Set<string>();
+  for (const cpf of allCpfs) {
+    const enr = byCpf.get(cpf);
+    if (!enr || !enr.street) continue; // CPF sem endereço confiável
+    const cepNorm = normCep(enr.postal_code ?? "");
+    // Descartar leads cujo CEP enriquecido não pertença ao raio (evita CEPs
+    // vizinhos que a DS traz por engano quando o CPF tem outro endereço).
+    if (cepNorm && cepsAllSet.size > 0 && !cepsAllSet.has(cepNorm)) continue;
+    const key = `${cepNorm}|${normStr(enr.street)}|${normNumero(enr.number ?? "")}`;
+    if (seenKey.has(key)) continue;
+    seenKey.add(key);
+    dedup.push({
+      key,
+      cep: cepNorm,
+      logradouro: enr.street,
+      numero: enr.number ?? "SN",
+      latitude: null,
+      longitude: null,
+    });
+  }
+  stages.cpfs_enriched_with_address = dedup.length;
   stages.candidates_after_dedup = dedup.length;
   stages.leads_before_spatial_filter = dedup.length;
 
