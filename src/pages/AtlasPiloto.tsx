@@ -371,53 +371,7 @@ export default function AtlasPiloto() {
             </div>
           </section>
 
-          {/* Conversa */}
-          <section className={cardClass}>
-            <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-              <h2 className={sectionTitleClass}>Conversas (Elis ↔ Lead)</h2>
-              <select
-                value={selectedPhone}
-                onChange={(e) => setSelectedPhone(e.target.value)}
-                className="rounded-lg bg-slate-900/60 border border-white/10 px-2 py-1 text-xs text-slate-200 min-w-[240px]"
-              >
-                <option value="">Selecione um CPF/telefone…</option>
-                {oppsComTelefone.map((o) => (
-                  <option key={o.id} value={o.whatsapp || o.telefone || ""}>
-                    {o.cpf} — {o.nome ?? "sem nome"} ({o.whatsapp || o.telefone})
-                  </option>
-                ))}
-              </select>
-            </div>
-            {!selectedPhone ? (
-              <div className={emptyStateClass}>Selecione um contato para ver a conversa.</div>
-            ) : msgs.length === 0 ? (
-              <div className={emptyStateClass}>Nenhuma mensagem ainda para este contato.</div>
-            ) : (
-              <div className="max-h-[420px] overflow-y-auto space-y-2 pr-2">
-                {msgs.map((m) => {
-                  const isLead = m.role === "user";
-                  return (
-                    <div key={m.id} className={cn("flex", isLead ? "justify-start" : "justify-end")}>
-                      <div
-                        className={cn(
-                          "max-w-[75%] rounded-2xl px-3 py-2 text-xs whitespace-pre-wrap break-words border",
-                          isLead
-                            ? "bg-slate-800/60 text-slate-100 border-white/10"
-                            : "bg-cyan-500/15 text-cyan-100 border-cyan-500/30",
-                        )}
-                      >
-                        <div>{m.content}</div>
-                        <div className="text-[10px] text-slate-400 mt-1">
-                          {isLead ? "Lead" : "Elis"} · {fmtDate(m.created_at)}
-                          {m.status ? ` · ${m.status}` : ""}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+
 
           {/* Logs */}
           <section className={cardClass}>
