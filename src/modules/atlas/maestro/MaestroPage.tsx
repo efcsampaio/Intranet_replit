@@ -11,6 +11,7 @@ import { CampaignList } from "./components/CampaignList";
 import { CampaignFunnel } from "./components/CampaignFunnel";
 import { LeadTimeline } from "./components/LeadTimeline";
 import { MaestroTechPanel } from "./components/MaestroTechPanel";
+import { AcademyButton, AcademyTour } from "@/modules/atlas/academy";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { FlowBuilder } from "./components/FlowBuilder";
 import { calculateMetrics } from "./services/CampaignMetricsCalculator";
