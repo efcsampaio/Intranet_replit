@@ -65,10 +65,12 @@ type CampaignEvent = {
 const STATUS_TONE: Record<string, string> = {
   NOVO: "bg-slate-700/50 text-slate-200 border-slate-500/30",
   EM_QUALIFICACAO_ELIS: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  QUALIFICADO_PARA_HANDOFF: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  QUALIFICADO_PARA_HANDOFF: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+  EM_ATENDIMENTO_K2TALKS: "bg-sky-500/15 text-sky-300 border-sky-500/30",
   INSTALACAO_AGENDADA: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   CLIENTE: "bg-emerald-500/20 text-emerald-200 border-emerald-500/40",
   PERDIDO: "bg-red-500/15 text-red-300 border-red-500/30",
+  PERDIDO_K2TALKS: "bg-red-500/15 text-red-300 border-red-500/30",
   REABORDAR: "bg-sky-500/15 text-sky-300 border-sky-500/30",
 };
 
