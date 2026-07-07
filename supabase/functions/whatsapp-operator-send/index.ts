@@ -52,6 +52,18 @@ Deno.serve(async (req) => {
 
   const admin = createClient(SUPABASE_URL, SERVICE);
 
+  // Role/queue membership check: só operadores autorizados podem enviar do número oficial.
+  const [{ data: roleRows }, { data: queueRows }] = await Promise.all([
+    admin.from("user_roles").select("role").eq("user_id", operatorId),
+    admin.from("k2talks_queue_agents").select("id").eq("user_id", operatorId).eq("active", true).limit(1),
+  ]);
+  const roleList = (roleRows ?? []).map((r: any) => String(r.role));
+  const hasAllowedRole = roleList.some((r) => ["admin", "supervisor", "comercial", "cobranca", "financeiro", "atendimento"].includes(r));
+  const inQueue = Array.isArray(queueRows) && queueRows.length > 0;
+  if (!hasAllowedRole && !inQueue) {
+    return json(403, { error: "forbidden_not_operator" });
+  }
+
   // Carrega nome do perfil
   const { data: prof } = await admin
     .from("profiles")
