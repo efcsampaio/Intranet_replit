@@ -105,11 +105,13 @@ function Kpi({
   value,
   icon: Icon,
   tone = "cyan",
+  onClick,
 }: {
   label: string;
   value: string | number;
   icon: any;
   tone?: "cyan" | "emerald" | "amber" | "red";
+  onClick?: () => void;
 }) {
   const toneMap = {
     cyan: "text-cyan-300 border-cyan-500/30 bg-cyan-500/10",
@@ -118,18 +120,46 @@ function Kpi({
     red: "text-red-300 border-red-500/30 bg-red-500/10",
   }[tone];
   return (
-    <div className={cardClass}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={cn(
+        cardClass,
+        "text-left w-full",
+        onClick && "hover:border-white/20 hover:bg-white/[0.06] transition cursor-pointer",
+      )}
+    >
       <div className="flex items-start justify-between">
         <div>
           <div className={cardLabelClass}>{label}</div>
           <div className={cn(cardValueClass, "mt-2")}>{value}</div>
+          {onClick && <div className="text-[10px] text-slate-500 mt-1">clique para ver detalhes</div>}
         </div>
         <div className={cn("h-10 w-10 rounded-xl border flex items-center justify-center", toneMap)}>
           <Icon className="h-5 w-5" />
         </div>
       </div>
-    </div>
+    </button>
   );
+}
+
+// WhatsApp-style delivery ticks
+function DeliveryTick({ status }: { status: string | null }) {
+  const s = (status ?? "").toLowerCase();
+  if (s.includes("fail") || s.includes("error")) {
+    return <span className="text-red-400 text-[11px]" title="Falha">⚠</span>;
+  }
+  if (s === "read" || s.includes("lido") || s.includes("read")) {
+    return <CheckCheck className="h-3 w-3 text-sky-400" aria-label="Lido" />;
+  }
+  if (s === "delivered" || s.includes("entregue") || s.includes("deliver")) {
+    return <CheckCheck className="h-3 w-3 text-slate-400" aria-label="Entregue" />;
+  }
+  if (s === "sent" || s.includes("sent") || s.includes("enviado") || s.startsWith("template")) {
+    return <Check className="h-3 w-3 text-slate-400" aria-label="Enviado" />;
+  }
+  return <Clock className="h-3 w-3 text-slate-500" aria-label="Pendente" />;
 }
 
 export default function AtlasPiloto() {
