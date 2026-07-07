@@ -200,5 +200,6 @@ export async function enrichLeadsLight(
   }
 
   stats.duration_ms = Date.now() - t0;
+  if (firstErrorDump) stats.first_error_dump = firstErrorDump;
   return { byCpf, stats };
 }
