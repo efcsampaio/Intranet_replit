@@ -54,10 +54,16 @@ export class DataStoneLeadProvider implements LeadProvider {
     opts?: { bbox?: BoundingBox; minScore?: number },
   ): Promise<{ leads: Lead[]; normalized: NormalizedLead[]; stats: DataStoneQueryStats }> {
     const started = performance.now();
+    // request_id propagado ponta-a-ponta (frontend → edge → Data Stone).
+    // Exposto no diagnóstico para o usuário compartilhar com suporte.
+    const requestId = (typeof crypto !== "undefined" && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     this.lastError = null;
     try {
       const { data, error } = await supabase.functions.invoke("datastone-leads", {
         body: { queries, bbox: opts?.bbox ?? null },
+        headers: { "X-Request-ID": requestId },
       });
       if (error) throw error;
       const raw = (data?.leads ?? []) as NormalizedLead[];
@@ -68,7 +74,11 @@ export class DataStoneLeadProvider implements LeadProvider {
         .map((n) => LeadEnrichmentMapper.toLead(n))
         .filter((x): x is Lead => x !== null)
         .filter((l) => (opts?.minScore ?? 0) > 0 ? l.score >= (opts!.minScore as number) : true);
-      this.lastStats = { ...stats, duration_ms: stats.duration_ms ?? Math.round(performance.now() - started) };
+      this.lastStats = {
+        ...stats,
+        request_id: stats.request_id ?? requestId,
+        duration_ms: stats.duration_ms ?? Math.round(performance.now() - started),
+      };
       return { leads, normalized: deduped, stats: this.lastStats };
     } catch (e: any) {
       this.lastError = String(e?.message ?? e).slice(0, 300);
@@ -77,9 +87,10 @@ export class DataStoneLeadProvider implements LeadProvider {
         duration_ms: Math.round(performance.now() - started),
         ceps: new Set(queries.map((q) => q.cep)).size,
         queries: queries.length,
+        request_id: requestId,
         error: this.lastError,
       };
-      console.error("[DataStoneLeadProvider] falha:", this.lastError);
+      console.error(`[DataStoneLeadProvider] req=${requestId} falha:`, this.lastError);
       throw e;
     }
   }
