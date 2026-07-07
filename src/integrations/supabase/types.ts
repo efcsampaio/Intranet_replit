@@ -1725,6 +1725,7 @@ export type Database = {
           leads_returned: number
           provider: string
           removed_by_active_client: number
+          request_id: string | null
           requester_id: string | null
           unique_addresses: number
         }
@@ -1739,6 +1740,7 @@ export type Database = {
           leads_returned?: number
           provider?: string
           removed_by_active_client?: number
+          request_id?: string | null
           requester_id?: string | null
           unique_addresses?: number
         }
@@ -1753,6 +1755,7 @@ export type Database = {
           leads_returned?: number
           provider?: string
           removed_by_active_client?: number
+          request_id?: string | null
           requester_id?: string | null
           unique_addresses?: number
         }
