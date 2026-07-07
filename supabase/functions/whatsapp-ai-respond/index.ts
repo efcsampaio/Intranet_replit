@@ -197,6 +197,37 @@ const IXC_TOOLS = [
   {
     type: "function",
     function: {
+      name: "handoff_atlas_comercial",
+      description:
+        "ATLAS PILOTO — USE APENAS quando você (Elis) já qualificou o lead comercial e ele demonstrou interesse real em fechar (aceitou apresentação do plano, pediu para agendar visita/instalação, confirmou endereço + plano, ou pediu 'quero fechar'/'pode ativar'/'topo'). Encaminha a conversa para a fila Comercial do K2Talks: a equipe humana assume o atendimento a partir daqui e apenas fecha a venda. NUNCA use em conversas de win-back/K2Cob/retenção/lembrete — para o Atlas Piloto, esta é a ÚNICA tool de handoff permitida.",
+      parameters: {
+        type: "object",
+        properties: {
+          suggested_plan: {
+            type: "string",
+            description: "Plano que a Elis apresentou/qualificou. Ex.: 'Fibra 600 Mega R$ 99,90'.",
+          },
+          intent: {
+            type: "string",
+            description: "Intenção detectada (ex.: 'Nova instalação', 'Troca de operadora', 'Upgrade de plano').",
+          },
+          interest_level: {
+            type: "string",
+            enum: ["alto", "medio", "baixo"],
+            description: "Quão pronto pra fechar o lead está.",
+          },
+          summary: {
+            type: "string",
+            description: "Briefing de 2-4 frases em português, neutro, sem emojis, sem saudação. Conta: dor/motivo do interesse, plano apresentado, condição usada, sinal de fechamento. Para o vendedor humano dar continuidade.",
+          },
+        },
+        required: ["suggested_plan", "intent", "interest_level", "summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "send_marketing_material",
       description:
         "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
