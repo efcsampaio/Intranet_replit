@@ -1,51 +1,34 @@
 // datastone-leads
-// Backend para o Radar Comercial (Projeto Atlas) — consulta a API Data Stone
-// (/persons/search/?zip_code=...) por CEP, normaliza, deduplica por endereço
-// e cruza com clientes ativos K2. Nunca expõe a API key para o frontend.
+// Backend do Radar Comercial (Projeto Atlas) — consulta a API Data Stone
+// (/persons/search/?zip_code=...&address=...&uf=...), normaliza, deduplica
+// por endereço e cruza com clientes ativos K2. Nunca expõe a API key.
+//
+// Normalização de endereço vem de _shared/atlas-address-normalizer.ts
+// (fonte única, mirrored em src/shared/atlas/address-normalizer.ts).
+// request_id é propagado ponta-a-ponta (header X-Request-ID) e persistido
+// em datastone_query_log para rastreio de suporte.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import {
+  addressKey,
+  normCep,
+  normStr,
+  normNumero,
+  stripStreetType,
+} from "../_shared/atlas-address-normalizer.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-request-id",
 };
 
 const DEFAULT_BASE = "https://api.datastone.com.br/v1";
-const MAX_QUERIES = 50; // cap de queries (cep+address) por chamada
+const MAX_QUERIES = 50;
 const QUERY_CONCURRENCY = 6;
 
-// ---------- Normalização ----------
-function stripAccents(s: string): string {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-}
-function normStr(s: unknown): string {
-  return stripAccents(String(s ?? "").trim().toUpperCase()).replace(/\s+/g, " ");
-}
-function normCep(s: unknown): string {
-  return String(s ?? "").replace(/\D+/g, "").padStart(8, "0").slice(-8);
-}
-function normNumero(s: unknown): string {
-  const raw = String(s ?? "").trim().toUpperCase();
-  if (!raw || raw === "SN" || raw === "S/N") return "SN";
-  return raw.replace(/\s+/g, "");
-}
-function normComplemento(s: unknown): string {
-  return normStr(s).replace(/[.,;]/g, "");
-}
 function normPhone(s: unknown): string {
   return String(s ?? "").replace(/\D+/g, "");
 }
-function addressKey(a: {
-  cep: string; logradouro: string; numero: string; complemento: string;
-}): string {
-  return [
-    normCep(a.cep),
-    normStr(a.logradouro),
-    normNumero(a.numero),
-    normComplemento(a.complemento),
-  ].join("|");
-}
 
-// ---------- Tipos normalizados ----------
 interface NormalizedPerson {
   nome: string;
   cpf_hash?: string;
@@ -70,9 +53,6 @@ interface NormalizedLead {
   cliente_ativo_k2: boolean;
 }
 
-// Data Stone /persons/search/ retorna itens no formato aproximado:
-// { name, cpf, phones:[{number, is_whatsapp}], addresses:[{street, number, complement, neighborhood, city, uf, zip_code, latitude, longitude}], emails:[{email}] }
-// Fazemos parsing defensivo para não quebrar se o schema variar.
 function extractAddresses(item: any): any[] {
   if (Array.isArray(item?.addresses)) return item.addresses;
   if (Array.isArray(item?.enderecos)) return item.enderecos;
@@ -93,13 +73,6 @@ function extractEmails(item: any): string[] {
     .filter(Boolean);
 }
 
-// Hash pseudo-anônimo do CPF para não guardar CPF cru se um dia persistirmos.
-async function sha256(input: string): Promise<string> {
-  const bytes = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 function normalizeItem(item: any, requestedCep: string): NormalizedLead[] {
   const addrs = extractAddresses(item);
   const phones = extractPhones(item);
@@ -111,10 +84,7 @@ function normalizeItem(item: any, requestedCep: string): NormalizedLead[] {
   const email = emails[0];
 
   const person: NormalizedPerson = { nome, telefone: primaryPhone, whatsapp, email };
-
-  if (addrs.length === 0) {
-    return [];
-  }
+  if (addrs.length === 0) return [];
 
   return addrs
     .map((a: any) => {
@@ -128,7 +98,6 @@ function normalizeItem(item: any, requestedCep: string): NormalizedLead[] {
       const latitude = a?.latitude != null ? Number(a.latitude) : null;
       const longitude = a?.longitude != null ? Number(a.longitude) : null;
 
-      // score de confiabilidade heurístico
       let score = 40;
       if (whatsapp) score += 25;
       else if (primaryPhone) score += 12;
@@ -160,21 +129,16 @@ function deduplicate(leads: NormalizedLead[]): NormalizedLead[] {
       byKey.set(l.address_key, { ...l, moradores: [...l.moradores] });
       continue;
     }
-    // merge moradores (por nome+telefone)
     const seen = new Set(existing.moradores.map((m) => `${m.nome}|${m.telefone ?? ""}`));
     for (const m of l.moradores) {
       const k = `${m.nome}|${m.telefone ?? ""}`;
-      if (!seen.has(k) && m.nome) {
-        existing.moradores.push(m);
-        seen.add(k);
-      }
+      if (!seen.has(k) && m.nome) { existing.moradores.push(m); seen.add(k); }
     }
     existing.score_confiabilidade = Math.max(existing.score_confiabilidade, l.score_confiabilidade);
   }
   return [...byKey.values()];
 }
 
-// ---------- Cross-check com clientes ativos K2 ----------
 async function markK2Clients(
   supa: ReturnType<typeof createClient>,
   leads: NormalizedLead[],
@@ -182,9 +146,6 @@ async function markK2Clients(
   if (leads.length === 0) return 0;
   const ceps = [...new Set(leads.map((l) => l.cep))].filter((c) => c && c.length === 8);
   if (ceps.length === 0) return 0;
-
-  // Tenta clientes_ixc: ativo + CEP.
-  // Se a tabela não tiver essas colunas, retorna vazio silenciosamente.
   const { data, error } = await supa
     .from("clientes_ixc" as any)
     .select("endereco, numero, complemento, cep, status")
@@ -207,19 +168,13 @@ async function markK2Clients(
   }
   let removed = 0;
   for (const l of leads) {
-    if (ativos.has(l.address_key)) {
-      l.cliente_ativo_k2 = true;
-      removed++;
-    }
+    if (ativos.has(l.address_key)) { l.cliente_ativo_k2 = true; removed++; }
   }
   return removed;
 }
 
-// ---------- HTTP fanout com concorrência limitada ----------
 async function withConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<R>,
+  items: T[], limit: number, worker: (item: T) => Promise<R>,
 ): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let idx = 0;
@@ -234,21 +189,26 @@ async function withConcurrency<T, R>(
   return results;
 }
 
+// Mascara token para log seguro
+function maskToken(url: string): string {
+  return url.replace(/(Token\s+)[^\s&]+/gi, "$1***");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const started = Date.now();
+  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
     const DS_KEY = Deno.env.get("DATASTONE_API_KEY");
     const DS_BASE = Deno.env.get("DATASTONE_BASE_URL") || DEFAULT_BASE;
     if (!DS_KEY) {
-      return new Response(JSON.stringify({ error: "DATASTONE_API_KEY não configurado" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "DATASTONE_API_KEY não configurado", request_id: requestId }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
       });
     }
 
-    // Auth do usuário (identidade real) — provedor é chamado com a chave do servidor.
     const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.replace("Bearer ", "");
     const userClient = createClient(SUPABASE_URL, ANON, {
@@ -256,48 +216,36 @@ Deno.serve(async (req) => {
     });
     const { data: { user }, error: authErr } = await userClient.auth.getUser(token);
     if (authErr || !user) {
-      return new Response(JSON.stringify({ error: "não autenticado" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "não autenticado", request_id: requestId }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
       });
     }
 
-    // Só quem tem a permissão do módulo Atlas
     const { data: profile } = await userClient
       .from("profiles").select("role, extra_sidebar_items").eq("id", user.id).maybeSingle();
     const hasAtlas = Array.isArray((profile as any)?.extra_sidebar_items)
       && (profile as any).extra_sidebar_items.includes("atlas");
     const isAdmin = String((profile as any)?.role || "") === "admin";
     if (!hasAtlas && !isAdmin) {
-      return new Response(JSON.stringify({ error: "sem permissão para o módulo Atlas" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "sem permissão para o módulo Atlas", request_id: requestId }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
       });
     }
 
     const body = await req.json().catch(() => ({}));
     const bbox = body?.bbox ?? null;
 
-    // Aceita dois formatos:
-    //   1) legado: { ceps: string[] }
-    //   2) novo:   { queries: Array<{ cep, address?, uf? }> }
-    // O formato novo permite filtrar por rua no upstream (evita retornar
-    // centenas de leads espalhados em outros bairros do mesmo CEP genérico).
     type Query = { cep: string; address: string; uf: string };
     const rawQueries: unknown = body?.queries;
     const rawCeps: unknown = body?.ceps;
-    let queries: Query[] = [];
-
-    const normalizeAddress = (s: unknown) =>
-      stripAccents(String(s ?? "").trim().toUpperCase())
-        .replace(/^(RUA|AVENIDA|AV\.?|TRAVESSA|ALAMEDA|ESTRADA|PRA[CÇ]A|RODOVIA)\s+/i, "")
-        .replace(/\s+/g, " ")
-        .slice(0, 120);
+    const queries: Query[] = [];
 
     if (Array.isArray(rawQueries) && rawQueries.length > 0) {
       const seen = new Set<string>();
       for (const q of rawQueries as any[]) {
         const cep = normCep(q?.cep);
         if (cep.length !== 8 || cep === "00000000") continue;
-        const address = normalizeAddress(q?.address);
+        const address = stripStreetType(String(q?.address ?? "")).slice(0, 120);
         const uf = String(q?.uf ?? "").trim().toUpperCase().slice(0, 2);
         const key = `${cep}|${address}|${uf}`;
         if (seen.has(key)) continue;
@@ -306,7 +254,6 @@ Deno.serve(async (req) => {
         if (queries.length >= MAX_QUERIES) break;
       }
     } else if (Array.isArray(rawCeps)) {
-      // Compat: converte lista de CEPs em queries sem address.
       const seen = new Set<string>();
       for (const c of rawCeps as any[]) {
         const cep = normCep(c);
@@ -317,8 +264,8 @@ Deno.serve(async (req) => {
         if (queries.length >= MAX_QUERIES) break;
       }
     } else {
-      return new Response(JSON.stringify({ error: "informe queries[] ou ceps[]" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "informe queries[] ou ceps[]", request_id: requestId }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
       });
     }
 
@@ -328,15 +275,14 @@ Deno.serve(async (req) => {
         stats: {
           leads_returned: 0, unique_addresses: 0, removed_by_active_client: 0,
           duration_ms: Date.now() - started, ceps: 0, queries: 0, queries_with_address: 0,
+          request_id: requestId,
         },
-      }), {
-        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+        request_id: requestId,
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId } });
     }
 
     const queriesWithAddress = queries.filter((q) => q.address.length > 0).length;
 
-    // Fanout controlado — cada query = 1 request Data Stone
     let lastStatus = 200;
     let apiError: string | null = null;
     const perQuery = await withConcurrency(queries, QUERY_CONCURRENCY, async (q) => {
@@ -344,14 +290,20 @@ Deno.serve(async (req) => {
         const params = new URLSearchParams({ zip_code: q.cep });
         if (q.address) params.set("address", q.address);
         if (q.uf) params.set("uf", q.uf);
-        const resp = await fetch(`${DS_BASE}/persons/search/?${params.toString()}`, {
-          headers: { Authorization: `Token ${DS_KEY}`, Accept: "application/json" },
+        const url = `${DS_BASE}/persons/search/?${params.toString()}`;
+        console.log(`[datastone-leads] req=${requestId} → ${maskToken(url)}`);
+        const resp = await fetch(url, {
+          headers: {
+            Authorization: `Token ${DS_KEY}`,
+            Accept: "application/json",
+            "X-Request-ID": requestId,
+          },
         });
         lastStatus = resp.status;
         if (!resp.ok) {
           const txt = await resp.text();
           apiError = `HTTP ${resp.status}: ${txt.slice(0, 200)}`;
-          console.warn(`[datastone] ${q.cep}${q.address ? "/" + q.address : ""} → ${apiError}`);
+          console.warn(`[datastone-leads] req=${requestId} ${q.cep}${q.address ? "/" + q.address : ""} → ${apiError}`);
           return [] as NormalizedLead[];
         }
         const json = await resp.json().catch(() => ({}));
@@ -363,7 +315,7 @@ Deno.serve(async (req) => {
         return items.flatMap((it) => normalizeItem(it, q.cep));
       } catch (e) {
         apiError = String((e as Error)?.message ?? e).slice(0, 200);
-        console.warn(`[datastone] ${q.cep} erro: ${apiError}`);
+        console.warn(`[datastone-leads] req=${requestId} ${q.cep} erro: ${apiError}`);
         return [] as NormalizedLead[];
       }
     });
@@ -374,7 +326,6 @@ Deno.serve(async (req) => {
     const durationMs = Date.now() - started;
     const uniqueCeps = new Set(queries.map((q) => q.cep)).size;
 
-    // Log
     await userClient.from("datastone_query_log" as any).insert({
       requester_id: user.id,
       provider: "datastone",
@@ -386,6 +337,7 @@ Deno.serve(async (req) => {
       duration_ms: durationMs,
       http_status: lastStatus,
       error: apiError,
+      request_id: requestId,
     });
 
     return new Response(JSON.stringify({
@@ -400,14 +352,14 @@ Deno.serve(async (req) => {
         queries_with_address: queriesWithAddress,
         http_status: lastStatus,
         error: apiError,
+        request_id: requestId,
       },
-    }), {
-      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+      request_id: requestId,
+    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId } });
   } catch (e) {
-    console.error("[datastone-leads] fatal:", e);
-    return new Response(JSON.stringify({ error: String((e as Error)?.message ?? e) }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    console.error(`[datastone-leads] req=${requestId} fatal:`, e);
+    return new Response(JSON.stringify({ error: String((e as Error)?.message ?? e), request_id: requestId }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
     });
   }
 });

@@ -1,0 +1,2 @@
+ALTER TABLE public.datastone_query_log ADD COLUMN IF NOT EXISTS request_id text;
+CREATE INDEX IF NOT EXISTS idx_datastone_query_log_request_id ON public.datastone_query_log(request_id) WHERE request_id IS NOT NULL;
