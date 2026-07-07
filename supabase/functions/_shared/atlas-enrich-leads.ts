@@ -156,9 +156,11 @@ export async function enrichLeads(
   }
   stats.cache_hits = cachedCpfs.size;
 
-  // 2) Misses → chamar DS
-  const misses = uniq.filter((c) => !cachedCpfs.has(c));
-  stats.cache_misses = misses.length;
+  // 2) Misses → chamar DS (limitado a ENRICH_MAX_CPFS por chamada para
+  //    respeitar rate-limit da Data Stone; restante fica para próxima rodada).
+  const missesAll = uniq.filter((c) => !cachedCpfs.has(c));
+  const misses = missesAll.slice(0, ENRICH_MAX_CPFS);
+  stats.cache_misses = missesAll.length;
 
   const results = await withConcurrency(misses, ENRICH_CONCURRENCY, async (cpf) => {
     stats.ds_calls++;
