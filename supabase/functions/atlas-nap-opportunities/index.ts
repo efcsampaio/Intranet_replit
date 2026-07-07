@@ -463,7 +463,9 @@ Deno.serve(async (req) => {
       else if (enrichStats.api_ok === 0 && enrichStats.cache_hits === 0) reason = "enrichment_falhou";
       else if (cpfs_enriched_with_address === 0) {
         reason = topStreetNames.size > 0 ? "fora_das_ruas_alvo" : "sem_endereco_enriquecido";
-      } else reason = "todos_ja_clientes";
+      } else if (finalRows.length === 0) reason = "todos_ja_clientes";
+      else if (leads_after_age_filter === 0) reason = "fora_da_faixa_etaria";
+      else reason = "vazio_apos_limite";
     }
 
     // Log
