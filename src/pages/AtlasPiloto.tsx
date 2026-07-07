@@ -10,8 +10,9 @@ import {
   emptyStateClass,
   sectionTitleClass,
 } from "@/lib/theme";
-import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle } from "lucide-react";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 const NAP_ID = "1096";
 const CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
@@ -22,13 +23,20 @@ type Opp = {
   id: number;
   cpf: string;
   nome: string | null;
+  idade: number | null;
   telefone: string | null;
   whatsapp: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  cep: string | null;
   status: string;
   score: number | null;
   intent_score: number;
   first_contact_at: string | null;
   last_contact_at: string | null;
+  created_at: string | null;
   notes: string | null;
 };
 
@@ -46,6 +54,7 @@ type CampaignEvent = {
   payload: any;
   created_at: string;
 };
+
 
 const STATUS_TONE: Record<string, string> = {
   NOVO: "bg-slate-700/50 text-slate-200 border-slate-500/30",
