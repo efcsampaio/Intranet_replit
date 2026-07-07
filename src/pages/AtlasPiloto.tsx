@@ -197,7 +197,7 @@ export default function AtlasPiloto() {
     const [oppsRes, evRes] = await Promise.all([
       supabase
         .from("atlas_opportunities")
-        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes")
+        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at")
         .eq("nap_id", NAP_ID)
         .order("last_contact_at", { ascending: false, nullsFirst: false })
         .limit(500),
