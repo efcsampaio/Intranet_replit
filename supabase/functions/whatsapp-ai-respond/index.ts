@@ -779,6 +779,155 @@ async function executeHandoffCommercial(opts: {
   return { ok: true, reason: sendOk ? `sent_${sendMode}` : "saved_only" };
 }
 
+// ============ HANDOFF ATLAS PILOTO → K2Talks fila Comercial ============
+async function executeHandoffAtlas(opts: {
+  admin: any;
+  opportunity: any;
+  atlasLead: any;
+  conversationId: string;
+  phone: string;
+  args: {
+    suggested_plan?: string;
+    intent?: string;
+    interest_level?: string;
+    summary?: string;
+  };
+}): Promise<{ ok: boolean; reason?: string }> {
+  const { admin, opportunity, atlasLead, conversationId, phone, args } = opts;
+
+  console.log("[handoff-atlas] iniciando", {
+    opportunity_id: opportunity?.id ?? null,
+    conversation_id: conversationId,
+    campaign_lead_id: atlasLead?.id ?? null,
+    phone,
+  });
+
+  if (!opportunity?.id) {
+    console.error("[handoff-atlas] sem opportunity em contexto");
+    return { ok: false, reason: "no_opportunity" };
+  }
+  if (opportunity.handoff_at || opportunity.handoff_conversation_id) {
+    console.log("[handoff-atlas] já encaminhado", { id: opportunity.id });
+    return { ok: true, reason: "already_sent" };
+  }
+
+  const enderecoParts = [opportunity.logradouro, opportunity.numero, opportunity.bairro, opportunity.cidade].filter(Boolean);
+  const endereco = enderecoParts.length ? enderecoParts.join(", ") : "—";
+
+  const briefing =
+    `🎯 *LEAD ATLAS QUALIFICADO — PRONTO PRA FECHAR*\n\n` +
+    `👤 *${opportunity.nome ?? "Cliente"}*\n` +
+    `📱 wa.me/${phone}\n` +
+    `📍 ${endereco}\n` +
+    `📮 CEP: ${opportunity.cep ?? "—"}   • NAP: ${opportunity.nap_id ?? "—"}\n\n` +
+    `*Plano sugerido pela Elis:* ${args.suggested_plan ?? "a definir"}\n` +
+    `*Intenção:* ${args.intent ?? "—"}\n` +
+    `*Interesse:* ${args.interest_level ?? "—"}\n` +
+    `*Score Atlas:* ${opportunity.score ?? "—"}   • Intent: ${opportunity.intent_score ?? "—"}\n\n` +
+    `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
+    `_A Elis já qualificou. Continue direto com o cliente para confirmar dados e fechar._`;
+
+  // 1) Roteia conversa para fila K2Talks Comercial
+  let routed: { ok: boolean; conversation_id?: string; error?: string } = { ok: false };
+  try {
+    routed = await routeConversationToComercialQueue({
+      admin,
+      conversationId,
+      phone,
+      leadId: null,
+    });
+    if (!routed.ok) {
+      console.error("[handoff-atlas] roteamento p/ fila K2Talks falhou", { error: routed.error });
+    } else {
+      console.log("[handoff-atlas] roteado p/ K2Talks comercial", { conv: routed.conversation_id });
+    }
+  } catch (err) {
+    console.error("[handoff-atlas] erro no roteamento", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  // 2) Atualiza atlas_opportunities
+  const { error: updErr } = await admin
+    .from("atlas_opportunities")
+    .update({
+      status: "QUALIFICADO_PARA_HANDOFF",
+      handoff_at: new Date().toISOString(),
+      handoff_conversation_id: routed.conversation_id ?? conversationId,
+      handoff_briefing: briefing,
+      handoff_summary: args.summary ?? null,
+      handoff_intent: args.intent ?? null,
+      handoff_suggested_plan: args.suggested_plan ?? null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", opportunity.id);
+  if (updErr) {
+    console.error("[handoff-atlas] update atlas_opportunities falhou", updErr.message);
+  } else {
+    console.log("[handoff-atlas] atlas_opportunities → QUALIFICADO_PARA_HANDOFF", { id: opportunity.id });
+  }
+
+  // 3) Timeline
+  try {
+    await admin.from("atlas_timeline_events").insert({
+      opportunity_id: opportunity.id,
+      event_type: "handoff_qualificado",
+      payload: {
+        conversation_id: routed.conversation_id ?? conversationId,
+        suggested_plan: args.suggested_plan,
+        intent: args.intent,
+        interest_level: args.interest_level,
+      },
+      created_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.warn("[handoff-atlas] timeline insert falhou", (e as any)?.message);
+  }
+
+  // 4) Grava briefing como mensagem de sistema no chat p/ agente ver
+  try {
+    await admin.from("whatsapp_messages").insert({
+      conversation_id: routed.conversation_id ?? conversationId,
+      role: "system",
+      content: briefing,
+      created_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.warn("[handoff-atlas] system message insert falhou", (e as any)?.message);
+  }
+
+  // 5) Notifica master
+  try {
+    const sbUrl = Deno.env.get("SUPABASE_URL")!;
+    const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const masterMsg =
+      `🎯 *Elis (Atlas) qualificou lead*\n\n` +
+      `👤 ${opportunity.nome ?? "Cliente"} (${phone})\n` +
+      `📍 ${endereco}\n` +
+      `🎯 Plano: ${args.suggested_plan ?? "—"}\n` +
+      `🔥 Interesse: ${args.interest_level ?? "—"}\n` +
+      `💡 Intenção: ${args.intent ?? "—"}\n\n` +
+      `📝 ${(args.summary ?? "").slice(0, 300)}`;
+    fetch(`${sbUrl}/functions/v1/notify-master`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${svc}` },
+      body: JSON.stringify({
+        kind: "ai_help",
+        message: masterMsg,
+        conversation_id: routed.conversation_id ?? conversationId,
+        phone,
+        client_name: opportunity.nome ?? null,
+        meta: { event: "handoff_atlas_comercial", opportunity_id: opportunity.id },
+      }),
+    }).catch((e) => console.warn("notify-master handoff atlas failed:", e));
+  } catch (e) {
+    console.warn("post-handoff-atlas notify error:", e);
+  }
+
+  return { ok: routed.ok, reason: routed.ok ? "sent_queue" : "saved_only" };
+}
+
+
 // Busca KB por keyword
 async function searchKnowledge(
   admin: any,
