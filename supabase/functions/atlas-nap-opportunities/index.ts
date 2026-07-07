@@ -594,6 +594,8 @@ Deno.serve(async (req) => {
         target_age_range: target_age_range_str,
         leads_after_dedup_by_full_address,
         leads_after_age_filter,
+        leads_match_rua_exata,
+        leads_match_cep_fallback,
         final_opportunities: top.length,
         enrichment: {
           requested: enrichStats.requested,
