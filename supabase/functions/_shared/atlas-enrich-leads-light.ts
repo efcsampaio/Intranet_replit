@@ -69,11 +69,13 @@ function projectAllowedFields(cpf: string, rawPayload: any): EnrichedLight {
   const sortedAddrs = [...addrs].sort((x: any, y: any) => (x?.priority ?? 999) - (y?.priority ?? 999));
   const a = sortedAddrs[0] ?? {};
 
-  const phones = Array.isArray(payload?.phones) ? payload.phones
+  const phones = Array.isArray(payload?.mobile_phones) ? payload.mobile_phones
+    : Array.isArray(payload?.phones) ? payload.phones
     : Array.isArray(payload?.telefones) ? payload.telefones : [];
-  const wa = phones.find((p: any) => p?.is_whatsapp === true || p?.whatsapp === true)
-    ?? phones.find((p: any) => String(p?.type ?? "").toLowerCase().includes("mob"))
-    ?? phones[0]
+  const sortedPhones = [...phones].sort((x: any, y: any) => (x?.priority ?? 999) - (y?.priority ?? 999));
+  const wa = sortedPhones.find((p: any) => p?.whatsapp_datetime || p?.is_whatsapp === true || p?.whatsapp === true)
+    ?? sortedPhones.find((p: any) => String(p?.type ?? "").toLowerCase().includes("mob"))
+    ?? sortedPhones[0]
     ?? null;
 
   return {
