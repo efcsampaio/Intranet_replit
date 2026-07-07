@@ -2113,6 +2113,12 @@ Deno.serve(async (req) => {
     // a IA (Cecília/respond) NÃO deve responder por cima — quem conduz é o humano.
     let k2cobSuppressAI = false;
     try {
+      if (atlasPilotLead?.id) {
+        console.log("[atlas-pilot] skipping K2Cob mirror/suppression for Atlas conversation", {
+          conversation_id: conversationId,
+          campaign_lead_id: atlasPilotLead.id,
+        });
+      } else {
       const { data: kconv } = await admin
         .from("k2cob_conversations")
         .select("id, status, assigned_to, unread_count, payment_confirmed_at")
@@ -2256,6 +2262,7 @@ Deno.serve(async (req) => {
         } catch (e) {
           console.warn("[webhook] k2cob client_response notify failed:", e);
         }
+      }
       }
     } catch (e) {
       console.warn("[webhook] k2cob inbound mirror failed:", e);
