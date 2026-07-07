@@ -188,8 +188,70 @@ export default function AtlasPiloto() {
       setMsgs([]);
       return;
     }
+    const digits = selectedPhone.replace(/\D/g, "");
+    const nome = chatOpp?.nome ?? "";
+    const firstName = nome.trim().split(/\s+/)[0] ?? "";
+
+    const renderTemplate = (body: string, vars: any[]) => {
+      let out = body ?? "";
+      const values = Array.isArray(vars) && vars.length ? vars : [firstName];
+      values.forEach((_, i) => {
+        const val = i === 0 ? firstName || String(values[i] ?? "") : String(values[i] ?? "");
+        out = out.replace(new RegExp(`\\{\\{\\s*${i + 1}\\s*\\}\\}`, "g"), val);
+      });
+      // Fallback: substitui qualquer {{n}} remanescente pelo primeiro nome
+      out = out.replace(/\{\{\s*\d+\s*\}\}/g, firstName);
+      return out;
+    };
+
     const loadConv = async () => {
-      const digits = selectedPhone.replace(/\D/g, "");
+      // 1) Templates enviados via Atlas (não gravam em whatsapp_messages)
+      const { data: sentEvents } = await supabase
+        .from("atlas_campaign_events")
+        .select("id,event_type,payload,created_at")
+        .eq("campaign_id", CAMPAIGN_ID)
+        .eq("event_type", "pilot_sent")
+        .order("created_at", { ascending: true })
+        .limit(200);
+
+      const phoneEvents = (sentEvents ?? []).filter((e: any) => {
+        const wa = e.payload?.meta_response?.contacts?.[0]?.wa_id
+          ?? e.payload?.meta_response?.contacts?.[0]?.input
+          ?? "";
+        return String(wa).replace(/\D/g, "") === digits;
+      });
+
+      // Carrega bodies dos templates envolvidos
+      const templateNames = Array.from(
+        new Set(phoneEvents.map((e: any) => e.payload?.template).filter(Boolean)),
+      );
+      let tplMap: Record<string, { body: string; variables: any[] }> = {};
+      if (templateNames.length) {
+        const { data: tpls } = await supabase
+          .from("atlas_wa_templates")
+          .select("meta_name,body_preview,variables")
+          .in("meta_name", templateNames);
+        (tpls ?? []).forEach((t: any) => {
+          tplMap[t.meta_name] = { body: t.body_preview ?? "", variables: t.variables ?? [] };
+        });
+      }
+
+      const templateMsgs: Msg[] = phoneEvents.map((e: any) => {
+        const name = e.payload?.template ?? "template";
+        const tpl = tplMap[name];
+        const content = tpl?.body
+          ? renderTemplate(tpl.body, tpl.variables)
+          : `[Template ${name} enviado]`;
+        return {
+          id: `evt-${e.id}`,
+          role: "assistant",
+          content,
+          created_at: e.created_at,
+          status: `template · ${name}`,
+        };
+      });
+
+      // 2) Mensagens da conversa (respostas do lead + Elis)
       const { data: convs } = await supabase
         .from("whatsapp_conversations")
         .select("id")
@@ -197,22 +259,26 @@ export default function AtlasPiloto() {
         .order("last_message_at", { ascending: false })
         .limit(1);
       const cid = convs?.[0]?.id;
-      if (!cid) {
-        setMsgs([]);
-        return;
+      let convMsgs: Msg[] = [];
+      if (cid) {
+        const { data } = await supabase
+          .from("whatsapp_messages")
+          .select("id,role,content,created_at,status")
+          .eq("conversation_id", cid)
+          .order("created_at", { ascending: true })
+          .limit(300);
+        convMsgs = (data ?? []) as any;
       }
-      const { data } = await supabase
-        .from("whatsapp_messages")
-        .select("id,role,content,created_at,status")
-        .eq("conversation_id", cid)
-        .order("created_at", { ascending: true })
-        .limit(300);
-      setMsgs((data ?? []) as any);
+
+      const merged = [...templateMsgs, ...convMsgs].sort(
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      );
+      setMsgs(merged);
     };
     loadConv();
     const t = setInterval(loadConv, CONV_REFRESH_MS);
     return () => clearInterval(t);
-  }, [selectedPhone]);
+  }, [selectedPhone, chatOpp]);
 
   const kpis = useMemo(() => {
     const criadas = opps.filter((o) =>
