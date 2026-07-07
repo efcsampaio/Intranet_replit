@@ -1,7 +1,7 @@
 // k2cob-atraso-report
-// Relatório D+1..D+7 (bucket atr_ate_7) enviado a cada 30min ao WhatsApp
-// do Edson (5511981969605). Janela comercial SP 09h-19h, seg-sáb.
-// Métricas: enviados últ. 30min + acumulado do dia + fila restante + respostas.
+// Relatório D+1..D+7 (bucket atr_ate_7) — a cada 30min, seg-sáb 09h-19h SP.
+// Métricas: disparos, falhas, cliques PIX, PIX pagos, falar c/ atendente,
+// recebidos sem interação, interações totais. Envia ao WhatsApp do Edson.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance, sendEvolutionText } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendText } from "../_shared/whatsapp-cloud.ts";
@@ -16,25 +16,23 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const DESTINO = "5511981969605"; // Edson
 
 function nowInSaoPaulo(): { hour: number; weekday: number } {
-  const fmt = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Sao_Paulo",
     hour: "numeric", hour12: false, weekday: "short",
-  });
-  const parts = fmt.formatToParts(new Date());
+  }).formatToParts(new Date());
   const hourStr = parts.find((p) => p.type === "hour")?.value ?? "0";
   const wd = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
   const map: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
-  return { hour: Number(hourStr), weekday: map[wd] ?? 1 };
+  return { hour: Number(hourStr) % 24, weekday: map[wd] ?? 1 };
 }
 
-function nowBRTLabel(): string {
-  return new Date().toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+function hhmmSP(): string {
+  return new Date().toLocaleTimeString("pt-BR", {
+    timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit",
   });
 }
 
-async function sendToPhone(phone: string, text: string): Promise<{ via: string; ok: boolean; error?: string }> {
+async function sendToPhone(phone: string, text: string) {
   const url = Deno.env.get("EVOLUTION_API_URL") || "";
   const apiKey = Deno.env.get("EVOLUTION_API_KEY") || "";
   const hint = Deno.env.get("EVOLUTION_INSTANCE") || "";
@@ -53,6 +51,130 @@ async function sendToPhone(phone: string, text: string): Promise<{ via: string; 
   return { via: "meta", ok: r.ok, error: r.ok ? undefined : (r.error ?? `status ${r.status}`) };
 }
 
+interface Metrics {
+  disparados: number;
+  falhas: number;
+  clique_pix: number;
+  pix_pagos: number;
+  clique_atendente: number;
+  recebeu_sem_interagir: number;
+  interagiram: number;
+  fila_total: number;
+  fila_por_dia: Record<number, number>;
+}
+
+async function fetchOutreachPage(admin: any, sinceISO: string, untilISO: string) {
+  const rows: any[] = [];
+  const PAGE = 1000;
+  let from = 0;
+  for (let i = 0; i < 8; i++) {
+    const { data, error } = await admin
+      .from("k2cob_outreach")
+      .select("id, conversation_id, wa_message_id, template_name, dias_atraso_at_send, sent_at")
+      .eq("bucket_key", "atr_ate_7")
+      .gte("sent_at", sinceISO)
+      .lt("sent_at", untilISO)
+      .range(from, from + PAGE - 1);
+    if (error) { console.error("[atraso-report] outreach err", error); break; }
+    const chunk = (data ?? []) as any[];
+    rows.push(...chunk);
+    if (chunk.length < PAGE) break;
+    from += PAGE;
+  }
+  return rows;
+}
+
+async function computeMetrics(
+  admin: any,
+  sinceISO: string,
+  untilISO: string,
+  includeFila: boolean,
+): Promise<Metrics> {
+  const outreach = await fetchOutreachPage(admin, sinceISO, untilISO);
+
+  const disparados = outreach.filter((r) => r.wa_message_id).length;
+  const falhas = outreach.filter((r) => !r.wa_message_id).length;
+
+  const convIds = Array.from(
+    new Set(outreach.filter((r) => r.conversation_id).map((r) => r.conversation_id as string))
+  );
+
+  const interSet = new Set<string>();
+  const pixSet = new Set<string>();
+  const atendenteSet = new Set<string>();
+  const pagosSet = new Set<string>();
+
+  if (convIds.length) {
+    const CHUNK = 200;
+    // Mensagens inbound desde o envio
+    for (let i = 0; i < convIds.length; i += CHUNK) {
+      const slice = convIds.slice(i, i + CHUNK);
+      const { data: msgs } = await admin
+        .from("k2cob_messages")
+        .select("conversation_id, body, created_at")
+        .in("conversation_id", slice)
+        .eq("direction", "inbound")
+        .gte("created_at", sinceISO)
+        .lt("created_at", untilISO);
+      for (const m of (msgs ?? []) as any[]) {
+        interSet.add(m.conversation_id);
+        const b = String(m.body ?? "").toLowerCase();
+        if (b.includes("pix") || b.includes("regulariz")) pixSet.add(m.conversation_id);
+        if (b.includes("atendente")) atendenteSet.add(m.conversation_id);
+      }
+    }
+    // Pagamentos confirmados na janela
+    for (let i = 0; i < convIds.length; i += CHUNK) {
+      const slice = convIds.slice(i, i + CHUNK);
+      const { data: paidRows } = await admin
+        .from("k2cob_conversations")
+        .select("id, payment_confirmed_at")
+        .in("id", slice)
+        .gte("payment_confirmed_at", sinceISO)
+        .lt("payment_confirmed_at", untilISO);
+      for (const c of (paidRows ?? []) as any[]) pagosSet.add(c.id);
+    }
+  }
+
+  const interagiram = interSet.size;
+  const clique_pix = pixSet.size;
+  const clique_atendente = atendenteSet.size;
+  const pix_pagos = pagosSet.size;
+  const recebeu_sem_interagir = Math.max(0, disparados - interagiram);
+
+  let fila_total = 0;
+  const fila_por_dia: Record<number, number> = {};
+  if (includeFila) {
+    const { data: fila } = await admin
+      .from("k2cob_contratos_alvo")
+      .select("id, dias_atraso")
+      .eq("status_label", "em_atraso")
+      .gte("dias_atraso", 1)
+      .lte("dias_atraso", 7);
+    for (const r of (fila ?? []) as any[]) {
+      const d = Number(r.dias_atraso ?? 0);
+      fila_por_dia[d] = (fila_por_dia[d] ?? 0) + 1;
+      fila_total++;
+    }
+  }
+
+  return { disparados, falhas, clique_pix, pix_pagos, clique_atendente, recebeu_sem_interagir, interagiram, fila_total, fila_por_dia };
+}
+
+function fmtBlock(title: string, m: Metrics): string {
+  const taxa = m.disparados > 0 ? Math.round((m.interagiram / m.disparados) * 100) : 0;
+  const taxaPago = m.clique_pix > 0 ? Math.round((m.pix_pagos / m.clique_pix) * 100) : 0;
+  return (
+    `${title}\n` +
+    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
+    `💰 Quero PIX: *${m.clique_pix}*\n` +
+    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)\n` +
+    `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
+    `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
+    `📈 Interações totais: ${m.interagiram} (${taxa}%)`
+  );
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -63,7 +185,6 @@ Deno.serve(async (req) => {
 
     if (!force) {
       const { hour, weekday } = nowInSaoPaulo();
-      // seg-sáb 09h-19h SP
       if (weekday === 7 || hour < 9 || hour >= 19) {
         return new Response(JSON.stringify({ ok: true, skipped: "outside_window", hour, weekday }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -73,93 +194,33 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
-    // Janelas: últ. 30min e "hoje" (00:00 SP)
     const now = new Date();
     const sinceHalfHour = new Date(now.getTime() - 30 * 60_000).toISOString();
-    // 00:00 SP em UTC
+    const nowISO = now.toISOString();
     const spDateStr = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-    }).format(now); // YYYY-MM-DD
+    }).format(now);
     const startOfDaySP = new Date(`${spDateStr}T00:00:00-03:00`).toISOString();
 
-    // Envios do bucket atr_ate_7 (últ. 30min e hoje) por dias_atraso_at_send
-    const [outreach30, outreachDay, filaRes] = await Promise.all([
-      admin.from("k2cob_outreach")
-        .select("id, template_name, dias_atraso_at_send")
-        .eq("bucket_key", "atr_ate_7")
-        .gte("sent_at", sinceHalfHour),
-      admin.from("k2cob_outreach")
-        .select("id, template_name, dias_atraso_at_send, replied_at")
-        .eq("bucket_key", "atr_ate_7")
-        .gte("sent_at", startOfDaySP),
-      admin.from("k2cob_contratos_alvo")
-        .select("id, dias_atraso", { count: "exact", head: false })
-        .eq("status_label", "em_atraso")
-        .gte("dias_atraso", 1)
-        .lte("dias_atraso", 7),
+    const [janela, dia] = await Promise.all([
+      computeMetrics(admin, sinceHalfHour, nowISO, false),
+      computeMetrics(admin, startOfDaySP, nowISO, true),
     ]);
 
-    const rows30 = (outreach30.data ?? []) as any[];
-    const rowsDay = (outreachDay.data ?? []) as any[];
-    const fila = (filaRes.data ?? []) as any[];
-
-    // Enviados hoje por contract? Basta contar rows.
-    const enviados30 = rows30.length;
-    const enviadosDia = rowsDay.length;
-    const respostasDia = rowsDay.filter((r) => r.replied_at).length;
-    const pct = enviadosDia > 0 ? Math.round((respostasDia / enviadosDia) * 100) : 0;
-
-    // Breakdown por template (dia)
-    const tplCount = (arr: any[]) => arr.reduce<Record<string, number>>((acc, r) => {
-      const t = String(r.template_name ?? "—");
-      acc[t] = (acc[t] ?? 0) + 1;
-      return acc;
-    }, {});
-    const tplDia = tplCount(rowsDay);
-    const tpl30 = tplCount(rows30);
-
-    // Fila restante por dias
-    const filaPorDia = fila.reduce<Record<number, number>>((acc, r) => {
-      const d = Number(r.dias_atraso ?? 0);
-      acc[d] = (acc[d] ?? 0) + 1;
-      return acc;
-    }, {});
-    const filaTotal = fila.length;
-
-    // Enviados hoje por dias
-    const diaBreakdown = rowsDay.reduce<Record<number, number>>((acc, r) => {
-      const d = Number(r.dias_atraso_at_send ?? 0);
-      acc[d] = (acc[d] ?? 0) + 1;
-      return acc;
-    }, {});
-
     const linhas: string[] = [];
-    linhas.push(`📊 *K2Cob D+1..D+7 — ${nowBRTLabel()} (SP)*`);
+    linhas.push(`📊 *K2Cob D+1..D+7 — ${hhmmSP()} (SP)*`);
     linhas.push(``);
-    linhas.push(`⏱ *Últimos 30 min*`);
-    linhas.push(`Disparos: *${enviados30}*`);
-    if (enviados30 > 0) {
-      for (const [t, n] of Object.entries(tpl30)) linhas.push(`   • ${t}: ${n}`);
-    }
+    linhas.push(fmtBlock("⏱ *Últimos 30 min*", janela));
     linhas.push(``);
-    linhas.push(`📅 *Acumulado do dia*`);
-    linhas.push(`Disparos: *${enviadosDia}* | Respostas: *${respostasDia}* (${pct}%)`);
-    for (const [t, n] of Object.entries(tplDia)) linhas.push(`   • ${t}: ${n}`);
-    if (Object.keys(diaBreakdown).length) {
-      const parts = Object.keys(diaBreakdown)
+    linhas.push(fmtBlock("📅 *Acumulado do dia*", dia));
+    if (dia.fila_total > 0) {
+      linhas.push(``);
+      const parts = Object.keys(dia.fila_por_dia)
         .sort((a, b) => Number(a) - Number(b))
-        .map((d) => `D+${d}: ${diaBreakdown[Number(d)]}`);
-      linhas.push(`Por dia: ${parts.join(" | ")}`);
-    }
-    linhas.push(``);
-    linhas.push(`📥 *Fila restante D+1..D+7*: *${filaTotal}*`);
-    if (filaTotal > 0) {
-      const parts = Object.keys(filaPorDia)
-        .sort((a, b) => Number(a) - Number(b))
-        .map((d) => `D+${d}: ${filaPorDia[Number(d)]}`);
+        .map((d) => `D+${d}: ${dia.fila_por_dia[Number(d)]}`);
+      linhas.push(`📥 *Fila restante D+1..D+7*: *${dia.fila_total}*`);
       linhas.push(parts.join(" | "));
     }
-
     const texto = linhas.join("\n");
 
     if (dryRun) {
@@ -169,9 +230,9 @@ Deno.serve(async (req) => {
     }
 
     const result = await sendToPhone(DESTINO, texto);
-    return new Response(JSON.stringify({
-      ok: true, enviados30, enviadosDia, respostasDia, filaTotal, result,
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ ok: true, janela, dia, result }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (e) {
     console.error("[k2cob-atraso-report] error", e);
     return new Response(JSON.stringify({ error: String((e as any)?.message ?? e) }), {
