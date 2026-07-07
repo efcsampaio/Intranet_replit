@@ -1713,6 +1713,39 @@ export type Database = {
         }
         Relationships: []
       }
+      datastone_person_cache: {
+        Row: {
+          cached_at: string
+          cpf: string
+          expires_at: string
+          neighborhood: string | null
+          number: string | null
+          postal_code: string | null
+          priority: number | null
+          street: string | null
+        }
+        Insert: {
+          cached_at?: string
+          cpf: string
+          expires_at?: string
+          neighborhood?: string | null
+          number?: string | null
+          postal_code?: string | null
+          priority?: number | null
+          street?: string | null
+        }
+        Update: {
+          cached_at?: string
+          cpf?: string
+          expires_at?: string
+          neighborhood?: string | null
+          number?: string | null
+          postal_code?: string | null
+          priority?: number | null
+          street?: string | null
+        }
+        Relationships: []
+      }
       datastone_query_log: {
         Row: {
           bbox: Json | null
