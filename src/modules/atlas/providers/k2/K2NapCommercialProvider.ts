@@ -1,6 +1,5 @@
-// K2NapCommercialProvider — lê nap_commercial + atlas_nap_score.
-// Cobertura oficial vem do NapDetailProvider compartilhado (fonte única
-// com o Mapa Leve → tabela public.naps).
+// K2NapCommercialProvider — lê nap_commercial + atlas_nap_score e chama
+// a edge function atlas-nap-opportunities.
 import { supabase } from "@/integrations/supabase/client";
 import type {
   NapCommercialProvider,
@@ -8,45 +7,34 @@ import type {
   NapOpportunitiesResponse,
   NapEligibility,
 } from "../types";
-import { listCoveredPrefixos } from "@/modules/atlas/coverage/shared/NapDetailProvider";
 
 export class K2NapCommercialProvider implements NapCommercialProvider {
   constructor(private readonly tenantId: string) {}
 
   async listNapsWithMetrics(): Promise<NapCommercialMetrics[]> {
-    const [{ data: napsRaw, error }, { data: scoresRaw }, coveredSet] = await Promise.all([
+    const [{ data: napsRaw, error }, { data: scoresRaw }] = await Promise.all([
       supabase.from("nap_commercial" as any).select("*").limit(5000),
       supabase.from("atlas_nap_score" as any).select("prefixo_nap, score, componentes"),
-      listCoveredPrefixos(),
     ]);
     if (error) throw error;
     const scoreMap = new Map<string, { score: number; componentes: any }>();
     for (const s of (scoresRaw as any[]) ?? []) {
       scoreMap.set(s.prefixo_nap, { score: Number(s.score) || 0, componentes: s.componentes });
     }
-
-    return ((napsRaw as any[]) ?? []).map((n) => {
-      const prefixo = String(n.prefixo_nap);
-      const baseScore = scoreMap.get(prefixo)?.score ?? 0;
-      const hasCoverage = coveredSet.has(prefixo);
-      // Atlas Native: cobertura oficial dá boost forte no ranking comercial.
-      const score = hasCoverage ? Math.min(100, baseScore + 15) : baseScore;
-      return {
-        prefixo_nap: prefixo,
-        nome_exibido: String(n.nome_exibido ?? prefixo),
-        bairro: n.bairro ?? null,
-        lat: Number(n.lat),
-        lng: Number(n.lng),
-        capacidade: Number(n.capacidade) || 0,
-        ocupados: Number(n.ocupados) || 0,
-        livres: Number(n.livres) || 0,
-        ocupacao_pct: n.ocupacao_pct == null ? null : Number(n.ocupacao_pct),
-        cancelados_prox_12m: Number(n.cancelados_prox_12m) || 0,
-        score,
-        score_componentes: scoreMap.get(prefixo)?.componentes,
-        has_official_coverage: hasCoverage,
-      };
-    });
+    return ((napsRaw as any[]) ?? []).map((n) => ({
+      prefixo_nap: String(n.prefixo_nap),
+      nome_exibido: String(n.nome_exibido ?? n.prefixo_nap),
+      bairro: n.bairro ?? null,
+      lat: Number(n.lat),
+      lng: Number(n.lng),
+      capacidade: Number(n.capacidade) || 0,
+      ocupados: Number(n.ocupados) || 0,
+      livres: Number(n.livres) || 0,
+      ocupacao_pct: n.ocupacao_pct == null ? null : Number(n.ocupacao_pct),
+      cancelados_prox_12m: Number(n.cancelados_prox_12m) || 0,
+      score: scoreMap.get(String(n.prefixo_nap))?.score ?? 0,
+      score_componentes: scoreMap.get(String(n.prefixo_nap))?.componentes,
+    }));
   }
 
   async getNapOpportunities(args: {
