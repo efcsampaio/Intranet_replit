@@ -264,6 +264,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
     persisted: enrichStats.persisted,
     duration_ms: enrichStats.duration_ms,
     first_error: enrichStats.first_error,
+    first_error_dump: (enrichStats as any).first_error_dump ?? null,
   } as unknown as EnrichStats;
 
   const cepsAllSet = new Set(cepRes.ceps_all.map((c) => normCep(c)));
