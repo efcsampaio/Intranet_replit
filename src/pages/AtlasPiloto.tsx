@@ -80,6 +80,26 @@ const fmtDate = (iso: string | null) => {
   }
 };
 
+const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
+
+const phoneCandidates = (value: string | null | undefined) => {
+  const digits = onlyDigits(value);
+  const candidates = new Set<string>();
+  if (digits) candidates.add(digits);
+  if (digits.startsWith("55") && digits.length > 11) {
+    candidates.add(digits.slice(2));
+  } else if (digits.length === 10 || digits.length === 11) {
+    candidates.add(`55${digits}`);
+  }
+  return Array.from(candidates);
+};
+
+const phonesMatch = (left: string | null | undefined, right: string | null | undefined) => {
+  const leftCandidates = phoneCandidates(left);
+  const rightCandidates = new Set(phoneCandidates(right));
+  return leftCandidates.some((phone) => rightCandidates.has(phone));
+};
+
 function Kpi({
   label,
   value,
@@ -153,7 +173,7 @@ export default function AtlasPiloto() {
 
     // Contagem de respostas: conversas cujo phone bate com whatsapp dos opps e que têm msg do lead
     const phones = (oppsRes.data ?? [])
-      .map((o: any) => (o.whatsapp || o.telefone || "").replace(/\D/g, ""))
+      .flatMap((o: any) => phoneCandidates(o.whatsapp || o.telefone))
       .filter(Boolean);
     if (phones.length) {
       const { data: convs } = await supabase
@@ -188,7 +208,8 @@ export default function AtlasPiloto() {
       setMsgs([]);
       return;
     }
-    const digits = selectedPhone.replace(/\D/g, "");
+    const digits = onlyDigits(selectedPhone);
+    const selectedPhoneCandidates = phoneCandidates(selectedPhone);
     const nome = chatOpp?.nome ?? "";
     const firstName = nome.trim().split(/\s+/)[0] ?? "";
 
@@ -218,7 +239,7 @@ export default function AtlasPiloto() {
         const wa = e.payload?.meta_response?.contacts?.[0]?.wa_id
           ?? e.payload?.meta_response?.contacts?.[0]?.input
           ?? "";
-        return String(wa).replace(/\D/g, "") === digits;
+        return phonesMatch(digits, String(wa));
       });
 
       // Carrega bodies dos templates envolvidos
@@ -255,7 +276,7 @@ export default function AtlasPiloto() {
       const { data: convs } = await supabase
         .from("whatsapp_conversations")
         .select("id")
-        .eq("phone", digits)
+        .in("phone", selectedPhoneCandidates)
         .order("last_message_at", { ascending: false })
         .limit(1);
       const cid = convs?.[0]?.id;
