@@ -28,8 +28,11 @@ export interface EnrichStats {
   duration_ms: number;
 }
 
-const ENRICH_CONCURRENCY = 10;
+const ENRICH_CONCURRENCY = 3;
 const ENRICH_TIMEOUT_MS = 8000;
+const ENRICH_MAX_CPFS = 150; // teto por NAP para não estourar rate-limit DS
+const RETRY_STATUSES = new Set([429, 502, 503, 504]);
+const RETRY_WAIT_MS = 2500;
 
 async function fetchWithTimeout(url: string, opts: RequestInit, ms: number) {
   const ctrl = new AbortController();
@@ -37,6 +40,8 @@ async function fetchWithTimeout(url: string, opts: RequestInit, ms: number) {
   try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
   finally { clearTimeout(t); }
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function pickBestAddress(addresses: any[]): any | null {
   if (!Array.isArray(addresses) || addresses.length === 0) return null;
@@ -55,17 +60,24 @@ async function enrichOne(
   dsBase: string,
   requestId: string,
 ): Promise<{ ok: boolean; row: EnrichedAddress | null; error?: string }> {
+  const url = `${dsBase}/persons/${encodeURIComponent(cpf)}/`;
+  const headers = { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId };
+  let resp: Response | null = null;
   try {
-    const url = `${dsBase}/persons/${encodeURIComponent(cpf)}/`;
-    const resp = await fetchWithTimeout(
-      url,
-      { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId } },
-      ENRICH_TIMEOUT_MS,
-    );
+    resp = await fetchWithTimeout(url, { headers }, ENRICH_TIMEOUT_MS);
+    if (!resp.ok && RETRY_STATUSES.has(resp.status)) {
+      await sleep(RETRY_WAIT_MS);
+      resp = await fetchWithTimeout(url, { headers }, ENRICH_TIMEOUT_MS);
+    }
     if (!resp.ok) return { ok: false, row: null, error: `HTTP ${resp.status}` };
     const json = await resp.json().catch(() => ({}));
-    const addresses = Array.isArray(json?.addresses) ? json.addresses
-      : Array.isArray(json?.enderecos) ? json.enderecos : [];
+    // Data Stone devolve ARRAY no topo: [{cpf, addresses:[...], ...}].
+    // Também aceitamos objeto direto ou {results:[...]} para robustez.
+    const record = Array.isArray(json) ? json[0]
+      : Array.isArray((json as any)?.results) ? (json as any).results[0]
+      : json;
+    const addresses = Array.isArray(record?.addresses) ? record.addresses
+      : Array.isArray(record?.enderecos) ? record.enderecos : [];
     const best = pickBestAddress(addresses);
     if (!best) {
       // Cacheia CPF sem endereço para não re-chamar por 30d.
@@ -144,9 +156,11 @@ export async function enrichLeads(
   }
   stats.cache_hits = cachedCpfs.size;
 
-  // 2) Misses → chamar DS
-  const misses = uniq.filter((c) => !cachedCpfs.has(c));
-  stats.cache_misses = misses.length;
+  // 2) Misses → chamar DS (limitado a ENRICH_MAX_CPFS por chamada para
+  //    respeitar rate-limit da Data Stone; restante fica para próxima rodada).
+  const missesAll = uniq.filter((c) => !cachedCpfs.has(c));
+  const misses = missesAll.slice(0, ENRICH_MAX_CPFS);
+  stats.cache_misses = missesAll.length;
 
   const results = await withConcurrency(misses, ENRICH_CONCURRENCY, async (cpf) => {
     stats.ds_calls++;
