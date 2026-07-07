@@ -187,6 +187,22 @@ export function NapDiagnosticModal({ open, onOpenChange, initialPrefixo, allowFo
               </div>
             </div>
 
+            {stages?.request_id && (
+              <div className="rounded-lg border border-white/10 bg-slate-900/40 px-3 py-2 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-slate-500">Request ID</div>
+                  <code className="text-[11px] text-cyan-300 break-all">{stages.request_id}</code>
+                </div>
+                <Button
+                  size="sm" variant="ghost"
+                  className="h-7 text-[10px] text-slate-400 hover:text-cyan-300"
+                  onClick={() => navigator.clipboard?.writeText(stages.request_id ?? "").catch(() => {})}
+                >
+                  Copiar
+                </Button>
+              </div>
+            )}
+
             <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3">
               <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Motivo técnico final</div>
               <div className="text-sm text-slate-100">{REASON_LABEL[result.reason] ?? result.reason}</div>
