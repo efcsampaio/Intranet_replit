@@ -80,6 +80,7 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/atlas/maestro": "atlas",
   "/atlas/copilot": "atlas",
   "/atlas/maestro/piloto": "atlas",
+  "/atlas/piloto": "atlas",
 };
 
 // Rotas gated que NÃO recebem o bypass de admin (liberadas explicitamente
