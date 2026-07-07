@@ -10,7 +10,7 @@ import {
   emptyStateClass,
   sectionTitleClass,
 } from "@/lib/theme";
-import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, X } from "lucide-react";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
