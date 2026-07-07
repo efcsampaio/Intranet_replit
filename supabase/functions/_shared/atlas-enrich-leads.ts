@@ -162,11 +162,18 @@ export async function enrichLeads(
   const misses = missesAll.slice(0, ENRICH_MAX_CPFS);
   stats.cache_misses = missesAll.length;
 
+  let sampleErrLogged = 0;
   const results = await withConcurrency(misses, ENRICH_CONCURRENCY, async (cpf) => {
     stats.ds_calls++;
     const r = await enrichOne(cpf, dsKey, dsBase, requestId);
     if (r.ok) stats.ds_ok++;
-    else stats.ds_errors++;
+    else {
+      stats.ds_errors++;
+      if (sampleErrLogged < 3) {
+        sampleErrLogged++;
+        console.warn(`[atlas-enrich-leads] req=${requestId} cpf=${cpf} err=${r.error}`);
+      }
+    }
     return r;
   });
 
