@@ -165,6 +165,7 @@ function DeliveryTick({ status }: { status: string | null }) {
 export default function AtlasPiloto() {
   const [opps, setOpps] = useState<Opp[]>([]);
   const [respostas, setRespostas] = useState(0);
+  const [respondedPhones, setRespondedPhones] = useState<Set<string>>(new Set());
   const [events, setEvents] = useState<CampaignEvent[]>([]);
   const [selectedPhone, setSelectedPhone] = useState<string>("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -175,6 +176,7 @@ export default function AtlasPiloto() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [detailOpp, setDetailOpp] = useState<Opp | null>(null);
   const [chatOpp, setChatOpp] = useState<Opp | null>(null);
+  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa">(null);
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
