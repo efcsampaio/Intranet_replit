@@ -1,4 +1,4 @@
-// atlas-nap-eligibility v3 — Orquestrador
+// atlas-nap-eligibility v3.1 — Orquestrador (redeploy tag for 400 dump)
 // Pipeline dividido em 5 pipes puros (em _shared/) + 1 pipe de persistência.
 // Cada pipe emite contadores no objeto `stages`, permitindo rastrear
 // exatamente onde a elegibilidade falhou. request_id propagado ponta-a-ponta.
@@ -264,6 +264,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
     persisted: enrichStats.persisted,
     duration_ms: enrichStats.duration_ms,
     first_error: enrichStats.first_error,
+    first_error_dump: (enrichStats as any).first_error_dump ?? null,
   } as unknown as EnrichStats;
 
   const cepsAllSet = new Set(cepRes.ceps_all.map((c) => normCep(c)));
