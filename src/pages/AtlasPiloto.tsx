@@ -118,7 +118,7 @@ function Kpi({
   label: string;
   value: string | number;
   icon: any;
-  tone?: "cyan" | "emerald" | "amber" | "red";
+  tone?: "cyan" | "emerald" | "amber" | "red" | "violet";
   onClick?: () => void;
 }) {
   const toneMap = {
@@ -126,6 +126,7 @@ function Kpi({
     emerald: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
     amber: "text-amber-300 border-amber-500/30 bg-amber-500/10",
     red: "text-red-300 border-red-500/30 bg-red-500/10",
+    violet: "text-violet-300 border-violet-500/30 bg-violet-500/10",
   }[tone];
   return (
     <button
