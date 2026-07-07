@@ -123,12 +123,21 @@ export default function AtlasPiloto() {
   const [eventFilter, setEventFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+  const [detailOpp, setDetailOpp] = useState<Opp | null>(null);
+  const [chatOpp, setChatOpp] = useState<Opp | null>(null);
+
+  const openChat = (o: Opp) => {
+    const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
+    if (!p) return;
+    setSelectedPhone(p);
+    setChatOpp(o);
+  };
 
   const load = useCallback(async () => {
     const [oppsRes, evRes] = await Promise.all([
       supabase
         .from("atlas_opportunities")
-        .select("id,cpf,nome,telefone,whatsapp,status,score,intent_score,first_contact_at,last_contact_at,notes")
+        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes")
         .eq("nap_id", NAP_ID)
         .order("last_contact_at", { ascending: false, nullsFirst: false })
         .limit(500),
