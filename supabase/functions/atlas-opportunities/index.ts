@@ -99,9 +99,9 @@ Deno.serve(async (req) => {
     if (req.method === "POST") {
       const body = await req.json().catch(() => ({}));
       const cpf = normCpf(body?.cpf);
-      const napId = Number(body?.nap_id);
+      const napId = body?.nap_id != null ? String(body.nap_id) : "";
       if (!cpf) return json({ error: "cpf inválido (11 dígitos)" }, 400);
-      if (!Number.isFinite(napId)) return json({ error: "nap_id obrigatório" }, 400);
+      if (!napId) return json({ error: "nap_id obrigatório" }, 400);
 
       const row: Record<string, unknown> = {
         nap_id: napId,
