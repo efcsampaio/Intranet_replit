@@ -226,7 +226,12 @@ export default function AtlasPiloto() {
             .flatMap((c: any) => phoneCandidates(c.phone)),
         );
         setRespondedPhones(phonesWithReply);
-        setRespostas(uniqueConvs.size);
+        // Conta oportunidades únicas cujo telefone teve resposta (evita duplicar
+        // quando o mesmo lead tem múltiplas conversas históricas no WhatsApp)
+        const oppsComResposta = (oppsRes.data ?? []).filter((o: any) =>
+          phoneCandidates(o.whatsapp || o.telefone).some((p) => phonesWithReply.has(p)),
+        );
+        setRespostas(oppsComResposta.length);
       } else {
         setRespondedPhones(new Set());
         setRespostas(0);
