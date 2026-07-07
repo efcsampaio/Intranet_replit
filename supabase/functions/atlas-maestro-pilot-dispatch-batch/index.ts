@@ -177,6 +177,25 @@ Deno.serve(async (req) => {
         });
         sent++;
         if (isReal) delivered++;
+
+        // Integração Radar → Maestro: marca oportunidade como EM_QUALIFICACAO_ELIS
+        const ref: any = lead.lead_ref ?? {};
+        const cpf = String(ref.cpf ?? "").replace(/\D+/g, "");
+        if (cpf.length === 11 && napIdKey) {
+          const { data: updOpp, error: oppErr } = await admin
+            .from("atlas_opportunities")
+            .update({
+              status: "EM_QUALIFICACAO_ELIS",
+              campaign_id: campaign.id,
+              first_contact_at: new Date().toISOString(),
+              last_contact_at: new Date().toISOString(),
+            })
+            .eq("nap_id", napIdKey)
+            .eq("cpf", cpf)
+            .eq("status", "NOVO")
+            .select("id");
+          if (!oppErr && updOpp && updOpp.length > 0) opportunities_dispatched++;
+        }
       } else {
         await admin.from("atlas_campaign_leads").update({
           status: "pending",
