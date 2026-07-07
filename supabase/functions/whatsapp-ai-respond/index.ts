@@ -2,7 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildChurnContext, buildRetencaoFinalContext, buildIsabelaContext, ISABELA_BASE_PROMPT } from "./persona.ts";
 import { isWithinBusinessHours, nextBusinessOpening, offHoursReply } from "./business-hours.ts";
-import { type CloudCredentials, getCloudCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText, sendHandoffMessage } from "../_shared/whatsapp-cloud.ts";
+import { type CloudCredentials, getCloudCredentials, getLembreteCredentials, sendMedia as sendCloudMedia, sendText as sendCloudText, sendHandoffMessage } from "../_shared/whatsapp-cloud.ts";
 import { routeConversationToComercialQueue } from "../_shared/route-to-comercial-queue.ts";
 
 const corsHeaders = {
@@ -1334,7 +1334,7 @@ Deno.serve(async (req) => {
     const EVO_INSTANCE = Deno.env.get("EVOLUTION_INSTANCE");
     const COMMERCIAL_NUMBER = Deno.env.get("COMMERCIAL_HANDOFF_NUMBER") ?? null;
     const RETENCAO_NUMBER = Deno.env.get("RETENCAO_HANDOFF_NUMBER") ?? COMMERCIAL_NUMBER;
-    const cloudCreds = getCloudCredentials();
+    let cloudCreds = getCloudCredentials();
 
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not set");
     if (!cloudCreds && (!EVO_URL || !EVO_KEY || !EVO_INSTANCE)) throw new Error("WhatsApp sender not configured");
@@ -1485,6 +1485,92 @@ Deno.serve(async (req) => {
       .eq("id", conversation_id)
       .maybeSingle();
 
+    // ============ ATLAS PILOT CONTEXT ============
+    // Atlas pode usar o mesmo número/WABA do Lembrete D-1. Quando a conversa
+    // estiver marcada como atlas_pilot, a Elis deve ignorar qualquer histórico
+    // de cobrança/Sorte em Dia/K2Cob para não misturar personas.
+    let atlasLead: any | null = null;
+    let atlasOpportunity: any | null = null;
+    let atlasContext = "";
+    if ((conv as any)?.queue_key === "atlas_pilot") {
+      try {
+        cloudCreds = getLembreteCredentials() ?? cloudCreds;
+        const phoneDigits = String(phone).replace(/\D/g, "");
+        const phoneVariants = Array.from(new Set([
+          phoneDigits,
+          phoneDigits.replace(/^55/, ""),
+          phoneDigits.startsWith("55") ? phoneDigits : `55${phoneDigits}`,
+        ].filter(Boolean)));
+        const { data: leadRows } = await admin
+          .from("atlas_campaign_leads")
+          .select("id, campaign_id, phone, whatsapp, current_stage, status, last_interaction_at, lead_ref")
+          .or(phoneVariants.map((p) => `phone.eq.${p}`).concat(phoneVariants.map((p) => `whatsapp.eq.${p}`)).join(","))
+          .in("status", ["active", "pending"])
+          .order("last_interaction_at", { ascending: false, nullsFirst: false })
+          .limit(1);
+        atlasLead = leadRows?.[0] ?? null;
+
+        const leadRef: any = atlasLead?.lead_ref ?? {};
+        const cpf = String(leadRef.cpf ?? "").replace(/\D+/g, "");
+        if (atlasLead?.campaign_id && cpf.length === 11) {
+          const { data: opp } = await admin
+            .from("atlas_opportunities")
+            .select("id, nome, whatsapp, logradouro, numero, bairro, cidade, cep, nap_id, status, score, intent_score")
+            .eq("campaign_id", atlasLead.campaign_id)
+            .eq("cpf", cpf)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          atlasOpportunity = opp ?? null;
+        }
+
+        let sentTemplate = "";
+        if (atlasLead?.campaign_id) {
+          const { data: campaign } = await admin
+            .from("atlas_campaigns")
+            .select("id, template_id, name, source_nap_id")
+            .eq("id", atlasLead.campaign_id)
+            .maybeSingle();
+          if (campaign?.template_id) {
+            const { data: tpl } = await admin
+              .from("atlas_wa_templates")
+              .select("meta_name, body_preview")
+              .eq("id", campaign.template_id)
+              .maybeSingle();
+            const nome = String(atlasOpportunity?.nome ?? leadRef.nome ?? leadRef.name ?? "Fernando");
+            sentTemplate = String(tpl?.body_preview ?? "")
+              .replace(/\{\{\s*1\s*\}\}/g, nome)
+              .trim();
+          }
+        }
+
+        const nome = atlasOpportunity?.nome ?? leadRef.nome ?? "cliente";
+        const endereco = [atlasOpportunity?.logradouro, atlasOpportunity?.numero, atlasOpportunity?.bairro, atlasOpportunity?.cidade]
+          .filter(Boolean)
+          .join(", ");
+        atlasContext = `\n\n## CONTEXTO ATLAS PILOTO — PRIORIDADE MÁXIMA\n` +
+          `Esta conversa pertence ao piloto comercial Atlas. Persona correta: Elis, da K2 Network.\n` +
+          `NÃO use persona Isabela, K2Cob, boleto, PIX, cobrança, Sorte em Dia ou dados de outro cliente, mesmo que apareçam no histórico anterior deste telefone.\n` +
+          `Se houver mensagens anteriores de boleto/Sorte em Dia, trate como erro já reconhecido e retome o Atlas sem insistir no assunto.\n\n` +
+          `Lead Atlas:\n` +
+          `- Nome: ${nome}\n` +
+          `- WhatsApp: ${phone}\n` +
+          `- Endereço/região: ${endereco || "Vila União"}\n` +
+          `- NAP: ${atlasOpportunity?.nap_id ?? "—"}\n` +
+          `- Status: ${atlasOpportunity?.status ?? atlasLead?.current_stage ?? "EM_QUALIFICACAO_ELIS"}\n\n` +
+          `Template comercial enviado ao cliente:\n${sentTemplate || "Olá! Analisei a cobertura da sua região e encontrei uma condição especial disponível. Posso explicar?"}\n\n` +
+          `Objetivo da Elis:\n` +
+          `1. Responder perguntas simples confirmando que é a K2 Network, empresa de internet.\n` +
+          `2. Explicar que o contato é sobre condição/viabilidade de internet na região do endereço, não cobrança.\n` +
+          `3. Pedir permissão para apresentar planos/valores ou validar interesse.\n` +
+          `4. Se o cliente demonstrar interesse real, seguir qualificação comercial curta.\n` +
+          `Resposta ideal para pergunta tipo "é empresa de internet?": confirmar, pedir desculpas pela confusão anterior se necessário, e retomar a oferta Atlas em 2-3 frases.`;
+        console.log("[persona] ATLAS_PILOT ativada", { conversation_id, campaign_lead_id: atlasLead?.id, campaign_id: atlasLead?.campaign_id });
+      } catch (e) {
+        console.warn("[persona] atlas pilot detect failed:", (e as any)?.message);
+      }
+    }
+
     // Guard: se um agente humano já assumiu (assigned_to setado), a IA NÃO
     // deve responder em paralelo. Evita bot + agente falando ao mesmo tempo.
     if (conv && (conv as any).assigned_to) {
@@ -1570,7 +1656,7 @@ Deno.serve(async (req) => {
     let isabelaK2CobConvId: string | null = null;
     let isabelaClientName: string | null = null;
     // Detecção real:
-    if (!churn && !retencao) {
+    if (!atlasLead && !churn && !retencao) {
       try {
         const phoneDigits = String(phone).replace(/\D/g, "");
         const phoneVariants = Array.from(new Set([
@@ -1701,13 +1787,15 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const financialPolicyNote = `\n\n[POLÍTICA — ROTEAMENTO DE HANDOFF — LEIA COM ATENÇÃO]\nVocê é a interface principal. O handoff humano é EXCEÇÃO, não regra.\n\nANTES de chamar qualquer tool de handoff comercial, você DEVE:\n1. Ter apresentado plano(s) e/ou condição comercial ao cliente (use **send_marketing_material** se ele quer ver opções).\n2. Ter tirado dúvidas dele com base na KB / contexto da conversa.\n3. Ter recebido um sinal INEQUÍVOCO de fechamento ou pedido explícito por humano DEPOIS desse processo.\n\nQuando chamar cada tool:\n- **handoff_commercial** (win-back): SÓ se o cliente (a) aceitou um plano específico que você já apresentou e quer formalizar/instalar, OU (b) explicitamente pediu vendedor humano DEPOIS de você já ter conduzido a oferta, OU (c) tem uma demanda comercial fora do seu alcance (condição customizada, viabilidade especial). Frases como "vou pensar", "depois te falo", "manda mais detalhes", "tô analisando" NÃO são fechamento — continue conduzindo você mesma.\n- **handoff_financeiro**: cliente pede débito, boleto, 2ª via, negociação, parcelamento, acordo. Use subject e summary.\n- **handoff_retencao**: cliente em campanha de retenção final que aceitou proposta.\n\nVocê NÃO precisa se preocupar com template/janela de 24h — o backend decide automaticamente como entregar a mensagem ao time. Apenas escolha a tool correta NO MOMENTO CORRETO. Em dúvida, NÃO chame handoff — pergunte mais ou responda com o que você sabe. É melhor uma conversa a mais com você do que despejar lead frio na fila do comercial.`;
 
     // 🎭 SEPARAÇÃO DE PERSONAS:
+    // - Se a conversa pertence ao Atlas Piloto → persona é ELIS (K2 Network)
     // - Se a conversa pertence a win-back (churn) → persona é ELIS (K2 Network)
     // - Se a conversa pertence a retenção final → persona é CECILIA (K2 Network)
     // - Caso contrário → persona é CECÍLIA (VerificaNet), prompt normal
     // Nunca misturar as identidades no mesmo systemPrompt.
+    const isAtlasPilotConversation = !!atlasLead;
     const isChurnConversation = !!churn;
     const isRetencaoConversation = !!retencao;
-    const isK2Campaign = isChurnConversation || isRetencaoConversation;
+    const isK2Campaign = isAtlasPilotConversation || isChurnConversation || isRetencaoConversation;
 
     // Prompts e guia de humanização vêm da tabela whatsapp_ai_config (UI de Bot IA → Configuração).
     // Defaults só são usados se a coluna estiver vazia (não deveria acontecer — tem DEFAULT no banco).
@@ -1717,7 +1805,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     const retencaoBasePrompt = (cfg as any).retencao_base_prompt ||
       `Você é a Cecilia, analista de retenção final da K2 Network. Conduz negociação de última chance com clientes que solicitaram cancelamento. Tom curto, empático, humano e ligeiramente vulnerável.`;
 
-    const activeBasePrompt = isChurnConversation
+    const activeBasePrompt = isAtlasPilotConversation
+      ? elisBasePrompt
+      : isChurnConversation
       ? elisBasePrompt
       : isRetencaoConversation
         ? retencaoBasePrompt
@@ -1793,7 +1883,9 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // atendimento da K2 Network: https://wa.me/5508005912660
     const supportRedirectNote = `\n\n[REDIRECIONAMENTO DE SUPORTE — REGRA GLOBAL]\nEste canal NÃO atende suporte técnico, chamados, segunda via, financeiro, cancelamento, mudança de endereço, alteração de plano ou qualquer demanda de atendimento ao cliente. Se o cliente pedir qualquer coisa do tipo (ex.: "minha internet caiu", "tô sem sinal", "quero abrir um chamado", "preciso da segunda via", "quero cancelar", "falar com financeiro", "trocar de plano", "mudar de endereço", "atualizar cadastro", "falar com suporte"), responda UMA ÚNICA mensagem curta, educada e empática, redirecionando para o canal oficial de atendimento da K2 Network e ENCERRE o atendimento (sem fazer mais perguntas, sem tentar resolver, sem prometer retorno por aqui).\n\nModelo (adapte o tom à conversa, mas mantenha curto):\n"Oi {primeiro nome}! Aqui esse canal é só pra {contexto: pesquisa de satisfação / retenção / campanha — escolha o que se encaixa}, então não consigo te ajudar com isso por aqui 🙏. Pra esse tipo de demanda, fala direto com nosso atendimento oficial no WhatsApp: https://wa.me/5508005912660 — eles resolvem rapidinho pra você. Qualquer coisa, tô por aqui!"\n\nRegras:\n- SEMPRE inclua o link https://wa.me/5508005912660 na resposta.\n- NÃO chame tools de handoff (handoff_humano / handoff_retencao / handoff_financeiro) nesses casos — o canal correto é o WhatsApp oficial, não a fila interna.\n- Se o cliente insistir, repita a orientação com gentileza e mantenha o link.\n- Se a demanda for ambígua (cliente só reclamou genericamente, sem pedir suporte), faça UMA pergunta de esclarecimento antes de redirecionar.`;
 
-    const systemPrompt = (isK2Campaign
+    const systemPrompt = (isAtlasPilotConversation
+      ? `${activeBasePrompt}${atlasContext}${ragContext}${ixcInstructions}${financialPolicyNote}`
+      : isK2Campaign
       ? `${activeBasePrompt}${churnContext}${ragContext}${ixcInstructions}${financialPolicyNote}${handoffNudge}`
       : isK2CobConversation
         ? `${activeBasePrompt}${isabelaContext}${ragContext}${ixcInstructions}`
@@ -1821,7 +1913,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       Deno.env.get("WHATSAPP_CHURN_MODEL") ||
       "google/gemini-2.5-pro";
     const activeModel = isK2Campaign ? churnModel : cfg.model;
-    console.log(`[ai] persona=${isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : isK2CobConversation ? "ISABELA_K2COB" : "CECILIA"} model=${activeModel}`);
+    console.log(`[ai] persona=${isAtlasPilotConversation ? "ELIS_ATLAS" : isChurnConversation ? "ELIS" : isRetencaoConversation ? "CECILIA_RETENCAO" : isK2CobConversation ? "ISABELA_K2COB" : "CECILIA"} model=${activeModel}`);
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       // Última iteração: remove tools pra forçar texto final (evita loops que terminam vazios).
@@ -2068,9 +2160,11 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           ? "ELIS"
           : isRetencaoConversation
             ? "CECILIA_RETENCAO"
-            : isK2CobConversation
+          : isK2CobConversation
               ? "ISABELA_K2COB"
-              : "CECILIA";
+              : isAtlasPilotConversation
+                ? "ELIS_ATLAS"
+                : "CECILIA";
         const clientName =
           (churn as any)?.client_name ??
           (retencao as any)?.client_name ??
@@ -2086,6 +2180,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           context: {
             model: activeModel,
             isK2CobConversation,
+            isAtlasPilotConversation,
             isChurnConversation,
             isRetencaoConversation,
             tool_calls: toolCallsMade?.map?.((t: any) => t?.name).filter(Boolean) ?? [],
@@ -2102,7 +2197,7 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
       .eq("id", conversation_id);
 
     // === Notifica contato master (apenas em conversas de win-back/churn/retencao) ===
-    if (isK2Campaign) {
+    if (isK2Campaign && !isAtlasPilotConversation) {
       try {
         const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
         const clientName = (churn as any)?.client_name ?? (retencao as any)?.client_name ?? "Cliente";
