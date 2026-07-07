@@ -1,0 +1,464 @@
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { DashboardHeader } from "@/components/DashboardHeader";
+import { DashboardSidebar } from "@/components/DashboardSidebar";
+import {
+  pageBgClass,
+  cardClass,
+  cardLabelClass,
+  cardValueClass,
+  emptyStateClass,
+  sectionTitleClass,
+} from "@/lib/theme";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const NAP_ID = "1096";
+const CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
+const REFRESH_MS = 10_000;
+const CONV_REFRESH_MS = 5_000;
+
+type Opp = {
+  id: number;
+  cpf: string;
+  nome: string | null;
+  telefone: string | null;
+  whatsapp: string | null;
+  status: string;
+  score: number | null;
+  intent_score: number;
+  first_contact_at: string | null;
+  last_contact_at: string | null;
+  notes: string | null;
+};
+
+type Msg = {
+  id: string;
+  role: string;
+  content: string;
+  created_at: string;
+  status: string | null;
+};
+
+type CampaignEvent = {
+  id: string;
+  event_type: string;
+  payload: any;
+  created_at: string;
+};
+
+const STATUS_TONE: Record<string, string> = {
+  NOVO: "bg-slate-700/50 text-slate-200 border-slate-500/30",
+  EM_QUALIFICACAO_ELIS: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  QUALIFICADO_PARA_HANDOFF: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  INSTALACAO_AGENDADA: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  CLIENTE: "bg-emerald-500/20 text-emerald-200 border-emerald-500/40",
+  PERDIDO: "bg-red-500/15 text-red-300 border-red-500/30",
+  REABORDAR: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+};
+
+const fmtDate = (iso: string | null) => {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "—";
+  }
+};
+
+function Kpi({
+  label,
+  value,
+  icon: Icon,
+  tone = "cyan",
+}: {
+  label: string;
+  value: string | number;
+  icon: any;
+  tone?: "cyan" | "emerald" | "amber" | "red";
+}) {
+  const toneMap = {
+    cyan: "text-cyan-300 border-cyan-500/30 bg-cyan-500/10",
+    emerald: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
+    amber: "text-amber-300 border-amber-500/30 bg-amber-500/10",
+    red: "text-red-300 border-red-500/30 bg-red-500/10",
+  }[tone];
+  return (
+    <div className={cardClass}>
+      <div className="flex items-start justify-between">
+        <div>
+          <div className={cardLabelClass}>{label}</div>
+          <div className={cn(cardValueClass, "mt-2")}>{value}</div>
+        </div>
+        <div className={cn("h-10 w-10 rounded-xl border flex items-center justify-center", toneMap)}>
+          <Icon className="h-5 w-5" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AtlasPiloto() {
+  const [opps, setOpps] = useState<Opp[]>([]);
+  const [respostas, setRespostas] = useState(0);
+  const [events, setEvents] = useState<CampaignEvent[]>([]);
+  const [selectedPhone, setSelectedPhone] = useState<string>("");
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [minScore, setMinScore] = useState<number>(0);
+  const [eventFilter, setEventFilter] = useState<string>("ALL");
+  const [loading, setLoading] = useState(true);
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+
+  const load = useCallback(async () => {
+    const [oppsRes, evRes] = await Promise.all([
+      supabase
+        .from("atlas_opportunities")
+        .select("id,cpf,nome,telefone,whatsapp,status,score,intent_score,first_contact_at,last_contact_at,notes")
+        .eq("nap_id", NAP_ID)
+        .order("last_contact_at", { ascending: false, nullsFirst: false })
+        .limit(500),
+      supabase
+        .from("atlas_campaign_events")
+        .select("id,event_type,payload,created_at")
+        .eq("campaign_id", CAMPAIGN_ID)
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
+    if (!oppsRes.error && oppsRes.data) setOpps(oppsRes.data as any);
+    if (!evRes.error && evRes.data) setEvents(evRes.data as any);
+
+    // Contagem de respostas: conversas cujo phone bate com whatsapp dos opps e que têm msg do lead
+    const phones = (oppsRes.data ?? [])
+      .map((o: any) => (o.whatsapp || o.telefone || "").replace(/\D/g, ""))
+      .filter(Boolean);
+    if (phones.length) {
+      const { data: convs } = await supabase
+        .from("whatsapp_conversations")
+        .select("id,phone")
+        .in("phone", phones);
+      const convIds = (convs ?? []).map((c: any) => c.id);
+      if (convIds.length) {
+        const { data: leadMsgs } = await supabase
+          .from("whatsapp_messages")
+          .select("conversation_id")
+          .in("conversation_id", convIds)
+          .eq("role", "user");
+        const unique = new Set((leadMsgs ?? []).map((m: any) => m.conversation_id));
+        setRespostas(unique.size);
+      } else setRespostas(0);
+    } else setRespostas(0);
+
+    setLoading(false);
+    setLastRefresh(new Date());
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [load]);
+
+  // Carregar conversa selecionada
+  useEffect(() => {
+    if (!selectedPhone) {
+      setMsgs([]);
+      return;
+    }
+    const loadConv = async () => {
+      const digits = selectedPhone.replace(/\D/g, "");
+      const { data: convs } = await supabase
+        .from("whatsapp_conversations")
+        .select("id")
+        .eq("phone", digits)
+        .order("last_message_at", { ascending: false })
+        .limit(1);
+      const cid = convs?.[0]?.id;
+      if (!cid) {
+        setMsgs([]);
+        return;
+      }
+      const { data } = await supabase
+        .from("whatsapp_messages")
+        .select("id,role,content,created_at,status")
+        .eq("conversation_id", cid)
+        .order("created_at", { ascending: true })
+        .limit(300);
+      setMsgs((data ?? []) as any);
+    };
+    loadConv();
+    const t = setInterval(loadConv, CONV_REFRESH_MS);
+    return () => clearInterval(t);
+  }, [selectedPhone]);
+
+  const kpis = useMemo(() => {
+    const criadas = opps.filter((o) =>
+      ["NOVO", "EM_QUALIFICACAO_ELIS", "QUALIFICADO_PARA_HANDOFF"].includes(o.status),
+    ).length;
+    const disparos = opps.filter((o) => o.first_contact_at).length;
+    const taxa = disparos > 0 ? (respostas / disparos) * 100 : 0;
+    return { criadas, disparos, respostas, taxa };
+  }, [opps, respostas]);
+
+  const oppsFiltered = useMemo(() => {
+    return opps.filter((o) => {
+      if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
+      if ((o.score ?? 0) < minScore) return false;
+      return true;
+    });
+  }, [opps, statusFilter, minScore]);
+
+  const statusOptions = useMemo(() => {
+    const set = new Set(opps.map((o) => o.status));
+    return Array.from(set);
+  }, [opps]);
+
+  const oppsComTelefone = useMemo(
+    () => opps.filter((o) => o.whatsapp || o.telefone),
+    [opps],
+  );
+
+  const eventsFiltered = useMemo(() => {
+    if (eventFilter === "ALL") return events;
+    if (eventFilter === "erros") return events.filter((e) => /fail|error|pause/i.test(e.event_type));
+    if (eventFilter === "envios") return events.filter((e) => /pilot|dispatch|sent/i.test(e.event_type));
+    if (eventFilter === "transicao") return events.filter((e) => /created|confirm|handoff|stage/i.test(e.event_type));
+    return events;
+  }, [events, eventFilter]);
+
+  return (
+    <div className={pageBgClass}>
+      <DashboardHeader />
+      <div className="flex">
+        <DashboardSidebar />
+        <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h1 className="text-xl md:text-2xl font-semibold text-slate-100">Piloto Atlas — NAP {NAP_ID}</h1>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Monitoramento em tempo real. Atualização automática a cada 10s.
+              </p>
+            </div>
+            <button
+              onClick={load}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {lastRefresh ? `Atualizado ${lastRefresh.toLocaleTimeString("pt-BR")}` : "Atualizar"}
+            </button>
+          </div>
+
+          {/* KPIs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Kpi label="Oportunidades Criadas" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" />
+            <Kpi label="Disparos Realizados" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" />
+            <Kpi label="Respostas Recebidas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" />
+            <Kpi
+              label="Taxa de Resposta"
+              value={loading ? "…" : `${kpis.taxa.toFixed(1)}%`}
+              icon={Percent}
+              tone={kpis.taxa >= 20 ? "emerald" : kpis.taxa >= 5 ? "amber" : "red"}
+            />
+          </div>
+
+          {/* Timeline */}
+          <section className={cardClass}>
+            <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+              <h2 className={sectionTitleClass}>Timeline de Oportunidades</h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-lg bg-slate-900/60 border border-white/10 px-2 py-1 text-xs text-slate-200"
+                >
+                  <option value="ALL">Todos status</option>
+                  {statusOptions.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+                <label className="text-xs text-slate-400 flex items-center gap-2">
+                  Score ≥
+                  <input
+                    type="number"
+                    value={minScore}
+                    onChange={(e) => setMinScore(Number(e.target.value) || 0)}
+                    className="w-16 rounded-lg bg-slate-900/60 border border-white/10 px-2 py-1 text-xs text-slate-200"
+                  />
+                </label>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-slate-400 border-b border-white/10">
+                    <th className="py-2 px-2 font-medium">CPF</th>
+                    <th className="py-2 px-2 font-medium">Nome</th>
+                    <th className="py-2 px-2 font-medium">Status</th>
+                    <th className="py-2 px-2 font-medium text-right">Score</th>
+                    <th className="py-2 px-2 font-medium text-right">Intent</th>
+                    <th className="py-2 px-2 font-medium">Última interação</th>
+                    <th className="py-2 px-2 font-medium">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {oppsFiltered.length === 0 && (
+                    <tr>
+                      <td colSpan={7}>
+                        <div className={cn(emptyStateClass, "my-4")}>Nenhuma oportunidade encontrada.</div>
+                      </td>
+                    </tr>
+                  )}
+                  {oppsFiltered.map((o) => (
+                    <tr key={o.id} className="border-b border-white/5 hover:bg-white/[0.02]">
+                      <td className="py-2 px-2 font-mono text-slate-300">{o.cpf}</td>
+                      <td className="py-2 px-2 text-slate-200">{o.nome ?? "—"}</td>
+                      <td className="py-2 px-2">
+                        <span
+                          className={cn(
+                            "inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                            STATUS_TONE[o.status] ?? "bg-slate-700/40 text-slate-300 border-slate-500/30",
+                          )}
+                        >
+                          {o.status}
+                        </span>
+                      </td>
+                      <td className="py-2 px-2 text-right text-slate-200">{o.score ?? "—"}</td>
+                      <td className="py-2 px-2 text-right text-slate-200">{o.intent_score}</td>
+                      <td className="py-2 px-2 text-slate-400">{fmtDate(o.last_contact_at ?? o.first_contact_at)}</td>
+                      <td className="py-2 px-2">
+                        <button
+                          onClick={() => setSelectedPhone(o.whatsapp || o.telefone || "")}
+                          disabled={!(o.whatsapp || o.telefone)}
+                          className="text-cyan-300 hover:text-cyan-200 disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          Ver conversa
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Conversa */}
+          <section className={cardClass}>
+            <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+              <h2 className={sectionTitleClass}>Conversas (Elis ↔ Lead)</h2>
+              <select
+                value={selectedPhone}
+                onChange={(e) => setSelectedPhone(e.target.value)}
+                className="rounded-lg bg-slate-900/60 border border-white/10 px-2 py-1 text-xs text-slate-200 min-w-[240px]"
+              >
+                <option value="">Selecione um CPF/telefone…</option>
+                {oppsComTelefone.map((o) => (
+                  <option key={o.id} value={o.whatsapp || o.telefone || ""}>
+                    {o.cpf} — {o.nome ?? "sem nome"} ({o.whatsapp || o.telefone})
+                  </option>
+                ))}
+              </select>
+            </div>
+            {!selectedPhone ? (
+              <div className={emptyStateClass}>Selecione um contato para ver a conversa.</div>
+            ) : msgs.length === 0 ? (
+              <div className={emptyStateClass}>Nenhuma mensagem ainda para este contato.</div>
+            ) : (
+              <div className="max-h-[420px] overflow-y-auto space-y-2 pr-2">
+                {msgs.map((m) => {
+                  const isLead = m.role === "user";
+                  return (
+                    <div key={m.id} className={cn("flex", isLead ? "justify-start" : "justify-end")}>
+                      <div
+                        className={cn(
+                          "max-w-[75%] rounded-2xl px-3 py-2 text-xs whitespace-pre-wrap break-words border",
+                          isLead
+                            ? "bg-slate-800/60 text-slate-100 border-white/10"
+                            : "bg-cyan-500/15 text-cyan-100 border-cyan-500/30",
+                        )}
+                      >
+                        <div>{m.content}</div>
+                        <div className="text-[10px] text-slate-400 mt-1">
+                          {isLead ? "Lead" : "Elis"} · {fmtDate(m.created_at)}
+                          {m.status ? ` · ${m.status}` : ""}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Logs */}
+          <section className={cardClass}>
+            <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+              <h2 className={cn(sectionTitleClass, "flex items-center gap-2")}>
+                <AlertTriangle className="h-4 w-4 text-amber-400" /> Logs & Eventos da Campanha
+              </h2>
+              <select
+                value={eventFilter}
+                onChange={(e) => setEventFilter(e.target.value)}
+                className="rounded-lg bg-slate-900/60 border border-white/10 px-2 py-1 text-xs text-slate-200"
+              >
+                <option value="ALL">Todos</option>
+                <option value="envios">Envios</option>
+                <option value="transicao">Transições</option>
+                <option value="erros">Erros / Pausa</option>
+              </select>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-slate-400 border-b border-white/10">
+                    <th className="py-2 px-2 font-medium">Timestamp</th>
+                    <th className="py-2 px-2 font-medium">Tipo</th>
+                    <th className="py-2 px-2 font-medium">Detalhes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {eventsFiltered.length === 0 && (
+                    <tr>
+                      <td colSpan={3}>
+                        <div className={cn(emptyStateClass, "my-4")}>Sem eventos.</div>
+                      </td>
+                    </tr>
+                  )}
+                  {eventsFiltered.map((e) => {
+                    const isError = /fail|error|pause/i.test(e.event_type);
+                    return (
+                      <tr key={e.id} className="border-b border-white/5">
+                        <td className="py-2 px-2 text-slate-400 whitespace-nowrap">{fmtDate(e.created_at)}</td>
+                        <td className="py-2 px-2">
+                          <span
+                            className={cn(
+                              "inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                              isError
+                                ? "bg-red-500/15 text-red-300 border-red-500/30"
+                                : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+                            )}
+                          >
+                            {e.event_type}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 text-slate-300 font-mono text-[11px]">
+                          <pre className="whitespace-pre-wrap break-words max-w-[720px]">
+                            {e.payload && Object.keys(e.payload).length ? JSON.stringify(e.payload, null, 0) : "—"}
+                          </pre>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
