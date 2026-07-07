@@ -615,7 +615,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       existing = atlasExisting ?? null;
     }
-    if (!existing) {
+    if (!existing && !atlasPilotLead?.id) {
       const { data: regularExisting } = await admin
         .from("whatsapp_conversations")
         .select("id, status, human_handoff, lead_id")
@@ -758,6 +758,44 @@ Deno.serve(async (req) => {
       },
       wa_message_id: waMsgId,
     });
+
+    if (atlasPilotLead?.id) {
+      try {
+        await admin
+          .from("atlas_campaign_leads")
+          .update({
+            current_stage: "interagiu",
+            last_interaction_at: new Date().toISOString(),
+          })
+          .eq("id", atlasPilotLead.id);
+        await admin.from("atlas_campaign_events").insert({
+          campaign_id: atlasPilotLead.campaign_id,
+          campaign_lead_id: atlasPilotLead.id,
+          event_type: "pilot_replied",
+          payload: {
+            phone,
+            text: text.slice(0, 1000),
+            conversation_id: conversationId,
+            audio_transcribed: audioTranscribed,
+            message_type: (messageMetadata as any)?.message_type ?? null,
+          },
+        });
+        const ref: any = atlasPilotLead.lead_ref ?? {};
+        const cpf = String(ref.cpf ?? "").replace(/\D+/g, "");
+        if (cpf.length === 11) {
+          await admin
+            .from("atlas_opportunities")
+            .update({
+              last_contact_at: new Date().toISOString(),
+              status: "EM_QUALIFICACAO_ELIS",
+            })
+            .eq("campaign_id", atlasPilotLead.campaign_id)
+            .eq("cpf", cpf);
+        }
+      } catch (e) {
+        console.warn("[atlas-pilot] failed to register reply:", (e as any)?.message);
+      }
+    }
 
 
     // Opt-out: cliente respondeu SAIR/PARAR/CANCELAR. Registra para bloquear todos
