@@ -87,6 +87,8 @@ function RadarComercialShell() {
         </div>
         <Badge variant="outline" className="border-cyan-500/30 text-cyan-300">Beta</Badge>
         <Badge variant="outline" className="border-white/10 text-slate-400">ERP: {erp.name}</Badge>
+        <AcademyButton moduleId="radar" />
+        <AcademyTour />
 
         <div className="flex-1 min-w-[240px] max-w-lg ml-auto">
           <RadarSearchBar onSelect={handlePick} />
