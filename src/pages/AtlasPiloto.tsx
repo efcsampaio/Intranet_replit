@@ -10,7 +10,7 @@ import {
   emptyStateClass,
   sectionTitleClass,
 } from "@/lib/theme";
-import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User } from "lucide-react";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
@@ -105,11 +105,13 @@ function Kpi({
   value,
   icon: Icon,
   tone = "cyan",
+  onClick,
 }: {
   label: string;
   value: string | number;
   icon: any;
   tone?: "cyan" | "emerald" | "amber" | "red";
+  onClick?: () => void;
 }) {
   const toneMap = {
     cyan: "text-cyan-300 border-cyan-500/30 bg-cyan-500/10",
@@ -118,23 +120,52 @@ function Kpi({
     red: "text-red-300 border-red-500/30 bg-red-500/10",
   }[tone];
   return (
-    <div className={cardClass}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={cn(
+        cardClass,
+        "text-left w-full",
+        onClick && "hover:border-white/20 hover:bg-white/[0.06] transition cursor-pointer",
+      )}
+    >
       <div className="flex items-start justify-between">
         <div>
           <div className={cardLabelClass}>{label}</div>
           <div className={cn(cardValueClass, "mt-2")}>{value}</div>
+          {onClick && <div className="text-[10px] text-slate-500 mt-1">clique para ver detalhes</div>}
         </div>
         <div className={cn("h-10 w-10 rounded-xl border flex items-center justify-center", toneMap)}>
           <Icon className="h-5 w-5" />
         </div>
       </div>
-    </div>
+    </button>
   );
+}
+
+// WhatsApp-style delivery ticks
+function DeliveryTick({ status }: { status: string | null }) {
+  const s = (status ?? "").toLowerCase();
+  if (s.includes("fail") || s.includes("error")) {
+    return <span className="text-red-400 text-[11px]" title="Falha">⚠</span>;
+  }
+  if (s === "read" || s.includes("lido") || s.includes("read")) {
+    return <CheckCheck className="h-3 w-3 text-sky-400" aria-label="Lido" />;
+  }
+  if (s === "delivered" || s.includes("entregue") || s.includes("deliver")) {
+    return <CheckCheck className="h-3 w-3 text-slate-400" aria-label="Entregue" />;
+  }
+  if (s === "sent" || s.includes("sent") || s.includes("enviado") || s.startsWith("template")) {
+    return <Check className="h-3 w-3 text-slate-400" aria-label="Enviado" />;
+  }
+  return <Clock className="h-3 w-3 text-slate-500" aria-label="Pendente" />;
 }
 
 export default function AtlasPiloto() {
   const [opps, setOpps] = useState<Opp[]>([]);
   const [respostas, setRespostas] = useState(0);
+  const [respondedPhones, setRespondedPhones] = useState<Set<string>>(new Set());
   const [events, setEvents] = useState<CampaignEvent[]>([]);
   const [selectedPhone, setSelectedPhone] = useState<string>("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -145,6 +176,7 @@ export default function AtlasPiloto() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [detailOpp, setDetailOpp] = useState<Opp | null>(null);
   const [chatOpp, setChatOpp] = useState<Opp | null>(null);
+  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa">(null);
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
@@ -187,10 +219,22 @@ export default function AtlasPiloto() {
           .select("conversation_id")
           .in("conversation_id", convIds)
           .eq("role", "user");
-        const unique = new Set((leadMsgs ?? []).map((m: any) => m.conversation_id));
-        setRespostas(unique.size);
-      } else setRespostas(0);
-    } else setRespostas(0);
+        const uniqueConvs = new Set((leadMsgs ?? []).map((m: any) => m.conversation_id));
+        const phonesWithReply = new Set(
+          (convs ?? [])
+            .filter((c: any) => uniqueConvs.has(c.id))
+            .flatMap((c: any) => phoneCandidates(c.phone)),
+        );
+        setRespondedPhones(phonesWithReply);
+        setRespostas(uniqueConvs.size);
+      } else {
+        setRespondedPhones(new Set());
+        setRespostas(0);
+      }
+    } else {
+      setRespondedPhones(new Set());
+      setRespostas(0);
+    }
 
     setLoading(false);
     setLastRefresh(new Date());
@@ -301,14 +345,27 @@ export default function AtlasPiloto() {
     return () => clearInterval(t);
   }, [selectedPhone, chatOpp]);
 
-  const kpis = useMemo(() => {
+  const oppsByKpi = useMemo(() => {
     const criadas = opps.filter((o) =>
       ["NOVO", "EM_QUALIFICACAO_ELIS", "QUALIFICADO_PARA_HANDOFF"].includes(o.status),
-    ).length;
-    const disparos = opps.filter((o) => o.first_contact_at).length;
+    );
+    const disparos = opps.filter((o) => o.first_contact_at);
+    const respostasList = opps.filter((o) =>
+      phoneCandidates(o.whatsapp || o.telefone).some((p) => respondedPhones.has(p)),
+    );
+    return { criadas, disparos, respostas: respostasList };
+  }, [opps, respondedPhones]);
+
+  const kpis = useMemo(() => {
+    const disparos = oppsByKpi.disparos.length;
     const taxa = disparos > 0 ? (respostas / disparos) * 100 : 0;
-    return { criadas, disparos, respostas, taxa };
-  }, [opps, respostas]);
+    return {
+      criadas: oppsByKpi.criadas.length,
+      disparos,
+      respostas,
+      taxa,
+    };
+  }, [oppsByKpi, respostas]);
 
   const oppsFiltered = useMemo(() => {
     return opps.filter((o) => {
@@ -358,14 +415,15 @@ export default function AtlasPiloto() {
 
           {/* KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Kpi label="Oportunidades Criadas" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" />
-            <Kpi label="Disparos Realizados" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" />
-            <Kpi label="Respostas Recebidas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" />
+            <Kpi label="Oportunidades Criadas" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" onClick={() => setKpiDrill("criadas")} />
+            <Kpi label="Disparos Realizados" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" onClick={() => setKpiDrill("disparos")} />
+            <Kpi label="Respostas Recebidas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" onClick={() => setKpiDrill("respostas")} />
             <Kpi
               label="Taxa de Resposta"
               value={loading ? "…" : `${kpis.taxa.toFixed(1)}%`}
               icon={Percent}
               tone={kpis.taxa >= 20 ? "emerald" : kpis.taxa >= 5 ? "amber" : "red"}
+              onClick={() => setKpiDrill("taxa")}
             />
           </div>
 
@@ -524,6 +582,87 @@ export default function AtlasPiloto() {
         </main>
       </div>
 
+      {/* Modal drill-down por KPI */}
+      <Dialog open={!!kpiDrill} onOpenChange={(open) => !open && setKpiDrill(null)}>
+        <DialogContent className="max-w-3xl bg-slate-950 border-white/10 text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100">
+              {kpiDrill === "criadas" && "Oportunidades Criadas"}
+              {kpiDrill === "disparos" && "Disparos Realizados"}
+              {kpiDrill === "respostas" && "Respostas Recebidas"}
+              {kpiDrill === "taxa" && "Taxa de Resposta — leads que responderam"}
+            </DialogTitle>
+          </DialogHeader>
+          {(() => {
+            const list =
+              kpiDrill === "criadas" ? oppsByKpi.criadas :
+              kpiDrill === "disparos" ? oppsByKpi.disparos :
+              kpiDrill === "respostas" || kpiDrill === "taxa" ? oppsByKpi.respostas :
+              [];
+            if (!list.length) {
+              return <div className={cn(emptyStateClass, "my-4")}>Nenhum cliente nessa categoria.</div>;
+            }
+            return (
+              <div className="max-h-[60vh] overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead className="sticky top-0 bg-slate-950">
+                    <tr className="text-left text-slate-400 border-b border-white/10">
+                      <th className="py-2 px-2 font-medium">CPF</th>
+                      <th className="py-2 px-2 font-medium">Nome</th>
+                      <th className="py-2 px-2 font-medium">WhatsApp</th>
+                      <th className="py-2 px-2 font-medium">Status</th>
+                      <th className="py-2 px-2 font-medium">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map((o) => (
+                      <tr key={o.id} className="border-b border-white/5 hover:bg-white/[0.04]">
+                        <td className="py-2 px-2 font-mono text-slate-300">{o.cpf}</td>
+                        <td className="py-2 px-2 text-slate-200">{o.nome ?? "—"}</td>
+                        <td className="py-2 px-2 font-mono text-slate-400">{o.whatsapp ?? o.telefone ?? "—"}</td>
+                        <td className="py-2 px-2">
+                          <span
+                            className={cn(
+                              "inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                              STATUS_TONE[o.status] ?? "bg-slate-700/40 text-slate-300 border-slate-500/30",
+                            )}
+                          >
+                            {o.status}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 flex gap-2">
+                          <button
+                            onClick={() => { setKpiDrill(null); setDetailOpp(o); }}
+                            className="text-cyan-300 hover:text-cyan-200"
+                          >
+                            Detalhes
+                          </button>
+                          <button
+                            onClick={() => { setKpiDrill(null); openChat(o); }}
+                            disabled={!(o.whatsapp || o.telefone)}
+                            className="text-emerald-300 hover:text-emerald-200 disabled:opacity-30"
+                          >
+                            Conversa
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
+          <DialogFooter>
+            <button
+              onClick={() => setKpiDrill(null)}
+              className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
+            >
+              Fechar
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Modal 1: Detalhes do cliente */}
       <Dialog open={!!detailOpp} onOpenChange={(open) => !open && setDetailOpp(null)}>
         <DialogContent className="max-w-2xl bg-slate-950 border-white/10 text-slate-100">
@@ -646,9 +785,27 @@ export default function AtlasPiloto() {
                         )}
                       >
                         <div>{m.content}</div>
-                        <div className="text-[10px] text-slate-400 mt-1">
-                          {isLead ? "Lead" : "Elis"} · {fmtDate(m.created_at)}
-                          {m.status ? ` · ${m.status}` : ""}
+                        <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                          <span>{isLead ? "Lead" : "Elis"}</span>
+                          <span>·</span>
+                          <span>{fmtDate(m.created_at)}</span>
+                          {!isLead && (
+                            <>
+                              <span>·</span>
+                              <DeliveryTick status={m.status} />
+                              <span className="text-slate-500">
+                                {(() => {
+                                  const s = (m.status ?? "").toLowerCase();
+                                  if (s.includes("fail") || s.includes("error")) return "falhou";
+                                  if (s === "read" || s.includes("lido") || s.includes("read")) return "lido";
+                                  if (s === "delivered" || s.includes("entregue") || s.includes("deliver")) return "entregue";
+                                  if (s === "sent" || s.includes("sent") || s.includes("enviado")) return "enviado";
+                                  if (s.startsWith("template")) return "enviado";
+                                  return "pendente";
+                                })()}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
