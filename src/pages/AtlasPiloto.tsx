@@ -345,14 +345,27 @@ export default function AtlasPiloto() {
     return () => clearInterval(t);
   }, [selectedPhone, chatOpp]);
 
-  const kpis = useMemo(() => {
+  const oppsByKpi = useMemo(() => {
     const criadas = opps.filter((o) =>
       ["NOVO", "EM_QUALIFICACAO_ELIS", "QUALIFICADO_PARA_HANDOFF"].includes(o.status),
-    ).length;
-    const disparos = opps.filter((o) => o.first_contact_at).length;
+    );
+    const disparos = opps.filter((o) => o.first_contact_at);
+    const respostasList = opps.filter((o) =>
+      phoneCandidates(o.whatsapp || o.telefone).some((p) => respondedPhones.has(p)),
+    );
+    return { criadas, disparos, respostas: respostasList };
+  }, [opps, respondedPhones]);
+
+  const kpis = useMemo(() => {
+    const disparos = oppsByKpi.disparos.length;
     const taxa = disparos > 0 ? (respostas / disparos) * 100 : 0;
-    return { criadas, disparos, respostas, taxa };
-  }, [opps, respostas]);
+    return {
+      criadas: oppsByKpi.criadas.length,
+      disparos,
+      respostas,
+      taxa,
+    };
+  }, [oppsByKpi, respostas]);
 
   const oppsFiltered = useMemo(() => {
     return opps.filter((o) => {
