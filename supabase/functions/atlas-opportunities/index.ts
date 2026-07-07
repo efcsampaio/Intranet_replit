@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: false })
         .range(offset, offset + limit - 1);
 
-      if (napId) q = q.eq("nap_id", Number(napId));
+      if (napId) q = q.eq("nap_id", String(napId));
       if (status) {
         if (!VALID_STATUS.has(status)) return json({ error: "status inválido" }, 400);
         q = q.eq("status", status);
