@@ -334,6 +334,26 @@ Deno.serve(async (req) => {
     }
     const unique_addresses = 0; // não existe endereço nesse estágio; mantido no stats por compat
 
+    // Pipe 4.b — Estatística de idade do batch (fonte: /persons/search/)
+    const agesValid: number[] = [];
+    for (const v of cpfMap.values()) {
+      const n = Number(v.age);
+      if (Number.isFinite(n) && n >= 15 && n <= 100) agesValid.push(n);
+    }
+    const cpfs_com_age_valida = agesValid.length;
+    let idade_media: number | null = null;
+    let idade_min: number | null = null;
+    let idade_max: number | null = null;
+    let target_age_range: [number, number] = [35, 55];
+    if (agesValid.length >= 50) {
+      const sum = agesValid.reduce((s, x) => s + x, 0);
+      idade_media = Math.round(sum / agesValid.length);
+      idade_min = Math.min(...agesValid);
+      idade_max = Math.max(...agesValid);
+      target_age_range = [Math.max(18, idade_media - 10), Math.min(90, idade_media + 10)];
+    }
+    const target_age_range_str = `${target_age_range[0]}-${target_age_range[1]}`;
+
     // Pré-carrega set de clientes ativos K2 (por street|numero) para Pipe 6 depois do enrichment.
     const { data: cli } = await userClient
       .from("clientes_ixc" as any)
