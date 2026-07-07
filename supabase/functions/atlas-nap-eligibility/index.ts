@@ -186,6 +186,9 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
   console.log(`[atlas-nap-eligibility] req=${requestId} prefixo=${nap.prefixo_nap} cep-queries=${cepQueries.length}`);
 
   // Pipe 4: fanout Data Stone (CEP-only, coleta CPFs)
+  // PLANO C: NÃO enriquecemos CPF→endereço (endpoint /persons/{cpf}/ está
+  // com quota esgotada). Confiamos que a lista de CEPs já foi restringida
+  // às ruas dentro do raio; cada CPF único vira uma oportunidade.
   let dsError: string | null = null;
   const perQuery = await withConcurrency(cepQueries, QUERY_CONCURRENCY, async (q) => {
     stages.datastone_calls++;
@@ -197,7 +200,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
         { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId } },
         DS_TIMEOUT_MS,
       );
-      if (!resp.ok) { dsError = `HTTP ${resp.status}`; return [] as string[]; }
+      if (!resp.ok) { dsError = `HTTP ${resp.status}`; return [] as Array<{cpf:string;cep:string}>; }
       stages.datastone_ok++;
       const json = await resp.json().catch(() => ({}));
       const items: any[] = Array.isArray(json) ? json
@@ -205,15 +208,15 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
         : Array.isArray(json?.data) ? json.data
         : Array.isArray(json?.persons) ? json.persons : [];
       stages.datastone_leads += items.length;
-      const cpfs: string[] = [];
+      const out: Array<{cpf:string;cep:string}> = [];
       for (const it of items) {
         const cpf = String(it?.cpf ?? "").replace(/\D+/g, "");
-        if (cpf.length >= 11) cpfs.push(cpf);
+        if (cpf.length >= 11) out.push({ cpf, cep: normCep(q.cep) });
       }
-      return cpfs;
+      return out;
     } catch (e) {
       dsError = String((e as Error)?.message ?? e).slice(0, 200);
-      return [] as string[];
+      return [] as Array<{cpf:string;cep:string}>;
     }
   });
 
@@ -226,68 +229,42 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
   }
   base.has_leads = true;
 
-  // Pipe 4.5 (Caminho B): enriquecer CPFs → endereço, com cache local (30d).
-  const allCpfs = Array.from(new Set(perQuery.flat()));
-  stages.cpfs_from_datastone = allCpfs.length;
-  const { byCpf, stats: enrichStats } = await enrichLeads(client, allCpfs, dsKey, dsBase, requestId);
-  stages.enrichment = enrichStats;
-  const cepsAllSet = new Set(cepRes.ceps_all.map((c) => normCep(c)));
-
+  // Pipe 4.5 (PLANO C): dedup por CPF, sem enriquecimento de endereço.
+  const seenCpf = new Set<string>();
   const dedup: RawLead[] = [];
-  const seenKey = new Set<string>();
-  for (const cpf of allCpfs) {
-    const enr = byCpf.get(cpf);
-    if (!enr || !enr.street) continue; // CPF sem endereço confiável
-    const cepNorm = normCep(enr.postal_code ?? "");
-    // Descartar leads cujo CEP enriquecido não pertença ao raio (evita CEPs
-    // vizinhos que a DS traz por engano quando o CPF tem outro endereço).
-    if (cepNorm && cepsAllSet.size > 0 && !cepsAllSet.has(cepNorm)) continue;
-    const key = `${cepNorm}|${normStr(enr.street)}|${normNumero(enr.number ?? "")}`;
-    if (seenKey.has(key)) continue;
-    seenKey.add(key);
+  for (const { cpf, cep } of perQuery.flat()) {
+    if (seenCpf.has(cpf)) continue;
+    seenCpf.add(cpf);
     dedup.push({
-      key,
-      cep: cepNorm,
-      logradouro: enr.street,
-      numero: enr.number ?? "SN",
+      key: `${cep}|${cpf}`,
+      cep,
+      logradouro: "",
+      numero: "SN",
       latitude: null,
       longitude: null,
     });
   }
-  stages.cpfs_enriched_with_address = dedup.length;
+  stages.cpfs_from_datastone = dedup.length;
+  stages.cpfs_enriched_with_address = 0;
+  stages.enrichment = null;
   stages.candidates_after_dedup = dedup.length;
   stages.leads_before_spatial_filter = dedup.length;
 
-  // Clientes ativos (por bairro)
-  const { data: cli } = await client
-    .from("clientes_ixc").select("logradouro, numero, status_cliente")
-    .ilike("bairro", nap.bairro ? `%${nap.bairro}%` : "%%").limit(5000);
-  const ativos = new Set<string>();
-  for (const c of (cli as any[]) ?? []) {
-    const st = String(c?.status_cliente ?? "").toLowerCase();
-    if (st && !st.startsWith("ativ")) continue;
-    ativos.add(normStr(c?.logradouro ?? "") + "|" + normNumero(c?.numero ?? ""));
-  }
+  // Pipe 5 (PLANO C): sem endereço por lead, não dá para casar contra
+  // clientes_ixc nem aplicar Haversine por lead. Confiamos no pré-filtro
+  // de CEP (só CEPs de ruas no raio entraram no search) e contamos cada
+  // CPF único como oportunidade.
+  stages.discarded_active_clients = 0;
+  stages.discarded_out_of_radius = 0;
+  stages.leads_filtrados_por_rua = 0;
+  stages.nearest_lead = null;
+  stages.discarded_samples = [];
+  stages.final_opportunities = dedup.length;
+  base.active_clients_count = 0;
+  base.opportunities_count = dedup.length;
 
-  // Pipe 5: filtro espacial + clientes
-  const filt = filterLeadsByRadius(dedup, napPoint, RAIO_DEFAULT, disc.streets_in_radius, ativos);
-  stages.discarded_active_clients = filt.discarded_active_clients;
-  stages.discarded_out_of_radius = filt.discarded_out_of_radius;
-  stages.leads_filtrados_por_rua = filt.discarded_by_street;
-  stages.nearest_lead = filt.nearest_lead;
-  stages.discarded_samples = filt.samples;
-  stages.final_opportunities = filt.eligible_count;
-  base.active_clients_count = filt.discarded_active_clients;
-  base.opportunities_count = filt.eligible_count;
-
-  if (filt.eligible_count === 0) {
-    let finalReason = "sem_candidatos_no_raio";
-    if (filt.discarded_active_clients > 0 && filt.discarded_out_of_radius === 0 && filt.discarded_by_street === 0) {
-      finalReason = "somente_clientes_ativos";
-    } else if (filt.discarded_by_street > 0 && filt.discarded_out_of_radius === 0 && filt.discarded_active_clients === 0) {
-      finalReason = "somente_cep_generico";
-    }
-    return { row: { ...base, reason: finalReason, error: dsError }, stages };
+  if (dedup.length === 0) {
+    return { row: { ...base, reason: "sem_candidatos_no_raio", error: dsError }, stages };
   }
   return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
 }
@@ -400,6 +377,8 @@ Deno.serve(async (req) => {
   }
 });
 
-// Imports mantidos para compatibilidade; alguns não são mais usados neste
-// arquivo após a migração para Caminho B (enrichLeads).
-void MAX_QUERIES; void buildDataStoneQueries; void stripStreetType; void extractAddresses;
+// Imports mantidos para compatibilidade; alguns não são mais usados após
+// a migração para PLANO C (sem enriquecimento CPF→endereço).
+void MAX_QUERIES; void buildDataStoneQueries; void stripStreetType;
+void extractAddresses; void filterLeadsByRadius; void enrichLeads;
+type _EnrichStats = EnrichStats;
