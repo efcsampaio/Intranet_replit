@@ -734,6 +734,22 @@ export default function AtlasPiloto() {
               />
               <Field label="Criado em" value={fmtDate(detailOpp.created_at)} />
               <Field label="Última interação" value={fmtDate(detailOpp.last_contact_at ?? detailOpp.first_contact_at)} />
+              {detailOpp.handoff_at && (
+                <>
+                  <Field label="Handoff em" value={fmtDate(detailOpp.handoff_at)} />
+                  {detailOpp.converted_at && <Field label="Convertido em" value={fmtDate(detailOpp.converted_at)} />}
+                  {detailOpp.handoff_suggested_plan && <Field label="Plano sugerido" value={detailOpp.handoff_suggested_plan} />}
+                  {detailOpp.handoff_intent && <Field label="Intenção" value={detailOpp.handoff_intent} />}
+                  {detailOpp.handoff_summary && (
+                    <div className="col-span-2 rounded-lg border border-violet-500/30 bg-violet-500/5 p-3">
+                      <div className="text-[10px] uppercase tracking-wide text-violet-300 mb-1 flex items-center gap-1">
+                        <Handshake className="h-3 w-3" /> Briefing da Elis para o Comercial
+                      </div>
+                      <div className="text-xs text-slate-200 whitespace-pre-wrap">{detailOpp.handoff_summary}</div>
+                    </div>
+                  )}
+                </>
+              )}
               {detailOpp.notes && <Field label="Notas" value={detailOpp.notes} colSpan />}
             </div>
           )}
