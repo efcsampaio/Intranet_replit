@@ -103,7 +103,10 @@ Deno.serve(async (req) => {
     }).eq("id", campaign.id);
 
     const isReal = !!campaign.pilot_confirmed_at && campaign.dry_run === false;
-    const creds = isReal ? getCloudCredentials() : null;
+    // Atlas usa a WABA "K2 Network - Intranet 2" (id 1796414748036907), onde os
+    // templates comerciais (a__60_dias, b__chega_de_esperar, etc) foram aprovados.
+    // Fallback para a WABA principal só se as credenciais de Lembrete não estiverem configuradas.
+    const creds = isReal ? (getLembreteCredentials() ?? getCloudCredentials()) : null;
 
     // Template info
     let templateName = "outreach_default";
