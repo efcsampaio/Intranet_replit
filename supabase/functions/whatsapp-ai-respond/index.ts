@@ -2145,19 +2145,52 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           console.log(`[tool] ${fname}`, fargs);
 
           let result: any;
-          if (fname === "handoff_commercial") {
-            const handoffRes = await executeHandoffCommercial({
-              admin,
-              evoUrl: EVO_URL,
-              evoKey: EVO_KEY,
-              evoInstance: EVO_INSTANCE,
-              campaign: churn,
-              phone,
-              args: fargs,
-              commercialNumber: COMMERCIAL_NUMBER,
-              cloudCreds,
-            });
-            result = { ok: handoffRes.ok, reason: handoffRes.reason };
+          if (fname === "handoff_atlas_comercial") {
+            if (!isAtlasPilotConversation || !atlasOpportunity) {
+              result = { ok: false, reason: "not_atlas_context" };
+            } else {
+              const atlasRes = await executeHandoffAtlas({
+                admin,
+                opportunity: atlasOpportunity,
+                atlasLead,
+                conversationId: conversation_id,
+                phone,
+                args: fargs,
+              });
+              result = { ok: atlasRes.ok, reason: atlasRes.reason };
+            }
+          } else if (fname === "handoff_commercial") {
+            if (isAtlasPilotConversation && atlasOpportunity) {
+              // Atlas usa handoff_atlas_comercial, mas se a IA errar a tool
+              // e chamar handoff_commercial, roteia igual para não travar.
+              const atlasRes = await executeHandoffAtlas({
+                admin,
+                opportunity: atlasOpportunity,
+                atlasLead,
+                conversationId: conversation_id,
+                phone,
+                args: {
+                  suggested_plan: fargs?.suggested_plan,
+                  intent: fargs?.offer_used ?? "Comercial Atlas",
+                  interest_level: fargs?.interest_level,
+                  summary: fargs?.summary,
+                },
+              });
+              result = { ok: atlasRes.ok, reason: atlasRes.reason };
+            } else {
+              const handoffRes = await executeHandoffCommercial({
+                admin,
+                evoUrl: EVO_URL,
+                evoKey: EVO_KEY,
+                evoInstance: EVO_INSTANCE,
+                campaign: churn,
+                phone,
+                args: fargs,
+                commercialNumber: COMMERCIAL_NUMBER,
+                cloudCreds,
+              });
+              result = { ok: handoffRes.ok, reason: handoffRes.reason };
+            }
           } else if (fname === "handoff_financeiro") {
             const finRes = await executeHandoffFinanceiro({
               admin,
