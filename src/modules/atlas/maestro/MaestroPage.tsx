@@ -11,6 +11,7 @@ import { CampaignList } from "./components/CampaignList";
 import { CampaignFunnel } from "./components/CampaignFunnel";
 import { LeadTimeline } from "./components/LeadTimeline";
 import { MaestroTechPanel } from "./components/MaestroTechPanel";
+import { AcademyButton, AcademyTour } from "@/modules/atlas/academy";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { FlowBuilder } from "./components/FlowBuilder";
 import { calculateMetrics } from "./services/CampaignMetricsCalculator";
@@ -83,7 +84,9 @@ function Shell() {
         </div>
         <Badge variant="outline" className="border-fuchsia-500/30 text-fuchsia-300">Beta</Badge>
         <Badge variant="outline" className="border-amber-500/30 text-amber-300">Modo simulação</Badge>
+        <AcademyButton moduleId="maestro" className="ml-auto" />
       </div>
+      <AcademyTour />
 
       <MaestroDashboard totals={totals} />
 

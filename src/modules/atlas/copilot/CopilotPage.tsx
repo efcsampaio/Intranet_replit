@@ -11,6 +11,7 @@ import { ActionCenter } from "./components/ActionCenter";
 import { CopilotTimeline } from "./components/CopilotTimeline";
 import { CopilotSearchBar } from "./components/CopilotSearchBar";
 import { CopilotTechPanel } from "./components/CopilotTechPanel";
+import { AcademyButton, AcademyTour } from "@/modules/atlas/academy";
 import { DailyBriefing } from "./components/DailyBriefing";
 import { AprendizadosCard } from "./components/AprendizadosCard";
 import { AprendizadosElisCard } from "./components/AprendizadosElisCard";
@@ -64,7 +65,9 @@ function Shell() {
           <h2 className="text-lg font-semibold">Atlas · Copilot</h2>
           <Badge variant="outline" className="border-k2-cyan/40 text-k2-cyan">Beta</Badge>
           <span className="ml-2 text-xs text-white/50">Cérebro do Projeto Atlas</span>
+          <AcademyButton moduleId="copilot" className="ml-auto" />
         </div>
+        <AcademyTour />
       </header>
 
       <main className="mx-auto grid max-w-7xl gap-6 px-6 py-6 lg:grid-cols-[1fr_360px]">
