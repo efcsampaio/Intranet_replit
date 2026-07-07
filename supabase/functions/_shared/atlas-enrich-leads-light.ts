@@ -123,18 +123,37 @@ export async function enrichLeadsLight(
   const missing = uniq.filter((c) => !cachedFresh.has(c));
 
   // 2. API fanout para os que faltam
+  let firstErrorDump: any = null;
   const fetched = await withConcurrency(missing, CONCURRENCY, async (cpf) => {
     stats.api_calls++;
+    const url = `${dsBase}/persons/${encodeURIComponent(cpf)}/`;
+    const method = "GET";
+    const safeHeaders: Record<string, string> = {
+      Authorization: `Token ***`,
+      Accept: "application/json",
+      "X-Request-ID": requestId,
+    };
     try {
-      const url = `${dsBase}/persons/${encodeURIComponent(cpf)}/`;
       const resp = await fetchWithTimeout(
         url,
-        { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId } },
+        { method, headers: { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId } },
         TIMEOUT_MS,
       );
       if (!resp.ok) {
         stats.api_errors++;
         if (!stats.first_error) stats.first_error = `HTTP ${resp.status}`;
+        if (!firstErrorDump) {
+          const bodyText = await resp.text().catch(() => "");
+          firstErrorDump = {
+            url, method, request_headers: safeHeaders,
+            response: {
+              status: resp.status,
+              headers: Object.fromEntries(resp.headers.entries()),
+              body: bodyText.slice(0, 2000),
+            },
+          };
+          console.error(`[enrich-light] req=${requestId} FIRST_ERROR_400_DUMP ${JSON.stringify(firstErrorDump)}`);
+        }
         return null;
       }
       stats.api_ok++;
