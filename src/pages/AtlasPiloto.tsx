@@ -219,10 +219,22 @@ export default function AtlasPiloto() {
           .select("conversation_id")
           .in("conversation_id", convIds)
           .eq("role", "user");
-        const unique = new Set((leadMsgs ?? []).map((m: any) => m.conversation_id));
-        setRespostas(unique.size);
-      } else setRespostas(0);
-    } else setRespostas(0);
+        const uniqueConvs = new Set((leadMsgs ?? []).map((m: any) => m.conversation_id));
+        const phonesWithReply = new Set(
+          (convs ?? [])
+            .filter((c: any) => uniqueConvs.has(c.id))
+            .flatMap((c: any) => phoneCandidates(c.phone)),
+        );
+        setRespondedPhones(phonesWithReply);
+        setRespostas(uniqueConvs.size);
+      } else {
+        setRespondedPhones(new Set());
+        setRespostas(0);
+      }
+    } else {
+      setRespondedPhones(new Set());
+      setRespostas(0);
+    }
 
     setLoading(false);
     setLastRefresh(new Date());
