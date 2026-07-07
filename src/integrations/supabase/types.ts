@@ -658,6 +658,8 @@ export type Database = {
           campaign_id: string | null
           cep: string | null
           cidade: string | null
+          closed_by_agent: string | null
+          closed_note: string | null
           confidence: number | null
           converted_at: string | null
           cpf: string
@@ -665,9 +667,15 @@ export type Database = {
           created_by: string | null
           expected_revenue: number | null
           first_contact_at: string | null
+          handoff_assigned_to: string | null
           handoff_at: string | null
+          handoff_briefing: string | null
+          handoff_conversation_id: string | null
+          handoff_intent: string | null
           handoff_owner_id: string | null
           handoff_required: boolean
+          handoff_suggested_plan: string | null
+          handoff_summary: string | null
           id: number
           idade: number | null
           intent_score: number
@@ -693,6 +701,8 @@ export type Database = {
           campaign_id?: string | null
           cep?: string | null
           cidade?: string | null
+          closed_by_agent?: string | null
+          closed_note?: string | null
           confidence?: number | null
           converted_at?: string | null
           cpf: string
@@ -700,9 +710,15 @@ export type Database = {
           created_by?: string | null
           expected_revenue?: number | null
           first_contact_at?: string | null
+          handoff_assigned_to?: string | null
           handoff_at?: string | null
+          handoff_briefing?: string | null
+          handoff_conversation_id?: string | null
+          handoff_intent?: string | null
           handoff_owner_id?: string | null
           handoff_required?: boolean
+          handoff_suggested_plan?: string | null
+          handoff_summary?: string | null
           id?: number
           idade?: number | null
           intent_score?: number
@@ -728,6 +744,8 @@ export type Database = {
           campaign_id?: string | null
           cep?: string | null
           cidade?: string | null
+          closed_by_agent?: string | null
+          closed_note?: string | null
           confidence?: number | null
           converted_at?: string | null
           cpf?: string
@@ -735,9 +753,15 @@ export type Database = {
           created_by?: string | null
           expected_revenue?: number | null
           first_contact_at?: string | null
+          handoff_assigned_to?: string | null
           handoff_at?: string | null
+          handoff_briefing?: string | null
+          handoff_conversation_id?: string | null
+          handoff_intent?: string | null
           handoff_owner_id?: string | null
           handoff_required?: boolean
+          handoff_suggested_plan?: string | null
+          handoff_summary?: string | null
           id?: number
           idade?: number | null
           intent_score?: number

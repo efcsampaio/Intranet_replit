@@ -10,7 +10,7 @@ import {
   emptyStateClass,
   sectionTitleClass,
 } from "@/lib/theme";
-import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon } from "lucide-react";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon, Handshake, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
@@ -38,6 +38,12 @@ type Opp = {
   last_contact_at: string | null;
   created_at: string | null;
   notes: string | null;
+  handoff_at: string | null;
+  handoff_summary: string | null;
+  handoff_intent: string | null;
+  handoff_suggested_plan: string | null;
+  handoff_conversation_id: string | null;
+  converted_at: string | null;
 };
 
 type Msg = {
@@ -59,10 +65,12 @@ type CampaignEvent = {
 const STATUS_TONE: Record<string, string> = {
   NOVO: "bg-slate-700/50 text-slate-200 border-slate-500/30",
   EM_QUALIFICACAO_ELIS: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  QUALIFICADO_PARA_HANDOFF: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  QUALIFICADO_PARA_HANDOFF: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+  EM_ATENDIMENTO_K2TALKS: "bg-sky-500/15 text-sky-300 border-sky-500/30",
   INSTALACAO_AGENDADA: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   CLIENTE: "bg-emerald-500/20 text-emerald-200 border-emerald-500/40",
   PERDIDO: "bg-red-500/15 text-red-300 border-red-500/30",
+  PERDIDO_K2TALKS: "bg-red-500/15 text-red-300 border-red-500/30",
   REABORDAR: "bg-sky-500/15 text-sky-300 border-sky-500/30",
 };
 
@@ -110,7 +118,7 @@ function Kpi({
   label: string;
   value: string | number;
   icon: any;
-  tone?: "cyan" | "emerald" | "amber" | "red";
+  tone?: "cyan" | "emerald" | "amber" | "red" | "violet";
   onClick?: () => void;
 }) {
   const toneMap = {
@@ -118,6 +126,7 @@ function Kpi({
     emerald: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
     amber: "text-amber-300 border-amber-500/30 bg-amber-500/10",
     red: "text-red-300 border-red-500/30 bg-red-500/10",
+    violet: "text-violet-300 border-violet-500/30 bg-violet-500/10",
   }[tone];
   return (
     <button
@@ -176,7 +185,7 @@ export default function AtlasPiloto() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [detailOpp, setDetailOpp] = useState<Opp | null>(null);
   const [chatOpp, setChatOpp] = useState<Opp | null>(null);
-  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa">(null);
+  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos">(null);
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
@@ -189,7 +198,7 @@ export default function AtlasPiloto() {
     const [oppsRes, evRes] = await Promise.all([
       supabase
         .from("atlas_opportunities")
-        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes")
+        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at")
         .eq("nap_id", NAP_ID)
         .order("last_contact_at", { ascending: false, nullsFirst: false })
         .limit(500),
@@ -352,13 +361,15 @@ export default function AtlasPiloto() {
 
   const oppsByKpi = useMemo(() => {
     const criadas = opps.filter((o) =>
-      ["NOVO", "EM_QUALIFICACAO_ELIS", "QUALIFICADO_PARA_HANDOFF"].includes(o.status),
+      ["NOVO", "EM_QUALIFICACAO_ELIS", "QUALIFICADO_PARA_HANDOFF", "EM_ATENDIMENTO_K2TALKS"].includes(o.status),
     );
     const disparos = opps.filter((o) => o.first_contact_at);
     const respostasList = opps.filter((o) =>
       phoneCandidates(o.whatsapp || o.telefone).some((p) => respondedPhones.has(p)),
     );
-    return { criadas, disparos, respostas: respostasList };
+    const handoffs = opps.filter((o) => !!o.handoff_at);
+    const convertidos = opps.filter((o) => o.status === "CLIENTE");
+    return { criadas, disparos, respostas: respostasList, handoffs, convertidos };
   }, [opps, respondedPhones]);
 
   const kpis = useMemo(() => {
@@ -369,6 +380,8 @@ export default function AtlasPiloto() {
       disparos,
       respostas,
       taxa,
+      handoffs: oppsByKpi.handoffs.length,
+      convertidos: oppsByKpi.convertidos.length,
     };
   }, [oppsByKpi, respostas]);
 
@@ -419,17 +432,19 @@ export default function AtlasPiloto() {
           </div>
 
           {/* KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Kpi label="Oportunidades Criadas" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" onClick={() => setKpiDrill("criadas")} />
-            <Kpi label="Disparos Realizados" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" onClick={() => setKpiDrill("disparos")} />
-            <Kpi label="Respostas Recebidas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" onClick={() => setKpiDrill("respostas")} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <Kpi label="Oportunidades" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" onClick={() => setKpiDrill("criadas")} />
+            <Kpi label="Disparos" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" onClick={() => setKpiDrill("disparos")} />
+            <Kpi label="Respostas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" onClick={() => setKpiDrill("respostas")} />
             <Kpi
-              label="Taxa de Resposta"
+              label="Taxa Resposta"
               value={loading ? "…" : `${kpis.taxa.toFixed(1)}%`}
               icon={Percent}
               tone={kpis.taxa >= 20 ? "emerald" : kpis.taxa >= 5 ? "amber" : "red"}
               onClick={() => setKpiDrill("taxa")}
             />
+            <Kpi label="Handoffs" value={loading ? "…" : kpis.handoffs} icon={Handshake} tone="violet" onClick={() => setKpiDrill("handoffs")} />
+            <Kpi label="Convertidos" value={loading ? "…" : kpis.convertidos} icon={Trophy} tone="emerald" onClick={() => setKpiDrill("convertidos")} />
           </div>
 
           {/* Timeline */}
@@ -596,6 +611,8 @@ export default function AtlasPiloto() {
               {kpiDrill === "disparos" && "Disparos Realizados"}
               {kpiDrill === "respostas" && "Respostas Recebidas"}
               {kpiDrill === "taxa" && "Taxa de Resposta — leads que responderam"}
+              {kpiDrill === "handoffs" && "Handoffs para K2Talks Comercial"}
+              {kpiDrill === "convertidos" && "Clientes Convertidos"}
             </DialogTitle>
           </DialogHeader>
           {(() => {
@@ -603,6 +620,8 @@ export default function AtlasPiloto() {
               kpiDrill === "criadas" ? oppsByKpi.criadas :
               kpiDrill === "disparos" ? oppsByKpi.disparos :
               kpiDrill === "respostas" || kpiDrill === "taxa" ? oppsByKpi.respostas :
+              kpiDrill === "handoffs" ? oppsByKpi.handoffs :
+              kpiDrill === "convertidos" ? oppsByKpi.convertidos :
               [];
             if (!list.length) {
               return <div className={cn(emptyStateClass, "my-4")}>Nenhum cliente nessa categoria.</div>;
@@ -715,6 +734,22 @@ export default function AtlasPiloto() {
               />
               <Field label="Criado em" value={fmtDate(detailOpp.created_at)} />
               <Field label="Última interação" value={fmtDate(detailOpp.last_contact_at ?? detailOpp.first_contact_at)} />
+              {detailOpp.handoff_at && (
+                <>
+                  <Field label="Handoff em" value={fmtDate(detailOpp.handoff_at)} />
+                  {detailOpp.converted_at && <Field label="Convertido em" value={fmtDate(detailOpp.converted_at)} />}
+                  {detailOpp.handoff_suggested_plan && <Field label="Plano sugerido" value={detailOpp.handoff_suggested_plan} />}
+                  {detailOpp.handoff_intent && <Field label="Intenção" value={detailOpp.handoff_intent} />}
+                  {detailOpp.handoff_summary && (
+                    <div className="col-span-2 rounded-lg border border-violet-500/30 bg-violet-500/5 p-3">
+                      <div className="text-[10px] uppercase tracking-wide text-violet-300 mb-1 flex items-center gap-1">
+                        <Handshake className="h-3 w-3" /> Briefing da Elis para o Comercial
+                      </div>
+                      <div className="text-xs text-slate-200 whitespace-pre-wrap">{detailOpp.handoff_summary}</div>
+                    </div>
+                  )}
+                </>
+              )}
               {detailOpp.notes && <Field label="Notas" value={detailOpp.notes} colSpan />}
             </div>
           )}

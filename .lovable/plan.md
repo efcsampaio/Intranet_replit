@@ -1,80 +1,63 @@
-## Sprint 8 — Avaliação da Elis
+## Handoff Atlas (Elis) → K2Talks fila Comercial
 
-Camada de avaliação sobre as conversas da Elis (whatsapp_conversations), sem novos módulos. Reaproveita fluxo de encerramento comercial no K2Talks e cria um painel de aprendizados dentro do Atlas Copilot.
+Reaproveita 100% a infra existente: a fila `comercial` do K2Talks já usa `whatsapp_conversations` + `whatsapp_messages`, e o `whatsapp-ai-respond` já implementa `handoff_commercial` (roteia a conversa marcando `queue_key='comercial'` + `human_handoff=true`). Só falta ligar isso ao Atlas.
 
-### 1. Banco (migration única)
+### 1. Schema — `atlas_opportunities`
+Adicionar (migration):
+- `status` novos valores permitidos: `QUALIFICADO_PARA_HANDOFF`, `EM_ATENDIMENTO_K2TALKS`, `CLIENTE`, `PERDIDO_K2TALKS`
+- Colunas novas:
+  - `handoff_conversation_id uuid` (FK → whatsapp_conversations)
+  - `handoff_briefing text`
+  - `handoff_summary text`
+  - `handoff_intent text`
+  - `handoff_suggested_plan text`
+  - `handoff_assigned_to uuid`
+  - `closed_by_agent uuid`
+  - `closed_note text`
 
-Nova tabela `public.elis_evaluations`:
-- `conversation_id uuid` (FK whatsapp_conversations, unique)
-- `campaign_id uuid` (nullable, FK atlas_campaigns)
-- `template_name text`
-- `duration_seconds int`
-- `message_count int`
-- `plano_recomendado text`
-- `plano_contratado text`
-- `loss_reason text` (check: preco | fidelidade | cobertura | concorrencia | cliente_desistiu | sem_resposta | atendimento_humano | plano_inadequado | outro | null)
-- `handoff_realizado bool`
-- `resultado_final text` (venda | perda | em_aberto | transferido)
-- `classificacao text` (verde | amarelo | vermelho | null)
-- `supervisor_id uuid`, `supervisor_note text`, `reviewed_at timestamptz`
-- `auto_generated bool`, `created_at/updated_at`
+`converted_at` e `handoff_at` já existem.
 
-RLS: SELECT/UPDATE apenas admin/gestor_comercial; INSERT via service_role (edge fn). GRANTs padrão.
+### 2. Tool nova no Elis Atlas — `handoff_atlas_comercial`
+No `whatsapp-ai-respond/index.ts`:
+- Registrar tool `handoff_atlas_comercial` (args: `suggested_plan`, `intent`, `interest_level`, `summary`).
+- Só é exposta quando `isAtlasPilotConversation === true`. Persona Elis Atlas passa a ter APENAS essa tool de handoff (não `handoff_commercial`/`financeiro`/`retencao`).
+- Executor `executeHandoffAtlas`:
+  1. Chama `routeConversationToComercialQueue` (já existente) — marca a conversa como `queue_key='comercial'`, `human_handoff=true`, `assigned_to=null`. Assim ela aparece automaticamente no workspace K2Talks → Comercial.
+  2. Atualiza `atlas_opportunities`: `status='QUALIFICADO_PARA_HANDOFF'`, `handoff_at=now()`, `handoff_conversation_id`, `handoff_briefing`, `handoff_summary`, `handoff_intent`, `handoff_suggested_plan`.
+  3. Grava `atlas_timeline_events { event_type='handoff_qualificado', payload:{...} }`.
+  4. Notifica master (`notify-master`) com resumo — igual ao winback já faz.
+  5. Envia mensagem-briefing como `role='system'` no `whatsapp_messages` para o agente ver o resumo direto no K2Talks quando abrir a conversa.
+- Safeguard: se a IA prometer "vou transferir" sem chamar a tool, dispara `handoff_atlas_comercial` automaticamente (adaptar bloco existente).
 
-Function `public.elis_build_evaluation(_conversation_id uuid)` SECURITY DEFINER que:
-- Lê whatsapp_conversations + agrega whatsapp_messages (count, min/max created_at).
-- Extrai `campaign_id`, `template_name`, `plano_recomendado`, `plano_contratado` do JSONB metadata das mensagens (heurística por chaves conhecidas + fallback null).
-- Deriva `resultado_final` a partir de `outcome`/`closing_note`.
-- Faz UPSERT em `elis_evaluations` mantendo classificacao/supervisor_* se já existentes.
+### 3. Callback quando agente K2Talks fecha
+K2Talks já tem UI de fechamento que atualiza `whatsapp_conversations` (`outcome`, `closed_at`, `closed_by`, `closing_note`). Em vez de criar webhook externo, criar trigger DB:
 
-Trigger `trg_elis_eval_on_close` em `whatsapp_conversations` AFTER UPDATE quando `status` muda para `encerrada` OU `closed_at` é setado → chama `elis_build_evaluation(NEW.id)`.
+- Trigger `AFTER UPDATE ON whatsapp_conversations` — quando `outcome` transita de NULL → valor E `queue_key='comercial'` E existe `atlas_opportunities.handoff_conversation_id = NEW.id`:
+  - `outcome IN ('fechou','venda','convertido')` → `status='CLIENTE'`, `converted_at=now()`
+  - `outcome IN ('perdeu','desistiu','sem_interesse')` → `status='PERDIDO_K2TALKS'`
+  - Demais → `status='EM_ATENDIMENTO_K2TALKS'`
+  - Copia `closed_by`/`closing_note` para atlas.
 
-View `elis_learnings_v` com métricas agregadas dos últimos 30 dias:
-- principal motivo de perda, contagem por motivo
-- template com melhor taxa de venda
-- tempo médio até handoff (min entre primeira msg e handoff)
-- taxa de contratação pós-handoff
-- total de conversas, vendas, perdas, em aberto
+Também trigger em `assigned_to`: quando um agente assume (`assigned_to` passa a não-nulo), setar `status='EM_ATENDIMENTO_K2TALKS'` e `handoff_assigned_to`.
 
-### 2. UI — K2Talks: encerramento comercial
+### 4. UI — `/atlas/piloto`
+- Timeline mostra nova coluna badge de status com cores para os 4 status novos.
+- Card "Ver conversa" já leva ao K2Talks (usa `queue_key='comercial'`).
+- Novo KPI: "Handoffs qualificados" e "Convertidos".
+- No modal de detalhes do lead qualificado: mostrar `handoff_summary` + `handoff_suggested_plan` + link "Abrir no K2Talks".
 
-Em `submitCloseComercial` (K2TalksAgentWorkspace.tsx), adicionar no CloseDialog quando `closeKind === "comercial"`:
-- Select classificacao (🟢 Excelente / 🟡 Boa / 🔴 Ruim) — opcional, default null
-- Select motivo principal (as 9 categorias) — visível somente quando `closeOutcome !== "vencemos"`
+### 5. Não vamos criar
+- Endpoint `POST /k2talks/api/contacts` externo — não é necessário; K2Talks é interno e lê `whatsapp_conversations`.
+- Webhook externo de callback — trigger DB é mais confiável.
 
-Ao confirmar: fazer o UPDATE atual em whatsapp_conversations (trigger auto-cria/atualiza `elis_evaluations`) e em seguida UPSERT em `elis_evaluations` só com os campos preenchidos pelo supervisor (classificacao, loss_reason, supervisor_id, supervisor_note=closeNote, reviewed_at).
+### Arquivos afetados
+- Migration nova (schema + trigger).
+- `supabase/functions/whatsapp-ai-respond/index.ts` (tool + executor + persona Atlas).
+- `src/pages/AtlasPiloto.tsx` (KPIs, status, modal).
+- (Opcional) documentação curta em `.lovable/plan.md`.
 
-### 3. UI — Painel "Aprendizados da Elis"
+### Fora de escopo
+- Fluxo de "assumir atendimento" no K2Talks — já existe.
+- Ranking/gamificação do agente — próxima iteração.
 
-Novo componente `src/modules/atlas/copilot/components/AprendizadosElisCard.tsx` renderizado no `aside` do CopilotPage, abaixo do AprendizadosCard existente. Lê `elis_learnings_v` via supabase client (SELECT direto — view roda com privilégio do consultante, então dar SELECT a authenticated + policy no view? Views não têm RLS; a view herda das tabelas. Como whatsapp_conversations é admin-only, o painel já fica restrito a admin, coerente com o objetivo).
-
-Exibe bullets:
-- Principal motivo de perda (X)
-- Objeções/motivos mais comuns (top 3)
-- Template com melhor desempenho (nome + taxa)
-- Tempo médio até handoff
-- Taxa de contratação após handoff
-- Total avaliadas / classificação média (contagem 🟢/🟡/🔴)
-
-Estado vazio: "Ainda sem avaliações registradas."
-
-### 4. Fora do escopo
-
-- Não criar página dedicada nem rota nova.
-- Não alterar o bot (persona) — apenas o supervisor classifica.
-- "Perguntas mais frequentes" fica como TODO no card (requer NLP), exibido só se houver dados no metadata.
-
-### Detalhes técnicos
-
-- Extração de `plano_recomendado`/`plano_contratado`: buscar em `whatsapp_messages.metadata` chaves `plan_recommended`, `plan_contracted`, `plano`. Fallback null.
-- `template_name` / `campaign_id`: da primeira mensagem `role='assistant'` com `metadata->>'template_name'` / `metadata->>'campaign_id'`.
-- `handoff_realizado`: `EXISTS` mensagem com `metadata->>'handoff'='commercial'` OU `whatsapp_conversations.assigned_to IS NOT NULL` em algum momento (usar flag atual como aproximação).
-- Trigger idempotente: UPSERT ON CONFLICT (conversation_id) DO UPDATE mantendo `classificacao`, `loss_reason`, `supervisor_*` se já preenchidos.
-
-### Arquivos
-
-- `supabase/migrations/<ts>_elis_evaluations.sql` (tabela + função + trigger + view + grants + RLS)
-- `src/modules/atlas/copilot/components/AprendizadosElisCard.tsx` (novo)
-- `src/modules/atlas/copilot/CopilotPage.tsx` (importa card)
-- `src/components/k2talks/K2TalksAgentWorkspace.tsx` (extende diálogo comercial + upsert)
-- `src/integrations/supabase/types.ts` — regenerado pelo backend após a migration
+Confirma que sigo?

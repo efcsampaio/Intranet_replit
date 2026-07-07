@@ -197,6 +197,37 @@ const IXC_TOOLS = [
   {
     type: "function",
     function: {
+      name: "handoff_atlas_comercial",
+      description:
+        "ATLAS PILOTO — USE APENAS quando você (Elis) já qualificou o lead comercial e ele demonstrou interesse real em fechar (aceitou apresentação do plano, pediu para agendar visita/instalação, confirmou endereço + plano, ou pediu 'quero fechar'/'pode ativar'/'topo'). Encaminha a conversa para a fila Comercial do K2Talks: a equipe humana assume o atendimento a partir daqui e apenas fecha a venda. NUNCA use em conversas de win-back/K2Cob/retenção/lembrete — para o Atlas Piloto, esta é a ÚNICA tool de handoff permitida.",
+      parameters: {
+        type: "object",
+        properties: {
+          suggested_plan: {
+            type: "string",
+            description: "Plano que a Elis apresentou/qualificou. Ex.: 'Fibra 600 Mega R$ 99,90'.",
+          },
+          intent: {
+            type: "string",
+            description: "Intenção detectada (ex.: 'Nova instalação', 'Troca de operadora', 'Upgrade de plano').",
+          },
+          interest_level: {
+            type: "string",
+            enum: ["alto", "medio", "baixo"],
+            description: "Quão pronto pra fechar o lead está.",
+          },
+          summary: {
+            type: "string",
+            description: "Briefing de 2-4 frases em português, neutro, sem emojis, sem saudação. Conta: dor/motivo do interesse, plano apresentado, condição usada, sinal de fechamento. Para o vendedor humano dar continuidade.",
+          },
+        },
+        required: ["suggested_plan", "intent", "interest_level", "summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "send_marketing_material",
       description:
         "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
@@ -747,6 +778,155 @@ async function executeHandoffCommercial(opts: {
 
   return { ok: true, reason: sendOk ? `sent_${sendMode}` : "saved_only" };
 }
+
+// ============ HANDOFF ATLAS PILOTO → K2Talks fila Comercial ============
+async function executeHandoffAtlas(opts: {
+  admin: any;
+  opportunity: any;
+  atlasLead: any;
+  conversationId: string;
+  phone: string;
+  args: {
+    suggested_plan?: string;
+    intent?: string;
+    interest_level?: string;
+    summary?: string;
+  };
+}): Promise<{ ok: boolean; reason?: string }> {
+  const { admin, opportunity, atlasLead, conversationId, phone, args } = opts;
+
+  console.log("[handoff-atlas] iniciando", {
+    opportunity_id: opportunity?.id ?? null,
+    conversation_id: conversationId,
+    campaign_lead_id: atlasLead?.id ?? null,
+    phone,
+  });
+
+  if (!opportunity?.id) {
+    console.error("[handoff-atlas] sem opportunity em contexto");
+    return { ok: false, reason: "no_opportunity" };
+  }
+  if (opportunity.handoff_at || opportunity.handoff_conversation_id) {
+    console.log("[handoff-atlas] já encaminhado", { id: opportunity.id });
+    return { ok: true, reason: "already_sent" };
+  }
+
+  const enderecoParts = [opportunity.logradouro, opportunity.numero, opportunity.bairro, opportunity.cidade].filter(Boolean);
+  const endereco = enderecoParts.length ? enderecoParts.join(", ") : "—";
+
+  const briefing =
+    `🎯 *LEAD ATLAS QUALIFICADO — PRONTO PRA FECHAR*\n\n` +
+    `👤 *${opportunity.nome ?? "Cliente"}*\n` +
+    `📱 wa.me/${phone}\n` +
+    `📍 ${endereco}\n` +
+    `📮 CEP: ${opportunity.cep ?? "—"}   • NAP: ${opportunity.nap_id ?? "—"}\n\n` +
+    `*Plano sugerido pela Elis:* ${args.suggested_plan ?? "a definir"}\n` +
+    `*Intenção:* ${args.intent ?? "—"}\n` +
+    `*Interesse:* ${args.interest_level ?? "—"}\n` +
+    `*Score Atlas:* ${opportunity.score ?? "—"}   • Intent: ${opportunity.intent_score ?? "—"}\n\n` +
+    `📝 *Resumo da conversa:*\n${args.summary ?? "—"}\n\n` +
+    `_A Elis já qualificou. Continue direto com o cliente para confirmar dados e fechar._`;
+
+  // 1) Roteia conversa para fila K2Talks Comercial
+  let routed: { ok: boolean; conversation_id?: string; error?: string } = { ok: false };
+  try {
+    routed = await routeConversationToComercialQueue({
+      admin,
+      conversationId,
+      phone,
+      leadId: null,
+    });
+    if (!routed.ok) {
+      console.error("[handoff-atlas] roteamento p/ fila K2Talks falhou", { error: routed.error });
+    } else {
+      console.log("[handoff-atlas] roteado p/ K2Talks comercial", { conv: routed.conversation_id });
+    }
+  } catch (err) {
+    console.error("[handoff-atlas] erro no roteamento", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  // 2) Atualiza atlas_opportunities
+  const { error: updErr } = await admin
+    .from("atlas_opportunities")
+    .update({
+      status: "QUALIFICADO_PARA_HANDOFF",
+      handoff_at: new Date().toISOString(),
+      handoff_conversation_id: routed.conversation_id ?? conversationId,
+      handoff_briefing: briefing,
+      handoff_summary: args.summary ?? null,
+      handoff_intent: args.intent ?? null,
+      handoff_suggested_plan: args.suggested_plan ?? null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", opportunity.id);
+  if (updErr) {
+    console.error("[handoff-atlas] update atlas_opportunities falhou", updErr.message);
+  } else {
+    console.log("[handoff-atlas] atlas_opportunities → QUALIFICADO_PARA_HANDOFF", { id: opportunity.id });
+  }
+
+  // 3) Timeline
+  try {
+    await admin.from("atlas_timeline_events").insert({
+      opportunity_id: opportunity.id,
+      event_type: "handoff_qualificado",
+      payload: {
+        conversation_id: routed.conversation_id ?? conversationId,
+        suggested_plan: args.suggested_plan,
+        intent: args.intent,
+        interest_level: args.interest_level,
+      },
+      created_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.warn("[handoff-atlas] timeline insert falhou", (e as any)?.message);
+  }
+
+  // 4) Grava briefing como mensagem de sistema no chat p/ agente ver
+  try {
+    await admin.from("whatsapp_messages").insert({
+      conversation_id: routed.conversation_id ?? conversationId,
+      role: "system",
+      content: briefing,
+      created_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.warn("[handoff-atlas] system message insert falhou", (e as any)?.message);
+  }
+
+  // 5) Notifica master
+  try {
+    const sbUrl = Deno.env.get("SUPABASE_URL")!;
+    const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const masterMsg =
+      `🎯 *Elis (Atlas) qualificou lead*\n\n` +
+      `👤 ${opportunity.nome ?? "Cliente"} (${phone})\n` +
+      `📍 ${endereco}\n` +
+      `🎯 Plano: ${args.suggested_plan ?? "—"}\n` +
+      `🔥 Interesse: ${args.interest_level ?? "—"}\n` +
+      `💡 Intenção: ${args.intent ?? "—"}\n\n` +
+      `📝 ${(args.summary ?? "").slice(0, 300)}`;
+    fetch(`${sbUrl}/functions/v1/notify-master`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${svc}` },
+      body: JSON.stringify({
+        kind: "ai_help",
+        message: masterMsg,
+        conversation_id: routed.conversation_id ?? conversationId,
+        phone,
+        client_name: opportunity.nome ?? null,
+        meta: { event: "handoff_atlas_comercial", opportunity_id: opportunity.id },
+      }),
+    }).catch((e) => console.warn("notify-master handoff atlas failed:", e));
+  } catch (e) {
+    console.warn("post-handoff-atlas notify error:", e);
+  }
+
+  return { ok: routed.ok, reason: routed.ok ? "sent_queue" : "saved_only" };
+}
+
 
 // Busca KB por keyword
 async function searchKnowledge(
@@ -1564,7 +1744,13 @@ Deno.serve(async (req) => {
           `2. Explicar que o contato é sobre condição/viabilidade de internet na região do endereço, não cobrança.\n` +
           `3. Pedir permissão para apresentar planos/valores ou validar interesse.\n` +
           `4. Se o cliente demonstrar interesse real, seguir qualificação comercial curta.\n` +
-          `Resposta ideal para pergunta tipo "é empresa de internet?": confirmar, pedir desculpas pela confusão anterior se necessário, e retomar a oferta Atlas em 2-3 frases.`;
+          `Resposta ideal para pergunta tipo "é empresa de internet?": confirmar, pedir desculpas pela confusão anterior se necessário, e retomar a oferta Atlas em 2-3 frases.\n\n` +
+          `## HANDOFF ATLAS → K2Talks Comercial (REGRA CRÍTICA)\n` +
+          `- No piloto Atlas, a ÚNICA tool de handoff permitida é **handoff_atlas_comercial**. NÃO chame handoff_commercial, handoff_retencao, handoff_financeiro ou handoff_humano nesta conversa.\n` +
+          `- Chame handoff_atlas_comercial APENAS quando houver sinal INEQUÍVOCO de fechamento: cliente aceitou o plano específico apresentado, pediu para agendar visita/instalação, disse 'pode ativar / topo / fecha / quero contratar', ou explicitamente pediu falar com vendedor humano DEPOIS de ver planos.\n` +
+          `- NÃO chame em: 'vou pensar', 'depois te falo', 'manda mais detalhes', 'quanto custa?' (primeira vez), 'me passa o link'. Nesses casos, continue conduzindo você mesma.\n` +
+          `- Antes de chamar, você DEVE ter apresentado plano + condição comercial e recebido aceite claro. Preencha suggested_plan, intent, interest_level e um summary de 2-4 frases neutro.\n` +
+          `- Depois do handoff, encerre com uma frase curta tipo: "Perfeito, ${nome.split(/\s+/)[0]}! Já passei seus dados pro nosso time comercial e um consultor vai te chamar aqui pra confirmar tudo e agendar. 🙌"`;
         console.log("[persona] ATLAS_PILOT ativada", { conversation_id, campaign_lead_id: atlasLead?.id, campaign_id: atlasLead?.campaign_id });
       } catch (e) {
         console.warn("[persona] atlas pilot detect failed:", (e as any)?.message);
@@ -1965,19 +2151,52 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
           console.log(`[tool] ${fname}`, fargs);
 
           let result: any;
-          if (fname === "handoff_commercial") {
-            const handoffRes = await executeHandoffCommercial({
-              admin,
-              evoUrl: EVO_URL,
-              evoKey: EVO_KEY,
-              evoInstance: EVO_INSTANCE,
-              campaign: churn,
-              phone,
-              args: fargs,
-              commercialNumber: COMMERCIAL_NUMBER,
-              cloudCreds,
-            });
-            result = { ok: handoffRes.ok, reason: handoffRes.reason };
+          if (fname === "handoff_atlas_comercial") {
+            if (!isAtlasPilotConversation || !atlasOpportunity) {
+              result = { ok: false, reason: "not_atlas_context" };
+            } else {
+              const atlasRes = await executeHandoffAtlas({
+                admin,
+                opportunity: atlasOpportunity,
+                atlasLead,
+                conversationId: conversation_id,
+                phone,
+                args: fargs,
+              });
+              result = { ok: atlasRes.ok, reason: atlasRes.reason };
+            }
+          } else if (fname === "handoff_commercial") {
+            if (isAtlasPilotConversation && atlasOpportunity) {
+              // Atlas usa handoff_atlas_comercial, mas se a IA errar a tool
+              // e chamar handoff_commercial, roteia igual para não travar.
+              const atlasRes = await executeHandoffAtlas({
+                admin,
+                opportunity: atlasOpportunity,
+                atlasLead,
+                conversationId: conversation_id,
+                phone,
+                args: {
+                  suggested_plan: fargs?.suggested_plan,
+                  intent: fargs?.offer_used ?? "Comercial Atlas",
+                  interest_level: fargs?.interest_level,
+                  summary: fargs?.summary,
+                },
+              });
+              result = { ok: atlasRes.ok, reason: atlasRes.reason };
+            } else {
+              const handoffRes = await executeHandoffCommercial({
+                admin,
+                evoUrl: EVO_URL,
+                evoKey: EVO_KEY,
+                evoInstance: EVO_INSTANCE,
+                campaign: churn,
+                phone,
+                args: fargs,
+                commercialNumber: COMMERCIAL_NUMBER,
+                cloudCreds,
+              });
+              result = { ok: handoffRes.ok, reason: handoffRes.reason };
+            }
           } else if (fname === "handoff_financeiro") {
             const finRes = await executeHandoffFinanceiro({
               admin,
@@ -2229,37 +2448,64 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // evitar conversa órfã (cliente esperando humano que nunca chega).
     try {
       const calledHandoff = toolCallsMade.some((t) =>
-        t?.name === "handoff_commercial" || t?.name === "handoff_financeiro"
+        t?.name === "handoff_commercial" || t?.name === "handoff_financeiro" || t?.name === "handoff_atlas_comercial"
       );
-      const churnRow = churn as any;
-      if (
-        sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff &&
-        churnRow && !churnRow.handoff_sent_at && !detectsFinancialIntent(reply)
-      ) {
-        console.warn("[handoff-safeguard] IA prometeu handoff sem tool — disparando auto", {
-          campaignId: churnRow.id,
+
+      // Safeguard Atlas: prometeu handoff, não chamou tool, e tem opp em contexto
+      if (isAtlasPilotConversation && atlasOpportunity && sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff && !(atlasOpportunity as any).handoff_at) {
+        console.warn("[handoff-safeguard-atlas] IA prometeu handoff sem tool — disparando auto", {
+          opportunity_id: atlasOpportunity.id,
           reply_excerpt: reply.slice(0, 160),
         });
         const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
-        await executeHandoffCommercial({
+        await executeHandoffAtlas({
           admin,
-          evoUrl: EVO_URL ?? "",
-          evoKey: EVO_KEY ?? "",
-          evoInstance: EVO_INSTANCE ?? "",
-          campaign: churnRow,
+          opportunity: atlasOpportunity,
+          atlasLead,
+          conversationId: conversation_id,
           phone,
           args: {
-            suggested_plan: churnRow.suggested_plan ?? undefined,
-            offer_used: churnRow.offer_used ?? "nenhuma",
+            suggested_plan: (atlasOpportunity as any).handoff_suggested_plan ?? "a definir",
+            intent: "Auto-handoff (promessa da IA sem tool-call)",
             interest_level: "medio",
             summary:
               `[Auto-handoff por promessa da IA sem tool-call] ` +
               `Última msg do cliente: "${(lastUser?.content ?? "").toString().slice(0, 200)}". ` +
               `Elis respondeu prometendo encaminhar: "${reply.slice(0, 200)}".`,
           },
-          commercialNumber: COMMERCIAL_NUMBER,
-          cloudCreds,
         });
+      } else {
+        const churnRow = churn as any;
+        if (
+          !isAtlasPilotConversation &&
+          sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff &&
+          churnRow && !churnRow.handoff_sent_at && !detectsFinancialIntent(reply)
+        ) {
+          console.warn("[handoff-safeguard] IA prometeu handoff sem tool — disparando auto", {
+            campaignId: churnRow.id,
+            reply_excerpt: reply.slice(0, 160),
+          });
+          const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
+          await executeHandoffCommercial({
+            admin,
+            evoUrl: EVO_URL ?? "",
+            evoKey: EVO_KEY ?? "",
+            evoInstance: EVO_INSTANCE ?? "",
+            campaign: churnRow,
+            phone,
+            args: {
+              suggested_plan: churnRow.suggested_plan ?? undefined,
+              offer_used: churnRow.offer_used ?? "nenhuma",
+              interest_level: "medio",
+              summary:
+                `[Auto-handoff por promessa da IA sem tool-call] ` +
+                `Última msg do cliente: "${(lastUser?.content ?? "").toString().slice(0, 200)}". ` +
+                `Elis respondeu prometendo encaminhar: "${reply.slice(0, 200)}".`,
+            },
+            commercialNumber: COMMERCIAL_NUMBER,
+            cloudCreds,
+          });
+        }
       }
     } catch (e) {
       console.warn("[handoff-safeguard] erro:", e);
