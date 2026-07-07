@@ -795,6 +795,45 @@ Deno.serve(async (req) => {
       } catch (e) {
         console.warn("[atlas-pilot] failed to register reply:", (e as any)?.message);
       }
+
+      // Encaminha o histórico da conversa para o(s) master(s) — solicitado
+      // para acompanhamento em tempo real das interações do piloto Atlas.
+      try {
+        const { data: hist } = await admin
+          .from("whatsapp_messages")
+          .select("role, content, created_at, status")
+          .eq("conversation_id", conversationId!)
+          .order("created_at", { ascending: true })
+          .limit(60);
+        const fmt = (iso: string) =>
+          new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo",
+            day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        const transcript = (hist ?? []).map((m: any) => {
+          const who = (m.role === "user" || m.role === "client") ? "👤 Cliente"
+            : m.role === "system" ? "⚙️ Sistema" : "🤖 Elis";
+          const body = String(m.content ?? "").slice(0, 800);
+          return `[${fmt(m.created_at)}] ${who}:\n${body}`;
+        }).join("\n\n");
+        const ref: any = atlasPilotLead.lead_ref ?? {};
+        const nomeLead = ref.name ?? ref.nome ?? pushName ?? "";
+        const header = `📡 *Atlas Piloto — nova resposta*\n` +
+          `Cliente: ${nomeLead || "(sem nome)"}\n` +
+          `Telefone: ${phone}\n` +
+          `Última msg: ${String(text ?? "").slice(0, 300)}\n\n` +
+          `— Histórico —`;
+        await admin.functions.invoke("notify-master", {
+          body: {
+            kind: "client_response",
+            message: `${header}\n\n${transcript}`,
+            conversation_id: conversationId,
+            phone,
+            client_name: nomeLead || undefined,
+            meta: { source: "atlas_pilot", campaign_id: atlasPilotLead.campaign_id },
+          },
+        });
+      } catch (e) {
+        console.warn("[atlas-pilot] failed to forward transcript to master:", (e as any)?.message);
+      }
     }
 
 
