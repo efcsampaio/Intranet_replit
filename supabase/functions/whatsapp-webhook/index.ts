@@ -200,7 +200,7 @@ async function findRecentAtlasPilotLead(admin: any, phone: string): Promise<any 
     phoneDigits.replace(/^55/, ""),
     phoneDigits.startsWith("55") ? phoneDigits : `55${phoneDigits}`,
   ].filter(Boolean)));
-  const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const { data: leadRows, error } = await admin
     .from("atlas_campaign_leads")
