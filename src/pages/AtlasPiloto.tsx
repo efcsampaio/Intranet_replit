@@ -438,6 +438,173 @@ export default function AtlasPiloto() {
           </section>
         </main>
       </div>
+
+      {/* Modal 1: Detalhes do cliente */}
+      <Dialog open={!!detailOpp} onOpenChange={(open) => !open && setDetailOpp(null)}>
+        <DialogContent className="max-w-2xl bg-slate-950 border-white/10 text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-100">
+              <User className="h-5 w-5 text-cyan-300" />
+              {detailOpp?.nome ?? "Sem nome"}
+            </DialogTitle>
+          </DialogHeader>
+          {detailOpp && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <Field label="CPF" value={detailOpp.cpf} mono />
+              <Field
+                label="Status"
+                value={
+                  <span
+                    className={cn(
+                      "inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                      STATUS_TONE[detailOpp.status] ?? "bg-slate-700/40 text-slate-300 border-slate-500/30",
+                    )}
+                  >
+                    {detailOpp.status}
+                  </span>
+                }
+              />
+              <Field label="Score" value={detailOpp.score ?? "—"} />
+              <Field label="Intent Score" value={detailOpp.intent_score} />
+              <Field label="Idade" value={detailOpp.idade ?? "—"} />
+              <Field label="Telefone" value={detailOpp.telefone ?? "—"} mono />
+              <Field label="WhatsApp" value={detailOpp.whatsapp ?? "—"} mono />
+              <Field label="CEP" value={detailOpp.cep ?? "—"} mono />
+              <Field
+                label="Endereço"
+                value={
+                  [
+                    detailOpp.logradouro,
+                    detailOpp.numero,
+                    detailOpp.bairro,
+                    detailOpp.cidade,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "—"
+                }
+                colSpan
+              />
+              <Field label="Criado em" value={fmtDate(detailOpp.created_at)} />
+              <Field label="Última interação" value={fmtDate(detailOpp.last_contact_at ?? detailOpp.first_contact_at)} />
+              {detailOpp.notes && <Field label="Notas" value={detailOpp.notes} colSpan />}
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <button
+              onClick={() => setDetailOpp(null)}
+              className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
+            >
+              Fechar
+            </button>
+            <button
+              onClick={() => {
+                if (detailOpp) openChat(detailOpp);
+                setDetailOpp(null);
+              }}
+              disabled={!(detailOpp?.whatsapp || detailOpp?.telefone)}
+              className="rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-900 font-medium px-4 py-2 text-sm inline-flex items-center gap-2"
+            >
+              <MessageSquare className="h-4 w-4" />
+              Ver Conversa
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 2: Conversa (chat) */}
+      <Dialog
+        open={!!chatOpp}
+        onOpenChange={(open) => {
+          if (!open) {
+            setChatOpp(null);
+            setSelectedPhone("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-2xl bg-slate-950 border-white/10 text-slate-100 p-0 overflow-hidden">
+          <DialogHeader className="px-6 py-4 border-b border-white/10">
+            <DialogTitle className="text-slate-100">
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="font-mono text-slate-300">{chatOpp?.cpf}</span>
+                <span className="text-slate-500">·</span>
+                <span className="text-slate-100">{chatOpp?.nome ?? "Sem nome"}</span>
+                {chatOpp && (
+                  <span
+                    className={cn(
+                      "inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                      STATUS_TONE[chatOpp.status] ?? "bg-slate-700/40 text-slate-300 border-slate-500/30",
+                    )}
+                  >
+                    {chatOpp.status}
+                  </span>
+                )}
+              </div>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-6 py-4 max-h-[60vh] overflow-y-auto">
+            {!selectedPhone ? (
+              <div className={emptyStateClass}>Sem telefone disponível.</div>
+            ) : msgs.length === 0 ? (
+              <div className={emptyStateClass}>Nenhuma mensagem ainda. Atualizando a cada 5s…</div>
+            ) : (
+              <div className="space-y-2">
+                {msgs.map((m) => {
+                  const isLead = m.role === "user";
+                  return (
+                    <div key={m.id} className={cn("flex", isLead ? "justify-start" : "justify-end")}>
+                      <div
+                        className={cn(
+                          "max-w-[75%] rounded-2xl px-3 py-2 text-xs whitespace-pre-wrap break-words border",
+                          isLead
+                            ? "bg-slate-800/60 text-slate-100 border-white/10"
+                            : "bg-cyan-500/15 text-cyan-100 border-cyan-500/30",
+                        )}
+                      >
+                        <div>{m.content}</div>
+                        <div className="text-[10px] text-slate-400 mt-1">
+                          {isLead ? "Lead" : "Elis"} · {fmtDate(m.created_at)}
+                          {m.status ? ` · ${m.status}` : ""}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <DialogFooter className="px-6 py-3 border-t border-white/10">
+            <button
+              onClick={() => {
+                setChatOpp(null);
+                setSelectedPhone("");
+              }}
+              className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
+            >
+              Fechar
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+
+function Field({
+  label,
+  value,
+  mono,
+  colSpan,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+  colSpan?: boolean;
+}) {
+  return (
+    <div className={cn("rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2", colSpan && "sm:col-span-2")}>
+      <div className="text-[10px] uppercase tracking-wider text-slate-400">{label}</div>
+      <div className={cn("text-sm text-slate-100 mt-0.5", mono && "font-mono")}>{value}</div>
+    </div>
+  );
+}
+
