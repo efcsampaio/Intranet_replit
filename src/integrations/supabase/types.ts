@@ -655,7 +655,7 @@ export type Database = {
         Row: {
           automation_owner: string | null
           bairro: string | null
-          campaign_id: number | null
+          campaign_id: string | null
           cep: string | null
           cidade: string | null
           confidence: number | null
@@ -690,7 +690,7 @@ export type Database = {
         Insert: {
           automation_owner?: string | null
           bairro?: string | null
-          campaign_id?: number | null
+          campaign_id?: string | null
           cep?: string | null
           cidade?: string | null
           confidence?: number | null
@@ -725,7 +725,7 @@ export type Database = {
         Update: {
           automation_owner?: string | null
           bairro?: string | null
-          campaign_id?: number | null
+          campaign_id?: string | null
           cep?: string | null
           cidade?: string | null
           confidence?: number | null
