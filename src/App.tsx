@@ -43,6 +43,7 @@ const RadarComercial = lazy(() => import("./modules/atlas/radar-comercial/RadarC
 const AtlasMaestro = lazy(() => import("./modules/atlas/maestro/MaestroPage"));
 const AtlasCopilot = lazy(() => import("./modules/atlas/copilot/CopilotPage"));
 const AtlasPilot = lazy(() => import("./modules/atlas/maestro/pilot/PilotControlPage"));
+const AtlasPiloto = lazy(() => import("./pages/AtlasPiloto"));
 
 const RH = lazy(() => import("./pages/RH"));
 
