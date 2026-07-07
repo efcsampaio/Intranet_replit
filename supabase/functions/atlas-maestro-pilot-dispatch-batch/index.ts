@@ -156,7 +156,6 @@ Deno.serve(async (req) => {
         const nome = firstName(ref.nome ?? ref.name ?? "");
         const res = await sendTemplate({
           creds, phone, templateName, language, variables: nome ? [nome] : [],
-          headerNamedVariables: nome ? { nome } : undefined,
         });
         ok = res.ok;
         errMsg = res.ok ? null : (res.error ?? "send_failed");
