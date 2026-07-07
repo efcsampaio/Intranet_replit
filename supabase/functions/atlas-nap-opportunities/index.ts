@@ -286,7 +286,7 @@ Deno.serve(async (req) => {
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Pipe 3+4 — Fanout Data Stone /persons/search/
+    // Pipe 3+4 — Fanout Data Stone /persons/search/ (retorna só CPF+nome+cidade+idade, sem endereço).
     let lastStatus = 200;
     let apiError: string | null = null;
     const perCep = await withConcurrency(ceps, CEP_CONCURRENCY, async (cep) => {
@@ -304,24 +304,37 @@ Deno.serve(async (req) => {
           : Array.isArray(json?.results) ? json.results
           : Array.isArray(json?.data) ? json.data
           : Array.isArray(json?.persons) ? json.persons : [];
-        return items.flatMap((it) => normalizeItem(it, cep));
+        return items.map((it) => normalizeItem(it, cep)).filter((x): x is any => x !== null);
       } catch (e) {
         apiError = String((e as Error)?.message ?? e).slice(0, 200);
         return [] as any[];
       }
     });
 
-    // Dedup por address_key
+    // Flat + dedup por CPF (mantém maior score, junta CEPs de origem)
     const flat = perCep.flat();
-    const byKey = new Map<string, any>();
-    for (const l of flat) {
-      if (!byKey.has(l.address_key)) byKey.set(l.address_key, l);
-    }
-    const deduped = Array.from(byKey.values());
     const leads_returned = flat.length;
-    const unique_addresses = deduped.length;
+    const cpfMap = new Map<string, { cpf: string; name: string | null; age: any; city: any; score: number; ceps_busca: Set<string> }>();
+    for (const l of flat) {
+      const prev = cpfMap.get(l.cpf);
+      if (prev) {
+        prev.score = Math.max(prev.score, Number(l.score_confiabilidade ?? 60));
+        prev.ceps_busca.add(l.cep_busca);
+        if (!prev.name && l.name) prev.name = l.name;
+      } else {
+        cpfMap.set(l.cpf, {
+          cpf: l.cpf,
+          name: l.name ?? null,
+          age: l.age ?? null,
+          city: l.city ?? null,
+          score: Number(l.score_confiabilidade ?? 60),
+          ceps_busca: new Set([l.cep_busca]),
+        });
+      }
+    }
+    const unique_addresses = 0; // não existe endereço nesse estágio; mantido no stats por compat
 
-    // Marca clientes ativos K2 (usa bairro da NAP como filtro amplo)
+    // Pré-carrega set de clientes ativos K2 (por street|numero) para Pipe 6 depois do enrichment.
     const { data: cli } = await userClient
       .from("clientes_ixc" as any)
       .select("logradouro, numero, bairro, status_cliente")
@@ -334,23 +347,15 @@ Deno.serve(async (req) => {
       ativos.add(normStr(c?.logradouro ?? "") + "|" + normNumero(c?.numero ?? ""));
     }
     let ja_clientes = 0;
-    for (const l of deduped) {
-      const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
-      if (ativos.has(k)) { l.cliente_ativo_k2 = true; ja_clientes++; }
-    }
 
-    // Pipe 4.5 — Plano C+: ordena CPFs distintos por score, top-N, enriquece
+    // Pipe 4.5 — Plano C+: ordena CPFs por score, top-N, enriquece via /persons/{cpf}/
     const cpfScoreMap = new Map<string, number>();
-    for (const l of deduped) {
-      if (l.cliente_ativo_k2) continue;
-      if (!l.cpf) continue;
-      const s = Number(l.score_confiabilidade ?? 60);
-      cpfScoreMap.set(l.cpf, Math.max(cpfScoreMap.get(l.cpf) ?? 0, s));
-    }
+    for (const [cpf, v] of cpfMap) cpfScoreMap.set(cpf, v.score);
     const cpfsSorted = Array.from(cpfScoreMap.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([cpf]) => cpf);
     const cpfs_from_datastone = cpfsSorted.length;
+
 
     let enrichStats = {
       requested: 0, cache_hits: 0, api_calls: 0, api_ok: 0,
