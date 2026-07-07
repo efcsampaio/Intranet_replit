@@ -1746,6 +1746,42 @@ export type Database = {
         }
         Relationships: []
       }
+      datastone_person_enriched: {
+        Row: {
+          cpf: string
+          enriched_at: string
+          expires_at: string
+          name: string | null
+          number: string | null
+          postal_code: string | null
+          street: string | null
+          whatsapp_ddd: string | null
+          whatsapp_number: string | null
+        }
+        Insert: {
+          cpf: string
+          enriched_at?: string
+          expires_at?: string
+          name?: string | null
+          number?: string | null
+          postal_code?: string | null
+          street?: string | null
+          whatsapp_ddd?: string | null
+          whatsapp_number?: string | null
+        }
+        Update: {
+          cpf?: string
+          enriched_at?: string
+          expires_at?: string
+          name?: string | null
+          number?: string | null
+          postal_code?: string | null
+          street?: string | null
+          whatsapp_ddd?: string | null
+          whatsapp_number?: string | null
+        }
+        Relationships: []
+      }
       datastone_query_log: {
         Row: {
           bbox: Json | null
