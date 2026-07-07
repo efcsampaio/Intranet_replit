@@ -1,0 +1,1 @@
+UPDATE atlas_campaigns SET status='running', paused_at=NULL, auto_pause_reason=NULL WHERE id='ded5e68d-02c9-47ae-a871-eb7da54fa1c0';
