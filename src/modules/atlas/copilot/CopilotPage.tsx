@@ -11,6 +11,7 @@ import { ActionCenter } from "./components/ActionCenter";
 import { CopilotTimeline } from "./components/CopilotTimeline";
 import { CopilotSearchBar } from "./components/CopilotSearchBar";
 import { CopilotTechPanel } from "./components/CopilotTechPanel";
+import { AcademyButton, AcademyTour } from "@/modules/atlas/academy";
 import { DailyBriefing } from "./components/DailyBriefing";
 import { AprendizadosCard } from "./components/AprendizadosCard";
 import { AprendizadosElisCard } from "./components/AprendizadosElisCard";
