@@ -582,6 +582,87 @@ export default function AtlasPiloto() {
         </main>
       </div>
 
+      {/* Modal drill-down por KPI */}
+      <Dialog open={!!kpiDrill} onOpenChange={(open) => !open && setKpiDrill(null)}>
+        <DialogContent className="max-w-3xl bg-slate-950 border-white/10 text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100">
+              {kpiDrill === "criadas" && "Oportunidades Criadas"}
+              {kpiDrill === "disparos" && "Disparos Realizados"}
+              {kpiDrill === "respostas" && "Respostas Recebidas"}
+              {kpiDrill === "taxa" && "Taxa de Resposta — leads que responderam"}
+            </DialogTitle>
+          </DialogHeader>
+          {(() => {
+            const list =
+              kpiDrill === "criadas" ? oppsByKpi.criadas :
+              kpiDrill === "disparos" ? oppsByKpi.disparos :
+              kpiDrill === "respostas" || kpiDrill === "taxa" ? oppsByKpi.respostas :
+              [];
+            if (!list.length) {
+              return <div className={cn(emptyStateClass, "my-4")}>Nenhum cliente nessa categoria.</div>;
+            }
+            return (
+              <div className="max-h-[60vh] overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead className="sticky top-0 bg-slate-950">
+                    <tr className="text-left text-slate-400 border-b border-white/10">
+                      <th className="py-2 px-2 font-medium">CPF</th>
+                      <th className="py-2 px-2 font-medium">Nome</th>
+                      <th className="py-2 px-2 font-medium">WhatsApp</th>
+                      <th className="py-2 px-2 font-medium">Status</th>
+                      <th className="py-2 px-2 font-medium">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map((o) => (
+                      <tr key={o.id} className="border-b border-white/5 hover:bg-white/[0.04]">
+                        <td className="py-2 px-2 font-mono text-slate-300">{o.cpf}</td>
+                        <td className="py-2 px-2 text-slate-200">{o.nome ?? "—"}</td>
+                        <td className="py-2 px-2 font-mono text-slate-400">{o.whatsapp ?? o.telefone ?? "—"}</td>
+                        <td className="py-2 px-2">
+                          <span
+                            className={cn(
+                              "inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                              STATUS_TONE[o.status] ?? "bg-slate-700/40 text-slate-300 border-slate-500/30",
+                            )}
+                          >
+                            {o.status}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 flex gap-2">
+                          <button
+                            onClick={() => { setKpiDrill(null); setDetailOpp(o); }}
+                            className="text-cyan-300 hover:text-cyan-200"
+                          >
+                            Detalhes
+                          </button>
+                          <button
+                            onClick={() => { setKpiDrill(null); openChat(o); }}
+                            disabled={!(o.whatsapp || o.telefone)}
+                            className="text-emerald-300 hover:text-emerald-200 disabled:opacity-30"
+                          >
+                            Conversa
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
+          <DialogFooter>
+            <button
+              onClick={() => setKpiDrill(null)}
+              className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
+            >
+              Fechar
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Modal 1: Detalhes do cliente */}
       <Dialog open={!!detailOpp} onOpenChange={(open) => !open && setDetailOpp(null)}>
         <DialogContent className="max-w-2xl bg-slate-950 border-white/10 text-slate-100">
