@@ -431,17 +431,19 @@ export default function AtlasPiloto() {
           </div>
 
           {/* KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Kpi label="Oportunidades Criadas" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" onClick={() => setKpiDrill("criadas")} />
-            <Kpi label="Disparos Realizados" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" onClick={() => setKpiDrill("disparos")} />
-            <Kpi label="Respostas Recebidas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" onClick={() => setKpiDrill("respostas")} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <Kpi label="Oportunidades" value={loading ? "…" : kpis.criadas} icon={Target} tone="cyan" onClick={() => setKpiDrill("criadas")} />
+            <Kpi label="Disparos" value={loading ? "…" : kpis.disparos} icon={Send} tone="amber" onClick={() => setKpiDrill("disparos")} />
+            <Kpi label="Respostas" value={loading ? "…" : kpis.respostas} icon={MessageSquare} tone="emerald" onClick={() => setKpiDrill("respostas")} />
             <Kpi
-              label="Taxa de Resposta"
+              label="Taxa Resposta"
               value={loading ? "…" : `${kpis.taxa.toFixed(1)}%`}
               icon={Percent}
               tone={kpis.taxa >= 20 ? "emerald" : kpis.taxa >= 5 ? "amber" : "red"}
               onClick={() => setKpiDrill("taxa")}
             />
+            <Kpi label="Handoffs" value={loading ? "…" : kpis.handoffs} icon={Handshake} tone="violet" onClick={() => setKpiDrill("handoffs")} />
+            <Kpi label="Convertidos" value={loading ? "…" : kpis.convertidos} icon={Trophy} tone="emerald" onClick={() => setKpiDrill("convertidos")} />
           </div>
 
           {/* Timeline */}
