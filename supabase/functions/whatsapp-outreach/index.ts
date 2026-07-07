@@ -8,6 +8,7 @@ import {
   renderTemplatePreview,
 } from "../_shared/whatsapp-cloud.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
+import { requireRole } from "../_shared/require-role.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -26,6 +27,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
+    const auth = await requireRole(req, ["admin", "supervisor", "comercial"]);
+    if (!auth.ok) return auth.response;
+
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 

@@ -1,5 +1,7 @@
 // atlas-maestro-create-campaign — cria campanha (dry_run) a partir de oportunidades do Radar.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireRole } from "../_shared/require-role.ts";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,7 +42,9 @@ interface Payload {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const auth = await requireRole(req, ["admin", "supervisor", "comercial"]);
+    if (!auth.ok) return auth.response;
+    const admin = auth.admin;
     const body = (await req.json()) as Payload;
 
     if (!body.name || !Array.isArray(body.opportunities) || body.opportunities.length === 0) {

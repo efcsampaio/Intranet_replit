@@ -351,6 +351,10 @@ async function buscarVendas(
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
+  const { requireRole } = await import("../_shared/require-role.ts");
+  const auth = await requireRole(req, ["admin", "supervisor", "comercial", "financeiro"]);
+  if (!auth.ok) return auth.response;
+
   const apiToken = Deno.env.get("DEVLEM1_API_TOKEN");
   if (!apiToken) {
     return new Response(JSON.stringify({ error: "DEVLEM1_API_TOKEN not configured" }), {
