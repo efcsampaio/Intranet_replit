@@ -377,6 +377,8 @@ Deno.serve(async (req) => {
   }
 });
 
-// Imports mantidos para compatibilidade; alguns não são mais usados neste
-// arquivo após a migração para Caminho B (enrichLeads).
-void MAX_QUERIES; void buildDataStoneQueries; void stripStreetType; void extractAddresses;
+// Imports mantidos para compatibilidade; alguns não são mais usados após
+// a migração para PLANO C (sem enriquecimento CPF→endereço).
+void MAX_QUERIES; void buildDataStoneQueries; void stripStreetType;
+void extractAddresses; void filterLeadsByRadius; void enrichLeads;
+type _EnrichStats = EnrichStats;
