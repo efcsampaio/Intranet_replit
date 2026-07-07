@@ -25,8 +25,11 @@ export function NapQuickCard({ nap, onOpenDetail }: Props) {
     setLoading(true);
     setElig(null);
     napCommercial
-      .getEligibility?.(nap.prefixo_nap)
-      .then((e) => alive && setElig(e ?? null))
+      .listEligibility()
+      .then((rows) => {
+        if (!alive) return;
+        setElig(rows.find((r) => r.prefixo_nap === nap.prefixo_nap) ?? null);
+      })
       .catch(() => alive && setElig(null))
       .finally(() => alive && setLoading(false));
     return () => {
