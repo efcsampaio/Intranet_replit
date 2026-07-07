@@ -20,6 +20,7 @@ import { AtlasTechPanel } from "./components/AtlasTechPanel";
 import { NapDetailPanel } from "./components/NapDetailPanel";
 import { NapQuickCard } from "./components/NapQuickCard";
 import { BestOpportunitiesPanel } from "./components/BestOpportunitiesPanel";
+import { AcademyButton, AcademyTour } from "@/modules/atlas/academy";
 import { DiscardedNapsPanel } from "./components/DiscardedNapsPanel";
 import { useRadarKpis } from "./hooks/useRadarKpis";
 import type { AddressDetail, Lead, NapCommercialMetrics } from "@/modules/atlas/providers/types";
