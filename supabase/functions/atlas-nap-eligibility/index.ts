@@ -250,36 +250,21 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string,
   stages.candidates_after_dedup = dedup.length;
   stages.leads_before_spatial_filter = dedup.length;
 
-  // Clientes ativos (por bairro)
-  const { data: cli } = await client
-    .from("clientes_ixc").select("logradouro, numero, status_cliente")
-    .ilike("bairro", nap.bairro ? `%${nap.bairro}%` : "%%").limit(5000);
-  const ativos = new Set<string>();
-  for (const c of (cli as any[]) ?? []) {
-    const st = String(c?.status_cliente ?? "").toLowerCase();
-    if (st && !st.startsWith("ativ")) continue;
-    ativos.add(normStr(c?.logradouro ?? "") + "|" + normNumero(c?.numero ?? ""));
-  }
+  // Pipe 5 (PLANO C): sem endereço por lead, não dá para casar contra
+  // clientes_ixc nem aplicar Haversine por lead. Confiamos no pré-filtro
+  // de CEP (só CEPs de ruas no raio entraram no search) e contamos cada
+  // CPF único como oportunidade.
+  stages.discarded_active_clients = 0;
+  stages.discarded_out_of_radius = 0;
+  stages.leads_filtrados_por_rua = 0;
+  stages.nearest_lead = null;
+  stages.discarded_samples = [];
+  stages.final_opportunities = dedup.length;
+  base.active_clients_count = 0;
+  base.opportunities_count = dedup.length;
 
-  // Pipe 5: filtro espacial + clientes
-  const filt = filterLeadsByRadius(dedup, napPoint, RAIO_DEFAULT, disc.streets_in_radius, ativos);
-  stages.discarded_active_clients = filt.discarded_active_clients;
-  stages.discarded_out_of_radius = filt.discarded_out_of_radius;
-  stages.leads_filtrados_por_rua = filt.discarded_by_street;
-  stages.nearest_lead = filt.nearest_lead;
-  stages.discarded_samples = filt.samples;
-  stages.final_opportunities = filt.eligible_count;
-  base.active_clients_count = filt.discarded_active_clients;
-  base.opportunities_count = filt.eligible_count;
-
-  if (filt.eligible_count === 0) {
-    let finalReason = "sem_candidatos_no_raio";
-    if (filt.discarded_active_clients > 0 && filt.discarded_out_of_radius === 0 && filt.discarded_by_street === 0) {
-      finalReason = "somente_clientes_ativos";
-    } else if (filt.discarded_by_street > 0 && filt.discarded_out_of_radius === 0 && filt.discarded_active_clients === 0) {
-      finalReason = "somente_cep_generico";
-    }
-    return { row: { ...base, reason: finalReason, error: dsError }, stages };
+  if (dedup.length === 0) {
+    return { row: { ...base, reason: "sem_candidatos_no_raio", error: dsError }, stages };
   }
   return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
 }
