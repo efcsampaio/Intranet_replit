@@ -1,21 +1,25 @@
 // atlas-nap-opportunities
-// Retorna a Fila de Oportunidades para uma NAP:
+// Plano C+ — Fila de Oportunidades para uma NAP:
 //   1. carrega dados da NAP (nap_commercial)
-//   2. consulta Data Stone pelos CEPs informados (fallback: CEPs derivados de clientes_ixc/nap_faixa_numeracao)
-//   3. filtra por raio (Haversine) a partir da lat/lng da NAP
-//   4. remove endereços que já são clientes ativos (feito pelo datastone-leads)
-//   5. ordena por proximidade + score
-//   6. devolve top (livres * multiplicador), com métricas de descarte
+//   2. Address Discovery (input → installation_contacts → rua_osm + ViaCEP)
+//   3. Fanout Data Stone /persons/search/?zip_code=CEP  →  extrai CPFs e endereços
+//   4. Dedup por address_key + marca clientes ativos K2
+//   4.5 Ordena CPFs por score, pega top-50 e chama enrichLeadsLight (Plano C+)
+//   5. Filtra endereços enriquecidos pelas ruas descobertas no raio (street exact)
+//   6. Dedup final vs clientes_ixc por street+número
+//   7. Devolve top (livres * multiplicador) com stats detalhados por estágio
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { enrichLeadsLight } from "../_shared/atlas-enrich-leads-light.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-request-id",
 };
 
 const DEFAULT_BASE = "https://api.datastone.com.br/v1";
 const MAX_CEPS = 30;
 const CEP_CONCURRENCY = 4;
+const ENRICH_TOP_N = 50;
 
 function stripAccents(s: string) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function normStr(s: unknown) { return stripAccents(String(s ?? "").trim().toUpperCase()).replace(/\s+/g, " "); }
@@ -28,6 +32,9 @@ function normNumero(s: unknown) {
 function normComplemento(s: unknown) { return normStr(s).replace(/[.,;]/g, ""); }
 function addressKey(a: any) {
   return [normCep(a.cep), normStr(a.logradouro), normNumero(a.numero), normComplemento(a.complemento)].join("|");
+}
+function stripStreetType(rua: string) {
+  return normStr(rua).replace(/^(RUA|AVENIDA|AV|AV\.|TRAVESSA|ALAMEDA|ESTRADA|PRACA|RODOVIA)\s+/i, "").trim();
 }
 
 function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -48,7 +55,16 @@ function extractAddresses(item: any): any[] {
   return [];
 }
 
+function extractCpf(item: any): string | null {
+  const raw = item?.cpf ?? item?.document ?? item?.cpf_cnpj ?? item?.documento ?? null;
+  if (!raw) return null;
+  const digits = String(raw).replace(/\D+/g, "");
+  return digits.length >= 11 ? digits.slice(-11) : null;
+}
+
 function normalizeItem(item: any, cepBusca: string) {
+  const cpf = extractCpf(item);
+  const nome = item?.name ?? item?.nome ?? null;
   const addrs = extractAddresses(item);
   return addrs.map((a) => {
     const cep = normCep(a?.zip_code ?? a?.cep ?? cepBusca);
@@ -59,6 +75,8 @@ function normalizeItem(item: any, cepBusca: string) {
         numero: a?.number ?? a?.numero ?? "",
         complemento: a?.complement ?? a?.complemento ?? "",
       }),
+      cpf,
+      name: nome ? String(nome) : null,
       logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
       numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
       complemento: String(a?.complement ?? a?.complemento ?? "").trim(),
@@ -94,6 +112,7 @@ Deno.serve(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const DS_KEY = Deno.env.get("DATASTONE_API_KEY");
     const DS_BASE = Deno.env.get("DATASTONE_BASE_URL") || DEFAULT_BASE;
     if (!DS_KEY) {
@@ -107,6 +126,9 @@ Deno.serve(async (req) => {
     const userClient = createClient(SUPABASE_URL, ANON, {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
+    // service client — usado só para persistência do cache enriquecido
+    // (datastone_person_enriched tem RLS restrita a admin/service_role).
+    const serviceClient = createClient(SUPABASE_URL, SERVICE);
     const { data: { user }, error: authErr } = await userClient.auth.getUser(token);
     if (authErr || !user) {
       return new Response(JSON.stringify({ error: "não autenticado" }), {
@@ -135,6 +157,9 @@ Deno.serve(async (req) => {
       });
     }
 
+    const requestId = req.headers.get("X-Request-ID")
+      ?? (crypto.randomUUID?.() ?? `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+
     // NAP data
     const { data: nap, error: napErr } = await userClient
       .from("nap_commercial" as any).select("*").eq("prefixo_nap", prefixo).maybeSingle();
@@ -149,6 +174,10 @@ Deno.serve(async (req) => {
     // Address Discovery — 3 camadas: entrada explícita → installation_contacts → rua_osm + ViaCEP.
     let ceps = [...new Set(cepsInput.map(normCep).filter((c) => c.length === 8))].slice(0, MAX_CEPS);
     let cepSource = "input";
+    // Nomes normalizados das ruas dentro do raio — usado no filtro Pipe 5 (Plano C+).
+    // Só é populado quando caímos na descoberta ViaCEP; nos outros modos permanece vazio
+    // e Pipe 5 é bypass (aceita qualquer rua vinda do enriquecimento).
+    const topStreetNames = new Set<string>();
     if (ceps.length === 0) {
       const { data: napContacts } = await userClient
         .from("installation_contacts" as any)
@@ -202,6 +231,10 @@ Deno.serve(async (req) => {
       near.sort((a, b) => a.dist - b.dist);
       const topStreets = near.slice(0, 12);
       streetsInRadius = topStreets.length;
+      for (const s of topStreets) {
+        const clean = stripStreetType(s.nome);
+        if (clean.length >= 3) topStreetNames.add(clean);
+      }
 
       // Resolve cidade
       let cidade = "São Bernardo do Campo";
@@ -241,25 +274,44 @@ Deno.serve(async (req) => {
       ceps = Array.from(cepSet).slice(0, MAX_CEPS);
       if (ceps.length > 0) cepSource = "viacep";
     }
+
+    // Base de stats compartilhada
+    const baseStats = () => ({
+      leads_returned: 0, unique_addresses: 0, dentro_cobertura: 0,
+      fora_cobertura: 0, ja_clientes: 0, ceps: ceps.length,
+      duration_ms: Date.now() - started,
+      raio_m, multiplicador, livres,
+      limite_fila: Math.max(livres * multiplicador, livres > 0 ? multiplicador : 0),
+      http_status: 200, error: null as string | null,
+      cep_source: cepSource,
+      streets_scanned: streetsScanned,
+      streets_in_radius: streetsInRadius,
+      viacep_added: viacepAdded,
+      cpfs_from_datastone: 0,
+      cpfs_enriched_with_address: 0,
+      final_opportunities: 0,
+      enrichment: {
+        requested: 0, cache_hits: 0, api_calls: 0, api_ok: 0,
+        api_errors: 0, duration_ms: 0, first_error: null as string | null,
+      },
+      reason: null as string | null,
+      request_id: requestId,
+    });
+
     if (ceps.length === 0) {
-      return new Response(JSON.stringify({
-        nap, opportunities: [], stats: {
-          leads_returned: 0, unique_addresses: 0, dentro_cobertura: 0,
-          fora_cobertura: 0, ja_clientes: 0, ceps: 0, duration_ms: Date.now() - started,
-          motivo: "sem_ceps_descobertos", raio_m, multiplicador, livres,
-          streets_scanned: streetsScanned, streets_in_radius: streetsInRadius, viacep_added: viacepAdded,
-        },
-      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const stats = baseStats();
+      stats.reason = "sem_ceps_descobertos";
+      return new Response(JSON.stringify({ nap, opportunities: [], stats }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-
-    // Fanout Data Stone
+    // Pipe 3+4 — Fanout Data Stone /persons/search/
     let lastStatus = 200;
     let apiError: string | null = null;
     const perCep = await withConcurrency(ceps, CEP_CONCURRENCY, async (cep) => {
       try {
         const resp = await fetch(`${DS_BASE}/persons/search/?zip_code=${cep}`, {
-          headers: { Authorization: `Token ${DS_KEY}`, Accept: "application/json" },
+          headers: { Authorization: `Token ${DS_KEY}`, Accept: "application/json", "X-Request-ID": requestId },
         });
         lastStatus = resp.status;
         if (!resp.ok) {
@@ -288,7 +340,7 @@ Deno.serve(async (req) => {
     const leads_returned = flat.length;
     const unique_addresses = deduped.length;
 
-    // Marca clientes ativos K2
+    // Marca clientes ativos K2 (usa bairro da NAP como filtro amplo)
     const { data: cli } = await userClient
       .from("clientes_ixc" as any)
       .select("logradouro, numero, bairro, status_cliente")
@@ -306,33 +358,93 @@ Deno.serve(async (req) => {
       if (ativos.has(k)) { l.cliente_ativo_k2 = true; ja_clientes++; }
     }
 
-    // Filtra por raio (só quem tem lat/lng)
-    const dentro: any[] = [];
-    let fora_cobertura = 0;
+    // Pipe 4.5 — Plano C+: ordena CPFs distintos por score, top-N, enriquece
+    const cpfScoreMap = new Map<string, number>();
     for (const l of deduped) {
       if (l.cliente_ativo_k2) continue;
-      if (l.latitude == null || l.longitude == null) {
-        // sem coord: assume dentro (herda do CEP da NAP), score menor
-        dentro.push({ ...l, distancia_m: null, score: 55 });
-        continue;
+      if (!l.cpf) continue;
+      const s = Number(l.score_confiabilidade ?? 60);
+      cpfScoreMap.set(l.cpf, Math.max(cpfScoreMap.get(l.cpf) ?? 0, s));
+    }
+    const cpfsSorted = Array.from(cpfScoreMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([cpf]) => cpf);
+    const cpfs_from_datastone = cpfsSorted.length;
+
+    let enrichStats = {
+      requested: 0, cache_hits: 0, api_calls: 0, api_ok: 0,
+      api_errors: 0, persisted: 0, duration_ms: 0, first_error: null as string | null,
+    };
+    let byCpf = new Map<string, any>();
+    if (cpfsSorted.length > 0) {
+      try {
+        const r = await enrichLeadsLight(serviceClient, cpfsSorted, DS_KEY, DS_BASE, requestId, ENRICH_TOP_N);
+        byCpf = r.byCpf as any;
+        enrichStats = { ...enrichStats, ...r.stats };
+      } catch (e) {
+        enrichStats.first_error = String((e as Error)?.message ?? e).slice(0, 200);
       }
-      const d = haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude });
-      if (d > raio_m) { fora_cobertura++; continue; }
-      // score: base 100 - penalidade proporcional à distância
-      const score = Math.round(Math.max(30, 100 - (d / raio_m) * 40));
-      dentro.push({ ...l, distancia_m: Math.round(d), score });
+    }
+
+    // Pipe 5 — filtra pelos endereços enriquecidos, aplica rua exata contra topStreetNames.
+    const enrichedRows: any[] = [];
+    for (const [cpf, e] of byCpf.entries()) {
+      if (!e?.street) continue;
+      const streetNorm = stripStreetType(e.street);
+      if (topStreetNames.size > 0 && !topStreetNames.has(streetNorm)) continue;
+      enrichedRows.push({
+        address_key: [normCep(e.postal_code ?? ""), normStr(e.street), normNumero(e.number ?? ""), ""].join("|"),
+        cpf,
+        name: e.name ?? cpfScoreMap.has(cpf) ? (deduped.find((d) => d.cpf === cpf)?.name ?? null) : null,
+        logradouro: e.street,
+        numero: e.number ?? "SN",
+        complemento: "",
+        bairro: (nap as any).bairro ?? "",
+        cidade: "",
+        uf: "SP",
+        cep: e.postal_code ?? "",
+        latitude: null,
+        longitude: null,
+        whatsapp: e.whatsapp_ddd && e.whatsapp_number ? `${e.whatsapp_ddd}${e.whatsapp_number}` : null,
+        score_confiabilidade: cpfScoreMap.get(cpf) ?? 60,
+        cliente_ativo_k2: false,
+        score: 90,
+        distancia_m: null,
+      });
+    }
+    const cpfs_enriched_with_address = enrichedRows.length;
+
+    // Pipe 6 — dedup final vs clientes_ixc por street+número
+    const finalRows: any[] = [];
+    for (const r of enrichedRows) {
+      const k = normStr(r.logradouro) + "|" + normNumero(r.numero);
+      if (ativos.has(k)) { ja_clientes++; continue; }
+      finalRows.push(r);
     }
 
     // Ordena e limita
-    dentro.sort((a, b) => (b.score - a.score) || ((a.distancia_m ?? 9999) - (b.distancia_m ?? 9999)));
+    finalRows.sort((a, b) =>
+      (b.score - a.score) || ((b.score_confiabilidade ?? 0) - (a.score_confiabilidade ?? 0))
+    );
     const cap = Math.max(livres * multiplicador, livres > 0 ? multiplicador : 0);
-    const top = cap > 0 ? dentro.slice(0, cap) : dentro;
+    const top = cap > 0 ? finalRows.slice(0, cap) : finalRows;
     const duration_ms = Date.now() - started;
+
+    // Determina reason quando final == 0
+    let reason: string | null = null;
+    if (top.length === 0) {
+      if (leads_returned === 0) reason = "sem_leads_datastone";
+      else if (cpfs_from_datastone === 0) reason = "sem_cpfs_nos_leads";
+      else if (enrichStats.api_ok === 0 && enrichStats.cache_hits === 0) reason = "enrichment_falhou";
+      else if (cpfs_enriched_with_address === 0) {
+        reason = topStreetNames.size > 0 ? "fora_das_ruas_alvo" : "sem_endereco_enriquecido";
+      } else reason = "todos_ja_clientes";
+    }
 
     // Log
     await userClient.from("datastone_query_log" as any).insert({
       requester_id: user.id,
-      provider: "datastone_nap",
+      provider: "datastone_nap_c_plus",
       ceps,
       bbox: null,
       leads_returned,
@@ -343,14 +455,16 @@ Deno.serve(async (req) => {
       error: apiError,
     });
 
-    console.log(`[opportunities] ${prefixo} source=${cepSource} ceps=${ceps.length} leads=${leads_returned} unique=${unique_addresses} dentro=${dentro.length} fora=${fora_cobertura} ativos=${ja_clientes} streets_scanned=${streetsScanned} streets_in_radius=${streetsInRadius} viacep_added=${viacepAdded}`);
+    console.log(`[opportunities] req=${requestId} ${prefixo} src=${cepSource} ceps=${ceps.length} leads=${leads_returned} uniq=${unique_addresses} cpfs=${cpfs_from_datastone} enrich_ok=${enrichStats.api_ok} enrich_err=${enrichStats.api_errors} enriched_addr=${cpfs_enriched_with_address} final=${top.length} reason=${reason ?? "-"} dur=${duration_ms}ms`);
+
     return new Response(JSON.stringify({
       nap,
       opportunities: top,
       stats: {
         leads_returned, unique_addresses,
-        dentro_cobertura: dentro.length,
-        fora_cobertura, ja_clientes,
+        dentro_cobertura: finalRows.length,
+        fora_cobertura: Math.max(0, unique_addresses - cpfs_enriched_with_address - ja_clientes),
+        ja_clientes,
         ceps: ceps.length,
         duration_ms, raio_m, multiplicador, livres,
         limite_fila: cap,
@@ -359,6 +473,20 @@ Deno.serve(async (req) => {
         streets_scanned: streetsScanned,
         streets_in_radius: streetsInRadius,
         viacep_added: viacepAdded,
+        cpfs_from_datastone,
+        cpfs_enriched_with_address,
+        final_opportunities: top.length,
+        enrichment: {
+          requested: enrichStats.requested,
+          cache_hits: enrichStats.cache_hits,
+          api_calls: enrichStats.api_calls,
+          api_ok: enrichStats.api_ok,
+          api_errors: enrichStats.api_errors,
+          duration_ms: enrichStats.duration_ms,
+          first_error: enrichStats.first_error,
+        },
+        reason,
+        request_id: requestId,
       },
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
