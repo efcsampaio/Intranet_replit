@@ -64,8 +64,13 @@ async function enrichOne(
     );
     if (!resp.ok) return { ok: false, row: null, error: `HTTP ${resp.status}` };
     const json = await resp.json().catch(() => ({}));
-    const addresses = Array.isArray(json?.addresses) ? json.addresses
-      : Array.isArray(json?.enderecos) ? json.enderecos : [];
+    // Data Stone devolve ARRAY no topo: [{cpf, addresses:[...], ...}].
+    // Também aceitamos objeto direto ou {results:[...]} para robustez.
+    const record = Array.isArray(json) ? json[0]
+      : Array.isArray((json as any)?.results) ? (json as any).results[0]
+      : json;
+    const addresses = Array.isArray(record?.addresses) ? record.addresses
+      : Array.isArray(record?.enderecos) ? record.enderecos : [];
     const best = pickBestAddress(addresses);
     if (!best) {
       // Cacheia CPF sem endereço para não re-chamar por 30d.
