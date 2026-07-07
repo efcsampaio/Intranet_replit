@@ -48,48 +48,29 @@ function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng:
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-function extractAddresses(item: any): any[] {
-  if (Array.isArray(item?.addresses)) return item.addresses;
-  if (Array.isArray(item?.enderecos)) return item.enderecos;
-  if (item?.address) return [item.address];
-  return [];
-}
-
+// Corrige CPF vindo como number (perde zero à esquerda) — 5681734226 → "05681734226".
 function extractCpf(item: any): string | null {
   const raw = item?.cpf ?? item?.document ?? item?.cpf_cnpj ?? item?.documento ?? null;
-  if (!raw) return null;
+  if (raw === null || raw === undefined) return null;
   const digits = String(raw).replace(/\D+/g, "");
-  return digits.length >= 11 ? digits.slice(-11) : null;
+  if (digits.length >= 11) return digits.slice(-11);
+  if (digits.length >= 9) return digits.padStart(11, "0"); // CPF numérico sem zero à esquerda
+  return null;
 }
 
+// /persons/search/ devolve só CPF/nome/idade/cidade — sem endereço.
+// Endereço vem depois no Pipe 4.5 via /persons/{cpf}/ (enrichLeadsLight).
 function normalizeItem(item: any, cepBusca: string) {
   const cpf = extractCpf(item);
-  const nome = item?.name ?? item?.nome ?? null;
-  const addrs = extractAddresses(item);
-  return addrs.map((a) => {
-    const cep = normCep(a?.zip_code ?? a?.cep ?? cepBusca);
-    return {
-      address_key: addressKey({
-        cep,
-        logradouro: a?.street ?? a?.logradouro ?? "",
-        numero: a?.number ?? a?.numero ?? "",
-        complemento: a?.complement ?? a?.complemento ?? "",
-      }),
-      cpf,
-      name: nome ? String(nome) : null,
-      logradouro: String(a?.street ?? a?.logradouro ?? "").trim(),
-      numero: String(a?.number ?? a?.numero ?? "").trim() || "SN",
-      complemento: String(a?.complement ?? a?.complemento ?? "").trim(),
-      bairro: String(a?.neighborhood ?? a?.bairro ?? "").trim(),
-      cidade: String(a?.city ?? a?.cidade ?? "").trim(),
-      uf: String(a?.uf ?? a?.state ?? "").trim(),
-      cep,
-      latitude: a?.latitude != null ? Number(a.latitude) : null,
-      longitude: a?.longitude != null ? Number(a.longitude) : null,
-      score_confiabilidade: 60,
-      cliente_ativo_k2: false,
-    };
-  });
+  if (!cpf) return null;
+  return {
+    cpf,
+    name: item?.name ?? item?.nome ?? null,
+    age: item?.age ?? item?.idade ?? null,
+    city: item?.city ?? item?.cidade ?? null,
+    cep_busca: cepBusca,
+    score_confiabilidade: 60,
+  };
 }
 
 async function withConcurrency<T, R>(items: T[], limit: number, worker: (i: T) => Promise<R>) {
@@ -305,7 +286,7 @@ Deno.serve(async (req) => {
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // Pipe 3+4 — Fanout Data Stone /persons/search/
+    // Pipe 3+4 — Fanout Data Stone /persons/search/ (retorna só CPF+nome+cidade+idade, sem endereço).
     let lastStatus = 200;
     let apiError: string | null = null;
     const perCep = await withConcurrency(ceps, CEP_CONCURRENCY, async (cep) => {
@@ -323,24 +304,37 @@ Deno.serve(async (req) => {
           : Array.isArray(json?.results) ? json.results
           : Array.isArray(json?.data) ? json.data
           : Array.isArray(json?.persons) ? json.persons : [];
-        return items.flatMap((it) => normalizeItem(it, cep));
+        return items.map((it) => normalizeItem(it, cep)).filter((x): x is any => x !== null);
       } catch (e) {
         apiError = String((e as Error)?.message ?? e).slice(0, 200);
         return [] as any[];
       }
     });
 
-    // Dedup por address_key
+    // Flat + dedup por CPF (mantém maior score, junta CEPs de origem)
     const flat = perCep.flat();
-    const byKey = new Map<string, any>();
-    for (const l of flat) {
-      if (!byKey.has(l.address_key)) byKey.set(l.address_key, l);
-    }
-    const deduped = Array.from(byKey.values());
     const leads_returned = flat.length;
-    const unique_addresses = deduped.length;
+    const cpfMap = new Map<string, { cpf: string; name: string | null; age: any; city: any; score: number; ceps_busca: Set<string> }>();
+    for (const l of flat) {
+      const prev = cpfMap.get(l.cpf);
+      if (prev) {
+        prev.score = Math.max(prev.score, Number(l.score_confiabilidade ?? 60));
+        prev.ceps_busca.add(l.cep_busca);
+        if (!prev.name && l.name) prev.name = l.name;
+      } else {
+        cpfMap.set(l.cpf, {
+          cpf: l.cpf,
+          name: l.name ?? null,
+          age: l.age ?? null,
+          city: l.city ?? null,
+          score: Number(l.score_confiabilidade ?? 60),
+          ceps_busca: new Set([l.cep_busca]),
+        });
+      }
+    }
+    const unique_addresses = 0; // não existe endereço nesse estágio; mantido no stats por compat
 
-    // Marca clientes ativos K2 (usa bairro da NAP como filtro amplo)
+    // Pré-carrega set de clientes ativos K2 (por street|numero) para Pipe 6 depois do enrichment.
     const { data: cli } = await userClient
       .from("clientes_ixc" as any)
       .select("logradouro, numero, bairro, status_cliente")
@@ -353,23 +347,15 @@ Deno.serve(async (req) => {
       ativos.add(normStr(c?.logradouro ?? "") + "|" + normNumero(c?.numero ?? ""));
     }
     let ja_clientes = 0;
-    for (const l of deduped) {
-      const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
-      if (ativos.has(k)) { l.cliente_ativo_k2 = true; ja_clientes++; }
-    }
 
-    // Pipe 4.5 — Plano C+: ordena CPFs distintos por score, top-N, enriquece
+    // Pipe 4.5 — Plano C+: ordena CPFs por score, top-N, enriquece via /persons/{cpf}/
     const cpfScoreMap = new Map<string, number>();
-    for (const l of deduped) {
-      if (l.cliente_ativo_k2) continue;
-      if (!l.cpf) continue;
-      const s = Number(l.score_confiabilidade ?? 60);
-      cpfScoreMap.set(l.cpf, Math.max(cpfScoreMap.get(l.cpf) ?? 0, s));
-    }
+    for (const [cpf, v] of cpfMap) cpfScoreMap.set(cpf, v.score);
     const cpfsSorted = Array.from(cpfScoreMap.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([cpf]) => cpf);
     const cpfs_from_datastone = cpfsSorted.length;
+
 
     let enrichStats = {
       requested: 0, cache_hits: 0, api_calls: 0, api_ok: 0,
@@ -395,7 +381,7 @@ Deno.serve(async (req) => {
       enrichedRows.push({
         address_key: [normCep(e.postal_code ?? ""), normStr(e.street), normNumero(e.number ?? ""), ""].join("|"),
         cpf,
-        name: e.name ?? cpfScoreMap.has(cpf) ? (deduped.find((d) => d.cpf === cpf)?.name ?? null) : null,
+        name: e.name ?? cpfMap.get(cpf)?.name ?? null,
         logradouro: e.street,
         numero: e.number ?? "SN",
         complemento: "",
