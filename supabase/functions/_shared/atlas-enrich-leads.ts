@@ -28,8 +28,11 @@ export interface EnrichStats {
   duration_ms: number;
 }
 
-const ENRICH_CONCURRENCY = 10;
+const ENRICH_CONCURRENCY = 3;
 const ENRICH_TIMEOUT_MS = 8000;
+const ENRICH_MAX_CPFS = 150; // teto por NAP para não estourar rate-limit DS
+const RETRY_STATUSES = new Set([429, 502, 503, 504]);
+const RETRY_WAIT_MS = 2500;
 
 async function fetchWithTimeout(url: string, opts: RequestInit, ms: number) {
   const ctrl = new AbortController();
@@ -37,6 +40,8 @@ async function fetchWithTimeout(url: string, opts: RequestInit, ms: number) {
   try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
   finally { clearTimeout(t); }
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function pickBestAddress(addresses: any[]): any | null {
   if (!Array.isArray(addresses) || addresses.length === 0) return null;
