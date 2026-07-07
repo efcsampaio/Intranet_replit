@@ -704,9 +704,27 @@ export default function AtlasPiloto() {
                         )}
                       >
                         <div>{m.content}</div>
-                        <div className="text-[10px] text-slate-400 mt-1">
-                          {isLead ? "Lead" : "Elis"} · {fmtDate(m.created_at)}
-                          {m.status ? ` · ${m.status}` : ""}
+                        <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                          <span>{isLead ? "Lead" : "Elis"}</span>
+                          <span>·</span>
+                          <span>{fmtDate(m.created_at)}</span>
+                          {!isLead && (
+                            <>
+                              <span>·</span>
+                              <DeliveryTick status={m.status} />
+                              <span className="text-slate-500">
+                                {(() => {
+                                  const s = (m.status ?? "").toLowerCase();
+                                  if (s.includes("fail") || s.includes("error")) return "falhou";
+                                  if (s === "read" || s.includes("lido") || s.includes("read")) return "lido";
+                                  if (s === "delivered" || s.includes("entregue") || s.includes("deliver")) return "entregue";
+                                  if (s === "sent" || s.includes("sent") || s.includes("enviado")) return "enviado";
+                                  if (s.startsWith("template")) return "enviado";
+                                  return "pendente";
+                                })()}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
