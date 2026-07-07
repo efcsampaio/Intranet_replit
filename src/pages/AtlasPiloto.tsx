@@ -38,6 +38,12 @@ type Opp = {
   last_contact_at: string | null;
   created_at: string | null;
   notes: string | null;
+  handoff_at: string | null;
+  handoff_summary: string | null;
+  handoff_intent: string | null;
+  handoff_suggested_plan: string | null;
+  handoff_conversation_id: string | null;
+  converted_at: string | null;
 };
 
 type Msg = {
