@@ -1,4 +1,4 @@
-// atlas-nap-eligibility v3 — Orquestrador
+// atlas-nap-eligibility v3.1 — Orquestrador (redeploy tag for 400 dump)
 // Pipeline dividido em 5 pipes puros (em _shared/) + 1 pipe de persistência.
 // Cada pipe emite contadores no objeto `stages`, permitindo rastrear
 // exatamente onde a elegibilidade falhou. request_id propagado ponta-a-ponta.
