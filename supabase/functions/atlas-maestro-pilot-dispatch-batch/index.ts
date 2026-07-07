@@ -211,7 +211,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ batch: leads.length, sent, delivered, failed, mode: isReal ? "real" : "dry_run" }), {
+    return new Response(JSON.stringify({ batch: leads.length, sent, delivered, failed, opportunities_dispatched, mode: isReal ? "real" : "dry_run" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
