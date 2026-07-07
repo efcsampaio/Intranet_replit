@@ -1,64 +1,34 @@
-// atlas-nap-eligibility v2
-// Pipeline de descoberta de endereços (Address Discovery Engine):
-//   1. NAP tem geo? (lat/lng)
-//   2. Descobrir ruas dentro do raio via rua_osm (Haversine no primeiro ponto).
-//   3. Buscar CEPs dessas ruas via ViaCEP (fallback: CEPs de installation_contacts).
-//   4. Consultar Data Stone por CEP.
-//   5. Remover clientes ativos.
-//   6. Retornar contagem de oportunidades reais.
-// Retorna `stages` com contadores por etapa e persiste em atlas_nap_eligibility.
+// atlas-nap-eligibility v3 — Orquestrador
+// Pipeline dividido em 5 pipes puros (em _shared/) + 1 pipe de persistência.
+// Cada pipe emite contadores no objeto `stages`, permitindo rastrear
+// exatamente onde a elegibilidade falhou. request_id propagado ponta-a-ponta.
+//
+// Pipes:
+//   1. discoverStreetsInRadius (atlas-nap-discovery)   — ruas dentro do raio
+//   2. discoverCepsPerStreet   (atlas-cep-discovery)   — CEPs por rua
+//   3. buildDataStoneQueries   (atlas-datastone-query) — monta queries CEP×rua
+//   4. (in-line) fanout Data Stone                     — chama API externa
+//   5. filterLeadsByRadius     (atlas-spatial-filter)  — Haversine + clientes
+//   6. persistEligibility      (atlas-eligibility-cache) — grava resultado
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { normCep, normStr, normNumero, stripStreetType } from "../_shared/atlas-address-normalizer.ts";
+import { discoverStreetsInRadius, resolveCidade } from "../_shared/atlas-nap-discovery.ts";
+import { discoverCepsPerStreet } from "../_shared/atlas-cep-discovery.ts";
+import { buildDataStoneQueries, MAX_QUERIES } from "../_shared/atlas-datastone-query.ts";
+import { filterLeadsByRadius, type RawLead } from "../_shared/atlas-spatial-filter.ts";
+import { persistEligibility, type EligibilityRow } from "../_shared/atlas-eligibility-cache.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-request-id",
 };
 
 const DEFAULT_BASE = "https://api.datastone.com.br/v1";
 const RAIO_DEFAULT = 300;
-const MAX_STREETS = 12;        // top ruas mais próximas por NAP
-const MAX_CEPS = 40;           // até 40 CEPs distintos por NAP (era 8 — cobertura curta)
-const MAX_VIACEP_PER_STREET = 25; // ViaCEP costuma retornar múltiplos CEPs por logradouro
-const MAX_QUERIES = 50;        // cap absoluto de queries (cep × rua) enviadas à Data Stone
 const QUERY_CONCURRENCY = 6;
 const DS_TIMEOUT_MS = 8000;
-const VIACEP_TIMEOUT_MS = 6000;
 const DEFAULT_CIDADE = "São Bernardo do Campo";
 const DEFAULT_UF = "SP";
-
-function stripAccents(s: string) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
-function normStr(s: unknown) { return stripAccents(String(s ?? "").trim().toUpperCase()).replace(/\s+/g, " "); }
-function normCep(s: unknown) { return String(s ?? "").replace(/\D+/g, "").padStart(8, "0").slice(-8); }
-function normNumero(s: unknown) {
-  const raw = String(s ?? "").trim().toUpperCase();
-  if (!raw || raw === "SN" || raw === "S/N") return "SN";
-  return raw.replace(/\s+/g, "");
-}
-// Remove prefixo de tipo de logradouro (Rua/Av/etc) — Data Stone `address` bate melhor
-// só com o nome puro. Também remove acentos e uppercaseia.
-function stripStreetType(rua: string): string {
-  return normStr(rua).replace(/^(RUA|AVENIDA|AV\.?|TRAVESSA|ALAMEDA|ESTRADA|PRA[CÇ]A|RODOVIA)\s+/i, "").trim();
-}
-
-function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 6371000;
-  const toRad = (x: number) => (x * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(s));
-}
-
-function bboxAround(center: { lat: number; lng: number }, meters: number) {
-  const dLat = meters / 111_320;
-  const dLng = meters / (111_320 * Math.cos((center.lat * Math.PI) / 180));
-  return {
-    minLat: center.lat - dLat, maxLat: center.lat + dLat,
-    minLng: center.lng - dLng, maxLng: center.lng + dLng,
-  };
-}
 
 function extractAddresses(item: any): any[] {
   if (Array.isArray(item?.addresses)) return item.addresses;
@@ -102,7 +72,6 @@ interface StageLog {
   discarded_out_of_radius: number;
   final_opportunities: number;
   cidade_usada: string;
-  // Auditoria espacial (P0)
   nap_lat: number | null;
   nap_lng: number | null;
   raio_usado_m: number;
@@ -110,124 +79,21 @@ interface StageLog {
   rua_mais_proxima: string | null;
   bairro_rua_mais_proxima: string | null;
   top_ruas_proximas: Array<{ nome: string; bairro: string | null; dist_m: number }>;
-  // Amostra dos primeiros 10 candidatos descartados (para debug "sem_leads")
   discarded_samples: Array<{
-    endereco: string;
-    cep: string;
-    motivo: string;
-    distancia_m: number | null;
-    cliente_ativo: boolean;
+    endereco: string; cep: string; motivo: string;
+    distancia_m: number | null; cliente_ativo: boolean;
   }>;
-  // Auditoria da descoberta de CEPs por rua
   ceps_by_street: Array<{ rua: string; ceps: string[] }>;
-  // Lead mais próximo (dentre os retornados pela Data Stone com geo)
   nearest_lead: { endereco: string; cep: string; distancia_m: number } | null;
-  // Estratégia CEP+rua (v3): quantas queries foram enviadas à Data Stone
   queries_datastone: number;
   queries_with_address: number;
-  // Leads antes do filtro Haversine (após dedup mas antes de descarte por raio/cliente)
   leads_before_spatial_filter: number;
-  // Leads descartados por não bater com nenhuma rua no raio (motivo cep_generico)
   leads_filtrados_por_rua: number;
+  request_id: string;
 }
 
-interface EligibilityRow {
-  prefixo_nap: string;
-  eligible: boolean;
-  reason: string;
-  has_geo: boolean;
-  has_addresses: boolean;
-  has_datastone: boolean;
-  has_leads: boolean;
-  opportunities_count: number;
-  addresses_count: number;
-  active_clients_count: number;
-  error: string | null;
-  checked_at: string;
-}
-
-// Descobre a cidade dominante do bairro (via clientes_ixc). Fallback: DEFAULT_CIDADE.
-async function resolveCidade(client: any, bairro: string | null): Promise<string> {
-  if (!bairro) return DEFAULT_CIDADE;
-  const { data } = await client
-    .from("clientes_ixc").select("cidade")
-    .ilike("bairro", `%${bairro}%`).not("cidade", "is", null).limit(50);
-  if (!data || (data as any[]).length === 0) return DEFAULT_CIDADE;
-  const counts = new Map<string, number>();
-  for (const r of (data as any[])) {
-    const c = String(r.cidade ?? "").trim();
-    if (!c) continue;
-    counts.set(c, (counts.get(c) ?? 0) + 1);
-  }
-  let best = DEFAULT_CIDADE, bestN = 0;
-  for (const [c, n] of counts) if (n > bestN) { best = c; bestN = n; }
-  return best;
-}
-
-// Retorna ruas dentro do raio + auditoria espacial (top ruas mais próximas
-// mesmo quando 0 caem no raio — usado para confirmar se o problema é a
-// geolocalização da NAP ou o cálculo Haversine).
-async function discoverStreets(client: any, napPoint: { lat: number; lng: number }, raio_m: number, bairroHint: string | null) {
-  const bb = bboxAround(napPoint, raio_m * 1.2);
-  let ruas: any[] = [];
-  if (bairroHint) {
-    const { data } = await client
-      .from("rua_osm").select("nome, bairro, coords")
-      .ilike("bairro", `%${bairroHint}%`).limit(400);
-    ruas = (data as any[]) ?? [];
-  }
-  if (ruas.length === 0) {
-    const { data } = await client
-      .from("rua_osm").select("nome, bairro, coords").limit(4000);
-    ruas = (data as any[]) ?? [];
-  }
-  const scanned = ruas.length;
-  // Distância mínima de CADA rua até a NAP (sem filtro de raio), para auditoria.
-  const allDistances: Array<{ nome: string; bairro: string | null; dist: number }> = [];
-  for (const r of ruas) {
-    const coords = Array.isArray(r.coords) ? r.coords : [];
-    if (coords.length === 0) continue;
-    let minD = Infinity;
-    // Auditoria: para NAO perder ruas próximas por causa do bbox, aplicamos o bbox
-    // só como shortcut quando MUITAS coords — se o menor até agora já é grande,
-    // percorremos todos os pontos.
-    for (const pt of coords) {
-      const lat = Number(pt?.[0]); const lng = Number(pt?.[1]);
-      if (isNaN(lat) || isNaN(lng)) continue;
-      const d = haversineMeters(napPoint, { lat, lng });
-      if (d < minD) minD = d;
-      if (minD <= raio_m * 0.3) break; // já bom o suficiente
-    }
-    if (Number.isFinite(minD)) {
-      allDistances.push({ nome: String(r.nome ?? ""), bairro: r.bairro ?? null, dist: minD });
-    }
-    // Aplicamos o bbox só como early-exit se claramente longe do bbox
-    void bb;
-  }
-  allDistances.sort((a, b) => a.dist - b.dist);
-  const inRadius = allDistances.filter((s) => s.dist <= raio_m).slice(0, MAX_STREETS);
-  const topClosest = allDistances.slice(0, 10);
-  return { scanned, streets: inRadius, topClosest };
-}
-
-// ViaCEP: retorna CEPs para uma rua/cidade.
-async function viacepCepsForStreet(uf: string, cidade: string, rua: string): Promise<string[]> {
-  const ruaClean = rua.replace(/^(Rua|Avenida|Av\.?|Travessa|Alameda|Estrada|Praça|Rodovia)\s+/i, "").trim();
-  if (ruaClean.length < 3) return [];
-  const url = `https://viacep.com.br/ws/${encodeURIComponent(uf)}/${encodeURIComponent(cidade)}/${encodeURIComponent(ruaClean)}/json/`;
-  try {
-    const resp = await fetchWithTimeout(url, { headers: { Accept: "application/json" } }, VIACEP_TIMEOUT_MS);
-    if (!resp.ok) return [];
-    const json = await resp.json().catch(() => []);
-    if (!Array.isArray(json)) return [];
-    return [...new Set(json.map((r: any) => normCep(r?.cep)).filter((c) => c.length === 8 && c !== "00000000"))]
-      .slice(0, MAX_VIACEP_PER_STREET);
-  } catch { return []; }
-}
-
-async function validateNap(client: any, nap: any, dsKey: string, dsBase: string) {
-  const now = new Date().toISOString();
-  const stages: StageLog = {
+function emptyStages(requestId: string): StageLog {
+  return {
     streets_scanned: 0, streets_in_radius: 0,
     ceps_from_installation: 0, ceps_from_viacep: 0, ceps_total_unique: 0,
     datastone_calls: 0, datastone_ok: 0, datastone_leads: 0,
@@ -242,125 +108,77 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     nearest_lead: null,
     queries_datastone: 0, queries_with_address: 0,
     leads_before_spatial_filter: 0, leads_filtrados_por_rua: 0,
+    request_id: requestId,
   };
-  const base: EligibilityRow = {
-    prefixo_nap: String(nap.prefixo_nap),
+}
+
+function emptyRow(prefixo: string, now: string): EligibilityRow {
+  return {
+    prefixo_nap: prefixo,
     eligible: false, reason: "nao_verificado",
     has_geo: false, has_addresses: false, has_datastone: false, has_leads: false,
     opportunities_count: 0, addresses_count: 0, active_clients_count: 0,
     error: null, checked_at: now,
   };
+}
 
-  // 1) Geo
+async function validateNap(client: any, nap: any, dsKey: string, dsBase: string, requestId: string) {
+  const now = new Date().toISOString();
+  const stages = emptyStages(requestId);
+  const base = emptyRow(String(nap.prefixo_nap), now);
+
+  // Pipe 0: geo
   if (nap.lat == null || nap.lng == null || isNaN(Number(nap.lat)) || isNaN(Number(nap.lng))) {
     return { row: { ...base, reason: "sem_geolocalizacao" }, stages };
   }
   base.has_geo = true;
   const napPoint = { lat: Number(nap.lat), lng: Number(nap.lng) };
-  const raio = RAIO_DEFAULT;
   stages.nap_lat = napPoint.lat;
   stages.nap_lng = napPoint.lng;
-  stages.raio_usado_m = raio;
 
-  const cidade = await resolveCidade(client, nap.bairro ?? null);
+  // cidade dominante do bairro
+  const cidade = await resolveCidade(client, nap.bairro ?? null, DEFAULT_CIDADE);
   stages.cidade_usada = cidade;
 
-  // 2) Descobrir ruas no raio (retorna top ruas mais próximas para auditoria)
-  const { scanned, streets, topClosest } = await discoverStreets(client, napPoint, raio, nap.bairro ?? null);
-  stages.streets_scanned = scanned;
-  stages.streets_in_radius = streets.length;
-  if (topClosest.length > 0) {
-    stages.menor_distancia_m = Math.round(topClosest[0].dist);
-    stages.rua_mais_proxima = topClosest[0].nome;
-    stages.bairro_rua_mais_proxima = topClosest[0].bairro;
-    stages.top_ruas_proximas = topClosest.map((s) => ({
-      nome: s.nome, bairro: s.bairro, dist_m: Math.round(s.dist),
+  // Pipe 1: descobrir ruas no raio
+  const disc = await discoverStreetsInRadius(client, napPoint, RAIO_DEFAULT, nap.bairro ?? null);
+  stages.streets_scanned = disc.streets_scanned;
+  stages.streets_in_radius = disc.streets_in_radius.length;
+  if (disc.top_closest.length > 0) {
+    stages.menor_distancia_m = disc.top_closest[0].dist_m;
+    stages.rua_mais_proxima = disc.top_closest[0].nome;
+    stages.bairro_rua_mais_proxima = disc.top_closest[0].bairro;
+    stages.top_ruas_proximas = disc.top_closest.map((s) => ({
+      nome: s.nome, bairro: s.bairro, dist_m: s.dist_m,
     }));
   }
-
-  if (streets.length === 0) {
+  if (disc.streets_in_radius.length === 0) {
     return { row: { ...base, reason: "sem_ruas_no_raio" }, stages };
   }
 
-  // 3) CEPs: primeiro tenta installation_contacts (rápido), depois ViaCEP por rua
-  const cepSet = new Set<string>();
-  const { data: ic } = await client
-    .from("installation_contacts").select("cep")
-    .eq("prefixo_nap", String(nap.prefixo_nap)).not("cep", "is", null).limit(50);
-  for (const r of (ic as any[]) ?? []) {
-    const c = normCep(r.cep);
-    if (c.length === 8 && c !== "00000000") cepSet.add(c);
-  }
-  stages.ceps_from_installation = cepSet.size;
-
-  // ViaCEP por rua (concorrência limitada) — coletamos TODOS os CEPs
-  // pertencentes a cada logradouro (não apenas 1). Uma mesma rua longa
-  // pode ter dezenas de CEPs distintos (um por quadra/lado par-ímpar).
-  const viaCeps = await withConcurrency(streets, 4, (s) => viacepCepsForStreet(DEFAULT_UF, cidade, s.nome));
-  let vcCount = 0;
-  for (let i = 0; i < viaCeps.length; i++) {
-    const arr = viaCeps[i];
-    const rua = streets[i]?.nome ?? "";
-    if (arr.length > 0) {
-      stages.ceps_by_street.push({ rua, ceps: arr });
-    }
-    for (const c of arr) { if (!cepSet.has(c)) { cepSet.add(c); vcCount++; } }
-  }
-  stages.ceps_from_viacep = vcCount;
-
-  const ceps = Array.from(cepSet).slice(0, MAX_CEPS);
-  stages.ceps_total_unique = ceps.length;
-  base.addresses_count = ceps.length;
-
-  if (ceps.length === 0) {
+  // Pipe 2: descobrir CEPs por rua
+  const cepRes = await discoverCepsPerStreet(
+    client, String(nap.prefixo_nap), disc.streets_in_radius, DEFAULT_UF, cidade,
+  );
+  stages.ceps_from_installation = cepRes.ceps_from_installation;
+  stages.ceps_from_viacep = cepRes.ceps_from_viacep;
+  stages.ceps_total_unique = cepRes.ceps_all.length;
+  stages.ceps_by_street = cepRes.ceps_by_street;
+  base.addresses_count = cepRes.ceps_all.length;
+  if (cepRes.ceps_all.length === 0) {
     return { row: { ...base, reason: "sem_ceps_descobertos" }, stages };
   }
   base.has_addresses = true;
 
-  // 4) Data Stone — estratégia v3: CEP × rua (address) × UF
-  //
-  // Por que: `/persons/search/?zip_code=X` sozinho é ruidoso — um CEP genérico
-  // pode retornar 500+ leads espalhados por bairros distantes. Passar também
-  // `address=<rua>&uf=<UF>` faz o filtro no upstream e o dedup fica muito mais
-  // preciso, sem custo adicional de créditos (1 request = 1 crédito).
-  //
-  // Montagem: produto cartesiano {CEPs descobertos} × {ruas dentro do raio},
-  // deduplicado por (cep, address), com cap MAX_QUERIES.
-  type DsQuery = { cep: string; address: string; uf: string };
-  const dsQueries: DsQuery[] = [];
-  const dsSeen = new Set<string>();
-  // Prioridade: cada rua × todos seus CEPs (ceps_by_street). Depois complementa
-  // com CEPs "órfãos" (installation_contacts) sem address.
-  const streetCepMap = new Map<string, string[]>();
-  for (const s of stages.ceps_by_street) streetCepMap.set(s.rua, s.ceps);
-  outer: for (const s of streets) {
-    const addr = stripStreetType(s.nome);
-    const cepsRua = streetCepMap.get(s.nome) ?? [];
-    for (const cep of cepsRua) {
-      const key = `${cep}|${addr}`;
-      if (dsSeen.has(key)) continue;
-      dsSeen.add(key);
-      dsQueries.push({ cep, address: addr, uf: DEFAULT_UF });
-      if (dsQueries.length >= MAX_QUERIES) break outer;
-    }
-  }
-  // Complementa com CEPs de installation_contacts (sem address — fallback CEP puro)
-  if (dsQueries.length < MAX_QUERIES) {
-    for (const cep of ceps) {
-      const key = `${cep}|`;
-      if (dsSeen.has(key)) continue;
-      // Só adiciona CEP puro se nenhuma query com este CEP+address já existe
-      const hasWithAddr = [...dsSeen].some((k) => k.startsWith(`${cep}|`) && k !== key);
-      if (hasWithAddr) continue;
-      dsSeen.add(key);
-      dsQueries.push({ cep, address: "", uf: DEFAULT_UF });
-      if (dsQueries.length >= MAX_QUERIES) break;
-    }
-  }
+  // Pipe 3: montar queries Data Stone (CEP × rua × UF)
+  const dsQueries = buildDataStoneQueries(
+    disc.streets_in_radius, cepRes.ceps_all, cepRes.ceps_by_street, DEFAULT_UF,
+  );
   stages.queries_datastone = dsQueries.length;
   stages.queries_with_address = dsQueries.filter((q) => q.address.length > 0).length;
-  console.log(`[ds-strategy] prefixo=${nap.prefixo_nap} queries=${dsQueries.length} withAddress=${stages.queries_with_address} sample=`, dsQueries.slice(0, 3));
+  console.log(`[atlas-nap-eligibility] req=${requestId} prefixo=${nap.prefixo_nap} queries=${dsQueries.length} withAddress=${stages.queries_with_address} sample=`, dsQueries.slice(0, 3));
 
+  // Pipe 4: fanout Data Stone
   let dsError: string | null = null;
   const perQuery = await withConcurrency(dsQueries, QUERY_CONCURRENCY, async (q) => {
     stages.datastone_calls++;
@@ -369,13 +187,13 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
       if (q.address) params.set("address", q.address);
       if (q.uf) params.set("uf", q.uf);
       const url = `${dsBase}/persons/search/?${params.toString()}`;
-      console.log(`[ds-call] ${nap.prefixo_nap} → ${url}`);
+      console.log(`[ds-call] req=${requestId} ${nap.prefixo_nap} → ${url}`);
       const resp = await fetchWithTimeout(
         url,
-        { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json" } },
+        { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId } },
         DS_TIMEOUT_MS,
       );
-      if (!resp.ok) { dsError = `HTTP ${resp.status}`; return [] as any[]; }
+      if (!resp.ok) { dsError = `HTTP ${resp.status}`; return [] as RawLead[]; }
       stages.datastone_ok++;
       const json = await resp.json().catch(() => ({}));
       const items: any[] = Array.isArray(json) ? json
@@ -383,7 +201,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
         : Array.isArray(json?.data) ? json.data
         : Array.isArray(json?.persons) ? json.persons : [];
       stages.datastone_leads += items.length;
-      const out: any[] = [];
+      const out: RawLead[] = [];
       for (const it of items) {
         for (const a of extractAddresses(it)) {
           out.push({
@@ -399,7 +217,7 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
       return out;
     } catch (e) {
       dsError = String((e as Error)?.message ?? e).slice(0, 200);
-      return [] as any[];
+      return [] as RawLead[];
     }
   });
 
@@ -412,21 +230,15 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
   }
   base.has_leads = true;
 
-  // Dedup
+  // Dedup por key
   const flat = perQuery.flat();
   const seen = new Set<string>();
-  const dedup: any[] = [];
+  const dedup: RawLead[] = [];
   for (const l of flat) { if (l.key && !seen.has(l.key)) { seen.add(l.key); dedup.push(l); } }
   stages.candidates_after_dedup = dedup.length;
   stages.leads_before_spatial_filter = dedup.length;
 
-  // Filtro adicional: se o lead veio de query CEP-only (fallback) mas o
-  // logradouro NÃO bate com nenhuma das ruas dentro do raio, marca como
-  // "cep_generico" (fora do território atendido). Isso protege contra CEPs
-  // guarda-chuva que cobrem várias ruas.
-  const ruasNoRaioSet = new Set(streets.map((s) => stripStreetType(s.nome)));
-
-  // 5) Clientes ativos
+  // Clientes ativos (por bairro)
   const { data: cli } = await client
     .from("clientes_ixc").select("logradouro, numero, status_cliente")
     .ilike("bairro", nap.bairro ? `%${nap.bairro}%` : "%%").limit(5000);
@@ -437,79 +249,32 @@ async function validateNap(client: any, nap: any, dsKey: string, dsBase: string)
     ativos.add(normStr(c?.logradouro ?? "") + "|" + normNumero(c?.numero ?? ""));
   }
 
-  let candidatas = 0;
-  for (const l of dedup) {
-    const k = normStr(l.logradouro) + "|" + normNumero(l.numero);
-    const clienteAtivo = ativos.has(k);
-    const ruaNorm = stripStreetType(l.logradouro || "");
-    const ruaBateNoRaio = ruaNorm.length > 0 && ruasNoRaioSet.has(ruaNorm);
-    let dist: number | null = null;
-    if (l.latitude != null && l.longitude != null) {
-      dist = Math.round(haversineMeters(napPoint, { lat: l.latitude, lng: l.longitude }));
-      // Rastrear lead mais próximo (independente de descarte)
-      if (stages.nearest_lead == null || dist < stages.nearest_lead.distancia_m) {
-        stages.nearest_lead = {
-          endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
-          cep: l.cep || "",
-          distancia_m: dist,
-        };
-      }
-    }
-    let motivo: string | null = null;
-    if (clienteAtivo) {
-      stages.discarded_active_clients++;
-      motivo = "cliente_ativo";
-    } else if (dist != null && dist > raio) {
-      stages.discarded_out_of_radius++;
-      motivo = "fora_do_raio";
-    } else if (dist == null && !ruaBateNoRaio) {
-      // Sem geo E rua não é uma das que estão no raio → CEP genérico.
-      // Descarta explicitamente para não inflar oportunidades.
-      stages.leads_filtrados_por_rua++;
-      motivo = "cep_generico";
-    } else if (dist == null) {
-      // Sem geo mas a rua bate com o raio → aceita como candidato.
-      candidatas++;
-      motivo = "sem_geo_lead";
-    } else {
-      candidatas++;
-    }
-    if (motivo && stages.discarded_samples.length < 10) {
-      stages.discarded_samples.push({
-        endereco: `${l.logradouro || "?"}, ${l.numero || "SN"}`,
-        cep: l.cep || "",
-        motivo,
-        distancia_m: dist,
-        cliente_ativo: clienteAtivo,
-      });
-    }
-  }
-  stages.final_opportunities = candidatas;
-  base.active_clients_count = stages.discarded_active_clients;
-  base.opportunities_count = candidatas;
+  // Pipe 5: filtro espacial + clientes
+  const filt = filterLeadsByRadius(dedup, napPoint, RAIO_DEFAULT, disc.streets_in_radius, ativos);
+  stages.discarded_active_clients = filt.discarded_active_clients;
+  stages.discarded_out_of_radius = filt.discarded_out_of_radius;
+  stages.leads_filtrados_por_rua = filt.discarded_by_street;
+  stages.nearest_lead = filt.nearest_lead;
+  stages.discarded_samples = filt.samples;
+  stages.final_opportunities = filt.eligible_count;
+  base.active_clients_count = filt.discarded_active_clients;
+  base.opportunities_count = filt.eligible_count;
 
-  if (candidatas === 0) {
-    // Distinguimos motivo final observando as contagens reais
+  if (filt.eligible_count === 0) {
     let finalReason = "sem_candidatos_no_raio";
-    if (stages.discarded_active_clients > 0
-        && stages.discarded_out_of_radius === 0
-        && stages.leads_filtrados_por_rua === 0) {
+    if (filt.discarded_active_clients > 0 && filt.discarded_out_of_radius === 0 && filt.discarded_by_street === 0) {
       finalReason = "somente_clientes_ativos";
-    } else if (stages.leads_filtrados_por_rua > 0
-        && stages.discarded_out_of_radius === 0
-        && stages.discarded_active_clients === 0) {
+    } else if (filt.discarded_by_street > 0 && filt.discarded_out_of_radius === 0 && filt.discarded_active_clients === 0) {
       finalReason = "somente_cep_generico";
     }
-    return {
-      row: { ...base, reason: finalReason, error: dsError },
-      stages,
-    };
+    return { row: { ...base, reason: finalReason, error: dsError }, stages };
   }
   return { row: { ...base, eligible: true, reason: "ok", error: dsError }, stages };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -517,8 +282,8 @@ Deno.serve(async (req) => {
     const DS_KEY = Deno.env.get("DATASTONE_API_KEY");
     const DS_BASE = Deno.env.get("DATASTONE_BASE_URL") || DEFAULT_BASE;
     if (!DS_KEY) {
-      return new Response(JSON.stringify({ error: "DATASTONE_API_KEY não configurado" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "DATASTONE_API_KEY não configurado", request_id: requestId }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
       });
     }
 
@@ -529,8 +294,8 @@ Deno.serve(async (req) => {
     });
     const { data: { user }, error: authErr } = await userClient.auth.getUser(token);
     if (authErr || !user) {
-      return new Response(JSON.stringify({ error: "não autenticado" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "não autenticado", request_id: requestId }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
       });
     }
     const { data: profile } = await userClient
@@ -539,8 +304,8 @@ Deno.serve(async (req) => {
       && (profile as any).extra_sidebar_items.includes("atlas");
     const isAdmin = String((profile as any)?.role || "") === "admin";
     if (!hasAtlas && !isAdmin) {
-      return new Response(JSON.stringify({ error: "sem permissão para o módulo Atlas" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "sem permissão para o módulo Atlas", request_id: requestId }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
       });
     }
 
@@ -555,14 +320,14 @@ Deno.serve(async (req) => {
     if (!isBatch) {
       const prefixo = String(body?.prefixo_nap ?? "").trim();
       if (!prefixo) {
-        return new Response(JSON.stringify({ error: "prefixo_nap obrigatório" }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        return new Response(JSON.stringify({ error: "prefixo_nap obrigatório", request_id: requestId }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
         });
       }
       const { data: nap } = await admin.from("nap_commercial").select("*").eq("prefixo_nap", prefixo).maybeSingle();
       if (!nap) {
-        return new Response(JSON.stringify({ error: "NAP não encontrada" }), {
-          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        return new Response(JSON.stringify({ error: "NAP não encontrada", request_id: requestId }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
         });
       }
       naps = [nap];
@@ -585,9 +350,9 @@ Deno.serve(async (req) => {
     const results: Array<EligibilityRow & { stages?: StageLog }> = [];
     for (const nap of naps) {
       try {
-        const { row, stages } = await validateNap(admin, nap, DS_KEY!, DS_BASE);
-        await admin.from("atlas_nap_eligibility").upsert(row, { onConflict: "prefixo_nap" });
-        console.log(`[eligibility] ${row.prefixo_nap} eligible=${row.eligible} reason=${row.reason}`, stages);
+        const { row, stages } = await validateNap(admin, nap, DS_KEY!, DS_BASE, requestId);
+        await persistEligibility(admin, row);
+        console.log(`[eligibility] req=${requestId} ${row.prefixo_nap} eligible=${row.eligible} reason=${row.reason}`, stages);
         results.push({ ...row, stages });
       } catch (e) {
         const row: EligibilityRow = {
@@ -598,19 +363,22 @@ Deno.serve(async (req) => {
           error: String((e as Error)?.message ?? e).slice(0, 300),
           checked_at: new Date().toISOString(),
         };
-        await admin.from("atlas_nap_eligibility").upsert(row, { onConflict: "prefixo_nap" });
-        console.error(`[eligibility] ${row.prefixo_nap} erro:`, e);
+        await persistEligibility(admin, row);
+        console.error(`[eligibility] req=${requestId} ${row.prefixo_nap} erro:`, e);
         results.push(row);
       }
     }
 
-    return new Response(JSON.stringify({ results, count: results.length }), {
-      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify({ results, count: results.length, request_id: requestId }), {
+      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
     });
   } catch (e) {
-    console.error("[atlas-nap-eligibility] fatal:", e);
-    return new Response(JSON.stringify({ error: String((e as Error)?.message ?? e) }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    console.error(`[atlas-nap-eligibility] req=${requestId} fatal:`, e);
+    return new Response(JSON.stringify({ error: String((e as Error)?.message ?? e), request_id: requestId }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json", "X-Request-ID": requestId },
     });
   }
 });
+
+// Silêncio para o linter sobre MAX_QUERIES (usado no _shared).
+void MAX_QUERIES;
