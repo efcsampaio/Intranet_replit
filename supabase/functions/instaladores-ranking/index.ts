@@ -69,6 +69,10 @@ function diffMinutes(a: string | null | undefined, b: string | null | undefined)
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  const { requireRole } = await import("../_shared/require-role.ts");
+  const authCheck = await requireRole(req, ["admin", "supervisor", "comercial", "financeiro"]);
+  if (!authCheck.ok) return authCheck.response;
+
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
   const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const API_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN");

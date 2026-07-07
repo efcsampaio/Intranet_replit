@@ -295,6 +295,10 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  const { requireRole } = await import("../_shared/require-role.ts");
+  const auth = await requireRole(req, ["admin", "financeiro", "supervisor"]);
+  if (!auth.ok) return auth.response;
+
   const apiToken = Deno.env.get("DEVLEM1_API_TOKEN");
   if (!apiToken) {
     return new Response(
