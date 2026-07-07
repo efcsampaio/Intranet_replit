@@ -236,10 +236,8 @@ export default function AtlasPiloto() {
     return Array.from(set);
   }, [opps]);
 
-  const oppsComTelefone = useMemo(
-    () => opps.filter((o) => o.whatsapp || o.telefone),
-    [opps],
-  );
+
+
 
   const eventsFiltered = useMemo(() => {
     if (eventFilter === "ALL") return events;
