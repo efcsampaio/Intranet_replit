@@ -90,6 +90,9 @@ interface StageLog {
   queries_with_address: number;
   leads_before_spatial_filter: number;
   leads_filtrados_por_rua: number;
+  enrichment: EnrichStats | null;
+  cpfs_from_datastone: number;
+  cpfs_enriched_with_address: number;
   request_id: string;
 }
 
