@@ -18,6 +18,7 @@ import { buildDataStoneQueries, MAX_QUERIES } from "../_shared/atlas-datastone-q
 import { filterLeadsByRadius, type RawLead } from "../_shared/atlas-spatial-filter.ts";
 import { persistEligibility, type EligibilityRow } from "../_shared/atlas-eligibility-cache.ts";
 import { enrichLeads, type EnrichStats } from "../_shared/atlas-enrich-leads.ts";
+import { enrichLeadsLight } from "../_shared/atlas-enrich-leads-light.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
