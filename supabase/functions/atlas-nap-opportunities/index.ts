@@ -461,20 +461,20 @@ Deno.serve(async (req) => {
     let opportunities_updated = 0;
     let opportunities_total_in_nap = 0;
     let persistError: string | null = null;
-    const napIdNumeric = Number((nap as any).id ?? 0);
+    const napIdKey = String((nap as any).prefixo_nap ?? prefixo);
 
-    if (top.length > 0 && Number.isFinite(napIdNumeric) && napIdNumeric > 0) {
+    if (top.length > 0 && napIdKey) {
       try {
         const cpfsTop = top.map((r) => r.cpf).filter(Boolean);
         const { data: existing } = await serviceClient
           .from("atlas_opportunities" as any)
           .select("cpf")
-          .eq("nap_id", napIdNumeric)
+          .eq("nap_id", napIdKey)
           .in("cpf", cpfsTop);
         const existingSet = new Set((existing as any[] ?? []).map((r) => r.cpf));
 
         const rows = top.map((r) => ({
-          nap_id: napIdNumeric,
+          nap_id: napIdKey,
           campaign_id: null,
           cpf: r.cpf,
           nome: r.name ?? null,
@@ -513,11 +513,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (Number.isFinite(napIdNumeric) && napIdNumeric > 0) {
+    if (napIdKey) {
       const { count } = await serviceClient
         .from("atlas_opportunities" as any)
         .select("id", { count: "exact", head: true })
-        .eq("nap_id", napIdNumeric);
+        .eq("nap_id", napIdKey);
       opportunities_total_in_nap = count ?? 0;
     }
 
