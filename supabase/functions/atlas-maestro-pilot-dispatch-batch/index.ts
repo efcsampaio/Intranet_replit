@@ -3,7 +3,7 @@
 // - Se confirmado -> envia via WhatsApp Cloud API real (helper compartilhado).
 // - Aplica auto-pausa se falha>15% ou opt-out>3% (janela 50 últimos).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendTemplate, sanitizePhone, firstName } from "../_shared/whatsapp-cloud.ts";
+import { getCloudCredentials, getLembreteCredentials, sendTemplate, sanitizePhone, firstName } from "../_shared/whatsapp-cloud.ts";
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 
 const corsHeaders = {
@@ -103,7 +103,10 @@ Deno.serve(async (req) => {
     }).eq("id", campaign.id);
 
     const isReal = !!campaign.pilot_confirmed_at && campaign.dry_run === false;
-    const creds = isReal ? getCloudCredentials() : null;
+    // Atlas usa a WABA "K2 Network - Intranet 2" (id 1796414748036907), onde os
+    // templates comerciais (a__60_dias, b__chega_de_esperar, etc) foram aprovados.
+    // Fallback para a WABA principal só se as credenciais de Lembrete não estiverem configuradas.
+    const creds = isReal ? (getLembreteCredentials() ?? getCloudCredentials()) : null;
 
     // Template info
     let templateName = "outreach_default";
