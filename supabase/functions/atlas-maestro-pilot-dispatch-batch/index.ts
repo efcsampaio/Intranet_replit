@@ -115,6 +115,8 @@ Deno.serve(async (req) => {
     }
 
     let sent = 0, delivered = 0, failed = 0;
+    let opportunities_dispatched = 0;
+    const napIdKey = (campaign as any).source_nap_id ?? null;
     for (const lead of leads) {
       const rawPhone = lead.whatsapp ?? lead.phone ?? "";
       const phone = sanitizePhone(rawPhone);
