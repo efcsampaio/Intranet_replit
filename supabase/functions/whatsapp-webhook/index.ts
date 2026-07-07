@@ -192,6 +192,43 @@ function extractMetaCloudIncoming(payload: any): null | { ignored?: string; phon
   };
 }
 
+async function findRecentAtlasPilotLead(admin: any, phone: string): Promise<any | null> {
+  const phoneDigits = normalizePhone(phone);
+  if (!phoneDigits) return null;
+  const variants = Array.from(new Set([
+    phoneDigits,
+    phoneDigits.replace(/^55/, ""),
+    phoneDigits.startsWith("55") ? phoneDigits : `55${phoneDigits}`,
+  ].filter(Boolean)));
+  const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+
+  const { data: leadRows, error } = await admin
+    .from("atlas_campaign_leads")
+    .select("id, campaign_id, phone, whatsapp, current_stage, status, last_interaction_at, created_at, lead_ref")
+    .or(variants.map((p) => `phone.eq.${p}`).concat(variants.map((p) => `whatsapp.eq.${p}`)).join(","))
+    .in("status", ["active", "pending"])
+    .gte("last_interaction_at", since)
+    .order("last_interaction_at", { ascending: false, nullsFirst: false })
+    .limit(1);
+  if (error) {
+    console.warn("[atlas-pilot] lead lookup failed:", error.message);
+    return null;
+  }
+  const lead = leadRows?.[0] ?? null;
+  if (!lead?.id) return null;
+
+  const { data: sent } = await admin
+    .from("atlas_campaign_events")
+    .select("id, created_at")
+    .eq("campaign_lead_id", lead.id)
+    .eq("event_type", "pilot_sent")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return sent?.id ? lead : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -242,6 +279,14 @@ Deno.serve(async (req) => {
     // fluxo padrão do webhook.
     const LEMBRETE_PHONE_ID = Deno.env.get("WHATSAPP_LEMBRETE_PHONE_ID") || "";
     if (LEMBRETE_PHONE_ID && metaCloudIncoming?.phoneNumberId === LEMBRETE_PHONE_ID && !metaCloudIncoming?.ignored) {
+      const atlasPilotLead = await findRecentAtlasPilotLead(admin, metaCloudIncoming.phone || "");
+      if (atlasPilotLead?.id) {
+        console.log("[atlas-pilot] inbound on lembrete number; bypassing lembrete bot", {
+          phone: metaCloudIncoming.phone,
+          campaign_lead_id: atlasPilotLead.id,
+          campaign_id: atlasPilotLead.campaign_id,
+        });
+      } else {
       try {
         const supaUrl = Deno.env.get("SUPABASE_URL")!;
         const svcKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -259,6 +304,7 @@ Deno.serve(async (req) => {
       }
       return new Response(JSON.stringify({ ok: true, routed: "lembrete_d1" }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
     }
 
     if (metaCloudIncoming?.ignored === "meta_status_batch") {
@@ -551,14 +597,34 @@ Deno.serve(async (req) => {
 
 
 
+    // Atlas tem prioridade sobre outros bots quando houve template piloto recente
+    // no mesmo número da WABA. Sem isso, respostas ao piloto caem no bot de
+    // lembrete/cobrança porque o phone_number_id é compartilhado.
+    const atlasPilotLead = await findRecentAtlasPilotLead(admin, phone);
+
     // Encontra ou cria conversa
-    const { data: existing } = await admin
-      .from("whatsapp_conversations")
-      .select("id, status, human_handoff, lead_id")
-      .eq("phone", phone)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    let existing: any | null = null;
+    if (atlasPilotLead?.id) {
+      const { data: atlasExisting } = await admin
+        .from("whatsapp_conversations")
+        .select("id, status, human_handoff, lead_id")
+        .eq("phone", phone)
+        .eq("queue_key", "atlas_pilot")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      existing = atlasExisting ?? null;
+    }
+    if (!existing) {
+      const { data: regularExisting } = await admin
+        .from("whatsapp_conversations")
+        .select("id, status, human_handoff, lead_id")
+        .eq("phone", phone)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      existing = regularExisting ?? null;
+    }
 
     // Se a última conversa do telefone já foi encerrada, NÃO reabre — cria nova.
     // Caso contrário, qualquer resposta posterior do cliente faria a conversa
@@ -571,7 +637,21 @@ Deno.serve(async (req) => {
     let conversationId: string | undefined = existingIsClosed ? undefined : existing?.id;
     let humanHandoff = existingIsClosed ? false : (existing?.human_handoff ?? false);
 
-    if (!conversationId) {
+    if (atlasPilotLead?.id && (!conversationId || existing?.status === "closed")) {
+      const { data: createdAtlas, error: atlasConvErr } = await admin
+        .from("whatsapp_conversations")
+        .insert({
+          phone,
+          status: "open",
+          queue_key: "atlas_pilot",
+          human_handoff: false,
+        })
+        .select("id")
+        .single();
+      if (atlasConvErr) throw atlasConvErr;
+      conversationId = createdAtlas.id;
+      humanHandoff = false;
+    } else if (!conversationId) {
       // Tenta vincular a um lead existente pelo whatsapp
       const { data: lead } = await admin
         .from("leads")
@@ -594,9 +674,15 @@ Deno.serve(async (req) => {
       if (convErr) throw convErr;
       conversationId = created.id;
     } else {
+      const convPatch: Record<string, unknown> = { last_message_at: new Date().toISOString(), status: "open" };
+      if (atlasPilotLead?.id) {
+        convPatch.queue_key = "atlas_pilot";
+        convPatch.human_handoff = false;
+        humanHandoff = false;
+      }
       await admin
         .from("whatsapp_conversations")
-        .update({ last_message_at: new Date().toISOString(), status: "open" })
+        .update(convPatch)
         .eq("id", conversationId);
     }
 
