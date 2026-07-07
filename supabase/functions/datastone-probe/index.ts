@@ -106,6 +106,84 @@ Deno.serve(async (req) => {
 
 
     const body = await req.json().catch(() => ({}));
+    const mode = String(body?.mode ?? "compare");
+
+    // -------- MODE: enrich — testa endpoints enriquecidos p/ 1 CPF ----------
+    if (mode === "enrich") {
+      const cpfRaw = String(body?.cpf ?? "").replace(/\D+/g, "");
+      if (!cpfRaw) {
+        return new Response(JSON.stringify({ error: "cpf obrigatório em mode=enrich" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const cepEnrich = normCep(body?.cep);
+
+      // Sonda vários endpoints candidatos. Cada resultado inclui URL mascarada,
+      // status HTTP, prévia crua e chaves top-level do payload.
+      async function probeUrl(pathAndQs: string) {
+        const url = `${DS_BASE}${pathAndQs}`;
+        const started = Date.now();
+        try {
+          const resp = await fetch(url, {
+            headers: { Authorization: `Token ${DS_KEY}`, Accept: "application/json" },
+          });
+          const text = await resp.text();
+          let parsed: any = null;
+          try { parsed = JSON.parse(text); } catch { /* raw */ }
+          // Heurística: procura qualquer chave que contenha "address", "endereco", "logradouro", "rua", "street"
+          const flatKeys: string[] = [];
+          const walk = (obj: any, path: string, depth = 0) => {
+            if (depth > 4 || obj === null || typeof obj !== "object") return;
+            for (const k of Object.keys(obj)) {
+              const p = path ? `${path}.${k}` : k;
+              if (/address|endere[cç]o|logradouro|rua|street|zip|cep/i.test(k)) flatKeys.push(p);
+              if (typeof obj[k] === "object") walk(obj[k], p, depth + 1);
+            }
+          };
+          walk(parsed, "");
+          return {
+            url_masked: maskUrl(url, DS_KEY!),
+            http_status: resp.status,
+            duration_ms: Date.now() - started,
+            body_top_keys: parsed && typeof parsed === "object" ? Object.keys(parsed).slice(0, 20) : null,
+            address_like_keys_found: [...new Set(flatKeys)].slice(0, 20),
+            raw_preview: text.slice(0, 800),
+          };
+        } catch (e) {
+          return {
+            url_masked: maskUrl(url, DS_KEY!),
+            http_status: 0,
+            duration_ms: Date.now() - started,
+            error: String((e as Error)?.message ?? e),
+          };
+        }
+      }
+
+      console.log(`[ds-probe] enrich cpf=${cpfRaw}`);
+
+      const candidates = [
+        { name: "1_persons_by_cpf", path: `/persons/${cpfRaw}/` },
+        { name: "2_persons_by_cpf_noslash", path: `/persons/${cpfRaw}` },
+        { name: "3_persons_search_by_cpf", path: `/persons/search/?cpf=${cpfRaw}` },
+        { name: "4_search_include_addresses", path: `/persons/search/?zip_code=${cepEnrich || ""}&include=addresses` },
+        { name: "5_search_detail_full", path: `/persons/search/?zip_code=${cepEnrich || ""}&detail=full` },
+        { name: "6_search_expand_addresses", path: `/persons/search/?zip_code=${cepEnrich || ""}&expand=addresses` },
+        { name: "7_persons_addresses", path: `/persons/${cpfRaw}/addresses/` },
+        { name: "8_addresses_by_cpf", path: `/addresses/?cpf=${cpfRaw}` },
+      ];
+
+      const results: Record<string, any> = {};
+      for (const c of candidates) {
+        results[c.name] = await probeUrl(c.path);
+        console.log(`[ds-probe] enrich ${c.name} status=${results[c.name].http_status}`);
+      }
+
+      return new Response(JSON.stringify({ mode: "enrich", cpf: cpfRaw, cep: cepEnrich || null, results }, null, 2), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // -------- MODE: compare (padrão original A vs B) -----------------------
     const cep = normCep(body?.cep);
     const address = normalizeAddress(body?.address);
     const uf = String(body?.uf ?? "").trim().toUpperCase().slice(0, 2);
@@ -118,11 +196,9 @@ Deno.serve(async (req) => {
 
     console.log(`[ds-probe] iniciando cep=${cep} address="${address}" uf=${uf}`);
 
-    // Consulta A — só zip_code
     const A = await runQuery(DS_BASE, DS_KEY, { zip_code: cep });
     console.log(`[ds-probe] A url=${A.url_masked} status=${A.http_status} count=${A.count}`);
 
-    // Consulta B — zip_code + address + uf
     const paramsB: Record<string, string> = { zip_code: cep };
     if (address) paramsB.address = address;
     if (uf) paramsB.uf = uf;
@@ -134,13 +210,7 @@ Deno.serve(async (req) => {
       : "Filtro por address aplicado com sucesso.";
     console.log(`[ds-probe] verdict: ${verdict} (A=${A.count} B=${B.count})`);
 
-    return new Response(JSON.stringify({
-      input: { cep, address, uf },
-      A,
-      B,
-      delta: A.count - B.count,
-      verdict,
-    }, null, 2), {
+    return new Response(JSON.stringify({ input: { cep, address, uf }, A, B, delta: A.count - B.count, verdict }, null, 2), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
