@@ -2448,37 +2448,64 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
     // evitar conversa órfã (cliente esperando humano que nunca chega).
     try {
       const calledHandoff = toolCallsMade.some((t) =>
-        t?.name === "handoff_commercial" || t?.name === "handoff_financeiro"
+        t?.name === "handoff_commercial" || t?.name === "handoff_financeiro" || t?.name === "handoff_atlas_comercial"
       );
-      const churnRow = churn as any;
-      if (
-        sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff &&
-        churnRow && !churnRow.handoff_sent_at && !detectsFinancialIntent(reply)
-      ) {
-        console.warn("[handoff-safeguard] IA prometeu handoff sem tool — disparando auto", {
-          campaignId: churnRow.id,
+
+      // Safeguard Atlas: prometeu handoff, não chamou tool, e tem opp em contexto
+      if (isAtlasPilotConversation && atlasOpportunity && sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff && !(atlasOpportunity as any).handoff_at) {
+        console.warn("[handoff-safeguard-atlas] IA prometeu handoff sem tool — disparando auto", {
+          opportunity_id: atlasOpportunity.id,
           reply_excerpt: reply.slice(0, 160),
         });
         const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
-        await executeHandoffCommercial({
+        await executeHandoffAtlas({
           admin,
-          evoUrl: EVO_URL ?? "",
-          evoKey: EVO_KEY ?? "",
-          evoInstance: EVO_INSTANCE ?? "",
-          campaign: churnRow,
+          opportunity: atlasOpportunity,
+          atlasLead,
+          conversationId: conversation_id,
           phone,
           args: {
-            suggested_plan: churnRow.suggested_plan ?? undefined,
-            offer_used: churnRow.offer_used ?? "nenhuma",
+            suggested_plan: (atlasOpportunity as any).handoff_suggested_plan ?? "a definir",
+            intent: "Auto-handoff (promessa da IA sem tool-call)",
             interest_level: "medio",
             summary:
               `[Auto-handoff por promessa da IA sem tool-call] ` +
               `Última msg do cliente: "${(lastUser?.content ?? "").toString().slice(0, 200)}". ` +
               `Elis respondeu prometendo encaminhar: "${reply.slice(0, 200)}".`,
           },
-          commercialNumber: COMMERCIAL_NUMBER,
-          cloudCreds,
         });
+      } else {
+        const churnRow = churn as any;
+        if (
+          !isAtlasPilotConversation &&
+          sent.ok && detectsAssistantHandoffPromise(reply) && !calledHandoff &&
+          churnRow && !churnRow.handoff_sent_at && !detectsFinancialIntent(reply)
+        ) {
+          console.warn("[handoff-safeguard] IA prometeu handoff sem tool — disparando auto", {
+            campaignId: churnRow.id,
+            reply_excerpt: reply.slice(0, 160),
+          });
+          const lastUser = [...messages].reverse().find((m: any) => m.role === "user");
+          await executeHandoffCommercial({
+            admin,
+            evoUrl: EVO_URL ?? "",
+            evoKey: EVO_KEY ?? "",
+            evoInstance: EVO_INSTANCE ?? "",
+            campaign: churnRow,
+            phone,
+            args: {
+              suggested_plan: churnRow.suggested_plan ?? undefined,
+              offer_used: churnRow.offer_used ?? "nenhuma",
+              interest_level: "medio",
+              summary:
+                `[Auto-handoff por promessa da IA sem tool-call] ` +
+                `Última msg do cliente: "${(lastUser?.content ?? "").toString().slice(0, 200)}". ` +
+                `Elis respondeu prometendo encaminhar: "${reply.slice(0, 200)}".`,
+            },
+            commercialNumber: COMMERCIAL_NUMBER,
+            cloudCreds,
+          });
+        }
       }
     } catch (e) {
       console.warn("[handoff-safeguard] erro:", e);
