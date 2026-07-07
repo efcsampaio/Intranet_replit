@@ -453,6 +453,74 @@ Deno.serve(async (req) => {
     const cap = Math.max(livres * multiplicador, livres > 0 ? multiplicador : 0);
     const capFinal = Math.min(50, cap > 0 ? cap : 50);
     const top = ageFiltered.slice(0, capFinal);
+
+    // ---------- Persistência em atlas_opportunities ----------
+    // Radar insere/atualiza cada oportunidade com status='NOVO'.
+    // Contamos created vs updated pré-consultando (nap_id, cpf) existentes.
+    let opportunities_created = 0;
+    let opportunities_updated = 0;
+    let opportunities_total_in_nap = 0;
+    let persistError: string | null = null;
+    const napIdKey = String((nap as any).prefixo_nap ?? prefixo);
+
+    if (top.length > 0 && napIdKey) {
+      try {
+        const cpfsTop = top.map((r) => r.cpf).filter(Boolean);
+        const { data: existing } = await serviceClient
+          .from("atlas_opportunities" as any)
+          .select("cpf")
+          .eq("nap_id", napIdKey)
+          .in("cpf", cpfsTop);
+        const existingSet = new Set((existing as any[] ?? []).map((r) => r.cpf));
+
+        const rows = top.map((r) => ({
+          nap_id: napIdKey,
+          campaign_id: null,
+          cpf: r.cpf,
+          nome: r.name ?? null,
+          idade: cpfMap.get(r.cpf)?.age ?? null,
+          telefone: r.whatsapp ?? null,
+          whatsapp: r.whatsapp ?? null,
+          logradouro: r.logradouro ?? null,
+          numero: r.numero ?? null,
+          bairro: r.bairro ?? null,
+          cidade: r.cidade ?? null,
+          cep: r.cep ?? null,
+          origem: "datastone_search",
+          score: r.score ?? null,
+          intent_score: 0,
+          confidence: r.score_confiabilidade ?? null,
+          status: "NOVO",
+          automation_owner: "ELIS",
+          created_by: user.id,
+          updated_by: user.id,
+        }));
+
+        const { error: upErr } = await serviceClient
+          .from("atlas_opportunities" as any)
+          .upsert(rows, { onConflict: "nap_id,cpf" });
+
+        if (upErr) {
+          persistError = upErr.message;
+        } else {
+          for (const r of top) {
+            if (existingSet.has(r.cpf)) opportunities_updated++;
+            else opportunities_created++;
+          }
+        }
+      } catch (e) {
+        persistError = String((e as Error)?.message ?? e).slice(0, 200);
+      }
+    }
+
+    if (napIdKey) {
+      const { count } = await serviceClient
+        .from("atlas_opportunities" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("nap_id", napIdKey);
+      opportunities_total_in_nap = count ?? 0;
+    }
+
     const duration_ms = Date.now() - started;
 
     // Determina reason quando final == 0
@@ -521,6 +589,10 @@ Deno.serve(async (req) => {
         },
         reason,
         request_id: requestId,
+        opportunities_created,
+        opportunities_updated,
+        opportunities_total_in_nap,
+        persist_error: persistError,
       },
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
