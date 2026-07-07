@@ -332,7 +332,11 @@ export default function AtlasPiloto() {
                     </tr>
                   )}
                   {oppsFiltered.map((o) => (
-                    <tr key={o.id} className="border-b border-white/5 hover:bg-white/[0.02]">
+                    <tr
+                      key={o.id}
+                      onClick={() => setDetailOpp(o)}
+                      className="border-b border-white/5 hover:bg-white/[0.04] cursor-pointer"
+                    >
                       <td className="py-2 px-2 font-mono text-slate-300">{o.cpf}</td>
                       <td className="py-2 px-2 text-slate-200">{o.nome ?? "—"}</td>
                       <td className="py-2 px-2">
@@ -350,7 +354,10 @@ export default function AtlasPiloto() {
                       <td className="py-2 px-2 text-slate-400">{fmtDate(o.last_contact_at ?? o.first_contact_at)}</td>
                       <td className="py-2 px-2">
                         <button
-                          onClick={() => setSelectedPhone(o.whatsapp || o.telefone || "")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openChat(o);
+                          }}
                           disabled={!(o.whatsapp || o.telefone)}
                           className="text-cyan-300 hover:text-cyan-200 disabled:opacity-30 disabled:cursor-not-allowed"
                         >
