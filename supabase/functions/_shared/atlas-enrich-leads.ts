@@ -60,13 +60,15 @@ async function enrichOne(
   dsBase: string,
   requestId: string,
 ): Promise<{ ok: boolean; row: EnrichedAddress | null; error?: string }> {
+  const url = `${dsBase}/persons/${encodeURIComponent(cpf)}/`;
+  const headers = { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId };
+  let resp: Response | null = null;
   try {
-    const url = `${dsBase}/persons/${encodeURIComponent(cpf)}/`;
-    const resp = await fetchWithTimeout(
-      url,
-      { headers: { Authorization: `Token ${dsKey}`, Accept: "application/json", "X-Request-ID": requestId } },
-      ENRICH_TIMEOUT_MS,
-    );
+    resp = await fetchWithTimeout(url, { headers }, ENRICH_TIMEOUT_MS);
+    if (!resp.ok && RETRY_STATUSES.has(resp.status)) {
+      await sleep(RETRY_WAIT_MS);
+      resp = await fetchWithTimeout(url, { headers }, ENRICH_TIMEOUT_MS);
+    }
     if (!resp.ok) return { ok: false, row: null, error: `HTTP ${resp.status}` };
     const json = await resp.json().catch(() => ({}));
     // Data Stone devolve ARRAY no topo: [{cpf, addresses:[...], ...}].
