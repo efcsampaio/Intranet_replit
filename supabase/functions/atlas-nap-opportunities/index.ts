@@ -334,6 +334,26 @@ Deno.serve(async (req) => {
     }
     const unique_addresses = 0; // não existe endereço nesse estágio; mantido no stats por compat
 
+    // Pipe 4.b — Estatística de idade do batch (fonte: /persons/search/)
+    const agesValid: number[] = [];
+    for (const v of cpfMap.values()) {
+      const n = Number(v.age);
+      if (Number.isFinite(n) && n >= 15 && n <= 100) agesValid.push(n);
+    }
+    const cpfs_com_age_valida = agesValid.length;
+    let idade_media: number | null = null;
+    let idade_min: number | null = null;
+    let idade_max: number | null = null;
+    let target_age_range: [number, number] = [35, 55];
+    if (agesValid.length >= 50) {
+      const sum = agesValid.reduce((s, x) => s + x, 0);
+      idade_media = Math.round(sum / agesValid.length);
+      idade_min = Math.min(...agesValid);
+      idade_max = Math.max(...agesValid);
+      target_age_range = [Math.max(18, idade_media - 10), Math.min(90, idade_media + 10)];
+    }
+    const target_age_range_str = `${target_age_range[0]}-${target_age_range[1]}`;
+
     // Pré-carrega set de clientes ativos K2 (por street|numero) para Pipe 6 depois do enrichment.
     const { data: cli } = await userClient
       .from("clientes_ixc" as any)
@@ -400,20 +420,39 @@ Deno.serve(async (req) => {
     }
     const cpfs_enriched_with_address = enrichedRows.length;
 
-    // Pipe 6 — dedup final vs clientes_ixc por street+número
-    const finalRows: any[] = [];
+    // Pipe 6 — dedup por endereço COMPLETO (rua+número+complemento) e filtro por idade
+    const byFullAddr = new Map<string, any>();
     for (const r of enrichedRows) {
+      const fullKey = normStr(r.logradouro) + "|" + normNumero(r.numero) + "|" + normComplemento(r.complemento);
+      if (!byFullAddr.has(fullKey)) byFullAddr.set(fullKey, r);
+    }
+    const leads_after_dedup_by_full_address = byFullAddr.size;
+
+    // Filtro clientes ativos K2 (street+número, ignora complemento)
+    const finalRows: any[] = [];
+    for (const r of byFullAddr.values()) {
       const k = normStr(r.logradouro) + "|" + normNumero(r.numero);
       if (ativos.has(k)) { ja_clientes++; continue; }
       finalRows.push(r);
     }
 
-    // Ordena e limita
-    finalRows.sort((a, b) =>
+    // Filtro por idade
+    const ageFiltered: any[] = [];
+    for (const r of finalRows) {
+      const age = Number(cpfMap.get(r.cpf)?.age);
+      if (!Number.isFinite(age)) continue;
+      if (age < target_age_range[0] || age > target_age_range[1]) continue;
+      ageFiltered.push(r);
+    }
+    const leads_after_age_filter = ageFiltered.length;
+
+    // Ordena e limita a 50
+    ageFiltered.sort((a, b) =>
       (b.score - a.score) || ((b.score_confiabilidade ?? 0) - (a.score_confiabilidade ?? 0))
     );
     const cap = Math.max(livres * multiplicador, livres > 0 ? multiplicador : 0);
-    const top = cap > 0 ? finalRows.slice(0, cap) : finalRows;
+    const capFinal = Math.min(50, cap > 0 ? cap : 50);
+    const top = ageFiltered.slice(0, capFinal);
     const duration_ms = Date.now() - started;
 
     // Determina reason quando final == 0
@@ -424,7 +463,9 @@ Deno.serve(async (req) => {
       else if (enrichStats.api_ok === 0 && enrichStats.cache_hits === 0) reason = "enrichment_falhou";
       else if (cpfs_enriched_with_address === 0) {
         reason = topStreetNames.size > 0 ? "fora_das_ruas_alvo" : "sem_endereco_enriquecido";
-      } else reason = "todos_ja_clientes";
+      } else if (finalRows.length === 0) reason = "todos_ja_clientes";
+      else if (leads_after_age_filter === 0) reason = "fora_da_faixa_etaria";
+      else reason = "vazio_apos_limite";
     }
 
     // Log
@@ -453,7 +494,7 @@ Deno.serve(async (req) => {
         ja_clientes,
         ceps: ceps.length,
         duration_ms, raio_m, multiplicador, livres,
-        limite_fila: cap,
+        limite_fila: capFinal,
         http_status: lastStatus, error: apiError,
         cep_source: cepSource,
         streets_scanned: streetsScanned,
@@ -461,6 +502,13 @@ Deno.serve(async (req) => {
         viacep_added: viacepAdded,
         cpfs_from_datastone,
         cpfs_enriched_with_address,
+        cpfs_com_age_valida,
+        idade_media,
+        idade_min,
+        idade_max,
+        target_age_range: target_age_range_str,
+        leads_after_dedup_by_full_address,
+        leads_after_age_filter,
         final_opportunities: top.length,
         enrichment: {
           requested: enrichStats.requested,
