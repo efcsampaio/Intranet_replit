@@ -400,5 +400,6 @@ Deno.serve(async (req) => {
   }
 });
 
-// Silêncio para o linter sobre MAX_QUERIES (usado no _shared).
-void MAX_QUERIES;
+// Imports mantidos para compatibilidade; alguns não são mais usados neste
+// arquivo após a migração para Caminho B (enrichLeads).
+void MAX_QUERIES; void buildDataStoneQueries; void stripStreetType; void extractAddresses;
