@@ -43,6 +43,7 @@ const RadarComercial = lazy(() => import("./modules/atlas/radar-comercial/RadarC
 const AtlasMaestro = lazy(() => import("./modules/atlas/maestro/MaestroPage"));
 const AtlasCopilot = lazy(() => import("./modules/atlas/copilot/CopilotPage"));
 const AtlasPilot = lazy(() => import("./modules/atlas/maestro/pilot/PilotControlPage"));
+const AtlasPiloto = lazy(() => import("./pages/AtlasPiloto"));
 
 const RH = lazy(() => import("./pages/RH"));
 
@@ -79,6 +80,7 @@ const ROUTE_PERMISSION: Record<string, string> = {
   "/atlas/maestro": "atlas",
   "/atlas/copilot": "atlas",
   "/atlas/maestro/piloto": "atlas",
+  "/atlas/piloto": "atlas",
 };
 
 // Rotas gated que NÃO recebem o bypass de admin (liberadas explicitamente
@@ -242,6 +244,10 @@ const router = createBrowserRouter([
   {
     path: "/atlas/maestro/piloto/:campaignId",
     element: <SuspenseWrap><ProtectedRoute routePath="/atlas/maestro/piloto"><AtlasPilot /></ProtectedRoute></SuspenseWrap>,
+  },
+  {
+    path: "/atlas/piloto",
+    element: <SuspenseWrap><ProtectedRoute routePath="/atlas/piloto"><AtlasPiloto /></ProtectedRoute></SuspenseWrap>,
   },
   {
     path: "/atlas",
