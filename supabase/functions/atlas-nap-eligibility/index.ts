@@ -112,6 +112,8 @@ function emptyStages(requestId: string): StageLog {
     nearest_lead: null,
     queries_datastone: 0, queries_with_address: 0,
     leads_before_spatial_filter: 0, leads_filtrados_por_rua: 0,
+    enrichment: null,
+    cpfs_from_datastone: 0, cpfs_enriched_with_address: 0,
     request_id: requestId,
   };
 }
