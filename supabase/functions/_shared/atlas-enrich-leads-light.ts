@@ -57,17 +57,25 @@ async function withConcurrency<T, R>(items: T[], limit: number, worker: (i: T) =
 }
 
 /** Extrai só os campos permitidos do payload da Data Stone. */
-function projectAllowedFields(cpf: string, payload: any): EnrichedLight {
+function projectAllowedFields(cpf: string, rawPayload: any): EnrichedLight {
+  // Data Stone retorna ARRAY no topo: [{cpf, addresses:[...], ...}].
+  // Também aceita objeto direto ou {results:[...]} para robustez.
+  const payload = Array.isArray(rawPayload) ? rawPayload[0]
+    : Array.isArray(rawPayload?.results) ? rawPayload.results[0]
+    : rawPayload;
   const addrs = Array.isArray(payload?.addresses) ? payload.addresses
     : Array.isArray(payload?.enderecos) ? payload.enderecos
     : payload?.address ? [payload.address] : [];
-  const a = addrs[0] ?? {};
+  const sortedAddrs = [...addrs].sort((x: any, y: any) => (x?.priority ?? 999) - (y?.priority ?? 999));
+  const a = sortedAddrs[0] ?? {};
 
-  const phones = Array.isArray(payload?.phones) ? payload.phones
+  const phones = Array.isArray(payload?.mobile_phones) ? payload.mobile_phones
+    : Array.isArray(payload?.phones) ? payload.phones
     : Array.isArray(payload?.telefones) ? payload.telefones : [];
-  const wa = phones.find((p: any) => p?.is_whatsapp === true || p?.whatsapp === true)
-    ?? phones.find((p: any) => String(p?.type ?? "").toLowerCase().includes("mob"))
-    ?? phones[0]
+  const sortedPhones = [...phones].sort((x: any, y: any) => (x?.priority ?? 999) - (y?.priority ?? 999));
+  const wa = sortedPhones.find((p: any) => p?.whatsapp_datetime || p?.is_whatsapp === true || p?.whatsapp === true)
+    ?? sortedPhones.find((p: any) => String(p?.type ?? "").toLowerCase().includes("mob"))
+    ?? sortedPhones[0]
     ?? null;
 
   return {
