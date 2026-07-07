@@ -381,7 +381,7 @@ Deno.serve(async (req) => {
       enrichedRows.push({
         address_key: [normCep(e.postal_code ?? ""), normStr(e.street), normNumero(e.number ?? ""), ""].join("|"),
         cpf,
-        name: e.name ?? cpfScoreMap.has(cpf) ? (deduped.find((d) => d.cpf === cpf)?.name ?? null) : null,
+        name: e.name ?? cpfMap.get(cpf)?.name ?? null,
         logradouro: e.street,
         numero: e.number ?? "SN",
         complemento: "",
