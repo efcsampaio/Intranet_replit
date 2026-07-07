@@ -29,6 +29,7 @@ export interface EnrichLightStats {
   persisted: number;
   duration_ms: number;
   first_error: string | null;
+  first_error_dump?: any;
 }
 
 const CONCURRENCY = 3;
