@@ -153,7 +153,11 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const plano = String(body?.plano_nome ?? "200 MEGAS").trim();
+    const planoRaw = body?.plano_nome ?? "200 MEGAS";
+    const planos: string[] = Array.isArray(planoRaw)
+      ? planoRaw.map((p: any) => String(p).trim()).filter(Boolean)
+      : [String(planoRaw).trim()];
+    const plano = planos.join(","); // apenas para log
     const limit = Math.max(1, Math.min(200, Number(body?.limit ?? 50)));
     const dryRun = body?.dry_run === true;
     const throttleMs = Math.max(500, Number(body?.throttle_ms ?? 3000));
