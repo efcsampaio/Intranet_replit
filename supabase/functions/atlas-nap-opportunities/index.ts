@@ -392,14 +392,30 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Pipe 5 — filtra pelos endereços enriquecidos, aplica rua exata contra topStreetNames.
+    // Pipe 5 — filtra pelos endereços enriquecidos.
+    // Match primário: rua exata (stripStreetType) contra topStreetNames.
+    // Fallback: CEP do enriquecimento contra ceps_descobertos (derivados das ruas no raio).
+    const cepSet = new Set<string>(ceps);
+    let leads_match_rua_exata = 0;
+    let leads_match_cep_fallback = 0;
     const enrichedRows: any[] = [];
     for (const [cpf, e] of byCpf.entries()) {
       if (!e?.street) continue;
       const streetNorm = stripStreetType(e.street);
-      if (topStreetNames.size > 0 && !topStreetNames.has(streetNorm)) continue;
+      const cepNorm = normCep(e.postal_code ?? "");
+      let matched: "rua" | "cep" | null = null;
+      if (topStreetNames.size === 0) {
+        matched = "rua"; // bypass quando não há ruas descobertas
+      } else if (topStreetNames.has(streetNorm)) {
+        matched = "rua";
+      } else if (cepNorm.length === 8 && cepSet.has(cepNorm)) {
+        matched = "cep";
+      }
+      if (!matched) continue;
+      if (matched === "rua") leads_match_rua_exata++;
+      else leads_match_cep_fallback++;
       enrichedRows.push({
-        address_key: [normCep(e.postal_code ?? ""), normStr(e.street), normNumero(e.number ?? ""), ""].join("|"),
+        address_key: [cepNorm, normStr(e.street), normNumero(e.number ?? ""), ""].join("|"),
         cpf,
         name: e.name ?? cpfMap.get(cpf)?.name ?? null,
         logradouro: e.street,
@@ -414,8 +430,9 @@ Deno.serve(async (req) => {
         whatsapp: e.whatsapp_ddd && e.whatsapp_number ? `${e.whatsapp_ddd}${e.whatsapp_number}` : null,
         score_confiabilidade: cpfScoreMap.get(cpf) ?? 60,
         cliente_ativo_k2: false,
-        score: 90,
+        score: matched === "rua" ? 90 : 80,
         distancia_m: null,
+        match_reason: matched === "rua" ? "match_rua_exata" : "match_por_cep",
       });
     }
     const cpfs_enriched_with_address = enrichedRows.length;
