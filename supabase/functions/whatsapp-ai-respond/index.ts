@@ -1744,7 +1744,13 @@ Deno.serve(async (req) => {
           `2. Explicar que o contato é sobre condição/viabilidade de internet na região do endereço, não cobrança.\n` +
           `3. Pedir permissão para apresentar planos/valores ou validar interesse.\n` +
           `4. Se o cliente demonstrar interesse real, seguir qualificação comercial curta.\n` +
-          `Resposta ideal para pergunta tipo "é empresa de internet?": confirmar, pedir desculpas pela confusão anterior se necessário, e retomar a oferta Atlas em 2-3 frases.`;
+          `Resposta ideal para pergunta tipo "é empresa de internet?": confirmar, pedir desculpas pela confusão anterior se necessário, e retomar a oferta Atlas em 2-3 frases.\n\n` +
+          `## HANDOFF ATLAS → K2Talks Comercial (REGRA CRÍTICA)\n` +
+          `- No piloto Atlas, a ÚNICA tool de handoff permitida é **handoff_atlas_comercial**. NÃO chame handoff_commercial, handoff_retencao, handoff_financeiro ou handoff_humano nesta conversa.\n` +
+          `- Chame handoff_atlas_comercial APENAS quando houver sinal INEQUÍVOCO de fechamento: cliente aceitou o plano específico apresentado, pediu para agendar visita/instalação, disse 'pode ativar / topo / fecha / quero contratar', ou explicitamente pediu falar com vendedor humano DEPOIS de ver planos.\n` +
+          `- NÃO chame em: 'vou pensar', 'depois te falo', 'manda mais detalhes', 'quanto custa?' (primeira vez), 'me passa o link'. Nesses casos, continue conduzindo você mesma.\n` +
+          `- Antes de chamar, você DEVE ter apresentado plano + condição comercial e recebido aceite claro. Preencha suggested_plan, intent, interest_level e um summary de 2-4 frases neutro.\n` +
+          `- Depois do handoff, encerre com uma frase curta tipo: "Perfeito, ${nome.split(/\s+/)[0]}! Já passei seus dados pro nosso time comercial e um consultor vai te chamar aqui pra confirmar tudo e agendar. 🙌"`;
         console.log("[persona] ATLAS_PILOT ativada", { conversation_id, campaign_lead_id: atlasLead?.id, campaign_id: atlasLead?.campaign_id });
       } catch (e) {
         console.warn("[persona] atlas pilot detect failed:", (e as any)?.message);
