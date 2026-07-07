@@ -18,6 +18,7 @@ export interface DataStoneQueryStats {
   queries_with_address?: number;
   http_status?: number;
   error?: string | null;
+  request_id?: string;
 }
 
 export interface DataStoneQuery {
