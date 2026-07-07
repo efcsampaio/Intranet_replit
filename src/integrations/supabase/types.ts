@@ -674,7 +674,7 @@ export type Database = {
           last_contact_at: string | null
           last_status_change_at: string
           logradouro: string | null
-          nap_id: number
+          nap_id: string
           nome: string | null
           notes: string | null
           numero: string | null
@@ -709,7 +709,7 @@ export type Database = {
           last_contact_at?: string | null
           last_status_change_at?: string
           logradouro?: string | null
-          nap_id: number
+          nap_id: string
           nome?: string | null
           notes?: string | null
           numero?: string | null
@@ -744,7 +744,7 @@ export type Database = {
           last_contact_at?: string | null
           last_status_change_at?: string
           logradouro?: string | null
-          nap_id?: number
+          nap_id?: string
           nome?: string | null
           notes?: string | null
           numero?: string | null
