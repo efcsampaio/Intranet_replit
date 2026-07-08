@@ -142,7 +142,46 @@ Deno.serve(async (req) => {
       .lte("data_expiracao", hojeISO)
       .is("ultimo_contato_at", null);
 
+    // 4.1) Fila restante para 2ª chamada: outreach de 1ª chamada com sent_at
+    // entre 24h e 7d atrás, sem interação, ainda pendente. Espelha a regra
+    // do renovacao-ai-segunda-chamada (mem://features/renovacao-ia-bases).
+    const now = Date.now();
+    const fila2aFimISO = new Date(now - 24 * 3600_000).toISOString();
+    const fila2aIniISO = new Date(now - 7 * 24 * 3600_000).toISOString();
+    let fila2a = 0;
+    try {
+      const { data: cand1a } = await admin
+        .from("renovacao_outreach")
+        .select("phone, ixc_contrato_id, sent_at")
+        .eq("persona", "Cecilia")
+        .eq("template_name", "renovacao_presente_mega_v1")
+        .in("status", ["sent", "delivered", "read"])
+        .gte("sent_at", fila2aIniISO)
+        .lt("sent_at", fila2aFimISO)
+        .limit(5000);
+      const contratosCand = Array.from(
+        new Set(((cand1a as any[]) ?? [])
+          .map((r) => String(r.ixc_contrato_id ?? "").trim())
+          .filter(Boolean)),
+      );
+      if (contratosCand.length) {
+        // remove os que já receberam 2ª chamada
+        const { data: ja2a } = await admin
+          .from("renovacao_outreach")
+          .select("ixc_contrato_id")
+          .eq("persona", "Cecilia")
+          .eq("template_name", "renovacao_segunda_chamada_v1")
+          .in("ixc_contrato_id", contratosCand);
+        const bloqueados = new Set(((ja2a as any[]) ?? []).map((r) => String(r.ixc_contrato_id)));
+        fila2a = contratosCand.filter((c) => !bloqueados.has(c)).length;
+      }
+    } catch (e) {
+      console.warn("[renovacao-report-hourly] fila 2a fail", e);
+    }
+
     const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+
+    const filaTotal = (virgens ?? 0) + fila2a;
 
     let msg: string;
     if (isAdhoc) {
@@ -152,6 +191,7 @@ Deno.serve(async (req) => {
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `Mailing virgem restante (200MB): *${virgens ?? 0}*\n` +
+        `📥 Fila restante: *${filaTotal}* (1ª: ${virgens ?? 0} | 2ª: ${fila2a})\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     } else {
       const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
@@ -166,6 +206,8 @@ Deno.serve(async (req) => {
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `Mailing virgem (200MB): *${virgens ?? 0}*\n` +
+        `📥 *Fila restante*: *${filaTotal}*\n` +
+        `1ª chamada (virgens): ${virgens ?? 0} | 2ª chamada (24h–7d): ${fila2a}\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     }
 
