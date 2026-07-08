@@ -198,7 +198,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [detailOpp, setDetailOpp] = useState<Opp | null>(null);
   const [chatOpp, setChatOpp] = useState<Opp | null>(null);
-  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos">(null);
+  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos" | "enriquecidos" | "score_enriq" | "reposicionar">(null);
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
