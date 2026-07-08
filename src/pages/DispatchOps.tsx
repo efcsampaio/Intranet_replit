@@ -47,12 +47,14 @@ export default function DispatchOps() {
   }
 
   return (
-    <div className={`min-h-screen ${pageBgClass} flex`}>
-      <DashboardSidebar open={sidebarOpen} onOpenChange={setSidebarOpen} />
-      <div className="flex-1 flex flex-col min-w-0">
-        <DashboardHeader onMenuClick={() => setSidebarOpen(true)} />
-
-        <main className="flex-1 p-4 md:p-6 space-y-4 max-w-[1600px] w-full mx-auto">
+    <div className={pageBgClass}>
+      <DashboardHeader onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+      <DashboardSidebar
+        mobileOpen={sidebarOpen}
+        onMobileClose={() => setSidebarOpen(false)}
+      />
+      <main className="md:ml-16 pt-14 min-h-screen">
+        <div className="p-4 md:p-6 space-y-4 max-w-[1600px] w-full mx-auto">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-white flex items-center gap-2">
