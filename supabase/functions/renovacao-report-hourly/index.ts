@@ -130,17 +130,30 @@ Deno.serve(async (req) => {
       renovHora = new Set(((renovsHora as any[]) ?? []).map((r) => String(r.ixc_contrato_id || "").trim()).filter(Boolean)).size;
     }
 
-    // 4) Pool elegível restante (virgens) plano 200 MEGAS — sempre "agora"
+    // 4) Pool elegível restante (virgens) — mesmos planos do cron bulk-pilot
+    // (renovacao-bulk-pilot-auto-hourly): 400 MEGAS, 400 MEGAS PLUS,
+    // 200 MEGAS PLUS, 200 MEGAS.
     const hojeISO = new Date().toISOString().slice(0, 10);
-    const { count: virgens } = await admin
-      .from("contratos_renovacao")
-      .select("id", { count: "exact", head: true })
-      .eq("plano_nome", "200 MEGAS")
-      .eq("status_negociacao", "pendente")
-      .eq("status_contrato", "A")
-      .eq("status_internet", "A")
-      .lte("data_expiracao", hojeISO)
-      .is("ultimo_contato_at", null);
+    const PLANOS_PILOTO = ["400 MEGAS", "400 MEGAS PLUS", "200 MEGAS PLUS", "200 MEGAS"];
+    const virgensPorPlano: Record<string, number> = {};
+    let virgens = 0;
+    for (const plano of PLANOS_PILOTO) {
+      const { count } = await admin
+        .from("contratos_renovacao")
+        .select("id", { count: "exact", head: true })
+        .eq("plano_nome", plano)
+        .eq("status_negociacao", "pendente")
+        .eq("status_contrato", "A")
+        .eq("status_internet", "A")
+        .lte("data_expiracao", hojeISO)
+        .is("ultimo_contato_at", null);
+      virgensPorPlano[plano] = count ?? 0;
+      virgens += count ?? 0;
+    }
+    const virgensBreak = PLANOS_PILOTO
+      .filter((p) => virgensPorPlano[p] > 0)
+      .map((p) => `${p.replace(" MEGAS", "MB")}: ${virgensPorPlano[p]}`)
+      .join(" · ") || "0";
 
     // 4.1) Fila restante para 2ª chamada: outreach de 1ª chamada com sent_at
     // entre 24h e 7d atrás, sem interação, ainda pendente. Espelha a regra
