@@ -8,6 +8,7 @@ import { getCloudCredentials, sendTemplate, sanitizePhone } from "../_shared/wha
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { botDispatchGuard } from "../_shared/business-hours.ts";
+import { extractMegaAtual } from "../_shared/renovacao-plano-map.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -207,7 +208,7 @@ Deno.serve(async (req) => {
       : ["pendente"];
     const { data: pool, error: poolErr } = await admin
       .from("contratos_renovacao")
-      .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao, ultimo_contato_at")
+      .select("id, ixc_cliente_id, ixc_contrato_id, id_filial, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao, ultimo_contato_at")
       .in("plano_nome", planos)
       .in("status_negociacao", statusList)
       .eq("status_contrato", "A")
@@ -366,9 +367,21 @@ Deno.serve(async (req) => {
 
           const phone = sanitizePhone(phoneRaw);
           const firstName = (row.cliente_nome || "").trim().split(/\s+/)[0] || "tudo bem";
-          // Piloto 200MB: presente de +100Mega → 300Mega
-          const velocidadeAtual = "200";
-          const velocidadeNova = "300";
+          // Deriva velocidade atual/nova do plano do próprio contrato.
+          // Se o plano_nome não é numérico reconhecível, pula (não arrisca mandar "de 200→300" errado).
+          const megaAtualNum = Number(extractMegaAtual(row.plano_nome) ?? "0");
+          if (!megaAtualNum) {
+            failed++;
+            await admin.from("renovacao_outreach").insert({
+              renovacao_id: row.id, ixc_contrato_id: row.ixc_contrato_id, ixc_cliente_id: row.ixc_cliente_id,
+              phone: phoneRaw, persona: "Cecilia", status: "failed",
+              failure_category: "config", failure_reason: `plano_nome_invalido: ${row.plano_nome}`,
+              triggered_by: actorId, metadata: { pilot_run_id: runId },
+            });
+            continue;
+          }
+          const velocidadeAtual = String(megaAtualNum);
+          const velocidadeNova = String(megaAtualNum + 100);
           const result = await sendTemplate({
             creds: creds!,
             phone,
