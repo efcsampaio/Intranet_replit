@@ -162,7 +162,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const roles = Array.from(new Set([role, ...extraRoles]));
       const { data: permData } = await supabase
         .from("role_permissions" as any)
-        .select("sidebar_items, dashboard_cards")
+        .select("sidebar_items, dashboard_cards, hidden_tabs")
         .in("role", roles);
       setUser(buildUser(data, (permData as any) ?? [], roles));
     } finally {
