@@ -813,6 +813,28 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                   )}
                 </>
               )}
+              {detailOpp.enriched_at && (
+                <div className="col-span-2 rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/5 p-3 space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-wide text-fuchsia-300 mb-1 flex items-center gap-1">
+                    <Sparkles className="h-3 w-3" /> Enriquecimento pela Elis
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <Field label="Provedor atual" value={detailOpp.current_provider ?? "—"} />
+                    <Field label="Queixas" value={detailOpp.main_complaints ?? "—"} />
+                    <Field label="Contrato" value={detailOpp.contract_status ?? "—"} />
+                    <Field label="Disposição p/ trocar" value={detailOpp.willingness_to_change ?? "—"} />
+                    <Field label="Melhor janela" value={detailOpp.best_contact_window ?? "—"} />
+                    <Field label="Score enriq." value={detailOpp.enrichment_score?.toFixed(2) ?? "—"} />
+                    <Field label="Enriquecido em" value={fmtDate(detailOpp.enriched_at)} />
+                    {detailOpp.reposition_scheduled_at && (
+                      <Field label="Reposicionar em" value={fmtDate(detailOpp.reposition_scheduled_at)} />
+                    )}
+                    {(detailOpp.reposition_count ?? 0) > 0 && (
+                      <Field label="Rodadas reposicionamento" value={detailOpp.reposition_count} />
+                    )}
+                  </div>
+                </div>
+              )}
               {detailOpp.notes && <Field label="Notas" value={detailOpp.notes} colSpan />}
             </div>
           )}
