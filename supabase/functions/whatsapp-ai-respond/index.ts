@@ -2317,6 +2317,29 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
               });
               result = { ok: atlasRes.ok, reason: atlasRes.reason };
             }
+          } else if (fname === "enrich_lead_atlas") {
+            if (!isAtlasPilotConversation || !atlasOpportunity) {
+              result = { ok: false, reason: "not_atlas_context" };
+            } else {
+              const enrRes = await executeEnrichLeadAtlas({
+                admin,
+                opportunity: atlasOpportunity,
+                atlasLead,
+                conversationId: conversation_id,
+                phone,
+                args: fargs,
+              });
+              result = enrRes;
+              // Reflete no contexto em memória para a próxima iteração.
+              if (enrRes.ok) {
+                atlasOpportunity = {
+                  ...atlasOpportunity,
+                  ...fargs,
+                  enriched_at: new Date().toISOString(),
+                  status: enrRes.status ?? atlasOpportunity.status,
+                };
+              }
+            }
           } else if (fname === "handoff_commercial") {
             if (isAtlasPilotConversation && atlasOpportunity) {
               // Atlas usa handoff_atlas_comercial, mas se a IA errar a tool
