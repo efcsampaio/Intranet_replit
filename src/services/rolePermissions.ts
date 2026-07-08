@@ -5,6 +5,7 @@ export interface RolePermissionRecord {
   role: UserRole;
   sidebar_items: string[];
   dashboard_cards: string[];
+  hidden_tabs?: Record<string, string[]>;
 }
 
 // IDs configuráveis (os globais NÃO entram aqui)
