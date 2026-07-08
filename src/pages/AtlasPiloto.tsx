@@ -44,6 +44,16 @@ type Opp = {
   handoff_suggested_plan: string | null;
   handoff_conversation_id: string | null;
   converted_at: string | null;
+  current_provider: string | null;
+  main_complaints: string | null;
+  contract_status: string | null;
+  willingness_to_change: string | null;
+  best_contact_window: string | null;
+  enrichment_score: number | null;
+  enriched_at: string | null;
+  reposition_scheduled_at: string | null;
+  reposition_count: number | null;
+  last_repositioned_at: string | null;
 };
 
 type Msg = {
