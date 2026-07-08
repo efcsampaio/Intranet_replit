@@ -4,6 +4,8 @@ import type { User as SupabaseUser, Session } from "@supabase/supabase-js";
 
 export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh" | "noc" | "supervisor" | "cobranca" | "pap" | "hd1";
 
+export type HiddenTabsMap = Record<string, string[]>;
+
 interface User {
   id: string;
   name: string;
@@ -15,6 +17,7 @@ interface User {
   permissions: string[];
   sidebarItems: string[];
   dashboardCards: string[];
+  hiddenTabs: HiddenTabsMap;
   mustChangePassword: boolean;
   ixcFuncionarioId: string | null;
 }
