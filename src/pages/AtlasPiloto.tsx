@@ -57,12 +57,21 @@ type Opp = {
   last_repositioned_at: string | null;
 };
 
+type Attachment = {
+  url: string;
+  mime_type?: string | null;
+  caption?: string | null;
+  kind?: string | null;
+  title?: string | null;
+};
+
 type Msg = {
   id: string;
   role: string;
   content: string;
   created_at: string;
   status: string | null;
+  attachment?: Attachment | null;
 };
 
 type CampaignEvent = {
