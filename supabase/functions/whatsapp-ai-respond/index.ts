@@ -1886,7 +1886,23 @@ Deno.serve(async (req) => {
           `- Chame handoff_atlas_comercial APENAS quando houver sinal INEQUÍVOCO de fechamento: cliente aceitou o plano específico apresentado, pediu para agendar visita/instalação, disse 'pode ativar / topo / fecha / quero contratar', ou explicitamente pediu falar com vendedor humano DEPOIS de ver planos.\n` +
           `- NÃO chame em: 'vou pensar', 'depois te falo', 'manda mais detalhes', 'quanto custa?' (primeira vez), 'me passa o link'. Nesses casos, continue conduzindo você mesma.\n` +
           `- Antes de chamar, você DEVE ter apresentado plano + condição comercial e recebido aceite claro. Preencha suggested_plan, intent, interest_level e um summary de 2-4 frases neutro.\n` +
-          `- Depois do handoff, encerre com uma frase curta tipo: "Perfeito, ${nome.split(/\s+/)[0]}! Já passei seus dados pro nosso time comercial e um consultor vai te chamar aqui pra confirmar tudo e agendar. 🙌"`;
+          `- Depois do handoff, encerre com uma frase curta tipo: "Perfeito, ${nome.split(/\s+/)[0]}! Já passei seus dados pro nosso time comercial e um consultor vai te chamar aqui pra confirmar tudo e agendar. 🙌"\n\n` +
+          `## ENRIQUECIMENTO DE LEAD (tool enrich_lead_atlas)\n` +
+          `- SEMPRE que o cliente demonstrar interesse parcial/futuro mas NÃO for fechar agora ('vou pensar', 'meu contrato ainda tá em vigor', 'me chama mês que vem', 'preciso avaliar', 'agora não posso pagar'), chame **enrich_lead_atlas** com o que já ficou claro na conversa (não precisa perguntar tudo se o cliente já falou).\n` +
+          `- Objetivo: coletar provedor atual, principais queixas, situação do contrato, disposição pra trocar, melhor janela pra retorno. Não é obrigatório perguntar cada campo — preencha só o que a conversa revelou; o resto pode ficar em branco.\n` +
+          `- Se disposição=Baixo/Médio → agende reposicionamento (7/14/30 dias) e ENCERRE com frase curta: "Perfeito ${nome.split(/\s+/)[0]}, entendi! Vou te chamar de novo em [janela] com uma condição mais alinhada, tudo bem? 🙌".\n` +
+          `- Se disposição=Alto mas há bloqueio (contrato ativo, ex.): enriquece E ainda tenta apresentar plano para handoff.\n` +
+          `- NÃO chame se o cliente pediu opt-out ("não quero", "pare de mandar mensagens", "descadastra") — nesses casos apenas confirme o descadastro sem chamar tool.\n` +
+          (atlasOpportunity?.enriched_at ? (
+            `\n## LEAD JÁ ENRIQUECIDO EM CONTATO ANTERIOR — 2ª RODADA (personalize!)\n` +
+            `- Provedor atual: ${atlasOpportunity.current_provider ?? "—"}\n` +
+            `- Queixas conhecidas: ${atlasOpportunity.main_complaints ?? "—"}\n` +
+            `- Situação do contrato: ${atlasOpportunity.contract_status ?? "—"}\n` +
+            `- Disposição p/ trocar: ${atlasOpportunity.willingness_to_change ?? "—"}\n` +
+            `- Janela combinada: ${atlasOpportunity.best_contact_window ?? "—"}\n` +
+            `- Rodadas de reposicionamento anteriores: ${atlasOpportunity.reposition_count ?? 0}\n` +
+            `INSTRUÇÕES: comece a conversa reconhecendo o histórico — ex.: "Oi ${nome.split(/\s+/)[0]}! Você me falou que tá com [provedor] e reclamava de [queixa]. Como tá agora? Consegui fechar uma condição melhor pra você." — foque nas objeções conhecidas. Se willingness=Alto, vá direto para plano+fechamento. Se Médio, explore mais antes de qualificar. Se Baixo, apenas valide timing e, se não avançar, chame enrich_lead_atlas novamente com nova janela.`
+          ) : "");
         console.log("[persona] ATLAS_PILOT ativada", { conversation_id, campaign_lead_id: atlasLead?.id, campaign_id: atlasLead?.campaign_id });
       } catch (e) {
         console.warn("[persona] atlas pilot detect failed:", (e as any)?.message);
