@@ -35,13 +35,47 @@ async function countRenovIA(admin: any, dateISO: string) {
   return { sent: sent ?? 0, failed: failed.count ?? 0, interagiu: interagiu.count ?? 0, success: success.count ?? 0 };
 }
 
-async function countLembreteD1(admin: any, dateISO: string) {
+async function countLembretePixSuccess(admin: any, table: string, dateISO: string) {
   const { start, end } = dayRange(dateISO);
-  const [sent, failed] = await Promise.all([
-    admin.from("lembrete_vencimento_outreach").select("id", { count: "exact", head: true }).gte("created_at", start).lte("created_at", end),
-    admin.from("lembrete_vencimento_outreach").select("id", { count: "exact", head: true }).gte("created_at", start).lte("created_at", end).in("wa_status", ["failed", "error"]),
-  ]);
-  return { sent: sent.count ?? 0, failed: failed.count ?? 0, interagiu: 0, success: 0 };
+  const rows: any[] = [];
+  const PAGE = 1000;
+  let from = 0;
+  for (let i = 0; i < 20; i++) {
+    const { data, error } = await admin
+      .from(table)
+      .select("alvo_id, wa_status, wa_message_id")
+      .gte("created_at", start).lte("created_at", end)
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    const chunk = (data ?? []) as any[];
+    rows.push(...chunk);
+    if (chunk.length < PAGE) break;
+    from += PAGE;
+  }
+  const sent = rows.filter(r => r.wa_message_id).length;
+  const failed = rows.filter(r => !r.wa_message_id || ["failed","error"].includes(String(r.wa_status ?? "").toLowerCase())).length;
+  const alvoIds = Array.from(new Set(rows.map(r => r.alvo_id).filter(Boolean)));
+  let interagiu = 0;
+  let success = 0;
+  if (alvoIds.length) {
+    const CHUNK = 300;
+    for (let i = 0; i < alvoIds.length; i += CHUNK) {
+      const slice = alvoIds.slice(i, i + CHUNK);
+      const { data } = await admin
+        .from("lembrete_vencimento_alvo")
+        .select("motivo_encerramento, pix_pago_confirmed_at")
+        .in("id", slice);
+      for (const a of (data ?? []) as any[]) {
+        if (a.motivo_encerramento || a.pix_pago_confirmed_at) interagiu++;
+        if (a.pix_pago_confirmed_at && a.pix_pago_confirmed_at >= start && a.pix_pago_confirmed_at <= end) success++;
+      }
+    }
+  }
+  return { sent, failed, interagiu, success };
+}
+
+async function countLembreteD1(admin: any, dateISO: string) {
+  return countLembretePixSuccess(admin, "lembrete_vencimento_outreach", dateISO);
 }
 
 async function countK2Cob(admin: any, dateISO: string) {
@@ -50,26 +84,33 @@ async function countK2Cob(admin: any, dateISO: string) {
     admin.from("k2cob_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end),
     admin.from("k2cob_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).not("replied_at", "is", null),
   ]);
-  // sucesso = pagamento confirmado no mesmo dia — best effort via k2cob_payment_checks
+  // Sucesso = pagamento confirmado no dia (mesma métrica do k2cob-daily-summary)
   let success = 0;
   try {
-    const { count } = await admin.from("k2cob_payment_checks").select("id", { count: "exact", head: true }).gte("checked_at", start).lte("checked_at", end).eq("paid", true);
+    const { count } = await admin
+      .from("k2cob_conversations")
+      .select("id", { count: "exact", head: true })
+      .gte("payment_confirmed_at", start).lte("payment_confirmed_at", end);
     success = count ?? 0;
-  } catch {/* tabela pode não ter coluna paid — ignora */}
+  } catch {/* ignora */}
   return { sent: sent.count ?? 0, failed: 0, interagiu: replied.count ?? 0, success };
 }
 
 async function countSorte(admin: any, dateISO: string) {
-  const { start, end } = dayRange(dateISO);
-  const [sent, failed] = await Promise.all([
-    admin.from("lembrete_sorte_ultima_chamada_outreach").select("id", { count: "exact", head: true }).gte("created_at", start).lte("created_at", end),
-    admin.from("lembrete_sorte_ultima_chamada_outreach").select("id", { count: "exact", head: true }).gte("created_at", start).lte("created_at", end).in("wa_status", ["failed", "error"]),
-  ]);
-  return { sent: sent.count ?? 0, failed: failed.count ?? 0, interagiu: 0, success: 0 };
+  return countLembretePixSuccess(admin, "lembrete_sorte_ultima_chamada_outreach", dateISO);
 }
 
 async function countGeneric(_admin: any, _dateISO: string) {
   return { sent: 0, failed: 0, interagiu: 0, success: 0 };
+}
+
+async function countReagendadosOut(admin: any, campaignKey: string, dateISO: string) {
+  const { count } = await admin
+    .from("dispatch_calendar_lead_carryover")
+    .select("id", { count: "exact", head: true })
+    .eq("campaign_key", campaignKey)
+    .eq("from_date", dateISO);
+  return count ?? 0;
 }
 
 Deno.serve(async (req) => {
