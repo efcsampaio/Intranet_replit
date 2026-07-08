@@ -55,7 +55,7 @@ const K2Cob = () => {
   // Supervisores/admins globais OU agentes de qualquer fila do K2Talks recebem
   // o mesmo nível de permissão (atender, transferir, ver supervisão, etc.).
   const isSupervisorRole =
-    user?.role === "supervisor" || user?.role === "admin" || isK2TalksAgent;
+    user?.role === "supervisor" || user?.role === "admin" || user?.role === "cobranca" || isK2TalksAgent;
   const [searchParams, setSearchParams] = useSearchParams();
   const [supervisorAsAgent, setSupervisorAsAgent] = useState(
     () => searchParams.get("view") === "agente",
