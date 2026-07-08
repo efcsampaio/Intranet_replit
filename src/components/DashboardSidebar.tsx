@@ -135,10 +135,11 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const ADMIN_GATED = new Set<MenuId>(["atlas"]);
 
   const allowedMenuItems = menuItems.filter((item) => {
-    if (ADMIN_GATED.has(item.id)) {
-      return user?.sidebarItems?.includes(item.id) ?? false;
+    if (item.id === "atlas") {
+      // Atlas hub visível apenas para o Edson.
+      return user?.email?.toLowerCase() === ATLAS_ALLOWED_EMAIL;
     }
-    // Admin: enxerga tudo (exceto os gated acima)
+    // Admin: enxerga tudo
     if (isAdmin) return true;
     // NOC, Supervisor e Cobrança: veem apenas o que está explicitamente liberado em sidebarItems
     if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;
