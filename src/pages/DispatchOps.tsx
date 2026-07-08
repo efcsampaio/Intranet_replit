@@ -8,6 +8,8 @@ import DispatchTimeline from "@/components/dispatch-ops/DispatchTimeline";
 import CampaignCard from "@/components/dispatch-ops/CampaignCard";
 import AlertBanner from "@/components/dispatch-ops/AlertBanner";
 import SpamOverlapCard from "@/components/dispatch-ops/SpamOverlapCard";
+import ExecutiveSummary from "@/components/dispatch-ops/ExecutiveSummary";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { pageBgClass } from "@/lib/theme";
 
 const GRUPOS: Array<{ key: CampaignRow["grupo"]; label: string }> = [
@@ -86,41 +88,54 @@ export default function DispatchOps() {
             </div>
           )}
 
-          {data && (
-            <>
-              <AlertBanner campaigns={campaigns} />
+          <Tabs defaultValue="painel" className="space-y-4">
+            <TabsList className="bg-white/5 border border-white/10">
+              <TabsTrigger value="painel">Painel</TabsTrigger>
+              <TabsTrigger value="resumo">Resumo Executivo</TabsTrigger>
+            </TabsList>
 
-              <section>
-                <h2 className="text-sm font-semibold text-white/80 mb-2">Timeline do dia</h2>
-                <DispatchTimeline campaigns={campaigns} />
-              </section>
+            <TabsContent value="painel" className="space-y-4 mt-0">
+              {data && (
+                <>
+                  <AlertBanner campaigns={campaigns} />
 
-              {GRUPOS.map(({ key, label }) => {
-                const list = byGrupo.get(key) ?? [];
-                if (list.length === 0) return null;
-                return (
-                  <section key={key}>
-                    <h2 className="text-sm font-semibold text-white/80 mb-2">
-                      {label} <span className="text-white/40 font-normal">· {list.length}</span>
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                      {list.map((c) => (
-                        <CampaignCard key={c.key} c={c} />
-                      ))}
-                    </div>
+                  <section>
+                    <h2 className="text-sm font-semibold text-white/80 mb-2">Timeline do dia</h2>
+                    <DispatchTimeline campaigns={campaigns} />
                   </section>
-                );
-              })}
 
-              <section>
-                <SpamOverlapCard />
-              </section>
+                  {GRUPOS.map(({ key, label }) => {
+                    const list = byGrupo.get(key) ?? [];
+                    if (list.length === 0) return null;
+                    return (
+                      <section key={key}>
+                        <h2 className="text-sm font-semibold text-white/80 mb-2">
+                          {label} <span className="text-white/40 font-normal">· {list.length}</span>
+                        </h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                          {list.map((c) => (
+                            <CampaignCard key={c.key} c={c} />
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  })}
 
-              <div className="text-[10px] text-white/30 text-right">
-                Gerado em {new Date(data.generated_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
-              </div>
-            </>
-          )}
+                  <section>
+                    <SpamOverlapCard />
+                  </section>
+
+                  <div className="text-[10px] text-white/30 text-right">
+                    Gerado em {new Date(data.generated_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                  </div>
+                </>
+              )}
+            </TabsContent>
+
+            <TabsContent value="resumo" className="mt-0">
+              <ExecutiveSummary />
+            </TabsContent>
+          </Tabs>
         </div>
       </main>
     </div>
