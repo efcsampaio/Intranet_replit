@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `📥 *Fila restante*: *${filaTotal}*\n` +
         `1ª chamada (virgens 200MB): ${virgens ?? 0} | 2ª chamada (24h–7d): ${fila2a}\n` +
-        `1ª chamada (virgens): ${virgens ?? 0} | 2ª chamada (24h–7d): ${fila2a}\n` +
+        
         `Meta diária: 400 disparos / 50 renovações`;
     }
 
