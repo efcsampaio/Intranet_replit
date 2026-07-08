@@ -655,16 +655,21 @@ export type Database = {
         Row: {
           automation_owner: string | null
           bairro: string | null
+          best_contact_window: string | null
           campaign_id: string | null
           cep: string | null
           cidade: string | null
           closed_by_agent: string | null
           closed_note: string | null
           confidence: number | null
+          contract_status: string | null
           converted_at: string | null
           cpf: string
           created_at: string
           created_by: string | null
+          current_provider: string | null
+          enriched_at: string | null
+          enrichment_score: number | null
           expected_revenue: number | null
           first_contact_at: string | null
           handoff_assigned_to: string | null
@@ -680,34 +685,45 @@ export type Database = {
           idade: number | null
           intent_score: number
           last_contact_at: string | null
+          last_repositioned_at: string | null
           last_status_change_at: string
           logradouro: string | null
+          main_complaints: string | null
           nap_id: string
           nome: string | null
           notes: string | null
           numero: string | null
           origem: string | null
           reason_lost: string | null
+          reposition_count: number
+          reposition_reason: string | null
+          reposition_scheduled_at: string | null
           score: number | null
           status: string
           telefone: string | null
           updated_at: string
           updated_by: string | null
           whatsapp: string | null
+          willingness_to_change: string | null
         }
         Insert: {
           automation_owner?: string | null
           bairro?: string | null
+          best_contact_window?: string | null
           campaign_id?: string | null
           cep?: string | null
           cidade?: string | null
           closed_by_agent?: string | null
           closed_note?: string | null
           confidence?: number | null
+          contract_status?: string | null
           converted_at?: string | null
           cpf: string
           created_at?: string
           created_by?: string | null
+          current_provider?: string | null
+          enriched_at?: string | null
+          enrichment_score?: number | null
           expected_revenue?: number | null
           first_contact_at?: string | null
           handoff_assigned_to?: string | null
@@ -723,34 +739,45 @@ export type Database = {
           idade?: number | null
           intent_score?: number
           last_contact_at?: string | null
+          last_repositioned_at?: string | null
           last_status_change_at?: string
           logradouro?: string | null
+          main_complaints?: string | null
           nap_id: string
           nome?: string | null
           notes?: string | null
           numero?: string | null
           origem?: string | null
           reason_lost?: string | null
+          reposition_count?: number
+          reposition_reason?: string | null
+          reposition_scheduled_at?: string | null
           score?: number | null
           status?: string
           telefone?: string | null
           updated_at?: string
           updated_by?: string | null
           whatsapp?: string | null
+          willingness_to_change?: string | null
         }
         Update: {
           automation_owner?: string | null
           bairro?: string | null
+          best_contact_window?: string | null
           campaign_id?: string | null
           cep?: string | null
           cidade?: string | null
           closed_by_agent?: string | null
           closed_note?: string | null
           confidence?: number | null
+          contract_status?: string | null
           converted_at?: string | null
           cpf?: string
           created_at?: string
           created_by?: string | null
+          current_provider?: string | null
+          enriched_at?: string | null
+          enrichment_score?: number | null
           expected_revenue?: number | null
           first_contact_at?: string | null
           handoff_assigned_to?: string | null
@@ -766,20 +793,26 @@ export type Database = {
           idade?: number | null
           intent_score?: number
           last_contact_at?: string | null
+          last_repositioned_at?: string | null
           last_status_change_at?: string
           logradouro?: string | null
+          main_complaints?: string | null
           nap_id?: string
           nome?: string | null
           notes?: string | null
           numero?: string | null
           origem?: string | null
           reason_lost?: string | null
+          reposition_count?: number
+          reposition_reason?: string | null
+          reposition_scheduled_at?: string | null
           score?: number | null
           status?: string
           telefone?: string | null
           updated_at?: string
           updated_by?: string | null
           whatsapp?: string | null
+          willingness_to_change?: string | null
         }
         Relationships: []
       }
