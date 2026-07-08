@@ -4,6 +4,8 @@ import type { User as SupabaseUser, Session } from "@supabase/supabase-js";
 
 export type UserRole = "admin" | "comercial" | "suporte" | "financeiro" | "rh" | "noc" | "supervisor" | "cobranca" | "pap" | "hd1";
 
+export type HiddenTabsMap = Record<string, string[]>;
+
 interface User {
   id: string;
   name: string;
@@ -15,6 +17,7 @@ interface User {
   permissions: string[];
   sidebarItems: string[];
   dashboardCards: string[];
+  hiddenTabs: HiddenTabsMap;
   mustChangePassword: boolean;
   ixcFuncionarioId: string | null;
 }
@@ -46,7 +49,7 @@ const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
 
 function buildUser(
   profile: any,
-  rolePerms: { sidebar_items: string[]; dashboard_cards: string[] }[],
+  rolePerms: { sidebar_items: string[]; dashboard_cards: string[]; hidden_tabs?: HiddenTabsMap | null }[],
   roles: UserRole[]
 ): User {
   const role = (profile.role as UserRole) || "comercial";
@@ -60,6 +63,20 @@ function buildUser(
   const extraPermissions: string[] = Array.isArray(profile.extra_permissions) ? profile.extra_permissions : [];
   const sidebarItems = Array.from(new Set([...rolePerms.flatMap((perm) => perm.sidebar_items ?? []), ...extraSidebar]));
   const dashboardCards = Array.from(new Set(rolePerms.flatMap((perm) => perm.dashboard_cards ?? [])));
+  // Interseção dos hidden_tabs de todas as roles: só esconde a aba se TODAS as
+  // roles do usuário a escondem (mais permissivo = evita esconder aba para quem
+  // tem uma role extra que a libera).
+  const hiddenTabs: HiddenTabsMap = {};
+  const validPerms = rolePerms.filter((p) => p && p.hidden_tabs && typeof p.hidden_tabs === "object");
+  if (validPerms.length > 0) {
+    const first = validPerms[0].hidden_tabs as HiddenTabsMap;
+    for (const [page, tabs] of Object.entries(first)) {
+      const intersected = tabs.filter((tab) =>
+        validPerms.every((p) => Array.isArray((p.hidden_tabs as any)?.[page]) && (p.hidden_tabs as any)[page].includes(tab))
+      );
+      if (intersected.length > 0) hiddenTabs[page] = intersected;
+    }
+  }
   const permissions = Array.from(
     new Set([
       ...effectiveRoles.flatMap((effectiveRole) => ROLE_PERMISSIONS[effectiveRole] || []),
@@ -78,6 +95,7 @@ function buildUser(
     permissions,
     sidebarItems,
     dashboardCards,
+    hiddenTabs,
     mustChangePassword: profile.must_change_password ?? false,
     ixcFuncionarioId: profile.ixc_funcionario_id ?? null,
   };
@@ -144,7 +162,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const roles = Array.from(new Set([role, ...extraRoles]));
       const { data: permData } = await supabase
         .from("role_permissions" as any)
-        .select("sidebar_items, dashboard_cards")
+        .select("sidebar_items, dashboard_cards, hidden_tabs")
         .in("role", roles);
       setUser(buildUser(data, (permData as any) ?? [], roles));
     } finally {

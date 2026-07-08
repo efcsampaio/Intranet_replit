@@ -55,7 +55,7 @@ const K2Cob = () => {
   // Supervisores/admins globais OU agentes de qualquer fila do K2Talks recebem
   // o mesmo nível de permissão (atender, transferir, ver supervisão, etc.).
   const isSupervisorRole =
-    user?.role === "supervisor" || user?.role === "admin" || isK2TalksAgent;
+    user?.role === "supervisor" || user?.role === "admin" || user?.role === "cobranca" || isK2TalksAgent;
   const [searchParams, setSearchParams] = useSearchParams();
   const [supervisorAsAgent, setSupervisorAsAgent] = useState(
     () => searchParams.get("view") === "agente",
@@ -256,18 +256,30 @@ const K2Cob = () => {
 
           {isSupervisorView ? (
             (user?.role === "admin" || user?.email?.toLowerCase() === DEV_USER_EMAIL) ? (
-              <Tabs defaultValue="supervisao" className="w-full">
-                <TabsList className="mb-3">
-                  <TabsTrigger value="supervisao">Supervisão</TabsTrigger>
-                  <TabsTrigger value="analytics">Analytics</TabsTrigger>
-                </TabsList>
-                <TabsContent value="supervisao" className="mt-0">
-                  <K2CobSupervisorDashboard />
-                </TabsContent>
-                <TabsContent value="analytics" className="mt-0">
-                  <K2CobAnalyticsDashboard />
-                </TabsContent>
-              </Tabs>
+              (() => {
+                const hidden = new Set(user?.hiddenTabs?.k2cob ?? []);
+                const showAnalytics = !hidden.has("analytics");
+                const showSupervisao = !hidden.has("supervisao");
+                if (!showAnalytics && showSupervisao) return <K2CobSupervisorDashboard />;
+                return (
+                  <Tabs defaultValue="supervisao" className="w-full">
+                    <TabsList className="mb-3">
+                      {showSupervisao && <TabsTrigger value="supervisao">Supervisão</TabsTrigger>}
+                      {showAnalytics && <TabsTrigger value="analytics">Analytics</TabsTrigger>}
+                    </TabsList>
+                    {showSupervisao && (
+                      <TabsContent value="supervisao" className="mt-0">
+                        <K2CobSupervisorDashboard />
+                      </TabsContent>
+                    )}
+                    {showAnalytics && (
+                      <TabsContent value="analytics" className="mt-0">
+                        <K2CobAnalyticsDashboard />
+                      </TabsContent>
+                    )}
+                  </Tabs>
+                );
+              })()
             ) : (
               <K2CobSupervisorDashboard />
             )
