@@ -5,6 +5,8 @@ import ResetPasswordModal from "@/components/Usuarios/ResetPasswordModal";
 import RolePermissionsModal from "@/components/Usuarios/RolePermissionsModal";
 import SecurityEventsModal from "@/components/Usuarios/SecurityEventsModal";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { Navigate } from "react-router-dom";
 import { useProfiles, useUpdateProfile } from "@/hooks/useProfiles";
 import { useOnlineUsers } from "@/hooks/useSessionMonitor";
 import type { UserRole } from "@/contexts/AuthContext";
