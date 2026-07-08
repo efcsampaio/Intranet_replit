@@ -473,6 +473,9 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
             />
             <Kpi label="Handoffs" value={loading ? "…" : kpis.handoffs} icon={Handshake} tone="violet" onClick={() => setKpiDrill("handoffs")} />
             <Kpi label="Convertidos" value={loading ? "…" : kpis.convertidos} icon={Trophy} tone="emerald" onClick={() => setKpiDrill("convertidos")} />
+            <Kpi label="Leads Enriquecidos" value={loading ? "…" : kpis.enriquecidos} icon={Sparkles} tone="violet" onClick={() => setKpiDrill("enriquecidos")} />
+            <Kpi label="Score Enriq. Médio" value={loading ? "…" : kpis.scoreEnriquecimento.toFixed(2)} icon={Gauge} tone="cyan" onClick={() => setKpiDrill("score_enriq")} />
+            <Kpi label="Aguardando Reposicionamento" value={loading ? "…" : kpis.reposicionar} icon={CalendarClock} tone="amber" onClick={() => setKpiDrill("reposicionar")} />
           </div>
 
           {/* Timeline */}
