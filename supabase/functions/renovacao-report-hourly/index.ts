@@ -190,8 +190,7 @@ Deno.serve(async (req) => {
         `Disparos: *${dia.total}* (1ª: ${dia.primeira} | 2ª: ${dia.segunda}) | Falhas: ${dia.falhas}\n` +
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
-        `Mailing virgem restante (200MB): *${virgens ?? 0}*\n` +
-        `📥 Fila restante: *${filaTotal}* (1ª: ${virgens ?? 0} | 2ª: ${fila2a})\n` +
+        `📥 Fila restante: *${filaTotal}* (1ª virgens: ${virgens ?? 0} | 2ª chamada 24h–7d: ${fila2a})\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     } else {
       const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
