@@ -168,15 +168,14 @@ Deno.serve(async (req) => {
       if (apenasCheck)         { linha.acao = "check_only"; return linha; }
       if (dryRun)              { linha.acao = "would_fix"; return linha; }
 
+      // PUT DIRETO no IXC — sem re-login admin/AA (contrato já está em AA
+      // desde o disparo de hoje). Só troca id_vd_contrato, reusando o
+      // registro atual que já buscamos acima.
       try {
-        const prep = await fetch(`${SUPABASE_URL}/functions/v1/renovacao-ixc-prepare-contract`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}` },
-          body: JSON.stringify({ ixc_contrato_id: r.ixc_contrato_id, plano_novo_id: alvo!.plano_novo_id }),
-        });
-        const prepJson = await prep.json().catch(() => ({}));
-        linha.prep_ok = prep.ok;
-        linha.prep_body = prepJson;
+        const put = await ixcPutPlano(IXC_TOKEN!, r.ixc_contrato_id, alvo!.plano_novo_id, atual!);
+        linha.prep_ok = put.ok;
+        linha.prep_status = put.status;
+        if (!put.ok) linha.prep_body = put.body;
       } catch (e: any) {
         linha.prep_ok = false;
         linha.prep_error = e?.message ?? String(e);
