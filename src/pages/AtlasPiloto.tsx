@@ -10,7 +10,7 @@ import {
   emptyStateClass,
   sectionTitleClass,
 } from "@/lib/theme";
-import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon, Handshake, Trophy } from "lucide-react";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon, Handshake, Trophy, Sparkles, Gauge, CalendarClock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
@@ -44,6 +44,16 @@ type Opp = {
   handoff_suggested_plan: string | null;
   handoff_conversation_id: string | null;
   converted_at: string | null;
+  current_provider: string | null;
+  main_complaints: string | null;
+  contract_status: string | null;
+  willingness_to_change: string | null;
+  best_contact_window: string | null;
+  enrichment_score: number | null;
+  enriched_at: string | null;
+  reposition_scheduled_at: string | null;
+  reposition_count: number | null;
+  last_repositioned_at: string | null;
 };
 
 type Msg = {
@@ -72,6 +82,7 @@ const STATUS_TONE: Record<string, string> = {
   PERDIDO: "bg-red-500/15 text-red-300 border-red-500/30",
   PERDIDO_K2TALKS: "bg-red-500/15 text-red-300 border-red-500/30",
   REABORDAR: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  ENRIQUECIDO_AGUARDANDO_REPOSICIONAMENTO: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
 };
 
 const fmtDate = (iso: string | null) => {
@@ -187,7 +198,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [detailOpp, setDetailOpp] = useState<Opp | null>(null);
   const [chatOpp, setChatOpp] = useState<Opp | null>(null);
-  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos">(null);
+  const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos" | "enriquecidos" | "score_enriq" | "reposicionar">(null);
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
@@ -200,7 +211,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     const [oppsRes, evRes] = await Promise.all([
       supabase
         .from("atlas_opportunities")
-        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at")
+        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at,current_provider,main_complaints,contract_status,willingness_to_change,best_contact_window,enrichment_score,enriched_at,reposition_scheduled_at,reposition_count,last_repositioned_at")
         .eq("nap_id", NAP_ID)
         .order("last_contact_at", { ascending: false, nullsFirst: false })
         .limit(500),
@@ -371,12 +382,16 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     );
     const handoffs = opps.filter((o) => !!o.handoff_at);
     const convertidos = opps.filter((o) => o.status === "CLIENTE");
-    return { criadas, disparos, respostas: respostasList, handoffs, convertidos };
+    const enriquecidos = opps.filter((o) => !!o.enriched_at);
+    const reposicionar = opps.filter((o) => o.status === "ENRIQUECIDO_AGUARDANDO_REPOSICIONAMENTO");
+    return { criadas, disparos, respostas: respostasList, handoffs, convertidos, enriquecidos, reposicionar };
   }, [opps, respondedPhones]);
 
   const kpis = useMemo(() => {
     const disparos = oppsByKpi.disparos.length;
     const taxa = disparos > 0 ? (respostas / disparos) * 100 : 0;
+    const scores = oppsByKpi.enriquecidos.map((o) => Number(o.enrichment_score ?? 0));
+    const avgScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
     return {
       criadas: oppsByKpi.criadas.length,
       disparos,
@@ -384,6 +399,9 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       taxa,
       handoffs: oppsByKpi.handoffs.length,
       convertidos: oppsByKpi.convertidos.length,
+      enriquecidos: oppsByKpi.enriquecidos.length,
+      scoreEnriquecimento: avgScore,
+      reposicionar: oppsByKpi.reposicionar.length,
     };
   }, [oppsByKpi, respostas]);
 
@@ -455,6 +473,9 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
             />
             <Kpi label="Handoffs" value={loading ? "…" : kpis.handoffs} icon={Handshake} tone="violet" onClick={() => setKpiDrill("handoffs")} />
             <Kpi label="Convertidos" value={loading ? "…" : kpis.convertidos} icon={Trophy} tone="emerald" onClick={() => setKpiDrill("convertidos")} />
+            <Kpi label="Leads Enriquecidos" value={loading ? "…" : kpis.enriquecidos} icon={Sparkles} tone="violet" onClick={() => setKpiDrill("enriquecidos")} />
+            <Kpi label="Score Enriq. Médio" value={loading ? "…" : kpis.scoreEnriquecimento.toFixed(2)} icon={Gauge} tone="cyan" onClick={() => setKpiDrill("score_enriq")} />
+            <Kpi label="Aguardando Reposicionamento" value={loading ? "…" : kpis.reposicionar} icon={CalendarClock} tone="amber" onClick={() => setKpiDrill("reposicionar")} />
           </div>
 
           {/* Timeline */}
@@ -650,6 +671,9 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
               {kpiDrill === "taxa" && "Taxa de Resposta — leads que responderam"}
               {kpiDrill === "handoffs" && "Handoffs para K2Talks Comercial"}
               {kpiDrill === "convertidos" && "Clientes Convertidos"}
+              {kpiDrill === "enriquecidos" && "Leads Enriquecidos"}
+              {kpiDrill === "score_enriq" && "Score de Enriquecimento"}
+              {kpiDrill === "reposicionar" && "Aguardando Reposicionamento"}
             </DialogTitle>
           </DialogHeader>
           {(() => {
@@ -659,6 +683,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
               kpiDrill === "respostas" || kpiDrill === "taxa" ? oppsByKpi.respostas :
               kpiDrill === "handoffs" ? oppsByKpi.handoffs :
               kpiDrill === "convertidos" ? oppsByKpi.convertidos :
+              kpiDrill === "enriquecidos" || kpiDrill === "score_enriq" ? oppsByKpi.enriquecidos :
+              kpiDrill === "reposicionar" ? oppsByKpi.reposicionar :
               [];
             if (!list.length) {
               return <div className={cn(emptyStateClass, "my-4")}>Nenhum cliente nessa categoria.</div>;
@@ -786,6 +812,28 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                     </div>
                   )}
                 </>
+              )}
+              {detailOpp.enriched_at && (
+                <div className="col-span-2 rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/5 p-3 space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-wide text-fuchsia-300 mb-1 flex items-center gap-1">
+                    <Sparkles className="h-3 w-3" /> Enriquecimento pela Elis
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <Field label="Provedor atual" value={detailOpp.current_provider ?? "—"} />
+                    <Field label="Queixas" value={detailOpp.main_complaints ?? "—"} />
+                    <Field label="Contrato" value={detailOpp.contract_status ?? "—"} />
+                    <Field label="Disposição p/ trocar" value={detailOpp.willingness_to_change ?? "—"} />
+                    <Field label="Melhor janela" value={detailOpp.best_contact_window ?? "—"} />
+                    <Field label="Score enriq." value={detailOpp.enrichment_score?.toFixed(2) ?? "—"} />
+                    <Field label="Enriquecido em" value={fmtDate(detailOpp.enriched_at)} />
+                    {detailOpp.reposition_scheduled_at && (
+                      <Field label="Reposicionar em" value={fmtDate(detailOpp.reposition_scheduled_at)} />
+                    )}
+                    {(detailOpp.reposition_count ?? 0) > 0 && (
+                      <Field label="Rodadas reposicionamento" value={detailOpp.reposition_count} />
+                    )}
+                  </div>
+                </div>
               )}
               {detailOpp.notes && <Field label="Notas" value={detailOpp.notes} colSpan />}
             </div>

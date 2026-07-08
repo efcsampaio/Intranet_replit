@@ -228,6 +228,47 @@ const IXC_TOOLS = [
   {
     type: "function",
     function: {
+      name: "enrich_lead_atlas",
+      description:
+        "ATLAS PILOTO — USE quando o lead demonstrar interesse parcial/futuro mas NÃO estiver pronto para fechar agora ('vou pensar', 'agora não posso', 'me chama depois', 'preciso avaliar', 'meu contrato ainda tá em vigor', 'daqui uns dias', etc.). Ao invés de perder o lead, você coleta dados sobre provedor atual, queixas, situação do contrato e melhor janela de retorno. Isso reposiciona o lead para uma segunda abordagem personalizada mais adiante. NÃO use se o cliente já aceitou fechar (use handoff_atlas_comercial) nem se pediu opt-out explícito. Pode ser chamada em paralelo — o cliente NÃO precisa fornecer todos os campos, preencha só o que já ficou claro na conversa.",
+      parameters: {
+        type: "object",
+        properties: {
+          current_provider: {
+            type: "string",
+            description: "Provedor atual do cliente (Vivo, Claro, Oi, Tim, NET, Sky, Outro, Não sabe). Se não sabe, use 'Não sabe'.",
+          },
+          main_complaints: {
+            type: "string",
+            description: "Principais queixas (velocidade, atendimento, preço, cobertura/instabilidade, contrato/multa, ou combinação). Ex.: 'velocidade e preço'.",
+          },
+          contract_status: {
+            type: "string",
+            enum: ["Ativo", "Vencido", "Sem contrato", "Não sabe"],
+            description: "Situação do contrato atual do cliente.",
+          },
+          willingness_to_change: {
+            type: "string",
+            enum: ["Alto", "Médio", "Baixo"],
+            description: "Alto=quer trocar agora mas tem bloqueio; Médio=avalia mudança em semanas; Baixo=só quer info, sem intenção próxima.",
+          },
+          best_contact_window: {
+            type: "string",
+            enum: ["Imediatamente", "7 dias", "14 dias", "30 dias", "Após análise"],
+            description: "Quando reabordar. 'Imediatamente' força handoff. 'Após análise' = 30 dias.",
+          },
+          summary: {
+            type: "string",
+            description: "Resumo 2-4 frases neutras em pt-BR para o próximo contato/agente: contexto, bloqueio atual, gancho para a próxima abordagem.",
+          },
+        },
+        required: ["summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "send_marketing_material",
       description:
         "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
@@ -882,7 +923,102 @@ async function executeHandoffAtlas(opts: {
     });
   } catch (e) {
     console.warn("[handoff-atlas] timeline insert falhou", (e as any)?.message);
+}
+
+// ============ ENRIQUECIMENTO ATLAS PILOTO ============
+const CONTACT_WINDOW_DAYS: Record<string, number> = {
+  "Imediatamente": 0,
+  "7 dias": 7,
+  "14 dias": 14,
+  "30 dias": 30,
+  "Após análise": 30,
+};
+
+async function executeEnrichLeadAtlas(opts: {
+  admin: any;
+  opportunity: any;
+  atlasLead: any;
+  conversationId: string;
+  phone: string;
+  args: {
+    current_provider?: string;
+    main_complaints?: string;
+    contract_status?: string;
+    willingness_to_change?: string;
+    best_contact_window?: string;
+    summary?: string;
+  };
+}): Promise<{ ok: boolean; reason?: string; reposition_at?: string | null; status?: string }> {
+  const { admin, opportunity, args } = opts;
+  if (!opportunity?.id) return { ok: false, reason: "no_opportunity" };
+
+  const fields = [
+    args.current_provider, args.main_complaints, args.contract_status,
+    args.willingness_to_change, args.best_contact_window, args.summary,
+  ];
+  const filled = fields.filter((v) => typeof v === "string" && v.trim().length > 0).length;
+  const enrichment_score = Number(((filled / fields.length) * 1.0).toFixed(2));
+
+  const willingness = String(args.willingness_to_change ?? "").trim();
+  const window = String(args.best_contact_window ?? "").trim();
+  const days = CONTACT_WINDOW_DAYS[window] ?? (willingness === "Baixo" ? 30 : 14);
+
+  const nowIso = new Date().toISOString();
+  let repositionAt: string | null = null;
+  let newStatus = opportunity.status ?? "EM_QUALIFICACAO_ELIS";
+
+  // Willingness Alto + janela imediata → deixa fluxo de handoff normal seguir.
+  // Nos demais casos, agenda reposicionamento.
+  if (willingness === "Baixo" || willingness === "Médio" || (willingness === "Alto" && days > 0)) {
+    repositionAt = new Date(Date.now() + Math.max(1, days) * 24 * 3600 * 1000).toISOString();
+    newStatus = "ENRIQUECIDO_AGUARDANDO_REPOSICIONAMENTO";
   }
+
+  const patch: Record<string, unknown> = {
+    current_provider: args.current_provider ?? null,
+    main_complaints: args.main_complaints ?? null,
+    contract_status: args.contract_status ?? null,
+    willingness_to_change: args.willingness_to_change ?? null,
+    best_contact_window: args.best_contact_window ?? null,
+    enrichment_score,
+    enriched_at: nowIso,
+    reposition_scheduled_at: repositionAt,
+    reposition_reason: repositionAt ? "Lead enriquecido, aguardando melhor momento" : null,
+    status: newStatus,
+    last_contact_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  const { error: updErr } = await admin
+    .from("atlas_opportunities").update(patch).eq("id", opportunity.id);
+  if (updErr) {
+    console.error("[enrich-atlas] update falhou:", updErr.message);
+    return { ok: false, reason: "update_failed" };
+  }
+
+  try {
+    await admin.from("atlas_timeline_events").insert({
+      opportunity_id: opportunity.id,
+      event_type: "lead_enriquecido",
+      payload: {
+        enrichment_score,
+        current_provider: args.current_provider,
+        willingness_to_change: args.willingness_to_change,
+        best_contact_window: args.best_contact_window,
+        reposition_scheduled_at: repositionAt,
+      },
+      created_at: nowIso,
+    });
+  } catch (e) {
+    console.warn("[enrich-atlas] timeline insert falhou:", (e as any)?.message);
+  }
+
+  console.log("[enrich-atlas] ok", { id: opportunity.id, score: enrichment_score, status: newStatus, reposition_at: repositionAt });
+  return { ok: true, reposition_at: repositionAt, status: newStatus };
+}
+
+
+
 
   // 4) Grava briefing como mensagem de sistema no chat p/ agente ver
   try {
@@ -1695,7 +1831,7 @@ Deno.serve(async (req) => {
         if (atlasLead?.campaign_id && cpf.length === 11) {
           const { data: opp } = await admin
             .from("atlas_opportunities")
-            .select("id, nome, whatsapp, logradouro, numero, bairro, cidade, cep, nap_id, status, score, intent_score")
+            .select("id, nome, whatsapp, logradouro, numero, bairro, cidade, cep, nap_id, status, score, intent_score, current_provider, main_complaints, contract_status, willingness_to_change, best_contact_window, enrichment_score, enriched_at, reposition_count, handoff_at, handoff_conversation_id")
             .eq("campaign_id", atlasLead.campaign_id)
             .eq("cpf", cpf)
             .order("updated_at", { ascending: false })
@@ -1750,7 +1886,23 @@ Deno.serve(async (req) => {
           `- Chame handoff_atlas_comercial APENAS quando houver sinal INEQUÍVOCO de fechamento: cliente aceitou o plano específico apresentado, pediu para agendar visita/instalação, disse 'pode ativar / topo / fecha / quero contratar', ou explicitamente pediu falar com vendedor humano DEPOIS de ver planos.\n` +
           `- NÃO chame em: 'vou pensar', 'depois te falo', 'manda mais detalhes', 'quanto custa?' (primeira vez), 'me passa o link'. Nesses casos, continue conduzindo você mesma.\n` +
           `- Antes de chamar, você DEVE ter apresentado plano + condição comercial e recebido aceite claro. Preencha suggested_plan, intent, interest_level e um summary de 2-4 frases neutro.\n` +
-          `- Depois do handoff, encerre com uma frase curta tipo: "Perfeito, ${nome.split(/\s+/)[0]}! Já passei seus dados pro nosso time comercial e um consultor vai te chamar aqui pra confirmar tudo e agendar. 🙌"`;
+          `- Depois do handoff, encerre com uma frase curta tipo: "Perfeito, ${nome.split(/\s+/)[0]}! Já passei seus dados pro nosso time comercial e um consultor vai te chamar aqui pra confirmar tudo e agendar. 🙌"\n\n` +
+          `## ENRIQUECIMENTO DE LEAD (tool enrich_lead_atlas)\n` +
+          `- SEMPRE que o cliente demonstrar interesse parcial/futuro mas NÃO for fechar agora ('vou pensar', 'meu contrato ainda tá em vigor', 'me chama mês que vem', 'preciso avaliar', 'agora não posso pagar'), chame **enrich_lead_atlas** com o que já ficou claro na conversa (não precisa perguntar tudo se o cliente já falou).\n` +
+          `- Objetivo: coletar provedor atual, principais queixas, situação do contrato, disposição pra trocar, melhor janela pra retorno. Não é obrigatório perguntar cada campo — preencha só o que a conversa revelou; o resto pode ficar em branco.\n` +
+          `- Se disposição=Baixo/Médio → agende reposicionamento (7/14/30 dias) e ENCERRE com frase curta: "Perfeito ${nome.split(/\s+/)[0]}, entendi! Vou te chamar de novo em [janela] com uma condição mais alinhada, tudo bem? 🙌".\n` +
+          `- Se disposição=Alto mas há bloqueio (contrato ativo, ex.): enriquece E ainda tenta apresentar plano para handoff.\n` +
+          `- NÃO chame se o cliente pediu opt-out ("não quero", "pare de mandar mensagens", "descadastra") — nesses casos apenas confirme o descadastro sem chamar tool.\n` +
+          (atlasOpportunity?.enriched_at ? (
+            `\n## LEAD JÁ ENRIQUECIDO EM CONTATO ANTERIOR — 2ª RODADA (personalize!)\n` +
+            `- Provedor atual: ${atlasOpportunity.current_provider ?? "—"}\n` +
+            `- Queixas conhecidas: ${atlasOpportunity.main_complaints ?? "—"}\n` +
+            `- Situação do contrato: ${atlasOpportunity.contract_status ?? "—"}\n` +
+            `- Disposição p/ trocar: ${atlasOpportunity.willingness_to_change ?? "—"}\n` +
+            `- Janela combinada: ${atlasOpportunity.best_contact_window ?? "—"}\n` +
+            `- Rodadas de reposicionamento anteriores: ${atlasOpportunity.reposition_count ?? 0}\n` +
+            `INSTRUÇÕES: comece a conversa reconhecendo o histórico — ex.: "Oi ${nome.split(/\s+/)[0]}! Você me falou que tá com [provedor] e reclamava de [queixa]. Como tá agora? Consegui fechar uma condição melhor pra você." — foque nas objeções conhecidas. Se willingness=Alto, vá direto para plano+fechamento. Se Médio, explore mais antes de qualificar. Se Baixo, apenas valide timing e, se não avançar, chame enrich_lead_atlas novamente com nova janela.`
+          ) : "");
         console.log("[persona] ATLAS_PILOT ativada", { conversation_id, campaign_lead_id: atlasLead?.id, campaign_id: atlasLead?.campaign_id });
       } catch (e) {
         console.warn("[persona] atlas pilot detect failed:", (e as any)?.message);
@@ -2164,6 +2316,29 @@ IMPORTANTE: nunca exponha IDs internos, motivo de cancelamento detalhado ou dado
                 args: fargs,
               });
               result = { ok: atlasRes.ok, reason: atlasRes.reason };
+            }
+          } else if (fname === "enrich_lead_atlas") {
+            if (!isAtlasPilotConversation || !atlasOpportunity) {
+              result = { ok: false, reason: "not_atlas_context" };
+            } else {
+              const enrRes = await executeEnrichLeadAtlas({
+                admin,
+                opportunity: atlasOpportunity,
+                atlasLead,
+                conversationId: conversation_id,
+                phone,
+                args: fargs,
+              });
+              result = enrRes;
+              // Reflete no contexto em memória para a próxima iteração.
+              if (enrRes.ok) {
+                atlasOpportunity = {
+                  ...atlasOpportunity,
+                  ...fargs,
+                  enriched_at: new Date().toISOString(),
+                  status: enrRes.status ?? atlasOpportunity.status,
+                };
+              }
             }
           } else if (fname === "handoff_commercial") {
             if (isAtlasPilotConversation && atlasOpportunity) {
