@@ -10,9 +10,10 @@ import {
   emptyStateClass,
   sectionTitleClass,
 } from "@/lib/theme";
-import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon, Handshake, Trophy, Sparkles, Gauge, CalendarClock } from "lucide-react";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon, Handshake, Trophy, Sparkles, Gauge, CalendarClock, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AtlasIntelligencePanel, HowItWorksDialog, LeadIntelligenceBadge } from "@/components/atlas/AtlasIntelligencePanel";
 
 const NAP_ID = "1096";
 const CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
