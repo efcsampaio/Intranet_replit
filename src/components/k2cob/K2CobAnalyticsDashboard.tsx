@@ -33,6 +33,7 @@ import {
 import { useK2CobAnalytics } from "@/hooks/useK2CobAnalytics";
 import K2CobMesBreakdownModal from "./K2CobMesBreakdownModal";
 import K2CobChurnVigenteMotivosModal from "./K2CobChurnVigenteMotivosModal";
+import K2CobProjecaoComparativo from "./K2CobProjecaoComparativo";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -382,6 +383,8 @@ export default function K2CobAnalyticsDashboard() {
           </BarChart>
         </ResponsiveContainer>
       </Card>
+
+      <K2CobProjecaoComparativo />
 
       <p className="text-[11px] text-muted-foreground">
         Dados agregados. Nenhuma informação individual de cliente é exibida nesta tela.
