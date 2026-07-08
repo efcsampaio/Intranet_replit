@@ -24,6 +24,7 @@ const ROLES: { value: UserRole; label: string }[] = [
   { value: "rh", label: "RH" },
   { value: "noc", label: "NOC" },
   { value: "supervisor", label: "Supervisor" },
+  { value: "hd1", label: "HD1" },
 ];
 
 interface EditState {
