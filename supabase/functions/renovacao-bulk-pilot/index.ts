@@ -208,7 +208,7 @@ Deno.serve(async (req) => {
       : ["pendente"];
     const { data: pool, error: poolErr } = await admin
       .from("contratos_renovacao")
-      .select("id, ixc_cliente_id, ixc_contrato_id, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao, ultimo_contato_at")
+      .select("id, ixc_cliente_id, ixc_contrato_id, id_filial, cliente_nome, cliente_telefone, plano_nome, dias_para_vencer, status_negociacao, status_contrato, status_internet, data_expiracao, ultimo_contato_at")
       .in("plano_nome", planos)
       .in("status_negociacao", statusList)
       .eq("status_contrato", "A")
