@@ -130,17 +130,30 @@ Deno.serve(async (req) => {
       renovHora = new Set(((renovsHora as any[]) ?? []).map((r) => String(r.ixc_contrato_id || "").trim()).filter(Boolean)).size;
     }
 
-    // 4) Pool elegível restante (virgens) plano 200 MEGAS — sempre "agora"
+    // 4) Pool elegível restante (virgens) — mesmos planos do cron bulk-pilot
+    // (renovacao-bulk-pilot-auto-hourly): 400 MEGAS, 400 MEGAS PLUS,
+    // 200 MEGAS PLUS, 200 MEGAS.
     const hojeISO = new Date().toISOString().slice(0, 10);
-    const { count: virgens } = await admin
-      .from("contratos_renovacao")
-      .select("id", { count: "exact", head: true })
-      .eq("plano_nome", "200 MEGAS")
-      .eq("status_negociacao", "pendente")
-      .eq("status_contrato", "A")
-      .eq("status_internet", "A")
-      .lte("data_expiracao", hojeISO)
-      .is("ultimo_contato_at", null);
+    const PLANOS_PILOTO = ["400 MEGAS", "400 MEGAS PLUS", "200 MEGAS PLUS", "200 MEGAS"];
+    const virgensPorPlano: Record<string, number> = {};
+    let virgens = 0;
+    for (const plano of PLANOS_PILOTO) {
+      const { count } = await admin
+        .from("contratos_renovacao")
+        .select("id", { count: "exact", head: true })
+        .eq("plano_nome", plano)
+        .eq("status_negociacao", "pendente")
+        .eq("status_contrato", "A")
+        .eq("status_internet", "A")
+        .lte("data_expiracao", hojeISO)
+        .is("ultimo_contato_at", null);
+      virgensPorPlano[plano] = count ?? 0;
+      virgens += count ?? 0;
+    }
+    const virgensBreak = PLANOS_PILOTO
+      .filter((p) => virgensPorPlano[p] > 0)
+      .map((p) => `${p.replace(" MEGAS", "MB")}: ${virgensPorPlano[p]}`)
+      .join(" · ") || "0";
 
     // 4.1) Fila restante para 2ª chamada: outreach de 1ª chamada com sent_at
     // entre 24h e 7d atrás, sem interação, ainda pendente. Espelha a regra
@@ -190,7 +203,8 @@ Deno.serve(async (req) => {
         `Disparos: *${dia.total}* (1ª: ${dia.primeira} | 2ª: ${dia.segunda}) | Falhas: ${dia.falhas}\n` +
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
-        `📥 Fila restante: *${filaTotal}* (1ª virgens: ${virgens ?? 0} | 2ª chamada 24h–7d: ${fila2a})\n` +
+        `📥 Fila restante: *${filaTotal}* (1ª virgens: ${virgens} | 2ª chamada 24h–7d: ${fila2a})\n` +
+        `Virgens por plano: ${virgensBreak}\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     } else {
       const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
@@ -205,8 +219,8 @@ Deno.serve(async (req) => {
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `📥 *Fila restante*: *${filaTotal}*\n` +
-        `1ª chamada (virgens 200MB): ${virgens ?? 0} | 2ª chamada (24h–7d): ${fila2a}\n` +
-        
+        `1ª chamada (virgens): ${virgens} | 2ª chamada (24h–7d): ${fila2a}\n` +
+        `Por plano: ${virgensBreak}\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     }
 
