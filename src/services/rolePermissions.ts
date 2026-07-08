@@ -29,12 +29,43 @@ export const CONFIGURABLE_DASHBOARD_CARDS = [
 
 export const GLOBAL_SIDEBAR_ITEMS: string[] = [];
 
+// Abas configuráveis por perfil (agrupadas por página).
+export const CONFIGURABLE_PAGE_TABS: { pageKey: string; pageLabel: string; tabs: { id: string; label: string }[] }[] = [
+  {
+    pageKey: "dashboard",
+    pageLabel: "Principal",
+    tabs: [
+      { id: "atual", label: "Atual" },
+      { id: "historico", label: "Histórico" },
+    ],
+  },
+  {
+    pageKey: "k2cob",
+    pageLabel: "Cobrança",
+    tabs: [
+      { id: "supervisao", label: "Supervisão" },
+      { id: "analytics", label: "Analytics" },
+    ],
+  },
+  {
+    pageKey: "k2talks",
+    pageLabel: "K2Talks",
+    tabs: [
+      { id: "dashboard", label: "Dashboard" },
+      { id: "atendimento", label: "Atendimento" },
+      { id: "filas", label: "Filas" },
+      { id: "personas", label: "Personas" },
+      { id: "admin", label: "Admin" },
+    ],
+  },
+];
+
 
 export const rolePermissionsService = {
   async listAll(): Promise<RolePermissionRecord[]> {
     const { data, error } = await supabase
       .from("role_permissions" as any)
-      .select("role, sidebar_items, dashboard_cards");
+      .select("role, sidebar_items, dashboard_cards, hidden_tabs");
     if (error) throw error;
     return (data ?? []) as unknown as RolePermissionRecord[];
   },
@@ -42,7 +73,7 @@ export const rolePermissionsService = {
   async getByRole(role: UserRole): Promise<RolePermissionRecord | null> {
     const { data, error } = await supabase
       .from("role_permissions" as any)
-      .select("role, sidebar_items, dashboard_cards")
+      .select("role, sidebar_items, dashboard_cards, hidden_tabs")
       .eq("role", role)
       .maybeSingle();
     if (error) throw error;
@@ -56,3 +87,4 @@ export const rolePermissionsService = {
     if (error) throw error;
   },
 };
+
