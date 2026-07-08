@@ -979,6 +979,12 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <HowItWorksDialog
+        open={howOpen}
+        onOpenChange={(v) => { setHowOpen(v); if (!v) setHowInitialSection(undefined); }}
+        initialSection={howInitialSection}
+      />
     </div>
   );
 }
