@@ -10,9 +10,10 @@ import {
   emptyStateClass,
   sectionTitleClass,
 } from "@/lib/theme";
-import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon, Handshake, Trophy, Sparkles, Gauge, CalendarClock } from "lucide-react";
+import { MessageSquare, Send, Target, Percent, RefreshCw, AlertTriangle, User, Check, CheckCheck, Clock, X as XIcon, Handshake, Trophy, Sparkles, Gauge, CalendarClock, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AtlasIntelligencePanel, HowItWorksDialog, LeadIntelligenceBadge } from "@/components/atlas/AtlasIntelligencePanel";
 
 const NAP_ID = "1096";
 const CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
@@ -199,6 +200,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [detailOpp, setDetailOpp] = useState<Opp | null>(null);
   const [chatOpp, setChatOpp] = useState<Opp | null>(null);
   const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos" | "enriquecidos" | "score_enriq" | "reposicionar">(null);
+  const [howOpen, setHowOpen] = useState(false);
+  const [howInitialSection, setHowInitialSection] = useState<"intelligence" | undefined>(undefined);
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
@@ -450,13 +453,22 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 Monitoramento em tempo real. Atualização automática a cada 10s.
               </p>
             </div>
-            <button
-              onClick={load}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {lastRefresh ? `Atualizado ${lastRefresh.toLocaleTimeString("pt-BR")}` : "Atualizar"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => { setHowInitialSection(undefined); setHowOpen(true); }}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                Como funciona?
+              </button>
+              <button
+                onClick={load}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {lastRefresh ? `Atualizado ${lastRefresh.toLocaleTimeString("pt-BR")}` : "Atualizar"}
+              </button>
+            </div>
           </div>
 
           {/* KPIs */}
@@ -477,6 +489,11 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
             <Kpi label="Score Enriq. Médio" value={loading ? "…" : kpis.scoreEnriquecimento.toFixed(2)} icon={Gauge} tone="cyan" onClick={() => setKpiDrill("score_enriq")} />
             <Kpi label="Aguardando Reposicionamento" value={loading ? "…" : kpis.reposicionar} icon={CalendarClock} tone="amber" onClick={() => setKpiDrill("reposicionar")} />
           </div>
+
+          {/* Atlas Intelligence */}
+          <AtlasIntelligencePanel />
+
+
 
           {/* Timeline */}
           <section className={cardClass}>
@@ -836,6 +853,16 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 </div>
               )}
               {detailOpp.notes && <Field label="Notas" value={detailOpp.notes} colSpan />}
+              <LeadIntelligenceBadge
+                templateName="e_desperta_curiosidade"
+                score={0.2}
+                onOpenHelp={() => {
+                  setDetailOpp(null);
+                  setHowInitialSection("intelligence");
+                  setHowOpen(true);
+                }}
+              />
+
             </div>
           )}
           <DialogFooter className="gap-2 sm:gap-2">
@@ -952,6 +979,12 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <HowItWorksDialog
+        open={howOpen}
+        onOpenChange={(v) => { setHowOpen(v); if (!v) setHowInitialSection(undefined); }}
+        initialSection={howInitialSection}
+      />
     </div>
   );
 }
