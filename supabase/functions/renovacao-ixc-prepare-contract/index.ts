@@ -9,6 +9,7 @@
 // Usa DEVLEM1_API_TOKEN (mesmo token de leitura). PUT em /cliente_contrato/{id}
 // devolvendo o JSON completo do registro com os 3 campos sobrescritos.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { resolvePlanoAlvo } from "../_shared/renovacao-plano-map.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
