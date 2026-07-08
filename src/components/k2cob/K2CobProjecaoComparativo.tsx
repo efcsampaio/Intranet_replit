@@ -140,7 +140,7 @@ export default function K2CobProjecaoComparativo() {
           </div>
           <p className="text-xs text-slate-400 mt-1">
             Foto diária do card "Projeção próximo mês" ({monthLabel(next.y, next.m)}) comparada com o
-            snapshot do mês anterior ({monthLabel(prev.y, prev.m)} → projetava {monthLabel(current.ano, current.mes)}).
+            snapshot do mês anterior ({monthLabel(prev.y, prev.m)} → projetava {monthLabel(current.y, current.m)}).
             Margem de ±{MARGEM} sinaliza estabilidade.
           </p>
         </div>
