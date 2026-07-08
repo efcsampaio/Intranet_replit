@@ -382,12 +382,16 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     );
     const handoffs = opps.filter((o) => !!o.handoff_at);
     const convertidos = opps.filter((o) => o.status === "CLIENTE");
-    return { criadas, disparos, respostas: respostasList, handoffs, convertidos };
+    const enriquecidos = opps.filter((o) => !!o.enriched_at);
+    const reposicionar = opps.filter((o) => o.status === "ENRIQUECIDO_AGUARDANDO_REPOSICIONAMENTO");
+    return { criadas, disparos, respostas: respostasList, handoffs, convertidos, enriquecidos, reposicionar };
   }, [opps, respondedPhones]);
 
   const kpis = useMemo(() => {
     const disparos = oppsByKpi.disparos.length;
     const taxa = disparos > 0 ? (respostas / disparos) * 100 : 0;
+    const scores = oppsByKpi.enriquecidos.map((o) => Number(o.enrichment_score ?? 0));
+    const avgScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
     return {
       criadas: oppsByKpi.criadas.length,
       disparos,
@@ -395,6 +399,9 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       taxa,
       handoffs: oppsByKpi.handoffs.length,
       convertidos: oppsByKpi.convertidos.length,
+      enriquecidos: oppsByKpi.enriquecidos.length,
+      scoreEnriquecimento: avgScore,
+      reposicionar: oppsByKpi.reposicionar.length,
     };
   }, [oppsByKpi, respostas]);
 
