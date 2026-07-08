@@ -671,6 +671,9 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
               {kpiDrill === "taxa" && "Taxa de Resposta — leads que responderam"}
               {kpiDrill === "handoffs" && "Handoffs para K2Talks Comercial"}
               {kpiDrill === "convertidos" && "Clientes Convertidos"}
+              {kpiDrill === "enriquecidos" && "Leads Enriquecidos"}
+              {kpiDrill === "score_enriq" && "Score de Enriquecimento"}
+              {kpiDrill === "reposicionar" && "Aguardando Reposicionamento"}
             </DialogTitle>
           </DialogHeader>
           {(() => {
@@ -680,6 +683,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
               kpiDrill === "respostas" || kpiDrill === "taxa" ? oppsByKpi.respostas :
               kpiDrill === "handoffs" ? oppsByKpi.handoffs :
               kpiDrill === "convertidos" ? oppsByKpi.convertidos :
+              kpiDrill === "enriquecidos" || kpiDrill === "score_enriq" ? oppsByKpi.enriquecidos :
+              kpiDrill === "reposicionar" ? oppsByKpi.reposicionar :
               [];
             if (!list.length) {
               return <div className={cn(emptyStateClass, "my-4")}>Nenhum cliente nessa categoria.</div>;
