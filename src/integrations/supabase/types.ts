@@ -5003,6 +5003,7 @@ export type Database = {
         Row: {
           created_at: string
           dashboard_cards: string[]
+          hidden_tabs: Json
           id: string
           role: Database["public"]["Enums"]["app_role"]
           sidebar_items: string[]
@@ -5011,6 +5012,7 @@ export type Database = {
         Insert: {
           created_at?: string
           dashboard_cards?: string[]
+          hidden_tabs?: Json
           id?: string
           role: Database["public"]["Enums"]["app_role"]
           sidebar_items?: string[]
@@ -5019,6 +5021,7 @@ export type Database = {
         Update: {
           created_at?: string
           dashboard_cards?: string[]
+          hidden_tabs?: Json
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           sidebar_items?: string[]
