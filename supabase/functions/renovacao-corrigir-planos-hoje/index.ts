@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
     const resultados: any[] = [];
 
-    for (const r of candidatos) {
+    async function processar(r: any) {
       const alvo = resolvePlanoAlvo(r.plano_nome, r.id_filial);
       const aplicado = String(r.raw_ixc?.prepare_contract?.changes?.id_vd_contrato ?? "");
       const linha: any = {
@@ -124,10 +124,8 @@ Deno.serve(async (req) => {
         alvo_motivo: alvo?.motivo ?? "sem_mapeamento",
         precisa_corrigir: !!alvo && alvo.plano_novo_id !== aplicado,
       };
+      if (!linha.precisa_corrigir) return linha;
 
-      if (!linha.precisa_corrigir) { resultados.push(linha); continue; }
-
-      // Consulta IXC — pode já ter sido corrigido pelo operador.
       const j = await ixcListar(IXC_TOKEN!, "cliente_contrato", {
         qtype: "cliente_contrato.id", query: r.ixc_contrato_id, oper: "=", page: "1", rp: "1",
       });
@@ -135,11 +133,10 @@ Deno.serve(async (req) => {
       linha.ixc_id_vd_atual = String(atual?.id_vd_contrato ?? "");
       linha.ixc_ja_correto = alvo && linha.ixc_id_vd_atual === alvo.plano_novo_id;
 
-      if (linha.ixc_ja_correto) { resultados.push({ ...linha, acao: "skip_ja_correto" }); continue; }
-      if (apenasCheck)         { resultados.push({ ...linha, acao: "check_only" }); continue; }
-      if (dryRun)              { resultados.push({ ...linha, acao: "would_fix" }); continue; }
+      if (linha.ixc_ja_correto) { linha.acao = "skip_ja_correto"; return linha; }
+      if (apenasCheck)         { linha.acao = "check_only"; return linha; }
+      if (dryRun)              { linha.acao = "would_fix"; return linha; }
 
-      // 2) Corrige no IXC via prepare-contract (só troca plano + reafirma AA).
       try {
         const prep = await fetch(`${SUPABASE_URL}/functions/v1/renovacao-ixc-prepare-contract`, {
           method: "POST",
@@ -154,7 +151,6 @@ Deno.serve(async (req) => {
         linha.prep_error = e?.message ?? String(e);
       }
 
-      // 3) Mensagem de esclarecimento (só se PUT deu certo)
       if (linha.prep_ok && r.cliente_telefone) {
         const firstName = String(r.cliente_nome ?? "").trim().split(/\s+/)[0] || "tudo bem";
         const txt =
@@ -167,7 +163,6 @@ Deno.serve(async (req) => {
         linha.msg_status = s.status;
       }
 
-      // 4) Log em raw_ixc.correcao_planos (mantém histórico)
       try {
         const stamp = new Date().toISOString();
         const rawNext = {
@@ -185,8 +180,15 @@ Deno.serve(async (req) => {
       } catch (e) {
         console.warn("[corrigir-planos] log fail:", (e as any)?.message);
       }
+      return linha;
+    }
 
-      resultados.push(linha);
+    // Processa em paralelo por chunks de 8 (evita saturar IXC).
+    const CHUNK = 8;
+    for (let i = 0; i < candidatos.length; i += CHUNK) {
+      const batch = candidatos.slice(i, i + CHUNK);
+      const out = await Promise.all(batch.map(processar));
+      resultados.push(...out);
     }
 
     const summary = {
