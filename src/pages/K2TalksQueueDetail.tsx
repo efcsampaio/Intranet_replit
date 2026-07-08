@@ -230,11 +230,11 @@ const K2TalksQueueDetail = () => {
 
     const explicitIds = new Set(((agRows as any[]) ?? []).map((a) => a.user_id));
 
-    // Detect queues that use k2cob_agent_presence as source of truth (k2cob, retencao_final, ...)
+    // Only K2Cob uses presence as a supplemental source of truth. Specialized
+    // queues like Retenção Final must show only explicitly linked queue agents.
     const usesK2cobPresence =
       q.key === "k2cob" ||
-      q.key === "retencao_final" ||
-      (q.conversations_table ?? "").startsWith("k2cob_");
+      ((q.conversations_table ?? "").startsWith("k2cob_") && q.key !== "retencao_final");
 
     // Collect presence-only users (active heartbeat) to surface them as "presença"
     let presenceOnlyIds: string[] = [];
