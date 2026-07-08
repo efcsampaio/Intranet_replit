@@ -3452,6 +3452,45 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_projecao_snapshots: {
+        Row: {
+          ano: number
+          created_at: string
+          fonte: string
+          id: string
+          mes: number
+          projetado_cancel: number
+          projetado_retido: number
+          real_cancel: number
+          real_retido: number
+          snapshot_date: string
+        }
+        Insert: {
+          ano: number
+          created_at?: string
+          fonte: string
+          id?: string
+          mes: number
+          projetado_cancel?: number
+          projetado_retido?: number
+          real_cancel?: number
+          real_retido?: number
+          snapshot_date: string
+        }
+        Update: {
+          ano?: number
+          created_at?: string
+          fonte?: string
+          id?: string
+          mes?: number
+          projetado_cancel?: number
+          projetado_retido?: number
+          real_cancel?: number
+          real_retido?: number
+          snapshot_date?: string
+        }
+        Relationships: []
+      }
       k2cob_projecoes_mensais: {
         Row: {
           ano: number
