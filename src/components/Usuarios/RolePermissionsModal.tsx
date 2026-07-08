@@ -175,6 +175,42 @@ const RolePermissionsModal = ({ open, onClose }: Props) => {
                 ))}
               </div>
             </div>
+
+            {/* Abas visíveis por página */}
+            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+              <h3 className="text-sm font-semibold text-slate-100 mb-1">
+                Abas das páginas
+              </h3>
+              <p className="text-[11px] text-slate-500 mb-3">
+                Marque as abas que devem ser <span className="text-slate-300 font-medium">ocultadas</span> para este perfil. Admin sempre enxerga todas.
+              </p>
+              <div className="space-y-4">
+                {CONFIGURABLE_PAGE_TABS.map((page) => (
+                  <div key={page.pageKey}>
+                    <div className="text-xs font-semibold text-cyan-300 mb-1.5">
+                      {page.pageLabel}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 pl-1">
+                      {page.tabs.map((tab) => {
+                        const hidden = (hiddenTabs[page.pageKey] ?? []).includes(tab.id);
+                        return (
+                          <label
+                            key={tab.id}
+                            className="flex items-center gap-2 cursor-pointer rounded-lg px-2 py-1 hover:bg-white/5"
+                          >
+                            <Checkbox
+                              checked={hidden}
+                              onCheckedChange={() => toggleTab(page.pageKey, tab.id)}
+                            />
+                            <span className="text-xs text-slate-300">Ocultar “{tab.label}”</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
