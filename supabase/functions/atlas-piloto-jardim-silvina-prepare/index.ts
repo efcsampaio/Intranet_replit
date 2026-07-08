@@ -95,11 +95,11 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: recent } = await admin
       .from("client_outreach_log" as any)
-      .select("telefone_destino")
+      .select("phone")
       .gte("created_at", since);
     const recentPhones = new Set<string>();
     for (const r of (recent ?? []) as any[]) {
-      const p = normalizeBlacklistPhone(r?.telefone_destino);
+      const p = normalizeBlacklistPhone(r?.phone);
       if (p) recentPhones.add(p);
     }
 
