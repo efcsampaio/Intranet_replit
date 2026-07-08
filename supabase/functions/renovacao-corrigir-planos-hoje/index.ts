@@ -85,10 +85,10 @@ async function ixcPutPlano(token: string, contratoId: string, novoPlanoId: strin
 
 async function sendFreeText(creds: any, phone: string, text: string) {
   // Envio de texto livre via Meta Cloud (janela 24h já aberta hoje).
-  const url = `https://graph.facebook.com/v20.0/${creds.phoneNumberId}/messages`;
+  const url = `https://graph.facebook.com/v21.0/${creds.phoneNumberId}/messages`;
   const r = await fetch(url, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
+    headers: { "Authorization": `Bearer ${creds.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       messaging_product: "whatsapp",
       to: sanitizePhone(phone),
