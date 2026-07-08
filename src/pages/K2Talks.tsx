@@ -171,11 +171,14 @@ const K2Talks = () => {
                   .in("status_negociacao", ["em_negociacao", "pendente", "iniciado"]);
                 counts[q.key] = count ?? 0;
               } else if (q.conversations_table === "retencao_final_alvo") {
+                // Alinhado com a aba Atendimento: conta conversas ativas em k2cob_conversations
+                // (origem='retencao_final'), não alvos de disparo ainda sem resposta.
                 const { count } = await (supabase as any)
-                  .from("retencao_final_alvo")
+                  .from("k2cob_conversations")
                   .select("id", { count: "exact", head: true })
+                  .eq("origem", "retencao_final")
                   .is("assigned_to", null)
-                  .in("status", ["ready", "sent", "responded", "encaminhado"]);
+                  .in("status", ["em_atendimento", "open", "pending", "waiting", "aguardando"]);
                 counts[q.key] = count ?? 0;
               } else {
                 const { count } = await (supabase as any)
