@@ -171,7 +171,7 @@ function DeliveryTick({ status }: { status: string | null }) {
   return <Clock className="h-3 w-3 text-slate-500" aria-label="Pendente" />;
 }
 
-export default function AtlasPiloto() {
+export default function AtlasPiloto({ embedded = false }: { embedded?: boolean } = {}) {
   const [opps, setOpps] = useState<Opp[]>([]);
   const [respostas, setRespostas] = useState(0);
   const [respondedPhones, setRespondedPhones] = useState<Set<string>>(new Set());
@@ -409,6 +409,16 @@ export default function AtlasPiloto() {
     return events;
   }, [events, eventFilter]);
 
+  if (embedded) {
+    return (
+      <div className={pageBgClass}>
+        <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
+          {/* eslint-disable-next-line @typescript-eslint/no-use-before-define */}
+          {renderAtlasPilotoBody()}
+        </main>
+      </div>
+    );
+  }
   return (
     <div className={pageBgClass}>
       <DashboardHeader />
