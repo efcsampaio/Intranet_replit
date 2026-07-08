@@ -255,6 +255,12 @@ const router = createBrowserRouter([
     path: "/atlas",
     element: <SuspenseWrap><ProtectedRoute><AtlasHub /></ProtectedRoute></SuspenseWrap>,
   },
+  {
+    path: "/admin/dispatch-ops",
+    element: <SuspenseWrap><ProtectedRoute><DispatchOps /></ProtectedRoute></SuspenseWrap>,
+  },
+
+
 
 
   {
