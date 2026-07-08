@@ -82,6 +82,7 @@ const STATUS_TONE: Record<string, string> = {
   PERDIDO: "bg-red-500/15 text-red-300 border-red-500/30",
   PERDIDO_K2TALKS: "bg-red-500/15 text-red-300 border-red-500/30",
   REABORDAR: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  ENRIQUECIDO_AGUARDANDO_REPOSICIONAMENTO: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
 };
 
 const fmtDate = (iso: string | null) => {
