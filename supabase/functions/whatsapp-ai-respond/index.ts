@@ -228,6 +228,47 @@ const IXC_TOOLS = [
   {
     type: "function",
     function: {
+      name: "enrich_lead_atlas",
+      description:
+        "ATLAS PILOTO — USE quando o lead demonstrar interesse parcial/futuro mas NÃO estiver pronto para fechar agora ('vou pensar', 'agora não posso', 'me chama depois', 'preciso avaliar', 'meu contrato ainda tá em vigor', 'daqui uns dias', etc.). Ao invés de perder o lead, você coleta dados sobre provedor atual, queixas, situação do contrato e melhor janela de retorno. Isso reposiciona o lead para uma segunda abordagem personalizada mais adiante. NÃO use se o cliente já aceitou fechar (use handoff_atlas_comercial) nem se pediu opt-out explícito. Pode ser chamada em paralelo — o cliente NÃO precisa fornecer todos os campos, preencha só o que já ficou claro na conversa.",
+      parameters: {
+        type: "object",
+        properties: {
+          current_provider: {
+            type: "string",
+            description: "Provedor atual do cliente (Vivo, Claro, Oi, Tim, NET, Sky, Outro, Não sabe). Se não sabe, use 'Não sabe'.",
+          },
+          main_complaints: {
+            type: "string",
+            description: "Principais queixas (velocidade, atendimento, preço, cobertura/instabilidade, contrato/multa, ou combinação). Ex.: 'velocidade e preço'.",
+          },
+          contract_status: {
+            type: "string",
+            enum: ["Ativo", "Vencido", "Sem contrato", "Não sabe"],
+            description: "Situação do contrato atual do cliente.",
+          },
+          willingness_to_change: {
+            type: "string",
+            enum: ["Alto", "Médio", "Baixo"],
+            description: "Alto=quer trocar agora mas tem bloqueio; Médio=avalia mudança em semanas; Baixo=só quer info, sem intenção próxima.",
+          },
+          best_contact_window: {
+            type: "string",
+            enum: ["Imediatamente", "7 dias", "14 dias", "30 dias", "Após análise"],
+            description: "Quando reabordar. 'Imediatamente' força handoff. 'Após análise' = 30 dias.",
+          },
+          summary: {
+            type: "string",
+            description: "Resumo 2-4 frases neutras em pt-BR para o próximo contato/agente: contexto, bloqueio atual, gancho para a próxima abordagem.",
+          },
+        },
+        required: ["summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "send_marketing_material",
       description:
         "Envia um material oficial de marketing (folder de planos, tabela de preços, PDF, imagem promocional) para o cliente via WhatsApp. USE quando o cliente pedir 'manda os planos', 'tem tabela?', 'quais os valores atualizados?', 'me envia o folder', 'quero ver os preços', 'quanto custa?'. Para o folder padrão de planos, use kind='planos_default'. Para outro material, use kind='by_id' + material_id. SEMPRE também responda com uma frase curta no texto (ex.: 'Olha aqui nossos planos 👇').",
