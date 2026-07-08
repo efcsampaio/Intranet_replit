@@ -1001,6 +1001,42 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                         )}
                       >
                         <div>{m.content}</div>
+                        {m.attachment && (() => {
+                          const mime = (m.attachment.mime_type ?? "").toLowerCase();
+                          const isImg = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(m.attachment.url);
+                          const isVid = mime.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(m.attachment.url);
+                          const isAud = mime.startsWith("audio/") || /\.(mp3|ogg|wav|m4a|webm)$/i.test(m.attachment.url);
+                          return (
+                            <div className="mt-2 space-y-1">
+                              {isImg ? (
+                                <a href={m.attachment.url} target="_blank" rel="noreferrer" className="block">
+                                  <img
+                                    src={m.attachment.url}
+                                    alt={m.attachment.title ?? "Anexo enviado"}
+                                    loading="lazy"
+                                    className="rounded-lg border border-white/10 max-h-64 w-auto object-contain bg-slate-900"
+                                  />
+                                </a>
+                              ) : isVid ? (
+                                <video src={m.attachment.url} controls className="rounded-lg border border-white/10 max-h-64 w-full" />
+                              ) : isAud ? (
+                                <audio src={m.attachment.url} controls className="w-full" />
+                              ) : (
+                                <a
+                                  href={m.attachment.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] text-cyan-300 underline"
+                                >
+                                  📎 {m.attachment.title ?? "Anexo"}
+                                </a>
+                              )}
+                              {m.attachment.caption && (
+                                <div className="text-[11px] text-slate-300 italic">{m.attachment.caption}</div>
+                              )}
+                            </div>
+                          );
+                        })()}
                         <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
                           <span>{isLead ? "Lead" : "Elis"}</span>
                           <span>·</span>
