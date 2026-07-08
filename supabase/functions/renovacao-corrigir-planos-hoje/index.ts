@@ -52,12 +52,43 @@ async function ixcListar(token: string, endpoint: string, payload: Record<string
   try { return JSON.parse(t); } catch { return null; }
 }
 
+// Datas DD/MM/YYYY para PUT do IXC (mesma lógica do prepare-contract).
+function convertDates(rec: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const re = /^(\d{4})-(\d{2})-(\d{2})$/;
+  for (const [k, v] of Object.entries(rec)) {
+    if (typeof v === "string") {
+      if (v === "0000-00-00") { out[k] = ""; continue; }
+      const m = v.match(re);
+      if (m) { out[k] = `${m[3]}/${m[2]}/${m[1]}`; continue; }
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
+async function ixcPutPlano(token: string, contratoId: string, novoPlanoId: string, currentRecord: Record<string, unknown>) {
+  const merged = { ...currentRecord, id_vd_contrato: novoPlanoId };
+  const r = await fetch(`${IXC_BASE}/cliente_contrato/${contratoId}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Basic ${btoa(token)}`,
+    },
+    body: JSON.stringify(convertDates(merged)),
+  });
+  const text = await r.text();
+  let parsed: any = null; try { parsed = JSON.parse(text); } catch {}
+  const ok = r.status >= 200 && r.status < 300 && (!parsed || parsed?.type !== "error");
+  return { ok, status: r.status, body: parsed ?? text };
+}
+
 async function sendFreeText(creds: any, phone: string, text: string) {
   // Envio de texto livre via Meta Cloud (janela 24h já aberta hoje).
-  const url = `https://graph.facebook.com/v20.0/${creds.phoneNumberId}/messages`;
+  const url = `https://graph.facebook.com/v21.0/${creds.phoneNumberId}/messages`;
   const r = await fetch(url, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
+    headers: { "Authorization": `Bearer ${creds.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       messaging_product: "whatsapp",
       to: sanitizePhone(phone),
@@ -126,29 +157,36 @@ Deno.serve(async (req) => {
       };
       if (!linha.precisa_corrigir) return linha;
 
-      const j = await ixcListar(IXC_TOKEN!, "cliente_contrato", {
-        qtype: "cliente_contrato.id", query: r.ixc_contrato_id, oper: "=", page: "1", rp: "1",
-      });
-      const atual = Array.isArray(j?.registros) ? j.registros[0] : null;
-      linha.ixc_id_vd_atual = String(atual?.id_vd_contrato ?? "");
-      linha.ixc_ja_correto = alvo && linha.ixc_id_vd_atual === alvo.plano_novo_id;
+      // Se PUT já foi feito com sucesso em rodada anterior, pula IXC e vai só
+      // enviar a msg de esclarecimento (importante para re-run após falha msg).
+      const jaCorrigidoNoDB = r.raw_ixc?.correcao_planos?.prep_ok === true;
+      let atual: any = null;
 
-      if (linha.ixc_ja_correto) { linha.acao = "skip_ja_correto"; return linha; }
-      if (apenasCheck)         { linha.acao = "check_only"; return linha; }
-      if (dryRun)              { linha.acao = "would_fix"; return linha; }
-
-      try {
-        const prep = await fetch(`${SUPABASE_URL}/functions/v1/renovacao-ixc-prepare-contract`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}` },
-          body: JSON.stringify({ ixc_contrato_id: r.ixc_contrato_id, plano_novo_id: alvo!.plano_novo_id }),
+      if (!jaCorrigidoNoDB) {
+        const j = await ixcListar(IXC_TOKEN!, "cliente_contrato", {
+          qtype: "cliente_contrato.id", query: r.ixc_contrato_id, oper: "=", page: "1", rp: "1",
         });
-        const prepJson = await prep.json().catch(() => ({}));
-        linha.prep_ok = prep.ok;
-        linha.prep_body = prepJson;
-      } catch (e: any) {
-        linha.prep_ok = false;
-        linha.prep_error = e?.message ?? String(e);
+        atual = Array.isArray(j?.registros) ? j.registros[0] : null;
+        linha.ixc_id_vd_atual = String(atual?.id_vd_contrato ?? "");
+        linha.ixc_ja_correto = alvo && linha.ixc_id_vd_atual === alvo.plano_novo_id;
+
+        if (linha.ixc_ja_correto) { linha.acao = "skip_ja_correto"; return linha; }
+        if (apenasCheck)         { linha.acao = "check_only"; return linha; }
+        if (dryRun)              { linha.acao = "would_fix"; return linha; }
+
+        try {
+          const put = await ixcPutPlano(IXC_TOKEN!, r.ixc_contrato_id, alvo!.plano_novo_id, atual!);
+          linha.prep_ok = put.ok;
+          linha.prep_status = put.status;
+          if (!put.ok) linha.prep_body = put.body;
+        } catch (e: any) {
+          linha.prep_ok = false;
+          linha.prep_error = e?.message ?? String(e);
+        }
+      } else {
+        linha.prep_ok = true;
+        linha.acao = "msg_only_retry";
+        if (dryRun) return linha;
       }
 
       if (linha.prep_ok && r.cliente_telefone) {
