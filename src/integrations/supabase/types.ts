@@ -6317,6 +6317,7 @@ export type Database = {
         | "supervisor"
         | "cobranca"
         | "pap"
+        | "hd1"
       atlas_action_status:
         | "pendente"
         | "em_andamento"
@@ -6567,6 +6568,7 @@ export const Constants = {
         "supervisor",
         "cobranca",
         "pap",
+        "hd1",
       ],
       atlas_action_status: [
         "pendente",
