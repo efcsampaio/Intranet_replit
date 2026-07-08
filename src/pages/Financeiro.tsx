@@ -45,6 +45,17 @@ const Financeiro = () => {
     }
   };
 
+  if (adminLoading) {
+    return (
+      <div className={pageBgClass + " flex items-center justify-center min-h-screen"}>
+        <p className="text-slate-400">Verificando permissões…</p>
+      </div>
+    );
+  }
+  if (!isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
     <div className="min-h-screen bg-[#02060f] text-slate-100">
       <DashboardHeader onMenuToggle={() => setMobileOpen(true)} />
