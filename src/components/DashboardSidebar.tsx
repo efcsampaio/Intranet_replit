@@ -12,8 +12,6 @@ import {
   MonitorCog,
   Headset,
   MessagesSquare,
-  Radar,
-  Music,
   Bot,
   X,
 } from "lucide-react";
