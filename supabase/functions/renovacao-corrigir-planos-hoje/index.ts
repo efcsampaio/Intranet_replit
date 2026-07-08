@@ -52,6 +52,37 @@ async function ixcListar(token: string, endpoint: string, payload: Record<string
   try { return JSON.parse(t); } catch { return null; }
 }
 
+// Datas DD/MM/YYYY para PUT do IXC (mesma lógica do prepare-contract).
+function convertDates(rec: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const re = /^(\d{4})-(\d{2})-(\d{2})$/;
+  for (const [k, v] of Object.entries(rec)) {
+    if (typeof v === "string") {
+      if (v === "0000-00-00") { out[k] = ""; continue; }
+      const m = v.match(re);
+      if (m) { out[k] = `${m[3]}/${m[2]}/${m[1]}`; continue; }
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
+async function ixcPutPlano(token: string, contratoId: string, novoPlanoId: string, currentRecord: Record<string, unknown>) {
+  const merged = { ...currentRecord, id_vd_contrato: novoPlanoId };
+  const r = await fetch(`${IXC_BASE}/cliente_contrato/${contratoId}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Basic ${btoa(token)}`,
+    },
+    body: JSON.stringify(convertDates(merged)),
+  });
+  const text = await r.text();
+  let parsed: any = null; try { parsed = JSON.parse(text); } catch {}
+  const ok = r.status >= 200 && r.status < 300 && (!parsed || parsed?.type !== "error");
+  return { ok, status: r.status, body: parsed ?? text };
+}
+
 async function sendFreeText(creds: any, phone: string, text: string) {
   // Envio de texto livre via Meta Cloud (janela 24h já aberta hoje).
   const url = `https://graph.facebook.com/v20.0/${creds.phoneNumberId}/messages`;
