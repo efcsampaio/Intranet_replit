@@ -557,6 +557,134 @@ export type Database = {
         }
         Relationships: []
       }
+      atlas_intelligence: {
+        Row: {
+          clientes: number
+          computed_at: string
+          conversao_estimada: number
+          created_at: string
+          dimensao: string
+          disparos: number
+          entregues: number
+          flag_exploracao: boolean
+          id: string
+          intervalo_confianca_lower: number
+          intervalo_confianca_upper: number
+          percentual_exploracao: number
+          qualificados: number
+          rank_exploitacao: number
+          respondidos: number
+          score_confianca: number
+          source_run_id: string
+          tamanho_amostra: number
+          taxa_conversao: number
+          taxa_entrega: number
+          taxa_qualificacao: number
+          taxa_resposta: number
+          valor: string
+          versao: number
+        }
+        Insert: {
+          clientes?: number
+          computed_at?: string
+          conversao_estimada?: number
+          created_at?: string
+          dimensao: string
+          disparos?: number
+          entregues?: number
+          flag_exploracao?: boolean
+          id?: string
+          intervalo_confianca_lower?: number
+          intervalo_confianca_upper?: number
+          percentual_exploracao?: number
+          qualificados?: number
+          rank_exploitacao?: number
+          respondidos?: number
+          score_confianca?: number
+          source_run_id: string
+          tamanho_amostra?: number
+          taxa_conversao?: number
+          taxa_entrega?: number
+          taxa_qualificacao?: number
+          taxa_resposta?: number
+          valor: string
+          versao?: number
+        }
+        Update: {
+          clientes?: number
+          computed_at?: string
+          conversao_estimada?: number
+          created_at?: string
+          dimensao?: string
+          disparos?: number
+          entregues?: number
+          flag_exploracao?: boolean
+          id?: string
+          intervalo_confianca_lower?: number
+          intervalo_confianca_upper?: number
+          percentual_exploracao?: number
+          qualificados?: number
+          rank_exploitacao?: number
+          respondidos?: number
+          score_confianca?: number
+          source_run_id?: string
+          tamanho_amostra?: number
+          taxa_conversao?: number
+          taxa_entrega?: number
+          taxa_qualificacao?: number
+          taxa_resposta?: number
+          valor?: string
+          versao?: number
+        }
+        Relationships: []
+      }
+      atlas_intelligence_calibration: {
+        Row: {
+          campaign_lead_id: string | null
+          created_at: string
+          dimensao: string
+          erro: number
+          id: string
+          opportunity_id: number | null
+          previsao: number
+          realizado: number
+          recommendation_id: string | null
+          valor: string
+        }
+        Insert: {
+          campaign_lead_id?: string | null
+          created_at?: string
+          dimensao: string
+          erro: number
+          id?: string
+          opportunity_id?: number | null
+          previsao: number
+          realizado: number
+          recommendation_id?: string | null
+          valor: string
+        }
+        Update: {
+          campaign_lead_id?: string | null
+          created_at?: string
+          dimensao?: string
+          erro?: number
+          id?: string
+          opportunity_id?: number | null
+          previsao?: number
+          realizado?: number
+          recommendation_id?: string | null
+          valor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atlas_intelligence_calibration_recommendation_id_fkey"
+            columns: ["recommendation_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_intelligence"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       atlas_nap_eligibility: {
         Row: {
           active_clients_count: number
@@ -5355,6 +5483,42 @@ export type Database = {
       }
     }
     Views: {
+      atlas_metrics_by_horario: {
+        Row: {
+          clientes: number | null
+          computed_at: string | null
+          disparos: number | null
+          entregues: number | null
+          horario: number | null
+          qualificados: number | null
+          respondidos: number | null
+        }
+        Relationships: []
+      }
+      atlas_metrics_by_template: {
+        Row: {
+          clientes: number | null
+          computed_at: string | null
+          disparos: number | null
+          entregues: number | null
+          qualificados: number | null
+          respondidos: number | null
+          template: string | null
+        }
+        Relationships: []
+      }
+      atlas_metrics_by_tentativa: {
+        Row: {
+          clientes: number | null
+          computed_at: string | null
+          disparos: number | null
+          entregues: number | null
+          qualificados: number | null
+          respondidos: number | null
+          tentativa_numero: number | null
+        }
+        Relationships: []
+      }
       elis_learnings_v: {
         Row: {
           melhor_template: string | null
@@ -5495,6 +5659,7 @@ export type Database = {
           naps_inseridas: number
         }[]
       }
+      atlas_intelligence_refresh_views: { Args: never; Returns: undefined }
       atlas_recommendation_history_stats: {
         Args: { p_tenant?: string }
         Returns: Json
