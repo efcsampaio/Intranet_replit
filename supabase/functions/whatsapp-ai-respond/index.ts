@@ -1831,7 +1831,7 @@ Deno.serve(async (req) => {
         if (atlasLead?.campaign_id && cpf.length === 11) {
           const { data: opp } = await admin
             .from("atlas_opportunities")
-            .select("id, nome, whatsapp, logradouro, numero, bairro, cidade, cep, nap_id, status, score, intent_score")
+            .select("id, nome, whatsapp, logradouro, numero, bairro, cidade, cep, nap_id, status, score, intent_score, current_provider, main_complaints, contract_status, willingness_to_change, best_contact_window, enrichment_score, enriched_at, reposition_count, handoff_at, handoff_conversation_id")
             .eq("campaign_id", atlasLead.campaign_id)
             .eq("cpf", cpf)
             .order("updated_at", { ascending: false })
