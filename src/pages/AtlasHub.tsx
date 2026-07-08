@@ -74,7 +74,7 @@ export default function AtlasHub() {
           {active === "copilot" && <CopilotPage />}
           {active === "radar" && <RadarComercialPage />}
           {active === "maestro" && <MaestroPage />}
-          {active === "piloto" && <AtlasPilotoPageInner />}
+          {active === "piloto" && <AtlasPilotoPageInner embedded />}
         </Suspense>
       </div>
     </div>
