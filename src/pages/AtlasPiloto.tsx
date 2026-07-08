@@ -490,6 +490,11 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
             <Kpi label="Aguardando Reposicionamento" value={loading ? "…" : kpis.reposicionar} icon={CalendarClock} tone="amber" onClick={() => setKpiDrill("reposicionar")} />
           </div>
 
+          {/* Atlas Intelligence */}
+          <AtlasIntelligencePanel />
+
+
+
           {/* Timeline */}
           <section className={cardClass}>
             <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
