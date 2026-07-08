@@ -41,6 +41,7 @@ const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   noc: ["vendas", "agenda-instalacoes"],
   supervisor: ["home", "vendas", "crm", "agenda-instalacoes", "historico"],
   cobranca: ["k2cob", "ixc"],
+  hd1: ["home", "k2talks"],
 };
 
 function buildUser(
