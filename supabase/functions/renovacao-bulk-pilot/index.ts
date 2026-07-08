@@ -367,9 +367,21 @@ Deno.serve(async (req) => {
 
           const phone = sanitizePhone(phoneRaw);
           const firstName = (row.cliente_nome || "").trim().split(/\s+/)[0] || "tudo bem";
-          // Piloto 200MB: presente de +100Mega → 300Mega
-          const velocidadeAtual = "200";
-          const velocidadeNova = "300";
+          // Deriva velocidade atual/nova do plano do próprio contrato.
+          // Se o plano_nome não é numérico reconhecível, pula (não arrisca mandar "de 200→300" errado).
+          const megaAtualNum = Number(extractMegaAtual(row.plano_nome) ?? "0");
+          if (!megaAtualNum) {
+            failed++;
+            await admin.from("renovacao_outreach").insert({
+              renovacao_id: row.id, ixc_contrato_id: row.ixc_contrato_id, ixc_cliente_id: row.ixc_cliente_id,
+              phone: phoneRaw, persona: "Cecilia", status: "failed",
+              failure_category: "config", failure_reason: `plano_nome_invalido: ${row.plano_nome}`,
+              triggered_by: actorId, metadata: { pilot_run_id: runId },
+            });
+            continue;
+          }
+          const velocidadeAtual = String(megaAtualNum);
+          const velocidadeNova = String(megaAtualNum + 100);
           const result = await sendTemplate({
             creds: creds!,
             phone,
