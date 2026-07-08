@@ -581,13 +581,16 @@ const K2TalksQueueDetail = () => {
           (c) => isClosed(c.status_negociacao) && c.ultimo_contato_at && c.ultimo_contato_at >= startOfMonthSP,
         ).length;
       } else if (q.conversations_table === "retencao_final_alvo") {
+        // Alinhado com a aba Atendimento: usa k2cob_conversations (origem='retencao_final'),
+        // não a base de alvos de disparo (retencao_final_alvo).
         const { data } = await (supabase as any)
-          .from("retencao_final_alvo")
+          .from("k2cob_conversations")
           .select("id,status,assigned_to,last_message_at,created_at")
+          .eq("origem", "retencao_final")
           .limit(2000);
         const list = ((data as any[]) ?? []);
         const isClosed = (s: string) =>
-          ["retido", "perdido", "encerrado", "cancelado", "finalizado"].includes((s || "").toLowerCase());
+          ["encerrada", "encerrado", "finalizado", "cancelado", "perdido"].includes((s || "").toLowerCase());
         fila = list.filter((c) => !c.assigned_to && !isClosed(c.status)).length;
         emAt = list.filter((c) => c.assigned_to && !isClosed(c.status)).length;
         aguardPag = 0;
