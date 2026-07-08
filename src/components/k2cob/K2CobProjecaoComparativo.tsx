@@ -243,6 +243,3 @@ export default function K2CobProjecaoComparativo() {
     </Card>
   );
 }
-
-// Recharts Cell precisa ser importado separadamente
-import { Cell } from "recharts";
