@@ -453,14 +453,22 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 Monitoramento em tempo real. Atualização automática a cada 10s.
               </p>
             </div>
-            <button
-              onClick={load}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {lastRefresh ? `Atualizado ${lastRefresh.toLocaleTimeString("pt-BR")}` : "Atualizar"}
-            </button>
-          </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => { setHowInitialSection(undefined); setHowOpen(true); }}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                Como funciona?
+              </button>
+              <button
+                onClick={load}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {lastRefresh ? `Atualizado ${lastRefresh.toLocaleTimeString("pt-BR")}` : "Atualizar"}
+              </button>
+            </div>
 
           {/* KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
