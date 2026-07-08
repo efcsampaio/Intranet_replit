@@ -362,7 +362,7 @@ Deno.serve(async (req) => {
         inseridos,
         atualizados,
         removidos: removidos ?? 0,
-        detalhes: { ca: contratosCA.length, fa: contratosFA.length, elapsed_ms: Date.now() - startedAt },
+        detalhes: { ca: contratosCA.length, fa: contratosFA.length, fantasmas: fantasmas ?? 0, elapsed_ms: Date.now() - startedAt },
       }).eq("id", runId);
     }
 
