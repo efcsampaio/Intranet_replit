@@ -8,6 +8,7 @@ import { getCloudCredentials, sendTemplate, sanitizePhone } from "../_shared/wha
 import { checkOutboundAndLog as checkOutbound, logOutbound } from "../_shared/outbound-guard.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { botDispatchGuard } from "../_shared/business-hours.ts";
+import { extractMegaAtual } from "../_shared/renovacao-plano-map.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
