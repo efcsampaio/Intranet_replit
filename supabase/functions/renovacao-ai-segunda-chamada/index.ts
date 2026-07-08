@@ -88,9 +88,13 @@ Deno.serve(async (req) => {
     const cutoffMin = new Date(Date.now() - max_hours * 3600 * 1000).toISOString();
 
     // Carrega outreach dentro da janela [max_hours..min_hours] atrás (mais recente primeiro).
+    // Filtra apenas 1ª chamada — sem isso, rows de 2ª chamada dominam o cap de 1000
+    // do PostgREST e escondem os candidatos elegíveis (bug diagnosticado em 08/07/2026,
+    // relatório mostrava fila de 508 mas função só encontrava 1 candidato).
     let query = admin
       .from("renovacao_outreach")
       .select("phone, renovacao_id, ixc_cliente_id, ixc_contrato_id, sent_at, metadata, contratos_renovacao(cliente_nome, status_negociacao, data_renovacao_ixc, data_renovacao_efetiva)")
+      .eq("template_name", "renovacao_presente_mega_v1")
       .lte("sent_at", cutoffMax)
       .gte("sent_at", cutoffMin)
       .order("sent_at", { ascending: false });
