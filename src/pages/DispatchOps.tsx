@@ -9,6 +9,7 @@ import CampaignCard from "@/components/dispatch-ops/CampaignCard";
 import AlertBanner from "@/components/dispatch-ops/AlertBanner";
 import SpamOverlapCard from "@/components/dispatch-ops/SpamOverlapCard";
 import ExecutiveSummary from "@/components/dispatch-ops/ExecutiveSummary";
+import { CalendarMonthView } from "@/components/dispatch-ops/calendar/CalendarMonthView";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { pageBgClass } from "@/lib/theme";
 
@@ -92,7 +93,9 @@ export default function DispatchOps() {
             <TabsList className="bg-white/5 border border-white/10">
               <TabsTrigger value="painel">Painel</TabsTrigger>
               <TabsTrigger value="resumo">Resumo Executivo</TabsTrigger>
+              <TabsTrigger value="calendario">Calendário de disparos</TabsTrigger>
             </TabsList>
+
 
             <TabsContent value="painel" className="space-y-4 mt-0">
               {data && (
@@ -134,6 +137,10 @@ export default function DispatchOps() {
 
             <TabsContent value="resumo" className="mt-0">
               <ExecutiveSummary />
+            </TabsContent>
+
+            <TabsContent value="calendario" className="mt-0">
+              <CalendarMonthView />
             </TabsContent>
           </Tabs>
         </div>

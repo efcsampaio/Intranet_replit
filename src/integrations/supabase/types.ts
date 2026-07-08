@@ -2295,6 +2295,131 @@ export type Database = {
         }
         Relationships: []
       }
+      dispatch_calendar_lead_carryover: {
+        Row: {
+          campaign_key: string
+          created_at: string
+          from_date: string
+          id: string
+          lead_ref: Json
+          mailling: string | null
+          reason: string
+          to_date: string
+        }
+        Insert: {
+          campaign_key: string
+          created_at?: string
+          from_date: string
+          id?: string
+          lead_ref?: Json
+          mailling?: string | null
+          reason: string
+          to_date: string
+        }
+        Update: {
+          campaign_key?: string
+          created_at?: string
+          from_date?: string
+          id?: string
+          lead_ref?: Json
+          mailling?: string | null
+          reason?: string
+          to_date?: string
+        }
+        Relationships: []
+      }
+      dispatch_calendar_reschedule_rules: {
+        Row: {
+          active: boolean
+          campaign_key: string
+          created_at: string
+          id: string
+          max_retries: number
+          offset_days: number
+          target_mailling: string | null
+          trigger: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          campaign_key: string
+          created_at?: string
+          id?: string
+          max_retries?: number
+          offset_days?: number
+          target_mailling?: string | null
+          trigger: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          campaign_key?: string
+          created_at?: string
+          id?: string
+          max_retries?: number
+          offset_days?: number
+          target_mailling?: string | null
+          trigger?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      dispatch_calendar_schedule: {
+        Row: {
+          auto_generated: boolean
+          campaign_key: string
+          cap: number
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          scheduled_date: string
+          source_schedule_id: string | null
+          status: string
+          updated_at: string
+          window_end: string
+          window_start: string
+        }
+        Insert: {
+          auto_generated?: boolean
+          campaign_key: string
+          cap?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          scheduled_date: string
+          source_schedule_id?: string | null
+          status?: string
+          updated_at?: string
+          window_end?: string
+          window_start?: string
+        }
+        Update: {
+          auto_generated?: boolean
+          campaign_key?: string
+          cap?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          scheduled_date?: string
+          source_schedule_id?: string | null
+          status?: string
+          updated_at?: string
+          window_end?: string
+          window_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispatch_calendar_schedule_source_schedule_id_fkey"
+            columns: ["source_schedule_id"]
+            isOneToOne: false
+            referencedRelation: "dispatch_calendar_schedule"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       elis_evaluations: {
         Row: {
           auto_generated: boolean
