@@ -923,7 +923,102 @@ async function executeHandoffAtlas(opts: {
     });
   } catch (e) {
     console.warn("[handoff-atlas] timeline insert falhou", (e as any)?.message);
+}
+
+// ============ ENRIQUECIMENTO ATLAS PILOTO ============
+const CONTACT_WINDOW_DAYS: Record<string, number> = {
+  "Imediatamente": 0,
+  "7 dias": 7,
+  "14 dias": 14,
+  "30 dias": 30,
+  "Após análise": 30,
+};
+
+async function executeEnrichLeadAtlas(opts: {
+  admin: any;
+  opportunity: any;
+  atlasLead: any;
+  conversationId: string;
+  phone: string;
+  args: {
+    current_provider?: string;
+    main_complaints?: string;
+    contract_status?: string;
+    willingness_to_change?: string;
+    best_contact_window?: string;
+    summary?: string;
+  };
+}): Promise<{ ok: boolean; reason?: string; reposition_at?: string | null; status?: string }> {
+  const { admin, opportunity, args } = opts;
+  if (!opportunity?.id) return { ok: false, reason: "no_opportunity" };
+
+  const fields = [
+    args.current_provider, args.main_complaints, args.contract_status,
+    args.willingness_to_change, args.best_contact_window, args.summary,
+  ];
+  const filled = fields.filter((v) => typeof v === "string" && v.trim().length > 0).length;
+  const enrichment_score = Number(((filled / fields.length) * 1.0).toFixed(2));
+
+  const willingness = String(args.willingness_to_change ?? "").trim();
+  const window = String(args.best_contact_window ?? "").trim();
+  const days = CONTACT_WINDOW_DAYS[window] ?? (willingness === "Baixo" ? 30 : 14);
+
+  const nowIso = new Date().toISOString();
+  let repositionAt: string | null = null;
+  let newStatus = opportunity.status ?? "EM_QUALIFICACAO_ELIS";
+
+  // Willingness Alto + janela imediata → deixa fluxo de handoff normal seguir.
+  // Nos demais casos, agenda reposicionamento.
+  if (willingness === "Baixo" || willingness === "Médio" || (willingness === "Alto" && days > 0)) {
+    repositionAt = new Date(Date.now() + Math.max(1, days) * 24 * 3600 * 1000).toISOString();
+    newStatus = "ENRIQUECIDO_AGUARDANDO_REPOSICIONAMENTO";
   }
+
+  const patch: Record<string, unknown> = {
+    current_provider: args.current_provider ?? null,
+    main_complaints: args.main_complaints ?? null,
+    contract_status: args.contract_status ?? null,
+    willingness_to_change: args.willingness_to_change ?? null,
+    best_contact_window: args.best_contact_window ?? null,
+    enrichment_score,
+    enriched_at: nowIso,
+    reposition_scheduled_at: repositionAt,
+    reposition_reason: repositionAt ? "Lead enriquecido, aguardando melhor momento" : null,
+    status: newStatus,
+    last_contact_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  const { error: updErr } = await admin
+    .from("atlas_opportunities").update(patch).eq("id", opportunity.id);
+  if (updErr) {
+    console.error("[enrich-atlas] update falhou:", updErr.message);
+    return { ok: false, reason: "update_failed" };
+  }
+
+  try {
+    await admin.from("atlas_timeline_events").insert({
+      opportunity_id: opportunity.id,
+      event_type: "lead_enriquecido",
+      payload: {
+        enrichment_score,
+        current_provider: args.current_provider,
+        willingness_to_change: args.willingness_to_change,
+        best_contact_window: args.best_contact_window,
+        reposition_scheduled_at: repositionAt,
+      },
+      created_at: nowIso,
+    });
+  } catch (e) {
+    console.warn("[enrich-atlas] timeline insert falhou:", (e as any)?.message);
+  }
+
+  console.log("[enrich-atlas] ok", { id: opportunity.id, score: enrichment_score, status: newStatus, reposition_at: repositionAt });
+  return { ok: true, reposition_at: repositionAt, status: newStatus };
+}
+
+
+
 
   // 4) Grava briefing como mensagem de sistema no chat p/ agente ver
   try {
