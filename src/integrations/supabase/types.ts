@@ -5659,6 +5659,7 @@ export type Database = {
           naps_inseridas: number
         }[]
       }
+      atlas_intelligence_refresh_views: { Args: never; Returns: undefined }
       atlas_recommendation_history_stats: {
         Args: { p_tenant?: string }
         Returns: Json
