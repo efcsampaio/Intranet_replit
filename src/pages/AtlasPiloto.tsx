@@ -367,11 +367,66 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       if (cid) {
         const { data } = await supabase
           .from("whatsapp_messages")
-          .select("id,role,content,created_at,status")
+          .select("id,role,content,created_at,status,metadata")
           .eq("conversation_id", cid)
           .order("created_at", { ascending: true })
           .limit(300);
-        convMsgs = (data ?? []) as any;
+        const raw = (data ?? []) as any[];
+
+        // Detecta marketing materials enviados (tool_call send_marketing_material)
+        const kinds = Array.from(new Set(
+          raw.flatMap((m: any) => {
+            const calls = m?.metadata?.tool_calls ?? [];
+            return calls
+              .filter((c: any) => c?.name === "send_marketing_material" && c?.ok !== false)
+              .map((c: any) => String(c?.args?.kind ?? ""))
+              .filter(Boolean);
+          }),
+        ));
+        let matMap: Record<string, Attachment> = {};
+        if (kinds.length) {
+          const { data: mats } = await supabase
+            .from("bot_marketing_materials")
+            .select("kind,file_url,mime_type,caption,title")
+            .in("kind", kinds)
+            .eq("active", true);
+          (mats ?? []).forEach((m: any) => {
+            matMap[m.kind] = {
+              url: m.file_url,
+              mime_type: m.mime_type,
+              caption: m.caption,
+              kind: m.kind,
+              title: m.title,
+            };
+          });
+        }
+
+        convMsgs = raw.map((m: any) => {
+          let attachment: Attachment | null = null;
+          // Assistant enviou material de marketing (imagem/pdf/vídeo)
+          const calls = m?.metadata?.tool_calls ?? [];
+          const matCall = calls.find(
+            (c: any) => c?.name === "send_marketing_material" && c?.ok !== false,
+          );
+          const kind = matCall?.args?.kind;
+          if (kind && matMap[kind]) attachment = matMap[kind];
+          // Lead enviou mídia (imagem, áudio, documento) pelo WhatsApp
+          if (!attachment && m?.metadata?.media_url) {
+            attachment = {
+              url: String(m.metadata.media_url),
+              mime_type: m.metadata.media_type ?? null,
+              caption: null,
+            };
+          }
+          return {
+            id: m.id,
+            role: m.role,
+            content: m.content,
+            created_at: m.created_at,
+            status: m.status,
+            attachment,
+          } as Msg;
+        });
       }
 
       const merged = [...templateMsgs, ...convMsgs].sort(
