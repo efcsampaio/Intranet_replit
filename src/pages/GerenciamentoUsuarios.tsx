@@ -49,13 +49,19 @@ const GerenciamentoUsuarios = () => {
   const [pageSize, setPageSize] = useState(20);
   const onlineUsers = useOnlineUsers();
 
-  if (user?.role !== "admin") {
+  const { loading: adminLoading, isAdmin } = useIsAdmin();
+
+  if (adminLoading) {
     return (
       <div className={pageBgClass + " flex items-center justify-center"}>
-        <p className="text-slate-400">Acesso restrito a administradores.</p>
+        <p className="text-slate-400">Verificando permissões…</p>
       </div>
     );
   }
+  if (!isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
 
   const filtered = (profiles ?? []).filter(
     (p) =>
