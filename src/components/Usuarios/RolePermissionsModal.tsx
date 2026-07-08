@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import {
   CONFIGURABLE_SIDEBAR_ITEMS,
   CONFIGURABLE_DASHBOARD_CARDS,
+  CONFIGURABLE_PAGE_TABS,
 } from "@/services/rolePermissions";
 import { useAllRolePermissions, useUpsertRolePermissions } from "@/hooks/useRolePermissions";
 import type { UserRole } from "@/contexts/AuthContext";
@@ -20,6 +21,8 @@ const ROLES: { value: UserRole; label: string }[] = [
   { value: "rh", label: "RH" },
   { value: "noc", label: "NOC" },
   { value: "supervisor", label: "Supervisor" },
+  { value: "cobranca", label: "Cobrança" },
+  { value: "pap", label: "PAP" },
   { value: "hd1", label: "HD1" },
 ];
 
@@ -35,6 +38,7 @@ const RolePermissionsModal = ({ open, onClose }: Props) => {
   const [selectedRole, setSelectedRole] = useState<UserRole>("comercial");
   const [sidebarItems, setSidebarItems] = useState<string[]>([]);
   const [dashboardCards, setDashboardCards] = useState<string[]>([]);
+  const [hiddenTabs, setHiddenTabs] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
 
   const currentPerm = useMemo(
@@ -45,12 +49,26 @@ const RolePermissionsModal = ({ open, onClose }: Props) => {
   useEffect(() => {
     setSidebarItems(currentPerm?.sidebar_items ?? []);
     setDashboardCards(currentPerm?.dashboard_cards ?? []);
+    setHiddenTabs(currentPerm?.hidden_tabs ?? {});
   }, [currentPerm]);
 
   if (!open) return null;
 
   const toggle = (arr: string[], setArr: (v: string[]) => void, id: string) => {
     setArr(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
+  };
+
+  const toggleTab = (pageKey: string, tabId: string) => {
+    setHiddenTabs((prev) => {
+      const current = prev[pageKey] ?? [];
+      const next = current.includes(tabId)
+        ? current.filter((x) => x !== tabId)
+        : [...current, tabId];
+      const copy = { ...prev };
+      if (next.length === 0) delete copy[pageKey];
+      else copy[pageKey] = next;
+      return copy;
+    });
   };
 
   const handleSave = async () => {
@@ -60,6 +78,7 @@ const RolePermissionsModal = ({ open, onClose }: Props) => {
         role: selectedRole,
         sidebar_items: sidebarItems,
         dashboard_cards: dashboardCards,
+        hidden_tabs: hiddenTabs,
       });
       toast.success(`Permissões do perfil "${selectedRole}" atualizadas.`);
     } catch (e) {
