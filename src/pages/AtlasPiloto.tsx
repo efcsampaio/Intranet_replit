@@ -395,6 +395,14 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     });
   }, [opps, statusFilter, minScore]);
 
+  const oppsTotalPages = Math.max(1, Math.ceil(oppsFiltered.length / OPPS_PAGE_SIZE));
+  useEffect(() => { setOppsPage(1); }, [statusFilter, minScore, opps.length]);
+  const oppsPageSafe = Math.min(oppsPage, oppsTotalPages);
+  const oppsPaged = useMemo(
+    () => oppsFiltered.slice((oppsPageSafe - 1) * OPPS_PAGE_SIZE, oppsPageSafe * OPPS_PAGE_SIZE),
+    [oppsFiltered, oppsPageSafe],
+  );
+
   const statusOptions = useMemo(() => {
     const set = new Set(opps.map((o) => o.status));
     return Array.from(set);
