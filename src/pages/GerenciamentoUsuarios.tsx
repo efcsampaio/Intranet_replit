@@ -24,6 +24,8 @@ const ROLES: { value: UserRole; label: string }[] = [
   { value: "rh", label: "RH" },
   { value: "noc", label: "NOC" },
   { value: "supervisor", label: "Supervisor" },
+  { value: "cobranca", label: "Cobrança" },
+  { value: "pap", label: "PAP" },
   { value: "hd1", label: "HD1" },
 ];
 
