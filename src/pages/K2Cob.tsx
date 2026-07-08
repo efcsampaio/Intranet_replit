@@ -256,18 +256,30 @@ const K2Cob = () => {
 
           {isSupervisorView ? (
             (user?.role === "admin" || user?.email?.toLowerCase() === DEV_USER_EMAIL) ? (
-              <Tabs defaultValue="supervisao" className="w-full">
-                <TabsList className="mb-3">
-                  <TabsTrigger value="supervisao">Supervisão</TabsTrigger>
-                  <TabsTrigger value="analytics">Analytics</TabsTrigger>
-                </TabsList>
-                <TabsContent value="supervisao" className="mt-0">
-                  <K2CobSupervisorDashboard />
-                </TabsContent>
-                <TabsContent value="analytics" className="mt-0">
-                  <K2CobAnalyticsDashboard />
-                </TabsContent>
-              </Tabs>
+              (() => {
+                const hidden = new Set(user?.hiddenTabs?.k2cob ?? []);
+                const showAnalytics = !hidden.has("analytics");
+                const showSupervisao = !hidden.has("supervisao");
+                if (!showAnalytics && showSupervisao) return <K2CobSupervisorDashboard />;
+                return (
+                  <Tabs defaultValue="supervisao" className="w-full">
+                    <TabsList className="mb-3">
+                      {showSupervisao && <TabsTrigger value="supervisao">Supervisão</TabsTrigger>}
+                      {showAnalytics && <TabsTrigger value="analytics">Analytics</TabsTrigger>}
+                    </TabsList>
+                    {showSupervisao && (
+                      <TabsContent value="supervisao" className="mt-0">
+                        <K2CobSupervisorDashboard />
+                      </TabsContent>
+                    )}
+                    {showAnalytics && (
+                      <TabsContent value="analytics" className="mt-0">
+                        <K2CobAnalyticsDashboard />
+                      </TabsContent>
+                    )}
+                  </Tabs>
+                );
+              })()
             ) : (
               <K2CobSupervisorDashboard />
             )
