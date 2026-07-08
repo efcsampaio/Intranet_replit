@@ -131,8 +131,8 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const isCobranca = user?.role === "cobranca";
   const strictSidebar = isNoc || isSupervisor || isCobranca;
 
-  // Itens gated mesmo para admin — liberados apenas via sidebar_items explícito.
-  const ADMIN_GATED = new Set<MenuId>(["atlas"]);
+
+
 
   const allowedMenuItems = menuItems.filter((item) => {
     if (item.id === "atlas") {
