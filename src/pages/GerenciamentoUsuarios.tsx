@@ -5,6 +5,8 @@ import ResetPasswordModal from "@/components/Usuarios/ResetPasswordModal";
 import RolePermissionsModal from "@/components/Usuarios/RolePermissionsModal";
 import SecurityEventsModal from "@/components/Usuarios/SecurityEventsModal";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { Navigate } from "react-router-dom";
 import { useProfiles, useUpdateProfile } from "@/hooks/useProfiles";
 import { useOnlineUsers } from "@/hooks/useSessionMonitor";
 import type { UserRole } from "@/contexts/AuthContext";
@@ -47,13 +49,19 @@ const GerenciamentoUsuarios = () => {
   const [pageSize, setPageSize] = useState(20);
   const onlineUsers = useOnlineUsers();
 
-  if (user?.role !== "admin") {
+  const { loading: adminLoading, isAdmin } = useIsAdmin();
+
+  if (adminLoading) {
     return (
       <div className={pageBgClass + " flex items-center justify-center"}>
-        <p className="text-slate-400">Acesso restrito a administradores.</p>
+        <p className="text-slate-400">Verificando permissões…</p>
       </div>
     );
   }
+  if (!isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
 
   const filtered = (profiles ?? []).filter(
     (p) =>

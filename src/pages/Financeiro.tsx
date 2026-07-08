@@ -1,19 +1,22 @@
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useState } from "react";
+import { Navigate } from "react-router-dom";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { DollarSign, RefreshCw } from "lucide-react";
 import { useCancelamentosMes } from "@/hooks/useCancelamentosMes";
 import KpisFinanceiroCards from "@/components/Financeiro/KpisFinanceiroCards";
-import { sectionTitleClass } from "@/lib/theme";
+import { sectionTitleClass, pageBgClass } from "@/lib/theme";
 import { Button } from "@/components/ui/button";
 import { useQueryClient, useIsFetching } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 
 const Financeiro = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const queryClient = useQueryClient();
   const isFetching = useIsFetching() > 0;
+  const { loading: adminLoading, isAdmin } = useIsAdmin();
 
   const today = new Date();
   const startDate = format(startOfMonth(today), "yyyy-MM-dd");
@@ -41,6 +44,17 @@ const Financeiro = () => {
       toast.error("Erro ao atualizar");
     }
   };
+
+  if (adminLoading) {
+    return (
+      <div className={pageBgClass + " flex items-center justify-center min-h-screen"}>
+        <p className="text-slate-400">Verificando permissões…</p>
+      </div>
+    );
+  }
+  if (!isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#02060f] text-slate-100">
