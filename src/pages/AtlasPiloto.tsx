@@ -504,7 +504,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                       </td>
                     </tr>
                   )}
-                  {oppsFiltered.map((o) => (
+                  {oppsPaged.map((o) => (
                     <tr
                       key={o.id}
                       onClick={() => setDetailOpp(o)}
@@ -542,6 +542,33 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 </tbody>
               </table>
             </div>
+            {oppsFiltered.length > 0 && (
+              <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
+                <div>
+                  Mostrando {(oppsPageSafe - 1) * OPPS_PAGE_SIZE + 1}
+                  –{Math.min(oppsPageSafe * OPPS_PAGE_SIZE, oppsFiltered.length)} de {oppsFiltered.length}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setOppsPage((p) => Math.max(1, p - 1))}
+                    disabled={oppsPageSafe <= 1}
+                    className="rounded-lg border border-white/10 bg-slate-900/60 px-2 py-1 text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/[0.06]"
+                  >
+                    Anterior
+                  </button>
+                  <span className="text-slate-300">
+                    Página {oppsPageSafe} / {oppsTotalPages}
+                  </span>
+                  <button
+                    onClick={() => setOppsPage((p) => Math.min(oppsTotalPages, p + 1))}
+                    disabled={oppsPageSafe >= oppsTotalPages}
+                    className="rounded-lg border border-white/10 bg-slate-900/60 px-2 py-1 text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/[0.06]"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
 
