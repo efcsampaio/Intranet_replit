@@ -234,6 +234,8 @@ async function dispatchBucket(
       .from("k2cob_contratos_alvo")
       .select("id, client_name, phone, valor_em_aberto, vencimento_mais_antigo, ixc_client_id, ixc_contract_id, status_label, dias_atraso, data_ativacao")
       .eq("status_label", rule.status)
+      .gt("valor_em_aberto", 0)
+      .not("vencimento_mais_antigo", "is", null)
       .order("dias_atraso", { ascending: false })
       .range(offset, offset + PAGE - 1);
     if (rule.min !== undefined) query = query.gte("dias_atraso", rule.min);

@@ -343,6 +343,17 @@ Deno.serve(async (req) => {
       .delete({ count: "exact" })
       .lt("snapshot_em", cutoff);
 
+    // 4b) Filtro defensivo: remove "fantasmas" — IXC ainda reporta CA/FA mas
+    // não há título em aberto (valor=0 e sem vencimento). Provavelmente já
+    // pagaram e o IXC não atualizou o status_internet. Sem título, não há o
+    // que cobrar e não devem inflar a carteira nem entrar na fila de disparo.
+    const { count: fantasmas } = await sb
+      .from("k2cob_contratos_alvo")
+      .delete({ count: "exact" })
+      .or("valor_em_aberto.eq.0,valor_em_aberto.is.null")
+      .is("vencimento_mais_antigo", null);
+    console.log(`[sync-alvo] fantasmas removidos (sem título aberto): ${fantasmas ?? 0}`);
+
     if (runId) {
       await sb.from("k2cob_sync_runs").update({
         finalizado_em: new Date().toISOString(),
@@ -351,7 +362,7 @@ Deno.serve(async (req) => {
         inseridos,
         atualizados,
         removidos: removidos ?? 0,
-        detalhes: { ca: contratosCA.length, fa: contratosFA.length, elapsed_ms: Date.now() - startedAt },
+        detalhes: { ca: contratosCA.length, fa: contratosFA.length, fantasmas: fantasmas ?? 0, elapsed_ms: Date.now() - startedAt },
       }).eq("id", runId);
     }
 
