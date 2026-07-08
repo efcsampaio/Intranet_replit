@@ -57,12 +57,21 @@ type Opp = {
   last_repositioned_at: string | null;
 };
 
+type Attachment = {
+  url: string;
+  mime_type?: string | null;
+  caption?: string | null;
+  kind?: string | null;
+  title?: string | null;
+};
+
 type Msg = {
   id: string;
   role: string;
   content: string;
   created_at: string;
   status: string | null;
+  attachment?: Attachment | null;
 };
 
 type CampaignEvent = {
@@ -358,11 +367,66 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       if (cid) {
         const { data } = await supabase
           .from("whatsapp_messages")
-          .select("id,role,content,created_at,status")
+          .select("id,role,content,created_at,status,metadata")
           .eq("conversation_id", cid)
           .order("created_at", { ascending: true })
           .limit(300);
-        convMsgs = (data ?? []) as any;
+        const raw = (data ?? []) as any[];
+
+        // Detecta marketing materials enviados (tool_call send_marketing_material)
+        const kinds = Array.from(new Set(
+          raw.flatMap((m: any) => {
+            const calls = m?.metadata?.tool_calls ?? [];
+            return calls
+              .filter((c: any) => c?.name === "send_marketing_material" && c?.ok !== false)
+              .map((c: any) => String(c?.args?.kind ?? ""))
+              .filter(Boolean);
+          }),
+        ));
+        let matMap: Record<string, Attachment> = {};
+        if (kinds.length) {
+          const { data: mats } = await supabase
+            .from("bot_marketing_materials")
+            .select("kind,file_url,mime_type,caption,title")
+            .in("kind", kinds)
+            .eq("active", true);
+          (mats ?? []).forEach((m: any) => {
+            matMap[m.kind] = {
+              url: m.file_url,
+              mime_type: m.mime_type,
+              caption: m.caption,
+              kind: m.kind,
+              title: m.title,
+            };
+          });
+        }
+
+        convMsgs = raw.map((m: any) => {
+          let attachment: Attachment | null = null;
+          // Assistant enviou material de marketing (imagem/pdf/vídeo)
+          const calls = m?.metadata?.tool_calls ?? [];
+          const matCall = calls.find(
+            (c: any) => c?.name === "send_marketing_material" && c?.ok !== false,
+          );
+          const kind = matCall?.args?.kind;
+          if (kind && matMap[kind]) attachment = matMap[kind];
+          // Lead enviou mídia (imagem, áudio, documento) pelo WhatsApp
+          if (!attachment && m?.metadata?.media_url) {
+            attachment = {
+              url: String(m.metadata.media_url),
+              mime_type: m.metadata.media_type ?? null,
+              caption: null,
+            };
+          }
+          return {
+            id: m.id,
+            role: m.role,
+            content: m.content,
+            created_at: m.created_at,
+            status: m.status,
+            attachment,
+          } as Msg;
+        });
       }
 
       const merged = [...templateMsgs, ...convMsgs].sort(
@@ -937,6 +1001,42 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                         )}
                       >
                         <div>{m.content}</div>
+                        {m.attachment && (() => {
+                          const mime = (m.attachment.mime_type ?? "").toLowerCase();
+                          const isImg = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(m.attachment.url);
+                          const isVid = mime.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(m.attachment.url);
+                          const isAud = mime.startsWith("audio/") || /\.(mp3|ogg|wav|m4a|webm)$/i.test(m.attachment.url);
+                          return (
+                            <div className="mt-2 space-y-1">
+                              {isImg ? (
+                                <a href={m.attachment.url} target="_blank" rel="noreferrer" className="block">
+                                  <img
+                                    src={m.attachment.url}
+                                    alt={m.attachment.title ?? "Anexo enviado"}
+                                    loading="lazy"
+                                    className="rounded-lg border border-white/10 max-h-64 w-auto object-contain bg-slate-900"
+                                  />
+                                </a>
+                              ) : isVid ? (
+                                <video src={m.attachment.url} controls className="rounded-lg border border-white/10 max-h-64 w-full" />
+                              ) : isAud ? (
+                                <audio src={m.attachment.url} controls className="w-full" />
+                              ) : (
+                                <a
+                                  href={m.attachment.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] text-cyan-300 underline"
+                                >
+                                  📎 {m.attachment.title ?? "Anexo"}
+                                </a>
+                              )}
+                              {m.attachment.caption && (
+                                <div className="text-[11px] text-slate-300 italic">{m.attachment.caption}</div>
+                              )}
+                            </div>
+                          );
+                        })()}
                         <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
                           <span>{isLead ? "Lead" : "Elis"}</span>
                           <span>·</span>
