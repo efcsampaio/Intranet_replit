@@ -121,8 +121,9 @@ export default function DispatchOps() {
               </div>
             </>
           )}
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
+
