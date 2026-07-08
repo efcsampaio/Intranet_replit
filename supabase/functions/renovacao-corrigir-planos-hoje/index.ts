@@ -92,6 +92,8 @@ Deno.serve(async (req) => {
       .from("contratos_renovacao")
       .select("id, ixc_contrato_id, ixc_cliente_id, id_filial, cliente_nome, cliente_telefone, plano_nome, raw_ixc")
       .not("raw_ixc->prepare_contract", "is", null)
+      .gte("updated_at", cutoff.toISOString())
+      .order("updated_at", { ascending: false })
       .limit(limit);
     if (error) throw error;
 
