@@ -180,6 +180,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [minScore, setMinScore] = useState<number>(0);
+  const [oppsPage, setOppsPage] = useState<number>(1);
+  const OPPS_PAGE_SIZE = 10;
   const [eventFilter, setEventFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
@@ -393,6 +395,14 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     });
   }, [opps, statusFilter, minScore]);
 
+  const oppsTotalPages = Math.max(1, Math.ceil(oppsFiltered.length / OPPS_PAGE_SIZE));
+  useEffect(() => { setOppsPage(1); }, [statusFilter, minScore, opps.length]);
+  const oppsPageSafe = Math.min(oppsPage, oppsTotalPages);
+  const oppsPaged = useMemo(
+    () => oppsFiltered.slice((oppsPageSafe - 1) * OPPS_PAGE_SIZE, oppsPageSafe * OPPS_PAGE_SIZE),
+    [oppsFiltered, oppsPageSafe],
+  );
+
   const statusOptions = useMemo(() => {
     const set = new Set(opps.map((o) => o.status));
     return Array.from(set);
@@ -494,7 +504,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                       </td>
                     </tr>
                   )}
-                  {oppsFiltered.map((o) => (
+                  {oppsPaged.map((o) => (
                     <tr
                       key={o.id}
                       onClick={() => setDetailOpp(o)}
@@ -532,6 +542,33 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 </tbody>
               </table>
             </div>
+            {oppsFiltered.length > 0 && (
+              <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
+                <div>
+                  Mostrando {(oppsPageSafe - 1) * OPPS_PAGE_SIZE + 1}
+                  –{Math.min(oppsPageSafe * OPPS_PAGE_SIZE, oppsFiltered.length)} de {oppsFiltered.length}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setOppsPage((p) => Math.max(1, p - 1))}
+                    disabled={oppsPageSafe <= 1}
+                    className="rounded-lg border border-white/10 bg-slate-900/60 px-2 py-1 text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/[0.06]"
+                  >
+                    Anterior
+                  </button>
+                  <span className="text-slate-300">
+                    Página {oppsPageSafe} / {oppsTotalPages}
+                  </span>
+                  <button
+                    onClick={() => setOppsPage((p) => Math.min(oppsTotalPages, p + 1))}
+                    disabled={oppsPageSafe >= oppsTotalPages}
+                    className="rounded-lg border border-white/10 bg-slate-900/60 px-2 py-1 text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/[0.06]"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
 
