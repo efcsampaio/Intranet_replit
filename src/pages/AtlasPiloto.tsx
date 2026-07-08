@@ -853,6 +853,16 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 </div>
               )}
               {detailOpp.notes && <Field label="Notas" value={detailOpp.notes} colSpan />}
+              <LeadIntelligenceBadge
+                templateName="e_desperta_curiosidade"
+                score={0.2}
+                onOpenHelp={() => {
+                  setDetailOpp(null);
+                  setHowInitialSection("intelligence");
+                  setHowOpen(true);
+                }}
+              />
+
             </div>
           )}
           <DialogFooter className="gap-2 sm:gap-2">
