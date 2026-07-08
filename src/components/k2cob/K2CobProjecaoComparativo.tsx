@@ -5,6 +5,7 @@ import { Info, TrendingDown, TrendingUp, Minus, Camera } from "lucide-react";
 import {
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -51,12 +52,8 @@ function statusColor(delta: number) {
 
 export default function K2CobProjecaoComparativo() {
   const today = saoPauloToday();
-  const current = { ano: today.y, mes: today.m };
+  const current = addMonth(today.y, today.m, 0);
   const next = addMonth(today.y, today.m, 1);
-
-  // Buscamos snapshots dos DOIS "próximos meses":
-  // - projeção próximo mês tirada durante o mês atual  → target = mês seguinte
-  // - projeção próximo mês tirada durante o mês passado → target = mês atual
   const prev = addMonth(today.y, today.m, -1);
   const targets = [next, current, prev].map((t) => ({ ano: t.y, mes: t.m }));
 
@@ -80,14 +77,14 @@ export default function K2CobProjecaoComparativo() {
   const compareByFonte = useMemo(() => {
     const map = new Map<ProjecaoFonte, { row: any; date: string }>();
     for (const r of snapshots) {
-      if (r.ano !== current.ano || r.mes !== current.mes) continue;
+      if (r.ano !== current.y || r.mes !== current.m) continue;
       const existing = map.get(r.fonte);
       if (!existing || r.snapshot_date > existing.date) {
         map.set(r.fonte, { row: r, date: r.snapshot_date });
       }
     }
     return map;
-  }, [snapshots, current.ano, current.mes]);
+  }, [snapshots, current.y, current.m]);
 
   const barData = useMemo(() => {
     return FONTES_ORDER.map((fonte) => {
