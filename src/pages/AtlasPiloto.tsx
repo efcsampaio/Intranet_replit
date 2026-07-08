@@ -171,7 +171,7 @@ function DeliveryTick({ status }: { status: string | null }) {
   return <Clock className="h-3 w-3 text-slate-500" aria-label="Pendente" />;
 }
 
-export default function AtlasPiloto() {
+export default function AtlasPiloto({ embedded = false }: { embedded?: boolean } = {}) {
   const [opps, setOpps] = useState<Opp[]>([]);
   const [respostas, setRespostas] = useState(0);
   const [respondedPhones, setRespondedPhones] = useState<Set<string>>(new Set());
@@ -411,9 +411,9 @@ export default function AtlasPiloto() {
 
   return (
     <div className={pageBgClass}>
-      <DashboardHeader />
+      {!embedded && <DashboardHeader />}
       <div className="flex">
-        <DashboardSidebar />
+        {!embedded && <DashboardSidebar />}
         <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>

@@ -12,8 +12,6 @@ import {
   MonitorCog,
   Headset,
   MessagesSquare,
-  Radar,
-  Music,
   Bot,
   X,
 } from "lucide-react";
@@ -26,9 +24,7 @@ type MenuId = "home" | "vendas" | "atlas" | "financeiro" | "historico" | "settin
 const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: boolean; adminOnly?: boolean; route?: string; external?: string }[] = [
   { id: "home", icon: LayoutDashboard, label: "Principal", route: "/dashboard" },
   { id: "vendas", icon: ShoppingCart, label: "Comercial", configurable: true, route: "/comercial" },
-  { id: "atlas", icon: Bot, label: "Copilot", configurable: true, route: "/atlas/copilot" },
-  { id: "atlas", icon: Radar, label: "Radar", configurable: true, route: "/atlas/radar-comercial" },
-  { id: "atlas", icon: Music, label: "Maestro", configurable: true, route: "/atlas/maestro" },
+  { id: "atlas", icon: Bot, label: "Atlas", route: "/atlas" },
   { id: "financeiro", icon: DollarSign, label: "Financeiro", configurable: true, route: "/financeiro" },
   { id: "crm", icon: MessageSquare, label: "CRM", configurable: true, route: "/crm" },
   { id: "ia-analytics", icon: BrainCircuit, label: "IA Analytics", configurable: true, route: "/ia-analytics" },
@@ -39,6 +35,8 @@ const menuItems: { id: MenuId; icon: LucideIcon; label: string; configurable?: b
   { id: "rh", icon: Users, label: "RH", configurable: true, route: "/rh" },
   { id: "usuarios", icon: Users, label: "Usuários", configurable: true, route: "/usuarios" },
 ];
+
+const ATLAS_ALLOWED_EMAIL = "edson@k2network.com.br";
 
 
 
@@ -131,14 +129,15 @@ const DashboardSidebar = ({ mobileOpen = false, onMobileClose, onNavigate }: Das
   const isCobranca = user?.role === "cobranca";
   const strictSidebar = isNoc || isSupervisor || isCobranca;
 
-  // Itens gated mesmo para admin — liberados apenas via sidebar_items explícito.
-  const ADMIN_GATED = new Set<MenuId>(["atlas"]);
+
+
 
   const allowedMenuItems = menuItems.filter((item) => {
-    if (ADMIN_GATED.has(item.id)) {
-      return user?.sidebarItems?.includes(item.id) ?? false;
+    if (item.id === "atlas") {
+      // Atlas hub visível apenas para o Edson.
+      return user?.email?.toLowerCase() === ATLAS_ALLOWED_EMAIL;
     }
-    // Admin: enxerga tudo (exceto os gated acima)
+    // Admin: enxerga tudo
     if (isAdmin) return true;
     // NOC, Supervisor e Cobrança: veem apenas o que está explicitamente liberado em sidebarItems
     if (strictSidebar) return user?.sidebarItems?.includes(item.id) ?? false;

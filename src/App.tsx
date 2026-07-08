@@ -44,6 +44,7 @@ const AtlasMaestro = lazy(() => import("./modules/atlas/maestro/MaestroPage"));
 const AtlasCopilot = lazy(() => import("./modules/atlas/copilot/CopilotPage"));
 const AtlasPilot = lazy(() => import("./modules/atlas/maestro/pilot/PilotControlPage"));
 const AtlasPiloto = lazy(() => import("./pages/AtlasPiloto"));
+const AtlasHub = lazy(() => import("./pages/AtlasHub"));
 
 const RH = lazy(() => import("./pages/RH"));
 
@@ -251,7 +252,7 @@ const router = createBrowserRouter([
   },
   {
     path: "/atlas",
-    element: <Navigate to="/atlas/copilot" replace />,
+    element: <SuspenseWrap><ProtectedRoute><AtlasHub /></ProtectedRoute></SuspenseWrap>,
   },
 
 
