@@ -1253,6 +1253,178 @@ export type Database = {
         }
         Relationships: []
       }
+      campaign_config_audit: {
+        Row: {
+          campaign_key: string
+          changed_at: string
+          changed_by: string | null
+          field: string
+          id: string
+          new_value: Json | null
+          old_value: Json | null
+        }
+        Insert: {
+          campaign_key: string
+          changed_at?: string
+          changed_by?: string | null
+          field: string
+          id?: string
+          new_value?: Json | null
+          old_value?: Json | null
+        }
+        Update: {
+          campaign_key?: string
+          changed_at?: string
+          changed_by?: string | null
+          field?: string
+          id?: string
+          new_value?: Json | null
+          old_value?: Json | null
+        }
+        Relationships: []
+      }
+      campaign_dispatch_config: {
+        Row: {
+          campaign_key: string
+          pausado: boolean
+          payload_override: Json | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          campaign_key: string
+          pausado?: boolean
+          payload_override?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          campaign_key?: string
+          pausado?: boolean
+          payload_override?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_dispatch_config_campaign_key_fkey"
+            columns: ["campaign_key"]
+            isOneToOne: true
+            referencedRelation: "campaign_registry"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
+      campaign_registry: {
+        Row: {
+          ativo: boolean
+          cadencia_humana: string | null
+          criado_em: string
+          cron_job_name: string | null
+          descricao: string | null
+          edge_function: string
+          grupo: string
+          key: string
+          label: string
+          outreach_status_filter: string | null
+          outreach_table: string | null
+          outreach_time_column: string | null
+          persona: string | null
+          teto_teorico_dia: number | null
+        }
+        Insert: {
+          ativo?: boolean
+          cadencia_humana?: string | null
+          criado_em?: string
+          cron_job_name?: string | null
+          descricao?: string | null
+          edge_function: string
+          grupo: string
+          key: string
+          label: string
+          outreach_status_filter?: string | null
+          outreach_table?: string | null
+          outreach_time_column?: string | null
+          persona?: string | null
+          teto_teorico_dia?: number | null
+        }
+        Update: {
+          ativo?: boolean
+          cadencia_humana?: string | null
+          criado_em?: string
+          cron_job_name?: string | null
+          descricao?: string | null
+          edge_function?: string
+          grupo?: string
+          key?: string
+          label?: string
+          outreach_status_filter?: string | null
+          outreach_table?: string | null
+          outreach_time_column?: string | null
+          persona?: string | null
+          teto_teorico_dia?: number | null
+        }
+        Relationships: []
+      }
+      campaign_run_log: {
+        Row: {
+          blocked: number | null
+          campaign_key: string
+          error_message: string | null
+          failed: number | null
+          finished_at: string | null
+          id: string
+          limit_configurado: number | null
+          no_phone: number | null
+          payload_used: Json | null
+          pool_size: number | null
+          run_id: string | null
+          sent: number | null
+          started_at: string
+          status: string | null
+        }
+        Insert: {
+          blocked?: number | null
+          campaign_key: string
+          error_message?: string | null
+          failed?: number | null
+          finished_at?: string | null
+          id?: string
+          limit_configurado?: number | null
+          no_phone?: number | null
+          payload_used?: Json | null
+          pool_size?: number | null
+          run_id?: string | null
+          sent?: number | null
+          started_at?: string
+          status?: string | null
+        }
+        Update: {
+          blocked?: number | null
+          campaign_key?: string
+          error_message?: string | null
+          failed?: number | null
+          finished_at?: string | null
+          id?: string
+          limit_configurado?: number | null
+          no_phone?: number | null
+          payload_used?: Json | null
+          pool_size?: number | null
+          run_id?: string | null
+          sent?: number | null
+          started_at?: string
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_run_log_campaign_key_fkey"
+            columns: ["campaign_key"]
+            isOneToOne: false
+            referencedRelation: "campaign_registry"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       churn_campaigns: {
         Row: {
           activation_date: string | null
@@ -5652,6 +5824,34 @@ export type Database = {
       }
     }
     Functions: {
+      admin_dispatch_ops_overview: { Args: never; Returns: Json }
+      admin_list_cron_jobs: {
+        Args: never
+        Returns: {
+          active: boolean
+          command: string
+          jobname: string
+          schedule: string
+        }[]
+      }
+      admin_list_cron_runs: {
+        Args: { _jobname: string; _limit?: number }
+        Returns: {
+          end_time: string
+          return_message: string
+          runid: number
+          start_time: string
+          status: string
+        }[]
+      }
+      admin_spam_overlap_today: {
+        Args: never
+        Returns: {
+          campanhas: string[]
+          phone: string
+          total: number
+        }[]
+      }
       apply_nap_kmz_to_naps: {
         Args: never
         Returns: {
@@ -5694,6 +5894,8 @@ export type Database = {
           numero_caixa: number
         }[]
       }
+      campaign_run_log_prune: { Args: never; Returns: number }
+      campaign_sent_today: { Args: { _key: string }; Returns: number }
       can_edit_nap_capacity: { Args: { _user_id: string }; Returns: boolean }
       can_read_k2talks_churn: {
         Args: { _conversation_id: string; _phone: string; _user_id?: string }
