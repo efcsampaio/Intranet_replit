@@ -46,9 +46,22 @@ interface AgentInfo {
 const K2Talks = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const canManageQueues = user?.role === "admin" || user?.role === "supervisor";
+  const canManageQueues = user?.role === "admin" || user?.role === "supervisor" || user?.role === "cobranca";
   const isAdmin = user?.role === "admin";
-  const defaultTab = canManageQueues ? "dashboard" : "filas";
+  const hiddenTabs = new Set(user?.role !== "admin" ? (user?.hiddenTabs?.k2talks ?? []) : []);
+  const showTab = {
+    dashboard: canManageQueues && !hiddenTabs.has("dashboard"),
+    atendimento: canManageQueues && !hiddenTabs.has("atendimento"),
+    filas: !hiddenTabs.has("filas"),
+    personas: isAdmin && !hiddenTabs.has("personas"),
+    admin: isAdmin && !hiddenTabs.has("admin"),
+  };
+  const defaultTab =
+    showTab.dashboard ? "dashboard"
+    : showTab.atendimento ? "atendimento"
+    : showTab.filas ? "filas"
+    : showTab.personas ? "personas"
+    : "admin";
   const activeTab = searchParams.get("tab") || defaultTab;
   const onTabChange = (v: string) => {
     const next = new URLSearchParams(searchParams);
