@@ -215,7 +215,38 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const planoNovoId = String(body.plano_novo_id || Deno.env.get("RENOVACAO_PLANO_NOVO_ID") || "98");
+    // Resolve plano_novo_id: preferência 1) explícito no body,
+    // 2) auto-derivar do plano_nome + id_filial em contratos_renovacao,
+    // 3) só cai em fallback com AVISO se nada mais funcionar (mailings de 200MB antigos).
+    let planoNovoId = String(body.plano_novo_id || "").trim();
+    let planoResolvido: any = null;
+    if (!planoNovoId) {
+      const { data: renovRow } = await admin
+        .from("contratos_renovacao")
+        .select("plano_nome, id_filial")
+        .eq("ixc_contrato_id", contratoId)
+        .maybeSingle();
+      planoResolvido = resolvePlanoAlvo(renovRow?.plano_nome ?? null, renovRow?.id_filial ?? null);
+      if (planoResolvido) {
+        planoNovoId = planoResolvido.plano_novo_id;
+        console.log("[ixc-prepare-contract] plano auto-derivado", contratoId, planoResolvido);
+      } else {
+        // Sem mapeamento — recusa em vez de arriscar rebaixar velocidade.
+        const fallback = Deno.env.get("RENOVACAO_PLANO_NOVO_ID");
+        if (fallback && String(body.allow_fallback) === "true") {
+          planoNovoId = fallback;
+          console.warn("[ixc-prepare-contract] usando fallback ENV", contratoId, planoNovoId, "plano_nome=", renovRow?.plano_nome, "filial=", renovRow?.id_filial);
+        } else {
+          return new Response(JSON.stringify({
+            error: "plano_nao_mapeado",
+            message: "Plano/filial deste contrato não está no mapa de upgrade. Passe plano_novo_id explicitamente ou atualize renovacao-plano-map.ts",
+            ixc_contrato_id: contratoId,
+            plano_nome: renovRow?.plano_nome ?? null,
+            id_filial: renovRow?.id_filial ?? null,
+          }), { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+      }
+    }
     const dryRun: boolean = body.dry_run === true;
 
     // 1) Carrega contrato atual (PUT exige todos os campos)
