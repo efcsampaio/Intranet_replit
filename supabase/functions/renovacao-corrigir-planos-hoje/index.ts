@@ -157,28 +157,36 @@ Deno.serve(async (req) => {
       };
       if (!linha.precisa_corrigir) return linha;
 
-      const j = await ixcListar(IXC_TOKEN!, "cliente_contrato", {
-        qtype: "cliente_contrato.id", query: r.ixc_contrato_id, oper: "=", page: "1", rp: "1",
-      });
-      const atual = Array.isArray(j?.registros) ? j.registros[0] : null;
-      linha.ixc_id_vd_atual = String(atual?.id_vd_contrato ?? "");
-      linha.ixc_ja_correto = alvo && linha.ixc_id_vd_atual === alvo.plano_novo_id;
+      // Se PUT já foi feito com sucesso em rodada anterior, pula IXC e vai só
+      // enviar a msg de esclarecimento (importante para re-run após falha msg).
+      const jaCorrigidoNoDB = r.raw_ixc?.correcao_planos?.prep_ok === true;
+      let atual: any = null;
 
-      if (linha.ixc_ja_correto) { linha.acao = "skip_ja_correto"; return linha; }
-      if (apenasCheck)         { linha.acao = "check_only"; return linha; }
-      if (dryRun)              { linha.acao = "would_fix"; return linha; }
+      if (!jaCorrigidoNoDB) {
+        const j = await ixcListar(IXC_TOKEN!, "cliente_contrato", {
+          qtype: "cliente_contrato.id", query: r.ixc_contrato_id, oper: "=", page: "1", rp: "1",
+        });
+        atual = Array.isArray(j?.registros) ? j.registros[0] : null;
+        linha.ixc_id_vd_atual = String(atual?.id_vd_contrato ?? "");
+        linha.ixc_ja_correto = alvo && linha.ixc_id_vd_atual === alvo.plano_novo_id;
 
-      // PUT DIRETO no IXC — sem re-login admin/AA (contrato já está em AA
-      // desde o disparo de hoje). Só troca id_vd_contrato, reusando o
-      // registro atual que já buscamos acima.
-      try {
-        const put = await ixcPutPlano(IXC_TOKEN!, r.ixc_contrato_id, alvo!.plano_novo_id, atual!);
-        linha.prep_ok = put.ok;
-        linha.prep_status = put.status;
-        if (!put.ok) linha.prep_body = put.body;
-      } catch (e: any) {
-        linha.prep_ok = false;
-        linha.prep_error = e?.message ?? String(e);
+        if (linha.ixc_ja_correto) { linha.acao = "skip_ja_correto"; return linha; }
+        if (apenasCheck)         { linha.acao = "check_only"; return linha; }
+        if (dryRun)              { linha.acao = "would_fix"; return linha; }
+
+        try {
+          const put = await ixcPutPlano(IXC_TOKEN!, r.ixc_contrato_id, alvo!.plano_novo_id, atual!);
+          linha.prep_ok = put.ok;
+          linha.prep_status = put.status;
+          if (!put.ok) linha.prep_body = put.body;
+        } catch (e: any) {
+          linha.prep_ok = false;
+          linha.prep_error = e?.message ?? String(e);
+        }
+      } else {
+        linha.prep_ok = true;
+        linha.acao = "msg_only_retry";
+        if (dryRun) return linha;
       }
 
       if (linha.prep_ok && r.cliente_telefone) {
