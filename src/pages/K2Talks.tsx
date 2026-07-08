@@ -272,37 +272,39 @@ const K2Talks = () => {
 
           <Tabs value={activeTab} onValueChange={onTabChange} className="w-full">
             <TabsList className="mb-4">
-              {canManageQueues && (
+              {showTab.dashboard && (
                 <TabsTrigger value="dashboard" className="gap-2">
                   <BarChart3 className="h-4 w-4" />
                   Dashboard
                 </TabsTrigger>
               )}
-              {canManageQueues && (
+              {showTab.atendimento && (
                 <TabsTrigger value="atendimento" className="gap-2">
                   <MessagesSquare className="h-4 w-4" />
                   Atendimento
                 </TabsTrigger>
               )}
-              <TabsTrigger value="filas" className="gap-2">
-                <LayoutGrid className="h-4 w-4" />
-                Filas
-              </TabsTrigger>
-              {isAdmin && (
-                <>
-                  <TabsTrigger value="personas" className="gap-2">
-                    <Sparkles className="h-4 w-4" />
-                    Personas
-                  </TabsTrigger>
-                  <TabsTrigger value="admin" className="gap-2">
-                    <Settings2 className="h-4 w-4" />
-                    Admin
-                  </TabsTrigger>
-                </>
+              {showTab.filas && (
+                <TabsTrigger value="filas" className="gap-2">
+                  <LayoutGrid className="h-4 w-4" />
+                  Filas
+                </TabsTrigger>
+              )}
+              {showTab.personas && (
+                <TabsTrigger value="personas" className="gap-2">
+                  <Sparkles className="h-4 w-4" />
+                  Personas
+                </TabsTrigger>
+              )}
+              {showTab.admin && (
+                <TabsTrigger value="admin" className="gap-2">
+                  <Settings2 className="h-4 w-4" />
+                  Admin
+                </TabsTrigger>
               )}
             </TabsList>
 
-            {canManageQueues && (
+            {showTab.atendimento && (
               <TabsContent value="atendimento" className="-mx-3 md:-mx-6">
                 <div className="px-3 md:px-4">
                   <K2TalksAgentWorkspace allowQueueFilter />
