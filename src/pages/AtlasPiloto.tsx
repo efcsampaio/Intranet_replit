@@ -409,21 +409,11 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     return events;
   }, [events, eventFilter]);
 
-  if (embedded) {
-    return (
-      <div className={pageBgClass}>
-        <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
-          {/* eslint-disable-next-line @typescript-eslint/no-use-before-define */}
-          {renderAtlasPilotoBody()}
-        </main>
-      </div>
-    );
-  }
   return (
     <div className={pageBgClass}>
-      <DashboardHeader />
+      {!embedded && <DashboardHeader />}
       <div className="flex">
-        <DashboardSidebar />
+        {!embedded && <DashboardSidebar />}
         <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
