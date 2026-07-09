@@ -556,9 +556,15 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       ["NOVO", "EM_QUALIFICACAO_ELIS", "QUALIFICADO_PARA_HANDOFF", "EM_ATENDIMENTO_K2TALKS"].includes(o.status),
     );
     const disparos = opps.filter((o) => o.first_contact_at);
-    const respostasList = opps.filter((o) =>
-      phoneCandidates(o.whatsapp || o.telefone).some((p) => respondedPhones.has(p)),
-    );
+    const respostasSeen = new Set<string>();
+    const respostasList = opps.filter((o) => {
+      if (!o.first_contact_at) return false;
+      const match = phoneCandidates(o.whatsapp || o.telefone).some((p) => respondedPhones.has(p));
+      if (!match) return false;
+      if (respostasSeen.has(o.cpf)) return false;
+      respostasSeen.add(o.cpf);
+      return true;
+    });
     const handoffs = opps.filter((o) => !!o.handoff_at);
     const convertidos = opps.filter((o) => o.status === "CLIENTE");
     const enriquecidos = opps.filter((o) => !!o.enriched_at);
