@@ -238,6 +238,7 @@ async function processarPagina(opts: {
       prefixo_nap: extractNap(rad.login),
       status_internet: ct?.status_internet ?? null,
       status_cliente: c?.status_cliente ?? null,
+      cnpj_cpf: c?.cnpj_cpf ?? null,
       data_ativacao: ct?.data_ativacao ?? null,
       data_cancelamento: ct?.data_cancelamento ?? null,
       sync_em: new Date().toISOString(),
