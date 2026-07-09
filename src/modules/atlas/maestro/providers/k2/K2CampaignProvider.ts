@@ -81,15 +81,21 @@ export class K2CampaignProvider implements CampaignProvider {
     const { data: leads } = await (supabase as any)
       .from("atlas_campaign_leads").select("status,current_stage").eq("campaign_id", id);
     const { data: events } = await (supabase as any)
-      .from("atlas_campaign_events").select("event_type").eq("campaign_id", id);
+      .from("atlas_campaign_events").select("event_type,campaign_lead_id").eq("campaign_id", id);
     const L = (leads ?? []) as Array<{ status: string; current_stage: string }>;
-    const E = (events ?? []) as Array<{ event_type: string }>;
+    const E = (events ?? []) as Array<{ event_type: string; campaign_lead_id: string | null }>;
     const total = L.length;
     const pending = L.filter((l) => l.status === "pending").length;
     const sent = E.filter((e) => e.event_type === "pilot_sent").length;
     const delivered = L.filter((l) => ["entregue", "interagiu", "venceu"].includes(l.current_stage)).length;
     const failed = E.filter((e) => e.event_type === "pilot_failed").length;
-    const replied = L.filter((l) => l.current_stage === "interagiu").length;
+    // Respostas: leads únicos com evento pilot_replied OR com stage 'interagiu'.
+    const repliedLeadIds = new Set<string>();
+    E.forEach((e) => {
+      if (e.event_type === "pilot_replied" && e.campaign_lead_id) repliedLeadIds.add(e.campaign_lead_id);
+    });
+    const stageInteragiu = L.filter((l) => l.current_stage === "interagiu").length;
+    const replied = Math.max(repliedLeadIds.size, stageInteragiu);
     const opt_out = L.filter((l) => l.status === "opt_out").length;
     const won = L.filter((l) => l.status === "won").length;
     const denom = Math.max(1, sent + failed);
