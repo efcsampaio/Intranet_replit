@@ -237,11 +237,14 @@ function fmtBlock(title: string, m: Metrics): string {
   const filaLine = (m.fila_pendente ?? 0) > 0
     ? `\n📥 Fila restante hoje: *${m.fila_pendente}*`
     : "";
+  const valorPagoLine = m.pix_pagos_valor > 0
+    ? `\n💵 Valor pago: *R$ ${m.pix_pagos_valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*`
+    : "";
   return (
     `${title}\n` +
     `Disparados: *${m.disparados}* | Falhas: ${m.falhas}${filaLine}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
-    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
+    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${valorPagoLine}${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
     `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
     `🔁 Reengajamentos (24h Meta): *${m.reengajamentos}*\n` +
