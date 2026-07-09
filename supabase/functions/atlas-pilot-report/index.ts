@@ -133,15 +133,40 @@ Deno.serve(async (req) => {
     const oneHourAgoISO = new Date(now.getTime() - 60 * 60_000).toISOString();
     const nowISO = now.toISOString();
 
-    // Campanhas ativas do piloto (running, paused, ready).
-    const { data: campaigns, error: cErr } = await admin
+    // Campanhas ativas do piloto (running, paused, ready) OU campanhas
+    // que tiveram eventos dentro da janela do dia (inclui 'finished' hoje).
+    const { data: activeCampaigns, error: cErr } = await admin
       .from("atlas_campaigns")
-      .select("id, name, status, max_leads, auto_pause_reason")
+      .select("id, name, status, max_leads, auto_pause_reason, pilot_finished_at")
       .eq("pilot_mode", true)
       .in("status", ["running", "paused", "ready"]);
     if (cErr) throw cErr;
-    const campList = (campaigns ?? []) as any[];
+
+    // Descobre campanhas com movimento hoje (mesmo que já finalizadas).
+    const { data: todaysEvents } = await admin
+      .from("atlas_campaign_events")
+      .select("campaign_id")
+      .gte("created_at", startISO)
+      .lt("created_at", endISO)
+      .in("event_type", ["pilot_sent", "pilot_failed", "pilot_replied", "pilot_confirmed", "pilot_opt_out", "pilot_finished", "handoff", "converted"]);
+    const activeIds = new Set((activeCampaigns ?? []).map((c: any) => c.id));
+    const extraIds = Array.from(new Set(
+      (todaysEvents ?? [])
+        .map((e: any) => e.campaign_id)
+        .filter((id: string | null) => id && !activeIds.has(id))
+    ));
+    let extraCampaigns: any[] = [];
+    if (extraIds.length) {
+      const { data: extras } = await admin
+        .from("atlas_campaigns")
+        .select("id, name, status, max_leads, auto_pause_reason, pilot_finished_at")
+        .eq("pilot_mode", true)
+        .in("id", extraIds);
+      extraCampaigns = extras ?? [];
+    }
+    const campList = [...(activeCampaigns ?? []), ...extraCampaigns] as any[];
     const campaignIds = campList.map((c) => c.id);
+
 
     // Métricas globais
     const dia = await windowMetrics(admin, campaignIds, startISO, endISO);
@@ -168,7 +193,7 @@ Deno.serve(async (req) => {
         .select("id", { count: "exact", head: true })
         .eq("campaign_id", c.id)
         .eq("status", "pending");
-      const statusEmoji = c.status === "running" ? "🟢" : c.status === "paused" ? "⏸️" : "⚪";
+      const statusEmoji = c.status === "running" ? "🟢" : c.status === "paused" ? "⏸️" : c.status === "finished" ? "🏁" : "⚪";
       const pauseNote = c.status === "paused" && c.auto_pause_reason ? ` (${c.auto_pause_reason})` : "";
       perCampaign.push(
         `\n${statusEmoji} *${c.name}*${pauseNote}\n` +
