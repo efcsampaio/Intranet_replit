@@ -44,6 +44,7 @@ interface Metrics {
   clique_atendente: number;
   recebeu_sem_interagir: number;
   interagiram: number;
+  fila_pendente?: number;
 }
 
 
