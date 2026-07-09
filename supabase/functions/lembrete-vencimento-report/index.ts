@@ -43,6 +43,10 @@ interface Metrics {
   pix_pagos_valor: number;
   pix_aguardando: number;
   clique_atendente: number;
+  pix_pagos_atendente: number;
+  pix_pagos_atendente_valor: number;
+  pix_aguardando_atendente: number;
+  valor_pago_total: number;
   recebeu_sem_interagir: number;
   interagiram: number;
   reengajamentos: number;
