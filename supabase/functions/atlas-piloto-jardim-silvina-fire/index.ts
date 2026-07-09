@@ -50,10 +50,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Auto-desagenda o cron
-    try {
-      await admin.rpc("execute_sql" as any, {}); // no-op — usaremos SQL direto se disponível
-    } catch (_) { /* ignore */ }
+    // (Cron pode ser desagendado manualmente após confirmação:
+    //  SELECT cron.unschedule('atlas-piloto-jardim-silvina-09jul'))
 
     return new Response(JSON.stringify({
       ok: true, fired: results.length, results,
