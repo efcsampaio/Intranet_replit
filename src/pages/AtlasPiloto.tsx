@@ -204,6 +204,12 @@ function DeliveryTick({ status }: { status: string | null }) {
 }
 
 export default function AtlasPiloto({ embedded = false }: { embedded?: boolean } = {}) {
+  const [campaigns, setCampaigns] = useState<CampaignOption[]>([]);
+  const [campaignId, setCampaignId] = useState<string>(() => {
+    if (typeof window === "undefined") return DEFAULT_CAMPAIGN_ID;
+    return window.localStorage.getItem(CAMPAIGN_STORAGE_KEY) || DEFAULT_CAMPAIGN_ID;
+  });
+  const [napId, setNapId] = useState<string>(DEFAULT_NAP_ID);
   const [opps, setOpps] = useState<Opp[]>([]);
   const [respostas, setRespostas] = useState(0);
   const [respondedPhones, setRespondedPhones] = useState<Set<string>>(new Set());
