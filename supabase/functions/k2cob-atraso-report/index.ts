@@ -152,6 +152,11 @@ async function computeMetrics(
   const pix_pagos = pagosSet.size;
   const recebeu_sem_interagir = Math.max(0, disparados - interagiram);
 
+  // Reengajamentos: envios do bucket na janela cujo template é de reativação.
+  const reengajamentos = outreach.filter((r) =>
+    r.wa_message_id && K2COB_ATRASO_REENGAJ_TEMPLATES.includes(String(r.template_name ?? ""))
+  ).length;
+
   let fila_total = 0;
   const fila_por_dia: Record<number, number> = {};
   if (includeFila) {
@@ -168,7 +173,7 @@ async function computeMetrics(
     }
   }
 
-  return { disparados, falhas, clique_pix, pix_pagos, clique_atendente, recebeu_sem_interagir, interagiram, fila_total, fila_por_dia };
+  return { disparados, falhas, clique_pix, pix_pagos, clique_atendente, recebeu_sem_interagir, interagiram, reengajamentos, fila_total, fila_por_dia };
 }
 
 function fmtBlock(title: string, m: Metrics): string {
@@ -181,9 +186,11 @@ function fmtBlock(title: string, m: Metrics): string {
     `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
     `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
+    `🔁 Reengajamentos (24h Meta): *${m.reengajamentos}*\n` +
     `📈 Interações totais: ${m.interagiram} (${taxa}%)`
   );
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
