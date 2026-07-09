@@ -15,10 +15,21 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AtlasIntelligencePanel, HowItWorksDialog, LeadIntelligenceBadge } from "@/components/atlas/AtlasIntelligencePanel";
 
-const NAP_ID = "1096";
-const CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
+const DEFAULT_NAP_ID = "1096";
+const DEFAULT_CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
+const CAMPAIGN_STORAGE_KEY = "atlas_piloto_campaign_id";
 const REFRESH_MS = 10_000;
 const CONV_REFRESH_MS = 5_000;
+
+type CampaignOption = {
+  id: string;
+  name: string;
+  status: string;
+  pilot_mode: boolean | null;
+  created_at: string;
+  source_nap_id: string | null;
+  leads_count?: number;
+};
 
 type Opp = {
   id: number;
@@ -193,6 +204,12 @@ function DeliveryTick({ status }: { status: string | null }) {
 }
 
 export default function AtlasPiloto({ embedded = false }: { embedded?: boolean } = {}) {
+  const [campaigns, setCampaigns] = useState<CampaignOption[]>([]);
+  const [campaignId, setCampaignId] = useState<string>(() => {
+    if (typeof window === "undefined") return DEFAULT_CAMPAIGN_ID;
+    return window.localStorage.getItem(CAMPAIGN_STORAGE_KEY) || DEFAULT_CAMPAIGN_ID;
+  });
+  const [napId, setNapId] = useState<string>(DEFAULT_NAP_ID);
   const [opps, setOpps] = useState<Opp[]>([]);
   const [respostas, setRespostas] = useState(0);
   const [respondedPhones, setRespondedPhones] = useState<Set<string>>(new Set());
@@ -219,18 +236,52 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     setChatOpp(o);
   };
 
+  // Carrega lista de campanhas (para o seletor no header)
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("atlas_campaigns")
+        .select("id,name,status,pilot_mode,created_at,source_nap_id")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (data) setCampaigns(data as any);
+    })();
+  }, [lastRefresh]);
+
   const load = useCallback(async () => {
+    // 1) Obtém leads da campanha selecionada -> CPFs alvo
+    const { data: campLeads } = await supabase
+      .from("atlas_campaign_leads")
+      .select("lead_ref")
+      .eq("campaign_id", campaignId)
+      .limit(2000);
+    const cpfs = Array.from(new Set(
+      (campLeads ?? [])
+        .map((l: any) => String(l?.lead_ref?.cpf ?? "").replace(/\D+/g, ""))
+        .filter((c: string) => c.length === 11),
+    ));
+
+    // 2) Descobre NAP principal da campanha (para header + fallback)
+    const { data: campRow } = await supabase
+      .from("atlas_campaigns")
+      .select("source_nap_id")
+      .eq("id", campaignId)
+      .maybeSingle();
+    const currentNap = (campRow as any)?.source_nap_id ?? DEFAULT_NAP_ID;
+    setNapId(currentNap);
+
+    // 3) Opportunities: por CPF quando houver leads; fallback por nap_id
+    const oppsQuery = supabase
+      .from("atlas_opportunities")
+      .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at,current_provider,main_complaints,contract_status,willingness_to_change,best_contact_window,enrichment_score,enriched_at,reposition_scheduled_at,reposition_count,last_repositioned_at")
+      .order("last_contact_at", { ascending: false, nullsFirst: false })
+      .limit(500);
     const [oppsRes, evRes] = await Promise.all([
-      supabase
-        .from("atlas_opportunities")
-        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at,current_provider,main_complaints,contract_status,willingness_to_change,best_contact_window,enrichment_score,enriched_at,reposition_scheduled_at,reposition_count,last_repositioned_at")
-        .eq("nap_id", NAP_ID)
-        .order("last_contact_at", { ascending: false, nullsFirst: false })
-        .limit(500),
+      cpfs.length > 0 ? oppsQuery.in("cpf", cpfs) : oppsQuery.eq("nap_id", currentNap),
       supabase
         .from("atlas_campaign_events")
         .select("id,event_type,payload,created_at")
-        .eq("campaign_id", CAMPAIGN_ID)
+        .eq("campaign_id", campaignId)
         .order("created_at", { ascending: false })
         .limit(200),
     ]);
@@ -277,13 +328,21 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
 
     setLoading(false);
     setLastRefresh(new Date());
-  }, []);
+  }, [campaignId]);
 
   useEffect(() => {
+    setLoading(true);
     load();
     const t = setInterval(load, REFRESH_MS);
     return () => clearInterval(t);
   }, [load]);
+
+  // Persiste campanha selecionada
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, campaignId);
+    }
+  }, [campaignId]);
 
   // Carregar conversa selecionada
   useEffect(() => {
@@ -313,7 +372,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       const { data: sentEvents } = await supabase
         .from("atlas_campaign_events")
         .select("id,event_type,payload,created_at")
-        .eq("campaign_id", CAMPAIGN_ID)
+        .eq("campaign_id", campaignId)
         .eq("event_type", "pilot_sent")
         .order("created_at", { ascending: true })
         .limit(200);
@@ -510,14 +569,34 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       <div className="flex">
         {!embedded && <DashboardSidebar />}
         <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h1 className="text-xl md:text-2xl font-semibold text-slate-100">Piloto Atlas — NAP {NAP_ID}</h1>
+          <div className="flex items-start justify-between flex-wrap gap-3">
+            <div className="min-w-0">
+              <h1 className="text-xl md:text-2xl font-semibold text-slate-100 truncate">
+                Piloto Atlas — NAP {napId}
+              </h1>
               <p className="text-xs text-slate-400 mt-0.5">
                 Monitoramento em tempo real. Atualização automática a cada 10s.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={campaignId}
+                onChange={(e) => setCampaignId(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-1 focus:ring-cyan-500/50 max-w-[380px]"
+                title="Trocar campanha"
+              >
+                {campaigns.length === 0 && (
+                  <option value={campaignId}>Carregando campanhas…</option>
+                )}
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    [{c.status}] {c.name}
+                  </option>
+                ))}
+                {!campaigns.some((c) => c.id === campaignId) && (
+                  <option value={campaignId}>Campanha atual (fora da lista)</option>
+                )}
+              </select>
               <button
                 onClick={() => { setHowInitialSection(undefined); setHowOpen(true); }}
                 className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
