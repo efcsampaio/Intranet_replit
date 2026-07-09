@@ -108,13 +108,45 @@ Deno.serve(async (req) => {
     // Fallback para a WABA principal só se as credenciais de Lembrete não estiverem configuradas.
     const creds = isReal ? (getLembreteCredentials() ?? getCloudCredentials()) : null;
 
-    // Template info
+    // Template padrão da campanha. Se o piloto foi montado com split A/B,
+    // cada lead pode carregar seu próprio template_id e ele deve prevalecer.
     let templateName = "outreach_default";
     let language = "pt_BR";
     if (campaign.template_id) {
       const { data: tpl } = await admin
         .from("atlas_wa_templates").select("*").eq("id", campaign.template_id).maybeSingle();
       if (tpl) { templateName = tpl.meta_name; language = tpl.language ?? "pt_BR"; }
+    }
+
+    const templateCache = new Map<string, { meta_name: string; language: string; variables?: any[] }>();
+    async function templateForLead(lead: any) {
+      const leadTemplateId = lead.template_id ?? null;
+      if (!leadTemplateId) return { meta_name: templateName, language, variables: [] as any[] };
+      if (templateCache.has(leadTemplateId)) return templateCache.get(leadTemplateId)!;
+      const { data: tpl } = await admin
+        .from("atlas_wa_templates")
+        .select("meta_name, language, variables")
+        .eq("id", leadTemplateId)
+        .maybeSingle();
+      const resolved = tpl
+        ? { meta_name: tpl.meta_name, language: tpl.language ?? "pt_BR", variables: tpl.variables ?? [] }
+        : { meta_name: templateName, language, variables: [] as any[] };
+      templateCache.set(leadTemplateId, resolved);
+      return resolved;
+    }
+
+    function templateVariables(lead: any, tplVars: any[]) {
+      const ref: any = lead.lead_ref ?? {};
+      const nome = firstName(ref.nome ?? ref.name ?? "");
+      const values: Record<string, string> = {
+        nome,
+        rua: String(ref.logradouro ?? "sua região"),
+        bairro: String(ref.bairro ?? "sua região"),
+      };
+      if (!Array.isArray(tplVars) || tplVars.length === 0) return nome ? [nome] : [];
+      return [...tplVars]
+        .sort((a, b) => Number(a?.pos ?? 0) - Number(b?.pos ?? 0))
+        .map((v) => values[String(v?.key ?? "")] ?? "");
     }
 
     let sent = 0, delivered = 0, failed = 0;
@@ -137,7 +169,8 @@ Deno.serve(async (req) => {
 
       let ok = false;
       let errMsg: string | null = null;
-      let payload: any = { simulated: !isReal, template: templateName };
+      const selectedTemplate = await templateForLead(lead);
+      let payload: any = { simulated: !isReal, template: selectedTemplate.meta_name, template_id: lead.template_id ?? campaign.template_id ?? null };
 
       if (isReal && creds) {
         const guard = await checkOutbound(admin, { phone, queueKey: "atlas_pilot" });
@@ -152,10 +185,12 @@ Deno.serve(async (req) => {
           failed++;
           continue;
         }
-        const ref: any = lead.lead_ref ?? {};
-        const nome = firstName(ref.nome ?? ref.name ?? "");
         const res = await sendTemplate({
-          creds, phone, templateName, language, variables: nome ? [nome] : [],
+          creds,
+          phone,
+          templateName: selectedTemplate.meta_name,
+          language: selectedTemplate.language,
+          variables: templateVariables(lead, selectedTemplate.variables ?? []),
         });
         ok = res.ok;
         errMsg = res.ok ? null : (res.error ?? "send_failed");
