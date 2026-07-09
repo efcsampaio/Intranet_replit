@@ -40,6 +40,7 @@ interface Metrics {
   falhas: number;
   clique_pix: number;
   pix_pagos: number;
+  pix_pagos_valor: number;
   pix_aguardando: number;
   clique_atendente: number;
   recebeu_sem_interagir: number;
