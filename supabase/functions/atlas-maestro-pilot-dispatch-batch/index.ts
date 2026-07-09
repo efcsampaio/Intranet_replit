@@ -180,28 +180,21 @@ Deno.serve(async (req) => {
     }
 
     function templateVariables(lead: any, tplVars: any[]) {
-      // Templates aprovados sem placeholders na WABA do piloto (corpo fixo).
-      // d__empresa_da_regio TEM {{1}}=nome (confirmado pelo cliente).
-      const noParamTemplates = new Set(["a__60_dias", "b__chega_de_esperar_"]);
-      const selectedName = String((lead as any)._selectedTemplateName ?? "");
-      if (noParamTemplates.has(selectedName)) return [];
-      // d__ recebe apenas o primeiro nome.
-      if (selectedName === "d__empresa_da_regio") {
-        const ref: any = lead.lead_ref ?? {};
-        return [firstName(ref.nome ?? ref.name ?? "") || "cliente"];
-      }
+      // Todos os templates do piloto (a__60_dias_, b__chega_de_esperar_, c__, d__, e_)
+      // usam apenas {{1}} = primeiro nome do cliente. Sem header.
       const ref: any = lead.lead_ref ?? {};
-      const nome = firstName(ref.nome ?? ref.name ?? "");
+      const nome = firstName(ref.nome ?? ref.name ?? "") || "cliente";
       const values: Record<string, string> = {
         nome,
         rua: String(ref.logradouro ?? "sua região"),
         bairro: String(ref.bairro ?? "sua região"),
       };
-      if (!Array.isArray(tplVars) || tplVars.length === 0) return nome ? [nome] : [];
+      if (!Array.isArray(tplVars) || tplVars.length === 0) return [nome];
       return [...tplVars]
         .sort((a, b) => Number(a?.pos ?? 0) - Number(b?.pos ?? 0))
-        .map((v) => values[String(v?.key ?? "")] ?? "");
+        .map((v) => values[String(v?.key ?? "")] ?? nome);
     }
+
 
     let sent = 0, delivered = 0, failed = 0;
     let opportunities_dispatched = 0;
