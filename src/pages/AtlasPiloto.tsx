@@ -15,10 +15,21 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AtlasIntelligencePanel, HowItWorksDialog, LeadIntelligenceBadge } from "@/components/atlas/AtlasIntelligencePanel";
 
-const NAP_ID = "1096";
-const CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
+const DEFAULT_NAP_ID = "1096";
+const DEFAULT_CAMPAIGN_ID = "ded5e68d-02c9-47ae-a871-eb7da54fa1c0";
+const CAMPAIGN_STORAGE_KEY = "atlas_piloto_campaign_id";
 const REFRESH_MS = 10_000;
 const CONV_REFRESH_MS = 5_000;
+
+type CampaignOption = {
+  id: string;
+  name: string;
+  status: string;
+  pilot_mode: boolean | null;
+  created_at: string;
+  source_nap_id: string | null;
+  leads_count?: number;
+};
 
 type Opp = {
   id: number;
