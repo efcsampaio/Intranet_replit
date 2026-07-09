@@ -10,8 +10,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const NAPS = ["3704", "3708", "3711", "3713", "3714", "3720", "3721", "3724"];
-const AGE_RANGE = [35, 65];
+const DEFAULT_NAPS = ["3704", "3708", "3711", "3713", "3714", "3720", "3721", "3724"];
+const DEFAULT_AGE_RANGE = [35, 65];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -37,8 +37,16 @@ Deno.serve(async (req) => {
     const { data: role } = await admin.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle();
     if (!role) return new Response(JSON.stringify({ error: "admin only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    // Dispara em background — cada chamada leva 20-40s, total ~4min.
-    // O cliente recebe o "aceito" imediato e consulta progresso via atlas_opportunities.
+    // Parse optional payload override
+    let NAPS = DEFAULT_NAPS;
+    let AGE_RANGE = DEFAULT_AGE_RANGE;
+    try {
+      const body = await req.json().catch(() => null);
+      if (body?.naps && Array.isArray(body.naps) && body.naps.length > 0) NAPS = body.naps.map((n: any) => String(n));
+      if (body?.age_range && Array.isArray(body.age_range) && body.age_range.length === 2) AGE_RANGE = body.age_range;
+    } catch { /* ignore */ }
+
+    // Dispara em background — cada chamada leva 20-40s.
     const runAll = async () => {
       const results: Array<Record<string, unknown>> = [];
       for (const prefixo of NAPS) {
