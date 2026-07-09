@@ -315,8 +315,11 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     if (!oppsRes.error && oppsRes.data) setOpps(oppsRes.data as any);
     if (!evRes.error && evRes.data) setEvents(evRes.data as any);
 
-    // Contagem de respostas: conversas cujo phone bate com whatsapp dos opps e que têm msg do lead
-    const phones = (oppsRes.data ?? [])
+    // Contagem de respostas: SÓ considera opps que Atlas efetivamente disparou
+    // (first_contact_at != null) E cuja conversa tem msg do usuário APÓS o disparo.
+    // Isso evita contar interações históricas de CRM/Elis/K2Cob como resposta do piloto.
+    const dispatchedOpps = (oppsRes.data ?? []).filter((o: any) => !!o.first_contact_at);
+    const phones = dispatchedOpps
       .flatMap((o: any) => phoneCandidates(o.whatsapp || o.telefone))
       .filter(Boolean);
     if (phones.length) {
@@ -324,25 +327,47 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         .from("whatsapp_conversations")
         .select("id,phone")
         .in("phone", phones);
+      const convByPhone = new Map<string, string[]>();
+      for (const c of (convs ?? []) as any[]) {
+        for (const p of phoneCandidates(c.phone)) {
+          const arr = convByPhone.get(p) ?? [];
+          arr.push(c.id);
+          convByPhone.set(p, arr);
+        }
+      }
       const convIds = (convs ?? []).map((c: any) => c.id);
       if (convIds.length) {
         const { data: leadMsgs } = await supabase
           .from("whatsapp_messages")
-          .select("conversation_id")
+          .select("conversation_id,created_at")
           .in("conversation_id", convIds)
           .eq("role", "user");
-        const uniqueConvs = new Set((leadMsgs ?? []).map((m: any) => m.conversation_id));
-        const phonesWithReply = new Set(
-          (convs ?? [])
-            .filter((c: any) => uniqueConvs.has(c.id))
-            .flatMap((c: any) => phoneCandidates(c.phone)),
-        );
+        const msgsByConv = new Map<string, string[]>();
+        for (const m of (leadMsgs ?? []) as any[]) {
+          const arr = msgsByConv.get(m.conversation_id) ?? [];
+          arr.push(m.created_at);
+          msgsByConv.set(m.conversation_id, arr);
+        }
+        const phonesWithReply = new Set<string>();
+        for (const o of dispatchedOpps) {
+          const dispatchAt = new Date(o.first_contact_at).getTime();
+          const cands = phoneCandidates(o.whatsapp || o.telefone);
+          const hasReply = cands.some((p) => {
+            const ids = convByPhone.get(p) ?? [];
+            return ids.some((id) => (msgsByConv.get(id) ?? []).some((ts) => new Date(ts).getTime() > dispatchAt));
+          });
+          if (hasReply) cands.forEach((p) => phonesWithReply.add(p));
+        }
         setRespondedPhones(phonesWithReply);
-        // Conta oportunidades únicas cujo telefone teve resposta (evita duplicar
-        // quando o mesmo lead tem múltiplas conversas históricas no WhatsApp)
-        const oppsComResposta = (oppsRes.data ?? []).filter((o: any) =>
-          phoneCandidates(o.whatsapp || o.telefone).some((p) => phonesWithReply.has(p)),
-        );
+        // Dedup por CPF (mesmo lead pode ter várias opps em NAPs distintos)
+        const seenCpfs = new Set<string>();
+        const oppsComResposta = dispatchedOpps.filter((o: any) => {
+          const match = phoneCandidates(o.whatsapp || o.telefone).some((p) => phonesWithReply.has(p));
+          if (!match) return false;
+          if (seenCpfs.has(o.cpf)) return false;
+          seenCpfs.add(o.cpf);
+          return true;
+        });
         setRespostas(oppsComResposta.length);
       } else {
         setRespondedPhones(new Set());
@@ -352,6 +377,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       setRespondedPhones(new Set());
       setRespostas(0);
     }
+
 
     setLoading(false);
     setLastRefresh(new Date());
@@ -530,9 +556,15 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       ["NOVO", "EM_QUALIFICACAO_ELIS", "QUALIFICADO_PARA_HANDOFF", "EM_ATENDIMENTO_K2TALKS"].includes(o.status),
     );
     const disparos = opps.filter((o) => o.first_contact_at);
-    const respostasList = opps.filter((o) =>
-      phoneCandidates(o.whatsapp || o.telefone).some((p) => respondedPhones.has(p)),
-    );
+    const respostasSeen = new Set<string>();
+    const respostasList = opps.filter((o) => {
+      if (!o.first_contact_at) return false;
+      const match = phoneCandidates(o.whatsapp || o.telefone).some((p) => respondedPhones.has(p));
+      if (!match) return false;
+      if (respostasSeen.has(o.cpf)) return false;
+      respostasSeen.add(o.cpf);
+      return true;
+    });
     const handoffs = opps.filter((o) => !!o.handoff_at);
     const convertidos = opps.filter((o) => o.status === "CLIENTE");
     const enriquecidos = opps.filter((o) => !!o.enriched_at);
