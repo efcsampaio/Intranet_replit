@@ -44,6 +44,7 @@ interface Metrics {
   clique_atendente: number;
   recebeu_sem_interagir: number;
   interagiram: number;
+  fila_pendente?: number;
 }
 
 
@@ -195,9 +196,12 @@ function fmtBlock(title: string, m: Metrics): string {
   const aguardandoLine = m.pix_aguardando > 0
     ? `\n⏳ Aguardando IXC: *${m.pix_aguardando}*`
     : "";
+  const filaLine = (m.fila_pendente ?? 0) > 0
+    ? `\n📥 Fila restante hoje: *${m.fila_pendente}*`
+    : "";
   return (
     `${title}\n` +
-    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
+    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}${filaLine}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
     `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
@@ -246,6 +250,14 @@ Deno.serve(async (req) => {
 
     const dia = await computeMetrics(admin, dateISO, startISO, endISO);
     const janela = isAdhoc ? null : await computeMetrics(admin, dateISO, oneHourAgoISO, nowISO);
+
+    // Fila pendente = alvos do dia ainda não disparados (dispatch_status='pending')
+    const { count: filaPend } = await admin
+      .from("lembrete_vencimento_alvo")
+      .select("id", { count: "exact", head: true })
+      .eq("data_disparo", dateISO)
+      .eq("dispatch_status", "pending");
+    dia.fila_pendente = filaPend ?? 0;
 
     const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
     let msg: string;
