@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
     function templateVariables(lead: any, tplVars: any[]) {
       // Templates aprovados sem placeholders na WABA do piloto (corpo fixo).
       // d__empresa_da_regio TEM {{1}}=nome (confirmado pelo cliente).
-      const noParamTemplates = new Set(["a__60_dias", "b__chega_de_esperar"]);
+      const noParamTemplates = new Set(["a__60_dias", "b__chega_de_esperar_"]);
       const selectedName = String((lead as any)._selectedTemplateName ?? "");
       if (noParamTemplates.has(selectedName)) return [];
       // d__ recebe apenas o primeiro nome.
