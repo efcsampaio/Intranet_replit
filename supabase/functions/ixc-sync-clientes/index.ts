@@ -179,7 +179,7 @@ async function processarPagina(opts: {
   }
 
   // 4) cliente (1 lookup por cliente distinto)
-  const clienteInfo = new Map<string, { nome: string | null; endereco: string | null; logradouro: string | null; numero: string | null; bairro: string | null; cidade_id: string | null; status_cliente: string | null }>();
+  const clienteInfo = new Map<string, { nome: string | null; endereco: string | null; logradouro: string | null; numero: string | null; bairro: string | null; cidade_id: string | null; status_cliente: string | null; cnpj_cpf: string | null }>();
   for (let i = 0; i < clienteIds.length; i += concurrency) {
     const batch = clienteIds.slice(i, i + concurrency);
     await Promise.all(batch.map(async (cid) => {
@@ -194,6 +194,7 @@ async function processarPagina(opts: {
           bairro: cleanText(reg.bairro),
           cidade_id: cleanText(reg.cidade ?? reg.id_cidade),
           status_cliente: cleanText(reg.ativo ?? reg.status),
+          cnpj_cpf: (cleanText(reg.cnpj_cpf ?? reg.cpf ?? reg.cnpj) ?? "").replace(/\D+/g, "") || null,
         });
       } catch (e) { console.warn("cliente fail", cid, String(e).slice(0, 120)); }
     }));
@@ -237,6 +238,7 @@ async function processarPagina(opts: {
       prefixo_nap: extractNap(rad.login),
       status_internet: ct?.status_internet ?? null,
       status_cliente: c?.status_cliente ?? null,
+      cnpj_cpf: c?.cnpj_cpf ?? null,
       data_ativacao: ct?.data_ativacao ?? null,
       data_cancelamento: ct?.data_cancelamento ?? null,
       sync_em: new Date().toISOString(),

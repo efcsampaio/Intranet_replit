@@ -145,30 +145,63 @@ async function markK2Clients(
 ): Promise<number> {
   if (leads.length === 0) return 0;
   const ceps = [...new Set(leads.map((l) => l.cep))].filter((c) => c && c.length === 8);
-  if (ceps.length === 0) return 0;
-  const { data, error } = await supa
-    .from("clientes_ixc" as any)
-    .select("endereco, numero, complemento, cep, status")
-    .in("cep", ceps.map((c) => c) as any)
-    .limit(5000);
-  if (error) {
-    console.warn("[datastone] falha ao checar clientes_ixc:", error.message);
-    return 0;
-  }
+  const cpfs = [...new Set(leads.map((l) => normPhone(String((l as any).cpf ?? ""))).filter((c) => c.length === 11))];
+
   const ativos = new Set<string>();
-  for (const c of (data as any[]) ?? []) {
-    const st = String(c?.status ?? "").toLowerCase();
-    if (st && !st.startsWith("ativ")) continue;
-    ativos.add(addressKey({
-      cep: c.cep,
-      logradouro: c.endereco ?? "",
-      numero: c.numero ?? "",
-      complemento: c.complemento ?? "",
-    }));
+  const cpfsAtivos = new Set<string>();
+
+  // (A) match por endereço via CEP (comportamento original)
+  if (ceps.length > 0) {
+    const { data, error } = await supa
+      .from("clientes_ixc" as any)
+      .select("endereco, numero, complemento, cep, status_cliente, cnpj_cpf")
+      .in("cep", ceps.map((c) => c) as any)
+      .limit(5000);
+    if (error) {
+      console.warn("[datastone] falha ao checar clientes_ixc (endereço):", error.message);
+    } else {
+      for (const c of (data as any[]) ?? []) {
+        const st = String(c?.status_cliente ?? "").toLowerCase();
+        if (st && !st.startsWith("ativ") && st !== "s" && st !== "1") continue;
+        ativos.add(addressKey({
+          cep: c.cep,
+          logradouro: c.endereco ?? "",
+          numero: c.numero ?? "",
+          complemento: c.complemento ?? "",
+        }));
+        const cpfDig = String(c?.cnpj_cpf ?? "").replace(/\D+/g, "");
+        if (cpfDig.length === 11) cpfsAtivos.add(cpfDig);
+      }
+    }
   }
+
+  // (B) match direto por CPF em clientes_ixc.cnpj_cpf
+  if (cpfs.length > 0) {
+    const CHUNK = 500;
+    for (let i = 0; i < cpfs.length; i += CHUNK) {
+      const slice = cpfs.slice(i, i + CHUNK);
+      const { data, error } = await supa
+        .from("clientes_ixc" as any)
+        .select("cnpj_cpf, status_cliente")
+        .in("cnpj_cpf", slice as any);
+      if (error) {
+        console.warn("[datastone] falha ao checar clientes_ixc (cpf):", error.message);
+        break;
+      }
+      for (const c of (data as any[]) ?? []) {
+        const st = String(c?.status_cliente ?? "").toLowerCase();
+        if (st && !st.startsWith("ativ") && st !== "s" && st !== "1") continue;
+        const cpfDig = String(c?.cnpj_cpf ?? "").replace(/\D+/g, "");
+        if (cpfDig.length === 11) cpfsAtivos.add(cpfDig);
+      }
+    }
+  }
+
   let removed = 0;
   for (const l of leads) {
-    if (ativos.has(l.address_key)) { l.cliente_ativo_k2 = true; removed++; }
+    const cpfDig = normPhone(String((l as any).cpf ?? ""));
+    const isClient = ativos.has(l.address_key) || (cpfDig.length === 11 && cpfsAtivos.has(cpfDig));
+    if (isClient) { l.cliente_ativo_k2 = true; removed++; }
   }
   return removed;
 }
