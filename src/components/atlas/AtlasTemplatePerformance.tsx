@@ -192,7 +192,7 @@ export function AtlasTemplatePerformance() {
                 const enoughSample = r.disparos >= 20;
                 return (
                   <tr key={r.templateId} className="border-b border-white/5">
-                    <td className="py-1.5 px-2 text-slate-200 font-mono truncate max-w-[160px]">
+                    <td className="py-1.5 px-2 text-slate-200 truncate max-w-[220px]" title={r.templateName}>
                       {r.templateName}
                     </td>
                     <td className="py-1.5 px-2 text-right text-slate-200">{r.disparos}</td>
