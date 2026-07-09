@@ -3,19 +3,21 @@ import { useSearchParams, Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
-import { Bot, Radar, Music, Rocket } from "lucide-react";
+import { Bot, Radar, Music, Rocket, Database } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const CopilotPage = lazy(() => import("@/modules/atlas/copilot/CopilotPage"));
 const RadarComercialPage = lazy(() => import("@/modules/atlas/radar-comercial/RadarComercialPage"));
 const MaestroPage = lazy(() => import("@/modules/atlas/maestro/MaestroPage"));
 const AtlasPilotoPageInner = lazy(() => import("@/pages/AtlasPiloto"));
+const AtlasBaseDataStonePage = lazy(() => import("@/pages/AtlasBaseDataStone"));
 
 const TABS = [
   { id: "copilot", label: "Copilot", icon: Bot },
   { id: "radar", label: "Radar", icon: Radar },
   { id: "maestro", label: "Maestro", icon: Music },
   { id: "piloto", label: "Piloto", icon: Rocket },
+  { id: "datastone", label: "Base Data Stone", icon: Database },
 ] as const;
 
 type TabId = typeof TABS[number]["id"];
