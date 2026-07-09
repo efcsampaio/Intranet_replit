@@ -104,6 +104,26 @@ async function countGeneric(_admin: any, _dateISO: string) {
   return { sent: 0, failed: 0, interagiu: 0, success: 0 };
 }
 
+async function countAtlasPiloto(admin: any, dateISO: string) {
+  const { start, end } = dayRange(dateISO);
+  const [sent, failed, replied, won] = await Promise.all([
+    admin.from("atlas_campaign_events").select("id", { count: "exact", head: true })
+      .eq("event_type", "pilot_sent").gte("created_at", start).lte("created_at", end),
+    admin.from("atlas_campaign_events").select("id", { count: "exact", head: true })
+      .eq("event_type", "pilot_failed").gte("created_at", start).lte("created_at", end),
+    admin.from("atlas_campaign_leads").select("id", { count: "exact", head: true })
+      .eq("current_stage", "interagiu").gte("updated_at", start).lte("updated_at", end),
+    admin.from("atlas_campaign_leads").select("id", { count: "exact", head: true })
+      .eq("status", "won").gte("updated_at", start).lte("updated_at", end),
+  ]);
+  return {
+    sent: sent.count ?? 0,
+    failed: failed.count ?? 0,
+    interagiu: replied.count ?? 0,
+    success: won.count ?? 0,
+  };
+}
+
 async function countReagendadosOut(admin: any, campaignKey: string, dateISO: string) {
   const { count } = await admin
     .from("dispatch_calendar_lead_carryover")
