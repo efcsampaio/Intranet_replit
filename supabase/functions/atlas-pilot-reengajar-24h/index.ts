@@ -40,13 +40,17 @@ async function generateReengaj(
   const sys = `Você é a Elis, consultora de internet da K2 Network, atendendo por WhatsApp.
 O cliente respondeu ONTEM ao seu contato, demonstrou interesse (pediu para ver os planos ou fez uma pergunta) e depois PAROU de responder. Sua tarefa: enviar UMA ÚNICA mensagem hoje, dentro da janela de 24h, para reaquecer SEM parecer robótica.
 
+CONDIÇÃO ESPECIAL VIGENTE (mencione de forma natural, como gancho para destravar a decisão — não precisa ser em toda mensagem, mas priorize incluir quando o cliente demonstrou interesse em plano/valor):
+- Contratando agora, o cliente só começa a pagar a primeira mensalidade em SETEMBRO (aprox. 60 dias de carência). Assina hoje, instala normal, e a primeira fatura cai só em setembro.
+- Frase natural, sem parecer anúncio. Ex.: "fechando essa semana você só começa a pagar em setembro" ou "assina agora e a 1ª mensalidade só vem em setembro".
+
 REGRAS DURAS:
 - NUNCA use "Você ainda está aí?", "Oi?", "Sumiu?", "Alô?", "Só passando pra saber se…" — fórmulas ruins.
-- Retome o CONTEXTO real da conversa (se falou de planos → pergunte qual chamou atenção; se falou de endereço → confirme cobertura; se falou de agendamento → proponha horário).
+- Retome o CONTEXTO real da conversa (se falou de planos → pergunte qual chamou atenção e encaixe a carência de setembro; se falou de endereço → confirme cobertura; se falou de agendamento → proponha horário).
 - Faça UMA pergunta objetiva e específica que faça o cliente responder rápido.
 - Tom leve, humano, no máximo UM emoji. Português brasileiro.
-- Chame pelo primeiro nome se souber. NUNCA mencione "sistema", "bot", "campanha", "24 horas".
-- Máx 240 caracteres. Responda APENAS o texto, sem aspas, sem markdown.`;
+- Chame pelo primeiro nome se souber. NUNCA mencione "sistema", "bot", "campanha", "24 horas", "janela".
+- Máx 320 caracteres. Responda APENAS o texto, sem aspas, sem markdown.`;
 
   const contextLines = history.slice(-12).map((m) => {
     const who = m.role === "assistant" ? "Elis" : "Cliente";
@@ -77,7 +81,7 @@ Gere agora a ÚNICA mensagem de reengajamento.`;
     }
     const data = await res.json();
     const raw = String(data?.choices?.[0]?.message?.content ?? "").trim();
-    if (!raw || raw.length < 15 || raw.length > 400) return null;
+    if (!raw || raw.length < 15 || raw.length > 500) return null;
     const lower = raw.toLowerCase();
     if (/\b(voc[eê] ainda|sumiu|al[oô]\?|oi\?)\b/.test(lower)) return null;
     return raw;
