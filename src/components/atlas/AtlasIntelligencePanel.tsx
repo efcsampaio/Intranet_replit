@@ -217,6 +217,8 @@ export function AtlasIntelligencePanel() {
             🎉 Pronto para ativar Copilot! Score atingiu 1.0.
           </div>
         )}
+
+        <AtlasTemplatePerformance />
       </section>
 
       <HowItWorksDialog open={showHow} onOpenChange={setShowHow} />
