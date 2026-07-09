@@ -225,6 +225,7 @@ Deno.serve(async (req) => {
         `📊 *Renov_IA — Resumo ${dayLabel} (SP)*\n\n` +
         `Disparos: *${dia.total}* (1ª: ${dia.primeira} | 2ª: ${dia.segunda}) | Falhas: ${dia.falhas}\n` +
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
+        `🔁 Reengajamentos (24h Meta): *${reengajDia}*\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `📥 Fila restante: *${filaTotal}* (1ª virgens: ${virgens} | 2ª chamada 24h–7d: ${fila2a})\n` +
         `Virgens por plano: ${virgensBreak}\n` +
@@ -236,16 +237,19 @@ Deno.serve(async (req) => {
         `⏱ *Última hora*\n` +
         `Disparos: *${hora.total}* (1ª: ${hora.primeira} | 2ª: ${hora.segunda}) | Falhas: ${hora.falhas}\n` +
         `Interações: *${interHora}* (${pct(interHora, hora.total)}%)\n` +
+        `🔁 Reengajamentos (24h Meta): *${reengajHora}*\n` +
         `Renovações: *${renovHora ?? 0}*\n\n` +
         `📅 *Acumulado do dia*\n` +
         `Disparos: *${dia.total}* (1ª: ${dia.primeira} | 2ª: ${dia.segunda}) | Falhas: ${dia.falhas}\n` +
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
+        `🔁 Reengajamentos (24h Meta): *${reengajDia}*\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `📥 *Fila restante*: *${filaTotal}*\n` +
         `1ª chamada (virgens): ${virgens} | 2ª chamada (24h–7d): ${fila2a}\n` +
         `Por plano: ${virgensBreak}\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     }
+
 
     const creds = getCloudCredentials();
     if (!creds) {
