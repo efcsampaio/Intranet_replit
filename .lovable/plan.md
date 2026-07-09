@@ -1,81 +1,90 @@
 
-# Piloto Atlas — Jardim Silvina (09/07)
+# Bot de Voz — Validação de Instalação com Técnico
 
-## Objetivo
-Amanhã 09/07 às 09:00 (SP), disparar até 100 oportunidades do Jardim Silvina distribuídas em 5 templates (20 cada), usando os 8 NAPs `3704, 3708, 3711, 3713, 3714, 3720, 3721, 3724`.
-
-## Como funciona (fluxo em 3 passos)
+## Fluxo em alto nível
 
 ```text
-[Passo 1 — Refresh]        [Passo 2 — Seleção]         [Passo 3 — Disparo]
-run atlas-nap-opportunities  filtrar 100 opp da fila     cron 09/07 12:00 UTC
-para cada um dos 8 NAPs   →  (blacklist, sem outreach → cria 5 campanhas piloto
-com target_age=[35,65]       30d, telefone válido)       (uma por template, 20 leads)
-                             distribuir 20/template     e roda pilot-dispatch-batch
+Técnico liga p/ DID Twilio
+        │
+        ▼
+Twilio Voice ──webhook──► edge: install-voice-entry
+        │                    (pede ID do contrato via DTMF ou voz)
+        ▼
+edge: install-voice-turn  ◄── loop de conversa ──►  Técnico
+   • STT (ElevenLabs scribe_v2)
+   • LLM (Lovable AI Gateway) com tools:
+        - ixc_get_contrato(id)
+        - ixc_get_sinal(login_pppoe)   → RX/TX ONU
+        - ixc_ativar_contrato(id)
+        - escalate_human(motivo)
+   • TTS (ElevenLabs stream) → <Play> no Twilio
+        │
+        ├── tudo OK → ativa contrato → despede → hangup
+        │
+        └── qualquer falha → escalate_human()
+                 │
+                 ▼
+        Twilio <Dial><Conference>  "install-<sid>"
+        + REST API chama atendente (K2Talks) na mesma conf
+        + bot faz breve resumo por voz e sai (<Leave>)
+        + grava transcrição + status em install_voice_calls
 ```
 
-### Passo 1 — Refresh de oportunidades (edge function nova)
-**`atlas-piloto-jardim-silvina-refresh`** (service role, admin-only):
-- Chama `atlas-nap-opportunities` sequencialmente para os 8 prefixos com `target_age_range=[35,65]`.
-- Isso já popula `atlas_opportunities` com CPF, telefone, endereço, idade e score (a função existente faz ViaCEP → Data Stone → enrichment).
-- Retorna resumo por NAP: leads gerados, motivo de vazio (se houver).
+## O que vamos construir
 
-### Passo 2 — Seleção e criação das 5 campanhas
-**`atlas-piloto-jardim-silvina-prepare`** (service role, admin-only):
-- Lê `atlas_opportunities WHERE nap_id IN (8 NAPs) AND status='NOVO' AND telefone IS NOT NULL`.
-- Aplica filtros extras:
-  - Telefone com 10-11 dígitos, DDD válido.
-  - `NOT EXISTS` em `crm_blacklist` para o mesmo telefone (usa helper `_shared/blacklist.ts` se existir).
-  - `NOT EXISTS` em `client_outreach_log` últimos 30 dias para o mesmo telefone.
-  - Dedup por telefone.
-- Ordena por `score DESC` e pega até 100.
-- **Distribui em 5 buckets de até 20** (round-robin) — se vierem menos que 100, distribui proporcionalmente (spec: "enviar o que conseguir").
-- Cria 5 campanhas em `atlas_campaigns` chamando `atlas-maestro-create-campaign` (uma por template):
-  - `name`: `Piloto Jardim Silvina — {template_meta_name}`
-  - `template_id`: um dos 5 IDs abaixo
-  - `source`: `piloto_jardim_silvina`
-  - `source_nap_id`: `null` (multi-NAP)
-  - `pilot_mode: true`, `max_leads: 20`, `batch_size: 20`, `dry_run: false` após persistir
-  - `rules.napIds`: `[3704, ...]`
-- Marca `atlas_opportunities.campaign_id` para rastrear.
-- Retorna resumo: total selecionado, por template, por NAP, idade média, contagem por gênero (quando existente).
+### 1. Conector & credenciais
+- Conectar **Twilio** via `standard_connectors--connect` (número DID já existente ou comprar).
+- ElevenLabs já está conectado (usado em `ia-analytics-tts` / `-voice`).
+- IXC já tem `DEVLEM1_API_TOKEN` e `ixc-desbloqueio-confianca`.
 
-### Passo 3 — Disparo agendado
-- `pg_cron` job **`atlas-piloto-jardim-silvina-09jul`**, agendado para **09/07/2026 12:00 UTC** (= 09:00 SP), one-shot:
-  - Faz `POST /functions/v1/atlas-maestro-pilot-dispatch-batch` para cada uma das 5 campanhas criadas.
-- Após rodar, o job se auto-desagenda (`cron.unschedule`).
+### 2. Novas edge functions
+- `install-voice-entry` — TwiML inicial, pergunta "qual o número do contrato?" e envia pro turn.
+- `install-voice-turn` — recebe áudio do técnico, roda STT → LLM (com tools abaixo) → TTS → devolve TwiML com `<Play>` + `<Record>` do próximo turno.
+- `install-voice-tools` — implementa as tools chamadas pelo LLM:
+  - `ixc_get_contrato(id)` → status, login pppoe, endereço
+  - `ixc_get_sinal(login)` → consulta `radusuarios`/`radacct` ou endpoint de sinal ONU (RX dBm)
+  - `ixc_ativar_contrato(id)` → muda status para "Ativo" (endpoint IXC a mapear; provavelmente `cliente_contrato` PUT `status=A`)
+  - `escalate_human(motivo, resumo)` → cria ticket + move call para conferência
+- `install-voice-escalate` — recebe pedido de escalonamento, retorna TwiML `<Dial><Conference>` + dispara ligação outbound pro atendente K2Talks disponível.
+- `install-voice-status-callback` — grava eventos (ringing/answered/completed) em `install_voice_calls`.
 
-## Templates alvo (já mapeados)
-| Bucket | Template real | ID |
-|---|---|---|
-| 1 | `e_desperta_curiosidade` | 08ea5bda-bccd-460b-9101-4260ca07ab8e |
-| 2 | `a__60_dias` | 293836ad-18fd-4bda-bc42-c8c57cbff160 |
-| 3 | `b__chega_de_esperar` | a75ae60e-6e4e-4a0b-8361-fc405d1a2c01 |
-| 4 | `c__internet_sem_dor_de_cabea` | 163ff6d0-3aee-4353-b4d2-f380965a737b |
-| 5 | `d__empresa_da_regio` | 8c5938e0-cd08-49cd-90ea-087576d9e576 |
+### 3. Schema (migration)
+- `install_voice_calls`: id, twilio_call_sid, tecnico_phone, contrato_id, login_pppoe, sinal_rx, status_final (`ativado` | `escalonado` | `falha`), motivo_escalonamento, atendente_id, transcript (jsonb), audio_url, duração, created_at.
+- `install_voice_turns`: call_id, ordem, role (`bot`|`tecnico`), texto, audio_url, tool_calls jsonb.
+- RLS: admins e role `k2talks_agent` leem tudo; escrita só service_role (edge functions).
+
+### 4. UI (frontend)
+Nova aba **"Validação de Instalação"** dentro de K2Talks (`src/pages/K2Talks.tsx`):
+- Lista chamadas em andamento (realtime na `install_voice_calls`).
+- Badge "Bot pediu ajuda" quando status = `escalonando` → botão **Entrar na conferência** (dispara Twilio outbound pro atendente logado).
+- Detalhe: transcrição turn-a-turn, player do áudio, dados do contrato/sinal consultados no IXC.
+
+### 5. Sistema prompt do bot (resumo)
+Persona curta ("Central K2 Network"), objetiva. Roteiro:
+1. Cumprimenta, pede confirmação de: nº do contrato, nome do cliente.
+2. Consulta contrato no IXC → confirma endereço com técnico.
+3. Pede login pppoe (ou pega do contrato) → consulta sinal.
+   - Regra: RX entre **-8 e -27 dBm** → OK; fora disso ou offline → escala.
+4. Pergunta se cliente testou navegação/WiFi. Se "não" → escala.
+5. Se tudo OK → chama `ixc_ativar_contrato` → confirma por voz → despede → hangup.
+6. Em qualquer erro/dúvida → `escalate_human` com motivo.
 
 ## Detalhes técnicos
 
-**Arquivos novos:**
-- `supabase/functions/atlas-piloto-jardim-silvina-refresh/index.ts`
-- `supabase/functions/atlas-piloto-jardim-silvina-prepare/index.ts`
-- Migração cron: agenda o disparo one-shot para 09/07 12:00 UTC (via `supabase--insert`, pois usa URL/anon key do projeto).
+- **Latência de voz**: usar ElevenLabs `eleven_turbo_v2_5` + streaming TTS, MP3 hospedado temporariamente em Supabase Storage bucket público `install-voice-tts` (Twilio `<Play>` precisa de URL).
+- **STT**: gravar cada turno com `<Record maxLength="30" playBeep="false" trim="trim-silence">`, enviar o `RecordingUrl` pro `install-voice-turn` que baixa e joga em ElevenLabs `scribe_v2`.
+- **Conferência**: `<Dial><Conference startConferenceOnEnter="true" endConferenceOnExit="false" statusCallback=".../install-voice-status-callback">install-<CallSid></Conference></Dial>`. Bot entra com `<Say>` de resumo e sai via API (`POST /Conferences/{sid}/Participants/{callSid}` DELETE).
+- **Ativação IXC**: precisamos confirmar o endpoint exato (`ixc-desbloqueio-confianca` só desbloqueia; ativação de contrato novo é outra chamada). Vou investigar durante a build; se não achar, faço fallback pedindo confirmação humana antes de ativar.
+- **Fraud/geo**: ativar SMS Geo Permissions e comprar DID BR apenas.
+- **Custo**: Twilio Voice BR ~ US$ 0,014/min inbound + TTS/STT ElevenLabs (~ 1k chars/min). Chamada média 2–3 min ≈ US$ 0,15.
 
-**Filtros idade/sexo:**
-- Idade 35-65: aplicada pela própria `atlas-nap-opportunities` via `target_age_range`.
-- Sexo M: best-effort. `atlas_opportunities` não tem coluna `gender`. Se `atlas_intelligence` guardar gender por CPF, aplico como filtro secundário; se não, ignoro (spec aceita best-effort).
+## Pendências que resolvo na build
+1. Mapear endpoint IXC de "ativar contrato" e endpoint de sinal ONU (RX). Vou usar o probe existente (`k2cob-ixc-probe`) como referência e testar candidatos: `cliente_contrato` (PUT), `radusuarios`, `onus`.
+2. Definir quem é "atendente disponível" — usar `k2talks_queue_agents` + `k2cob_agent_presence` já existentes.
+3. Comprar/definir número DID Twilio (você me passa ou eu deixo config em secret `TWILIO_INSTALL_VOICE_NUMBER`).
 
-**Reversibilidade:**
-- Se quiser abortar antes das 09:00, basta rodar `SELECT cron.unschedule('atlas-piloto-jardim-silvina-09jul')`.
-- Campanhas ficam com `pilot_mode=true` — o dispatcher respeita o teto de 20.
+## Entregáveis desta iteração
+- 5 edge functions + 1 migration + 1 aba no K2Talks + integração ElevenLabs/Twilio.
+- Modo **shadow**: primeira semana o bot NÃO ativa contratos — só coleta dados, escala tudo e mostra o que teria feito. Só depois de validado ligamos o `ixc_ativar_contrato` de verdade.
 
-## O que **não** vou tocar
-- UI (nenhuma tela nova ou alteração de painel).
-- Novos templates (uso os 5 aprovados já em `atlas_wa_templates`).
-- Nenhum job existente do Atlas.
-
-## Passos para você depois de aprovar
-1. Aprovo o plano → escrevo as 2 edge functions + agendo cron.
-2. Executo `refresh` manualmente hoje (para popular a fila) e depois `prepare` (para criar as 5 campanhas em `pilot_mode`).
-3. Te devolvo o resumo: quantos leads por template, por NAP, idade média, gênero (se disponível).
-4. Cron dispara amanhã 09:00 SP automaticamente.
+Confirma e eu começo a implementar (pedindo pra conectar o Twilio no primeiro passo).
