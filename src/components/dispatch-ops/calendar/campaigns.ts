@@ -8,7 +8,8 @@ export type CalendarCampaignKey =
   | "k2cob_d1_d7"
   | "sorte_ultima_chamada"
   | "retencao_final"
-  | "winback";
+  | "winback"
+  | "atlas_piloto";
 
 export interface CalendarCampaignDef {
   key: CalendarCampaignKey;
@@ -24,6 +25,7 @@ export const CALENDAR_CAMPAIGNS: CalendarCampaignDef[] = [
   { key: "sorte_ultima_chamada",  label: "Sorte em Dia — Última", color: "#fbbf24", descricao: "Última chamada Sorte em Dia" },
   { key: "retencao_final",        label: "Retenção Final",        color: "#f97316", descricao: "Retenção antes do cancelamento" },
   { key: "winback",               label: "Winback",               color: "#34d399", descricao: "Recuperação de ex-clientes" },
+  { key: "atlas_piloto",          label: "Atlas Piloto",          color: "#38bdf8", descricao: "Pilotos Atlas Maestro (Silvina, etc.)" },
 ];
 
 export const CAMPAIGN_BY_KEY: Record<CalendarCampaignKey, CalendarCampaignDef> =

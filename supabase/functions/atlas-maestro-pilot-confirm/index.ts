@@ -59,6 +59,26 @@ Deno.serve(async (req) => {
       created_by: userId,
     });
 
+    // Auto-publica o piloto no calendário de disparos (amanhã em America/Sao_Paulo).
+    try {
+      const nowSP = new Date(Date.now() - 3 * 3600 * 1000);
+      nowSP.setUTCDate(nowSP.getUTCDate() + 1);
+      const tomorrow = nowSP.toISOString().slice(0, 10);
+      const cap = Math.max(1, Number((campaign as any)?.max_leads ?? 50));
+      await admin.from("dispatch_calendar_schedule").upsert({
+        campaign_key: "atlas_piloto",
+        scheduled_date: tomorrow,
+        cap,
+        window_start: "09:00:00",
+        window_end: "18:00:00",
+        status: "planned",
+        auto_generated: true,
+        notes: `Piloto Atlas: ${(campaign as any)?.name ?? body.campaign_id}`,
+      }, { onConflict: "campaign_key,scheduled_date" });
+    } catch (e) {
+      console.error("calendar auto-publish failed", e);
+    }
+
     return new Response(JSON.stringify({ ok: true, campaign }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
