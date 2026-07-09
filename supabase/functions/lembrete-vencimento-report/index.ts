@@ -196,9 +196,12 @@ function fmtBlock(title: string, m: Metrics): string {
   const aguardandoLine = m.pix_aguardando > 0
     ? `\n⏳ Aguardando IXC: *${m.pix_aguardando}*`
     : "";
+  const filaLine = (m.fila_pendente ?? 0) > 0
+    ? `\n📥 Fila restante hoje: *${m.fila_pendente}*`
+    : "";
   return (
     `${title}\n` +
-    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
+    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}${filaLine}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
     `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
