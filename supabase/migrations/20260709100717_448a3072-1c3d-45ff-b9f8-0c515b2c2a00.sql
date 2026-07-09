@@ -1,0 +1,1 @@
+DELETE FROM public.dispatch_calendar_lead_carryover WHERE campaign_key = 'sorte_ultima_chamada';

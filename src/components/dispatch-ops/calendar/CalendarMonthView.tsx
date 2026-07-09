@@ -111,26 +111,29 @@ export function CalendarMonthView() {
                   )}
                 </div>
 
-                {/* Mobile: colored dots row only */}
+                {/* Mobile: label + cap pills */}
                 {cell.inMonth && rows.length > 0 && (
                   <button
                     onClick={() => setOpenDay(cell.iso)}
-                    className="md:hidden flex flex-wrap gap-0.5 items-center text-left"
-                    title={rows.map((r) => CAMPAIGN_BY_KEY[r.campaign_key]?.label ?? r.campaign_key).join(", ")}
+                    className="md:hidden flex flex-col gap-0.5 items-stretch text-left"
                   >
-                    {rows.slice(0, 6).map((r) => {
+                    {rows.slice(0, 3).map((r) => {
                       const def = CAMPAIGN_BY_KEY[r.campaign_key];
                       const dim = r.status === "paused" || r.status === "skipped";
                       return (
                         <span
                           key={r.id}
-                          className={`h-2 w-2 rounded-full ${dim ? "opacity-40" : ""}`}
-                          style={{ background: def?.color ?? "#888" }}
-                        />
+                          className={`flex items-center gap-1 rounded px-1 py-0.5 text-[9px] leading-tight ${dim ? "opacity-40" : ""}`}
+                          style={{ background: `${def?.color ?? "#666"}22` }}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full flex-shrink-0" style={{ background: def?.color ?? "#888" }} />
+                          <span className="truncate text-white/85 font-medium">{def?.label ?? r.campaign_key}</span>
+                          <span className="ml-auto text-white/50">{r.cap}</span>
+                        </span>
                       );
                     })}
-                    {rows.length > 6 && (
-                      <span className="text-[9px] text-white/50 leading-none">+{rows.length - 6}</span>
+                    {rows.length > 3 && (
+                      <span className="text-[9px] text-white/50 leading-none px-1">+{rows.length - 3}</span>
                     )}
                   </button>
                 )}
