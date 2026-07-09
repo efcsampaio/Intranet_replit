@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Brain, HelpCircle, Sparkles, Rocket, TrendingUp } from "lucide-react";
+import { AtlasTemplatePerformance } from "./AtlasTemplatePerformance";
 
 type IntelligenceRow = {
   id: string;
@@ -216,6 +217,8 @@ export function AtlasIntelligencePanel() {
             🎉 Pronto para ativar Copilot! Score atingiu 1.0.
           </div>
         )}
+
+        <AtlasTemplatePerformance />
       </section>
 
       <HowItWorksDialog open={showHow} onOpenChange={setShowHow} />
