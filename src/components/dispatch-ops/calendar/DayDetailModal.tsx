@@ -33,6 +33,7 @@ export function DayDetailModal({
         {data && (
           <div className="space-y-3">
             {data.items
+              .filter((i) => !CAMPAIGN_BY_KEY[i.campaign_key]?.hidden)
               .filter((i) => activeKeys.has(i.campaign_key) || i.sent > 0 || i.carryover_in > 0)
               .map((it) => {
                 const def = CAMPAIGN_BY_KEY[it.campaign_key];
