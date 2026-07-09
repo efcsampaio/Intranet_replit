@@ -699,6 +699,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                   <tr className="text-left text-slate-400 border-b border-white/10">
                     <th className="py-2 px-2 font-medium">CPF</th>
                     <th className="py-2 px-2 font-medium">Nome</th>
+                    <th className="py-2 px-2 font-medium">Template</th>
                     <th className="py-2 px-2 font-medium">Status</th>
                     <th className="py-2 px-2 font-medium text-right">Score</th>
                     <th className="py-2 px-2 font-medium text-right">Intent</th>
@@ -709,7 +710,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 <tbody>
                   {oppsFiltered.length === 0 && (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <div className={cn(emptyStateClass, "my-4")}>Nenhuma oportunidade encontrada.</div>
                       </td>
                     </tr>
