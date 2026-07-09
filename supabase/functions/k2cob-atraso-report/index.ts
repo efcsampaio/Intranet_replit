@@ -59,9 +59,19 @@ interface Metrics {
   clique_atendente: number;
   recebeu_sem_interagir: number;
   interagiram: number;
+  reengajamentos: number;
   fila_total: number;
   fila_por_dia: Record<number, number>;
 }
+
+// Templates/kinds considerados reengajamento na janela 24h da Meta para o bucket D+1..D+7.
+const K2COB_ATRASO_REENGAJ_TEMPLATES = [
+  "k2cob_reengajamento_d11",
+  "k2cob_reengajamento_atraso",
+  "k2cob_followup_atraso",
+  "k2cob_nudge_atraso",
+];
+
 
 async function fetchOutreachPage(admin: any, sinceISO: string, untilISO: string) {
   const rows: any[] = [];
