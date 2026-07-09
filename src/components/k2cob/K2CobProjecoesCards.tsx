@@ -321,9 +321,19 @@ function FonteRow({
           style={{ width: `${pct}%` }}
         />
       </div>
+      <div className="flex justify-between text-[11px] text-white/60 mt-1">
+        <span>Total {real + proj}</span>
+        <span>
+          <span className={accentText}>
+            {(real + proj > 0 ? (real / (real + proj)) * 100 : 0).toFixed(1).replace(".", ",")}%
+          </span>{" "}
+          retido
+        </span>
+      </div>
     </div>
   );
 }
+
 
 function EditableNumber({
   value,
