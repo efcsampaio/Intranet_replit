@@ -569,14 +569,34 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       <div className="flex">
         {!embedded && <DashboardSidebar />}
         <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h1 className="text-xl md:text-2xl font-semibold text-slate-100">Piloto Atlas — NAP {NAP_ID}</h1>
+          <div className="flex items-start justify-between flex-wrap gap-3">
+            <div className="min-w-0">
+              <h1 className="text-xl md:text-2xl font-semibold text-slate-100 truncate">
+                Piloto Atlas — NAP {napId}
+              </h1>
               <p className="text-xs text-slate-400 mt-0.5">
                 Monitoramento em tempo real. Atualização automática a cada 10s.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={campaignId}
+                onChange={(e) => setCampaignId(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-1 focus:ring-cyan-500/50 max-w-[380px]"
+                title="Trocar campanha"
+              >
+                {campaigns.length === 0 && (
+                  <option value={campaignId}>Carregando campanhas…</option>
+                )}
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    [{c.status}] {c.name}
+                  </option>
+                ))}
+                {!campaigns.some((c) => c.id === campaignId) && (
+                  <option value={campaignId}>Campanha atual (fora da lista)</option>
+                )}
+              </select>
               <button
                 onClick={() => { setHowInitialSection(undefined); setHowOpen(true); }}
                 className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
