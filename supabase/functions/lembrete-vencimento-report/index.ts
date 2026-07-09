@@ -251,6 +251,14 @@ Deno.serve(async (req) => {
     const dia = await computeMetrics(admin, dateISO, startISO, endISO);
     const janela = isAdhoc ? null : await computeMetrics(admin, dateISO, oneHourAgoISO, nowISO);
 
+    // Fila pendente = alvos do dia ainda não disparados (dispatch_status='pending')
+    const { count: filaPend } = await admin
+      .from("lembrete_vencimento_alvo")
+      .select("id", { count: "exact", head: true })
+      .eq("data_disparo", dateISO)
+      .eq("dispatch_status", "pending");
+    dia.fila_pendente = filaPend ?? 0;
+
     const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
     let msg: string;
     if (isAdhoc) {
