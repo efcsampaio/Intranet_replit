@@ -569,13 +569,18 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       <div className="flex">
         {!embedded && <DashboardSidebar />}
         <main className="flex-1 p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto w-full">
+          {(() => {
+            const selected = campaigns.find((c) => c.id === campaignId);
+            const campaignName = selected?.name ?? "—";
+            const napLabel = selected?.source_nap_id ?? napId;
+            return (
           <div className="flex items-start justify-between flex-wrap gap-3">
             <div className="min-w-0">
               <h1 className="text-xl md:text-2xl font-semibold text-slate-100 truncate">
-                Piloto Atlas — NAP {napId}
+                Piloto Atlas — {campaignName}
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
-                Monitoramento em tempo real. Atualização automática a cada 10s.
+                NAP {napLabel} {selected?.status ? `• ${selected.status}` : ""} • Atualização automática a cada 10s.
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
