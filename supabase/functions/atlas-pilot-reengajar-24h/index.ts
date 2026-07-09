@@ -81,7 +81,7 @@ Gere agora a ÚNICA mensagem de reengajamento.`;
     }
     const data = await res.json();
     const raw = String(data?.choices?.[0]?.message?.content ?? "").trim();
-    if (!raw || raw.length < 15 || raw.length > 400) return null;
+    if (!raw || raw.length < 15 || raw.length > 500) return null;
     const lower = raw.toLowerCase();
     if (/\b(voc[eê] ainda|sumiu|al[oô]\?|oi\?)\b/.test(lower)) return null;
     return raw;
