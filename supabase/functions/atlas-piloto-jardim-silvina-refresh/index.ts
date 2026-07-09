@@ -37,51 +37,53 @@ Deno.serve(async (req) => {
     const { data: role } = await admin.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle();
     if (!role) return new Response(JSON.stringify({ error: "admin only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    const results: Array<Record<string, unknown>> = [];
-    for (const prefixo of NAPS) {
-      const started = Date.now();
-      try {
-        const resp = await fetch(`${SUPABASE_URL}/functions/v1/atlas-nap-opportunities`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": authHeader,
-            "apikey": SUPABASE_ANON,
-          },
-          body: JSON.stringify({ prefixo_nap: prefixo, target_age_range: AGE_RANGE }),
-        });
-        const json = await resp.json().catch(() => ({}));
-        const duration_ms = Date.now() - started;
-        results.push({
-          nap_id: prefixo,
-          http_status: resp.status,
-          duration_ms,
-          leads_returned: json?.leads_returned ?? null,
-          opportunities_created: json?.opportunities_created ?? null,
-          opportunities_updated: json?.opportunities_updated ?? null,
-          opportunities_total_in_nap: json?.opportunities_total_in_nap ?? null,
-          reason: json?.reason ?? null,
-          error: json?.error ?? null,
-        });
-      } catch (e) {
-        results.push({ nap_id: prefixo, error: String((e as Error)?.message ?? e).slice(0, 200), duration_ms: Date.now() - started });
+    // Dispara em background — cada chamada leva 20-40s, total ~4min.
+    // O cliente recebe o "aceito" imediato e consulta progresso via atlas_opportunities.
+    const runAll = async () => {
+      const results: Array<Record<string, unknown>> = [];
+      for (const prefixo of NAPS) {
+        const started = Date.now();
+        try {
+          const resp = await fetch(`${SUPABASE_URL}/functions/v1/atlas-nap-opportunities`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": authHeader,
+              "apikey": SUPABASE_ANON,
+            },
+            body: JSON.stringify({ prefixo_nap: prefixo, target_age_range: AGE_RANGE }),
+          });
+          const json = await resp.json().catch(() => ({}));
+          const duration_ms = Date.now() - started;
+          results.push({
+            nap_id: prefixo, http_status: resp.status, duration_ms,
+            leads_returned: json?.leads_returned ?? null,
+            opportunities_created: json?.opportunities_created ?? null,
+            opportunities_total_in_nap: json?.opportunities_total_in_nap ?? null,
+            reason: json?.reason ?? null, error: json?.error ?? null,
+          });
+          console.log(`[piloto-refresh] ${prefixo} status=${resp.status} created=${json?.opportunities_created ?? "?"} reason=${json?.reason ?? "-"} dur=${duration_ms}ms`);
+        } catch (e) {
+          const msg = String((e as Error)?.message ?? e).slice(0, 200);
+          results.push({ nap_id: prefixo, error: msg, duration_ms: Date.now() - started });
+          console.error(`[piloto-refresh] ${prefixo} error=${msg}`);
+        }
       }
+      console.log("[piloto-refresh] DONE", JSON.stringify(results));
+    };
+    // @ts-ignore EdgeRuntime is available at runtime
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) {
+      // @ts-ignore
+      EdgeRuntime.waitUntil(runAll());
+    } else {
+      // fallback: fire-and-forget
+      runAll();
     }
 
-    // Resumo agregado
-    const { count: totalOppNovo } = await admin
-      .from("atlas_opportunities" as any)
-      .select("id", { count: "exact", head: true })
-      .in("nap_id", NAPS)
-      .eq("status", "NOVO");
-
     return new Response(JSON.stringify({
-      ok: true,
-      naps: NAPS,
-      age_range: AGE_RANGE,
-      per_nap: results,
-      total_opportunities_novo: totalOppNovo ?? 0,
-    }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      ok: true, accepted: true, naps: NAPS, age_range: AGE_RANGE,
+      hint: "Acompanhe com: SELECT nap_id, count(*) FROM atlas_opportunities WHERE nap_id IN (...) GROUP BY nap_id",
+    }), { status: 202, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("piloto-jardim-silvina-refresh error:", msg);
