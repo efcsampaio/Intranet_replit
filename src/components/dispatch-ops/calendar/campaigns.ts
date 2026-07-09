@@ -16,6 +16,7 @@ export interface CalendarCampaignDef {
   label: string;
   color: string; // hex — só para a bolinha do bloco
   descricao: string;
+  hidden?: boolean; // true = não listar em seletores/listas (mantido só para dados legados)
 }
 
 export const CALENDAR_CAMPAIGNS: CalendarCampaignDef[] = [
