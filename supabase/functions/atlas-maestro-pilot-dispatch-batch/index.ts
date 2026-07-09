@@ -314,10 +314,14 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ batch: leads.length, sent, delivered, failed, opportunities_dispatched, mode: isReal ? "real" : "dry_run" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error("pilot-dispatch-batch error:", msg);
-    return new Response(JSON.stringify({ error: msg }), {
+  } catch (err: any) {
+    const msg = err instanceof Error
+      ? err.message
+      : (err && typeof err === "object")
+        ? JSON.stringify(err)
+        : String(err);
+    console.error("pilot-dispatch-batch error:", msg, err);
+    return new Response(JSON.stringify({ error: msg, raw: err }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
