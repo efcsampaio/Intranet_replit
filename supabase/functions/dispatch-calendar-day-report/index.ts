@@ -10,10 +10,10 @@ const corsHeaders = {
 
 type CampaignKey =
   | "renov_ia" | "lembrete_d1" | "k2cob_d1_d7"
-  | "sorte_ultima_chamada" | "retencao_final" | "winback";
+  | "sorte_ultima_chamada" | "retencao_final" | "winback" | "atlas_piloto";
 
 const KEYS: CampaignKey[] = [
-  "renov_ia", "lembrete_d1", "k2cob_d1_d7", "sorte_ultima_chamada", "retencao_final", "winback",
+  "renov_ia", "lembrete_d1", "k2cob_d1_d7", "sorte_ultima_chamada", "retencao_final", "winback", "atlas_piloto",
 ];
 
 function dayRange(dateISO: string) {
