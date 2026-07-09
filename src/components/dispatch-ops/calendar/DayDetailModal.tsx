@@ -65,7 +65,9 @@ export function DayDetailModal({
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
                 <div className="text-xs font-semibold text-amber-200 mb-2">Clientes reagendados para hoje</div>
                 <ul className="text-xs text-white/70 space-y-1">
-                  {data.carryover_in_details.map((c, idx) => (
+                  {data.carryover_in_details
+                    .filter((c) => !CAMPAIGN_BY_KEY[c.campaign_key as CalendarCampaignKey]?.hidden)
+                    .map((c, idx) => (
                     <li key={idx} className="flex items-center justify-between">
                       <span>
                         {CAMPAIGN_BY_KEY[c.campaign_key as CalendarCampaignKey]?.label ?? c.campaign_key} —
