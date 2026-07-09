@@ -315,8 +315,22 @@ const K2Talks = () => {
               </TabsList>
             </div>
 
+            {showTab.atendimento && (
+              <TabsContent value="atendimento" className="-mx-3 md:-mx-6">
+                <div className="px-3 md:px-4">
+                  <K2TalksAgentWorkspace allowQueueFilter />
+                </div>
+              </TabsContent>
+            )}
+
+            {showTab.calendario && (
+              <TabsContent value="calendario">
+                <CalendarMonthView />
+              </TabsContent>
+            )}
 
             <TabsContent value="filas">
+
               {loading ? (
                 <div className="flex items-center justify-center py-16 text-muted-foreground">
                   <Loader2 className="h-5 w-5 animate-spin mr-2" />
