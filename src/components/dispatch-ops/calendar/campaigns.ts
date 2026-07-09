@@ -6,7 +6,7 @@ export type CalendarCampaignKey =
   | "renov_ia"
   | "lembrete_d1"
   | "k2cob_d1_d7"
-  | "sorte_ultima_chamada"  // @deprecated — mantido só para compatibilidade com registros antigos; não listar
+  | "sorte_ultima_chamada"
   | "retencao_final"
   | "winback"
   | "atlas_piloto";
@@ -23,7 +23,7 @@ export const CALENDAR_CAMPAIGNS: CalendarCampaignDef[] = [
   { key: "renov_ia",             label: "Renov_IA",             color: "#22d3ee", descricao: "Renovação de contratos (Cecília)" },
   { key: "lembrete_d1",          label: "Lembrete D1",           color: "#a78bfa", descricao: "Aviso vencimento D-1" },
   { key: "k2cob_d1_d7",           label: "K2Cob D+1..D+7",       color: "#f472b6", descricao: "Cobrança pós-vencimento (Isabela)" },
-  { key: "sorte_ultima_chamada",  label: "Sorte em Dia — Última", color: "#fbbf24", descricao: "Última chamada Sorte em Dia", hidden: true },
+  { key: "sorte_ultima_chamada",  label: "Sorte em Dia — Última", color: "#fbbf24", descricao: "Última chamada Sorte em Dia (boleto do dia ainda em aberto)" },
   { key: "retencao_final",        label: "Retenção Final",        color: "#f97316", descricao: "Retenção antes do cancelamento" },
   { key: "winback",               label: "Winback",               color: "#34d399", descricao: "Recuperação de ex-clientes" },
   { key: "atlas_piloto",          label: "Atlas Piloto",          color: "#38bdf8", descricao: "Pilotos Atlas Maestro (Silvina, etc.)" },
