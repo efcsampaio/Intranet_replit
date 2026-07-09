@@ -13,6 +13,43 @@ const corsHeaders = {
 
 interface Payload { campaign_id: string; force?: boolean }
 
+function getSaoPauloDateTime() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return {
+    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
+    time: `${pick("hour")}:${pick("minute")}:${pick("second")}`,
+  };
+}
+
+async function calendarWindowAllowsDispatch(admin: any) {
+  const nowSP = getSaoPauloDateTime();
+  const { data: sched } = await admin
+    .from("dispatch_calendar_schedule")
+    .select("window_start, window_end, status")
+    .eq("campaign_key", "atlas_piloto")
+    .eq("scheduled_date", nowSP.date)
+    .maybeSingle();
+  if (!sched) return { allowed: true };
+  if (sched.status && !["planned", "running"].includes(sched.status)) {
+    return { allowed: false, reason: `calendar_status=${sched.status}` };
+  }
+  const start = String(sched.window_start ?? "00:00:00");
+  const end = String(sched.window_end ?? "23:59:59");
+  if (nowSP.time < start) return { allowed: false, reason: `before_window_${start}` };
+  if (nowSP.time > end) return { allowed: false, reason: `after_window_${end}` };
+  return { allowed: true };
+}
+
 async function autoPauseIfNeeded(admin: any, campaignId: string): Promise<string | null> {
   // Janela: últimos 50 eventos de disparo do piloto.
   const { data: events } = await admin
@@ -52,6 +89,13 @@ Deno.serve(async (req) => {
     if (!campaign.pilot_mode) throw new Error("campaign is not in pilot mode");
     if (!["ready", "running"].includes(campaign.status) && !body.force) {
       return new Response(JSON.stringify({ skipped: `status=${campaign.status}` }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const windowCheck = await calendarWindowAllowsDispatch(admin);
+    if (!windowCheck.allowed) {
+      return new Response(JSON.stringify({ skipped: windowCheck.reason }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -108,13 +152,49 @@ Deno.serve(async (req) => {
     // Fallback para a WABA principal só se as credenciais de Lembrete não estiverem configuradas.
     const creds = isReal ? (getLembreteCredentials() ?? getCloudCredentials()) : null;
 
-    // Template info
+    // Template padrão da campanha. Se o piloto foi montado com split A/B,
+    // cada lead pode carregar seu próprio template_id e ele deve prevalecer.
     let templateName = "outreach_default";
     let language = "pt_BR";
     if (campaign.template_id) {
       const { data: tpl } = await admin
         .from("atlas_wa_templates").select("*").eq("id", campaign.template_id).maybeSingle();
       if (tpl) { templateName = tpl.meta_name; language = tpl.language ?? "pt_BR"; }
+    }
+
+    const templateCache = new Map<string, { meta_name: string; language: string; variables?: any[] }>();
+    async function templateForLead(lead: any) {
+      const leadTemplateId = lead.template_id ?? null;
+      if (!leadTemplateId) return { meta_name: templateName, language, variables: [] as any[] };
+      if (templateCache.has(leadTemplateId)) return templateCache.get(leadTemplateId)!;
+      const { data: tpl } = await admin
+        .from("atlas_wa_templates")
+        .select("meta_name, language, variables")
+        .eq("id", leadTemplateId)
+        .maybeSingle();
+      const resolved = tpl
+        ? { meta_name: tpl.meta_name, language: tpl.language ?? "pt_BR", variables: tpl.variables ?? [] }
+        : { meta_name: templateName, language, variables: [] as any[] };
+      templateCache.set(leadTemplateId, resolved);
+      return resolved;
+    }
+
+    function templateVariables(lead: any, tplVars: any[]) {
+      // Estes templates foram aprovados na WABA do piloto sem placeholders,
+      // apesar de nossa tabela local antiga ainda listar variáveis.
+      const noParamTemplates = new Set(["a__60_dias", "b__chega_de_esperar", "d__empresa_da_regio"]);
+      if (noParamTemplates.has(String((lead as any)._selectedTemplateName ?? ""))) return [];
+      const ref: any = lead.lead_ref ?? {};
+      const nome = firstName(ref.nome ?? ref.name ?? "");
+      const values: Record<string, string> = {
+        nome,
+        rua: String(ref.logradouro ?? "sua região"),
+        bairro: String(ref.bairro ?? "sua região"),
+      };
+      if (!Array.isArray(tplVars) || tplVars.length === 0) return nome ? [nome] : [];
+      return [...tplVars]
+        .sort((a, b) => Number(a?.pos ?? 0) - Number(b?.pos ?? 0))
+        .map((v) => values[String(v?.key ?? "")] ?? "");
     }
 
     let sent = 0, delivered = 0, failed = 0;
@@ -137,7 +217,8 @@ Deno.serve(async (req) => {
 
       let ok = false;
       let errMsg: string | null = null;
-      let payload: any = { simulated: !isReal, template: templateName };
+      const selectedTemplate = await templateForLead(lead);
+      let payload: any = { simulated: !isReal, template: selectedTemplate.meta_name, template_id: lead.template_id ?? campaign.template_id ?? null };
 
       if (isReal && creds) {
         const guard = await checkOutbound(admin, { phone, queueKey: "atlas_pilot" });
@@ -152,10 +233,12 @@ Deno.serve(async (req) => {
           failed++;
           continue;
         }
-        const ref: any = lead.lead_ref ?? {};
-        const nome = firstName(ref.nome ?? ref.name ?? "");
         const res = await sendTemplate({
-          creds, phone, templateName, language, variables: nome ? [nome] : [],
+          creds,
+          phone,
+          templateName: selectedTemplate.meta_name,
+          language: selectedTemplate.language,
+          variables: templateVariables({ ...lead, _selectedTemplateName: selectedTemplate.meta_name }, selectedTemplate.variables ?? []),
         });
         ok = res.ok;
         errMsg = res.ok ? null : (res.error ?? "send_failed");
