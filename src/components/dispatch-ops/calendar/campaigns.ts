@@ -6,7 +6,7 @@ export type CalendarCampaignKey =
   | "renov_ia"
   | "lembrete_d1"
   | "k2cob_d1_d7"
-  | "sorte_ultima_chamada"
+  | "sorte_ultima_chamada"  // @deprecated — mantido só para compatibilidade com registros antigos; não listar
   | "retencao_final"
   | "winback"
   | "atlas_piloto";
