@@ -10,8 +10,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const NAPS = ["3704", "3708", "3711", "3713", "3714", "3720", "3721", "3724"];
-const AGE_RANGE = [35, 65];
+const DEFAULT_NAPS = ["3704", "3708", "3711", "3713", "3714", "3720", "3721", "3724"];
+const DEFAULT_AGE_RANGE = [35, 65];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
