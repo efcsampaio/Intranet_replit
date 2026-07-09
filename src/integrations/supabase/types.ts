@@ -1778,6 +1778,7 @@ export type Database = {
         Row: {
           bairro: string | null
           cidade: string | null
+          cnpj_cpf: string | null
           data_ativacao: string | null
           data_cancelamento: string | null
           endereco: string | null
@@ -1795,6 +1796,7 @@ export type Database = {
         Insert: {
           bairro?: string | null
           cidade?: string | null
+          cnpj_cpf?: string | null
           data_ativacao?: string | null
           data_cancelamento?: string | null
           endereco?: string | null
@@ -1812,6 +1814,7 @@ export type Database = {
         Update: {
           bairro?: string | null
           cidade?: string | null
+          cnpj_cpf?: string | null
           data_ativacao?: string | null
           data_cancelamento?: string | null
           endereco?: string | null
