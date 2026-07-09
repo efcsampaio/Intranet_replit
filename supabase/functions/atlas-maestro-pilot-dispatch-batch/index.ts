@@ -93,13 +93,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (!body.force) {
-      const windowCheck = await calendarWindowAllowsDispatch(admin);
-      if (!windowCheck.allowed) {
-        return new Response(JSON.stringify({ skipped: windowCheck.reason }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+    const windowCheck = await calendarWindowAllowsDispatch(admin);
+    if (!windowCheck.allowed) {
+      return new Response(JSON.stringify({ skipped: windowCheck.reason }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Auto-pausa?
