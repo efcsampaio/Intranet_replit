@@ -54,6 +54,7 @@ const K2Talks = () => {
     dashboard: canManageQueues && !hiddenTabs.has("dashboard"),
     atendimento: canManageQueues && !hiddenTabs.has("atendimento"),
     filas: !hiddenTabs.has("filas"),
+    calendario: canManageQueues && !hiddenTabs.has("calendario"),
     personas: isAdmin && !hiddenTabs.has("personas"),
     admin: isAdmin && !hiddenTabs.has("admin"),
   };
@@ -61,6 +62,7 @@ const K2Talks = () => {
     showTab.dashboard ? "dashboard"
     : showTab.atendimento ? "atendimento"
     : showTab.filas ? "filas"
+    : showTab.calendario ? "calendario"
     : showTab.personas ? "personas"
     : "admin";
   const activeTab = searchParams.get("tab") || defaultTab;
