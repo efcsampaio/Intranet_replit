@@ -182,6 +182,10 @@ Deno.serve(async (req) => {
     }
 
     function templateVariables(lead: any, tplVars: any[]) {
+      // Estes templates foram aprovados na WABA do piloto sem placeholders,
+      // apesar de nossa tabela local antiga ainda listar variáveis.
+      const noParamTemplates = new Set(["a__60_dias", "b__chega_de_esperar", "d__empresa_da_regio"]);
+      if (noParamTemplates.has(String((lead as any)._selectedTemplateName ?? ""))) return [];
       const ref: any = lead.lead_ref ?? {};
       const nome = firstName(ref.nome ?? ref.name ?? "");
       const values: Record<string, string> = {
@@ -236,7 +240,7 @@ Deno.serve(async (req) => {
           phone,
           templateName: selectedTemplate.meta_name,
           language: selectedTemplate.language,
-          variables: templateVariables(lead, selectedTemplate.variables ?? []),
+          variables: templateVariables({ ...lead, _selectedTemplateName: selectedTemplate.meta_name }, selectedTemplate.variables ?? []),
         });
         ok = res.ok;
         errMsg = res.ok ? null : (res.error ?? "send_failed");
