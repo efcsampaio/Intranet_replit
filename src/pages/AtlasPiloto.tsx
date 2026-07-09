@@ -372,7 +372,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       const { data: sentEvents } = await supabase
         .from("atlas_campaign_events")
         .select("id,event_type,payload,created_at")
-        .eq("campaign_id", CAMPAIGN_ID)
+        .eq("campaign_id", campaignId)
         .eq("event_type", "pilot_sent")
         .order("created_at", { ascending: true })
         .limit(200);
