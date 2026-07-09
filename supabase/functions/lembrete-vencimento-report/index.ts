@@ -44,8 +44,39 @@ interface Metrics {
   clique_atendente: number;
   recebeu_sem_interagir: number;
   interagiram: number;
+  reengajamentos: number;
   fila_pendente?: number;
 }
+
+// Kinds da Isabela / Lembrete D-1 tratados como reengajamento (mensagens do bot
+// dentro da janela de 24h da Meta para reativar cliente que parou de interagir).
+const D1_REENGAJ_KINDS = [
+  "lembrete_d1_reengajamento",
+  "lembrete_d1_nudge",
+  "lembrete_d1_followup",
+  "lembrete_d1_reimpacto",
+];
+
+async function countReengajamentos(
+  admin: ReturnType<typeof createClient>,
+  kinds: string[],
+  sinceISO: string,
+  untilISO: string,
+): Promise<number> {
+  let total = 0;
+  for (const kind of kinds) {
+    const { count } = await admin
+      .from("whatsapp_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "assistant")
+      .contains("metadata", { kind })
+      .gte("created_at", sinceISO)
+      .lt("created_at", untilISO);
+    total += count ?? 0;
+  }
+  return total;
+}
+
 
 
 // (checagem de PIX pago agora vive em _shared/lembrete-pix-paid.ts)
