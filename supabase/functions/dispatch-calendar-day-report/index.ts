@@ -170,6 +170,7 @@ Deno.serve(async (req) => {
         else if (key === "lembrete_d1") counts = await countLembreteD1(admin, date);
         else if (key === "k2cob_d1_d7") counts = await countK2Cob(admin, date);
         else if (key === "sorte_ultima_chamada") counts = await countSorte(admin, date);
+        else if (key === "atlas_piloto") counts = await countAtlasPiloto(admin, date);
         else counts = await countGeneric(admin, date);
       } catch (e) {
         console.error(`count ${key} failed`, e);
