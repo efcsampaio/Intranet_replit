@@ -214,6 +214,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [respostas, setRespostas] = useState(0);
   const [respondedPhones, setRespondedPhones] = useState<Set<string>>(new Set());
   const [events, setEvents] = useState<CampaignEvent[]>([]);
+  const [templateByCpf, setTemplateByCpf] = useState<Record<string, string>>({});
+  const [templateNames, setTemplateNames] = useState<Record<string, string>>({});
   const [selectedPhone, setSelectedPhone] = useState<string>("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -252,7 +254,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     // 1) Obtém leads da campanha selecionada -> CPFs alvo
     const { data: campLeads } = await supabase
       .from("atlas_campaign_leads")
-      .select("lead_ref")
+      .select("lead_ref,template_id")
       .eq("campaign_id", campaignId)
       .limit(2000);
     const cpfs = Array.from(new Set(
@@ -260,6 +262,31 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         .map((l: any) => String(l?.lead_ref?.cpf ?? "").replace(/\D+/g, ""))
         .filter((c: string) => c.length === 11),
     ));
+
+    // Map cpf -> template_id + carrega nomes dos templates
+    const tplByCpf: Record<string, string> = {};
+    const tplIds = new Set<string>();
+    for (const l of (campLeads ?? []) as any[]) {
+      const cpf = String(l?.lead_ref?.cpf ?? "").replace(/\D+/g, "");
+      if (cpf.length === 11 && l?.template_id) {
+        tplByCpf[cpf] = l.template_id;
+        tplIds.add(l.template_id);
+      }
+    }
+    setTemplateByCpf(tplByCpf);
+    if (tplIds.size > 0) {
+      const { data: tpls } = await supabase
+        .from("atlas_wa_templates")
+        .select("id,meta_name")
+        .in("id", Array.from(tplIds));
+      const names: Record<string, string> = {};
+      for (const t of (tpls ?? []) as any[]) names[t.id] = t.meta_name;
+      setTemplateNames(names);
+    } else {
+      setTemplateNames({});
+    }
+
+
 
     // 2) Descobre NAP principal da campanha (para header + fallback)
     const { data: campRow } = await supabase
@@ -672,6 +699,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                   <tr className="text-left text-slate-400 border-b border-white/10">
                     <th className="py-2 px-2 font-medium">CPF</th>
                     <th className="py-2 px-2 font-medium">Nome</th>
+                    <th className="py-2 px-2 font-medium">Template</th>
                     <th className="py-2 px-2 font-medium">Status</th>
                     <th className="py-2 px-2 font-medium text-right">Score</th>
                     <th className="py-2 px-2 font-medium text-right">Intent</th>
@@ -682,7 +710,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 <tbody>
                   {oppsFiltered.length === 0 && (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <div className={cn(emptyStateClass, "my-4")}>Nenhuma oportunidade encontrada.</div>
                       </td>
                     </tr>
@@ -695,6 +723,19 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                     >
                       <td className="py-2 px-2 font-mono text-slate-300">{o.cpf}</td>
                       <td className="py-2 px-2 text-slate-200">{o.nome ?? "—"}</td>
+                      <td className="py-2 px-2 text-slate-300">
+                        {(() => {
+                          const tid = templateByCpf[o.cpf];
+                          const nm = tid ? templateNames[tid] : null;
+                          return nm ? (
+                            <span className="inline-block rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
+                              {nm}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">—</span>
+                          );
+                        })()}
+                      </td>
                       <td className="py-2 px-2">
                         <span
                           className={cn(

@@ -1,0 +1,2 @@
+ALTER TABLE public.atlas_campaign_leads ADD COLUMN IF NOT EXISTS template_id uuid REFERENCES public.atlas_wa_templates(id);
+CREATE INDEX IF NOT EXISTS idx_atlas_campaign_leads_template_id ON public.atlas_campaign_leads(template_id);

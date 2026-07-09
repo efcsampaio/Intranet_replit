@@ -214,6 +214,7 @@ export type Database = {
           next_action_at: string | null
           phone: string | null
           status: Database["public"]["Enums"]["atlas_lead_status"]
+          template_id: string | null
           updated_at: string
           whatsapp: string | null
         }
@@ -231,6 +232,7 @@ export type Database = {
           next_action_at?: string | null
           phone?: string | null
           status?: Database["public"]["Enums"]["atlas_lead_status"]
+          template_id?: string | null
           updated_at?: string
           whatsapp?: string | null
         }
@@ -248,6 +250,7 @@ export type Database = {
           next_action_at?: string | null
           phone?: string | null
           status?: Database["public"]["Enums"]["atlas_lead_status"]
+          template_id?: string | null
           updated_at?: string
           whatsapp?: string | null
         }
@@ -257,6 +260,13 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "atlas_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atlas_campaign_leads_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "atlas_wa_templates"
             referencedColumns: ["id"]
           },
         ]
