@@ -103,6 +103,29 @@ Deno.serve(async (req) => {
     const interDia  = await computeInter(dia.ok, startDayISO, endDayISO);
     const interHora = isAdhoc ? 0 : await computeInter(hora.ok, startHourISO);
 
+    // 2.1) Reengajamentos da Cecília: mensagens do bot marcadas como
+    // nudge/reengaj/followup na janela — aproveitamento da janela 24h da Meta.
+    const REENGAJ_KINDS = [
+      "renovacao_ai_reengajamento",
+      "renovacao_ai_aguardando_assinatura_nudge",
+      "renovacao_ai_pre_assinatura_nudge",
+      "renovacao_ai_followup_contrato",
+    ];
+    const countReengaj = async (sinceISO: string, untilISO?: string) => {
+      let q = admin
+        .from("whatsapp_messages")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "assistant")
+        .in("metadata->>kind", REENGAJ_KINDS)
+        .gte("created_at", sinceISO);
+      if (untilISO) q = q.lt("created_at", untilISO);
+      const { count } = await q;
+      return count ?? 0;
+    };
+    const reengajDia  = await countReengaj(startDayISO, endDayISO);
+    const reengajHora = isAdhoc ? 0 : await countReengaj(startHourISO);
+
+
     // 3) Renovações confirmadas — MESMA fonte do card Renov_IA/IXC:
     // chama a edge function renovacao-count-ixc (dashboard "Evolução de contratos").
     const dayDateSP = startDayISO.slice(0, 10);
