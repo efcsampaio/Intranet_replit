@@ -310,7 +310,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         .select("id,event_type,payload,created_at")
         .eq("campaign_id", campaignId)
         .order("created_at", { ascending: false })
-        .limit(200),
+        .limit(2000),
     ]);
     if (!oppsRes.error && oppsRes.data) setOpps(oppsRes.data as any);
     if (!evRes.error && evRes.data) setEvents(evRes.data as any);
