@@ -112,16 +112,21 @@ Deno.serve(async (req) => {
       "renovacao_ai_followup_contrato",
     ];
     const countReengaj = async (sinceISO: string, untilISO?: string) => {
-      let q = admin
-        .from("whatsapp_messages")
-        .select("id", { count: "exact", head: true })
-        .eq("role", "assistant")
-        .in("metadata->>kind", REENGAJ_KINDS)
-        .gte("created_at", sinceISO);
-      if (untilISO) q = q.lt("created_at", untilISO);
-      const { count } = await q;
-      return count ?? 0;
+      let total = 0;
+      for (const kind of REENGAJ_KINDS) {
+        let q = admin
+          .from("whatsapp_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("role", "assistant")
+          .contains("metadata", { kind })
+          .gte("created_at", sinceISO);
+        if (untilISO) q = q.lt("created_at", untilISO);
+        const { count } = await q;
+        total += count ?? 0;
+      }
+      return total;
     };
+
     const reengajDia  = await countReengaj(startDayISO, endDayISO);
     const reengajHora = isAdhoc ? 0 : await countReengaj(startHourISO);
 
