@@ -61,7 +61,7 @@ export function ScheduleEditorPopover({ date, existing, trigger, canEdit }: Prop
             <span className="text-white/60">Campanha</span>
             <select disabled={!!existing || !canEdit} value={campaign} onChange={(e) => setCampaign(e.target.value as any)}
               className="mt-1 w-full rounded-md bg-white/5 border border-white/10 px-2 py-1 disabled:opacity-60">
-              {CALENDAR_CAMPAIGNS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+              {CALENDAR_CAMPAIGNS.filter((c) => !c.hidden).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
             </select>
           </label>
 
