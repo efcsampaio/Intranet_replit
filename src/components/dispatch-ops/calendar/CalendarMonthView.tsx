@@ -98,19 +98,45 @@ export function CalendarMonthView() {
             const isToday = cell.iso === todayISO;
             return (
               <div key={i}
-                className={`border-l border-t border-white/5 p-1.5 flex flex-col gap-1 ${cell.inMonth ? "bg-slate-900/40" : "bg-slate-900/10 opacity-40"} ${isToday ? "ring-1 ring-inset ring-cyan-400/40" : ""}`}>
+                className={`border-l border-t border-white/5 p-1 md:p-1.5 flex flex-col gap-1 ${cell.inMonth ? "bg-slate-900/40" : "bg-slate-900/10 opacity-40"} ${isToday ? "ring-1 ring-inset ring-cyan-400/40" : ""}`}>
                 <div className="flex items-center justify-between">
-                  <span className={`text-xs ${isToday ? "text-cyan-300 font-bold" : "text-white/60"}`}>{cell.date.getDate()}</span>
+                  <span className={`text-[10px] md:text-xs ${isToday ? "text-cyan-300 font-bold" : "text-white/60"}`}>{cell.date.getDate()}</span>
                   {cell.inMonth && canEdit && (
                     <ScheduleEditorPopover date={cell.iso} canEdit={canEdit}
                       trigger={
-                        <button className="text-white/30 hover:text-white/80 p-0.5 rounded" onClick={(e) => e.stopPropagation()}>
+                        <button className="hidden md:inline-flex text-white/30 hover:text-white/80 p-0.5 rounded" onClick={(e) => e.stopPropagation()}>
                           <Plus className="h-3 w-3" />
                         </button>
                       } />
                   )}
                 </div>
-                <div className="flex flex-col gap-1">
+
+                {/* Mobile: colored dots row only */}
+                {cell.inMonth && rows.length > 0 && (
+                  <button
+                    onClick={() => setOpenDay(cell.iso)}
+                    className="md:hidden flex flex-wrap gap-0.5 items-center text-left"
+                    title={rows.map((r) => CAMPAIGN_BY_KEY[r.campaign_key]?.label ?? r.campaign_key).join(", ")}
+                  >
+                    {rows.slice(0, 6).map((r) => {
+                      const def = CAMPAIGN_BY_KEY[r.campaign_key];
+                      const dim = r.status === "paused" || r.status === "skipped";
+                      return (
+                        <span
+                          key={r.id}
+                          className={`h-2 w-2 rounded-full ${dim ? "opacity-40" : ""}`}
+                          style={{ background: def?.color ?? "#888" }}
+                        />
+                      );
+                    })}
+                    {rows.length > 6 && (
+                      <span className="text-[9px] text-white/50 leading-none">+{rows.length - 6}</span>
+                    )}
+                  </button>
+                )}
+
+                {/* Desktop: full campaign blocks */}
+                <div className="hidden md:flex flex-col gap-1">
                   {rows.map((r) => {
                     const def = CAMPAIGN_BY_KEY[r.campaign_key];
                     const dim = r.status === "paused" || r.status === "skipped";
@@ -139,6 +165,7 @@ export function CalendarMonthView() {
                   )}
                 </div>
               </div>
+
             );
           })}
         </div>
