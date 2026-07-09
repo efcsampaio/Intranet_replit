@@ -236,18 +236,52 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     setChatOpp(o);
   };
 
+  // Carrega lista de campanhas (para o seletor no header)
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("atlas_campaigns")
+        .select("id,name,status,pilot_mode,created_at,source_nap_id")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (data) setCampaigns(data as any);
+    })();
+  }, [lastRefresh]);
+
   const load = useCallback(async () => {
+    // 1) Obtém leads da campanha selecionada -> CPFs alvo
+    const { data: campLeads } = await supabase
+      .from("atlas_campaign_leads")
+      .select("lead_ref")
+      .eq("campaign_id", campaignId)
+      .limit(2000);
+    const cpfs = Array.from(new Set(
+      (campLeads ?? [])
+        .map((l: any) => String(l?.lead_ref?.cpf ?? "").replace(/\D+/g, ""))
+        .filter((c: string) => c.length === 11),
+    ));
+
+    // 2) Descobre NAP principal da campanha (para header + fallback)
+    const { data: campRow } = await supabase
+      .from("atlas_campaigns")
+      .select("source_nap_id")
+      .eq("id", campaignId)
+      .maybeSingle();
+    const currentNap = (campRow as any)?.source_nap_id ?? DEFAULT_NAP_ID;
+    setNapId(currentNap);
+
+    // 3) Opportunities: por CPF quando houver leads; fallback por nap_id
+    const oppsQuery = supabase
+      .from("atlas_opportunities")
+      .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at,current_provider,main_complaints,contract_status,willingness_to_change,best_contact_window,enrichment_score,enriched_at,reposition_scheduled_at,reposition_count,last_repositioned_at")
+      .order("last_contact_at", { ascending: false, nullsFirst: false })
+      .limit(500);
     const [oppsRes, evRes] = await Promise.all([
-      supabase
-        .from("atlas_opportunities")
-        .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at,current_provider,main_complaints,contract_status,willingness_to_change,best_contact_window,enrichment_score,enriched_at,reposition_scheduled_at,reposition_count,last_repositioned_at")
-        .eq("nap_id", NAP_ID)
-        .order("last_contact_at", { ascending: false, nullsFirst: false })
-        .limit(500),
+      cpfs.length > 0 ? oppsQuery.in("cpf", cpfs) : oppsQuery.eq("nap_id", currentNap),
       supabase
         .from("atlas_campaign_events")
         .select("id,event_type,payload,created_at")
-        .eq("campaign_id", CAMPAIGN_ID)
+        .eq("campaign_id", campaignId)
         .order("created_at", { ascending: false })
         .limit(200),
     ]);
@@ -294,13 +328,21 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
 
     setLoading(false);
     setLastRefresh(new Date());
-  }, []);
+  }, [campaignId]);
 
   useEffect(() => {
+    setLoading(true);
     load();
     const t = setInterval(load, REFRESH_MS);
     return () => clearInterval(t);
   }, [load]);
+
+  // Persiste campanha selecionada
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, campaignId);
+    }
+  }, [campaignId]);
 
   // Carregar conversa selecionada
   useEffect(() => {
