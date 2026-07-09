@@ -254,7 +254,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     // 1) Obtém leads da campanha selecionada -> CPFs alvo
     const { data: campLeads } = await supabase
       .from("atlas_campaign_leads")
-      .select("lead_ref")
+      .select("lead_ref,template_id")
       .eq("campaign_id", campaignId)
       .limit(2000);
     const cpfs = Array.from(new Set(
@@ -262,6 +262,31 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         .map((l: any) => String(l?.lead_ref?.cpf ?? "").replace(/\D+/g, ""))
         .filter((c: string) => c.length === 11),
     ));
+
+    // Map cpf -> template_id + carrega nomes dos templates
+    const tplByCpf: Record<string, string> = {};
+    const tplIds = new Set<string>();
+    for (const l of (campLeads ?? []) as any[]) {
+      const cpf = String(l?.lead_ref?.cpf ?? "").replace(/\D+/g, "");
+      if (cpf.length === 11 && l?.template_id) {
+        tplByCpf[cpf] = l.template_id;
+        tplIds.add(l.template_id);
+      }
+    }
+    setTemplateByCpf(tplByCpf);
+    if (tplIds.size > 0) {
+      const { data: tpls } = await supabase
+        .from("atlas_wa_templates")
+        .select("id,meta_name")
+        .in("id", Array.from(tplIds));
+      const names: Record<string, string> = {};
+      for (const t of (tpls ?? []) as any[]) names[t.id] = t.meta_name;
+      setTemplateNames(names);
+    } else {
+      setTemplateNames({});
+    }
+
+
 
     // 2) Descobre NAP principal da campanha (para header + fallback)
     const { data: campRow } = await supabase
