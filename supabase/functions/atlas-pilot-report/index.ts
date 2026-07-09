@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
         .select("id", { count: "exact", head: true })
         .eq("campaign_id", c.id)
         .eq("status", "pending");
-      const statusEmoji = c.status === "running" ? "🟢" : c.status === "paused" ? "⏸️" : "⚪";
+      const statusEmoji = c.status === "running" ? "🟢" : c.status === "paused" ? "⏸️" : c.status === "finished" ? "🏁" : "⚪";
       const pauseNote = c.status === "paused" && c.auto_pause_reason ? ` (${c.auto_pause_reason})` : "";
       perCampaign.push(
         `\n${statusEmoji} *${c.name}*${pauseNote}\n` +
