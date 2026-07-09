@@ -17,9 +17,9 @@ export function DayDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-3xl bg-slate-900 border-white/10 text-white">
+      <DialogContent className="max-w-3xl w-[calc(100vw-1.5rem)] max-h-[85vh] overflow-y-auto p-4 md:p-6 bg-slate-900 border-white/10 text-white">
         <DialogHeader>
-          <DialogTitle className="text-white">
+          <DialogTitle className="text-white text-base md:text-lg pr-8 break-words">
             Disparos de {date && new Date(`${date}T12:00:00-03:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
           </DialogTitle>
         </DialogHeader>
