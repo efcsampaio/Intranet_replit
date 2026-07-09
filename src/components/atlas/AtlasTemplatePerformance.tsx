@@ -60,11 +60,11 @@ export function AtlasTemplatePerformance() {
     const { data: templates } = templateIds.length
       ? await supabase
           .from("atlas_wa_templates")
-          .select("id, name")
+          .select("id, meta_name")
           .in("id", templateIds)
-      : { data: [] as { id: string; name: string }[] };
+      : { data: [] as { id: string; meta_name: string }[] };
     const templateName = new Map<string, string>();
-    (templates ?? []).forEach((t) => templateName.set(t.id, t.name));
+    (templates ?? []).forEach((t) => templateName.set(t.id, t.meta_name));
 
     // 4. Agrega
     const agg = new Map<
