@@ -6398,7 +6398,13 @@ export type Database = {
         | "concluido"
         | "ignorado"
         | "expirado"
-      atlas_lead_status: "pending" | "active" | "won" | "lost" | "opt_out"
+      atlas_lead_status:
+        | "pending"
+        | "active"
+        | "won"
+        | "lost"
+        | "opt_out"
+        | "sending"
       atlas_wa_template_status: "approved" | "pending" | "disabled"
       badge_tier: "bronze" | "prata" | "ouro" | "platina" | "diamante"
       outreach_engagement_level: "frio" | "morno" | "quente" | "muito_quente"
@@ -6657,7 +6663,14 @@ export const Constants = {
         "ignorado",
         "expirado",
       ],
-      atlas_lead_status: ["pending", "active", "won", "lost", "opt_out"],
+      atlas_lead_status: [
+        "pending",
+        "active",
+        "won",
+        "lost",
+        "opt_out",
+        "sending",
+      ],
       atlas_wa_template_status: ["approved", "pending", "disabled"],
       badge_tier: ["bronze", "prata", "ouro", "platina", "diamante"],
       outreach_engagement_level: ["frio", "morno", "quente", "muito_quente"],
