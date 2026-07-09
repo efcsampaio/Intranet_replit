@@ -13,6 +13,43 @@ const corsHeaders = {
 
 interface Payload { campaign_id: string; force?: boolean }
 
+function getSaoPauloDateTime() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return {
+    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
+    time: `${pick("hour")}:${pick("minute")}:${pick("second")}`,
+  };
+}
+
+async function calendarWindowAllowsDispatch(admin: any) {
+  const nowSP = getSaoPauloDateTime();
+  const { data: sched } = await admin
+    .from("dispatch_calendar_schedule")
+    .select("window_start, window_end, status")
+    .eq("campaign_key", "atlas_piloto")
+    .eq("scheduled_date", nowSP.date)
+    .maybeSingle();
+  if (!sched) return { allowed: true };
+  if (sched.status && !["planned", "running"].includes(sched.status)) {
+    return { allowed: false, reason: `calendar_status=${sched.status}` };
+  }
+  const start = String(sched.window_start ?? "00:00:00");
+  const end = String(sched.window_end ?? "23:59:59");
+  if (nowSP.time < start) return { allowed: false, reason: `before_window_${start}` };
+  if (nowSP.time > end) return { allowed: false, reason: `after_window_${end}` };
+  return { allowed: true };
+}
+
 async function autoPauseIfNeeded(admin: any, campaignId: string): Promise<string | null> {
   // Janela: últimos 50 eventos de disparo do piloto.
   const { data: events } = await admin
@@ -54,6 +91,15 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ skipped: `status=${campaign.status}` }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (!body.force) {
+      const windowCheck = await calendarWindowAllowsDispatch(admin);
+      if (!windowCheck.allowed) {
+        return new Response(JSON.stringify({ skipped: windowCheck.reason }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
     // Auto-pausa?
