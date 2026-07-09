@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Brain, HelpCircle, Sparkles, Rocket, TrendingUp } from "lucide-react";
+import { AtlasTemplatePerformance } from "./AtlasTemplatePerformance";
 
 type IntelligenceRow = {
   id: string;
