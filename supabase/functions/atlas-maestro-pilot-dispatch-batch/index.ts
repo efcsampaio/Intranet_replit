@@ -114,16 +114,31 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Próximo lote: leads pending
+    // Próximo lote: reserva atomicamente os leads pending -> 'sending'
+    // Isso previne que duas invocações simultâneas (ex.: cron + retry) peguem os
+    // mesmos leads e enviem a mensagem duas vezes.
     const batchSize = campaign.batch_size ?? 25;
-    const { data: leads, error: lErr } = await admin
+    const { data: candidateIds, error: pickErr } = await admin
       .from("atlas_campaign_leads")
-      .select("*")
+      .select("id")
       .eq("campaign_id", campaign.id)
       .eq("status", "pending")
       .order("created_at")
       .limit(batchSize);
-    if (lErr) throw lErr;
+    if (pickErr) throw pickErr;
+    const ids = (candidateIds ?? []).map((r: any) => r.id);
+    let leads: any[] = [];
+    if (ids.length) {
+      const { data: reserved, error: reserveErr } = await admin
+        .from("atlas_campaign_leads")
+        .update({ status: "sending" })
+        .in("id", ids)
+        .eq("status", "pending")
+        .select("*");
+      if (reserveErr) throw reserveErr;
+      leads = reserved ?? [];
+    }
+
 
     if (!leads?.length) {
       // Nada mais a enviar -> encerra
