@@ -310,7 +310,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         .select("id,event_type,payload,created_at")
         .eq("campaign_id", campaignId)
         .order("created_at", { ascending: false })
-        .limit(200),
+        .limit(2000),
     ]);
     if (!oppsRes.error && oppsRes.data) setOpps(oppsRes.data as any);
     if (!evRes.error && evRes.data) setEvents(evRes.data as any);
@@ -573,7 +573,11 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   }, [opps, respondedPhones]);
 
   const kpis = useMemo(() => {
-    const disparos = oppsByKpi.disparos.length;
+    // Disparos reais = eventos pilot_sent da campanha (fonte da verdade),
+    // não first_contact_at nas oportunidades (que pode não existir para
+    // leads carregados fora do Radar).
+    const disparos = events.filter((e: any) => e.event_type === "pilot_sent").length
+      || oppsByKpi.disparos.length;
     const taxa = disparos > 0 ? (respostas / disparos) * 100 : 0;
     const scores = oppsByKpi.enriquecidos.map((o) => Number(o.enrichment_score ?? 0));
     const avgScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
@@ -588,7 +592,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       scoreEnriquecimento: avgScore,
       reposicionar: oppsByKpi.reposicionar.length,
     };
-  }, [oppsByKpi, respostas]);
+  }, [oppsByKpi, respostas, events]);
+
 
   const oppsFiltered = useMemo(() => {
     return opps.filter((o) => {
