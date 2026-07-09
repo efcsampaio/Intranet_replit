@@ -723,6 +723,19 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                     >
                       <td className="py-2 px-2 font-mono text-slate-300">{o.cpf}</td>
                       <td className="py-2 px-2 text-slate-200">{o.nome ?? "—"}</td>
+                      <td className="py-2 px-2 text-slate-300">
+                        {(() => {
+                          const tid = templateByCpf[o.cpf];
+                          const nm = tid ? templateNames[tid] : null;
+                          return nm ? (
+                            <span className="inline-block rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
+                              {nm}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">—</span>
+                          );
+                        })()}
+                      </td>
                       <td className="py-2 px-2">
                         <span
                           className={cn(
