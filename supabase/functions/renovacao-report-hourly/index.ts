@@ -103,6 +103,34 @@ Deno.serve(async (req) => {
     const interDia  = await computeInter(dia.ok, startDayISO, endDayISO);
     const interHora = isAdhoc ? 0 : await computeInter(hora.ok, startHourISO);
 
+    // 2.1) Reengajamentos da Cecília: mensagens do bot marcadas como
+    // nudge/reengaj/followup na janela — aproveitamento da janela 24h da Meta.
+    const REENGAJ_KINDS = [
+      "renovacao_ai_reengajamento",
+      "renovacao_ai_aguardando_assinatura_nudge",
+      "renovacao_ai_pre_assinatura_nudge",
+      "renovacao_ai_followup_contrato",
+    ];
+    const countReengaj = async (sinceISO: string, untilISO?: string) => {
+      let total = 0;
+      for (const kind of REENGAJ_KINDS) {
+        let q = admin
+          .from("whatsapp_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("role", "assistant")
+          .contains("metadata", { kind })
+          .gte("created_at", sinceISO);
+        if (untilISO) q = q.lt("created_at", untilISO);
+        const { count } = await q;
+        total += count ?? 0;
+      }
+      return total;
+    };
+
+    const reengajDia  = await countReengaj(startDayISO, endDayISO);
+    const reengajHora = isAdhoc ? 0 : await countReengaj(startHourISO);
+
+
     // 3) Renovações confirmadas — MESMA fonte do card Renov_IA/IXC:
     // chama a edge function renovacao-count-ixc (dashboard "Evolução de contratos").
     const dayDateSP = startDayISO.slice(0, 10);
@@ -202,6 +230,7 @@ Deno.serve(async (req) => {
         `📊 *Renov_IA — Resumo ${dayLabel} (SP)*\n\n` +
         `Disparos: *${dia.total}* (1ª: ${dia.primeira} | 2ª: ${dia.segunda}) | Falhas: ${dia.falhas}\n` +
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
+        `🔁 Reengajamentos (24h Meta): *${reengajDia}*\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `📥 Fila restante: *${filaTotal}* (1ª virgens: ${virgens} | 2ª chamada 24h–7d: ${fila2a})\n` +
         `Virgens por plano: ${virgensBreak}\n` +
@@ -213,16 +242,19 @@ Deno.serve(async (req) => {
         `⏱ *Última hora*\n` +
         `Disparos: *${hora.total}* (1ª: ${hora.primeira} | 2ª: ${hora.segunda}) | Falhas: ${hora.falhas}\n` +
         `Interações: *${interHora}* (${pct(interHora, hora.total)}%)\n` +
+        `🔁 Reengajamentos (24h Meta): *${reengajHora}*\n` +
         `Renovações: *${renovHora ?? 0}*\n\n` +
         `📅 *Acumulado do dia*\n` +
         `Disparos: *${dia.total}* (1ª: ${dia.primeira} | 2ª: ${dia.segunda}) | Falhas: ${dia.falhas}\n` +
         `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
+        `🔁 Reengajamentos (24h Meta): *${reengajDia}*\n` +
         `Renovações: *${renovDia ?? 0}* (${pct(renovDia ?? 0, dia.total)}%)\n\n` +
         `📥 *Fila restante*: *${filaTotal}*\n` +
         `1ª chamada (virgens): ${virgens} | 2ª chamada (24h–7d): ${fila2a}\n` +
         `Por plano: ${virgensBreak}\n` +
         `Meta diária: 400 disparos / 50 renovações`;
     }
+
 
     const creds = getCloudCredentials();
     if (!creds) {

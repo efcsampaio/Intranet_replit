@@ -48,7 +48,37 @@ interface Metrics {
   clique_atendente: number;
   recebeu_sem_interagir: number;
   interagiram: number;
+  reengajamentos: number;
 }
+
+const SORTE_REENGAJ_KINDS = [
+  "pix_followup_sorte_em_dia",
+  "sorte_em_dia_reengajamento",
+  "sorte_em_dia_followup",
+  "sorte_em_dia_nudge",
+  "ultima_chamada_reengajamento",
+];
+
+async function countReengajamentos(
+  admin: ReturnType<typeof createClient>,
+  kinds: string[],
+  sinceISO: string,
+  untilISO: string,
+): Promise<number> {
+  let total = 0;
+  for (const kind of kinds) {
+    const { count } = await admin
+      .from("whatsapp_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "assistant")
+      .contains("metadata", { kind })
+      .gte("created_at", sinceISO)
+      .lt("created_at", untilISO);
+    total += count ?? 0;
+  }
+  return total;
+}
+
 
 
 // (checagem de PIX pago agora vive em _shared/lembrete-pix-paid.ts)
@@ -176,8 +206,9 @@ async function computeMetrics(
   }
 
   const recebeu_sem_interagir = Math.max(0, disparados - interagiram);
+  const reengajamentos = await countReengajamentos(admin, SORTE_REENGAJ_KINDS, sinceISO, untilISO);
 
-  return { disparados, falhas, clique_pix, pix_pagos, pix_aguardando, clique_atendente, recebeu_sem_interagir, interagiram };
+  return { disparados, falhas, clique_pix, pix_pagos, pix_aguardando, clique_atendente, recebeu_sem_interagir, interagiram, reengajamentos };
 }
 
 function fmtBlock(title: string, m: Metrics): string {
@@ -193,9 +224,11 @@ function fmtBlock(title: string, m: Metrics): string {
     `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
     `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
+    `🔁 Reengajamentos (24h Meta): *${m.reengajamentos}*\n` +
     `📈 Interações totais: ${m.interagiram} (${taxa}%)`
   );
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
