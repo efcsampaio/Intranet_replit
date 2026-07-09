@@ -180,10 +180,16 @@ Deno.serve(async (req) => {
     }
 
     function templateVariables(lead: any, tplVars: any[]) {
-      // Estes templates foram aprovados na WABA do piloto sem placeholders,
-      // apesar de nossa tabela local antiga ainda listar variáveis.
-      const noParamTemplates = new Set(["a__60_dias", "b__chega_de_esperar", "d__empresa_da_regio"]);
-      if (noParamTemplates.has(String((lead as any)._selectedTemplateName ?? ""))) return [];
+      // Templates aprovados sem placeholders na WABA do piloto (corpo fixo).
+      // d__empresa_da_regio TEM {{1}}=nome (confirmado pelo cliente).
+      const noParamTemplates = new Set(["a__60_dias", "b__chega_de_esperar"]);
+      const selectedName = String((lead as any)._selectedTemplateName ?? "");
+      if (noParamTemplates.has(selectedName)) return [];
+      // d__ recebe apenas o primeiro nome.
+      if (selectedName === "d__empresa_da_regio") {
+        const ref: any = lead.lead_ref ?? {};
+        return [firstName(ref.nome ?? ref.name ?? "") || "cliente"];
+      }
       const ref: any = lead.lead_ref ?? {};
       const nome = firstName(ref.nome ?? ref.name ?? "");
       const values: Record<string, string> = {
