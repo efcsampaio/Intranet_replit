@@ -89,10 +89,10 @@ export function CalendarMonthView() {
       </div>
 
       <div className="rounded-xl border border-white/10 overflow-hidden">
-        <div className="grid grid-cols-7 bg-white/5 text-xs font-semibold text-white/60">
-          {WEEKDAYS.map((w) => <div key={w} className="px-2 py-2 border-l border-white/5 first:border-l-0">{w}</div>)}
+        <div className="grid grid-cols-7 bg-white/5 text-[10px] md:text-xs font-semibold text-white/60">
+          {WEEKDAYS.map((w) => <div key={w} className="px-1 py-1.5 md:px-2 md:py-2 border-l border-white/5 first:border-l-0">{w}</div>)}
         </div>
-        <div className="grid grid-cols-7 auto-rows-[minmax(120px,auto)]">
+        <div className="grid grid-cols-7 auto-rows-[minmax(72px,auto)] md:auto-rows-[minmax(120px,auto)]">
           {grid.map((cell, i) => {
             const rows = byDate.get(cell.iso) ?? [];
             const isToday = cell.iso === todayISO;
