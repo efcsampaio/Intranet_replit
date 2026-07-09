@@ -40,6 +40,7 @@ interface Metrics {
   falhas: number;
   clique_pix: number;
   pix_pagos: number;
+  pix_pagos_valor: number;
   pix_aguardando: number;
   clique_atendente: number;
   recebeu_sem_interagir: number;
@@ -134,6 +135,7 @@ async function computeMetrics(
     pix_pago_confirmed_at: string | null;
     motivo_encerramento: string | null;
     conversation_id: string | null;
+    valor: number | null;
   }>();
   if (sentAlvoIds.length) {
     const CHUNK = 200;
@@ -141,7 +143,7 @@ async function computeMetrics(
       const slice = sentAlvoIds.slice(i, i + CHUNK);
       const { data } = await admin
         .from("lembrete_vencimento_alvo")
-        .select("id, ixc_contract_id, ixc_titulo_id, data_vencimento, pix_pago_confirmed_at, motivo_encerramento, conversation_id")
+        .select("id, ixc_contract_id, ixc_titulo_id, data_vencimento, pix_pago_confirmed_at, motivo_encerramento, conversation_id, valor")
         .in("id", slice);
       for (const a of (data ?? []) as any[]) {
         alvoInfo.set(a.id, {
@@ -151,6 +153,7 @@ async function computeMetrics(
           pix_pago_confirmed_at: a.pix_pago_confirmed_at ?? null,
           motivo_encerramento: a.motivo_encerramento,
           conversation_id: a.conversation_id,
+          valor: a.valor != null ? Number(a.valor) : null,
         });
       }
     }
@@ -184,6 +187,9 @@ async function computeMetrics(
   const pixRes = await countPixPagosByAlvo(admin, pixInputs);
   const pix_pagos = pixRes.pagos;
   const pix_aguardando = pixRes.aguardando;
+  const pix_pagos_valor = pixRes.detalhes
+    .filter((d) => d.status === "paid")
+    .reduce((sum, d) => sum + (alvoInfo.get(d.alvo_id)?.valor ?? 0), 0);
 
   let clique_atendente = 0;
   let interagiram = 0;
@@ -217,7 +223,7 @@ async function computeMetrics(
   const recebeu_sem_interagir = Math.max(0, disparados - interagiram);
   const reengajamentos = await countReengajamentos(admin, D1_REENGAJ_KINDS, sinceISO, untilISO);
 
-  return { disparados, falhas, clique_pix, pix_pagos, pix_aguardando, clique_atendente, recebeu_sem_interagir, interagiram, reengajamentos };
+  return { disparados, falhas, clique_pix, pix_pagos, pix_pagos_valor, pix_aguardando, clique_atendente, recebeu_sem_interagir, interagiram, reengajamentos };
 }
 
 
@@ -231,11 +237,14 @@ function fmtBlock(title: string, m: Metrics): string {
   const filaLine = (m.fila_pendente ?? 0) > 0
     ? `\n📥 Fila restante hoje: *${m.fila_pendente}*`
     : "";
+  const valorPagoLine = m.pix_pagos_valor > 0
+    ? `\n💵 Valor pago: *R$ ${m.pix_pagos_valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*`
+    : "";
   return (
     `${title}\n` +
     `Disparados: *${m.disparados}* | Falhas: ${m.falhas}${filaLine}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
-    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
+    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${valorPagoLine}${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
     `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
     `🔁 Reengajamentos (24h Meta): *${m.reengajamentos}*\n` +
