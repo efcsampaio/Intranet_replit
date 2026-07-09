@@ -5547,6 +5547,9 @@ export type Database = {
           closed_by: string | null
           closing_note: string | null
           created_at: string
+          elis_closed_silent_at: string | null
+          elis_nudge_count: number
+          elis_nudge_sent_at: string | null
           human_handoff: boolean
           id: string
           interest_score: number | null
@@ -5566,6 +5569,9 @@ export type Database = {
           closed_by?: string | null
           closing_note?: string | null
           created_at?: string
+          elis_closed_silent_at?: string | null
+          elis_nudge_count?: number
+          elis_nudge_sent_at?: string | null
           human_handoff?: boolean
           id?: string
           interest_score?: number | null
@@ -5585,6 +5591,9 @@ export type Database = {
           closed_by?: string | null
           closing_note?: string | null
           created_at?: string
+          elis_closed_silent_at?: string | null
+          elis_nudge_count?: number
+          elis_nudge_sent_at?: string | null
           human_handoff?: boolean
           id?: string
           interest_score?: number | null
