@@ -85,6 +85,8 @@ export default function IxcEnriquecerPage() {
 
   const { data: rows = [], isLoading, refetch, isFetching } = useIxcEnriquecerList(tab);
   const { data: aborted = [] } = useAbortedToday();
+  const { data: autoAbortedToday = 0 } = useAutoAbortedToday();
+  const abortedTotal = aborted.length + autoAbortedToday;
   const markMut = useMarkEnriquecido();
   const reopenMut = useReopenEnriquecer();
   const ingestMut = useRunIngestNow();
