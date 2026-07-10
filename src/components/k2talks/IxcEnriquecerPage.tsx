@@ -319,7 +319,7 @@ export default function IxcEnriquecerPage() {
                     />
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="font-medium text-sm truncate">
+                    <div className="font-medium text-sm truncate text-foreground">
                       {r.client_name || <span className="text-muted-foreground">Sem nome</span>}
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">{fmtPhone(r.phone)}</div>
@@ -390,7 +390,7 @@ export default function IxcEnriquecerPage() {
                         <Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} />
                       </TableCell>
                     )}
-                    <TableCell className="max-w-[220px] truncate font-medium">
+                    <TableCell className="max-w-[220px] truncate font-medium text-foreground">
                       {r.client_name || <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{fmtPhone(r.phone)}</TableCell>
