@@ -28,6 +28,7 @@ type Candidate = {
   ixc_client_id: string | null;
   ixc_contract_id: string | null;
   client_name: string | null;
+  status_cliente: string | null;
   source_queue: string;
   last_error_reason: string | null;
   last_error_at: string;
@@ -42,15 +43,20 @@ function pushCand(map: Map<string, Candidate>, c: Candidate) {
     map.set(key, { ...c, phone });
     return;
   }
-  // Mantém o mais recente e preserva metadados não-nulos
   if (c.last_error_at > existing.last_error_at) {
     map.set(key, {
       ...c,
       phone,
       client_name: c.client_name ?? existing.client_name,
+      status_cliente: c.status_cliente ?? existing.status_cliente,
       ixc_contract_id: c.ixc_contract_id ?? existing.ixc_contract_id,
       ixc_client_id: c.ixc_client_id ?? existing.ixc_client_id,
     });
+  } else {
+    existing.client_name ??= c.client_name;
+    existing.status_cliente ??= c.status_cliente;
+    existing.ixc_contract_id ??= c.ixc_contract_id;
+    existing.ixc_client_id ??= c.ixc_client_id;
   }
 }
 
@@ -94,6 +100,7 @@ Deno.serve(async (req) => {
           ixc_client_id: r.ixc_client_id ? String(r.ixc_client_id) : null,
           ixc_contract_id: r.ixc_contract_id ? String(r.ixc_contract_id) : null,
           client_name: nameMap.get(r.alvo_id) ?? null,
+          status_cliente: null,
           source_queue: "lembrete_d1",
           last_error_reason: r.wa_error ?? null,
           last_error_at: r.created_at,
@@ -129,6 +136,7 @@ Deno.serve(async (req) => {
           ixc_client_id: null,
           ixc_contract_id: null,
           client_name: c.client_name ?? null,
+          status_cliente: null,
           source_queue: c.queue_key ?? "whatsapp",
           last_error_reason: m.error_detail ?? null,
           last_error_at: m.created_at,
@@ -152,6 +160,7 @@ Deno.serve(async (req) => {
           ixc_client_id: null,
           ixc_contract_id: null,
           client_name: r.client_name ?? null,
+          status_cliente: null,
           source_queue: "k2cob",
           last_error_reason: r.status ?? null,
           last_error_at: r.updated_at,
@@ -161,20 +170,21 @@ Deno.serve(async (req) => {
       console.warn("[ingest] k2cob source failed:", e instanceof Error ? e.message : String(e));
     }
 
-    // 4) renovacao_outreach failures
+    // 4) renovacao_outreach failures (colunas: ixc_cliente_id / ixc_contrato_id)
     try {
       const { data } = await admin
         .from("renovacao_outreach")
-        .select("phone, ixc_client_id, ixc_contrato_id, failure_reason, failure_category, sent_at, status")
+        .select("phone, ixc_cliente_id, ixc_contrato_id, failure_reason, failure_category, sent_at, status")
         .eq("status", "failed")
         .gte("sent_at", sinceIso)
         .limit(5000);
       for (const r of data ?? []) {
         pushCand(candMap, {
           phone: r.phone,
-          ixc_client_id: r.ixc_client_id ? String(r.ixc_client_id) : null,
+          ixc_client_id: r.ixc_cliente_id ? String(r.ixc_cliente_id) : null,
           ixc_contract_id: r.ixc_contrato_id ? String(r.ixc_contrato_id) : null,
           client_name: null,
+          status_cliente: null,
           source_queue: "renov_ia",
           last_error_reason: r.failure_reason ?? r.failure_category ?? null,
           last_error_at: r.sent_at,
@@ -182,6 +192,73 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       console.warn("[ingest] renovacao source failed:", e instanceof Error ? e.message : String(e));
+    }
+
+    // Enriquecimento via clientes_ixc: preenche client_name + status_cliente
+    // (a) por ixc_client_id quando disponível
+    // (b) por telefone (contains) como fallback
+    try {
+      const candArr = Array.from(candMap.values());
+      const clientIds = Array.from(new Set(candArr
+        .map((c) => c.ixc_client_id)
+        .filter(Boolean) as string[]));
+      const byClient = new Map<string, { nome: string | null; status: string | null }>();
+      for (let i = 0; i < clientIds.length; i += 500) {
+        const slice = clientIds.slice(i, i + 500).map((s) => Number(s)).filter(Number.isFinite);
+        if (!slice.length) continue;
+        const { data: cli } = await admin
+          .from("clientes_ixc")
+          .select("id_cliente, nome, status_cliente, status_internet")
+          .in("id_cliente", slice);
+        (cli ?? []).forEach((r: any) => {
+          const st = r.status_cliente || r.status_internet || null;
+          byClient.set(String(r.id_cliente), { nome: r.nome ?? null, status: st });
+        });
+      }
+      const phones = Array.from(new Set(candArr.map((c) => c.phone).filter(Boolean)));
+      const byPhone = new Map<string, { nome: string | null; status: string | null; id_cliente: string | null; id_contrato: string | null }>();
+      // Busca por telefone via raw_ixc contém — usa endpoint por id_cliente é caro; aqui usamos ilike em cnpj_cpf indispon.
+      // Estratégia simples: buscar contratos_renovacao com esse telefone (já tem cliente_nome + status_contrato)
+      for (let i = 0; i < phones.length; i += 200) {
+        const slice = phones.slice(i, i + 200);
+        const { data: cr } = await admin
+          .from("contratos_renovacao")
+          .select("cliente_telefone, cliente_nome, status_contrato, status_internet, ixc_cliente_id, ixc_contrato_id")
+          .in("cliente_telefone", slice);
+        (cr ?? []).forEach((r: any) => {
+          if (!r.cliente_telefone) return;
+          const st = r.status_contrato || r.status_internet || null;
+          const prev = byPhone.get(r.cliente_telefone);
+          if (!prev || (!prev.nome && r.cliente_nome)) {
+            byPhone.set(r.cliente_telefone, {
+              nome: r.cliente_nome ?? prev?.nome ?? null,
+              status: st ?? prev?.status ?? null,
+              id_cliente: r.ixc_cliente_id ? String(r.ixc_cliente_id) : (prev?.id_cliente ?? null),
+              id_contrato: r.ixc_contrato_id ? String(r.ixc_contrato_id) : (prev?.id_contrato ?? null),
+            });
+          }
+        });
+      }
+      for (const c of candArr) {
+        if (c.ixc_client_id) {
+          const hit = byClient.get(c.ixc_client_id);
+          if (hit) {
+            c.client_name ??= hit.nome;
+            c.status_cliente ??= hit.status;
+          }
+        }
+        if ((!c.client_name || !c.status_cliente || !c.ixc_client_id) && c.phone) {
+          const hit = byPhone.get(c.phone);
+          if (hit) {
+            c.client_name ??= hit.nome;
+            c.status_cliente ??= hit.status;
+            c.ixc_client_id ??= hit.id_cliente;
+            c.ixc_contract_id ??= hit.id_contrato;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("[ingest] ixc enrichment failed:", e instanceof Error ? e.message : String(e));
     }
 
     const candidates = Array.from(candMap.values());
@@ -227,6 +304,7 @@ Deno.serve(async (req) => {
               last_error_reason: c.last_error_reason,
               source_queue: c.source_queue,
               client_name: c.client_name ?? undefined,
+              status_cliente: c.status_cliente ?? undefined,
               ixc_contract_id: c.ixc_contract_id ?? undefined,
             })
             .eq("id", found.id);
@@ -238,6 +316,7 @@ Deno.serve(async (req) => {
             ixc_client_id: c.ixc_client_id,
             ixc_contract_id: c.ixc_contract_id,
             client_name: c.client_name,
+            status_cliente: c.status_cliente,
             source_queue: c.source_queue,
             first_error_at: c.last_error_at,
             last_error_at: c.last_error_at,
@@ -273,9 +352,66 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Backfill: enriquece linhas existentes sem client_name/status_cliente
+    let backfilled = 0;
+    try {
+      const { data: gaps } = await admin
+        .from("ixc_enriquecer")
+        .select("id, phone, ixc_client_id, client_name, status_cliente")
+        .or("client_name.is.null,status_cliente.is.null")
+        .is("enriched_at", null)
+        .limit(3000);
+      const list = (gaps ?? []) as any[];
+      const cliIds = Array.from(new Set(list.map((r) => r.ixc_client_id).filter(Boolean)));
+      const byCli = new Map<string, { nome: string | null; status: string | null }>();
+      for (let i = 0; i < cliIds.length; i += 500) {
+        const slice = cliIds.slice(i, i + 500).map((s) => Number(s)).filter(Number.isFinite);
+        if (!slice.length) continue;
+        const { data: cli } = await admin
+          .from("clientes_ixc")
+          .select("id_cliente, nome, status_cliente, status_internet")
+          .in("id_cliente", slice);
+        (cli ?? []).forEach((r: any) => byCli.set(String(r.id_cliente), {
+          nome: r.nome ?? null,
+          status: r.status_cliente ?? r.status_internet ?? null,
+        }));
+      }
+      const phones = Array.from(new Set(list.map((r) => r.phone).filter(Boolean)));
+      const byPh = new Map<string, { nome: string | null; status: string | null }>();
+      for (let i = 0; i < phones.length; i += 200) {
+        const slice = phones.slice(i, i + 200);
+        const { data: cr } = await admin
+          .from("contratos_renovacao")
+          .select("cliente_telefone, cliente_nome, status_contrato, status_internet")
+          .in("cliente_telefone", slice);
+        (cr ?? []).forEach((r: any) => {
+          if (!r.cliente_telefone) return;
+          const prev = byPh.get(r.cliente_telefone);
+          if (!prev || (!prev.nome && r.cliente_nome)) {
+            byPh.set(r.cliente_telefone, {
+              nome: r.cliente_nome ?? prev?.nome ?? null,
+              status: r.status_contrato ?? r.status_internet ?? prev?.status ?? null,
+            });
+          }
+        });
+      }
+      for (const row of list) {
+        const hit = (row.ixc_client_id && byCli.get(row.ixc_client_id)) || byPh.get(row.phone) || null;
+        if (!hit) continue;
+        const patch: any = {};
+        if (!row.client_name && hit.nome) patch.client_name = hit.nome;
+        if (!row.status_cliente && hit.status) patch.status_cliente = hit.status;
+        if (Object.keys(patch).length === 0) continue;
+        const { error } = await admin.from("ixc_enriquecer").update(patch).eq("id", row.id);
+        if (!error) backfilled++;
+      }
+    } catch (e) {
+      console.warn("[ingest] backfill failed:", e instanceof Error ? e.message : String(e));
+    }
+
     return new Response(JSON.stringify({
       ok: true, days, total_candidatos: candidates.length,
-      inserted, updated, skipped_resolved: skippedResolved, errors,
+      inserted, updated, skipped_resolved: skippedResolved, errors, backfilled,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e: any) {
     console.error("[ixc-enriquecer-ingest]", e?.stack || e?.message || String(e));

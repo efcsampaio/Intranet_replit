@@ -130,8 +130,7 @@ export default function IxcEnriquecerPage() {
       Cliente: r.client_name || "",
       Telefone: fmtPhone(r.phone),
       "Telefone (E.164)": (r.phone || "").replace(/\D/g, ""),
-      "ID Cliente IXC": r.ixc_client_id || "",
-      "ID Contrato IXC": r.ixc_contract_id || "",
+      "Status Cliente": r.status_cliente || "",
       Origem: sourceLabel(r.source_queue),
       "Nº Falhas": r.error_count,
       "Última falha em": fmtDate(r.last_error_at),
@@ -242,7 +241,7 @@ export default function IxcEnriquecerPage() {
                 )}
                 <TableHead>Cliente</TableHead>
                 <TableHead>Telefone</TableHead>
-                <TableHead>ID Cliente / Contrato</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Origem</TableHead>
                 <TableHead className="text-center">Falhas</TableHead>
                 <TableHead>Última falha</TableHead>
@@ -280,8 +279,21 @@ export default function IxcEnriquecerPage() {
                     {r.client_name || <span className="text-muted-foreground">—</span>}
                   </TableCell>
                   <TableCell className="font-mono text-xs">{fmtPhone(r.phone)}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {r.ixc_client_id || "—"} / {r.ixc_contract_id || "—"}
+                  <TableCell>
+                    {(() => {
+                      const raw = (r.status_cliente ?? "").trim();
+                      if (!raw) return <span className="text-xs text-muted-foreground">—</span>;
+                      const s = raw.toUpperCase();
+                      const isAtivo = s === "S" || s === "A" || /ATIV/.test(s);
+                      const isInativo = s === "N" || s === "I" || /INATIV|CANCEL|DESATIV/.test(s);
+                      const cls = isAtivo
+                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                        : isInativo
+                        ? "bg-slate-500/20 text-slate-300 border-slate-500/40"
+                        : "bg-amber-500/15 text-amber-300 border-amber-500/30";
+                      const label = isAtivo ? "Ativo" : isInativo ? "Inativo" : raw;
+                      return <Badge variant="outline" className={`text-xs ${cls}`}>{label}</Badge>;
+                    })()}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs">{sourceLabel(r.source_queue)}</Badge>

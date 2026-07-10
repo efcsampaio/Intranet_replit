@@ -3111,6 +3111,7 @@ export type Database = {
           metadata: Json
           phone: string
           source_queue: string | null
+          status_cliente: string | null
           updated_at: string
         }
         Insert: {
@@ -3129,6 +3130,7 @@ export type Database = {
           metadata?: Json
           phone: string
           source_queue?: string | null
+          status_cliente?: string | null
           updated_at?: string
         }
         Update: {
@@ -3147,6 +3149,7 @@ export type Database = {
           metadata?: Json
           phone?: string
           source_queue?: string | null
+          status_cliente?: string | null
           updated_at?: string
         }
         Relationships: []
