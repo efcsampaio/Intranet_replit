@@ -224,7 +224,7 @@ Deno.serve(async (req) => {
           ixc_contract_id: info.cont,
           client_name: info.nome,
           status_cliente: null,
-          source_queue: "sorte_em_dia",
+          source_queue: "sorte_ultima_chamada",
           last_error_reason: r.wa_error ?? r.wa_status ?? null,
           last_error_at: r.created_at,
         });
