@@ -1,90 +1,77 @@
+## Objetivo
 
-# Bot de Voz — Validação de Instalação com Técnico
+Puxar leads/oportunidades do **Kommo** (WhatsApp, Facebook, Instagram — todos os pipelines) para a intranet e deixar a **Elis** conduzir o cliente até o fechamento. Kommo continua sendo a fonte de captação; a intranet vira o "cockpit" de atendimento. Quando a venda estiver pronta, ocorre handoff para humano coletar documentos e efetivar.
 
-## Fluxo em alto nível
+Direção do sync: **Kommo → Intranet** (espelho, sem escrita de volta nessa fase).
 
-```text
-Técnico liga p/ DID Twilio
-        │
-        ▼
-Twilio Voice ──webhook──► edge: install-voice-entry
-        │                    (pede ID do contrato via DTMF ou voz)
-        ▼
-edge: install-voice-turn  ◄── loop de conversa ──►  Técnico
-   • STT (ElevenLabs scribe_v2)
-   • LLM (Lovable AI Gateway) com tools:
-        - ixc_get_contrato(id)
-        - ixc_get_sinal(login_pppoe)   → RX/TX ONU
-        - ixc_ativar_contrato(id)
-        - escalate_human(motivo)
-   • TTS (ElevenLabs stream) → <Play> no Twilio
-        │
-        ├── tudo OK → ativa contrato → despede → hangup
-        │
-        └── qualquer falha → escalate_human()
-                 │
-                 ▼
-        Twilio <Dial><Conference>  "install-<sid>"
-        + REST API chama atendente (K2Talks) na mesma conf
-        + bot faz breve resumo por voz e sai (<Leave>)
-        + grava transcrição + status em install_voice_calls
-```
+## Como vai funcionar (visão do usuário)
 
-## O que vamos construir
+1. Lead cai no Kommo (WhatsApp/FB/IG) do jeito que já cai hoje.
+2. A cada X minutos, a intranet busca leads novos/atualizados no Kommo.
+3. Cada lead vira uma **oportunidade Kommo** na intranet, com:
+   - Dados do lead (nome, telefone, canal de origem, pipeline, status Kommo, tags, valor).
+   - Últimas mensagens do lead (para a Elis ter contexto).
+4. A Elis:
+   - Classifica intenção e prioridade.
+   - Reengaja dentro da janela de 24h da Meta (mensagem de aquecimento).
+   - Reagenda tentativas futuras em caso de insucesso (usa o calendário de dispatch já existente).
+   - Quando detecta intenção de fechar → cria **handoff humano** (atendente comercial finaliza no WhatsApp e coleta docs).
+5. Toda a operação de Elis fica visível numa nova aba **"Kommo"** dentro do módulo Atlas/CRM.
 
-### 1. Conector & credenciais
-- Conectar **Twilio** via `standard_connectors--connect` (número DID já existente ou comprar).
-- ElevenLabs já está conectado (usado em `ia-analytics-tts` / `-voice`).
-- IXC já tem `DEVLEM1_API_TOKEN` e `ixc-desbloqueio-confianca`.
+## Como vai funcionar (visão técnica)
 
-### 2. Novas edge functions
-- `install-voice-entry` — TwiML inicial, pergunta "qual o número do contrato?" e envia pro turn.
-- `install-voice-turn` — recebe áudio do técnico, roda STT → LLM (com tools abaixo) → TTS → devolve TwiML com `<Play>` + `<Record>` do próximo turno.
-- `install-voice-tools` — implementa as tools chamadas pelo LLM:
-  - `ixc_get_contrato(id)` → status, login pppoe, endereço
-  - `ixc_get_sinal(login)` → consulta `radusuarios`/`radacct` ou endpoint de sinal ONU (RX dBm)
-  - `ixc_ativar_contrato(id)` → muda status para "Ativo" (endpoint IXC a mapear; provavelmente `cliente_contrato` PUT `status=A`)
-  - `escalate_human(motivo, resumo)` → cria ticket + move call para conferência
-- `install-voice-escalate` — recebe pedido de escalonamento, retorna TwiML `<Dial><Conference>` + dispara ligação outbound pro atendente K2Talks disponível.
-- `install-voice-status-callback` — grava eventos (ringing/answered/completed) em `install_voice_calls`.
+### 1) Autenticação Kommo
+- Token de "Integração privada" já criado pelo usuário no Kommo.
+- Guardar como secret: `KOMMO_ACCESS_TOKEN` + `KOMMO_SUBDOMAIN` (`k2network`).
+- Base URL: `https://k2network.kommo.com/api/v4`.
 
-### 3. Schema (migration)
-- `install_voice_calls`: id, twilio_call_sid, tecnico_phone, contrato_id, login_pppoe, sinal_rx, status_final (`ativado` | `escalonado` | `falha`), motivo_escalonamento, atendente_id, transcript (jsonb), audio_url, duração, created_at.
-- `install_voice_turns`: call_id, ordem, role (`bot`|`tecnico`), texto, audio_url, tool_calls jsonb.
-- RLS: admins e role `k2talks_agent` leem tudo; escrita só service_role (edge functions).
+### 2) Tabelas novas (Cloud/Supabase)
+- `kommo_leads` — espelho 1:1 do lead do Kommo (id_kommo, pipeline_id, status_id, responsible_user_id, price, tags, created_at_kommo, updated_at_kommo, raw JSONB, sync_at).
+- `kommo_contacts` — contatos vinculados (nome, telefone, email, id_kommo).
+- `kommo_messages` — últimas mensagens da conversa (para contexto da Elis).
+- `kommo_sync_runs` — log de cada polling (janela, novos, atualizados, erros).
+- `kommo_opportunities` — camada de negócio consumida pela UI/Elis:
+  - `status_elis` (novo → aquecendo → qualificado → pronto_para_venda → handoff → perdido → reabordar).
+  - `intent_score`, `next_action_at`, `handoff_owner_id`, `reason_lost`, `notes`.
+  - FK para `kommo_leads.id_kommo`.
 
-### 4. UI (frontend)
-Nova aba **"Validação de Instalação"** dentro de K2Talks (`src/pages/K2Talks.tsx`):
-- Lista chamadas em andamento (realtime na `install_voice_calls`).
-- Badge "Bot pediu ajuda" quando status = `escalonando` → botão **Entrar na conferência** (dispara Twilio outbound pro atendente logado).
-- Detalhe: transcrição turn-a-turn, player do áudio, dados do contrato/sinal consultados no IXC.
+Todas com RLS + GRANT padrão (`authenticated` + `service_role`).
 
-### 5. Sistema prompt do bot (resumo)
-Persona curta ("Central K2 Network"), objetiva. Roteiro:
-1. Cumprimenta, pede confirmação de: nº do contrato, nome do cliente.
-2. Consulta contrato no IXC → confirma endereço com técnico.
-3. Pede login pppoe (ou pega do contrato) → consulta sinal.
-   - Regra: RX entre **-8 e -27 dBm** → OK; fora disso ou offline → escala.
-4. Pergunta se cliente testou navegação/WiFi. Se "não" → escala.
-5. Se tudo OK → chama `ixc_ativar_contrato` → confirma por voz → despede → hangup.
-6. Em qualquer erro/dúvida → `escalate_human` com motivo.
+### 3) Edge functions
+- `kommo-poll-leads` (cron a cada 5 min): consulta `GET /leads?filter[updated_at][from]=<last_sync>&with=contacts` no Kommo, faz upsert em `kommo_leads`/`kommo_contacts`, cria linha em `kommo_opportunities` para leads novos.
+- `kommo-poll-messages` (cron a cada 5 min): puxa `GET /chats/conversations` das oportunidades ativas para alimentar a Elis com histórico recente.
+- `kommo-reconcile` (cron 1×/dia madrugada): full-scan das últimas 72h para garantir que nada foi perdido (respeita `mem://ops/ixc-load-guardrails` — janela madrugada).
+- `elis-kommo-tick` (cron a cada 10 min): pega oportunidades com `next_action_at <= now()` e:
+   - Classifica via Lovable AI (gemini-2.5-flash).
+   - Gera próxima ação (mensagem de aquecimento, reagendamento, handoff).
+   - Envia WhatsApp via Meta Cloud (número do CRM que já usamos hoje).
+   - Registra evento em `atlas_timeline_events`.
+   - Respeita `crm_blacklist` (`_shared/blacklist.ts`).
+- `elis-kommo-handoff`: cria notificação para o comercial (grupo WhatsApp via Evolution, conforme memória "Alertas internos") quando lead chega em `pronto_para_venda`.
 
-## Detalhes técnicos
+### 4) UI — nova aba "Kommo" no Atlas/CRM
+- Página `src/pages/AtlasKommo.tsx` (ou nova aba dentro de `CRM.tsx`).
+- **KPIs:** leads novos hoje, aquecendo, qualificados, prontos p/ venda, perdidos, taxa de handoff.
+- **Kanban** por `status_elis` (arrastar não escreve no Kommo — só atualiza `kommo_opportunities`).
+- **Modal do lead:** dados Kommo + timeline de mensagens + ações rápidas (forçar aquecimento, marcar handoff, reabordar em X dias).
+- **Filtro por pipeline/canal** (WhatsApp/FB/IG).
 
-- **Latência de voz**: usar ElevenLabs `eleven_turbo_v2_5` + streaming TTS, MP3 hospedado temporariamente em Supabase Storage bucket público `install-voice-tts` (Twilio `<Play>` precisa de URL).
-- **STT**: gravar cada turno com `<Record maxLength="30" playBeep="false" trim="trim-silence">`, enviar o `RecordingUrl` pro `install-voice-turn` que baixa e joga em ElevenLabs `scribe_v2`.
-- **Conferência**: `<Dial><Conference startConferenceOnEnter="true" endConferenceOnExit="false" statusCallback=".../install-voice-status-callback">install-<CallSid></Conference></Dial>`. Bot entra com `<Say>` de resumo e sai via API (`POST /Conferences/{sid}/Participants/{callSid}` DELETE).
-- **Ativação IXC**: precisamos confirmar o endpoint exato (`ixc-desbloqueio-confianca` só desbloqueia; ativação de contrato novo é outra chamada). Vou investigar durante a build; se não achar, faço fallback pedindo confirmação humana antes de ativar.
-- **Fraud/geo**: ativar SMS Geo Permissions e comprar DID BR apenas.
-- **Custo**: Twilio Voice BR ~ US$ 0,014/min inbound + TTS/STT ElevenLabs (~ 1k chars/min). Chamada média 2–3 min ≈ US$ 0,15.
+### 5) Regras de negócio importantes
+- **Sem escrita no Kommo** nessa fase — atendentes que ainda usam o Kommo não são afetados.
+- **Janela 24h Meta**: se última mensagem do cliente foi há >23h, Elis dispara template aprovado antes de mensagem livre.
+- **Reagendamento em insucesso**: aplica cooldown de 3/7/14 dias progressivo (parametrizável).
+- **Handoff**: cria linha em `atlas_actions` + notifica grupo comercial via Evolution.
+- **Não fazer polling agressivo**: 5 min é o mínimo; jobs pesados só na madrugada (respeitando `ixc-load-guardrails`).
 
-## Pendências que resolvo na build
-1. Mapear endpoint IXC de "ativar contrato" e endpoint de sinal ONU (RX). Vou usar o probe existente (`k2cob-ixc-probe`) como referência e testar candidatos: `cliente_contrato` (PUT), `radusuarios`, `onus`.
-2. Definir quem é "atendente disponível" — usar `k2talks_queue_agents` + `k2cob_agent_presence` já existentes.
-3. Comprar/definir número DID Twilio (você me passa ou eu deixo config em secret `TWILIO_INSTALL_VOICE_NUMBER`).
+## Fora do escopo desta primeira fase
 
-## Entregáveis desta iteração
-- 5 edge functions + 1 migration + 1 aba no K2Talks + integração ElevenLabs/Twilio.
-- Modo **shadow**: primeira semana o bot NÃO ativa contratos — só coleta dados, escala tudo e mostra o que teria feito. Só depois de validado ligamos o `ixc_ativar_contrato` de verdade.
+- Escrita de volta no Kommo (mudar status, adicionar nota lá) — pode entrar em fase 2 se quiser reduzir dependência da ferramenta.
+- Webhook do Kommo em tempo real — polling atende bem no início.
+- Migração completa (aposentar o Kommo) — só depois de validar Elis em produção.
 
-Confirma e eu começo a implementar (pedindo pra conectar o Twilio no primeiro passo).
+## Perguntas que preciso confirmar antes de codar
+
+1. **Cadência do polling**: 5 min OK, ou prefere 2 min / 10 min?
+2. **Canal de resposta da Elis**: usar o **mesmo número WhatsApp do CRM/Elis atual** (Meta Cloud), certo? Ou tem um número novo para leads Kommo?
+3. **Handoff**: quando pronto p/ venda, notificar **qual grupo** (comercial geral? por canal? por vendedor responsável no Kommo)?
+4. **Pipelines Kommo**: filtro algum pipeline específico (ex: só "Vendas Novas") ou puxa tudo mesmo?
