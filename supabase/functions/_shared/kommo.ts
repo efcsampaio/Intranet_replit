@@ -1,6 +1,12 @@
 // Shared Kommo API client (v4). Uses long-lived Integration token.
 const TOKEN = Deno.env.get("KOMMO_ACCESS_TOKEN") ?? "";
-const SUBDOMAIN = Deno.env.get("KOMMO_SUBDOMAIN") ?? "k2network";
+const RAW_SUB = Deno.env.get("KOMMO_SUBDOMAIN") ?? "k2network";
+// Aceita "k2network", "k2network.kommo.com" ou "https://k2network.kommo.com/"
+const SUBDOMAIN = RAW_SUB
+  .replace(/^https?:\/\//, "")
+  .replace(/\/.*$/, "")
+  .replace(/\.kommo\.com$/i, "")
+  .trim();
 const BASE = `https://${SUBDOMAIN}.kommo.com/api/v4`;
 
 export interface KommoLead {
