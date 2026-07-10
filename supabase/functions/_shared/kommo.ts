@@ -85,6 +85,7 @@ export async function getContactsByIds(ids: number[]) {
   const url = new URL(`${BASE}/contacts`);
   ids.forEach((id) => url.searchParams.append("filter[id][]", String(id)));
   url.searchParams.set("limit", "250");
+  url.searchParams.set("with", "leads");
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
   });
