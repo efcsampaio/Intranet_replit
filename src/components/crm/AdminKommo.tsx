@@ -261,12 +261,17 @@ export function AdminKommo() {
               <X className="h-4 w-4" />
             </Button>
           )}
-          <Button onClick={syncNow} disabled={syncing} size="sm" className="gap-2">
+          <Button onClick={syncNow} disabled={syncing} size="sm" variant="outline" className="gap-2">
             <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             Sincronizar
           </Button>
+          <Button onClick={() => setPilotOpen(true)} size="sm" className="gap-2 bg-emerald-600 hover:bg-emerald-500">
+            <Rocket className="h-4 w-4" />
+            Iniciar piloto Kommo
+          </Button>
         </div>
       </div>
+      <KommoPilotDialog open={pilotOpen} onOpenChange={setPilotOpen} />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
