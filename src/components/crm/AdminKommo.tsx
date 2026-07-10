@@ -96,6 +96,7 @@ export function AdminKommo() {
   const [syncing, setSyncing] = useState(false);
   const [ixcByName, setIxcByName] = useState<Record<string, IxcMatch>>({});
   const [busyRow, setBusyRow] = useState<string | null>(null);
+  const [pilotOpen, setPilotOpen] = useState(false);
 
   // Match against clientes_ixc by normalized name via RPC.
   useEffect(() => {
