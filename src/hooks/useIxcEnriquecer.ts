@@ -73,6 +73,23 @@ export function useAbortedToday() {
   });
 }
 
+export function useAutoAbortedToday() {
+  return useQuery<number>({
+    queryKey: ["ixc-enriquecer-auto-aborted-today"],
+    queryFn: async () => {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const { count, error } = await (supabase as any)
+        .from("ixc_enriquecer")
+        .select("id", { count: "exact", head: true })
+        .gte("auto_aborted_at", start.toISOString());
+      if (error) throw error;
+      return count ?? 0;
+    },
+    staleTime: 30_000,
+  });
+}
+
 export function useMarkEnriquecido() {
   const qc = useQueryClient();
   return useMutation({
