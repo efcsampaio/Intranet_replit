@@ -302,6 +302,12 @@ const K2Talks = () => {
                     <span className="hidden sm:inline">Calendário</span>
                   </TabsTrigger>
                 )}
+                {showTab.ixc_enriquecer && (
+                  <TabsTrigger value="ixc-enriquecer" className="gap-2">
+                    <PhoneOff className="h-4 w-4" />
+                    <span className="hidden sm:inline">IXC Enriquecer</span>
+                  </TabsTrigger>
+                )}
                 {showTab.personas && (
                   <TabsTrigger value="personas" className="gap-2">
                     <Sparkles className="h-4 w-4" />
