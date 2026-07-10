@@ -239,11 +239,13 @@ export default function K2CobAlvoListDialog({
       // aqui divergia do card porque os filtros (status_label + minDias)
       // não refletem o universo IXC que gerou a projeção.
       if (filter.projecao) {
-        const { data, error } = await supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
-          p_ano: filter.projecao.ano,
-          p_mes: filter.projecao.mes,
-          p_kind: projView,
-        });
+        const { data, error } = await supabase
+          .rpc("k2cob_projecao_inadimplencia_lista" as any, {
+            p_ano: filter.projecao.ano,
+            p_mes: filter.projecao.mes,
+            p_kind: projView,
+          })
+          .range(0, 49999);
         if (cancelled()) return;
         if (!error) {
           for (const r of ((data as any[]) ?? [])) {
