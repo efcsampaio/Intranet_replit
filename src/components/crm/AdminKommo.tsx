@@ -81,8 +81,12 @@ interface IxcMatch {
 export function AdminKommo() {
   const [channelFilter, setChannelFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
   const [search, setSearch] = useState("");
-  const { rows, loading, reload } = useKommoOpportunities(channelFilter);
+  const dateFromIso = useMemo(() => (dateFrom ? new Date(dateFrom.getFullYear(), dateFrom.getMonth(), dateFrom.getDate()).toISOString() : null), [dateFrom]);
+  const dateToIso = useMemo(() => (dateTo ? new Date(dateTo.getFullYear(), dateTo.getMonth(), dateTo.getDate(), 23, 59, 59, 999).toISOString() : null), [dateTo]);
+  const { rows, loading, reload } = useKommoOpportunities({ channel: channelFilter, dateFrom: dateFromIso, dateTo: dateToIso });
   const { kpis, reload: reloadKpis } = useKommoKpis();
   const { run, reload: reloadRun } = useKommoLastSync();
   const [syncing, setSyncing] = useState(false);
