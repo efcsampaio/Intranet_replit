@@ -212,7 +212,10 @@ export default function IxcEnriquecerPage() {
           <AlertTriangle className="h-7 w-7 sm:h-8 sm:w-8 text-amber-400 shrink-0" />
           <div className="min-w-0">
             <div className="text-xs text-muted-foreground">Abortados hoje</div>
-            <div className="text-xl sm:text-2xl font-semibold text-amber-300">{aborted.length}</div>
+            <div className="text-xl sm:text-2xl font-semibold text-amber-300">{abortedTotal}</div>
+            <div className="text-[10px] text-muted-foreground">
+              {aborted.length} guard · {autoAbortedToday} auto (≥5 falhas)
+            </div>
           </div>
         </Card>
         <Card className="p-4 flex items-center gap-3 bg-sky-500/5 border-sky-500/20">
