@@ -13,7 +13,12 @@
 // Cron sugerido: a cada 30 minutos.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders } from "../_shared/cors.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 
 const MIN_ERROR_COUNT = 5;
 const MOTIVO = "ixc_enriquecer_auto_abort";
