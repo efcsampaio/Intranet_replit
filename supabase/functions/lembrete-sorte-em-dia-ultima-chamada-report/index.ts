@@ -253,9 +253,12 @@ function fmtBlock(title: string, m: Metrics): string {
   const valorPagoLine = m.valor_pago_total > 0
     ? `\n💵 Valor pago total: *R$ ${m.valor_pago_total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*`
     : "";
+  const filaLine = (m.fila_pendente ?? 0) > 0
+    ? `\n📥 Fila restante hoje: *${m.fila_pendente}*`
+    : "";
   return (
     `${title}\n` +
-    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
+    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}${filaLine}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
     `✅ PIX pagos (Quero PIX): *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
