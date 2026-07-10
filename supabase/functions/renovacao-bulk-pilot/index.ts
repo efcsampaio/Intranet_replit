@@ -238,9 +238,35 @@ Deno.serve(async (req) => {
       if (!r.ultimo_contato_at) return true;
       return (nowMs - new Date(r.ultimo_contato_at).getTime()) >= cd;
     };
-    const candidatos = (pool ?? [])
+
+    // Cooldown pós-2ª chamada: cliente que passou por 1ª+2ª chamada Renov_IA e
+    // não renovou só volta ao fluxo inicial (nova 1ª chamada) após 60 dias.
+    // Regra de negócio memorizada em mem://features/renovacao-ia-cooldown-60d.
+    const cooldownPos2aDays = Math.max(1, Number(body?.cooldown_pos_segunda_chamada_days ?? 60));
+    const cutoff2a = new Date(Date.now() - cooldownPos2aDays * 86400_000).toISOString();
+    const { data: recentesSegunda } = await admin
+      .from("renovacao_outreach")
+      .select("renovacao_id, ixc_contrato_id, phone, sent_at")
+      .or("template_name.eq.renovacao_segunda_chamada_v1,metadata->>kind.eq.segunda_chamada")
+      .gte("sent_at", cutoff2a)
+      .limit(50000);
+    const blocked2aByRenovId = new Set<string>();
+    const blocked2aByContratoId = new Set<string>();
+    for (const r of recentesSegunda ?? []) {
+      if ((r as any).renovacao_id) blocked2aByRenovId.add(String((r as any).renovacao_id));
+      if ((r as any).ixc_contrato_id) blocked2aByContratoId.add(String((r as any).ixc_contrato_id));
+    }
+
+    const candidatosPre = (pool ?? [])
       .filter((r: any) => !excluidos.has(r.id))
       .filter(passesCooldown);
+    const candidatos = candidatosPre.filter((r: any) => {
+      if (blocked2aByRenovId.has(String(r.id))) return false;
+      if (r.ixc_contrato_id && blocked2aByContratoId.has(String(r.ixc_contrato_id))) return false;
+      return true;
+    });
+    const bloqueadosCooldown60d = candidatosPre.length - candidatos.length;
+    console.log("[renovacao-bulk-pilot] cooldown_pos_2a_bloqueados:", bloqueadosCooldown60d);
     // Para dry-run, mostra os primeiros candidatos (enriquece os 5 primeiros para o preview)
     const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
 
