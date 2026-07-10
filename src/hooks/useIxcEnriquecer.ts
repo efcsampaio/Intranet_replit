@@ -7,6 +7,7 @@ export interface IxcEnriquecerRow {
   ixc_client_id: string | null;
   ixc_contract_id: string | null;
   client_name: string | null;
+  status_cliente: string | null;
   source_queue: string | null;
   first_error_at: string;
   last_error_at: string;
