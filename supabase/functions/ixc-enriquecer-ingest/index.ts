@@ -194,6 +194,69 @@ Deno.serve(async (req) => {
       console.warn("[ingest] renovacao source failed:", e instanceof Error ? e.message : String(e));
     }
 
+    // 5) lembrete_sorte_ultima_chamada_outreach (Sorte em Dia — Última Chamada)
+    try {
+      const { data } = await admin
+        .from("lembrete_sorte_ultima_chamada_outreach")
+        .select("phone, wa_error, created_at, alvo_id, wa_status")
+        .in("wa_status", ["failed", "error"])
+        .gte("created_at", sinceIso)
+        .limit(5000);
+      const alvoIds = Array.from(new Set((data ?? []).map((r: any) => r.alvo_id).filter(Boolean)));
+      const alvoMap = new Map<string, { nome: string | null; cli: string | null; cont: string | null }>();
+      for (let i = 0; i < alvoIds.length; i += 500) {
+        const slice = alvoIds.slice(i, i + 500);
+        const { data: alvos } = await admin
+          .from("lembrete_vencimento_alvo")
+          .select("id, client_name, ixc_client_id, ixc_contract_id")
+          .in("id", slice);
+        (alvos ?? []).forEach((a: any) => alvoMap.set(a.id, {
+          nome: a.client_name ?? null,
+          cli: a.ixc_client_id ? String(a.ixc_client_id) : null,
+          cont: a.ixc_contract_id ? String(a.ixc_contract_id) : null,
+        }));
+      }
+      for (const r of data ?? []) {
+        const info = alvoMap.get(r.alvo_id) ?? { nome: null, cli: null, cont: null };
+        pushCand(candMap, {
+          phone: r.phone,
+          ixc_client_id: info.cli,
+          ixc_contract_id: info.cont,
+          client_name: info.nome,
+          status_cliente: null,
+          source_queue: "sorte_em_dia",
+          last_error_reason: r.wa_error ?? r.wa_status ?? null,
+          last_error_at: r.created_at,
+        });
+      }
+    } catch (e) {
+      console.warn("[ingest] sorte_em_dia source failed:", e instanceof Error ? e.message : String(e));
+    }
+
+    // 6) retencao_final_alvo (Retenção Final — Elis)
+    try {
+      const { data } = await admin
+        .from("retencao_final_alvo")
+        .select("phone, client_name, ixc_client_id, ixc_contract_id, enrichment_error, updated_at, status")
+        .eq("status", "failed")
+        .gte("updated_at", sinceIso)
+        .limit(5000);
+      for (const r of data ?? []) {
+        pushCand(candMap, {
+          phone: r.phone,
+          ixc_client_id: r.ixc_client_id ? String(r.ixc_client_id) : null,
+          ixc_contract_id: r.ixc_contract_id ? String(r.ixc_contract_id) : null,
+          client_name: r.client_name ?? null,
+          status_cliente: null,
+          source_queue: "retencao_final",
+          last_error_reason: r.enrichment_error ?? null,
+          last_error_at: r.updated_at,
+        });
+      }
+    } catch (e) {
+      console.warn("[ingest] retencao_final source failed:", e instanceof Error ? e.message : String(e));
+    }
+
     // Enriquecimento via clientes_ixc: preenche client_name + status_cliente
     // (a) por ixc_client_id quando disponível
     // (b) por telefone (contains) como fallback
