@@ -84,7 +84,7 @@ export function AdminKommo() {
   const [ixcByName, setIxcByName] = useState<Record<string, IxcMatch>>({});
   const [busyRow, setBusyRow] = useState<string | null>(null);
 
-  // Match against clientes_ixc by normalized name.
+  // Match against clientes_ixc by normalized name via RPC.
   useEffect(() => {
     if (rows.length === 0) return;
     const names = Array.from(
@@ -96,26 +96,10 @@ export function AdminKommo() {
     );
     if (names.length === 0) return;
     (async () => {
+      const { data, error } = await (supabase as any).rpc("match_ixc_by_names", { names });
+      if (error) { console.error("[AdminKommo] match_ixc_by_names:", error); return; }
       const map: Record<string, IxcMatch> = {};
-      // Bulk fetch: use ilike via `.in` on uppercased original names is unsafe (case).
-      // Fetch all matching by uppercase using rpc-like pattern → simple: query the whole table filtered by first-letter groups is heavy.
-      // Practical: batch of 200 exact ilike using OR filter.
-      const CHUNK = 100;
-      for (let i = 0; i < names.length; i += CHUNK) {
-        const chunk = names.slice(i, i + CHUNK);
-        const orExpr = chunk
-          .map((n) => `nome.ilike.${n.replace(/[,()]/g, " ").trim()}`)
-          .join(",");
-        const { data } = await (supabase as any)
-          .from("clientes_ixc")
-          .select("id_cliente,nome,status_cliente,status_internet,cidade")
-          .or(orExpr)
-          .limit(1000);
-        (data ?? []).forEach((c: any) => {
-          const k = normName(c.nome);
-          if (!map[k]) map[k] = c;
-        });
-      }
+      (data ?? []).forEach((c: any) => { map[c.match_key] = c; });
       setIxcByName(map);
     })();
   }, [rows]);
