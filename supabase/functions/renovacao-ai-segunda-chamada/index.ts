@@ -157,6 +157,11 @@ Deno.serve(async (req) => {
     // (protege contra join stale — bug detectado 10/07: 35 clientes já
     // renovados receberam 2ª chamada mesmo assim).
     const contratoIds = Array.from(new Set(preCandidates.map((c) => c.ixc_contrato_id).filter(Boolean)));
+    const sent1aByCid = new Map<string, string>();
+    for (const c of preCandidates) {
+      const cid = String(c.ixc_contrato_id ?? "");
+      if (cid && c.sent_at_1a) sent1aByCid.set(cid, String(c.sent_at_1a).slice(0, 10));
+    }
     const bloqueados = new Set<string>();
     const nomesFresh = new Map<string, string>();
     const CHUNK = 300;
@@ -171,7 +176,11 @@ Deno.serve(async (req) => {
         if (r.cliente_nome) nomesFresh.set(cid, r.cliente_nome);
         const st = String(r.status_negociacao ?? "").toLowerCase();
         if (RENOVADO_STATUSES.has(st)) { bloqueados.add(cid); continue; }
-        if (r.data_renovacao_efetiva) { bloqueados.add(cid); continue; }
+        // data_renovacao_efetiva = última renovação histórica; só bloqueia se
+        // ocorreu APÓS a 1ª chamada (indica que o cliente renovou este ciclo).
+        const sent1a = sent1aByCid.get(cid);
+        if (r.data_renovacao_efetiva && sent1a
+            && String(r.data_renovacao_efetiva) >= sent1a) { bloqueados.add(cid); continue; }
         if (r.data_renovacao_ixc && String(r.data_renovacao_ixc) >= todayStr) { bloqueados.add(cid); continue; }
         if (r.status_internet && CANCELADO_INTERNET.has(String(r.status_internet).toUpperCase())) { bloqueados.add(cid); continue; }
         if (r.status_contrato && !["A", "I", "N"].includes(String(r.status_contrato).toUpperCase())) { bloqueados.add(cid); continue; }
