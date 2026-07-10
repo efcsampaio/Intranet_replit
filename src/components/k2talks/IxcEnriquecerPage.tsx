@@ -390,7 +390,7 @@ export default function IxcEnriquecerPage() {
                         <Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} />
                       </TableCell>
                     )}
-                    <TableCell className="max-w-[220px] truncate font-medium">
+                    <TableCell className="max-w-[220px] truncate font-medium text-foreground">
                       {r.client_name || <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{fmtPhone(r.phone)}</TableCell>
