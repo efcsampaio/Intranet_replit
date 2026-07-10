@@ -44,8 +44,13 @@ interface Metrics {
   falhas: number;
   clique_pix: number;
   pix_pagos: number;
+  pix_pagos_valor: number;
   pix_aguardando: number;
   clique_atendente: number;
+  pix_pagos_atendente: number;
+  pix_pagos_atendente_valor: number;
+  pix_aguardando_atendente: number;
+  valor_pago_total: number;
   recebeu_sem_interagir: number;
   interagiram: number;
   reengajamentos: number;
@@ -78,10 +83,6 @@ async function countReengajamentos(
   }
   return total;
 }
-
-
-
-// (checagem de PIX pago agora vive em _shared/lembrete-pix-paid.ts)
 
 async function computeMetrics(
   admin: ReturnType<typeof createClient>,
@@ -127,6 +128,7 @@ async function computeMetrics(
     pix_pago_confirmed_at: string | null;
     motivo_encerramento: string | null;
     conversation_id: string | null;
+    valor: number | null;
   }>();
   if (sentAlvoIds.length) {
     const CHUNK = 200;
@@ -134,7 +136,7 @@ async function computeMetrics(
       const slice = sentAlvoIds.slice(i, i + CHUNK);
       const { data } = await admin
         .from(ALVO_TABLE)
-        .select("id, ixc_contract_id, ixc_titulo_id, data_vencimento, pix_pago_confirmed_at, motivo_encerramento, conversation_id")
+        .select("id, ixc_contract_id, ixc_titulo_id, data_vencimento, pix_pago_confirmed_at, motivo_encerramento, conversation_id, valor")
         .in("id", slice);
       for (const a of (data ?? []) as any[]) {
         alvoInfo.set(a.id, {
@@ -144,6 +146,7 @@ async function computeMetrics(
           pix_pago_confirmed_at: a.pix_pago_confirmed_at ?? null,
           motivo_encerramento: a.motivo_encerramento,
           conversation_id: a.conversation_id,
+          valor: a.valor != null ? Number(a.valor) : null,
         });
       }
     }
@@ -157,31 +160,12 @@ async function computeMetrics(
   for (const info of alvoInfo.values()) if (info.conversation_id) convIdsSet.add(info.conversation_id);
   const convIds = Array.from(convIdsSet);
 
-  const clickedPixAlvoIds = sentAlvoIds.filter((id) => alvoInfo.get(id)?.motivo_encerramento === "cliente_solicitou_pix");
-  const clique_pix = clickedPixAlvoIds.length;
-  const pixInputs: AlvoPixInput[] = clickedPixAlvoIds
-    .map((id) => {
-      const info = alvoInfo.get(id);
-      if (!info) return null;
-      return {
-        id,
-        ixc_contract_id: info.ixc_contract_id,
-        ixc_titulo_id: info.ixc_titulo_id,
-        data_vencimento: info.data_vencimento,
-        pix_pago_confirmed_at: info.pix_pago_confirmed_at,
-      } as AlvoPixInput;
-    })
-    .filter(Boolean) as AlvoPixInput[];
-  const pixRes = await countPixPagosByAlvo(admin, pixInputs);
-  const pix_pagos = pixRes.pagos;
-  const pix_aguardando = pixRes.aguardando;
-
   let clique_atendente = 0;
   let interagiram = 0;
+  const atendenteConvSet = new Set<string>();
 
   if (convIds.length) {
     const interSet = new Set<string>();
-    const atendenteSet = new Set<string>();
     const CHUNK = 100;
     for (let i = 0; i < convIds.length; i += CHUNK) {
       const slice = convIds.slice(i, i + CHUNK);
@@ -197,32 +181,84 @@ async function computeMetrics(
         const btn = String(m.metadata?.button ?? "").toLowerCase();
         const txt = String(m.content ?? "").toLowerCase();
         if (btn.includes("atendente") || /falar\s*com\s*atendente|👨‍?💼?\s*falar/.test(txt)) {
-          atendenteSet.add(m.conversation_id);
+          atendenteConvSet.add(m.conversation_id);
         }
       }
     }
     interagiram = interSet.size;
-    clique_atendente = atendenteSet.size;
+    clique_atendente = atendenteConvSet.size;
   }
+
+  const buildPixInput = (id: string): AlvoPixInput | null => {
+    const info = alvoInfo.get(id);
+    if (!info) return null;
+    return {
+      id,
+      ixc_contract_id: info.ixc_contract_id,
+      ixc_titulo_id: info.ixc_titulo_id,
+      data_vencimento: info.data_vencimento,
+      pix_pago_confirmed_at: info.pix_pago_confirmed_at,
+    } as AlvoPixInput;
+  };
+
+  const clickedPixAlvoIds = sentAlvoIds.filter((id) => alvoInfo.get(id)?.motivo_encerramento === "cliente_solicitou_pix");
+  const clique_pix = clickedPixAlvoIds.length;
+  const pixInputs = clickedPixAlvoIds.map(buildPixInput).filter(Boolean) as AlvoPixInput[];
+  const pixRes = await countPixPagosByAlvo(admin, pixInputs);
+  const pix_pagos = pixRes.pagos;
+  const pix_aguardando = pixRes.aguardando;
+  const pix_pagos_valor = pixRes.detalhes
+    .filter((d) => d.status === "paid")
+    .reduce((sum, d) => sum + (alvoInfo.get(d.alvo_id)?.valor ?? 0), 0);
+
+  const clickedPixSet = new Set(clickedPixAlvoIds);
+  const atendenteAlvoIds = sentAlvoIds.filter((id) => {
+    if (clickedPixSet.has(id)) return false;
+    const info = alvoInfo.get(id);
+    return !!info?.conversation_id && atendenteConvSet.has(info.conversation_id);
+  });
+  const atendenteInputs = atendenteAlvoIds.map(buildPixInput).filter(Boolean) as AlvoPixInput[];
+  const atendenteRes = await countPixPagosByAlvo(admin, atendenteInputs);
+  const pix_pagos_atendente = atendenteRes.pagos;
+  const pix_aguardando_atendente = atendenteRes.aguardando;
+  const pix_pagos_atendente_valor = atendenteRes.detalhes
+    .filter((d) => d.status === "paid")
+    .reduce((sum, d) => sum + (alvoInfo.get(d.alvo_id)?.valor ?? 0), 0);
+
+  const valor_pago_total = pix_pagos_valor + pix_pagos_atendente_valor;
 
   const recebeu_sem_interagir = Math.max(0, disparados - interagiram);
   const reengajamentos = await countReengajamentos(admin, SORTE_REENGAJ_KINDS, sinceISO, untilISO);
 
-  return { disparados, falhas, clique_pix, pix_pagos, pix_aguardando, clique_atendente, recebeu_sem_interagir, interagiram, reengajamentos };
+  return {
+    disparados, falhas,
+    clique_pix, pix_pagos, pix_pagos_valor, pix_aguardando,
+    clique_atendente, pix_pagos_atendente, pix_pagos_atendente_valor, pix_aguardando_atendente,
+    valor_pago_total,
+    recebeu_sem_interagir, interagiram, reengajamentos,
+  };
 }
 
 function fmtBlock(title: string, m: Metrics): string {
   const taxa = m.disparados > 0 ? Math.round((m.interagiram / m.disparados) * 100) : 0;
   const taxaPago = m.clique_pix > 0 ? Math.round((m.pix_pagos / m.clique_pix) * 100) : 0;
+  const taxaPagoAtd = m.clique_atendente > 0 ? Math.round((m.pix_pagos_atendente / m.clique_atendente) * 100) : 0;
   const aguardandoLine = m.pix_aguardando > 0
     ? `\n⏳ Aguardando IXC: *${m.pix_aguardando}*`
+    : "";
+  const aguardandoAtdLine = m.pix_aguardando_atendente > 0
+    ? `\n⏳ Aguardando IXC: *${m.pix_aguardando_atendente}*`
+    : "";
+  const valorPagoLine = m.valor_pago_total > 0
+    ? `\n💵 Valor pago total: *R$ ${m.valor_pago_total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*`
     : "";
   return (
     `${title}\n` +
     `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
-    `✅ PIX pagos: *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
+    `✅ PIX pagos (Quero PIX): *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
+    `✅ PIX pagos (via atendente): *${m.pix_pagos_atendente}* (${taxaPagoAtd}% dos cliques)${aguardandoAtdLine}${valorPagoLine}\n` +
     `📭 Recebeu e não interagiu: *${m.recebeu_sem_interagir}*\n` +
     `🔁 Reengajamentos (24h Meta): *${m.reengajamentos}*\n` +
     `📈 Interações totais: ${m.interagiram} (${taxa}%)`
