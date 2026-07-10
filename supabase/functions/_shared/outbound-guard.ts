@@ -11,6 +11,7 @@
 //   await logOutbound(admin, { phone, queueKey: 'k2cob', functionName: 'k2cob-send-message' });
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { loadBlacklist, normalizeBlacklistPhone } from "./blacklist.ts";
+import { checkEnriquecerAndLog } from "./enriquecer-guard.ts";
 
 export interface GuardInput {
   phone: string;
