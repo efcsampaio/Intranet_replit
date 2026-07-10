@@ -116,21 +116,31 @@ export function useKommoKpis() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await (supabase as any)
-      .from("kommo_opportunities")
-      .select("status_elis, first_seen_at");
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const counts: KommoKpis = {
-      total: 0, novos_hoje: 0, aquecendo: 0, qualificado: 0,
-      pronto_para_venda: 0, handoff: 0, vendido: 0, perdido: 0,
+
+    // Contagens via head+count (não limitadas ao teto de 1000 linhas).
+    const countBy = async (filter?: (q: any) => any) => {
+      let q = (supabase as any)
+        .from("kommo_opportunities")
+        .select("id", { count: "exact", head: true });
+      if (filter) q = filter(q);
+      const { count } = await q;
+      return count ?? 0;
     };
-    (data ?? []).forEach((r: any) => {
-      counts.total++;
-      if (r.first_seen_at >= startOfDay) counts.novos_hoje++;
-      if (r.status_elis in counts) (counts as any)[r.status_elis]++;
-    });
-    setKpis(counts);
+
+    const [total, novos_hoje, aquecendo, qualificado, pronto_para_venda, handoff, vendido, perdido] = await Promise.all([
+      countBy(),
+      countBy((q) => q.gte("first_seen_at", startOfDay)),
+      countBy((q) => q.eq("status_elis", "aquecendo")),
+      countBy((q) => q.eq("status_elis", "qualificado")),
+      countBy((q) => q.eq("status_elis", "pronto_para_venda")),
+      countBy((q) => q.eq("status_elis", "handoff")),
+      countBy((q) => q.eq("status_elis", "vendido")),
+      countBy((q) => q.eq("status_elis", "perdido")),
+    ]);
+
+    setKpis({ total, novos_hoje, aquecendo, qualificado, pronto_para_venda, handoff, vendido, perdido });
     setLoading(false);
   }, []);
 
