@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2, LayoutGrid, BarChart3, Sparkles, Settings2, Users, CalendarDays } from "lucide-react";
+import { MessagesSquare, ArrowRight, Headset, ShieldCheck, Loader2, LayoutGrid, BarChart3, Sparkles, Settings2, Users, CalendarDays, PhoneOff } from "lucide-react";
 import { CalendarMonthView } from "@/components/dispatch-ops/calendar/CalendarMonthView";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,6 +15,7 @@ import { K2TalksDashboard } from "@/components/k2talks/K2TalksDashboard";
 import { K2TalksPersonas } from "@/components/k2talks/K2TalksPersonas";
 import { K2TalksQueuesAdmin } from "@/components/k2talks/K2TalksQueuesAdmin";
 import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
+import IxcEnriquecerPage from "@/components/k2talks/IxcEnriquecerPage";
 
 
 
@@ -55,6 +56,7 @@ const K2Talks = () => {
     atendimento: canManageQueues && !hiddenTabs.has("atendimento"),
     filas: !hiddenTabs.has("filas"),
     calendario: canManageQueues && !hiddenTabs.has("calendario"),
+    ixc_enriquecer: canManageQueues && !hiddenTabs.has("ixc_enriquecer"),
     personas: isAdmin && !hiddenTabs.has("personas"),
     admin: isAdmin && !hiddenTabs.has("admin"),
   };
@@ -300,6 +302,12 @@ const K2Talks = () => {
                     <span className="hidden sm:inline">Calendário</span>
                   </TabsTrigger>
                 )}
+                {showTab.ixc_enriquecer && (
+                  <TabsTrigger value="ixc-enriquecer" className="gap-2">
+                    <PhoneOff className="h-4 w-4" />
+                    <span className="hidden sm:inline">IXC Enriquecer</span>
+                  </TabsTrigger>
+                )}
                 {showTab.personas && (
                   <TabsTrigger value="personas" className="gap-2">
                     <Sparkles className="h-4 w-4" />
@@ -329,7 +337,14 @@ const K2Talks = () => {
               </TabsContent>
             )}
 
+            {showTab.ixc_enriquecer && (
+              <TabsContent value="ixc-enriquecer">
+                <IxcEnriquecerPage />
+              </TabsContent>
+            )}
+
             <TabsContent value="filas">
+
 
               {loading ? (
                 <div className="flex items-center justify-center py-16 text-muted-foreground">

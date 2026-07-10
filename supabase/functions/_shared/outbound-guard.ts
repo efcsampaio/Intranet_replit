@@ -11,19 +11,22 @@
 //   await logOutbound(admin, { phone, queueKey: 'k2cob', functionName: 'k2cob-send-message' });
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { loadBlacklist, normalizeBlacklistPhone } from "./blacklist.ts";
+import { checkEnriquecerAndLog } from "./enriquecer-guard.ts";
 
 export interface GuardInput {
   phone: string;
   clientId?: string | null;
   contractId?: string | null;
   queueKey?: string;
+  functionName?: string;
+  clientName?: string | null;
   // Throttle: padrão 6 envios/hora por número. 0 desativa.
   maxPerHour?: number;
 }
 
 export interface GuardResult {
   allowed: boolean;
-  reason?: "blacklist" | "optout" | "throttle" | "invalid_phone";
+  reason?: "blacklist" | "optout" | "throttle" | "invalid_phone" | "ixc_enriquecer";
   message?: string;
   meta?: Record<string, unknown>;
 }
@@ -99,6 +102,30 @@ export async function checkOutbound(
     } catch (e) {
       console.warn("outbound-guard throttle check failed:", e);
     }
+  }
+
+  // 4) IXC Enriquecer — bloqueia se o telefone está na base aguardando
+  // enriquecimento do cadastro. Também loga em campaign_aborted_dispatches
+  // para o relatório diário.
+  try {
+    const enr = await checkEnriquecerAndLog(admin, {
+      phone: phoneNorm,
+      clientId: input.clientId ?? null,
+      contractId: input.contractId ?? null,
+      clientName: input.clientName ?? null,
+      queueKey: input.queueKey,
+      functionName: input.functionName,
+    });
+    if (enr.blocked) {
+      return {
+        allowed: false,
+        reason: "ixc_enriquecer",
+        message: `Cliente na base IXC Enriquecer: ${enr.reason ?? "cadastro precisa ser revisado"}.`,
+        meta: { entry_id: enr.entryId },
+      };
+    }
+  } catch (e) {
+    console.warn("outbound-guard ixc_enriquecer check failed:", e);
   }
 
   return { allowed: true };

@@ -1,0 +1,286 @@
+// ixc-enriquecer-ingest
+// Varre falhas de disparo em várias fontes e faz UPSERT em public.ixc_enriquecer.
+// Nunca insere duplicatas (chave: phone + ixc_client_id).
+// Roda a cada 30 minutos via pg_cron.
+//
+// Fontes:
+//   - lembrete_vencimento_outreach (wa_status in failed/error)
+//   - whatsapp_messages (status in failed/error) — cruza com whatsapp_conversations
+//   - k2cob_conversations (status in falha_envio/failed/erro_envio)
+//   - renovacao_outreach (status='failed' OR failure_category is not null)
+//
+// Só considera falhas dos últimos N dias (default 7) para não repopular
+// histórico antigo já enriquecido.
+//
+// POST { days?: number, dry_run?: boolean }
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { normalizeBlacklistPhone } from "../_shared/blacklist.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+type Candidate = {
+  phone: string;
+  ixc_client_id: string | null;
+  ixc_contract_id: string | null;
+  client_name: string | null;
+  source_queue: string;
+  last_error_reason: string | null;
+  last_error_at: string;
+};
+
+function pushCand(map: Map<string, Candidate>, c: Candidate) {
+  const phone = normalizeBlacklistPhone(c.phone);
+  if (!phone) return;
+  const key = `${phone}|${c.ixc_client_id ?? ""}`;
+  const existing = map.get(key);
+  if (!existing) {
+    map.set(key, { ...c, phone });
+    return;
+  }
+  // Mantém o mais recente e preserva metadados não-nulos
+  if (c.last_error_at > existing.last_error_at) {
+    map.set(key, {
+      ...c,
+      phone,
+      client_name: c.client_name ?? existing.client_name,
+      ixc_contract_id: c.ixc_contract_id ?? existing.ixc_contract_id,
+      ixc_client_id: c.ixc_client_id ?? existing.ixc_client_id,
+    });
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  try {
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const body = await req.json().catch(() => ({}));
+    const days = Math.max(1, Math.min(30, Number(body?.days ?? 7)));
+    const dryRun: boolean = body?.dry_run === true;
+    const sinceIso = new Date(Date.now() - days * 86400_000).toISOString();
+
+    const candMap = new Map<string, Candidate>();
+
+    // 1) lembrete_vencimento_outreach
+    try {
+      const { data } = await admin
+        .from("lembrete_vencimento_outreach")
+        .select("phone, ixc_contract_id, ixc_client_id, wa_error, created_at, alvo_id")
+        .in("wa_status", ["failed", "error"])
+        .gte("created_at", sinceIso)
+        .limit(5000);
+      const alvoIds = Array.from(new Set((data ?? []).map((r: any) => r.alvo_id).filter(Boolean)));
+      const nameMap = new Map<string, string>();
+      if (alvoIds.length) {
+        for (let i = 0; i < alvoIds.length; i += 500) {
+          const slice = alvoIds.slice(i, i + 500);
+          const { data: alvos } = await admin
+            .from("lembrete_vencimento_alvo")
+            .select("id, client_name")
+            .in("id", slice);
+          (alvos ?? []).forEach((a: any) => a.client_name && nameMap.set(a.id, a.client_name));
+        }
+      }
+      for (const r of data ?? []) {
+        pushCand(candMap, {
+          phone: r.phone,
+          ixc_client_id: r.ixc_client_id ? String(r.ixc_client_id) : null,
+          ixc_contract_id: r.ixc_contract_id ? String(r.ixc_contract_id) : null,
+          client_name: nameMap.get(r.alvo_id) ?? null,
+          source_queue: "lembrete_d1",
+          last_error_reason: r.wa_error ?? null,
+          last_error_at: r.created_at,
+        });
+      }
+    } catch (e) {
+      console.warn("[ingest] lembrete source failed:", e instanceof Error ? e.message : String(e));
+    }
+
+    // 2) whatsapp_messages failed → cruza com whatsapp_conversations
+    try {
+      const { data: msgs } = await admin
+        .from("whatsapp_messages")
+        .select("conversation_id, error_detail, created_at")
+        .in("status", ["failed", "error"])
+        .gte("created_at", sinceIso)
+        .limit(10000);
+      const convIds = Array.from(new Set((msgs ?? []).map((m: any) => m.conversation_id).filter(Boolean)));
+      const convMap = new Map<string, any>();
+      for (let i = 0; i < convIds.length; i += 500) {
+        const slice = convIds.slice(i, i + 500);
+        const { data: convs } = await admin
+          .from("whatsapp_conversations")
+          .select("id, phone, client_name, queue_key")
+          .in("id", slice);
+        (convs ?? []).forEach((c: any) => convMap.set(c.id, c));
+      }
+      for (const m of msgs ?? []) {
+        const c = convMap.get(m.conversation_id);
+        if (!c?.phone) continue;
+        pushCand(candMap, {
+          phone: c.phone,
+          ixc_client_id: null,
+          ixc_contract_id: null,
+          client_name: c.client_name ?? null,
+          source_queue: c.queue_key ?? "whatsapp",
+          last_error_reason: m.error_detail ?? null,
+          last_error_at: m.created_at,
+        });
+      }
+    } catch (e) {
+      console.warn("[ingest] whatsapp source failed:", e instanceof Error ? e.message : String(e));
+    }
+
+    // 3) k2cob_conversations
+    try {
+      const { data } = await admin
+        .from("k2cob_conversations")
+        .select("phone, client_name, status, updated_at")
+        .in("status", ["falha_envio", "failed", "erro_envio"])
+        .gte("updated_at", sinceIso)
+        .limit(5000);
+      for (const r of data ?? []) {
+        pushCand(candMap, {
+          phone: r.phone,
+          ixc_client_id: null,
+          ixc_contract_id: null,
+          client_name: r.client_name ?? null,
+          source_queue: "k2cob",
+          last_error_reason: r.status ?? null,
+          last_error_at: r.updated_at,
+        });
+      }
+    } catch (e) {
+      console.warn("[ingest] k2cob source failed:", e instanceof Error ? e.message : String(e));
+    }
+
+    // 4) renovacao_outreach failures
+    try {
+      const { data } = await admin
+        .from("renovacao_outreach")
+        .select("phone, ixc_client_id, ixc_contrato_id, failure_reason, failure_category, sent_at, status")
+        .eq("status", "failed")
+        .gte("sent_at", sinceIso)
+        .limit(5000);
+      for (const r of data ?? []) {
+        pushCand(candMap, {
+          phone: r.phone,
+          ixc_client_id: r.ixc_client_id ? String(r.ixc_client_id) : null,
+          ixc_contract_id: r.ixc_contrato_id ? String(r.ixc_contrato_id) : null,
+          client_name: null,
+          source_queue: "renov_ia",
+          last_error_reason: r.failure_reason ?? r.failure_category ?? null,
+          last_error_at: r.sent_at,
+        });
+      }
+    } catch (e) {
+      console.warn("[ingest] renovacao source failed:", e instanceof Error ? e.message : String(e));
+    }
+
+    const candidates = Array.from(candMap.values());
+
+    if (dryRun) {
+      return new Response(JSON.stringify({
+        ok: true, dry_run: true, total_candidatos: candidates.length,
+        by_source: candidates.reduce((acc: any, c) => {
+          acc[c.source_queue] = (acc[c.source_queue] ?? 0) + 1; return acc;
+        }, {}),
+        sample: candidates.slice(0, 20),
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // UPSERT em lotes. onConflict usa índice único (phone, ixc_client_id) NULLS NOT DISTINCT.
+    // Estratégia: para cada candidato, tenta INSERT; se conflitar, faz UPDATE incrementando
+    // error_count e atualizando last_error_at/last_error_reason. Não sobrescreve enriched_at.
+    let inserted = 0, updated = 0, skippedResolved = 0, errors = 0;
+    const CHUNK = 200;
+    for (let i = 0; i < candidates.length; i += CHUNK) {
+      const slice = candidates.slice(i, i + CHUNK);
+      // Busca existentes desse lote
+      const phones = slice.map((c) => c.phone);
+      const { data: existing } = await admin
+        .from("ixc_enriquecer")
+        .select("id, phone, ixc_client_id, error_count, enriched_at, first_error_at")
+        .in("phone", phones)
+        .limit(2000);
+      const existMap = new Map<string, any>();
+      (existing ?? []).forEach((e: any) => {
+        existMap.set(`${e.phone}|${e.ixc_client_id ?? ""}`, e);
+      });
+      for (const c of slice) {
+        const key = `${c.phone}|${c.ixc_client_id ?? ""}`;
+        const found = existMap.get(key);
+        if (found) {
+          if (found.enriched_at) { skippedResolved++; continue; }
+          const { error } = await admin
+            .from("ixc_enriquecer")
+            .update({
+              error_count: (found.error_count ?? 1) + 1,
+              last_error_at: c.last_error_at,
+              last_error_reason: c.last_error_reason,
+              source_queue: c.source_queue,
+              client_name: c.client_name ?? undefined,
+              ixc_contract_id: c.ixc_contract_id ?? undefined,
+            })
+            .eq("id", found.id);
+          if (error) { errors++; console.warn("[ingest] update err", error.message); }
+          else updated++;
+        } else {
+          const { error } = await admin.from("ixc_enriquecer").insert({
+            phone: c.phone,
+            ixc_client_id: c.ixc_client_id,
+            ixc_contract_id: c.ixc_contract_id,
+            client_name: c.client_name,
+            source_queue: c.source_queue,
+            first_error_at: c.last_error_at,
+            last_error_at: c.last_error_at,
+            last_error_reason: c.last_error_reason,
+            error_count: 1,
+          });
+          if (error) {
+            // Conflito raro (race): trata como update
+            if (String(error.code) === "23505") {
+              const { data: again } = await admin
+                .from("ixc_enriquecer")
+                .select("id, error_count, enriched_at")
+                .eq("phone", c.phone)
+                .is("ixc_client_id", c.ixc_client_id === null ? null : undefined)
+                .eq("ixc_client_id", c.ixc_client_id ?? "")
+                .maybeSingle();
+              if (again && !again.enriched_at) {
+                await admin.from("ixc_enriquecer")
+                  .update({
+                    error_count: (again.error_count ?? 1) + 1,
+                    last_error_at: c.last_error_at,
+                    last_error_reason: c.last_error_reason,
+                  })
+                  .eq("id", again.id);
+                updated++;
+              } else if (again?.enriched_at) skippedResolved++;
+            } else {
+              errors++;
+              console.warn("[ingest] insert err", error.message);
+            }
+          } else inserted++;
+        }
+      }
+    }
+
+    return new Response(JSON.stringify({
+      ok: true, days, total_candidatos: candidates.length,
+      inserted, updated, skipped_resolved: skippedResolved, errors,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e: any) {
+    console.error("[ixc-enriquecer-ingest]", e?.stack || e?.message || String(e));
+    return new Response(JSON.stringify({ error: e?.message ?? String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
