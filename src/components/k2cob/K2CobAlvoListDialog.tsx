@@ -233,9 +233,12 @@ export default function K2CobAlvoListDialog({
       const seen = new Set<string>();
       const baseRows: any[] = [];
 
-      // Quando a projeção está ativa e o usuário selecionou Cancelados/Retidos,
-      // carrega via RPC dedicada (a alvo não cobre contratos cancelados).
-      if (filter.projecao && projView !== "projetados") {
+      // Quando a projeção está ativa, sempre carrega via RPC dedicada
+      // para bater exatamente com a base congelada exibida nos cards
+      // (projetados/cancelados/retidos). Consultar k2cob_contratos_alvo
+      // aqui divergia do card porque os filtros (status_label + minDias)
+      // não refletem o universo IXC que gerou a projeção.
+      if (filter.projecao) {
         const { data, error } = await supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
           p_ano: filter.projecao.ano,
           p_mes: filter.projecao.mes,
