@@ -126,6 +126,7 @@ export async function countPixPagosByAlvo(
     }
   }
 
+  const paidIds: string[] = [];
   const CONC = 6;
   for (let i = 0; i < pendentes.length; i += CONC) {
     const slice = pendentes.slice(i, i + CONC);
@@ -137,16 +138,30 @@ export async function countPixPagosByAlvo(
       detalhes.push({ alvo_id: r.alvo.id, status: r.status, source: r.source });
       if (r.status === "paid") {
         pagos++;
-        // grava cache — não bloqueia o relatório se falhar
-        admin.from("lembrete_vencimento_alvo")
-          .update({ pix_pago_confirmed_at: new Date().toISOString() })
-          .eq("id", r.alvo.id)
-          .then((res: any) => { if (res?.error) console.warn("[pix-cache] update falhou", res.error?.message); });
+        paidIds.push(r.alvo.id);
       } else if (r.status === "unpaid") {
         nao_pagos++;
       } else {
         aguardando++;
       }
+    }
+  }
+
+  // Persistência do cache monotônico em BATCH, com await — antes o update era
+  // disparado como fire-and-forget (.then sem await) e o runtime do edge encerrava
+  // a promise antes do INSERT, fazendo a marcação de "pago" nunca persistir para
+  // a maioria dos alvos. Bug identificado ao ver títulos com status='R' no IXC
+  // ainda contados como "não pagos" nos relatórios da hora seguinte.
+  if (paidIds.length) {
+    const nowIso = new Date().toISOString();
+    const CHUNK = 200;
+    for (let i = 0; i < paidIds.length; i += CHUNK) {
+      const slice = paidIds.slice(i, i + CHUNK);
+      const { error } = await admin
+        .from("lembrete_vencimento_alvo")
+        .update({ pix_pago_confirmed_at: nowIso })
+        .in("id", slice);
+      if (error) console.warn("[pix-cache] batch update falhou", error?.message);
     }
   }
 
