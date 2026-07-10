@@ -85,6 +85,8 @@ export function AdminKommo() {
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
   const dateFromIso = useMemo(() => (dateFrom ? new Date(dateFrom.getFullYear(), dateFrom.getMonth(), dateFrom.getDate()).toISOString() : null), [dateFrom]);
   const dateToIso = useMemo(() => (dateTo ? new Date(dateTo.getFullYear(), dateTo.getMonth(), dateTo.getDate(), 23, 59, 59, 999).toISOString() : null), [dateTo]);
   const { rows, loading, reload } = useKommoOpportunities({ channel: channelFilter, dateFrom: dateFromIso, dateTo: dateToIso });
