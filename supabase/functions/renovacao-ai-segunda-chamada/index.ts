@@ -294,6 +294,7 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       ok: true, pilot_run_id, total_candidates: candidates.length,
+      pre_filtrados_ja_renovaram: preFiltrados,
       sent, failed, blocked, dry_run, results,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e: any) {
