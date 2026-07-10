@@ -104,6 +104,30 @@ export async function checkOutbound(
     }
   }
 
+  // 4) IXC Enriquecer — bloqueia se o telefone está na base aguardando
+  // enriquecimento do cadastro. Também loga em campaign_aborted_dispatches
+  // para o relatório diário.
+  try {
+    const enr = await checkEnriquecerAndLog(admin, {
+      phone: phoneNorm,
+      clientId: input.clientId ?? null,
+      contractId: input.contractId ?? null,
+      clientName: input.clientName ?? null,
+      queueKey: input.queueKey,
+      functionName: input.functionName,
+    });
+    if (enr.blocked) {
+      return {
+        allowed: false,
+        reason: "ixc_enriquecer",
+        message: `Cliente na base IXC Enriquecer: ${enr.reason ?? "cadastro precisa ser revisado"}.`,
+        meta: { entry_id: enr.entryId },
+      };
+    }
+  } catch (e) {
+    console.warn("outbound-guard ixc_enriquecer check failed:", e);
+  }
+
   return { allowed: true };
 }
 
