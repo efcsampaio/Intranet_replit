@@ -21,6 +21,7 @@ const TOP_TABS = [
   { value: "winback", label: "Winback", icon: UserMinus },
   { value: "retencao-final", label: "Retenção Final", icon: LifeBuoy },
   { value: "renovacao", label: "Renovação", icon: RefreshCw },
+  { value: "kommo", label: "Kommo", icon: Inbox },
   { value: "configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
