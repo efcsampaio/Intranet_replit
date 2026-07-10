@@ -15,7 +15,8 @@ import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search, CalendarIcon, X } from "lucide-react";
+import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search, CalendarIcon, X, Rocket } from "lucide-react";
+import { KommoPilotDialog } from "./KommoPilotDialog";
 
 const STATUS_OPTIONS = [
   { key: "novo", label: "Novo" },
@@ -95,6 +96,7 @@ export function AdminKommo() {
   const [syncing, setSyncing] = useState(false);
   const [ixcByName, setIxcByName] = useState<Record<string, IxcMatch>>({});
   const [busyRow, setBusyRow] = useState<string | null>(null);
+  const [pilotOpen, setPilotOpen] = useState(false);
 
   // Match against clientes_ixc by normalized name via RPC.
   useEffect(() => {
@@ -259,12 +261,17 @@ export function AdminKommo() {
               <X className="h-4 w-4" />
             </Button>
           )}
-          <Button onClick={syncNow} disabled={syncing} size="sm" className="gap-2">
+          <Button onClick={syncNow} disabled={syncing} size="sm" variant="outline" className="gap-2">
             <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             Sincronizar
           </Button>
+          <Button onClick={() => setPilotOpen(true)} size="sm" className="gap-2 bg-emerald-600 hover:bg-emerald-500">
+            <Rocket className="h-4 w-4" />
+            Iniciar piloto Kommo
+          </Button>
         </div>
       </div>
+      <KommoPilotDialog open={pilotOpen} onOpenChange={setPilotOpen} />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
