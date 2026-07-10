@@ -134,6 +134,16 @@ export function AdminKommo() {
     });
   }, [rows, statusFilter, ixcFilter, ixcByName, search]);
 
+  // Reset page when filters change
+  useEffect(() => { setPage(1); }, [statusFilter, ixcFilter, channelFilter, search, dateFromIso, dateToIso]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filtered, currentPage],
+  );
+
   const syncNow = async () => {
     setSyncing(true);
     try {
