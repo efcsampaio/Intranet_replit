@@ -85,6 +85,8 @@ export function AdminKommo() {
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
   const dateFromIso = useMemo(() => (dateFrom ? new Date(dateFrom.getFullYear(), dateFrom.getMonth(), dateFrom.getDate()).toISOString() : null), [dateFrom]);
   const dateToIso = useMemo(() => (dateTo ? new Date(dateTo.getFullYear(), dateTo.getMonth(), dateTo.getDate(), 23, 59, 59, 999).toISOString() : null), [dateTo]);
   const { rows, loading, reload } = useKommoOpportunities({ channel: channelFilter, dateFrom: dateFromIso, dateTo: dateToIso });
@@ -131,6 +133,16 @@ export function AdminKommo() {
       return (q && name.includes(q)) || (qDigits.length >= 4 && phone.includes(qDigits));
     });
   }, [rows, statusFilter, ixcFilter, ixcByName, search]);
+
+  // Reset page when filters change
+  useEffect(() => { setPage(1); }, [statusFilter, ixcFilter, channelFilter, search, dateFromIso, dateToIso]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filtered, currentPage],
+  );
 
   const syncNow = async () => {
     setSyncing(true);
@@ -315,7 +327,7 @@ export function AdminKommo() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((r) => {
+                {paginated.map((r) => {
                   const name = r.contact?.name ?? r.lead?.name ?? `Lead #${r.lead_id}`;
                   const phone = r.contact?.phone ?? r.contact?.phone_e164 ?? null;
                   const dt = new Date(r.first_seen_at);
@@ -375,8 +387,35 @@ export function AdminKommo() {
           </div>
         )}
       </Card>
-      <div className="text-xs text-slate-500 text-right">
-        Mostrando {filtered.length} de {rows.length} oportunidades
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <div>
+          Mostrando {paginated.length > 0 ? (currentPage - 1) * PAGE_SIZE + 1 : 0}
+          –{(currentPage - 1) * PAGE_SIZE + paginated.length} de {filtered.length}
+          {filtered.length !== rows.length && <span className="text-slate-600"> (filtrado de {rows.length})</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8"
+            disabled={currentPage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            Anterior
+          </Button>
+          <span className="text-slate-400">
+            Página <b className="text-slate-200">{currentPage}</b> de {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8"
+            disabled={currentPage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            Próxima
+          </Button>
+        </div>
       </div>
     </div>
   );
