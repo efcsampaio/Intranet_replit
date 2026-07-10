@@ -56,6 +56,7 @@ const K2Talks = () => {
     atendimento: canManageQueues && !hiddenTabs.has("atendimento"),
     filas: !hiddenTabs.has("filas"),
     calendario: canManageQueues && !hiddenTabs.has("calendario"),
+    ixc_enriquecer: canManageQueues && !hiddenTabs.has("ixc_enriquecer"),
     personas: isAdmin && !hiddenTabs.has("personas"),
     admin: isAdmin && !hiddenTabs.has("admin"),
   };
