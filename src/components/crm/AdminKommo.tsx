@@ -81,6 +81,7 @@ interface IxcMatch {
 export function AdminKommo() {
   const [channelFilter, setChannelFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [ixcFilter, setIxcFilter] = useState<"all" | "cliente" | "novo">("all");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [search, setSearch] = useState("");
