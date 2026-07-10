@@ -54,6 +54,7 @@ interface Metrics {
   recebeu_sem_interagir: number;
   interagiram: number;
   reengajamentos: number;
+  fila_pendente?: number;
 }
 
 const SORTE_REENGAJ_KINDS = [
@@ -252,9 +253,12 @@ function fmtBlock(title: string, m: Metrics): string {
   const valorPagoLine = m.valor_pago_total > 0
     ? `\n💵 Valor pago total: *R$ ${m.valor_pago_total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*`
     : "";
+  const filaLine = (m.fila_pendente ?? 0) > 0
+    ? `\n📥 Fila restante hoje: *${m.fila_pendente}*`
+    : "";
   return (
     `${title}\n` +
-    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}\n` +
+    `Disparados: *${m.disparados}* | Falhas: ${m.falhas}${filaLine}\n` +
     `💰 Quero PIX: *${m.clique_pix}*\n` +
     `✅ PIX pagos (Quero PIX): *${m.pix_pagos}* (${taxaPago}% dos cliques)${aguardandoLine}\n` +
     `👤 Falar c/ atendente: *${m.clique_atendente}*\n` +
@@ -304,6 +308,27 @@ Deno.serve(async (req) => {
 
     const dia = await computeMetrics(admin, dateISO, startISO, endISO);
     const janela = isAdhoc ? null : await computeMetrics(admin, dateISO, oneHourAgoISO, nowISO);
+
+    // Fila restante = alvos elegíveis hoje (vencimento=hoje, dispatch_status sent/pending,
+    // encerrado_bot=false, motivo_encerramento null) que AINDA NÃO têm outreach nesta campanha.
+    const { data: elegiveis } = await admin
+      .from("lembrete_vencimento_alvo")
+      .select("id")
+      .eq("data_vencimento", dateISO)
+      .in("dispatch_status", ["sent", "pending"])
+      .eq("encerrado_bot", false)
+      .is("motivo_encerramento", null)
+      .not("phone", "is", null)
+      .neq("phone", "")
+      .range(0, 9999);
+    const { data: jaEnviados } = await admin
+      .from("lembrete_sorte_ultima_chamada_outreach")
+      .select("alvo_id")
+      .eq("data_vencimento", dateISO)
+      .range(0, 9999);
+    const enviadosSet = new Set((jaEnviados ?? []).map((r: any) => r.alvo_id));
+    const fila = (elegiveis ?? []).filter((r: any) => !enviadosSet.has(r.id)).length;
+    dia.fila_pendente = fila;
 
     const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
     let msg: string;
