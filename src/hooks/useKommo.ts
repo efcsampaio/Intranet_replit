@@ -61,7 +61,19 @@ export interface KommoSyncRun {
   error_msg: string | null;
 }
 
-export function useKommoOpportunities(channelFilter?: string | null) {
+export interface KommoOppFilters {
+  channel?: string | null;
+  dateFrom?: string | null; // ISO
+  dateTo?: string | null;   // ISO (inclusive end-of-day handled by caller)
+}
+
+export function useKommoOpportunities(filters?: KommoOppFilters | string | null) {
+  // Backwards compat: aceita string (channel) ou objeto.
+  const norm: KommoOppFilters =
+    typeof filters === "string" || filters === null || filters === undefined
+      ? { channel: (filters as string | null) ?? null }
+      : filters;
+
   const [rows, setRows] = useState<KommoOpportunityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,12 +90,13 @@ export function useKommoOpportunities(channelFilter?: string | null) {
         lead:kommo_leads!inner(id, name, price, tags, source, pipeline_id, status_id, updated_at_kommo)
       `)
       .order("first_seen_at", { ascending: false })
-      .limit(500);
-    if (channelFilter) q = q.eq("channel", channelFilter);
+      .limit(2000);
+    if (norm.channel) q = q.eq("channel", norm.channel);
+    if (norm.dateFrom) q = q.gte("first_seen_at", norm.dateFrom);
+    if (norm.dateTo) q = q.lte("first_seen_at", norm.dateTo);
     const { data, error } = await q;
     if (error) setError(error.message);
     else {
-      // Carrega contato principal por lead separadamente (evita join ambíguo).
       const leadIds = (data ?? []).map((r: any) => r.lead_id);
       let contactsMap: Record<number, any> = {};
       if (leadIds.length > 0) {
@@ -100,7 +113,7 @@ export function useKommoOpportunities(channelFilter?: string | null) {
       );
     }
     setLoading(false);
-  }, [channelFilter]);
+  }, [norm.channel, norm.dateFrom, norm.dateTo]);
 
   useEffect(() => { load(); }, [load]);
 
