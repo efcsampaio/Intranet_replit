@@ -1263,6 +1263,56 @@ export type Database = {
         }
         Relationships: []
       }
+      campaign_aborted_dispatches: {
+        Row: {
+          aborted_at: string
+          client_name: string | null
+          created_at: string
+          function_name: string | null
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string | null
+          ixc_enriquecer_id: string | null
+          metadata: Json
+          phone: string
+          queue_key: string | null
+        }
+        Insert: {
+          aborted_at?: string
+          client_name?: string | null
+          created_at?: string
+          function_name?: string | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          ixc_enriquecer_id?: string | null
+          metadata?: Json
+          phone: string
+          queue_key?: string | null
+        }
+        Update: {
+          aborted_at?: string
+          client_name?: string | null
+          created_at?: string
+          function_name?: string | null
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          ixc_enriquecer_id?: string | null
+          metadata?: Json
+          phone?: string
+          queue_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_aborted_dispatches_ixc_enriquecer_id_fkey"
+            columns: ["ixc_enriquecer_id"]
+            isOneToOne: false
+            referencedRelation: "ixc_enriquecer"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_config_audit: {
         Row: {
           campaign_key: string
@@ -3041,6 +3091,63 @@ export type Database = {
           label?: string
           last_seen_at?: string
           sort_order?: number
+        }
+        Relationships: []
+      }
+      ixc_enriquecer: {
+        Row: {
+          client_name: string | null
+          created_at: string
+          enriched_at: string | null
+          enriched_by: string | null
+          enriched_note: string | null
+          error_count: number
+          first_error_at: string
+          id: string
+          ixc_client_id: string | null
+          ixc_contract_id: string | null
+          last_error_at: string
+          last_error_reason: string | null
+          metadata: Json
+          phone: string
+          source_queue: string | null
+          updated_at: string
+        }
+        Insert: {
+          client_name?: string | null
+          created_at?: string
+          enriched_at?: string | null
+          enriched_by?: string | null
+          enriched_note?: string | null
+          error_count?: number
+          first_error_at?: string
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          last_error_at?: string
+          last_error_reason?: string | null
+          metadata?: Json
+          phone: string
+          source_queue?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_name?: string | null
+          created_at?: string
+          enriched_at?: string | null
+          enriched_by?: string | null
+          enriched_note?: string | null
+          error_count?: number
+          first_error_at?: string
+          id?: string
+          ixc_client_id?: string | null
+          ixc_contract_id?: string | null
+          last_error_at?: string
+          last_error_reason?: string | null
+          metadata?: Json
+          phone?: string
+          source_queue?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
