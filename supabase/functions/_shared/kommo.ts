@@ -96,13 +96,30 @@ export async function getContactsByIds(ids: number[]) {
   return res.json() as Promise<{ _embedded?: { contacts: KommoContact[] } }>;
 }
 
-/** Best-effort channel detection from lead source or pipeline name (Kommo doesn't expose channel directly). */
+/** Best-effort channel detection from lead tags. */
 export function deriveChannel(lead: KommoLead): string | null {
   const tags = lead._embedded?.tags?.map((t) => t.name.toLowerCase()) ?? [];
   const hay = tags.join(" ");
   if (hay.includes("whatsapp") || hay.includes("wpp")) return "whatsapp";
   if (hay.includes("instagram") || hay.includes("insta") || hay.includes("ig")) return "instagram";
   if (hay.includes("facebook") || hay.includes("fb") || hay.includes("messenger")) return "facebook";
+  return null;
+}
+
+/** Detecta canal a partir dos custom fields do contato (Origem/Mídia/Campanha/Anúncio). */
+export function deriveChannelFromContact(contact: KommoContact): string | null {
+  const cf = contact.custom_fields_values ?? [];
+  const parts: string[] = [];
+  for (const f of cf) {
+    if (/origem|m[ií]dia|campanha|an[úu]ncio|source/i.test(f.field_name ?? "")) {
+      const v = f.values?.[0]?.value;
+      if (v) parts.push(String(v).toLowerCase());
+    }
+  }
+  const hay = parts.join(" ");
+  if (/instagram|\binsta\b|\big\b/.test(hay)) return "instagram";
+  if (/facebook|messenger|\bfb\b/.test(hay)) return "facebook";
+  if (/whatsapp|\bwpp\b|\bwa\b/.test(hay)) return "whatsapp";
   return null;
 }
 
