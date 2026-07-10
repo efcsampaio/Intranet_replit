@@ -132,7 +132,12 @@ Deno.serve(async (req) => {
       const statusNeg = String(contrato.status_negociacao ?? "").toLowerCase();
       if (RENOVADO_STATUSES.has(statusNeg)) continue;
       if (contrato.data_renovacao_ixc && String(contrato.data_renovacao_ixc) >= todayStr) continue;
-      if (contrato.data_renovacao_efetiva) continue; // já renovou de fato
+      // data_renovacao_efetiva armazena a ÚLTIMA renovação histórica do contrato
+      // (nem sempre a atual). Só bloqueia se a renovação ocorreu APÓS a 1ª chamada
+      // — aí é sinal de que o cliente já renovou este ciclo.
+      const sent1aDate = String(row.sent_at || "").slice(0, 10);
+      if (contrato.data_renovacao_efetiva && sent1aDate
+          && String(contrato.data_renovacao_efetiva) >= sent1aDate) continue;
       const meta: any = (row as any).metadata ?? {};
       if (meta.kind === "segunda_chamada") continue;
       if (only_phones && !only_phones.includes(phone) && !only_phones.includes(row.phone)) continue;
@@ -142,6 +147,7 @@ Deno.serve(async (req) => {
         ixc_cliente_id: row.ixc_cliente_id,
         ixc_contrato_id: row.ixc_contrato_id,
         cliente_nome: contrato.cliente_nome,
+        sent_at_1a: row.sent_at,
       });
       if (preCandidates.length >= limit * 2) break;
     }
