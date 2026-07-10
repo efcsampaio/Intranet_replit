@@ -155,41 +155,72 @@ Deno.serve(async (req) => {
   // Alvos: vencimento = hoje SP, dispatch_status IN (sent, pending) — ou seja,
   // já foi enviado o D-1 ontem OU está pendente. encerrado_bot=false garante
   // que o cliente NÃO clicou em PIX, atendente, opt-out ou similar.
-  let query = supa
-    .from("lembrete_vencimento_alvo")
-    .select("id, ixc_contract_id, ixc_client_id, phone, client_name, data_vencimento")
-    .eq("data_vencimento", dataVenc)
-    .in("dispatch_status", ["sent", "pending"])
-    .eq("encerrado_bot", false)
-    .is("motivo_encerramento", null)
-    .not("phone", "is", null)
-    .neq("phone", "");
-
+  let alvos: any[] = [];
   if (ids.length > 0) {
-    query = query.in("id", ids).limit(ids.length);
+    const { data, error } = await supa
+      .from("lembrete_vencimento_alvo")
+      .select("id, ixc_contract_id, ixc_client_id, phone, client_name, data_vencimento")
+      .eq("data_vencimento", dataVenc)
+      .in("dispatch_status", ["sent", "pending"])
+      .eq("encerrado_bot", false)
+      .is("motivo_encerramento", null)
+      .not("phone", "is", null)
+      .neq("phone", "")
+      .in("id", ids)
+      .limit(ids.length);
+    if (error) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    alvos = data ?? [];
   } else {
-    // range() explícito para escapar do cap default de 1000 do PostgREST.
-    const cap = Math.max(limit * 3, 5000);
-    query = query.range(0, cap - 1);
-  }
-  const { data: alvos, error } = await query;
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    // Pagina para escapar do cap de 1000 do PostgREST. Sem paginar, sempre
+    // pegávamos os mesmos 1000 primeiros — depois que viravam outreach,
+    // todo o restante da fila ficava invisível e o dispatcher travava.
+    const PAGE = 1000;
+    for (let offset = 0; ; offset += PAGE) {
+      const { data, error } = await supa
+        .from("lembrete_vencimento_alvo")
+        .select("id, ixc_contract_id, ixc_client_id, phone, client_name, data_vencimento")
+        .eq("data_vencimento", dataVenc)
+        .in("dispatch_status", ["sent", "pending"])
+        .eq("encerrado_bot", false)
+        .is("motivo_encerramento", null)
+        .not("phone", "is", null)
+        .neq("phone", "")
+        .order("id")
+        .range(offset, offset + PAGE - 1);
+      if (error) {
+        return new Response(JSON.stringify({ error: error.message }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const rows = data ?? [];
+      alvos.push(...rows);
+      if (rows.length < PAGE) break;
+      if (alvos.length >= 20000) break; // safety
+    }
   }
 
   // Deduplica: pula quem já tem registro nesta campanha (última chamada).
-  // Buscamos por data_vencimento em vez de .in(alvoIds) — com centenas de
-  // candidatos, o .in() estoura o limite de URL do PostgREST e retorna vazio,
-  // fazendo o cron reenviar para os mesmos alvos indefinidamente.
-  const { data: jaEnviados } = await supa
-    .from("lembrete_sorte_ultima_chamada_outreach")
-    .select("alvo_id")
-    .eq("data_vencimento", dataVenc)
-    .range(0, 9999);
-  const jaSet = new Set((jaEnviados ?? []).map((r: any) => r.alvo_id));
+  // Também paginado — sem isso o Set ficava truncado em 1000 registros.
+  const jaSet = new Set<string>();
+  {
+    const PAGE = 1000;
+    for (let offset = 0; ; offset += PAGE) {
+      const { data } = await supa
+        .from("lembrete_sorte_ultima_chamada_outreach")
+        .select("alvo_id")
+        .eq("data_vencimento", dataVenc)
+        .order("alvo_id")
+        .range(offset, offset + PAGE - 1);
+      const rows = data ?? [];
+      rows.forEach((r: any) => jaSet.add(r.alvo_id));
+      if (rows.length < PAGE) break;
+      if (jaSet.size >= 20000) break;
+    }
+  }
 
   // Pre-flight: pula quem já pagou. Consulta k2cob_titulos_historico pelos
   // contratos dos alvos e monta set de contratos com título pago na data.
