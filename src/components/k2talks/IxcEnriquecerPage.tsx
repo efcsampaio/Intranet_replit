@@ -205,10 +205,20 @@ export default function IxcEnriquecerPage() {
                 <CheckCircle2 className="h-4 w-4" /> Marcar {selected.size} como enriquecido(s)
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={exportXlsx} disabled={filtered.length === 0} className="gap-1.5">
+            <Button
+              size="sm"
+              onClick={exportXlsx}
+              disabled={filtered.length === 0}
+              className="gap-1.5 bg-sky-600 hover:bg-sky-500 text-white"
+            >
               <Download className="h-4 w-4" /> Exportar XLSX
             </Button>
-            <Button variant="outline" size="sm" onClick={doIngest} disabled={ingestMut.isPending} className="gap-1.5">
+            <Button
+              size="sm"
+              onClick={doIngest}
+              disabled={ingestMut.isPending}
+              className="gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white"
+            >
               {ingestMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
               Sincronizar agora
             </Button>
