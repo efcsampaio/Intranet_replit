@@ -7,10 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { useKommoOpportunities, useKommoKpis, useKommoLastSync, runKommoPollNow, updateOpportunityStatus } from "@/hooks/useKommo";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search, CalendarIcon, X } from "lucide-react";
 
 const STATUS_OPTIONS = [
   { key: "novo", label: "Novo" },
@@ -76,8 +81,12 @@ interface IxcMatch {
 export function AdminKommo() {
   const [channelFilter, setChannelFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
   const [search, setSearch] = useState("");
-  const { rows, loading, reload } = useKommoOpportunities(channelFilter);
+  const dateFromIso = useMemo(() => (dateFrom ? new Date(dateFrom.getFullYear(), dateFrom.getMonth(), dateFrom.getDate()).toISOString() : null), [dateFrom]);
+  const dateToIso = useMemo(() => (dateTo ? new Date(dateTo.getFullYear(), dateTo.getMonth(), dateTo.getDate(), 23, 59, 59, 999).toISOString() : null), [dateTo]);
+  const { rows, loading, reload } = useKommoOpportunities({ channel: channelFilter, dateFrom: dateFromIso, dateTo: dateToIso });
   const { kpis, reload: reloadKpis } = useKommoKpis();
   const { run, reload: reloadRun } = useKommoLastSync();
   const [syncing, setSyncing] = useState(false);
@@ -196,6 +205,33 @@ export function AdminKommo() {
               ))}
             </SelectContent>
           </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal", !dateFrom && "text-slate-400")}>
+                <CalendarIcon className="h-4 w-4" />
+                {dateFrom ? format(dateFrom, "dd/MM/yy", { locale: ptBR }) : "De"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar mode="single" selected={dateFrom} onSelect={setDateFrom} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+            </PopoverContent>
+          </Popover>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal", !dateTo && "text-slate-400")}>
+                <CalendarIcon className="h-4 w-4" />
+                {dateTo ? format(dateTo, "dd/MM/yy", { locale: ptBR }) : "Até"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar mode="single" selected={dateTo} onSelect={setDateTo} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+            </PopoverContent>
+          </Popover>
+          {(dateFrom || dateTo) && (
+            <Button variant="ghost" size="sm" className="h-9 px-2 text-slate-400" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>
+              <X className="h-4 w-4" />
+            </Button>
+          )}
           <Button onClick={syncNow} disabled={syncing} size="sm" className="gap-2">
             <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             Sincronizar

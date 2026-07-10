@@ -61,7 +61,19 @@ export interface KommoSyncRun {
   error_msg: string | null;
 }
 
-export function useKommoOpportunities(channelFilter?: string | null) {
+export interface KommoOppFilters {
+  channel?: string | null;
+  dateFrom?: string | null; // ISO
+  dateTo?: string | null;   // ISO (inclusive end-of-day handled by caller)
+}
+
+export function useKommoOpportunities(filters?: KommoOppFilters | string | null) {
+  // Backwards compat: aceita string (channel) ou objeto.
+  const norm: KommoOppFilters =
+    typeof filters === "string" || filters === null || filters === undefined
+      ? { channel: (filters as string | null) ?? null }
+      : filters;
+
   const [rows, setRows] = useState<KommoOpportunityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,12 +90,13 @@ export function useKommoOpportunities(channelFilter?: string | null) {
         lead:kommo_leads!inner(id, name, price, tags, source, pipeline_id, status_id, updated_at_kommo)
       `)
       .order("first_seen_at", { ascending: false })
-      .limit(500);
-    if (channelFilter) q = q.eq("channel", channelFilter);
+      .limit(2000);
+    if (norm.channel) q = q.eq("channel", norm.channel);
+    if (norm.dateFrom) q = q.gte("first_seen_at", norm.dateFrom);
+    if (norm.dateTo) q = q.lte("first_seen_at", norm.dateTo);
     const { data, error } = await q;
     if (error) setError(error.message);
     else {
-      // Carrega contato principal por lead separadamente (evita join ambíguo).
       const leadIds = (data ?? []).map((r: any) => r.lead_id);
       let contactsMap: Record<number, any> = {};
       if (leadIds.length > 0) {
@@ -100,7 +113,7 @@ export function useKommoOpportunities(channelFilter?: string | null) {
       );
     }
     setLoading(false);
-  }, [channelFilter]);
+  }, [norm.channel, norm.dateFrom, norm.dateTo]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -116,21 +129,31 @@ export function useKommoKpis() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await (supabase as any)
-      .from("kommo_opportunities")
-      .select("status_elis, first_seen_at");
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const counts: KommoKpis = {
-      total: 0, novos_hoje: 0, aquecendo: 0, qualificado: 0,
-      pronto_para_venda: 0, handoff: 0, vendido: 0, perdido: 0,
+
+    // Contagens via head+count (não limitadas ao teto de 1000 linhas).
+    const countBy = async (filter?: (q: any) => any) => {
+      let q = (supabase as any)
+        .from("kommo_opportunities")
+        .select("id", { count: "exact", head: true });
+      if (filter) q = filter(q);
+      const { count } = await q;
+      return count ?? 0;
     };
-    (data ?? []).forEach((r: any) => {
-      counts.total++;
-      if (r.first_seen_at >= startOfDay) counts.novos_hoje++;
-      if (r.status_elis in counts) (counts as any)[r.status_elis]++;
-    });
-    setKpis(counts);
+
+    const [total, novos_hoje, aquecendo, qualificado, pronto_para_venda, handoff, vendido, perdido] = await Promise.all([
+      countBy(),
+      countBy((q) => q.gte("first_seen_at", startOfDay)),
+      countBy((q) => q.eq("status_elis", "aquecendo")),
+      countBy((q) => q.eq("status_elis", "qualificado")),
+      countBy((q) => q.eq("status_elis", "pronto_para_venda")),
+      countBy((q) => q.eq("status_elis", "handoff")),
+      countBy((q) => q.eq("status_elis", "vendido")),
+      countBy((q) => q.eq("status_elis", "perdido")),
+    ]);
+
+    setKpis({ total, novos_hoje, aquecendo, qualificado, pronto_para_venda, handoff, vendido, perdido });
     setLoading(false);
   }, []);
 
