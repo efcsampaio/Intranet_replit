@@ -3096,6 +3096,7 @@ export type Database = {
       }
       ixc_enriquecer: {
         Row: {
+          auto_aborted_at: string | null
           client_name: string | null
           created_at: string
           enriched_at: string | null
@@ -3115,6 +3116,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          auto_aborted_at?: string | null
           client_name?: string | null
           created_at?: string
           enriched_at?: string | null
@@ -3134,6 +3136,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          auto_aborted_at?: string | null
           client_name?: string | null
           created_at?: string
           enriched_at?: string | null
