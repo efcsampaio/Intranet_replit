@@ -311,7 +311,23 @@ Deno.serve(async (req) => {
 
     // Fila restante = alvos elegíveis hoje (vencimento=hoje, dispatch_status sent/pending,
     // encerrado_bot=false, motivo_encerramento null) que AINDA NÃO têm outreach nesta campanha.
-    const { data: elegiveis } = await admin
+    // IMPORTANTE: PostgREST tem cap de 1000 linhas por request mesmo com .range(0, 9999),
+    // então paginamos ambas as tabelas para não subestimar a fila (bug detectado em 10/07/2026,
+    // fila real 1886 aparecia como 119 por causa do cap).
+    const PAGE = 1000;
+    const fetchAll = async (buildQuery: () => any): Promise<any[]> => {
+      const acc: any[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await buildQuery().range(from, from + PAGE - 1);
+        if (error) { console.warn("[fila] page fail", error?.message); break; }
+        const rows = data ?? [];
+        acc.push(...rows);
+        if (rows.length < PAGE) break;
+        if (from > 100_000) break; // guarda de sanidade
+      }
+      return acc;
+    };
+    const elegiveis = await fetchAll(() => admin
       .from("lembrete_vencimento_alvo")
       .select("id")
       .eq("data_vencimento", dateISO)
@@ -319,15 +335,13 @@ Deno.serve(async (req) => {
       .eq("encerrado_bot", false)
       .is("motivo_encerramento", null)
       .not("phone", "is", null)
-      .neq("phone", "")
-      .range(0, 9999);
-    const { data: jaEnviados } = await admin
+      .neq("phone", ""));
+    const jaEnviados = await fetchAll(() => admin
       .from("lembrete_sorte_ultima_chamada_outreach")
       .select("alvo_id")
-      .eq("data_vencimento", dateISO)
-      .range(0, 9999);
-    const enviadosSet = new Set((jaEnviados ?? []).map((r: any) => r.alvo_id));
-    const fila = (elegiveis ?? []).filter((r: any) => !enviadosSet.has(r.id)).length;
+      .eq("data_vencimento", dateISO));
+    const enviadosSet = new Set(jaEnviados.map((r: any) => r.alvo_id));
+    const fila = elegiveis.filter((r: any) => !enviadosSet.has(r.id)).length;
     dia.fila_pendente = fila;
 
     const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
