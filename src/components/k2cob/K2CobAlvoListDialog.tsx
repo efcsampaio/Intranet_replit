@@ -239,11 +239,13 @@ export default function K2CobAlvoListDialog({
       // aqui divergia do card porque os filtros (status_label + minDias)
       // não refletem o universo IXC que gerou a projeção.
       if (filter.projecao) {
-        const { data, error } = await supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
-          p_ano: filter.projecao.ano,
-          p_mes: filter.projecao.mes,
-          p_kind: projView,
-        });
+        const { data, error } = await supabase
+          .rpc("k2cob_projecao_inadimplencia_lista" as any, {
+            p_ano: filter.projecao.ano,
+            p_mes: filter.projecao.mes,
+            p_kind: projView,
+          })
+          .range(0, 49999);
         if (cancelled()) return;
         if (!error) {
           for (const r of ((data as any[]) ?? [])) {
@@ -408,16 +410,12 @@ export default function K2CobAlvoListDialog({
     }
     let cancelled = false;
     (async () => {
-      const [p, c, r] = await Promise.all([
-        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
+      // Usa a RPC agregada (retorna inteiros) para evitar o cap de 1000
+      // linhas do PostgREST que subestimava "projetados".
+      const [agg, r] = await Promise.all([
+        supabase.rpc("k2cob_projecao_inadimplencia" as any, {
           p_ano: filter.projecao!.ano,
           p_mes: filter.projecao!.mes,
-          p_kind: "projetados",
-        }),
-        supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
-          p_ano: filter.projecao!.ano,
-          p_mes: filter.projecao!.mes,
-          p_kind: "cancelados",
         }),
         supabase.rpc("k2cob_projecao_inadimplencia_lista" as any, {
           p_ano: filter.projecao!.ano,
@@ -426,11 +424,12 @@ export default function K2CobAlvoListDialog({
         }),
       ]);
       if (cancelled) return;
-      setProjCounts({
-        projetados: ((p.data as any[]) ?? []).length,
-        cancelados: ((c.data as any[]) ?? []).length,
-        retidos: ((r.data as any[]) ?? []).length,
-      });
+      const row = ((agg.data as any[]) ?? [])[0] ?? {};
+      const projetados = Number(row.proj_cancel ?? 0);
+      const cancelados = Number(row.real_cancel ?? 0);
+      // Retidos vem da lista (não há coluna agregada distinta na RPC).
+      const retidos = ((r.data as any[]) ?? []).length;
+      setProjCounts({ projetados, cancelados, retidos });
     })();
     return () => {
       cancelled = true;
