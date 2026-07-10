@@ -81,6 +81,7 @@ interface IxcMatch {
 export function AdminKommo() {
   const [channelFilter, setChannelFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [ixcFilter, setIxcFilter] = useState<"all" | "cliente" | "novo">("all");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [search, setSearch] = useState("");
@@ -118,12 +119,18 @@ export function AdminKommo() {
     const qDigits = lastDigits(search);
     return rows.filter((r) => {
       if (statusFilter && r.status_elis !== statusFilter) return false;
+      if (ixcFilter !== "all") {
+        const k = normName(r.contact?.name ?? r.lead?.name ?? "");
+        const isClient = !!(k && ixcByName[k]);
+        if (ixcFilter === "cliente" && !isClient) return false;
+        if (ixcFilter === "novo" && isClient) return false;
+      }
       if (!q && !qDigits) return true;
       const name = normName(r.contact?.name ?? r.lead?.name ?? "");
       const phone = lastDigits(r.contact?.phone ?? r.contact?.phone_e164 ?? "");
       return (q && name.includes(q)) || (qDigits.length >= 4 && phone.includes(qDigits));
     });
-  }, [rows, statusFilter, search]);
+  }, [rows, statusFilter, ixcFilter, ixcByName, search]);
 
   const syncNow = async () => {
     setSyncing(true);
@@ -203,6 +210,14 @@ export function AdminKommo() {
               {STATUS_OPTIONS.map((s) => (
                 <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select value={ixcFilter} onValueChange={(v) => setIxcFilter(v as "all" | "cliente" | "novo")}>
+            <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="IXC" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos (IXC)</SelectItem>
+              <SelectItem value="cliente">Já é cliente</SelectItem>
+              <SelectItem value="novo">Não é cliente</SelectItem>
             </SelectContent>
           </Select>
           <Popover>
