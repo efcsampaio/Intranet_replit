@@ -228,6 +228,11 @@ Deno.serve(async (req) => {
       results.push({ id: alvo.id, skipped: "ja_enviado" });
       continue;
     }
+    if (pagosSet.has(String(alvo.ixc_contract_id))) {
+      skipped++;
+      results.push({ id: alvo.id, skipped: "pago" });
+      continue;
+    }
     const phoneE164 = normalizeBlacklistPhone(alvo.phone);
     if (
       bl.has({
