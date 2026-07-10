@@ -191,6 +191,32 @@ Deno.serve(async (req) => {
     .range(0, 9999);
   const jaSet = new Set((jaEnviados ?? []).map((r: any) => r.alvo_id));
 
+  // Pre-flight: pula quem já pagou. Consulta k2cob_titulos_historico pelos
+  // contratos dos alvos e monta set de contratos com título pago na data.
+  // Também marca esses alvos como encerrados para não voltarem em futuras runs.
+  const contractIds = Array.from(
+    new Set((alvos ?? []).map((a: any) => a.ixc_contract_id).filter(Boolean)),
+  );
+  const pagosSet = new Set<string>();
+  for (let i = 0; i < contractIds.length; i += 500) {
+    const chunk = contractIds.slice(i, i + 500);
+    const { data: pagos } = await supa
+      .from("k2cob_titulos_historico")
+      .select("ixc_contract_id")
+      .in("ixc_contract_id", chunk)
+      .eq("data_vencimento", dataVenc)
+      .not("data_pagamento", "is", null);
+    (pagos ?? []).forEach((r: any) => pagosSet.add(String(r.ixc_contract_id)));
+  }
+  if (pagosSet.size > 0 && !dryRun) {
+    await supa
+      .from("lembrete_vencimento_alvo")
+      .update({ encerrado_bot: true, motivo_encerramento: "pago" })
+      .eq("data_vencimento", dataVenc)
+      .in("ixc_contract_id", Array.from(pagosSet))
+      .eq("encerrado_bot", false);
+  }
+
   const results: any[] = [];
   let sent = 0;
   let skipped = 0;
@@ -200,6 +226,11 @@ Deno.serve(async (req) => {
     if (jaSet.has(alvo.id)) {
       skipped++;
       results.push({ id: alvo.id, skipped: "ja_enviado" });
+      continue;
+    }
+    if (pagosSet.has(String(alvo.ixc_contract_id))) {
+      skipped++;
+      results.push({ id: alvo.id, skipped: "pago" });
       continue;
     }
     const phoneE164 = normalizeBlacklistPhone(alvo.phone);
