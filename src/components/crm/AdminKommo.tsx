@@ -212,6 +212,14 @@ export function AdminKommo() {
               ))}
             </SelectContent>
           </Select>
+          <Select value={ixcFilter} onValueChange={(v) => setIxcFilter(v as "all" | "cliente" | "novo")}>
+            <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="IXC" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos (IXC)</SelectItem>
+              <SelectItem value="cliente">Já é cliente</SelectItem>
+              <SelectItem value="novo">Não é cliente</SelectItem>
+            </SelectContent>
+          </Select>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal", !dateFrom && "text-slate-400")}>
