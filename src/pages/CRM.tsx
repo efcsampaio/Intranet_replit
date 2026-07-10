@@ -1,7 +1,7 @@
 // src/pages/CRM.tsx — Hub CRM (Winback + Configurações)
 import { useState, useMemo } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff, Settings, LifeBuoy, RefreshCw, ExternalLink } from "lucide-react";
+import { MessageSquare, Bot, BookOpen, UserMinus, Sparkles, ShieldOff, Settings, LifeBuoy, RefreshCw, ExternalLink, Inbox } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,11 +15,13 @@ import { AdminBlacklist } from "@/components/crm/AdminBlacklist";
 import { AdminRedirectLog } from "@/components/crm/AdminRedirectLog";
 import { AdminRetencaoFinal } from "@/components/crm/AdminRetencaoFinal";
 import { AdminRenovacaoContratos } from "@/components/crm/AdminRenovacaoContratos";
+import { AdminKommo } from "@/components/crm/AdminKommo";
 
 const TOP_TABS = [
   { value: "winback", label: "Winback", icon: UserMinus },
   { value: "retencao-final", label: "Retenção Final", icon: LifeBuoy },
   { value: "renovacao", label: "Renovação", icon: RefreshCw },
+  { value: "kommo", label: "Kommo", icon: Inbox },
   { value: "configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
@@ -143,7 +145,9 @@ export default function CRM() {
               <AdminRetencaoFinal />
             </TabsContent>
 
-
+            <TabsContent value="kommo" className="mt-0 animate-fade-in">
+              <AdminKommo />
+            </TabsContent>
 
 
             <TabsContent value="configuracoes" className="mt-0 animate-fade-in">

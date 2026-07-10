@@ -4129,6 +4129,298 @@ export type Database = {
           },
         ]
       }
+      kommo_contacts: {
+        Row: {
+          created_at: string
+          email: string | null
+          first_name: string | null
+          id: number
+          last_name: string | null
+          lead_id: number | null
+          name: string | null
+          phone: string | null
+          phone_e164: string | null
+          raw: Json
+          responsible_user_id: number | null
+          sync_at: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          first_name?: string | null
+          id: number
+          last_name?: string | null
+          lead_id?: number | null
+          name?: string | null
+          phone?: string | null
+          phone_e164?: string | null
+          raw?: Json
+          responsible_user_id?: number | null
+          sync_at?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          first_name?: string | null
+          id?: number
+          last_name?: string | null
+          lead_id?: number | null
+          name?: string | null
+          phone?: string | null
+          phone_e164?: string | null
+          raw?: Json
+          responsible_user_id?: number | null
+          sync_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kommo_contacts_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "kommo_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kommo_leads: {
+        Row: {
+          closed_at_kommo: string | null
+          created_at: string
+          created_at_kommo: string | null
+          id: number
+          is_deleted: boolean
+          name: string | null
+          pipeline_id: number | null
+          price: number | null
+          raw: Json
+          responsible_user_id: number | null
+          source: string | null
+          status_id: number | null
+          sync_at: string
+          tags: string[] | null
+          updated_at: string
+          updated_at_kommo: string | null
+        }
+        Insert: {
+          closed_at_kommo?: string | null
+          created_at?: string
+          created_at_kommo?: string | null
+          id: number
+          is_deleted?: boolean
+          name?: string | null
+          pipeline_id?: number | null
+          price?: number | null
+          raw?: Json
+          responsible_user_id?: number | null
+          source?: string | null
+          status_id?: number | null
+          sync_at?: string
+          tags?: string[] | null
+          updated_at?: string
+          updated_at_kommo?: string | null
+        }
+        Update: {
+          closed_at_kommo?: string | null
+          created_at?: string
+          created_at_kommo?: string | null
+          id?: number
+          is_deleted?: boolean
+          name?: string | null
+          pipeline_id?: number | null
+          price?: number | null
+          raw?: Json
+          responsible_user_id?: number | null
+          source?: string | null
+          status_id?: number | null
+          sync_at?: string
+          tags?: string[] | null
+          updated_at?: string
+          updated_at_kommo?: string | null
+        }
+        Relationships: []
+      }
+      kommo_messages: {
+        Row: {
+          author_name: string | null
+          channel: string | null
+          chat_id: string | null
+          contact_id: number | null
+          content: string | null
+          created_at: string
+          direction: string | null
+          id: string
+          lead_id: number | null
+          media_url: string | null
+          raw: Json
+          sent_at: string | null
+        }
+        Insert: {
+          author_name?: string | null
+          channel?: string | null
+          chat_id?: string | null
+          contact_id?: number | null
+          content?: string | null
+          created_at?: string
+          direction?: string | null
+          id: string
+          lead_id?: number | null
+          media_url?: string | null
+          raw?: Json
+          sent_at?: string | null
+        }
+        Update: {
+          author_name?: string | null
+          channel?: string | null
+          chat_id?: string | null
+          contact_id?: number | null
+          content?: string | null
+          created_at?: string
+          direction?: string | null
+          id?: string
+          lead_id?: number | null
+          media_url?: string | null
+          raw?: Json
+          sent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kommo_messages_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "kommo_contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kommo_messages_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "kommo_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kommo_opportunities: {
+        Row: {
+          attempts: number
+          channel: string | null
+          created_at: string
+          first_seen_at: string
+          handoff_at: string | null
+          handoff_owner_id: string | null
+          id: string
+          intent_score: number
+          last_action_at: string | null
+          last_customer_msg_at: string | null
+          lead_id: number
+          next_action_at: string | null
+          notes: string | null
+          pipeline_id: number | null
+          raw: Json
+          reason_lost: string | null
+          status_elis: string
+          status_id: number | null
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          channel?: string | null
+          created_at?: string
+          first_seen_at?: string
+          handoff_at?: string | null
+          handoff_owner_id?: string | null
+          id?: string
+          intent_score?: number
+          last_action_at?: string | null
+          last_customer_msg_at?: string | null
+          lead_id: number
+          next_action_at?: string | null
+          notes?: string | null
+          pipeline_id?: number | null
+          raw?: Json
+          reason_lost?: string | null
+          status_elis?: string
+          status_id?: number | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string | null
+          created_at?: string
+          first_seen_at?: string
+          handoff_at?: string | null
+          handoff_owner_id?: string | null
+          id?: string
+          intent_score?: number
+          last_action_at?: string | null
+          last_customer_msg_at?: string | null
+          lead_id?: number
+          next_action_at?: string | null
+          notes?: string | null
+          pipeline_id?: number | null
+          raw?: Json
+          reason_lost?: string | null
+          status_elis?: string
+          status_id?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kommo_opportunities_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "kommo_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kommo_sync_runs: {
+        Row: {
+          error_msg: string | null
+          errors: number
+          fetched: number
+          finished_at: string | null
+          id: string
+          inserted: number
+          job: string
+          started_at: string
+          status: string
+          updated: number
+          window_from: string | null
+          window_to: string | null
+        }
+        Insert: {
+          error_msg?: string | null
+          errors?: number
+          fetched?: number
+          finished_at?: string | null
+          id?: string
+          inserted?: number
+          job: string
+          started_at?: string
+          status?: string
+          updated?: number
+          window_from?: string | null
+          window_to?: string | null
+        }
+        Update: {
+          error_msg?: string | null
+          errors?: number
+          fetched?: number
+          finished_at?: string | null
+          id?: string
+          inserted?: number
+          job?: string
+          started_at?: string
+          status?: string
+          updated?: number
+          window_from?: string | null
+          window_to?: string | null
+        }
+        Relationships: []
+      }
       last_mile_equipamento: {
         Row: {
           atendimentos_90d: number | null
