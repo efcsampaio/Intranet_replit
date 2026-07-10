@@ -31,16 +31,24 @@ export function useIxcEnriquecerList(filter: "pending" | "resolved" | "all" = "p
   return useQuery<IxcEnriquecerRow[]>({
     queryKey: ["ixc-enriquecer", filter],
     queryFn: async () => {
-      let q = (supabase as any)
-        .from("ixc_enriquecer")
-        .select("*")
-        .order("last_error_at", { ascending: false })
-        .limit(2000);
-      if (filter === "pending") q = q.is("enriched_at", null);
-      else if (filter === "resolved") q = q.not("enriched_at", "is", null);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data ?? []) as IxcEnriquecerRow[];
+      const PAGE = 1000;
+      const CAP = 20000;
+      const all: IxcEnriquecerRow[] = [];
+      for (let offset = 0; offset < CAP; offset += PAGE) {
+        let q = (supabase as any)
+          .from("ixc_enriquecer")
+          .select("*")
+          .order("last_error_at", { ascending: false })
+          .range(offset, offset + PAGE - 1);
+        if (filter === "pending") q = q.is("enriched_at", null);
+        else if (filter === "resolved") q = q.not("enriched_at", "is", null);
+        const { data, error } = await q;
+        if (error) throw error;
+        const batch = (data ?? []) as IxcEnriquecerRow[];
+        all.push(...batch);
+        if (batch.length < PAGE) break;
+      }
+      return all;
     },
     staleTime: 30_000,
   });
