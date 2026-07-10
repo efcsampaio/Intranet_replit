@@ -337,7 +337,14 @@ const K2Talks = () => {
               </TabsContent>
             )}
 
+            {showTab.ixc_enriquecer && (
+              <TabsContent value="ixc-enriquecer">
+                <IxcEnriquecerPage />
+              </TabsContent>
+            )}
+
             <TabsContent value="filas">
+
 
               {loading ? (
                 <div className="flex items-center justify-center py-16 text-muted-foreground">
