@@ -6551,6 +6551,7 @@ export type Database = {
         Args: { _leader_id: string; _target_user_id: string }
         Returns: boolean
       }
+      k2_norm_name: { Args: { s: string }; Returns: string }
       k2cob_analytics_mensal: {
         Args: { p_months?: number }
         Returns: {
@@ -6702,6 +6703,17 @@ export type Database = {
           sent_alvo: number
           skipped_alvo: number
           total_titulos_mes: number
+        }[]
+      }
+      match_ixc_by_names: {
+        Args: { names: string[] }
+        Returns: {
+          cidade: string
+          id_cliente: number
+          match_key: string
+          nome: string
+          status_cliente: string
+          status_internet: string
         }[]
       }
       match_knowledge: {
