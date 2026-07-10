@@ -387,8 +387,35 @@ export function AdminKommo() {
           </div>
         )}
       </Card>
-      <div className="text-xs text-slate-500 text-right">
-        Mostrando {filtered.length} de {rows.length} oportunidades
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <div>
+          Mostrando {paginated.length > 0 ? (currentPage - 1) * PAGE_SIZE + 1 : 0}
+          –{(currentPage - 1) * PAGE_SIZE + paginated.length} de {filtered.length}
+          {filtered.length !== rows.length && <span className="text-slate-600"> (filtrado de {rows.length})</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8"
+            disabled={currentPage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            Anterior
+          </Button>
+          <span className="text-slate-400">
+            Página <b className="text-slate-200">{currentPage}</b> de {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8"
+            disabled={currentPage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            Próxima
+          </Button>
+        </div>
       </div>
     </div>
   );
