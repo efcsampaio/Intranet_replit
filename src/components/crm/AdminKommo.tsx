@@ -205,6 +205,33 @@ export function AdminKommo() {
               ))}
             </SelectContent>
           </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal", !dateFrom && "text-slate-400")}>
+                <CalendarIcon className="h-4 w-4" />
+                {dateFrom ? format(dateFrom, "dd/MM/yy", { locale: ptBR }) : "De"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar mode="single" selected={dateFrom} onSelect={setDateFrom} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+            </PopoverContent>
+          </Popover>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal", !dateTo && "text-slate-400")}>
+                <CalendarIcon className="h-4 w-4" />
+                {dateTo ? format(dateTo, "dd/MM/yy", { locale: ptBR }) : "Até"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar mode="single" selected={dateTo} onSelect={setDateTo} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+            </PopoverContent>
+          </Popover>
+          {(dateFrom || dateTo) && (
+            <Button variant="ghost" size="sm" className="h-9 px-2 text-slate-400" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>
+              <X className="h-4 w-4" />
+            </Button>
+          )}
           <Button onClick={syncNow} disabled={syncing} size="sm" className="gap-2">
             <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             Sincronizar
