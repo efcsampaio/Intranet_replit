@@ -132,7 +132,12 @@ Deno.serve(async (req) => {
       const statusNeg = String(contrato.status_negociacao ?? "").toLowerCase();
       if (RENOVADO_STATUSES.has(statusNeg)) continue;
       if (contrato.data_renovacao_ixc && String(contrato.data_renovacao_ixc) >= todayStr) continue;
-      if (contrato.data_renovacao_efetiva) continue; // já renovou de fato
+      // data_renovacao_efetiva armazena a ÚLTIMA renovação histórica do contrato
+      // (nem sempre a atual). Só bloqueia se a renovação ocorreu APÓS a 1ª chamada
+      // — aí é sinal de que o cliente já renovou este ciclo.
+      const sent1aDate = String(row.sent_at || "").slice(0, 10);
+      if (contrato.data_renovacao_efetiva && sent1aDate
+          && String(contrato.data_renovacao_efetiva) >= sent1aDate) continue;
       const meta: any = (row as any).metadata ?? {};
       if (meta.kind === "segunda_chamada") continue;
       if (only_phones && !only_phones.includes(phone) && !only_phones.includes(row.phone)) continue;
@@ -142,6 +147,7 @@ Deno.serve(async (req) => {
         ixc_cliente_id: row.ixc_cliente_id,
         ixc_contrato_id: row.ixc_contrato_id,
         cliente_nome: contrato.cliente_nome,
+        sent_at_1a: row.sent_at,
       });
       if (preCandidates.length >= limit * 2) break;
     }
@@ -151,6 +157,11 @@ Deno.serve(async (req) => {
     // (protege contra join stale — bug detectado 10/07: 35 clientes já
     // renovados receberam 2ª chamada mesmo assim).
     const contratoIds = Array.from(new Set(preCandidates.map((c) => c.ixc_contrato_id).filter(Boolean)));
+    const sent1aByCid = new Map<string, string>();
+    for (const c of preCandidates) {
+      const cid = String(c.ixc_contrato_id ?? "");
+      if (cid && c.sent_at_1a) sent1aByCid.set(cid, String(c.sent_at_1a).slice(0, 10));
+    }
     const bloqueados = new Set<string>();
     const nomesFresh = new Map<string, string>();
     const CHUNK = 300;
@@ -165,7 +176,11 @@ Deno.serve(async (req) => {
         if (r.cliente_nome) nomesFresh.set(cid, r.cliente_nome);
         const st = String(r.status_negociacao ?? "").toLowerCase();
         if (RENOVADO_STATUSES.has(st)) { bloqueados.add(cid); continue; }
-        if (r.data_renovacao_efetiva) { bloqueados.add(cid); continue; }
+        // data_renovacao_efetiva = última renovação histórica; só bloqueia se
+        // ocorreu APÓS a 1ª chamada (indica que o cliente renovou este ciclo).
+        const sent1a = sent1aByCid.get(cid);
+        if (r.data_renovacao_efetiva && sent1a
+            && String(r.data_renovacao_efetiva) >= sent1a) { bloqueados.add(cid); continue; }
         if (r.data_renovacao_ixc && String(r.data_renovacao_ixc) >= todayStr) { bloqueados.add(cid); continue; }
         if (r.status_internet && CANCELADO_INTERNET.has(String(r.status_internet).toUpperCase())) { bloqueados.add(cid); continue; }
         if (r.status_contrato && !["A", "I", "N"].includes(String(r.status_contrato).toUpperCase())) { bloqueados.add(cid); continue; }
