@@ -6,6 +6,7 @@ import {
   listLeadsUpdatedSince,
   getContactsByIds,
   deriveChannel,
+  deriveChannelFromContact,
   extractPhone,
   extractEmail,
   type KommoLead,
