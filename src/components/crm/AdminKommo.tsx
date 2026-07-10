@@ -15,7 +15,8 @@ import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search, CalendarIcon, X } from "lucide-react";
+import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search, CalendarIcon, X, Rocket } from "lucide-react";
+import { KommoPilotDialog } from "./KommoPilotDialog";
 
 const STATUS_OPTIONS = [
   { key: "novo", label: "Novo" },
