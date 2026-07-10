@@ -140,10 +140,20 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Mapa contact_id → lead_id, construído a partir dos próprios leads (contatos não retornam leads por padrão).
+    const contactToLead = new Map<number, number>();
+    allLeads.forEach((l) => {
+      const main = l._embedded?.contacts?.find((c) => c.is_main) ?? l._embedded?.contacts?.[0];
+      l._embedded?.contacts?.forEach((c) => {
+        if (!contactToLead.has(c.id)) contactToLead.set(c.id, l.id);
+      });
+      if (main) contactToLead.set(main.id, l.id);
+    });
+
     // Upsert contatos
+    const contactChannelByLead = new Map<number, string>();
     if (contactIds.size > 0) {
       const ids = Array.from(contactIds);
-      // Kommo aceita até ~50 ids por request de forma confiável.
       const chunks: number[][] = [];
       for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));
 
@@ -153,10 +163,18 @@ Deno.serve(async (req) => {
           const contacts = resp._embedded?.contacts ?? [];
           const cRows = contacts.map((c: KommoContact) => {
             const { raw, e164 } = extractPhone(c);
-            const leadIdFromContact = c._embedded?.leads?.[0]?.id ?? null;
+            const leadId = contactToLead.get(c.id) ?? c._embedded?.leads?.[0]?.id ?? null;
+            // Deriva canal a partir das tags do próprio contato (Kommo marca WhatsApp/Instagram/Facebook lá).
+            const tagNames = ((c as any)._embedded?.tags ?? []).map((t: any) => String(t.name ?? "").toLowerCase());
+            const hay = tagNames.join(" ");
+            let ch: string | null = null;
+            if (hay.includes("whatsapp") || hay.includes("wpp")) ch = "whatsapp";
+            else if (hay.includes("instagram") || hay.includes("insta")) ch = "instagram";
+            else if (hay.includes("facebook") || hay.includes("messenger") || /\bfb\b/.test(hay)) ch = "facebook";
+            if (ch && leadId && !contactChannelByLead.has(leadId)) contactChannelByLead.set(leadId, ch);
             return {
               id: c.id,
-              lead_id: leadIdFromContact,
+              lead_id: leadId,
               name: c.name,
               first_name: c.first_name,
               last_name: c.last_name,
@@ -178,6 +196,14 @@ Deno.serve(async (req) => {
           errors++;
           console.error("[kommo-poll-leads] contact chunk failed:", (e as Error).message);
         }
+      }
+    }
+
+    // Atualiza canal em leads/opportunities quando descoberto pelos contatos.
+    if (contactChannelByLead.size > 0) {
+      for (const [leadId, ch] of contactChannelByLead) {
+        await supabase.from("kommo_leads").update({ source: ch }).eq("id", leadId).is("source", null);
+        await supabase.from("kommo_opportunities").update({ channel: ch }).eq("lead_id", leadId).is("channel", null);
       }
     }
 
