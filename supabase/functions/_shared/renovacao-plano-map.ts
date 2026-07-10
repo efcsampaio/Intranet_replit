@@ -1,9 +1,20 @@
-// Mapeamento de plano de renovação (upgrade +100 Mega) por plano_nome + filial.
+// Mapeamento de plano de renovação (upgrade) por plano_nome + filial.
 //
-// Regras oficiais (K2 Network — 08/07/2026):
-//   200 MEGAS / 200 MEGAS PLUS → plano id 98  (300 MEGAS) — piloto histórico
-//   400 MEGAS / 400 MEGAS PLUS → filial 9 ou 11: id 155 (500 MEGAS)
-//                                demais filiais: id 122 (500 MEGAS)
+// Regras oficiais (K2 Network — atualizado 10/07/2026):
+//
+//   100 MEGAS / 100 MEGAS PLUS     → 200 MEGAS
+//                                    filial 9/11 → id 150, demais → id 143
+//   40 MEGAS (nome engana, real 100Mb) → 200 MEGAS
+//                                    filial 9/11 → id 150, demais → id 143
+//                                    template mostra "de 100Mb para 200Mb"
+//   90 MEGAS ARGO (nome engana, real 100Mb) → 200 MEGAS
+//                                    filial 9/11 → id 150, demais → id 143
+//                                    template mostra "de 100Mb para 200Mb"
+//   200 MEGAS / 200 MEGAS PLUS     → 300 MEGAS (id 98) — piloto histórico
+//   300 MEGAS                      → 400 MEGAS
+//                                    filial 9/11 → id 151, demais → id 144
+//   400 MEGAS / 400 MEGAS PLUS     → 500 MEGAS
+//                                    filial 9/11 → id 155, demais → id 122
 //
 // Antes deste mapa, TODOS os contratos preparados iam para id 98 (default do
 // env var RENOVACAO_PLANO_NOVO_ID), o que rebaixou clientes de 400MB para
@@ -30,6 +41,8 @@ export function extractMegaAtual(planoNome: string | null | undefined): string |
   return m ? m[1] : null;
 }
 
+const isFilial9ou11 = (f: string) => f === "9" || f === "11";
+
 /**
  * Deriva o alvo do upgrade dado o plano atual e a filial do contrato.
  * Devolve null quando o par plano/filial não está mapeado — o caller
@@ -42,6 +55,33 @@ export function resolvePlanoAlvo(
   const nome = NORMALIZED(planoNome ?? "");
   const filial = String(idFilial ?? "").trim();
   const mega = extractMegaAtual(nome);
+  const f911 = isFilial9ou11(filial);
+
+  // Override: nomes que mentem — planos vendidos como 40/90 mas entregam 100Mb.
+  // Devem seguir o mesmo alvo (200Mb) e template do 100 MEGAS.
+  //   "40 MEGAS"      (real 100Mb)
+  //   "90 MEGAS ARGO" (real 100Mb)
+  const nomeReal100 =
+    /(^|\b)40\s*MEGA/i.test(nome) || /(^|\b)90\s*MEGA.*ARGO/i.test(nome);
+
+  if (nomeReal100) {
+    return {
+      plano_novo_id: f911 ? "150" : "143",
+      velocidade_atual_mb: "100",
+      velocidade_nova_mb: "200",
+      motivo: `nome=${nome} (real 100MB) → 200MB (filial ${filial || "?"} → id ${f911 ? "150" : "143"})`,
+    };
+  }
+
+  // 100 MEGAS / 100 MEGAS PLUS → 200 MEGAS
+  if (mega === "100") {
+    return {
+      plano_novo_id: f911 ? "150" : "143",
+      velocidade_atual_mb: "100",
+      velocidade_nova_mb: "200",
+      motivo: `100MB → 200MB (filial ${filial || "?"} → id ${f911 ? "150" : "143"})`,
+    };
+  }
 
   // 200 MEGAS / 200 MEGAS PLUS → 300 MEGAS (id 98)
   if (mega === "200") {
@@ -53,16 +93,23 @@ export function resolvePlanoAlvo(
     };
   }
 
-  // 400 MEGAS / 400 MEGAS PLUS → 500 MEGAS
-  //   filiais 9 e 11 → id 155
-  //   demais         → id 122
-  if (mega === "400") {
-    const isFilial9ou11 = filial === "9" || filial === "11";
+  // 300 MEGAS → 400 MEGAS
+  if (mega === "300") {
     return {
-      plano_novo_id: isFilial9ou11 ? "155" : "122",
+      plano_novo_id: f911 ? "151" : "144",
+      velocidade_atual_mb: "300",
+      velocidade_nova_mb: "400",
+      motivo: `300MB → 400MB (filial ${filial || "?"} → id ${f911 ? "151" : "144"})`,
+    };
+  }
+
+  // 400 MEGAS / 400 MEGAS PLUS → 500 MEGAS
+  if (mega === "400") {
+    return {
+      plano_novo_id: f911 ? "155" : "122",
       velocidade_atual_mb: "400",
       velocidade_nova_mb: "500",
-      motivo: `400MB → 500MB (filial ${filial || "?"} → id ${isFilial9ou11 ? "155" : "122"})`,
+      motivo: `400MB → 500MB (filial ${filial || "?"} → id ${f911 ? "155" : "122"})`,
     };
   }
 
