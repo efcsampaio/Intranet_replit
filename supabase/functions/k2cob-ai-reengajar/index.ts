@@ -53,7 +53,14 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const dry_run: boolean = body.dry_run === true;
-    const max_hours: number = Number(body.max_hours ?? 23);
+    // mode:
+    //   "silencio_apos_bot" (default) — cliente parou de responder DEPOIS que o bot falou (nudge clássico)
+    //   "reply_pending"                — cliente respondeu (ex.: fora do horário) e o bot ainda NÃO respondeu.
+    //                                    Usado para varrer respostas noturnas na 1ª janela útil do dia.
+    const mode: "silencio_apos_bot" | "reply_pending" =
+      body.mode === "reply_pending" ? "reply_pending" : "silencio_apos_bot";
+    const default_max = mode === "reply_pending" ? 16 : 23;
+    const max_hours: number = Number(body.max_hours ?? default_max);
     const limit: number = Math.min(Math.max(Number(body.limit ?? 60), 1), 300);
     const only_phones: string[] | null = Array.isArray(body.only_phones) ? body.only_phones : null;
 
@@ -108,18 +115,27 @@ Deno.serve(async (req) => {
       const lastIn = rows.find((m) => m.direction === "inbound");
       const lastOut = rows.find((m) => m.direction === "outbound");
       if (!lastIn) { skipped++; results.push({ phone: conv.phone, skip: "sem_inbound" }); continue; }
-      if (lastIn.created_at < since) { skipped++; results.push({ phone: conv.phone, skip: "fora_24h" }); continue; }
-      if (!lastOut || lastOut.created_at < lastIn.created_at) {
-        skipped++; results.push({ phone: conv.phone, skip: "cliente_foi_ultimo" }); continue;
+      if (lastIn.created_at < since) { skipped++; results.push({ phone: conv.phone, skip: "fora_janela" }); continue; }
+
+      if (mode === "silencio_apos_bot") {
+        // nudge clássico: só se BOT foi o último a falar
+        if (!lastOut || lastOut.created_at < lastIn.created_at) {
+          skipped++; results.push({ phone: conv.phone, skip: "cliente_foi_ultimo" }); continue;
+        }
+      } else {
+        // reply_pending: só se CLIENTE foi o último (bot deve resposta)
+        if (lastOut && lastOut.created_at >= lastIn.created_at) {
+          skipped++; results.push({ phone: conv.phone, skip: "ja_respondido" }); continue;
+        }
       }
 
-      // Não enviar mais de 1 reengajamento por conversa nas últimas 24h
+      // Não enviar mais de 1 follow-up por conversa nas últimas 24h
       const { data: jaOutreach } = await admin
         .from("k2cob_outreach")
         .select("id")
         .eq("conversation_id", conv.id)
         .eq("template_name", NUDGE_TEMPLATE_NAME)
-        .gte("sent_at", since)
+        .gte("sent_at", new Date(Date.now() - 20 * 3600 * 1000).toISOString())
         .limit(1);
       if ((jaOutreach ?? []).length > 0) {
         skipped++; results.push({ phone: conv.phone, skip: "ja_reengajado" }); continue;
