@@ -165,13 +165,15 @@ Deno.serve(async (req) => {
           const cRows = contacts.map((c: KommoContact) => {
             const { raw, e164 } = extractPhone(c);
             const leadId = contactToLead.get(c.id) ?? c._embedded?.leads?.[0]?.id ?? null;
-            // Deriva canal a partir das tags do próprio contato (Kommo marca WhatsApp/Instagram/Facebook lá).
+            // Deriva canal: 1) tags do contato, 2) custom fields (Origem/Mídia/Campanha), 3) fallback whatsapp se tiver telefone.
             const tagNames = ((c as any)._embedded?.tags ?? []).map((t: any) => String(t.name ?? "").toLowerCase());
             const hay = tagNames.join(" ");
             let ch: string | null = null;
             if (hay.includes("whatsapp") || hay.includes("wpp")) ch = "whatsapp";
             else if (hay.includes("instagram") || hay.includes("insta")) ch = "instagram";
             else if (hay.includes("facebook") || hay.includes("messenger") || /\bfb\b/.test(hay)) ch = "facebook";
+            if (!ch) ch = deriveChannelFromContact(c);
+            if (!ch && e164) ch = "whatsapp";
             if (ch && leadId && !contactChannelByLead.has(leadId)) contactChannelByLead.set(leadId, ch);
             return {
               id: c.id,
