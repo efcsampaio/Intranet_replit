@@ -119,12 +119,18 @@ export function AdminKommo() {
     const qDigits = lastDigits(search);
     return rows.filter((r) => {
       if (statusFilter && r.status_elis !== statusFilter) return false;
+      if (ixcFilter !== "all") {
+        const k = normName(r.contact?.name ?? r.lead?.name ?? "");
+        const isClient = !!(k && ixcByName[k]);
+        if (ixcFilter === "cliente" && !isClient) return false;
+        if (ixcFilter === "novo" && isClient) return false;
+      }
       if (!q && !qDigits) return true;
       const name = normName(r.contact?.name ?? r.lead?.name ?? "");
       const phone = lastDigits(r.contact?.phone ?? r.contact?.phone_e164 ?? "");
       return (q && name.includes(q)) || (qDigits.length >= 4 && phone.includes(qDigits));
     });
-  }, [rows, statusFilter, search]);
+  }, [rows, statusFilter, ixcFilter, ixcByName, search]);
 
   const syncNow = async () => {
     setSyncing(true);
