@@ -18,13 +18,15 @@ export interface GuardInput {
   clientId?: string | null;
   contractId?: string | null;
   queueKey?: string;
+  functionName?: string;
+  clientName?: string | null;
   // Throttle: padrão 6 envios/hora por número. 0 desativa.
   maxPerHour?: number;
 }
 
 export interface GuardResult {
   allowed: boolean;
-  reason?: "blacklist" | "optout" | "throttle" | "invalid_phone";
+  reason?: "blacklist" | "optout" | "throttle" | "invalid_phone" | "ixc_enriquecer";
   message?: string;
   meta?: Record<string, unknown>;
 }
