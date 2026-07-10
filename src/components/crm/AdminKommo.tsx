@@ -7,10 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { useKommoOpportunities, useKommoKpis, useKommoLastSync, runKommoPollNow, updateOpportunityStatus } from "@/hooks/useKommo";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
-import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { RefreshCw, MessageCircle, Instagram, Facebook, Users, Flame, Handshake, Trophy, XCircle, Clock, CheckCircle2, Search, CalendarIcon, X } from "lucide-react";
 
 const STATUS_OPTIONS = [
   { key: "novo", label: "Novo" },
