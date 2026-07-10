@@ -54,6 +54,7 @@ interface Metrics {
   recebeu_sem_interagir: number;
   interagiram: number;
   reengajamentos: number;
+  fila_pendente?: number;
 }
 
 const SORTE_REENGAJ_KINDS = [
