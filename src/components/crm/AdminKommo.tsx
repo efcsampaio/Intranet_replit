@@ -327,7 +327,7 @@ export function AdminKommo() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((r) => {
+                {paginated.map((r) => {
                   const name = r.contact?.name ?? r.lead?.name ?? `Lead #${r.lead_id}`;
                   const phone = r.contact?.phone ?? r.contact?.phone_e164 ?? null;
                   const dt = new Date(r.first_seen_at);
