@@ -309,6 +309,27 @@ Deno.serve(async (req) => {
     const dia = await computeMetrics(admin, dateISO, startISO, endISO);
     const janela = isAdhoc ? null : await computeMetrics(admin, dateISO, oneHourAgoISO, nowISO);
 
+    // Fila restante = alvos elegíveis hoje (vencimento=hoje, dispatch_status sent/pending,
+    // encerrado_bot=false, motivo_encerramento null) que AINDA NÃO têm outreach nesta campanha.
+    const { data: elegiveis } = await admin
+      .from("lembrete_vencimento_alvo")
+      .select("id")
+      .eq("data_vencimento", dateISO)
+      .in("dispatch_status", ["sent", "pending"])
+      .eq("encerrado_bot", false)
+      .is("motivo_encerramento", null)
+      .not("phone", "is", null)
+      .neq("phone", "")
+      .range(0, 9999);
+    const { data: jaEnviados } = await admin
+      .from("lembrete_sorte_ultima_chamada_outreach")
+      .select("alvo_id")
+      .eq("data_vencimento", dateISO)
+      .range(0, 9999);
+    const enviadosSet = new Set((jaEnviados ?? []).map((r: any) => r.alvo_id));
+    const fila = (elegiveis ?? []).filter((r: any) => !enviadosSet.has(r.id)).length;
+    dia.fila_pendente = fila;
+
     const hhmm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(11, 16);
     let msg: string;
     if (isAdhoc) {
