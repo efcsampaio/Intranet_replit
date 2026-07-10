@@ -34,7 +34,17 @@ type Candidate = {
   last_error_at: string;
 };
 
+// Só um motivo de falha realmente indica número de WhatsApp inválido/mudou:
+// [131026] Message undeliverable. Os demais erros (131049 engagement,
+// 130472 experimento, 131053 mídia, 131050 opt-out, HTTP 500, ixc_live_check)
+// não têm relação com enriquecimento de número — não devem entrar na fila.
+function shouldEnqueue(reason: string | null | undefined): boolean {
+  if (!reason) return false;
+  return reason.startsWith("[131026]");
+}
+
 function pushCand(map: Map<string, Candidate>, c: Candidate) {
+  if (!shouldEnqueue(c.last_error_reason)) return;
   const phone = normalizeBlacklistPhone(c.phone);
   if (!phone) return;
   const key = `${phone}|${c.ixc_client_id ?? ""}`;
