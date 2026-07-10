@@ -21,3 +21,4 @@ Renov_IA: após 1ª+2ª chamada sem renovação, cooldown de **60 dias** antes d
 - [Renov_IA bases](mem://features/renovacao-ia-bases)
 - [Dispatch calendar rules](mem://features/dispatch-calendar-rules) — D-1 só véspera de 5/10/15/23/30; Sorte Última Chamada só no dia
 - [Renov_IA cooldown 60d](mem://features/renovacao-ia-cooldown-60d) — Cliente pós-2ª chamada só reentra no fluxo após 60 dias
+- [Renov_IA plano-alvo map](mem://features/renovacao-plano-alvo-map) — IDs oficiais por plano_atual + filial (100/40/90ARGO/200/300/400); nulo = bloqueio, sem fallback
