@@ -145,7 +145,9 @@ export default function CRM() {
               <AdminRetencaoFinal />
             </TabsContent>
 
-
+            <TabsContent value="kommo" className="mt-0 animate-fade-in">
+              <AdminKommo />
+            </TabsContent>
 
 
             <TabsContent value="configuracoes" className="mt-0 animate-fade-in">
