@@ -18,6 +18,7 @@ import {
 import {
   useIxcEnriquecerList,
   useAbortedToday,
+  useAutoAbortedToday,
   useMarkEnriquecido,
   useReopenEnriquecer,
   useRunIngestNow,
