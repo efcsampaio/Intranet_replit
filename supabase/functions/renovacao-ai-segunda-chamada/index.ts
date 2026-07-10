@@ -117,11 +117,12 @@ Deno.serve(async (req) => {
     }
 
     const RENOVADO_STATUSES = new Set(["renovado", "renovado_ia", "encerrado", "cancelado", "perdido"]);
+    const CANCELADO_INTERNET = new Set(["D", "I", "C", "CN"]); // cortado/inativo
     const todayStr = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }))
       .toISOString().slice(0, 10);
 
     const seen = new Set<string>();
-    const candidates: any[] = [];
+    const preCandidates: any[] = [];
     for (const row of outreach || []) {
       const phone = sanitizePhone(row.phone || "");
       if (!phone || seen.has(phone)) continue;
@@ -130,20 +131,55 @@ Deno.serve(async (req) => {
       const contrato: any = (row as any).contratos_renovacao ?? {};
       const statusNeg = String(contrato.status_negociacao ?? "").toLowerCase();
       if (RENOVADO_STATUSES.has(statusNeg)) continue;
-      // se contrato já tem data_renovacao_ixc no futuro, cliente já renovou
       if (contrato.data_renovacao_ixc && String(contrato.data_renovacao_ixc) >= todayStr) continue;
+      if (contrato.data_renovacao_efetiva) continue; // já renovou de fato
       const meta: any = (row as any).metadata ?? {};
       if (meta.kind === "segunda_chamada") continue;
       if (only_phones && !only_phones.includes(phone) && !only_phones.includes(row.phone)) continue;
-      candidates.push({
+      preCandidates.push({
         phone,
         renovacao_id: row.renovacao_id,
         ixc_cliente_id: row.ixc_cliente_id,
         ixc_contrato_id: row.ixc_contrato_id,
         cliente_nome: contrato.cliente_nome,
       });
-      if (candidates.length >= limit) break;
+      if (preCandidates.length >= limit * 2) break;
     }
+
+    // ---- Pré-checagem defensiva: re-consulta contratos_renovacao pelos
+    // ixc_contrato_id dos candidatos e descarta quem já renovou/cancelou
+    // (protege contra join stale — bug detectado 10/07: 35 clientes já
+    // renovados receberam 2ª chamada mesmo assim).
+    const contratoIds = Array.from(new Set(preCandidates.map((c) => c.ixc_contrato_id).filter(Boolean)));
+    const bloqueados = new Set<string>();
+    const nomesFresh = new Map<string, string>();
+    const CHUNK = 300;
+    for (let i = 0; i < contratoIds.length; i += CHUNK) {
+      const slice = contratoIds.slice(i, i + CHUNK);
+      const { data: frescos } = await admin
+        .from("contratos_renovacao")
+        .select("ixc_contrato_id, cliente_nome, status_negociacao, status_internet, status_contrato, data_renovacao_ixc, data_renovacao_efetiva")
+        .in("ixc_contrato_id", slice);
+      for (const r of (frescos ?? []) as any[]) {
+        const cid = String(r.ixc_contrato_id);
+        if (r.cliente_nome) nomesFresh.set(cid, r.cliente_nome);
+        const st = String(r.status_negociacao ?? "").toLowerCase();
+        if (RENOVADO_STATUSES.has(st)) { bloqueados.add(cid); continue; }
+        if (r.data_renovacao_efetiva) { bloqueados.add(cid); continue; }
+        if (r.data_renovacao_ixc && String(r.data_renovacao_ixc) >= todayStr) { bloqueados.add(cid); continue; }
+        if (r.status_internet && CANCELADO_INTERNET.has(String(r.status_internet).toUpperCase())) { bloqueados.add(cid); continue; }
+        if (r.status_contrato && !["A", "I", "N"].includes(String(r.status_contrato).toUpperCase())) { bloqueados.add(cid); continue; }
+      }
+    }
+
+    const candidates: any[] = [];
+    for (const c of preCandidates) {
+      if (candidates.length >= limit) break;
+      const cid = String(c.ixc_contrato_id ?? "");
+      if (cid && bloqueados.has(cid)) continue;
+      candidates.push({ ...c, cliente_nome: nomesFresh.get(cid) ?? c.cliente_nome });
+    }
+    const preFiltrados = preCandidates.length - candidates.length;
 
     const results: any[] = [];
     let sent = 0, failed = 0, blocked = 0;
@@ -258,6 +294,7 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       ok: true, pilot_run_id, total_candidates: candidates.length,
+      pre_filtrados_ja_renovaram: preFiltrados,
       sent, failed, blocked, dry_run, results,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e: any) {
