@@ -122,7 +122,34 @@ Deno.serve(async (req) => {
       .gte("sent_at", cooldownSince);
     const cooldownPhones = new Set<string>((recentSends ?? []).map((r: any) => String(r.phone)));
 
-    const counts = { candidates: opportunities.length, no_phone: 0, invalid_phone: 0, is_client: 0, blacklist: 0, cooldown: 0, kept: 0 };
+    // 4b) Telefones de clientes K2 (installation_contacts) — dedup por telefone.
+    // Nome no Kommo é apelido/primeiro nome e não bate com cadastro IXC; a única
+    // fonte confiável para "já é cliente" é o telefone. Buscamos em blocos pra
+    // não estourar payload.
+    const clientPhones = new Set<string>();
+    {
+      const pageSize = 1000;
+      for (let from = 0; ; from += pageSize) {
+        const { data: rows, error } = await admin
+          .from("installation_contacts")
+          .select("phone")
+          .not("phone", "is", null)
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        if (!rows || rows.length === 0) break;
+        for (const r of rows as any[]) {
+          const digits = String(r.phone ?? "").replace(/\D+/g, "");
+          if (!digits) continue;
+          clientPhones.add(digits);
+          // aceita tanto com quanto sem prefixo 55
+          if (digits.startsWith("55") && digits.length > 11) clientPhones.add(digits.slice(2));
+          else clientPhones.add("55" + digits);
+        }
+        if (rows.length < pageSize) break;
+      }
+    }
+
+    const counts = { candidates: opportunities.length, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, blacklist: 0, cooldown: 0, kept: 0 };
     const kept: Array<{
       opp_id: string; lead_id: number; name: string; phone: string; first_seen_at: string; variant: "A" | "B"; first_name: string | null;
     }> = [];
@@ -137,6 +164,7 @@ Deno.serve(async (req) => {
 
       const key = normName(name);
       if (key && ixcHits.has(key)) { counts.is_client++; continue; }
+      if (clientPhones.has(phone)) { counts.is_client_phone++; continue; }
       if (bl.has({ phone, clientId: null, contractId: null })) { counts.blacklist++; continue; }
       if (cooldownPhones.has(phone)) { counts.cooldown++; continue; }
 
