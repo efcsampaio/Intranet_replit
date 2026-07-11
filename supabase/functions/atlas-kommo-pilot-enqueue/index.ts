@@ -161,6 +161,28 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 4c) Fluxo ativo de Renovação (Cecília) nos últimos 7 dias — evitar
+    // sobreposição de personas no mesmo número.
+    const renovSince = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    const activeRenovPhones = new Set<string>();
+    {
+      const { data: renovOut } = await admin
+        .from("renovacao_outreach")
+        .select("phone")
+        .gte("sent_at", renovSince);
+      for (const r of (renovOut ?? []) as any[]) {
+        phoneVariants(r?.phone).forEach((p) => activeRenovPhones.add(p));
+      }
+      const { data: renovConvs } = await admin
+        .from("whatsapp_conversations")
+        .select("phone")
+        .eq("queue_key", "renovacao")
+        .gte("last_message_at", renovSince);
+      for (const c of (renovConvs ?? []) as any[]) {
+        phoneVariants(c?.phone).forEach((p) => activeRenovPhones.add(p));
+      }
+    }
+
     // 4b) Telefones de clientes K2 (installation_contacts) — dedup por telefone.
     // Nome no Kommo é apelido/primeiro nome e não bate com cadastro IXC; a única
     // fonte confiável para "já é cliente" é o telefone. Buscamos em blocos pra
