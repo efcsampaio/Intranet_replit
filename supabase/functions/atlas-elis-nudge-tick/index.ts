@@ -150,14 +150,15 @@ Deno.serve(async (req) => {
 
     const { data: candidates } = await admin
       .from("whatsapp_conversations")
-      .select("id, phone, lead_id, last_message_at")
+      .select("id, phone, lead_id, last_message_at, queue_key")
+      .in("queue_key", ["elis", "atlas_pilot"])
       .eq("status", "open")
       .eq("human_handoff", false)
       .is("elis_closed_silent_at", null)
       .eq("elis_nudge_count", 0)
       .lte("last_message_at", maxAge)
       .gte("last_message_at", minAge)
-      .limit(30);
+      .limit(50);
 
     if (!candidates || candidates.length === 0) {
       return new Response(JSON.stringify({ ok: true, candidates: 0, closed: closed.length }), {
