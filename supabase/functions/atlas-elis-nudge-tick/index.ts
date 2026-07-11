@@ -180,17 +180,33 @@ Deno.serve(async (req) => {
       const digits = phone.replace(/\D+/g, "");
       if (blacklist.has({ phone: digits })) continue;
 
-      // Só nudga se opp está EM_QUALIFICACAO_ELIS (não canibaliza outros fluxos).
-      const { data: opp } = await admin
-        .from("atlas_opportunities")
-        .select("id, cpf, whatsapp, telefone, status")
-        .eq("status", "EM_QUALIFICACAO_ELIS")
-        .or(`whatsapp.eq.${digits},telefone.eq.${digits}`)
-        .limit(1)
-        .maybeSingle();
-      if (!opp) continue;
+      // Piloto Kommo (atlas_pilot) não tem opp EM_QUALIFICACAO_ELIS — nudga direto.
+      // Para a fila 'elis' padrão, exige opp em qualificação para não canibalizar outros fluxos.
+      let oppId: string | null = null;
+      if (conv.queue_key !== "atlas_pilot") {
+        const { data: opp } = await admin
+          .from("atlas_opportunities")
+          .select("id, cpf, whatsapp, telefone, status")
+          .eq("status", "EM_QUALIFICACAO_ELIS")
+          .or(`whatsapp.eq.${digits},telefone.eq.${digits}`)
+          .limit(1)
+          .maybeSingle();
+        if (!opp) continue;
+        oppId = opp.id;
+      } else {
+        // best-effort: acha opp vinculada só pra registrar timeline
+        const { data: opp } = await admin
+          .from("atlas_opportunities")
+          .select("id")
+          .or(`whatsapp.eq.${digits},telefone.eq.${digits}`)
+          .order("id", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        oppId = opp?.id ?? null;
+      }
 
-      // Última mensagem tem que ser da assistente.
+      // Última mensagem: aceita assistente (silêncio do cliente) OU cliente
+      // (silêncio nosso — caso Piloto Kommo em que ninguém respondeu ao lead).
       const { data: history } = await admin
         .from("whatsapp_messages")
         .select("role, content, created_at")
@@ -198,7 +214,12 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: false })
         .limit(15);
       const hist = (history ?? []).reverse();
-      if (hist.length === 0 || hist[hist.length - 1].role !== "assistant") continue;
+      if (hist.length === 0) continue;
+      const lastRole = hist[hist.length - 1].role;
+      // Na fila 'elis' padrão, mantemos o comportamento antigo (só cutuca se
+      // último foi a assistente — cliente sumiu). No atlas_pilot, cutuca em
+      // ambos os casos.
+      if (conv.queue_key === "elis" && lastRole !== "assistant") continue;
 
       // Nome: tenta lead.
       let clientName: string | null = null;
