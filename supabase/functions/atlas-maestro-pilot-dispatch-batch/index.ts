@@ -228,7 +228,9 @@ Deno.serve(async (req) => {
         ? "existing_client_phone"
         : variants.some((p) => activeConversationPhones.has(p))
           ? "active_whatsapp_conversation"
-          : null;
+          : variants.some((p) => activeRenovPhones.has(p))
+            ? "active_renovacao_flow_7d"
+            : null;
       if (!reason) continue;
       blockedIds.add(lead.id);
       await admin.from("atlas_campaign_leads").update({
