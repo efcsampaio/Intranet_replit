@@ -363,7 +363,10 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         const cands = phoneCandidates(phone);
         if (cands.some((p) => realByPhone.has(p))) continue;
         const ref = l?.lead_ref ?? {};
-        const stage = String(l?.current_stage ?? "NOVO").toUpperCase();
+        const stageRaw = String(l?.current_stage ?? "NOVO").toLowerCase();
+        const stage = stageRaw.toUpperCase();
+        // Considera "disparado" qualquer stage que não seja pendente/selecionado
+        const dispatched = !["selecionado", "pending", "novo", ""].includes(stageRaw);
         synthetic.push({
           id: synthId--,
           cpf: phone,
@@ -375,8 +378,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
           status: stage === "SELECIONADO" ? "NOVO" : stage,
           score: null,
           intent_score: 0,
-          first_contact_at: null,
-          last_contact_at: null,
+          first_contact_at: dispatched ? (l?.created_at ?? null) : null,
+          last_contact_at: dispatched ? (l?.created_at ?? null) : null,
           created_at: l?.created_at ?? null,
           notes: null,
           handoff_at: null, handoff_summary: null, handoff_intent: null,
