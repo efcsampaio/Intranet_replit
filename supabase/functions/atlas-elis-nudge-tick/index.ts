@@ -5,7 +5,7 @@
 //  1. Elegibilidade: status=open, sem handoff humano, não fechada por silêncio,
 //     opp vinculada em EM_QUALIFICACAO_ELIS, dentro do horário comercial,
 //     phone não está na blacklist, elis_nudge_count=0.
-//  2. Se última mensagem foi da assistente há 10-25min → gera nudge contextual via LLM e envia.
+//  2. Elis padrão: última msg assistente há 10-25min. Piloto Kommo: pediu planos e ficou 10min+ sem responder.
 //  3. Se já cutucou (elis_nudge_sent_at) e cliente não respondeu em +50min (~60min desde a última msg da Elis)
 //     → marca conversa como encerrada por silêncio, reposiciona opp em D+3 e reseta o campaign_lead.
 //
@@ -23,8 +23,28 @@ const corsHeaders = {
 
 const NUDGE_MIN_AGE_MIN = 10;   // só cutuca depois de 10min de silêncio
 const NUDGE_MAX_AGE_MIN = 25;   // ignora conversas velhas demais (>25min sem cutucar) — provavelmente ficaram assim por handoff/erro
+const ATLAS_PILOT_NUDGE_MAX_HOURS = 23; // Piloto Kommo precisa recuperar o que passou da janela curta, dentro da janela Meta.
 const CLOSE_AFTER_NUDGE_MIN = 50; // 50min após o nudge sem resposta → encerra silêncio (=~60min total)
 const REPOSITION_DAYS = 3;
+
+const USER_PLAN_REQUEST_RE = /\b(quero\s+ver\s+os\s+planos|ver\s+planos|manda(?:r)?\s+(?:os\s+)?planos|me\s+manda.*planos|planos|valor(?:es)?|pre[cç]o(?:s)?|mensalidade|tabela|folder)\b/i;
+const ASSISTANT_SENT_PLANS_RE = /\b(planos\s+atualizados|nossos\s+planos\s+atuais|te\s+mandei\s+nossos\s+planos|d[aá]\s+uma\s+olhada\s+nos\s+nossos\s+planos|folder\s+oficial)\b/i;
+const NEGATIVE_REPLY_RE = /\b(agora n[aã]o|n[aã]o quero|sem interesse|pare|cancelar|sair|obrigad[ao],?\s*n[aã]o)\b/i;
+
+function isAtlasPilotPlansContext(history: Array<{ role: string; content: string }>) {
+  const rows = history.map((m) => ({ ...m, content: String(m.content ?? "") }));
+  const last = rows[rows.length - 1];
+  if (!last || last.role !== "assistant") return false;
+  if (rows.some((m) => m.role === "user" && NEGATIVE_REPLY_RE.test(m.content))) return false;
+  const userAskedForPlans = rows.some((m) => m.role === "user" && USER_PLAN_REQUEST_RE.test(m.content));
+  const assistantSentPlans = rows.some((m) => m.role === "assistant" && ASSISTANT_SENT_PLANS_RE.test(m.content));
+  return userAskedForPlans || assistantSentPlans;
+}
+
+function buildAtlasPilotPlansNudge(clientName: string | null) {
+  const prefix = clientName ? `${clientName}, ` : "";
+  return `${prefix}conseguiu escolher algum plano que faça sentido pra sua casa? Se quiser, eu te ajudo a escolher pelo seu uso. 😊`;
+}
 
 async function generateNudge(
   apiKey: string,
@@ -56,7 +76,11 @@ Gere agora a ÚNICA mensagem de reengajamento.`;
   try {
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      headers: {
+        "Content-Type": "application/json",
+        "Lovable-API-Key": apiKey,
+        "X-Lovable-AIG-SDK": "edge-function-fetch",
+      },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: [
@@ -144,14 +168,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Nudge candidates: conversas com última msg da assistente entre 10-25min atrás, sem nudge ainda.
+    // Nudge candidates: Elis padrão mantém janela curta; Piloto Kommo recupera pedidos de planos até 23h.
     const maxAge = new Date(now.getTime() - NUDGE_MIN_AGE_MIN * 60 * 1000).toISOString();
     const minAge = new Date(now.getTime() - NUDGE_MAX_AGE_MIN * 60 * 1000).toISOString();
+    const atlasPilotMinAge = new Date(now.getTime() - ATLAS_PILOT_NUDGE_MAX_HOURS * 60 * 60 * 1000).toISOString();
 
-    const { data: candidates } = await admin
+    const { data: elisCandidates } = await admin
       .from("whatsapp_conversations")
       .select("id, phone, lead_id, last_message_at, queue_key")
-      .in("queue_key", ["elis", "atlas_pilot"])
+      .eq("queue_key", "elis")
       .eq("status", "open")
       .eq("human_handoff", false)
       .is("elis_closed_silent_at", null)
@@ -159,6 +184,20 @@ Deno.serve(async (req) => {
       .lte("last_message_at", maxAge)
       .gte("last_message_at", minAge)
       .limit(50);
+
+    const { data: atlasPilotCandidates } = await admin
+      .from("whatsapp_conversations")
+      .select("id, phone, lead_id, last_message_at, queue_key")
+      .eq("queue_key", "atlas_pilot")
+      .eq("status", "open")
+      .eq("human_handoff", false)
+      .is("elis_closed_silent_at", null)
+      .eq("elis_nudge_count", 0)
+      .lte("last_message_at", maxAge)
+      .gte("last_message_at", atlasPilotMinAge)
+      .limit(100);
+
+    const candidates = [...((elisCandidates ?? []) as any[]), ...((atlasPilotCandidates ?? []) as any[])];
 
     if (!candidates || candidates.length === 0) {
       return new Response(JSON.stringify({ ok: true, candidates: 0, closed: closed.length }), {
@@ -168,8 +207,8 @@ Deno.serve(async (req) => {
 
     const blacklist = await loadBlacklist(admin);
     const creds = getLembreteCredentials() ?? getCloudCredentials();
-    if (!creds || !LOVABLE_API_KEY) {
-      return new Response(JSON.stringify({ error: "no_creds_or_llm_key", closed: closed.length }), {
+    if (!creds) {
+      return new Response(JSON.stringify({ error: "no_whatsapp_creds", closed: closed.length }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -220,6 +259,10 @@ Deno.serve(async (req) => {
       // último foi a assistente — cliente sumiu). No atlas_pilot, cutuca em
       // ambos os casos.
       if (conv.queue_key === "elis" && lastRole !== "assistant") continue;
+      if (conv.queue_key === "atlas_pilot" && !isAtlasPilotPlansContext(hist as any[])) {
+        nudged.push({ id: conv.id, skipped: "not_plans_silence" });
+        continue;
+      }
 
       // Nome: tenta lead.
       let clientName: string | null = null;
@@ -228,7 +271,16 @@ Deno.serve(async (req) => {
         clientName = lead?.name ? String(lead.name).split(/\s+/)[0] : null;
       }
 
-      const nudgeText = await generateNudge(LOVABLE_API_KEY, hist as any[], clientName);
+      let nudgeText: string | null = null;
+      if (conv.queue_key === "atlas_pilot") {
+        nudgeText = buildAtlasPilotPlansNudge(clientName);
+      } else {
+        if (!LOVABLE_API_KEY) {
+          nudged.push({ id: conv.id, skipped: "no_llm_key" });
+          continue;
+        }
+        nudgeText = await generateNudge(LOVABLE_API_KEY, hist as any[], clientName);
+      }
       if (!nudgeText) {
         nudged.push({ id: conv.id, skipped: "llm_failed" });
         continue;
