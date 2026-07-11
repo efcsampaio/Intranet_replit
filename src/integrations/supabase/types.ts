@@ -1916,6 +1916,9 @@ export type Database = {
       }
       contratos_renovacao: {
         Row: {
+          assinatura_recusada_at: string | null
+          assinatura_reminder_count: number
+          assinatura_reminder_sent_at: string | null
           bucket_vencimento:
             | Database["public"]["Enums"]["renovacao_bucket"]
             | null
@@ -1940,9 +1943,11 @@ export type Database = {
           ixc_ultima_atualizacao: string | null
           observacoes: string | null
           plano_nome: string | null
+          plano_revertido_at: string | null
           proxima_tentativa_at: string | null
           raw_ixc: Json | null
           renovacao_automatica: boolean | null
+          renovacao_cooldown_until: string | null
           responsavel_user_id: string | null
           status_contrato: string | null
           status_internet: string | null
@@ -1953,6 +1958,9 @@ export type Database = {
           valor_mensal: number | null
         }
         Insert: {
+          assinatura_recusada_at?: string | null
+          assinatura_reminder_count?: number
+          assinatura_reminder_sent_at?: string | null
           bucket_vencimento?:
             | Database["public"]["Enums"]["renovacao_bucket"]
             | null
@@ -1977,9 +1985,11 @@ export type Database = {
           ixc_ultima_atualizacao?: string | null
           observacoes?: string | null
           plano_nome?: string | null
+          plano_revertido_at?: string | null
           proxima_tentativa_at?: string | null
           raw_ixc?: Json | null
           renovacao_automatica?: boolean | null
+          renovacao_cooldown_until?: string | null
           responsavel_user_id?: string | null
           status_contrato?: string | null
           status_internet?: string | null
@@ -1990,6 +2000,9 @@ export type Database = {
           valor_mensal?: number | null
         }
         Update: {
+          assinatura_recusada_at?: string | null
+          assinatura_reminder_count?: number
+          assinatura_reminder_sent_at?: string | null
           bucket_vencimento?:
             | Database["public"]["Enums"]["renovacao_bucket"]
             | null
@@ -2014,9 +2027,11 @@ export type Database = {
           ixc_ultima_atualizacao?: string | null
           observacoes?: string | null
           plano_nome?: string | null
+          plano_revertido_at?: string | null
           proxima_tentativa_at?: string | null
           raw_ixc?: Json | null
           renovacao_automatica?: boolean | null
+          renovacao_cooldown_until?: string | null
           responsavel_user_id?: string | null
           status_contrato?: string | null
           status_internet?: string | null
