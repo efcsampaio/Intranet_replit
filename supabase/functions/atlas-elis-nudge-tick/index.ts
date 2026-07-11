@@ -27,7 +27,8 @@ const ATLAS_PILOT_NUDGE_MAX_HOURS = 23; // Piloto Kommo precisa recuperar o que 
 const CLOSE_AFTER_NUDGE_MIN = 50; // 50min após o nudge sem resposta → encerra silêncio (=~60min total)
 const REPOSITION_DAYS = 3;
 
-const PLAN_REQUEST_RE = /\b(plano|planos|valor(?:es)?|pre[cç]o(?:s)?|internet|fibra|mega|megas|mensalidade|tabela|folder)\b/i;
+const USER_PLAN_REQUEST_RE = /\b(quero\s+ver\s+os\s+planos|ver\s+planos|manda(?:r)?\s+(?:os\s+)?planos|me\s+manda.*planos|planos|valor(?:es)?|pre[cç]o(?:s)?|mensalidade|tabela|folder)\b/i;
+const ASSISTANT_SENT_PLANS_RE = /\b(planos\s+atualizados|nossos\s+planos\s+atuais|te\s+mandei\s+nossos\s+planos|d[aá]\s+uma\s+olhada\s+nos\s+nossos\s+planos|folder\s+oficial)\b/i;
 const NEGATIVE_REPLY_RE = /\b(agora n[aã]o|n[aã]o quero|sem interesse|pare|cancelar|sair|obrigad[ao],?\s*n[aã]o)\b/i;
 
 function isAtlasPilotPlansContext(history: Array<{ role: string; content: string }>) {
@@ -35,7 +36,9 @@ function isAtlasPilotPlansContext(history: Array<{ role: string; content: string
   const last = rows[rows.length - 1];
   if (!last || last.role !== "assistant") return false;
   if (rows.some((m) => m.role === "user" && NEGATIVE_REPLY_RE.test(m.content))) return false;
-  return rows.some((m) => PLAN_REQUEST_RE.test(m.content));
+  const userAskedForPlans = rows.some((m) => m.role === "user" && USER_PLAN_REQUEST_RE.test(m.content));
+  const assistantSentPlans = rows.some((m) => m.role === "assistant" && ASSISTANT_SENT_PLANS_RE.test(m.content));
+  return userAskedForPlans || assistantSentPlans;
 }
 
 function buildAtlasPilotPlansNudge(clientName: string | null) {
