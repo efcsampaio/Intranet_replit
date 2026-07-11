@@ -97,6 +97,14 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Ordena cohort pelos MAIS ANTIGOS (primeira outreach mais antiga primeiro).
+    // Quem não tem outreach vai pro fim.
+    (cohort as any[])?.sort((a, b) => {
+      const ka = firstSentAtByContrato.get(String(a.ixc_contrato_id)) || "9999";
+      const kb = firstSentAtByContrato.get(String(b.ixc_contrato_id)) || "9999";
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+
     const results: any[] = [];
     let sent = 0, dry = 0, processed = 0;
 
@@ -154,8 +162,8 @@ Deno.serve(async (req) => {
 
       const res = await sendTemplate({
         creds: creds!, phone, templateName, language,
-        // Template esperado (a criar na Meta) usa placeholder body {{nome}}.
-        namedVariables: { nome },
+        // Template Meta usa {{1}} = primeiro nome do cliente
+        variables: [nome],
       });
 
       if (!res.ok) {
@@ -170,16 +178,18 @@ Deno.serve(async (req) => {
       }).eq("id", (c as any).id);
 
       // Log em renovacao_outreach para rastreabilidade
-      await admin.from("renovacao_outreach").insert({
-        ixc_contrato_id: cid,
-        renovacao_id: (c as any).id,
-        phone,
-        persona: "cecilia",
-        template_name: templateName,
-        status: "sent",
-        sent_at: nowIso,
-        metadata: { kind: "assinatura_72h", tentativa: count + 1 },
-      }).select().maybeSingle().catch(() => {});
+      try {
+        await admin.from("renovacao_outreach").insert({
+          ixc_contrato_id: cid,
+          renovacao_id: (c as any).id,
+          phone,
+          persona: "cecilia",
+          template_name: templateName,
+          status: "sent",
+          sent_at: nowIso,
+          metadata: { kind: "assinatura_72h", tentativa: count + 1 },
+        });
+      } catch (_) { /* ignore log failure */ }
 
 
       sent++;
