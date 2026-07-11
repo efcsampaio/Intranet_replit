@@ -118,7 +118,7 @@ export function KommoPilotDialog({ open, onOpenChange }: Props) {
               <Input
                 type="number" min={1} max={500} value={maxLeads}
                 onChange={(e) => setMaxLeads(Math.max(1, Math.min(500, Number(e.target.value) || 50)))}
-                className="w-28 h-9 mt-1"
+                className="w-28 h-9 mt-1 bg-slate-900 border-slate-700 text-slate-100 placeholder:text-slate-500"
               />
             </div>
             <Button onClick={runPreview} disabled={previewing} className="gap-2 h-9">
@@ -186,10 +186,12 @@ export function KommoPilotDialog({ open, onOpenChange }: Props) {
                     {preview!.variant_split.A > 0 && <span className="text-red-400">*</span>}
                   </label>
                   <Select value={tplA} onValueChange={setTplA}>
-                    <SelectTrigger className="h-9 mt-1"><SelectValue placeholder="Selecionar…" /></SelectTrigger>
-                    <SelectContent>
+                    <SelectTrigger className="h-9 mt-1 bg-slate-900 border-slate-700 text-slate-100 data-[placeholder]:text-slate-500">
+                      <SelectValue placeholder="Selecionar…" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-900 border-slate-700 text-slate-100">
                       {templates.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>{t.meta_name}</SelectItem>
+                        <SelectItem key={t.id} value={t.id} className="focus:bg-slate-800 focus:text-slate-100">{t.meta_name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -200,10 +202,12 @@ export function KommoPilotDialog({ open, onOpenChange }: Props) {
                     {preview!.variant_split.B > 0 && <span className="text-red-400">*</span>}
                   </label>
                   <Select value={tplB} onValueChange={setTplB}>
-                    <SelectTrigger className="h-9 mt-1"><SelectValue placeholder="Selecionar…" /></SelectTrigger>
-                    <SelectContent>
+                    <SelectTrigger className="h-9 mt-1 bg-slate-900 border-slate-700 text-slate-100 data-[placeholder]:text-slate-500">
+                      <SelectValue placeholder="Selecionar…" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-900 border-slate-700 text-slate-100">
                       {templates.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>{t.meta_name}</SelectItem>
+                        <SelectItem key={t.id} value={t.id} className="focus:bg-slate-800 focus:text-slate-100">{t.meta_name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
