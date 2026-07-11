@@ -174,11 +174,13 @@ Deno.serve(async (req) => {
         ixc_contrato_id: cid,
         renovacao_id: (c as any).id,
         phone,
-        mode: "assinatura_72h",
-        status: "sent",
+        persona: "cecilia",
         template_name: templateName,
+        status: "sent",
         sent_at: nowIso,
+        metadata: { kind: "assinatura_72h", tentativa: count + 1 },
       }).select().maybeSingle().catch(() => {});
+
 
       sent++;
       results.push({ contrato: cid, phone, status: "sent", tentativa: count + 1 });
