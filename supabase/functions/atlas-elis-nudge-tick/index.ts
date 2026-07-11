@@ -254,12 +254,14 @@ Deno.serve(async (req) => {
         last_message_at: now.toISOString(),
       }).eq("id", conv.id);
 
-      await admin.from("atlas_timeline_events").insert({
-        opportunity_id: opp.id,
-        event_type: "elis_nudge_enviado",
-        payload: { text: nudgeText.slice(0, 200) },
-        created_at: now.toISOString(),
-      });
+      if (oppId) {
+        await admin.from("atlas_timeline_events").insert({
+          opportunity_id: oppId,
+          event_type: "elis_nudge_enviado",
+          payload: { text: nudgeText.slice(0, 200), queue: conv.queue_key },
+          created_at: now.toISOString(),
+        });
+      }
 
       nudged.push({ id: conv.id, ok: true });
     }
