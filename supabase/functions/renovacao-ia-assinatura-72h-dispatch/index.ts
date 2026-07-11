@@ -162,8 +162,8 @@ Deno.serve(async (req) => {
 
       const res = await sendTemplate({
         creds: creds!, phone, templateName, language,
-        // Template esperado (a criar na Meta) usa placeholder body {{nome}}.
-        namedVariables: { nome },
+        // Template Meta usa {{1}} = primeiro nome do cliente
+        variables: [nome],
       });
 
       if (!res.ok) {
