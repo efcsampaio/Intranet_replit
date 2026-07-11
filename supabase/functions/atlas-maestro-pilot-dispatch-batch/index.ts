@@ -188,6 +188,8 @@ Deno.serve(async (req) => {
       for (const c of clients as any[]) phoneVariants(c?.phone).forEach((p) => existingClientPhones.add(p));
       if (clients.length < 1000) break;
     }
+    const activeRenovPhones = new Set<string>();
+    const renovSince = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
     for (let i = 0; i < variantsList.length; i += 500) {
       const chunk = variantsList.slice(i, i + 500);
       const { data: convs, error: convErr } = await admin
@@ -199,6 +201,23 @@ Deno.serve(async (req) => {
         if (conv?.human_handoff === true || !isClosedConversation(conv?.status)) {
           phoneVariants(conv?.phone).forEach((p) => activeConversationPhones.add(p));
         }
+      }
+      const { data: renovConvs } = await admin
+        .from("whatsapp_conversations")
+        .select("phone")
+        .eq("queue_key", "renovacao")
+        .gte("last_message_at", renovSince)
+        .in("phone", chunk);
+      for (const c of (renovConvs ?? []) as any[]) {
+        phoneVariants(c?.phone).forEach((p) => activeRenovPhones.add(p));
+      }
+      const { data: renovOut } = await admin
+        .from("renovacao_outreach")
+        .select("phone")
+        .gte("sent_at", renovSince)
+        .in("phone", chunk);
+      for (const r of (renovOut ?? []) as any[]) {
+        phoneVariants(r?.phone).forEach((p) => activeRenovPhones.add(p));
       }
     }
 
