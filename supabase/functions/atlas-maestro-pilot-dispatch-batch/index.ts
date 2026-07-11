@@ -31,6 +31,21 @@ function getSaoPauloDateTime() {
   };
 }
 
+function phoneVariants(phone: string | null | undefined) {
+  const digits = String(phone ?? "").replace(/\D+/g, "");
+  const variants = new Set<string>();
+  if (!digits) return variants;
+  variants.add(digits);
+  if (digits.startsWith("55") && digits.length > 11) variants.add(digits.slice(2));
+  else variants.add(`55${digits}`);
+  return variants;
+}
+
+function isClosedConversation(status: string | null | undefined) {
+  return ["closed", "encerrada", "encerrado", "finalizada", "finalizado", "finished", "resolved", "resolvida", "resolvido"]
+    .includes(String(status ?? "").trim().toLowerCase());
+}
+
 async function calendarWindowAllowsDispatch(admin: any) {
   const nowSP = getSaoPauloDateTime();
   const { data: sched } = await admin
@@ -149,6 +164,61 @@ Deno.serve(async (req) => {
         campaign_id: campaign.id, event_type: "pilot_finished", payload: {},
       });
       return new Response(JSON.stringify({ finished: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Defesa final antes do envio: se o contato virou cliente ou já está em uma
+    // conversa aberta/handoff de outro fluxo, remove do lote em vez de disparar.
+    const leadPhoneVariants = new Set<string>();
+    for (const lead of leads) {
+      phoneVariants(sanitizePhone(lead.whatsapp ?? lead.phone ?? "")).forEach((p) => leadPhoneVariants.add(p));
+    }
+    const variantsList = Array.from(leadPhoneVariants);
+    const existingClientPhones = new Set<string>();
+    const activeConversationPhones = new Set<string>();
+    for (let i = 0; i < variantsList.length; i += 500) {
+      const chunk = variantsList.slice(i, i + 500);
+      const [{ data: clients, error: clientsErr }, { data: convs, error: convErr }] = await Promise.all([
+        admin.from("installation_contacts").select("phone").in("phone", chunk),
+        admin.from("whatsapp_conversations").select("phone,status,human_handoff").in("phone", chunk),
+      ]);
+      if (clientsErr) throw clientsErr;
+      if (convErr) throw convErr;
+      for (const c of (clients ?? []) as any[]) phoneVariants(c?.phone).forEach((p) => existingClientPhones.add(p));
+      for (const conv of (convs ?? []) as any[]) {
+        if (conv?.human_handoff === true || !isClosedConversation(conv?.status)) {
+          phoneVariants(conv?.phone).forEach((p) => activeConversationPhones.add(p));
+        }
+      }
+    }
+
+    const blockedIds = new Set<string>();
+    for (const lead of leads) {
+      const variants = Array.from(phoneVariants(sanitizePhone(lead.whatsapp ?? lead.phone ?? "")));
+      const reason = variants.some((p) => existingClientPhones.has(p))
+        ? "existing_client_phone"
+        : variants.some((p) => activeConversationPhones.has(p))
+          ? "active_whatsapp_conversation"
+          : null;
+      if (!reason) continue;
+      blockedIds.add(lead.id);
+      await admin.from("atlas_campaign_leads").update({
+        status: "lost",
+        current_stage: "perdido",
+        fail_reason: reason,
+      }).eq("id", lead.id);
+      await admin.from("atlas_campaign_events").insert({
+        campaign_id: campaign.id,
+        campaign_lead_id: lead.id,
+        event_type: "pilot_blocked_before_send",
+        payload: { reason, phone: sanitizePhone(lead.whatsapp ?? lead.phone ?? "") },
+      });
+    }
+    leads = leads.filter((lead) => !blockedIds.has(lead.id));
+
+    if (!leads.length) {
+      return new Response(JSON.stringify({ batch: 0, sent: 0, delivered: 0, failed: blockedIds.size, blocked: blockedIds.size, mode: "blocked" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
