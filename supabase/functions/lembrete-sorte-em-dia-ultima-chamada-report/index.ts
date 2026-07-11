@@ -302,6 +302,24 @@ Deno.serve(async (req) => {
     );
 
     const { startISO, endISO, label, dateISO } = daySPRange(specificDate);
+
+    // Guard: só envia relatório em dias que a campanha está agendada no
+    // dispatch_calendar_schedule. Sorte Última Chamada só roda em 5/10/15/23/30.
+    if (!isAdhoc && !force) {
+      const { data: sched } = await admin
+        .from("dispatch_calendar_schedule")
+        .select("id, status")
+        .eq("campaign_key", "sorte_ultima_chamada")
+        .eq("scheduled_date", dateISO)
+        .in("status", ["planned", "running", "done"])
+        .limit(1);
+      if (!sched || sched.length === 0) {
+        return new Response(JSON.stringify({
+          ok: true, skipped: "no_campaign_today",
+          reason: `sem campanha 'sorte_ultima_chamada' agendada para ${dateISO}`,
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
     const now = new Date();
     const oneHourAgoISO = new Date(now.getTime() - 60 * 60_000).toISOString();
     const nowISO = now.toISOString();
