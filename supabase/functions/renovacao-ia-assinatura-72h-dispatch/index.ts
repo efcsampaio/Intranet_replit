@@ -178,16 +178,18 @@ Deno.serve(async (req) => {
       }).eq("id", (c as any).id);
 
       // Log em renovacao_outreach para rastreabilidade
-      await admin.from("renovacao_outreach").insert({
-        ixc_contrato_id: cid,
-        renovacao_id: (c as any).id,
-        phone,
-        persona: "cecilia",
-        template_name: templateName,
-        status: "sent",
-        sent_at: nowIso,
-        metadata: { kind: "assinatura_72h", tentativa: count + 1 },
-      }).select().maybeSingle().catch(() => {});
+      try {
+        await admin.from("renovacao_outreach").insert({
+          ixc_contrato_id: cid,
+          renovacao_id: (c as any).id,
+          phone,
+          persona: "cecilia",
+          template_name: templateName,
+          status: "sent",
+          sent_at: nowIso,
+          metadata: { kind: "assinatura_72h", tentativa: count + 1 },
+        });
+      } catch (_) { /* ignore log failure */ }
 
 
       sent++;
