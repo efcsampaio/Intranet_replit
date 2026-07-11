@@ -160,7 +160,8 @@ Deno.serve(async (req) => {
       `📅 *Acumulado ${label}*\n` +
       `Disparos: *${dia.total}* | Falhas: ${dia.falhas}\n` +
       `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
-      `✅ Assinaturas concluídas: *${assinDia ?? 0}*\n` +
+      `✅ Assinaturas atribuíveis (Cecília 72h): *${assinAtrib}*\n` +
+      `📄 Assinaturas no dia (geral): *${assinDiaGeral ?? 0}*\n` +
       `🚫 Recusas (não quero o presente): *${recusasDia ?? 0}*\n\n` +
       `📥 Fila restante elegível (AA 72h+): *${fila}*`;
 
