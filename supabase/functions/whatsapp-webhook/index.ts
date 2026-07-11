@@ -1577,20 +1577,26 @@ Deno.serve(async (req) => {
           const in120 = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
           await admin.from("dispatch_calendar_lead_carryover").insert({
             campaign_key: "renovacao",
-            phone,
-            ixc_contrato_id: ixcId,
-            scheduled_for: in120,
+            lead_ref: ixcId || phone,
+            from_date: nowIso.slice(0, 10),
+            to_date: in120,
             reason: "recusou_presente_cool_120d",
-            metadata: { source: "renov_ia_assinatura_72h_recusa", outreach_id: outreach?.id || null },
+            mailling: { source: "renov_ia_assinatura_72h_recusa", phone, outreach_id: outreach?.id || null },
           }).select().maybeSingle().catch(() => {});
         } catch (e) { console.warn("[webhook] carryover 120d insert falhou:", e); }
 
         // 5) Encerra conversa (fecha a IA)
         try {
           await admin.from("whatsapp_conversations").update({
-            status: "closed", ai_disabled: true, updated_at: nowIso,
+            status: "closed",
+            outcome: "renovacao_recusa_presente",
+            closed_at: nowIso,
+            closing_note: "Cliente recusou o presente de +100 Mega via botão. Cooldown 120d.",
+            updated_at: nowIso,
           }).eq("id", conversationId);
         } catch {}
+
+
 
         return new Response(JSON.stringify({
           ok: true, assinatura_button: button, conversation_id: conversationId,
