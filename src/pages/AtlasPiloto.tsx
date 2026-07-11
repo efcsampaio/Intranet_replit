@@ -254,7 +254,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
     // 1) Obtém leads da campanha selecionada -> CPFs alvo (e telefones, p/ campanhas Kommo)
     const { data: campLeads } = await supabase
       .from("atlas_campaign_leads")
-      .select("lead_ref,template_id,phone,whatsapp")
+      .select("id,lead_ref,template_id,phone,whatsapp,status,current_stage,created_at")
       .eq("campaign_id", campaignId)
       .limit(2000);
     const cpfs = Array.from(new Set(
@@ -263,13 +263,19 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         .filter((c: string) => c.length === 11),
     ));
 
-    // Map cpf -> template_id + carrega nomes dos templates
+    // Map cpf/telefone -> template_id + carrega nomes dos templates
     const tplByCpf: Record<string, string> = {};
     const tplIds = new Set<string>();
     for (const l of (campLeads ?? []) as any[]) {
       const cpf = String(l?.lead_ref?.cpf ?? "").replace(/\D+/g, "");
       if (cpf.length === 11 && l?.template_id) {
         tplByCpf[cpf] = l.template_id;
+        tplIds.add(l.template_id);
+      }
+      // Kommo: chave é o telefone (não há CPF)
+      const phoneKey = onlyDigits(l?.whatsapp || l?.phone);
+      if (phoneKey && l?.template_id) {
+        tplByCpf[phoneKey] = l.template_id;
         tplIds.add(l.template_id);
       }
     }
@@ -294,9 +300,6 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       .maybeSingle();
     const campSource = String((campRow as any)?.source ?? "");
     const isKommoCampaign = campSource.startsWith("kommo");
-    // Só usa DEFAULT_NAP_ID como fallback para campanhas de radar/NAP.
-    // Campanhas Kommo NÃO têm nap_id — nunca cair no NAP default (senão os
-    // cards passam a mostrar opps de outras campanhas do NAP 1096).
     const currentNap = (campRow as any)?.source_nap_id
       ?? (isKommoCampaign ? null : DEFAULT_NAP_ID);
     setNapId(currentNap ?? "");
@@ -342,8 +345,54 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         .order("created_at", { ascending: false })
         .limit(2000),
     ]);
-    if (!oppsRes.error && oppsRes.data) setOpps(oppsRes.data as any);
+
+    let finalOpps: any[] = (oppsRes.data as any[]) ?? [];
+
+    // Kommo: sintetiza opps a partir de campaign_leads (Atlas não cria linhas em
+    // atlas_opportunities para leads Kommo) e sobrepõe eventuais matches reais.
+    if (isKommoCampaign) {
+      const realByPhone = new Map<string, any>();
+      for (const o of finalOpps) {
+        for (const p of phoneCandidates(o.whatsapp || o.telefone)) realByPhone.set(p, o);
+      }
+      const synthetic: any[] = [];
+      let synthId = -1;
+      for (const l of (campLeads ?? []) as any[]) {
+        const phone = onlyDigits(l?.whatsapp || l?.phone);
+        if (!phone) continue;
+        const cands = phoneCandidates(phone);
+        if (cands.some((p) => realByPhone.has(p))) continue;
+        const ref = l?.lead_ref ?? {};
+        const stage = String(l?.current_stage ?? "NOVO").toUpperCase();
+        synthetic.push({
+          id: synthId--,
+          cpf: phone,
+          nome: ref?.nome ?? ref?.first_name ?? null,
+          idade: null,
+          telefone: phone,
+          whatsapp: phone,
+          logradouro: null, numero: null, bairro: null, cidade: null, cep: null,
+          status: stage === "SELECIONADO" ? "NOVO" : stage,
+          score: null,
+          intent_score: 0,
+          first_contact_at: null,
+          last_contact_at: null,
+          created_at: l?.created_at ?? null,
+          notes: null,
+          handoff_at: null, handoff_summary: null, handoff_intent: null,
+          handoff_suggested_plan: null, handoff_conversation_id: null,
+          converted_at: null, current_provider: null, main_complaints: null,
+          contract_status: null, willingness_to_change: null,
+          best_contact_window: null, enrichment_score: null, enriched_at: null,
+          reposition_scheduled_at: null, reposition_count: null, last_repositioned_at: null,
+        });
+      }
+      finalOpps = [...finalOpps, ...synthetic];
+    }
+
+    setOpps(finalOpps as any);
     if (!evRes.error && evRes.data) setEvents(evRes.data as any);
+    (oppsRes as any).data = finalOpps;
 
     // Contagem de respostas: SÓ considera opps que Atlas efetivamente disparou
     // (first_contact_at != null) E cuja conversa tem msg do usuário APÓS o disparo.
