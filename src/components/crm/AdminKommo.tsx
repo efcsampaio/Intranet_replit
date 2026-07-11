@@ -189,27 +189,42 @@ export function AdminKommo() {
   }).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-slate-100">Kommo — Oportunidades</h2>
-          <p className="text-sm text-slate-400">
-            Espelho dos leads Kommo (WhatsApp, Facebook, Instagram) — cruzados com a base do IXC.
-          </p>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg md:text-xl font-semibold text-slate-100">Kommo — Oportunidades</h2>
+            <p className="text-xs md:text-sm text-slate-400">
+              Espelho dos leads Kommo (WhatsApp, Facebook, Instagram) — cruzados com a base do IXC.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 w-full md:w-auto">
+            <Button onClick={syncNow} disabled={syncing} size="sm" variant="outline" className="gap-2 flex-1 md:flex-initial">
+              <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+              Sincronizar
+            </Button>
+            <Button onClick={() => setPilotOpen(true)} size="sm" className="gap-2 bg-emerald-600 hover:bg-emerald-500 flex-1 md:flex-initial">
+              <Rocket className="h-4 w-4" />
+              <span className="md:hidden">Piloto</span>
+              <span className="hidden md:inline">Iniciar piloto Kommo</span>
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
+
+        {/* Filtros */}
+        <div className="flex flex-wrap gap-2">
+          <div className="relative w-full md:w-[220px]">
             <Search className="h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar nome ou telefone"
-              className="pl-8 h-9 w-[220px]"
+              className="pl-8 h-9 w-full"
             />
           </div>
           <Select value={channelFilter ?? "all"} onValueChange={(v) => setChannelFilter(v === "all" ? null : v)}>
-            <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Canal" /></SelectTrigger>
+            <SelectTrigger className="w-[calc(50%-0.25rem)] md:w-[140px] h-9"><SelectValue placeholder="Canal" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos canais</SelectItem>
               <SelectItem value="whatsapp">WhatsApp</SelectItem>
@@ -218,7 +233,7 @@ export function AdminKommo() {
             </SelectContent>
           </Select>
           <Select value={statusFilter ?? "all"} onValueChange={(v) => setStatusFilter(v === "all" ? null : v)}>
-            <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectTrigger className="w-[calc(50%-0.25rem)] md:w-[150px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos status</SelectItem>
               {STATUS_OPTIONS.map((s) => (
@@ -227,70 +242,66 @@ export function AdminKommo() {
             </SelectContent>
           </Select>
           <Select value={ixcFilter} onValueChange={(v) => setIxcFilter(v as "all" | "cliente" | "novo")}>
-            <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="IXC" /></SelectTrigger>
+            <SelectTrigger className="w-[calc(50%-0.25rem)] md:w-[150px] h-9"><SelectValue placeholder="IXC" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos (IXC)</SelectItem>
               <SelectItem value="cliente">Já é cliente</SelectItem>
               <SelectItem value="novo">Não é cliente</SelectItem>
             </SelectContent>
           </Select>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal", !dateFrom && "text-slate-400")}>
-                <CalendarIcon className="h-4 w-4" />
-                {dateFrom ? format(dateFrom, "dd/MM/yy", { locale: ptBR }) : "De"}
+          <div className="flex gap-2 w-[calc(50%-0.25rem)] md:w-auto">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal flex-1 md:flex-initial", !dateFrom && "text-slate-400")}>
+                  <CalendarIcon className="h-4 w-4" />
+                  {dateFrom ? format(dateFrom, "dd/MM/yy", { locale: ptBR }) : "De"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar mode="single" selected={dateFrom} onSelect={setDateFrom} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+              </PopoverContent>
+            </Popover>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal flex-1 md:flex-initial", !dateTo && "text-slate-400")}>
+                  <CalendarIcon className="h-4 w-4" />
+                  {dateTo ? format(dateTo, "dd/MM/yy", { locale: ptBR }) : "Até"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar mode="single" selected={dateTo} onSelect={setDateTo} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+              </PopoverContent>
+            </Popover>
+            {(dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" className="h-9 px-2 text-slate-400" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>
+                <X className="h-4 w-4" />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar mode="single" selected={dateFrom} onSelect={setDateFrom} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
-            </PopoverContent>
-          </Popover>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className={cn("h-9 gap-2 font-normal", !dateTo && "text-slate-400")}>
-                <CalendarIcon className="h-4 w-4" />
-                {dateTo ? format(dateTo, "dd/MM/yy", { locale: ptBR }) : "Até"}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar mode="single" selected={dateTo} onSelect={setDateTo} initialFocus locale={ptBR} className={cn("p-3 pointer-events-auto")} />
-            </PopoverContent>
-          </Popover>
-          {(dateFrom || dateTo) && (
-            <Button variant="ghost" size="sm" className="h-9 px-2 text-slate-400" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>
-              <X className="h-4 w-4" />
-            </Button>
-          )}
-          <Button onClick={syncNow} disabled={syncing} size="sm" variant="outline" className="gap-2">
-            <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-            Sincronizar
-          </Button>
-          <Button onClick={() => setPilotOpen(true)} size="sm" className="gap-2 bg-emerald-600 hover:bg-emerald-500">
-            <Rocket className="h-4 w-4" />
-            Iniciar piloto Kommo
-          </Button>
+            )}
+          </div>
         </div>
       </div>
       <KommoPilotDialog open={pilotOpen} onOpenChange={setPilotOpen} />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 md:gap-3">
         {kpiCards.map(({ label, value, icon: Icon, color }) => (
-          <Card key={label} className="p-4 bg-slate-900/60 border-white/10">
-            <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-              <Icon className={`h-4 w-4 ${color}`} />
-              {label}
+          <Card key={label} className="p-3 md:p-4 bg-slate-900/60 border-white/10">
+            <div className="flex items-center gap-1.5 text-[10px] md:text-xs text-slate-400 mb-1">
+              <Icon className={`h-3.5 w-3.5 md:h-4 md:w-4 ${color}`} />
+              <span className="truncate">{label}</span>
             </div>
-            <div className={`text-2xl font-semibold ${color}`}>{value}</div>
+            <div className={`text-xl md:text-2xl font-semibold ${color}`}>{value}</div>
           </Card>
         ))}
-        <Card className="p-4 bg-slate-900/60 border-white/10">
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-            <CheckCircle2 className="h-4 w-4 text-emerald-300" /> Já cliente IXC
+        <Card className="p-3 md:p-4 bg-slate-900/60 border-white/10">
+          <div className="flex items-center gap-1.5 text-[10px] md:text-xs text-slate-400 mb-1">
+            <CheckCircle2 className="h-3.5 w-3.5 md:h-4 md:w-4 text-emerald-300" />
+            <span className="truncate">Já cliente IXC</span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-300">{jaClientes}</div>
+          <div className="text-xl md:text-2xl font-semibold text-emerald-300">{jaClientes}</div>
         </Card>
       </div>
+
 
       {/* Last sync */}
       {run && (
@@ -307,7 +318,7 @@ export function AdminKommo() {
         </div>
       )}
 
-      {/* Tabela */}
+      {/* Tabela / Cards */}
       <Card className="bg-slate-900/40 border-white/10 overflow-hidden">
         {loading ? (
           <div className="text-center py-12 text-slate-400">Carregando…</div>
@@ -320,87 +331,142 @@ export function AdminKommo() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-white/10 hover:bg-transparent">
-                  <TableHead className="text-slate-400">Canal</TableHead>
-                  <TableHead className="text-slate-400">Nome</TableHead>
-                  <TableHead className="text-slate-400">Telefone</TableHead>
-                  <TableHead className="text-slate-400">Data de contato</TableHead>
-                  <TableHead className="text-slate-400">IXC</TableHead>
-                  <TableHead className="text-slate-400">Valor</TableHead>
-                  <TableHead className="text-slate-400 text-right">Status Elis</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paginated.map((r) => {
-                  const name = r.contact?.name ?? r.lead?.name ?? `Lead #${r.lead_id}`;
-                  const phone = r.contact?.phone ?? r.contact?.phone_e164 ?? null;
-                  const dt = new Date(r.first_seen_at);
-                  const key = normName(name);
-                  const ixc = key ? ixcByName[key] : null;
-                  const price = r.lead?.price ? `R$ ${Number(r.lead.price).toLocaleString("pt-BR")}` : "—";
-                  return (
-                    <TableRow key={r.id} className="border-white/5 hover:bg-white/[0.02]">
-                      <TableCell>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-300">
+          <>
+            {/* Mobile: card list */}
+            <div className="md:hidden divide-y divide-white/5">
+              {paginated.map((r) => {
+                const name = r.contact?.name ?? r.lead?.name ?? `Lead #${r.lead_id}`;
+                const phone = r.contact?.phone ?? r.contact?.phone_e164 ?? null;
+                const dt = new Date(r.first_seen_at);
+                const key = normName(name);
+                const ixc = key ? ixcByName[key] : null;
+                const price = r.lead?.price ? `R$ ${Number(r.lead.price).toLocaleString("pt-BR")}` : null;
+                return (
+                  <div key={r.id} className="p-3 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 uppercase mb-0.5">
                           {channelIcon(r.channel)}
-                          <span className="capitalize">{r.channel ?? "—"}</span>
+                          <span>{r.channel ?? "—"}</span>
+                          <span className="text-slate-600">·</span>
+                          <span>{dt.toLocaleDateString("pt-BR")}</span>
                         </div>
-                      </TableCell>
-                      <TableCell className="text-sm text-slate-100 font-medium max-w-[260px] truncate">{name}</TableCell>
-                      <TableCell className="text-sm text-slate-300 font-mono">{formatPhone(phone)}</TableCell>
-                      <TableCell className="text-xs text-slate-400 whitespace-nowrap">
-                        {dt.toLocaleDateString("pt-BR")} <span className="text-slate-600">{dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
-                      </TableCell>
-                      <TableCell>
-                        {ixc ? (
-                          <Badge className="bg-emerald-500/20 text-emerald-200 border-emerald-500/30 gap-1">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Já é cliente
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="border-slate-600/50 text-slate-400">Novo</Badge>
-                        )}
-                        {ixc && (
-                          <div className="text-[10px] text-slate-500 mt-0.5">
-                            #{ixc.id_cliente} · {ixc.status_cliente ?? "—"}
+                        <div className="text-sm text-slate-100 font-medium truncate">{name}</div>
+                        <div className="text-xs text-slate-400 font-mono mt-0.5">{formatPhone(phone)}</div>
+                      </div>
+                      {ixc ? (
+                        <Badge className="bg-emerald-500/20 text-emerald-200 border-emerald-500/30 gap-1 shrink-0">
+                          <CheckCircle2 className="h-3 w-3" /> Cliente
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-slate-600/50 text-slate-400 shrink-0">Novo</Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs text-emerald-300">{price ?? <span className="text-slate-600">Sem valor</span>}</div>
+                      <Select
+                        disabled={busyRow === r.id}
+                        value={r.status_elis}
+                        onValueChange={(v) => changeStatus(r.id, v)}
+                      >
+                        <SelectTrigger className={`h-8 text-xs w-[150px] ${STATUS_COLOR[r.status_elis] ?? ""}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STATUS_OPTIONS.map((s) => (
+                            <SelectItem key={s.key} value={s.key} className="text-xs">{s.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop / tablet: tabela */}
+            <div className="hidden md:block overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-white/10 hover:bg-transparent">
+                    <TableHead className="text-slate-400">Canal</TableHead>
+                    <TableHead className="text-slate-400">Nome</TableHead>
+                    <TableHead className="text-slate-400">Telefone</TableHead>
+                    <TableHead className="text-slate-400">Data de contato</TableHead>
+                    <TableHead className="text-slate-400">IXC</TableHead>
+                    <TableHead className="text-slate-400">Valor</TableHead>
+                    <TableHead className="text-slate-400 text-right">Status Elis</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginated.map((r) => {
+                    const name = r.contact?.name ?? r.lead?.name ?? `Lead #${r.lead_id}`;
+                    const phone = r.contact?.phone ?? r.contact?.phone_e164 ?? null;
+                    const dt = new Date(r.first_seen_at);
+                    const key = normName(name);
+                    const ixc = key ? ixcByName[key] : null;
+                    const price = r.lead?.price ? `R$ ${Number(r.lead.price).toLocaleString("pt-BR")}` : "—";
+                    return (
+                      <TableRow key={r.id} className="border-white/5 hover:bg-white/[0.02]">
+                        <TableCell>
+                          <div className="flex items-center gap-1.5 text-xs text-slate-300">
+                            {channelIcon(r.channel)}
+                            <span className="capitalize">{r.channel ?? "—"}</span>
                           </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-emerald-300">{price}</TableCell>
-                      <TableCell className="text-right">
-                        <Select
-                          disabled={busyRow === r.id}
-                          value={r.status_elis}
-                          onValueChange={(v) => changeStatus(r.id, v)}
-                        >
-                          <SelectTrigger className={`h-8 text-xs w-[140px] ml-auto ${STATUS_COLOR[r.status_elis] ?? ""}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {STATUS_OPTIONS.map((s) => (
-                              <SelectItem key={s.key} value={s.key} className="text-xs">{s.label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-slate-100 font-medium max-w-[260px] truncate">{name}</TableCell>
+                        <TableCell className="text-sm text-slate-300 font-mono">{formatPhone(phone)}</TableCell>
+                        <TableCell className="text-xs text-slate-400 whitespace-nowrap">
+                          {dt.toLocaleDateString("pt-BR")} <span className="text-slate-600">{dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                        </TableCell>
+                        <TableCell>
+                          {ixc ? (
+                            <Badge className="bg-emerald-500/20 text-emerald-200 border-emerald-500/30 gap-1">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Já é cliente
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="border-slate-600/50 text-slate-400">Novo</Badge>
+                          )}
+                          {ixc && (
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              #{ixc.id_cliente} · {ixc.status_cliente ?? "—"}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs text-emerald-300">{price}</TableCell>
+                        <TableCell className="text-right">
+                          <Select
+                            disabled={busyRow === r.id}
+                            value={r.status_elis}
+                            onValueChange={(v) => changeStatus(r.id, v)}
+                          >
+                            <SelectTrigger className={`h-8 text-xs w-[140px] ml-auto ${STATUS_COLOR[r.status_elis] ?? ""}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {STATUS_OPTIONS.map((s) => (
+                                <SelectItem key={s.key} value={s.key} className="text-xs">{s.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </Card>
-      <div className="flex items-center justify-between text-xs text-slate-500">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
         <div>
           Mostrando {paginated.length > 0 ? (currentPage - 1) * PAGE_SIZE + 1 : 0}
           –{(currentPage - 1) * PAGE_SIZE + paginated.length} de {filtered.length}
           {filtered.length !== rows.length && <span className="text-slate-600"> (filtrado de {rows.length})</span>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           <Button
             variant="outline"
             size="sm"
@@ -424,6 +490,7 @@ export function AdminKommo() {
           </Button>
         </div>
       </div>
+
     </div>
   );
 }
