@@ -177,15 +177,22 @@ Deno.serve(async (req) => {
     const variantsList = Array.from(leadPhoneVariants);
     const existingClientPhones = new Set<string>();
     const activeConversationPhones = new Set<string>();
+    for (let from = 0; ; from += 1000) {
+      const { data: clients, error: clientsErr } = await admin
+        .from("installation_contacts")
+        .select("phone")
+        .not("phone", "is", null)
+        .range(from, from + 999);
+      if (clientsErr) throw clientsErr;
+      if (!clients?.length) break;
+      for (const c of clients as any[]) phoneVariants(c?.phone).forEach((p) => existingClientPhones.add(p));
+      if (clients.length < 1000) break;
+    }
     for (let i = 0; i < variantsList.length; i += 500) {
       const chunk = variantsList.slice(i, i + 500);
-      const [{ data: clients, error: clientsErr }, { data: convs, error: convErr }] = await Promise.all([
-        admin.from("installation_contacts").select("phone").in("phone", chunk),
+      const { data: convs, error: convErr } = await admin
         admin.from("whatsapp_conversations").select("phone,status,human_handoff").in("phone", chunk),
-      ]);
-      if (clientsErr) throw clientsErr;
       if (convErr) throw convErr;
-      for (const c of (clients ?? []) as any[]) phoneVariants(c?.phone).forEach((p) => existingClientPhones.add(p));
       for (const conv of (convs ?? []) as any[]) {
         if (conv?.human_handoff === true || !isClosedConversation(conv?.status)) {
           phoneVariants(conv?.phone).forEach((p) => activeConversationPhones.add(p));
