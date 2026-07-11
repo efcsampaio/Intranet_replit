@@ -118,7 +118,7 @@ export function KommoPilotDialog({ open, onOpenChange }: Props) {
               <Input
                 type="number" min={1} max={500} value={maxLeads}
                 onChange={(e) => setMaxLeads(Math.max(1, Math.min(500, Number(e.target.value) || 50)))}
-                className="w-28 h-9 mt-1"
+                className="w-28 h-9 mt-1 bg-slate-900 border-slate-700 text-slate-100 placeholder:text-slate-500"
               />
             </div>
             <Button onClick={runPreview} disabled={previewing} className="gap-2 h-9">
