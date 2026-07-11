@@ -225,6 +225,7 @@ Deno.serve(async (req) => {
       const variants = phoneVariants(phone);
       if (Array.from(variants).some((p) => clientPhones.has(p))) { counts.is_client_phone++; continue; }
       if (Array.from(variants).some((p) => activeConversationPhones.has(p))) { counts.active_conversation++; continue; }
+      if (Array.from(variants).some((p) => activeRenovPhones.has(p))) { counts.active_renovacao++; continue; }
       if (bl.has({ phone, clientId: null, contractId: null })) { counts.blacklist++; continue; }
       if (cooldownPhones.has(phone)) { counts.cooldown++; continue; }
 
