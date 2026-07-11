@@ -207,7 +207,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const counts = { candidates: opportunities.length, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, active_conversation: 0, blacklist: 0, cooldown: 0, kept: 0 };
+    const counts = { candidates: opportunities.length, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, active_conversation: 0, active_renovacao: 0, blacklist: 0, cooldown: 0, kept: 0 };
     const kept: Array<{
       opp_id: string; lead_id: number; name: string; phone: string; first_seen_at: string; variant: "A" | "B"; first_name: string | null;
     }> = [];
