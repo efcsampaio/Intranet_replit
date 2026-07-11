@@ -186,10 +186,12 @@ export function KommoPilotDialog({ open, onOpenChange }: Props) {
                     {preview!.variant_split.A > 0 && <span className="text-red-400">*</span>}
                   </label>
                   <Select value={tplA} onValueChange={setTplA}>
-                    <SelectTrigger className="h-9 mt-1"><SelectValue placeholder="Selecionar…" /></SelectTrigger>
-                    <SelectContent>
+                    <SelectTrigger className="h-9 mt-1 bg-slate-900 border-slate-700 text-slate-100 data-[placeholder]:text-slate-500">
+                      <SelectValue placeholder="Selecionar…" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-900 border-slate-700 text-slate-100">
                       {templates.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>{t.meta_name}</SelectItem>
+                        <SelectItem key={t.id} value={t.id} className="focus:bg-slate-800 focus:text-slate-100">{t.meta_name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
