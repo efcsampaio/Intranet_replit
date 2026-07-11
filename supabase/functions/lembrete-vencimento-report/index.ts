@@ -320,6 +320,24 @@ Deno.serve(async (req) => {
     );
 
     const { startISO, endISO, label, dateISO } = daySPRange(specificDate);
+
+    // Guard: só envia relatório em dias em que a campanha D-1 está agendada
+    // (véspera das grandes datas 5/10/15/23/30). Fonte: dispatch_calendar_schedule.
+    if (!isAdhoc && !force) {
+      const { data: sched } = await admin
+        .from("dispatch_calendar_schedule")
+        .select("id, status")
+        .eq("campaign_key", "lembrete_d1")
+        .eq("scheduled_date", dateISO)
+        .in("status", ["planned", "running", "done"])
+        .limit(1);
+      if (!sched || sched.length === 0) {
+        return new Response(JSON.stringify({
+          ok: true, skipped: "no_campaign_today",
+          reason: `sem campanha 'lembrete_d1' agendada para ${dateISO}`,
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
     const now = new Date();
     const oneHourAgoISO = new Date(now.getTime() - 60 * 60_000).toISOString();
     const nowISO = now.toISOString();
