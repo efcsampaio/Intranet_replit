@@ -233,7 +233,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [dispatching, setDispatching] = useState(false);
 
   const currentCampaign = campaigns.find((c) => c.id === campaignId);
-  const canDispatch = !!currentCampaign?.pilot_mode && currentCampaign.status !== "finished";
+  const canDispatch = !!currentCampaign?.pilot_mode;
 
   const dispatchBatch = async () => {
     setDispatching(true);
@@ -749,11 +749,11 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 {" • Atualização automática a cada 10s."}
               </p>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
               <select
                 value={campaignId}
                 onChange={(e) => setCampaignId(e.target.value)}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-1 focus:ring-cyan-500/50 max-w-[380px]"
+                className="w-full sm:w-auto rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-1 focus:ring-cyan-500/50 max-w-full sm:max-w-[380px]"
                 title="Trocar campanha"
               >
                 {campaigns.length === 0 && (
@@ -772,7 +772,7 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                 <button
                   onClick={dispatchBatch}
                   disabled={dispatching}
-                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
                   title="Dispara o próximo lote imediatamente"
                 >
                   <Send className="h-3.5 w-3.5" />
