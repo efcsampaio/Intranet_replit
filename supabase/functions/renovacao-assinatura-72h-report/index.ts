@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     // Outreaches do template no dia
     const { data: outs } = await admin
       .from("renovacao_outreach")
-      .select("status, sent_at, phone")
+      .select("status, sent_at, phone, button_clicked, replied_at")
       .eq("template_name", TEMPLATE)
       .gte("sent_at", startISO)
       .lt("sent_at", endISO);
@@ -73,22 +73,23 @@ Deno.serve(async (req) => {
     const dia = calc(rows);
     const hora = calc(rowsHora);
 
-    // Interações (respostas do cliente na fila renov_ia após envio)
-    const interCount = async (ok: any[], since: string) => {
-      const phones = Array.from(new Set(ok.map((o: any) => o.phone))).filter(Boolean);
-      if (!phones.length) return 0;
-      const { data: convs } = await admin
-        .from("whatsapp_conversations").select("id, phone")
-        .in("phone", phones).eq("queue_key", "renov_ia");
-      const ids = (convs || []).map((c: any) => c.id);
-      if (!ids.length) return 0;
-      const { data: msgs } = await admin
-        .from("whatsapp_messages").select("conversation_id")
-        .in("conversation_id", ids).in("role", ["user", "client"]).gte("created_at", since);
-      return new Set((msgs || []).map((m: any) => m.conversation_id)).size;
+    // Breakdown de interações por tipo:
+    //  - Botão "Assinar Agora" (button_clicked = 'assinar_agora')
+    //  - Botão "Não quero o presente" (button_clicked = 'recusa_presente')
+    //  - Resposta em texto livre (replied_at preenchido sem botão)
+    const breakdown = (rs: any[]) => {
+      let assinar = 0, recusa = 0, textoLivre = 0;
+      for (const o of rs) {
+        const btn = o.button_clicked;
+        if (btn === "assinar_agora") assinar++;
+        else if (btn === "recusa_presente") recusa++;
+        else if (o.replied_at) textoLivre++;
+      }
+      return { assinar, recusa, textoLivre, total: assinar + recusa + textoLivre };
     };
-    const interDia = await interCount(dia.ok, startISO);
-    const interHora = await interCount(hora.ok, startHourISO);
+    const intDia = breakdown(dia.ok);
+    const intHora = breakdown(hora.ok);
+
 
     // Recusas do dia
     const { count: recusasDia } = await admin
@@ -156,13 +157,17 @@ Deno.serve(async (req) => {
       `🎁 *Assinatura 72h+ (Cecília) — ${hhmm} (SP)*\n\n` +
       `⏱ *Última hora*\n` +
       `Disparos: *${hora.total}* | Falhas: ${hora.falhas}\n` +
-      `Interações: *${interHora}* (${pct(interHora, hora.total)}%)\n\n` +
+      `Interações: *${intHora.total}* (${pct(intHora.total, hora.total)}%)\n` +
+      `   ✍️ Assinar Agora: ${intHora.assinar} · 🚫 Não quero: ${intHora.recusa} · 💬 Texto livre: ${intHora.textoLivre}\n\n` +
       `📅 *Acumulado ${label}*\n` +
       `Disparos: *${dia.total}* | Falhas: ${dia.falhas}\n` +
-      `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
+      `Interações: *${intDia.total}* (${pct(intDia.total, dia.total)}%)\n` +
+      `   ✍️ Assinar Agora (botão): ${intDia.assinar}\n` +
+      `   🚫 Não quero o presente (botão): ${intDia.recusa}\n` +
+      `   💬 Resposta em texto livre: ${intDia.textoLivre}\n\n` +
       `✅ Assinaturas atribuíveis (Cecília 72h): *${assinAtrib}*\n` +
       `📄 Assinaturas no dia (geral): *${assinDiaGeral ?? 0}*\n` +
-      `🚫 Recusas (não quero o presente): *${recusasDia ?? 0}*\n\n` +
+      `🚫 Recusas confirmadas (contrato marcado): *${recusasDia ?? 0}*\n\n` +
       `📥 Fila restante elegível (AA 72h+): *${fila}*`;
 
     const creds = getCloudCredentials();
