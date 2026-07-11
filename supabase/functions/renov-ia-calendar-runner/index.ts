@@ -257,6 +257,55 @@ Deno.serve(async (req) => {
                && (pending2a - (actions.find(a => a.kind === "2a")?.qty ?? 0)) <= 0;
   if (doneAll) {
     await admin.from("dispatch_calendar_schedule").update({ status: "done" }).eq("id", row.id);
+
+    // Cool-down automático 60d: para cada plan_group processado hoje, verifica
+    // se ainda existem contratos elegíveis não alcançados (sem outreach nos
+    // últimos 60d). Se sim, agenda retomada 60 dias à frente.
+    try {
+      const groupsHoje = Array.from(new Set(segments.map(s => s.plan_group)));
+      for (const g of groupsHoje) {
+        const planos = PLAN_NAMES[g];
+        // Conta contratos elegíveis do grupo que nunca receberam Cecilia (proxy simples)
+        const { count: leftover } = await admin
+          .from("contratos_renovacao")
+          .select("id", { count: "exact", head: true })
+          .in("plano_nome", planos)
+          .eq("status_contrato", "ativo")
+          .is("renovado_em", null);
+
+        if ((leftover ?? 0) > 0) {
+          // já enviados a algum contato desses planos nos últimos 60d
+          const cutoff = new Date();
+          cutoff.setDate(cutoff.getDate() - 60);
+          const { data: recentes } = await admin
+            .from("renovacao_outreach")
+            .select("ixc_contrato_id")
+            .eq("persona", "Cecilia")
+            .gte("sent_at", cutoff.toISOString())
+            .limit(50000);
+          const alreadyReached = new Set((recentes ?? []).map((r: any) => r.ixc_contrato_id));
+          const notReached = Math.max(0, (leftover ?? 0) - alreadyReached.size);
+          if (notReached > 0) {
+            const future = new Date(`${today}T00:00:00-03:00`);
+            future.setDate(future.getDate() + 60);
+            const iso = future.toISOString().slice(0, 10);
+            await admin.from("dispatch_calendar_schedule").upsert({
+              campaign_key: "renov_ia",
+              scheduled_date: iso,
+              cap: Math.min(HARD_CAP_DAY, notReached),
+              window_start: "10:00",
+              window_end: "17:00",
+              status: "planned",
+              auto_generated: true,
+              notes: `Cool-down 60d automático — ${g} (${notReached} restantes de ${today}). 1ª chamada.`,
+            }, { onConflict: "campaign_key,scheduled_date" });
+            summary.dispatch_results.push({ cooldown_60d: { plan_group: g, iso, qty: notReached } });
+          }
+        }
+      }
+    } catch (e) {
+      summary.dispatch_results.push({ cooldown_error: String(e) });
+    }
   }
 
   return new Response(JSON.stringify(summary), {
