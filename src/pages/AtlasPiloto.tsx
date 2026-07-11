@@ -230,6 +230,29 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos" | "enriquecidos" | "score_enriq" | "reposicionar">(null);
   const [howOpen, setHowOpen] = useState(false);
   const [howInitialSection, setHowInitialSection] = useState<"intelligence" | undefined>(undefined);
+  const [dispatching, setDispatching] = useState(false);
+
+  const currentCampaign = campaigns.find((c) => c.id === campaignId);
+  const canDispatch = !!currentCampaign?.pilot_mode && currentCampaign.status !== "finished";
+
+  const dispatchBatch = async () => {
+    setDispatching(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("atlas-maestro-pilot-dispatch-batch", {
+        body: { campaign_id: campaignId, force: true },
+      });
+      if (error) throw error;
+      const sent = (data as any)?.sent ?? 0;
+      const failed = (data as any)?.failed ?? 0;
+      const mode = (data as any)?.mode ?? "-";
+      alert(`Lote disparado: ${sent} enviados · ${failed} falhas (${mode})`);
+      setLastRefresh(new Date());
+    } catch (e: any) {
+      alert(`Falha ao disparar lote: ${String(e?.message ?? e)}`);
+    } finally {
+      setDispatching(false);
+    }
+  };
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
@@ -363,7 +386,10 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
         const cands = phoneCandidates(phone);
         if (cands.some((p) => realByPhone.has(p))) continue;
         const ref = l?.lead_ref ?? {};
-        const stage = String(l?.current_stage ?? "NOVO").toUpperCase();
+        const stageRaw = String(l?.current_stage ?? "NOVO").toLowerCase();
+        const stage = stageRaw.toUpperCase();
+        // Considera "disparado" qualquer stage que não seja pendente/selecionado
+        const dispatched = !["selecionado", "pending", "novo", ""].includes(stageRaw);
         synthetic.push({
           id: synthId--,
           cpf: phone,
@@ -375,8 +401,8 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
           status: stage === "SELECIONADO" ? "NOVO" : stage,
           score: null,
           intent_score: 0,
-          first_contact_at: null,
-          last_contact_at: null,
+          first_contact_at: dispatched ? (l?.created_at ?? null) : null,
+          last_contact_at: dispatched ? (l?.created_at ?? null) : null,
           created_at: l?.created_at ?? null,
           notes: null,
           handoff_at: null, handoff_summary: null, handoff_intent: null,
@@ -742,6 +768,17 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                   <option value={campaignId}>Campanha atual (fora da lista)</option>
                 )}
               </select>
+              {canDispatch && (
+                <button
+                  onClick={dispatchBatch}
+                  disabled={dispatching}
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
+                  title="Dispara o próximo lote imediatamente"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {dispatching ? "Disparando…" : "Disparar próximo lote"}
+                </button>
+              )}
               <button
                 onClick={() => { setHowInitialSection(undefined); setHowOpen(true); }}
                 className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
