@@ -1465,6 +1465,149 @@ Deno.serve(async (req) => {
       console.warn("[webhook] k2cob other-pay handling failed:", e);
     }
 
+    // === Botões da campanha "Assinatura 72h+" (template renov_ia_assinatura_72h) ===
+    // Botões: "Assinar Agora" | "Não quero o presente"
+    // - Assinar Agora → passa a Cecília com contexto de assinatura (passo-a-passo)
+    // - Não quero → agradece + contatos + reverte plano no IXC + cool 120d + encerra
+    try {
+      const rawNormA = text.trim().toLowerCase();
+      const isAssinarAgora = /(assinar\s*agora|✍️?\s*assinar|quero\s*assinar|vou\s*assinar)/.test(rawNormA);
+      const isRecusaPresente = /(n[aã]o\s*quero\s*o?\s*presente|n[aã]o\s*quero\s*presente|recusar\s*presente|dispenso\s*o?\s*presente|n[aã]o\s*aceito\s*o?\s*presente)/.test(rawNormA);
+
+      if (isAssinarAgora || isRecusaPresente) {
+        const phoneVariants = Array.from(new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]));
+        const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+        const { data: outreach } = await admin
+          .from("renovacao_outreach")
+          .select("id, renovacao_id, ixc_contrato_id")
+          .in("phone", phoneVariants)
+          .gte("sent_at", sixtyDaysAgo)
+          .order("sent_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const nowIso = new Date().toISOString();
+        const SB_URL = Deno.env.get("SUPABASE_URL")!;
+        const SB_SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+        const WA_PHONE_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+        const button = isAssinarAgora ? "assinar_agora" : "recusa_presente";
+
+        if (outreach?.id) {
+          await admin.from("renovacao_outreach").update({
+            status: "replied", replied_at: nowIso, button_clicked: button,
+          }).eq("id", outreach.id);
+        }
+
+        if (isAssinarAgora) {
+          // Passa pra Cecília com contexto claro — ela orienta passo-a-passo
+          try {
+            await fetch(`${SB_URL}/functions/v1/renovacao-ai-respond`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+              body: JSON.stringify({
+                conversation_id: conversationId,
+                phone,
+                user_text: "[BOTÃO] Assinar Agora — quero passo-a-passo para assinar o contrato do meu presente de +100 Mega.",
+              }),
+            });
+          } catch (e) { console.warn("[webhook] cecilia (assinar_agora) falhou:", e); }
+
+          if (outreach?.renovacao_id) {
+            await admin.from("contratos_renovacao")
+              .update({ status_negociacao: "em_negociacao", ultimo_contato_at: nowIso })
+              .eq("id", outreach.renovacao_id);
+          }
+          return new Response(JSON.stringify({ ok: true, assinatura_button: button, conversation_id: conversationId }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+
+        // === Recusa: "Não quero o presente" ===
+        // 1) Agradece + reforça gratidão + números de contato
+        const contatos = "Suporte: (85) 3333-2000\nWhatsApp central: (85) 98111-2000\nCentral do assinante: https://sistemak2.com.br/central_assinante_web/login";
+        const replyText = `Tudo bem 💙 Agradecemos muito por confiar na K2 Network! Ficamos gratos por te ter em nossa base há tanto tempo.\n\nCaso precise de qualquer coisa, é só nos chamar:\n\n${contatos}\n\nMuito obrigado! 🙏`;
+
+        try {
+          if (WA_TOKEN && WA_PHONE_ID) {
+            await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ messaging_product: "whatsapp", to: phone, type: "text", text: { body: replyText, preview_url: false } }),
+            });
+            await admin.from("whatsapp_messages").insert({
+              conversation_id: conversationId, role: "assistant", content: replyText,
+              metadata: { kind: "renovacao_recusa_presente", outreach_id: outreach?.id || null },
+            });
+          }
+        } catch (e) { console.warn("[webhook] recusa_presente reply failed:", e); }
+
+        // 2) Reverte plano no IXC (só se houver snapshot 'before')
+        let revertResult: any = { skipped: true };
+        const ixcId = outreach?.ixc_contrato_id
+          ? String(outreach.ixc_contrato_id)
+          : null;
+        if (ixcId) {
+          try {
+            const r = await fetch(`${SB_URL}/functions/v1/renovacao-ixc-revert-contract`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${SB_SR}` },
+              body: JSON.stringify({ ixc_contrato_id: ixcId, reason: "cliente_recusou_presente_botao" }),
+            });
+            revertResult = await r.json().catch(() => ({ ok: false }));
+          } catch (e) {
+            console.warn("[webhook] revert-contract falhou:", e);
+            revertResult = { ok: false, error: String((e as any)?.message || e) };
+          }
+        }
+
+        // 3) Marca contrato: recusa + cooldown 120d + encerra IA
+        if (outreach?.renovacao_id) {
+          const cooldownUntil = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString();
+          await admin.from("contratos_renovacao").update({
+            status_negociacao: "encerrado",
+            assinatura_recusada_at: nowIso,
+            renovacao_cooldown_until: cooldownUntil,
+            proxima_tentativa_at: cooldownUntil,
+            ultimo_contato_at: nowIso,
+          }).eq("id", outreach.renovacao_id);
+        }
+
+        // 4) Programa reabordagem em 120d no calendário de dispatch
+        try {
+          const in120 = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          await admin.from("dispatch_calendar_lead_carryover").insert({
+            campaign_key: "renovacao",
+            lead_ref: ixcId || phone,
+            from_date: nowIso.slice(0, 10),
+            to_date: in120,
+            reason: "recusou_presente_cool_120d",
+            mailling: { source: "renov_ia_assinatura_72h_recusa", phone, outreach_id: outreach?.id || null },
+          }).select().maybeSingle().catch(() => {});
+        } catch (e) { console.warn("[webhook] carryover 120d insert falhou:", e); }
+
+        // 5) Encerra conversa (fecha a IA)
+        try {
+          await admin.from("whatsapp_conversations").update({
+            status: "closed",
+            outcome: "renovacao_recusa_presente",
+            closed_at: nowIso,
+            closing_note: "Cliente recusou o presente de +100 Mega via botão. Cooldown 120d.",
+            updated_at: nowIso,
+          }).eq("id", conversationId);
+        } catch {}
+
+
+
+        return new Response(JSON.stringify({
+          ok: true, assinatura_button: button, conversation_id: conversationId,
+          revert: revertResult, cooldown_days: 120,
+        }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    } catch (e) {
+      console.warn("[webhook] assinatura_72h button handling failed:", e);
+    }
+
+
     // === Botões da campanha de Renovação (template renovacao_presente_mega_v1) ===
     // Botões: "Quero meu presente" | "Falar com atendente" | "Agora não"
     // - 1+2 → encerra IA, roteia para fila Renovação (persona Cecilia) em K2Talks
