@@ -95,11 +95,29 @@ Deno.serve(async (req) => {
       .from("contratos_renovacao").select("id", { count: "exact", head: true })
       .gte("assinatura_recusada_at", startISO).lt("assinatura_recusada_at", endISO);
 
-    // Assinaturas concluídas hoje (saíram de AA)
-    const { count: assinDia } = await admin
+    // Assinaturas concluídas hoje (geral, via data_assinatura do IXC)
+    const { count: assinDiaGeral } = await admin
       .from("contratos_renovacao").select("id", { count: "exact", head: true })
-      .eq("status_negociacao", "renovado").eq("status_internet", "A")
-      .gte("updated_at", startISO).lt("updated_at", endISO);
+      .gte("data_assinatura", startISO).lt("data_assinatura", endISO);
+
+    // Assinaturas ATRIBUÍVEIS à Cecília 72h+ (recebeu template nos últimos 7d E assinou hoje)
+    let assinAtrib = 0;
+    try {
+      const since7d = new Date(Date.now() - 7 * 86_400_000).toISOString();
+      const { data: outs7d } = await admin
+        .from("renovacao_outreach")
+        .select("ixc_contrato_id")
+        .eq("template_name", TEMPLATE)
+        .gte("sent_at", since7d);
+      const cids = Array.from(new Set((outs7d || []).map((o: any) => String(o.ixc_contrato_id)).filter(Boolean)));
+      for (let i = 0; i < cids.length; i += 200) {
+        const { count } = await admin
+          .from("contratos_renovacao").select("id", { count: "exact", head: true })
+          .in("ixc_contrato_id", cids.slice(i, i + 200))
+          .gte("data_assinatura", startISO).lt("data_assinatura", endISO);
+        assinAtrib += count || 0;
+      }
+    } catch (_) { /* ignore */ }
 
     // Fila restante elegível (AA + 72h+ + sem cooldown + sem recusa)
     const { data: cohort } = await admin
@@ -142,7 +160,8 @@ Deno.serve(async (req) => {
       `📅 *Acumulado ${label}*\n` +
       `Disparos: *${dia.total}* | Falhas: ${dia.falhas}\n` +
       `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
-      `✅ Assinaturas concluídas: *${assinDia ?? 0}*\n` +
+      `✅ Assinaturas atribuíveis (Cecília 72h): *${assinAtrib}*\n` +
+      `📄 Assinaturas no dia (geral): *${assinDiaGeral ?? 0}*\n` +
       `🚫 Recusas (não quero o presente): *${recusasDia ?? 0}*\n\n` +
       `📥 Fila restante elegível (AA 72h+): *${fila}*`;
 
