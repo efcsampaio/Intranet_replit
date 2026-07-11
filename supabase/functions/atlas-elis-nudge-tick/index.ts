@@ -12,7 +12,7 @@
 // Não roda fora do horário comercial (usa business-hours-followup pra retomada em D+1).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
+import { getLembreteCredentials, getCloudCredentials, sendText, sanitizePhone } from "../_shared/whatsapp-cloud.ts";
 import { loadBlacklist } from "../_shared/blacklist.ts";
 import { isWithinBusinessHours } from "../_shared/business-hours.ts";
 
@@ -203,7 +203,7 @@ Deno.serve(async (req) => {
     }
 
     const blacklist = await loadBlacklist(admin);
-    const creds = getCloudCredentials();
+    const creds = getLembreteCredentials() ?? getCloudCredentials();
     if (!creds) {
       return new Response(JSON.stringify({ error: "no_whatsapp_creds", closed: closed.length }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
