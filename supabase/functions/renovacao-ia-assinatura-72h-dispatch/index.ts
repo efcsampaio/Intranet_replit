@@ -97,6 +97,14 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Ordena cohort pelos MAIS ANTIGOS (primeira outreach mais antiga primeiro).
+    // Quem não tem outreach vai pro fim.
+    (cohort as any[])?.sort((a, b) => {
+      const ka = firstSentAtByContrato.get(String(a.ixc_contrato_id)) || "9999";
+      const kb = firstSentAtByContrato.get(String(b.ixc_contrato_id)) || "9999";
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+
     const results: any[] = [];
     let sent = 0, dry = 0, processed = 0;
 
