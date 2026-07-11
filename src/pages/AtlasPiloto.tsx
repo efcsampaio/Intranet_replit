@@ -768,6 +768,17 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
                   <option value={campaignId}>Campanha atual (fora da lista)</option>
                 )}
               </select>
+              {canDispatch && (
+                <button
+                  onClick={dispatchBatch}
+                  disabled={dispatching}
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
+                  title="Dispara o próximo lote imediatamente"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {dispatching ? "Disparando…" : "Disparar próximo lote"}
+                </button>
+              )}
               <button
                 onClick={() => { setHowInitialSection(undefined); setHowOpen(true); }}
                 className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
