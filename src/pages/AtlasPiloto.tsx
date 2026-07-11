@@ -316,19 +316,19 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
 
     let oppsPromise: Promise<any>;
     if (cpfs.length > 0) {
-      oppsPromise = baseOppsQuery().in("cpf", cpfs);
+      oppsPromise = Promise.resolve(baseOppsQuery().in("cpf", cpfs));
     } else if (isKommoCampaign) {
       if (leadPhoneCandidates.length > 0) {
         const orExpr = [
           `whatsapp.in.(${leadPhoneCandidates.join(",")})`,
           `telefone.in.(${leadPhoneCandidates.join(",")})`,
         ].join(",");
-        oppsPromise = baseOppsQuery().or(orExpr);
+        oppsPromise = Promise.resolve(baseOppsQuery().or(orExpr));
       } else {
         oppsPromise = Promise.resolve({ data: [], error: null });
       }
     } else if (currentNap) {
-      oppsPromise = baseOppsQuery().eq("nap_id", currentNap);
+      oppsPromise = Promise.resolve(baseOppsQuery().eq("nap_id", currentNap));
     } else {
       oppsPromise = Promise.resolve({ data: [], error: null });
     }
