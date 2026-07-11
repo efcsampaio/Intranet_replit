@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     // Outreaches do template no dia
     const { data: outs } = await admin
       .from("renovacao_outreach")
-      .select("status, sent_at, phone")
+      .select("status, sent_at, phone, button_clicked, replied_at")
       .eq("template_name", TEMPLATE)
       .gte("sent_at", startISO)
       .lt("sent_at", endISO);
