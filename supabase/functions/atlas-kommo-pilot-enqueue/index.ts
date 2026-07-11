@@ -164,6 +164,7 @@ Deno.serve(async (req) => {
 
       const key = normName(name);
       if (key && ixcHits.has(key)) { counts.is_client++; continue; }
+      if (clientPhones.has(phone)) { counts.is_client_phone++; continue; }
       if (bl.has({ phone, clientId: null, contractId: null })) { counts.blacklist++; continue; }
       if (cooldownPhones.has(phone)) { counts.cooldown++; continue; }
 
