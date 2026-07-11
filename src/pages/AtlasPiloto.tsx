@@ -251,10 +251,10 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   }, [lastRefresh]);
 
   const load = useCallback(async () => {
-    // 1) Obtém leads da campanha selecionada -> CPFs alvo
+    // 1) Obtém leads da campanha selecionada -> CPFs alvo (e telefones, p/ campanhas Kommo)
     const { data: campLeads } = await supabase
       .from("atlas_campaign_leads")
-      .select("lead_ref,template_id")
+      .select("lead_ref,template_id,phone,whatsapp")
       .eq("campaign_id", campaignId)
       .limit(2000);
     const cpfs = Array.from(new Set(
@@ -286,25 +286,55 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
       setTemplateNames({});
     }
 
-
-
-    // 2) Descobre NAP principal da campanha (para header + fallback)
+    // 2) Descobre origem + NAP da campanha (para header + fallback)
     const { data: campRow } = await supabase
       .from("atlas_campaigns")
-      .select("source_nap_id")
+      .select("source,source_nap_id")
       .eq("id", campaignId)
       .maybeSingle();
-    const currentNap = (campRow as any)?.source_nap_id ?? DEFAULT_NAP_ID;
-    setNapId(currentNap);
+    const campSource = String((campRow as any)?.source ?? "");
+    const isKommoCampaign = campSource.startsWith("kommo");
+    // Só usa DEFAULT_NAP_ID como fallback para campanhas de radar/NAP.
+    // Campanhas Kommo NÃO têm nap_id — nunca cair no NAP default (senão os
+    // cards passam a mostrar opps de outras campanhas do NAP 1096).
+    const currentNap = (campRow as any)?.source_nap_id
+      ?? (isKommoCampaign ? null : DEFAULT_NAP_ID);
+    setNapId(currentNap ?? "");
 
-    // 3) Opportunities: por CPF quando houver leads; fallback por nap_id
-    const oppsQuery = supabase
+    // 3) Opportunities: por CPF quando houver; por NAP para radar; por telefone p/ Kommo.
+    const baseOppsQuery = () => supabase
       .from("atlas_opportunities")
       .select("id,cpf,nome,idade,telefone,whatsapp,logradouro,numero,bairro,cidade,cep,status,score,intent_score,first_contact_at,last_contact_at,created_at,notes,handoff_at,handoff_summary,handoff_intent,handoff_suggested_plan,handoff_conversation_id,converted_at,current_provider,main_complaints,contract_status,willingness_to_change,best_contact_window,enrichment_score,enriched_at,reposition_scheduled_at,reposition_count,last_repositioned_at")
       .order("last_contact_at", { ascending: false, nullsFirst: false })
       .limit(500);
+
+    const leadPhoneCandidates = Array.from(new Set(
+      (campLeads ?? [])
+        .flatMap((l: any) => phoneCandidates(l?.whatsapp || l?.phone))
+        .filter(Boolean),
+    ));
+
+    let oppsPromise: Promise<any>;
+    if (cpfs.length > 0) {
+      oppsPromise = baseOppsQuery().in("cpf", cpfs);
+    } else if (isKommoCampaign) {
+      if (leadPhoneCandidates.length > 0) {
+        const orExpr = [
+          `whatsapp.in.(${leadPhoneCandidates.join(",")})`,
+          `telefone.in.(${leadPhoneCandidates.join(",")})`,
+        ].join(",");
+        oppsPromise = baseOppsQuery().or(orExpr);
+      } else {
+        oppsPromise = Promise.resolve({ data: [], error: null });
+      }
+    } else if (currentNap) {
+      oppsPromise = baseOppsQuery().eq("nap_id", currentNap);
+    } else {
+      oppsPromise = Promise.resolve({ data: [], error: null });
+    }
+
     const [oppsRes, evRes] = await Promise.all([
-      cpfs.length > 0 ? oppsQuery.in("cpf", cpfs) : oppsQuery.eq("nap_id", currentNap),
+      oppsPromise,
       supabase
         .from("atlas_campaign_events")
         .select("id,event_type,payload,created_at")
