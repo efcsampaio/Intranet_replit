@@ -5,7 +5,8 @@
 //   - canal = 'whatsapp'
 //   - first_seen_at < now() - 15 dias
 //   - status_elis NOT IN ('vendido','handoff','pronto_para_venda')
-//   - lead.name não bate com nenhum cliente ativo do IXC (RPC match_ixc_by_names)
+//   - lead.name/telefone não bate com cliente já existente na base
+//   - telefone sem conversa ativa em aberto no WhatsApp
 //   - telefone válido (E.164 BR)
 //   - não está na crm_blacklist / crm_optout
 //   - cooldown 60d: sem envio anterior em crm_outbound_log com queue_key='kommo_reengaje'
@@ -56,6 +57,21 @@ function firstNameOk(name: string | null | undefined): string | null {
   return first;
 }
 
+function phoneVariants(phone: string | null | undefined) {
+  const digits = String(phone ?? "").replace(/\D+/g, "");
+  const variants = new Set<string>();
+  if (!digits) return variants;
+  variants.add(digits);
+  if (digits.startsWith("55") && digits.length > 11) variants.add(digits.slice(2));
+  else variants.add(`55${digits}`);
+  return variants;
+}
+
+function isClosedConversation(status: string | null | undefined) {
+  return ["closed", "encerrada", "encerrado", "finalizada", "finalizado", "finished", "resolved", "resolvida", "resolvido"]
+    .includes(String(status ?? "").trim().toLowerCase());
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
@@ -83,7 +99,7 @@ Deno.serve(async (req) => {
     if (opportunities.length === 0) {
       return new Response(JSON.stringify({
         mode, kept: 0, sample: [],
-        counts: { candidates: 0, no_phone: 0, invalid_phone: 0, is_client: 0, blacklist: 0, cooldown: 0, kept: 0 },
+        counts: { candidates: 0, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, active_conversation: 0, blacklist: 0, cooldown: 0, kept: 0 },
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
@@ -122,6 +138,29 @@ Deno.serve(async (req) => {
       .gte("sent_at", cooldownSince);
     const cooldownPhones = new Set<string>((recentSends ?? []).map((r: any) => String(r.phone)));
 
+    // Conversas ativas/handoff em qualquer fluxo da K2 Network: não reabordar.
+    const candidatePhoneVariants = new Set<string>();
+    for (const c of (contacts ?? []) as any[]) {
+      const phone = normalizeBlacklistPhone(c?.phone_e164 ?? c?.phone ?? "");
+      if (!phone) continue;
+      phoneVariants(phone).forEach((p) => candidatePhoneVariants.add(p));
+    }
+    const activeConversationPhones = new Set<string>();
+    const candidatePhoneList = Array.from(candidatePhoneVariants);
+    for (let i = 0; i < candidatePhoneList.length; i += 500) {
+      const chunk = candidatePhoneList.slice(i, i + 500);
+      const { data: convs, error } = await admin
+        .from("whatsapp_conversations")
+        .select("phone,status,human_handoff")
+        .in("phone", chunk);
+      if (error) throw error;
+      for (const conv of (convs ?? []) as any[]) {
+        if (conv?.human_handoff === true || !isClosedConversation(conv?.status)) {
+          phoneVariants(conv?.phone).forEach((p) => activeConversationPhones.add(p));
+        }
+      }
+    }
+
     // 4b) Telefones de clientes K2 (installation_contacts) — dedup por telefone.
     // Nome no Kommo é apelido/primeiro nome e não bate com cadastro IXC; a única
     // fonte confiável para "já é cliente" é o telefone. Buscamos em blocos pra
@@ -140,16 +179,13 @@ Deno.serve(async (req) => {
         for (const r of rows as any[]) {
           const digits = String(r.phone ?? "").replace(/\D+/g, "");
           if (!digits) continue;
-          clientPhones.add(digits);
-          // aceita tanto com quanto sem prefixo 55
-          if (digits.startsWith("55") && digits.length > 11) clientPhones.add(digits.slice(2));
-          else clientPhones.add("55" + digits);
+          phoneVariants(digits).forEach((p) => clientPhones.add(p));
         }
         if (rows.length < pageSize) break;
       }
     }
 
-    const counts = { candidates: opportunities.length, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, blacklist: 0, cooldown: 0, kept: 0 };
+    const counts = { candidates: opportunities.length, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, active_conversation: 0, blacklist: 0, cooldown: 0, kept: 0 };
     const kept: Array<{
       opp_id: string; lead_id: number; name: string; phone: string; first_seen_at: string; variant: "A" | "B"; first_name: string | null;
     }> = [];
@@ -164,7 +200,9 @@ Deno.serve(async (req) => {
 
       const key = normName(name);
       if (key && ixcHits.has(key)) { counts.is_client++; continue; }
-      if (clientPhones.has(phone)) { counts.is_client_phone++; continue; }
+      const variants = phoneVariants(phone);
+      if (Array.from(variants).some((p) => clientPhones.has(p))) { counts.is_client_phone++; continue; }
+      if (Array.from(variants).some((p) => activeConversationPhones.has(p))) { counts.active_conversation++; continue; }
       if (bl.has({ phone, clientId: null, contractId: null })) { counts.blacklist++; continue; }
       if (cooldownPhones.has(phone)) { counts.cooldown++; continue; }
 
