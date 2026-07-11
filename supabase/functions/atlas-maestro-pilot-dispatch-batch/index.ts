@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
     }
 
     // Auto-pausa?
-    const pauseReason = await autoPauseIfNeeded(admin, campaign.id);
+    const pauseReason = body.force ? null : await autoPauseIfNeeded(admin, campaign.id);
     if (pauseReason) {
       await admin.from("atlas_campaigns").update({
         status: "paused", paused_at: new Date().toISOString(), auto_pause_reason: pauseReason,
@@ -283,7 +283,7 @@ Deno.serve(async (req) => {
         rua: String(ref.logradouro ?? "sua região"),
         bairro: String(ref.bairro ?? "sua região"),
       };
-      if (!Array.isArray(tplVars) || tplVars.length === 0) return [nome];
+      if (!Array.isArray(tplVars) || tplVars.length === 0) return [];
       return [...tplVars]
         .sort((a, b) => Number(a?.pos ?? 0) - Number(b?.pos ?? 0))
         .map((v) => values[String(v?.key ?? "")] ?? nome);
