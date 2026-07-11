@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     if (opportunities.length === 0) {
       return new Response(JSON.stringify({
         mode, kept: 0, sample: [],
-        counts: { candidates: 0, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, active_conversation: 0, blacklist: 0, cooldown: 0, kept: 0 },
+        counts: { candidates: 0, no_phone: 0, invalid_phone: 0, is_client: 0, is_client_phone: 0, active_conversation: 0, active_renovacao: 0, blacklist: 0, cooldown: 0, kept: 0 },
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
