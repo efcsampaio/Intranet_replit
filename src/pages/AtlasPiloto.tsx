@@ -230,6 +230,29 @@ export default function AtlasPiloto({ embedded = false }: { embedded?: boolean }
   const [kpiDrill, setKpiDrill] = useState<null | "criadas" | "disparos" | "respostas" | "taxa" | "handoffs" | "convertidos" | "enriquecidos" | "score_enriq" | "reposicionar">(null);
   const [howOpen, setHowOpen] = useState(false);
   const [howInitialSection, setHowInitialSection] = useState<"intelligence" | undefined>(undefined);
+  const [dispatching, setDispatching] = useState(false);
+
+  const currentCampaign = campaigns.find((c) => c.id === campaignId);
+  const canDispatch = !!currentCampaign?.pilot_mode && currentCampaign.status !== "finished";
+
+  const dispatchBatch = async () => {
+    setDispatching(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("atlas-maestro-pilot-dispatch-batch", {
+        body: { campaign_id: campaignId, force: true },
+      });
+      if (error) throw error;
+      const sent = (data as any)?.sent ?? 0;
+      const failed = (data as any)?.failed ?? 0;
+      const mode = (data as any)?.mode ?? "-";
+      alert(`Lote disparado: ${sent} enviados · ${failed} falhas (${mode})`);
+      setLastRefresh(new Date());
+    } catch (e: any) {
+      alert(`Falha ao disparar lote: ${String(e?.message ?? e)}`);
+    } finally {
+      setDispatching(false);
+    }
+  };
 
   const openChat = (o: Opp) => {
     const p = (o.whatsapp || o.telefone || "").replace(/\D/g, "");
