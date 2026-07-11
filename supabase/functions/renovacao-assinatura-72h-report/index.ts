@@ -157,13 +157,17 @@ Deno.serve(async (req) => {
       `🎁 *Assinatura 72h+ (Cecília) — ${hhmm} (SP)*\n\n` +
       `⏱ *Última hora*\n` +
       `Disparos: *${hora.total}* | Falhas: ${hora.falhas}\n` +
-      `Interações: *${interHora}* (${pct(interHora, hora.total)}%)\n\n` +
+      `Interações: *${intHora.total}* (${pct(intHora.total, hora.total)}%)\n` +
+      `   ✍️ Assinar Agora: ${intHora.assinar} · 🚫 Não quero: ${intHora.recusa} · 💬 Texto livre: ${intHora.textoLivre}\n\n` +
       `📅 *Acumulado ${label}*\n` +
       `Disparos: *${dia.total}* | Falhas: ${dia.falhas}\n` +
-      `Interações: *${interDia}* (${pct(interDia, dia.total)}%)\n` +
+      `Interações: *${intDia.total}* (${pct(intDia.total, dia.total)}%)\n` +
+      `   ✍️ Assinar Agora (botão): ${intDia.assinar}\n` +
+      `   🚫 Não quero o presente (botão): ${intDia.recusa}\n` +
+      `   💬 Resposta em texto livre: ${intDia.textoLivre}\n\n` +
       `✅ Assinaturas atribuíveis (Cecília 72h): *${assinAtrib}*\n` +
       `📄 Assinaturas no dia (geral): *${assinDiaGeral ?? 0}*\n` +
-      `🚫 Recusas (não quero o presente): *${recusasDia ?? 0}*\n\n` +
+      `🚫 Recusas confirmadas (contrato marcado): *${recusasDia ?? 0}*\n\n` +
       `📥 Fila restante elegível (AA 72h+): *${fila}*`;
 
     const creds = getCloudCredentials();
