@@ -191,7 +191,9 @@ Deno.serve(async (req) => {
     for (let i = 0; i < variantsList.length; i += 500) {
       const chunk = variantsList.slice(i, i + 500);
       const { data: convs, error: convErr } = await admin
-        admin.from("whatsapp_conversations").select("phone,status,human_handoff").in("phone", chunk),
+        .from("whatsapp_conversations")
+        .select("phone,status,human_handoff")
+        .in("phone", chunk);
       if (convErr) throw convErr;
       for (const conv of (convs ?? []) as any[]) {
         if (conv?.human_handoff === true || !isClosedConversation(conv?.status)) {
