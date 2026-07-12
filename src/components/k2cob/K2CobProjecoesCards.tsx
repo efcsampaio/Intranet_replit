@@ -211,9 +211,10 @@ function ProjecaoCard({
             <div className="text-base font-bold text-white">
               <span className={accentText}>{totalReal}</span>
               <span className="text-white/60"> / {totalProj}</span>
+              {unitLabel && <span className="text-white/50 text-xs font-medium ml-1">{unitLabel}</span>}
             </div>
             <div className="text-[11px] text-white/60 mt-0.5">
-              Total {totalSoma} · <span className={accentText}>{pctRetidoTotal.toFixed(1).replace(".", ",")}%</span> retido
+              Total {totalSoma}{unitLabel ? ` ${unitLabel}` : ""} · <span className={accentText}>{pctRetidoTotal.toFixed(1).replace(".", ",")}%</span> retido
             </div>
           </div>
         </div>
