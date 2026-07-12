@@ -116,6 +116,7 @@ export interface DayReportItem {
   interagiu: number;
   success: number;
   carryover_in: number;
+  breakdown?: Array<{ mailling: string; template_name: string; sent: number; interagiu: number; success: number }>;
 }
 export interface DayReport {
   date: string;

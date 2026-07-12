@@ -57,6 +57,24 @@ export function DayDetailModal({
                       <Metric icon={<CheckCircle2 className="h-3 w-3" />} label="Finalizados c/ sucesso" value={it.success} tone="emerald" />
                       <Metric icon={<ArrowRightCircle className="h-3 w-3" />} label="Reagendados p/ hoje" value={it.carryover_in} tone="amber" />
                     </div>
+
+                    {it.breakdown && it.breakdown.length > 0 && (
+                      <div className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2">
+                        <div className="text-[10px] uppercase tracking-wider text-white/50 mb-1">Mailling do dia</div>
+                        <ul className="text-xs text-white/80 space-y-1">
+                          {it.breakdown.map((b) => (
+                            <li key={b.template_name} className="flex items-center justify-between gap-2">
+                              <span className="truncate">{b.mailling}</span>
+                              <span className="text-white/60 shrink-0">
+                                <span className="text-cyan-300 font-semibold">{b.sent}</span> disparados
+                                {" · "}<span className="text-violet-300">{b.interagiu}</span> interagiram
+                                {" · "}<span className="text-emerald-300">{b.success}</span> ok
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 );
               })}
